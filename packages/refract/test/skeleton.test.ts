@@ -1,0 +1,34 @@
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const pkgUrl = new URL("../package.json", import.meta.url);
+const pkg = JSON.parse(readFileSync(pkgUrl, "utf8"));
+const pkgDir = fileURLToPath(new URL("..", import.meta.url));
+const built = existsSync(`${pkgDir}/dist`);
+
+describe("0.2 skeleton", () => {
+  it.each([
+    ["index", () => import("../src/index")],
+    ["core", () => import("../src/core/index")],
+    ["subsystems", () => import("../src/subsystems/index")],
+    ["kit", () => import("../src/kit/index")],
+    ["cli", () => import("../src/cli/index")],
+  ])("the %s barrel exists and loads", async (_name, load) => {
+    await expect(load()).resolves.toBeDefined();
+  });
+
+  it("declares exactly the subpaths ., ./kit and ./package.json", () => {
+    expect(Object.keys(pkg.exports).sort()).toEqual([".", "./kit", "./package.json"]);
+  });
+
+  // Runs after `pnpm -r build` (the gate order); skipped on a fresh clone with no dist.
+  it.skipIf(!built)("every declared export target exists in the build", () => {
+    const targets: string[] = [pkg.main, pkg.module, pkg.types];
+    for (const entry of Object.values(pkg.exports) as (string | Record<string, string>)[]) {
+      targets.push(...(typeof entry === "string" ? [entry] : Object.values(entry)));
+    }
+    const missing = targets.filter((t) => !existsSync(`${pkgDir}/${t}`));
+    expect(missing).toEqual([]);
+  });
+});

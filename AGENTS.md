@@ -1,5 +1,18 @@
 # AGENTS.md
 
+> **Branch `next/0.2`: the 0.2 clean room.** Everything below the line describes 0.1 (it lives on `main`) and
+> does not match this branch's code.
+> - Layout: `packages/refract/src/` = `core/` (builds the model), `subsystems/` (token domains + hooks), `kit/`
+>   (the adapter kit, `@theme-registry/refract/kit`), `cli/`; each has a barrel. Records: the 0.2 ADRs; the step
+>   spec you were given is the source for your task.
+> - Workspace: only the members in `pnpm-workspace.yaml`. Other packages keep their folder and `package.json`;
+>   their 0.1 source is in `legacy/<package>-0.1/`. `legacy/` is read-only reference: never import from it.
+>   Bringing a package back: the checklist in `legacy/README.md`.
+> - Gates, from the repo root: `pnpm -r build`, `pnpm typecheck`, `pnpm lint`, `pnpm size`, `pnpm test`.
+> - `pnpm release` and `pnpm bench` are disabled on this branch.
+
+---
+
 Orientation for AI coding agents working in **@theme-registry/refract**. Start here,
 then read the doc that matches the task.
 

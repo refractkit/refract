@@ -3,34 +3,8 @@
     "entry": "packages/refract/dist/index.esm.js",
     "maxGzip": 52224
   },
-  "@theme-registry/refract/dtcg": {
-    "files": [
-      "packages/refract/dist/dtcg.esm.js"
-    ],
-    "maxGzip": 20480
-  },
-  "@theme-registry/refract-css": {
-    "files": [
-      "packages/refract-css/dist/index.esm.js"
-    ],
-    "maxGzip": 18432
-  },
-  "@theme-registry/refract-styled-components": {
-    "files": [
-      "packages/refract-styled-components/dist/index.esm.js"
-    ],
-    "maxGzip": 10752
-  },
-  "@theme-registry/refract-scss": {
-    "files": [
-      "packages/refract-scss/dist/index.esm.js"
-    ],
-    "maxGzip": 8704
-  },
-  "@theme-registry/refract-json": {
-    "files": [
-      "packages/refract-json/dist/index.esm.js"
-    ],
-    "maxGzip": 3584
+  "@theme-registry/refract/kit": {
+    "entry": "packages/refract/dist/kit.esm.js",
+    "maxGzip": 52224
   }
 }

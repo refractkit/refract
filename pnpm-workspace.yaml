@@ -1,9 +1,15 @@
-# pnpm workspace root (monorepo split — context.md §3, Step 11).
-# The publishable packages live under packages/*; `tests/` (added in Step 7) is a
-# private integration workspace that depends on all five and hosts the cross-adapter
-# golden gate. The documentation site lives outside this repo (https://refract.style).
-# Members are only picked up once they carry a package.json, so dirs listed here that
-# don't exist yet are simply ignored until they land.
+# pnpm workspace root, next/0.2 (clean room).
+# Members: the 0.2 core and the private fixtures package.
+# Left out of the next/0.2 workspace until their 0.2 subtask brings them back (each folder keeps package.json,
+# README, CHANGELOG, LICENSE; its 0.1 source is in legacy/<package>-0.1/; checklist in legacy/README.md):
+#   packages/refract-css                 0.1 CSS adapter
+#   packages/refract-json                0.1 JSON adapter
+#   packages/refract-scss                0.1 SCSS adapter
+#   packages/refract-styled-components   0.1 styled-components adapter
+#   packages/refract-mcp                 0.1 MCP server
+#   packages/refract-figma               0.1 Figma bridge
+#   packages/create-refract-theme        0.1 scaffolder
+#   tests                                0.1 cross-adapter golden gate
 packages:
-  - "packages/*"
-  - "tests"
+  - "packages/refract"
+  - "packages/theme-fixtures"
