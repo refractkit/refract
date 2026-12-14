@@ -1,0 +1,20 @@
+{
+  "name": "@theme-registry/manifest",
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": ["**/*.css"],
+  "exports": {
+    ".": { "types": "./index.d.ts", "default": "./index.js" },
+    "./theme.css": "./theme.css",
+    "./scopes/*.css": "./scopes/*.css",
+    "./components/*": { "types": "./components/*.d.ts", "default": "./components/*.js" },
+    "./raw": { "types": "./raw.d.ts", "default": "./raw.js" },
+    "./scss/theme": "./scss/_theme.scss",
+    "./scss/api": "./scss/_api.scss",
+    "./scss/scopes/*": "./scss/scopes/_*.scss",
+    "./scss/components/*": "./scss/components/_*.scss",
+    "./styled": { "types": "./styled/index.d.ts", "default": "./styled/index.js" },
+    "./styled/scopes/*": { "types": "./styled/scopes/*.d.ts", "default": "./styled/scopes/*.js" },
+    "./manifest.json": "./manifest.json"
+  }
+}

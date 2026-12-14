@@ -2,10 +2,21 @@
   "name": "@theme-registry/theme-fixtures",
   "version": "0.0.0",
   "private": true,
-  "description": "Private shared RawTheme test fixtures for the refract monorepo — not published.",
+  "description": "Private golden fixtures and comparers for the refract monorepo (0.2) — not published.",
   "type": "module",
-  "main": "./src/index.mjs",
   "exports": {
-    ".": "./src/index.mjs"
+    ".": "./src/index.ts",
+    "./compare": "./src/compare/index.ts",
+    "./golden/*": "./golden/*"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "postcss": "^8.5.35",
+    "typescript": "^5.4.2",
+    "vitest": "^4.1.10"
   }
 }

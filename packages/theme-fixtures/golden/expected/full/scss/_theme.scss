@@ -1,0 +1,9 @@
+// The theme (ADR 0010 decision 4, question 178): loaded once, from the app's root stylesheet,
+// `@use "@theme-registry/manifest/scss/theme";`. It `@use`s the layer statement first, then the token custom properties,
+// the reset, the globals and every component partial, in theme.css's order. The theme has no structures, keyframes or
+// utilities, so there is no partial for them. `_api.scss` is the entry that emits nothing.
+@use "layers";
+@use "root";
+@use "reset";
+@use "globals";
+@use "components/button";

@@ -1,0 +1,53 @@
+@use "layers";
+
+@layer refract.reset {
+  *, ::before, ::after {
+    box-sizing: border-box;
+  }
+
+  :where(*) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font: inherit;
+    vertical-align: baseline;
+  }
+
+  :where(h1, h2, h3, h4, h5, h6) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  :where(ul, ol) {
+    list-style: none;
+  }
+
+  :where(img, picture, video, canvas, svg) {
+    display: block;
+    max-width: 100%;
+  }
+
+  :where(h1) {
+    font-size: var(--df-typography-fontSize-2xl);
+  }
+
+  :where(h2) {
+    font-size: var(--df-typography-fontSize-xl);
+  }
+
+  :where(h3) {
+    font-size: var(--df-typography-fontSize-lg);
+  }
+
+  :where(h4) {
+    font-size: var(--df-typography-fontSize-md);
+  }
+
+  :where(h5) {
+    font-size: var(--df-typography-fontSize-md);
+  }
+
+  :where(h6) {
+    font-size: var(--df-typography-fontSize-md);
+  }
+}

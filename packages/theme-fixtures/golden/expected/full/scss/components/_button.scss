@@ -1,0 +1,12 @@
+// The button's rules (ADR 0010 decision 4): the same class names, attributes and layers as theme.css, written once, in
+// the mixins, and applied here to the anchors `.df-button` and `.df-button-icon`. `@use`-ing this partial emits them.
+@use "../layers";
+@use "../mixins/button" as m;
+
+.df-button {
+  @include m.df-button;
+}
+
+.df-button-icon {
+  @include m.df-button-icon;
+}

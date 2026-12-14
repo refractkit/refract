@@ -52,7 +52,7 @@
   },
   "scripts": {
     "build": "rimraf dist && rollup -c",
-    "typecheck": "tsc -p tsconfig.typecheck.json",
+    "typecheck": "tsc -p tsconfig.typecheck.json && tsc -p tsconfig.test.json",
     "clean": "rimraf dist",
     "test": "vitest run",
     "prepublishOnly": "npm run build"
@@ -60,6 +60,7 @@
   "devDependencies": {
     "@rollup/plugin-terser": "^0.4.4",
     "@rollup/plugin-typescript": "^11.1.6",
+    "@theme-registry/theme-fixtures": "workspace:*",
     "@types/node": "^24",
     "ajv": "^8.20.0",
     "rimraf": "^5.0.5",
