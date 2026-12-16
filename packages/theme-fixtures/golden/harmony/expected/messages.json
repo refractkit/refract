@@ -1,0 +1,26 @@
+[
+  {
+    "code": "value.mapped-srgb",
+    "level": "note",
+    "path": "colors.brand-complement",
+    "problem": "chroma lowered 0.16 → 0.1308 to fit sRGB: the member is duller than its source",
+    "fix": "fine if intended; for a member that keeps its chroma, lower the source's chroma or set the member by hand",
+    "sources": [{ "path": "colors.brand.harmony" }]
+  },
+  {
+    "code": "value.mapped-srgb",
+    "level": "note",
+    "path": "colors.tri-coral",
+    "problem": "chroma lowered 0.12 → 0.1089 to fit sRGB: the member is duller than its source",
+    "fix": "fine if intended; for a member that keeps its chroma, lower the source's chroma or set the member by hand",
+    "sources": [{ "path": "colors.tri.harmony" }]
+  },
+  {
+    "code": "value.mapped-srgb",
+    "level": "note",
+    "path": "colors.quad-complement",
+    "problem": "chroma lowered 0.1 → 0.0935 to fit sRGB: the member is duller than its source",
+    "fix": "fine if intended; for a member that keeps its chroma, lower the source's chroma or set the member by hand",
+    "sources": [{ "path": "colors.quad.harmony" }]
+  }
+]

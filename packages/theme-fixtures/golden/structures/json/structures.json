@@ -1,0 +1,87 @@
+{
+  "format": 2,
+  "breakpoints": {
+    "sm": 640,
+    "md": 768,
+    "lg": 1024
+  },
+  "layout": {
+    "spacing": {
+      "base": 4,
+      "scale": {
+        "xs": 1,
+        "sm": 2,
+        "md": 4,
+        "lg": 6
+      }
+    },
+    "gutters": {
+      "sm": "12px",
+      "md": "24px"
+    },
+    "sizes": {
+      "wide": "90rem"
+    },
+    "columns": {
+      "size": 4,
+      "gap": "{layout.gutters.md}"
+    },
+    "stacks": {
+      "column": {},
+      "bar": {
+        "direction": "row",
+        "align": "center",
+        "justify": "space-between",
+        "wrap": "wrap",
+        "gap": "{layout.spacing.md}",
+        "when": [
+          {
+            "if": {
+              "at": {
+                "max": "sm"
+              }
+            },
+            "direction": "column",
+            "align": "stretch"
+          }
+        ]
+      },
+      "chip": {
+        "direction": "row",
+        "inline": true,
+        "gap": "{layout.spacing.xs}"
+      }
+    },
+    "grids": {
+      "cards": {
+        "templateColumns": "repeat(auto-fill, minmax(12rem, 1fr))",
+        "gap": "{layout.spacing.md}",
+        "when": [
+          {
+            "if": {
+              "at": "md"
+            },
+            "templateColumns": "repeat(3, minmax(0, 1fr))"
+          }
+        ]
+      }
+    },
+    "container": {
+      "base": "fixed",
+      "inset": "{layout.spacing.md}",
+      "maxWidth": "md",
+      "when": [
+        {
+          "if": {
+            "at": "lg"
+          },
+          "inset": "{layout.spacing.lg}"
+        }
+      ],
+      "wide": {
+        "base": "fluid",
+        "maxWidth": "{layout.sizes.wide}"
+      }
+    }
+  }
+}

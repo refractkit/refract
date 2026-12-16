@@ -1,0 +1,265 @@
+{
+  "manifest": 1,
+  "theme": {
+    "name": "structures",
+    "prefix": "st",
+    "strategy": "composed",
+    "root": ":root",
+    "layers": [
+      "refract.tokens",
+      "refract.reset",
+      "refract.globals.rules",
+      "refract.globals.scopes",
+      "refract.base.parts",
+      "refract.base.instances",
+      "refract.base.scopes",
+      "refract.base.utilities",
+      "refract.interactive.parts",
+      "refract.interactive.instances",
+      "refract.interactive.scopes",
+      "refract.interactive.utilities",
+      "refract.selected.parts",
+      "refract.selected.instances",
+      "refract.selected.scopes",
+      "refract.selected.utilities",
+      "refract.invalid-disabled.parts",
+      "refract.invalid-disabled.instances",
+      "refract.invalid-disabled.scopes",
+      "refract.invalid-disabled.utilities",
+      "refract.scopes",
+      "refract.env.floor",
+      "refract.env.globals",
+      "refract.env.parts",
+      "refract.env.utilities"
+    ]
+  },
+  "fonts": [],
+  "modes": {},
+  "components": {},
+  "elements": {},
+  "scopes": {},
+  "presets": {},
+  "structures": {
+    "layout": {
+      "columns": {
+        "row": {
+          "anchor": "st-row",
+          "className": "st-row",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "display": { "conditions": ["base"], "axes": [], "reads": [] },
+              "grid-template-columns": { "conditions": ["base"], "axes": [], "reads": [] },
+              "column-gap": { "conditions": ["base"], "axes": [], "reads": ["--st-layout-gutters-md"] },
+              "row-gap": { "conditions": ["base"], "axes": [], "reads": ["--st-layout-gutters-md"] }
+            }
+          },
+          "attributes": [],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "axes": {},
+          "$extensions": {
+            "com.refractkit.profile": {
+              "source": "layout.columns"
+            }
+          }
+        },
+        "col": {
+          "anchor": "st-col",
+          "className": "st-col",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "grid-column-end": { "conditions": ["base", "span=1", "span=2", "span=3", "span=4", "sm:span=1", "sm:span=2", "sm:span=3", "sm:span=4", "md:span=1", "md:span=2", "md:span=3", "md:span=4", "lg:span=1", "lg:span=2", "lg:span=3", "lg:span=4"], "axes": ["span"], "reads": [] },
+              "grid-column-start": { "conditions": ["offset=0", "offset=1", "offset=2", "offset=3", "sm:offset=0", "sm:offset=1", "sm:offset=2", "sm:offset=3", "md:offset=0", "md:offset=1", "md:offset=2", "md:offset=3", "lg:offset=0", "lg:offset=1", "lg:offset=2", "lg:offset=3"], "axes": ["offset"], "reads": [] }
+            }
+          },
+          "attributes": ["data-st-col-span", "data-st-col-offset", "data-st-col-span-sm", "data-st-col-offset-sm", "data-st-col-span-md", "data-st-col-offset-md", "data-st-col-span-lg", "data-st-col-offset-lg"],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "axes": {
+            "span": {
+              "attribute": "data-st-col-span",
+              "values": ["1", "2", "3", "4"],
+              "default": null,
+              "breakpoints": {
+                "sm": "data-st-col-span-sm",
+                "md": "data-st-col-span-md",
+                "lg": "data-st-col-span-lg"
+              }
+            },
+            "offset": {
+              "attribute": "data-st-col-offset",
+              "values": ["0", "1", "2", "3"],
+              "default": null,
+              "breakpoints": {
+                "sm": "data-st-col-offset-sm",
+                "md": "data-st-col-offset-md",
+                "lg": "data-st-col-offset-lg"
+              }
+            }
+          },
+          "$extensions": {
+            "com.refractkit.profile": {
+              "source": "layout.columns"
+            }
+          }
+        }
+      },
+      "grids": {
+        "cards": {
+          "anchor": "st-grid-cards",
+          "className": "st-grid-cards",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "display": { "conditions": ["base"], "axes": [], "reads": [] },
+              "grid-template-columns": { "conditions": ["base", "md"], "axes": [], "reads": [] },
+              "gap": { "conditions": ["base"], "axes": [], "reads": ["--st-layout-spacing-md"] }
+            }
+          },
+          "attributes": [],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "axes": {},
+          "$extensions": {
+            "com.refractkit.profile": {
+              "source": "layout.grids.cards"
+            }
+          }
+        }
+      },
+      "stacks": {
+        "column": {
+          "anchor": "st-stack-column",
+          "className": "st-stack-column",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "display": { "conditions": ["base"], "axes": [], "reads": [] },
+              "flex-direction": { "conditions": ["base"], "axes": [], "reads": [] }
+            }
+          },
+          "attributes": [],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "axes": {},
+          "$extensions": {
+            "com.refractkit.profile": {
+              "source": "layout.stacks.column"
+            }
+          }
+        },
+        "bar": {
+          "anchor": "st-stack-bar",
+          "className": "st-stack-bar",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "display": { "conditions": ["base"], "axes": [], "reads": [] },
+              "flex-direction": { "conditions": ["base", "max-sm"], "axes": [], "reads": [] },
+              "align-items": { "conditions": ["base", "max-sm"], "axes": [], "reads": [] },
+              "justify-content": { "conditions": ["base"], "axes": [], "reads": [] },
+              "flex-wrap": { "conditions": ["base"], "axes": [], "reads": [] },
+              "gap": { "conditions": ["base"], "axes": [], "reads": ["--st-layout-spacing-md"] }
+            }
+          },
+          "attributes": [],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "axes": {},
+          "$extensions": {
+            "com.refractkit.profile": {
+              "source": "layout.stacks.bar"
+            }
+          }
+        },
+        "chip": {
+          "anchor": "st-stack-chip",
+          "className": "st-stack-chip",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "display": { "conditions": ["base"], "axes": [], "reads": [] },
+              "flex-direction": { "conditions": ["base"], "axes": [], "reads": [] },
+              "gap": { "conditions": ["base"], "axes": [], "reads": ["--st-layout-spacing-xs"] }
+            }
+          },
+          "attributes": [],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "axes": {},
+          "$extensions": {
+            "com.refractkit.profile": {
+              "source": "layout.stacks.chip"
+            }
+          }
+        }
+      },
+      "container": {
+        "anchor": "st-container",
+        "className": "st-container",
+        "styles": {
+          "states": [],
+          "aria": [],
+          "data": [],
+          "properties": {
+            "box-sizing": { "conditions": ["base"], "axes": [], "reads": [] },
+            "inline-size": { "conditions": ["base"], "axes": [], "reads": [] },
+            "margin-inline": { "conditions": ["base"], "axes": [], "reads": [] },
+            "padding-inline": { "conditions": ["base", "lg"], "axes": [], "reads": ["--st-layout-spacing-md", "--st-layout-spacing-lg"] },
+            "max-inline-size": { "conditions": ["sm", "md", "variant=wide"], "axes": ["variant"], "reads": ["--st-layout-sizes-wide"] }
+          }
+        },
+        "attributes": ["data-st-container-variant"],
+        "requires": {},
+        "element": null,
+        "stateAttributes": {},
+        "axes": {
+          "variant": { "attribute": "data-st-container-variant", "values": ["wide"], "default": null }
+        },
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "layout.container"
+          }
+        }
+      }
+    }
+  },
+  "utilities": {},
+  "tokens": {
+    "layout.spacing": { "variable": "--st-layout-spacing", "kind": "length" },
+    "layout.spacing.xs": { "variable": "--st-layout-spacing-xs", "kind": "length" },
+    "layout.spacing.sm": { "variable": "--st-layout-spacing-sm", "kind": "length" },
+    "layout.spacing.md": { "variable": "--st-layout-spacing-md", "kind": "length" },
+    "layout.spacing.lg": { "variable": "--st-layout-spacing-lg", "kind": "length" },
+    "layout.gutters.sm": { "variable": "--st-layout-gutters-sm", "kind": "length" },
+    "layout.gutters.md": { "variable": "--st-layout-gutters-md", "kind": "length" },
+    "layout.sizes.wide": { "variable": "--st-layout-sizes-wide", "kind": "length" }
+  },
+  "outputs": {
+    "css": {
+      "adapter": "css",
+      "subpath": "./theme.css",
+      "options": { "files": "single", "values": "live", "forcedColors": false }
+    }
+  }
+}

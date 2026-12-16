@@ -1,0 +1,39 @@
+{
+  "format": 2,
+  "colors": {
+    "brand": {
+      "base": "oklch(62% 0.16 255)",
+      "ladder": {
+        "at": {
+          "100": {
+            "l": 95,
+            "c": 0.4
+          },
+          "900": "#1e1b4b"
+        }
+      },
+      "harmony": "complement"
+    },
+    "accent": {
+      "base": "oklch(70% 0.12 150)",
+      "harmony": "analogous"
+    },
+    "info": {
+      "base": "oklch(65% 0.1 220)",
+      "harmony": "split-complement"
+    },
+    "tri": {
+      "base": "oklch(60% 0.12 300)",
+      "harmony": {
+        "triadic": [
+          "mint",
+          "coral"
+        ]
+      }
+    },
+    "quad": {
+      "base": "oklch(55% 0.1 20)",
+      "harmony": "tetradic"
+    }
+  }
+}

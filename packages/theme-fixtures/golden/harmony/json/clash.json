@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "colors": {
+    "brand": {
+      "base": "oklch(62% 0.16 255)",
+      "harmony": "complement"
+    },
+    "brand-complement": "#d97706",
+    "info": {
+      "base": "oklch(65% 0.1 220)",
+      "harmony": "complement",
+      "complement": "#c2410c"
+    },
+    "tri": {
+      "base": "oklch(60% 0.12 300)",
+      "ladder": true,
+      "harmony": {
+        "triadic": [
+          "500",
+          "600"
+        ]
+      }
+    }
+  }
+}
