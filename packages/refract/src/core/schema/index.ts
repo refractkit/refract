@@ -1,0 +1,36 @@
+// The schema builder (internal in 0.2; nothing here is re-exported from src/index.ts or src/adapter.ts).
+export { arr, atomic, bool, choice, def, lit, nearest, nil, num, obj, opt, rec, req, str, unknown } from "./builder.js";
+export type {
+  AnyNode,
+  ArrNode,
+  ArrOptions,
+  BoolNode,
+  Case,
+  ChoiceNode,
+  ChoiceOptions,
+  DefNode,
+  Infer,
+  Issue,
+  IssueKind,
+  LitNode,
+  Message,
+  NilNode,
+  NumNode,
+  NumOptions,
+  ObjNode,
+  ObjOptions,
+  Path,
+  PartialOf,
+  Prop,
+  SchemaNode,
+  StrNode,
+  StrOptions,
+  Test,
+  TypeName,
+  UnknownNode,
+} from "./builder.js";
+export { kind } from "./kind.js";
+export type { Kind } from "./kind.js";
+export { keysAt } from "./keys.js";
+export { formatPath } from "./path.js";
+export type { PathSegment } from "./path.js";

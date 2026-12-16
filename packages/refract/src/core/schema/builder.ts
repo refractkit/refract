@@ -1,0 +1,414 @@
+// core's schema builder (ADR 0002 decision 2, ported from the P7 S2 probe). Each node checks data collect-all and
+// derives its child-theme form with `partial()` (decision 11). Internal in 0.2. The `ts()` / `json()` outputs and
+// the emitters are added per node by M1.T1.S3; message codes, levels and order are M1.T1.S2's (an Issue's `kind`
+// is what S2 maps to a code). No node is mutated after it is made: wrappers return new values.
+import type { PathSegment } from "./path.js";
+
+// Static types (63c): every node carries the TypeScript type of the data it accepts in a phantom field `__type`
+// (never set at runtime); `Infer<node>` reads it. The runtime `partial()` is the source of truth for a child theme;
+// `PartialOf` is a plain approximation (S3's emitted `RawThemePartial` is the exact type).
+
+/** What went wrong. S2 maps each kind to a code and a level. */
+export type IssueKind = "type" | "missing" | "unknown-key" | "near-key" | "range" | "pattern" | "reserved" | "literal" | "no-branch";
+
+/** One fault the check found. `path` segments are keys, or list indexes (numbers). */
+export interface Issue {
+  path: PathSegment[];
+  kind: IssueKind;
+  problem: string;
+  fix?: string;
+}
+
+export type Path = readonly PathSegment[];
+/** A message a caller supplies: the two parts stay separate (the value may contain any text). */
+export interface Message {
+  problem: string;
+  fix?: string;
+}
+
+interface NodeBase<T = unknown> {
+  /** Type-only: the type of the data this node accepts. Never set at runtime. */
+  readonly __type?: T;
+  /** A value replaced whole in a merge (A0002.11): its partial is itself. */
+  readonly atomic?: boolean;
+  check(value: unknown, path: Path, issues: Issue[]): void;
+  partial?(): AnyNode;
+}
+
+/** A key of an object: the node plus whether the key may be absent. Optionality belongs to the key, not the node. */
+export interface Prop<N extends AnyNode = AnyNode, O extends boolean = boolean, TO extends boolean = boolean> {
+  readonly node: N;
+  readonly optional: O;
+  /** Fix text when the key is required and missing. */
+  readonly missingHint?: string;
+  /** Required in the data but optional in the TS type (a key a helper injects, such as `format`). */
+  readonly tsOptional?: TO;
+}
+type AnyProp = Prop<AnyNode, boolean, boolean>;
+
+export interface StrNode extends NodeBase<string> {
+  readonly tag: "str";
+  readonly opts: StrOptions;
+}
+export interface NumNode extends NodeBase<number> {
+  readonly tag: "num";
+  readonly opts: NumOptions;
+}
+export interface BoolNode extends NodeBase<boolean> {
+  readonly tag: "bool";
+}
+export interface LitNode<V extends string | number | boolean = string | number | boolean> extends NodeBase<V> {
+  readonly tag: "lit";
+  readonly value: V;
+}
+export interface UnknownNode extends NodeBase<unknown> {
+  readonly tag: "unknown";
+}
+export interface NilNode extends NodeBase<null> {
+  readonly tag: "nil";
+}
+export interface ArrNode<T = unknown> extends NodeBase<readonly T[]> {
+  readonly tag: "arr";
+  readonly item: AnyNode;
+  readonly opts: ArrOptions;
+  /** With `partialItems` the items become partial too; the type here keeps `T` (see PartialOf). */
+  partial(): ArrNode<T>;
+}
+/** `rec(...)` is an ObjNode with no props and a `rest`; it has no tag of its own. */
+export interface ObjNode<T = unknown> extends NodeBase<T> {
+  readonly tag: "obj";
+  readonly props: Readonly<Record<string, AnyProp>>;
+  readonly opts: ObjOptions;
+  partial(): ObjNode<PartialOf<T>>;
+}
+export interface ChoiceNode<T = unknown> extends NodeBase<T> {
+  readonly tag: "choice";
+  readonly cases: readonly Case[];
+  readonly opts: ChoiceOptions;
+  partial(): ChoiceNode<PartialOf<T>>;
+}
+export interface DefNode<T = unknown> extends NodeBase<T> {
+  readonly tag: "def";
+  readonly name: string;
+  get(): AnyNode;
+  partial(): DefNode<PartialOf<T>>;
+}
+/** Every node there is: switch on `tag`. */
+export type AnyNode = StrNode | NumNode | BoolNode | LitNode | UnknownNode | NilNode | ArrNode | ObjNode | ChoiceNode | DefNode;
+/** A node that accepts data of type `T`. */
+export type SchemaNode<T = unknown> = AnyNode & { readonly __type?: T };
+/** The type of the data a node accepts. */
+export type Infer<N> = N extends { readonly __type?: infer T } ? T : never;
+
+/** A plain approximation of a child theme's type: every key optional, a map value may be `null`; lists stay whole. */
+export type PartialOf<T> = T extends readonly unknown[]
+  ? T
+  : T extends object
+    ? { [K in keyof T]?: PartialOf<T[K]> | (string extends keyof T ? null : never) }
+    : T;
+
+type Simplify<T> = { [K in keyof T]: T[K] } & {};
+type PropType<P> = P extends { readonly node: infer N } ? Infer<N> : Infer<P>;
+type IsOptional<P> = P extends { readonly node: unknown } ? (P extends { readonly optional: true } ? true : P extends { readonly tsOptional?: false } ? false : true) : false;
+type PropsOf<P> = Simplify<
+  { [K in keyof P as IsOptional<P[K]> extends true ? never : K]: PropType<P[K]> } & { [K in keyof P as IsOptional<P[K]> extends true ? K : never]?: PropType<P[K]> }
+>;
+type ObjType<P, V> = [V] extends [never]
+  ? PropsOf<P>
+  : PropsOf<P> & { [k: string]: Infer<V> | { [K in keyof P]: PropType<P[K]> }[keyof P] | undefined };
+
+const isPlain = (v: unknown): v is Record<string, unknown> => {
+  if (v === null || typeof v !== "object" || Array.isArray(v)) return false;
+  const proto: unknown = Object.getPrototypeOf(v);
+  return proto === null || Object.getPrototypeOf(proto) === null;
+};
+const has = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
+const show = (v: unknown): string => {
+  if (typeof v === "string") return JSON.stringify(v);
+  if (Array.isArray(v)) return "an array";
+  if (v === null) return "null";
+  if (isPlain(v)) return "an object";
+  if (typeof v === "object") {
+    const name = (v as { constructor?: { name?: unknown } }).constructor?.name;
+    return `a ${typeof name === "string" && name ? name : "non-plain object"}`;
+  }
+  return String(v);
+};
+
+function push(issues: Issue[], path: Path, kind: IssueKind, problem: string, fix?: string): void {
+  const issue: Issue = { path: [...path], kind, problem };
+  if (fix) issue.fix = fix;
+  issues.push(issue);
+}
+const pushMessage = (issues: Issue[], path: Path, kind: IssueKind, m: Message): void => push(issues, path, kind, m.problem, m.fix);
+
+function lev(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length]![b.length]!;
+}
+/** The key nearest to `k` (edit distance under 3, case-insensitive), if any. */
+export function nearest(k: string, keys: readonly string[]): string | undefined {
+  let best: string | undefined;
+  let bd = 3;
+  for (const c of keys) {
+    const d = lev(k.toLowerCase(), c.toLowerCase());
+    if (d < bd) {
+      bd = d;
+      best = c;
+    }
+  }
+  return best;
+}
+
+// ---- leaves (a leaf has no partial: it stays as it is)
+
+export interface StrOptions {
+  pattern?: RegExp;
+  notIn?: readonly string[];
+  /** Describes the kind of value in "expected …". Default "a string". */
+  what?: string;
+  typeHint?: (v: unknown) => string | undefined;
+  notInMsg?: (v: string) => Message;
+  patternMsg?: (v: string) => Message;
+}
+export function str(o: StrOptions = {}): StrNode {
+  return {
+    tag: "str",
+    opts: o,
+    check(v, p, e) {
+      if (typeof v !== "string") return push(e, p, "type", `expected ${o.what ?? "a string"}, got ${show(v)}`, o.typeHint?.(v));
+      if (o.notIn?.includes(v)) return pushMessage(e, p, "reserved", o.notInMsg?.(v) ?? { problem: `${show(v)} is reserved` });
+      if (o.pattern && !o.pattern.test(v)) pushMessage(e, p, "pattern", o.patternMsg?.(v) ?? { problem: `${show(v)} does not match ${o.pattern}` });
+    },
+  };
+}
+
+export interface NumOptions {
+  min?: number;
+  max?: number;
+  rangeMsg?: (v: number) => Message;
+}
+export function num(o: NumOptions = {}): NumNode {
+  return {
+    tag: "num",
+    opts: o,
+    check(v, p, e) {
+      if (typeof v !== "number") return push(e, p, "type", `expected a number, got ${show(v)}`);
+      if (!Number.isFinite(v)) return push(e, p, "type", `expected a finite number, got ${String(v)}`);
+      if ((o.min !== undefined && v < o.min) || (o.max !== undefined && v > o.max))
+        pushMessage(e, p, "range", o.rangeMsg?.(v) ?? { problem: `${v} is outside ${o.min ?? "-∞"}–${o.max ?? "∞"}` });
+    },
+  };
+}
+
+export function bool(): BoolNode {
+  return { tag: "bool", check: (v, p, e) => void (typeof v !== "boolean" && push(e, p, "type", `expected true or false, got ${show(v)}`)) };
+}
+
+export function lit<const V extends string | number | boolean>(value: V): LitNode<V> {
+  return { tag: "lit", value, check: (v, p, e) => void (v !== value && push(e, p, "literal", `expected ${JSON.stringify(value)}, got ${show(v)}`)) };
+}
+
+export function unknown(): UnknownNode {
+  return { tag: "unknown", check() {} };
+}
+
+export function nil(): NilNode {
+  return { tag: "nil", check: (v, p, e) => void (v !== null && push(e, p, "type", `expected null, got ${show(v)}`)) };
+}
+
+// ---- containers
+
+export interface ArrOptions {
+  /** When true, `partial()` maps the item to its partial (a list whose items are child-theme objects). Default false. */
+  partialItems?: boolean;
+}
+export function arr<N extends AnyNode>(item: N, o: ArrOptions = {}): ArrNode<Infer<N>> {
+  const node: ArrNode<Infer<N>> = {
+    tag: "arr",
+    item,
+    opts: o,
+    check(v, p, e) {
+      if (!Array.isArray(v)) return push(e, p, "type", `expected a list, got ${show(v)}`);
+      for (let i = 0; i < v.length; i++) {
+        if (!(i in v)) push(e, [...p, i], "type", "expected a value, got nothing");
+        else item.check(v[i], [...p, i], e);
+      }
+    },
+    // Items keep their full form unless `partialItems` (keyed-list merges, A0002.10, come with the grammar).
+    partial: () => (o.partialItems ? (arr(item.partial?.() ?? item, o) as ArrNode<Infer<N>>) : node),
+  };
+  return node;
+}
+
+const isProp = (x: AnyNode | AnyProp): x is AnyProp => !("check" in x);
+/** An optional key. Wrapping a Prop sets its optionality (the outer wrapper wins). */
+export function opt<N extends AnyNode>(x: N): Prop<N, true, false>;
+export function opt<N extends AnyNode, O extends boolean, TO extends boolean>(x: Prop<N, O, TO>): Prop<N, true, TO>;
+export function opt(x: AnyNode | AnyProp): AnyProp {
+  return isProp(x) ? { ...x, optional: true } : { node: x, optional: true };
+}
+/** A required key: `missingHint` is the fix text when it is missing; `tsOptional` is kept as data for S3. */
+export function req<N extends AnyNode>(x: N, missingHint: string | undefined, o: { tsOptional: true }): Prop<N, false, true>;
+export function req<N extends AnyNode>(x: N, missingHint?: string, o?: { tsOptional?: false }): Prop<N, false, false>;
+export function req<N extends AnyNode, O extends boolean, TO extends boolean>(x: Prop<N, O, TO>, missingHint?: string, o?: { tsOptional?: undefined }): Prop<N, false, TO>;
+export function req(x: AnyNode | AnyProp, missingHint?: string, o: { tsOptional?: boolean } = {}): AnyProp {
+  const base: AnyProp = isProp(x) ? x : { node: x, optional: false };
+  return { node: base.node, optional: false, missingHint: missingHint ?? base.missingHint, tsOptional: o.tsOptional ?? base.tsOptional };
+}
+const toProp = (x: AnyNode | AnyProp): AnyProp => (isProp(x) ? x : { node: x, optional: false });
+
+export interface ObjOptions<V extends AnyNode = AnyNode> {
+  /** Keys outside `props`: a key node (checked first; the value is skipped when it fails) and a value node. */
+  rest?: {
+    key: AnyNode;
+    value: V;
+    /** Grammar keys a rest key may be mistaken for (`true`: this object's own props keys). A near one gets a `near-key` issue. */
+    near?: readonly string[] | true;
+  };
+  /** "unknown key in <where>". */
+  where?: string;
+  /** Describes the object in "expected …". Default "an object". */
+  what?: string;
+  typeHint?: (v: unknown) => string | undefined;
+  /** Keys that stay required in `partial()`. */
+  keep?: readonly string[];
+  /** `false`: a map entry may not be `null` in `partial()`. */
+  mapNull?: boolean;
+  /** Keys that exist only in `partial()` (child-theme grammar, A0002.11). */
+  partialProps?: Record<string, AnyNode | AnyProp>;
+}
+
+/** A closed object. Missing required keys are reported first. An `undefined` value is an absent key. */
+export function obj<P extends Record<string, AnyNode | AnyProp>, V extends AnyNode = never>(propsIn: P, o: ObjOptions<V> = {}): ObjNode<ObjType<P, V>> {
+  return objImpl(propsIn, o) as ObjNode<ObjType<P, V>>;
+}
+function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): ObjNode<unknown> {
+  const props: Record<string, AnyProp> = Object.fromEntries(Object.entries(propsIn).map(([k, x]) => [k, toProp(x)]));
+  const nearKeys = o.rest?.near === true ? Object.keys(props) : o.rest?.near;
+  return {
+    tag: "obj",
+    props,
+    opts: o,
+    check(v, p, e) {
+      if (!isPlain(v)) return push(e, p, "type", `expected ${o.what ?? "an object"}, got ${show(v)}`, o.typeHint?.(v));
+      for (const [k, pr] of Object.entries(props)) if (!pr.optional && (!has(v, k) || v[k] === undefined)) push(e, [...p, k], "missing", "missing", pr.missingHint);
+      for (const [k, x] of Object.entries(v)) {
+        if (x === undefined) continue;
+        if (has(props, k)) props[k]!.node.check(x, [...p, k], e);
+        else if (o.rest) {
+          const before = e.length;
+          o.rest.key.check(k, [...p, k], e);
+          if (e.length !== before) continue;
+          const near = nearKeys && nearest(k, nearKeys);
+          if (near) push(e, [...p, k], "near-key", "a child token named like a grammar key", `did you mean "${near}"?`);
+          o.rest.value.check(x, [...p, k], e);
+        } else {
+          const near = nearest(k, Object.keys(props));
+          push(e, [...p, k], "unknown-key", `unknown key${o.where ? ` in ${o.where}` : ""}`, near ? `did you mean "${near}"?` : `allowed: ${Object.keys(props).join(", ")}`);
+        }
+      }
+    },
+    /** Child theme (A0002.11): every key optional (`keep` stays required), parts partial, a map entry may be null. */
+    partial() {
+      const pp: Record<string, AnyProp> = {};
+      for (const [k, pr] of Object.entries(props)) {
+        const node = pr.node.partial ? pr.node.partial() : pr.node;
+        pp[k] = { ...pr, node, optional: !o.keep?.includes(k) };
+      }
+      for (const [k, x] of Object.entries(o.partialProps ?? {})) pp[k] = toProp(x);
+      const rest = o.rest && {
+        ...o.rest,
+        value: o.mapNull === false ? (o.rest.value.partial?.() ?? o.rest.value) : orNull(o.rest.value.partial?.() ?? o.rest.value),
+      };
+      const { partialProps: _dropped, ...keepOpts } = o;
+      return objImpl(pp, { ...keepOpts, rest }) as ObjNode<PartialOf<unknown>>;
+    },
+  };
+}
+
+/** A map: any key the `key` node accepts, each value checked by `value`. It is an `obj` node (tag "obj"). */
+export const rec = <V extends AnyNode>(key: AnyNode, value: V, o: Omit<ObjOptions, "rest"> = {}, near?: readonly string[] | true): ObjNode<Record<string, Infer<V>>> =>
+  objImpl({}, { ...o, rest: { key, value, ...(near !== undefined && { near }) } }) as ObjNode<Record<string, Infer<V>>>;
+const orNull = (n: AnyNode): ChoiceNode<unknown> => choice([[{ type: "null" }, nil()], [{ else: true }, n]]);
+
+// ---- choice
+
+export type TypeName = "string" | "number" | "boolean" | "object" | "array" | "null";
+/** A branch test: a type, an object that has any of the keys, or the fallback. */
+export type Test = { type: TypeName } | { has: readonly string[] } | { else: true };
+export type Case = readonly [Test, AnyNode];
+export interface ChoiceOptions {
+  /** What is expected, for "expected <expect>, got …" when no test holds. */
+  expect?: string;
+  typeHint?: (v: unknown) => string | undefined;
+}
+
+function testHolds(t: Test, v: unknown): boolean {
+  if ("else" in t) return true;
+  if ("has" in t) return isPlain(v) && t.has.some((k) => has(v, k));
+  switch (t.type) {
+    case "object":
+      return isPlain(v);
+    case "array":
+      return Array.isArray(v);
+    case "null":
+      return v === null;
+    default:
+      return typeof v === t.type;
+  }
+}
+
+/**
+ * An ordered table of [test, node]: the first test that holds names the branch (A0002.2, decision 5). No test
+ * holds: one issue with `expect`.
+ */
+export function choice<const C extends readonly Case[]>(cases: C, o: ChoiceOptions = {}): ChoiceNode<Infer<C[number][1]>> {
+  return choiceImpl(cases, o) as ChoiceNode<Infer<C[number][1]>>;
+}
+function choiceImpl(cases: readonly Case[], o: ChoiceOptions): ChoiceNode<unknown> {
+  return {
+    tag: "choice",
+    cases,
+    opts: o,
+    check(v, p, e) {
+      for (const [t, n] of cases) if (testHolds(t, v)) return n.check(v, p, e);
+      push(e, p, "no-branch", `expected ${o.expect ?? "a valid value"}, got ${show(v)}`, o.typeHint?.(v));
+    },
+    partial: () => choiceImpl(cases.map(([t, n]): Case => [t, n.partial?.() ?? n]), o) as ChoiceNode<PartialOf<unknown>>,
+  };
+}
+
+// ---- def, atomic
+
+/** A named definition: lazy (so definitions may recurse), checks through its node. `atomic`: its partial is itself. */
+export function def<T = unknown>(name: string, make: () => SchemaNode<T>, o: { atomic?: boolean } = {}): DefNode<T> {
+  let node: AnyNode | undefined;
+  let part: DefNode<unknown> | undefined;
+  const get = (): AnyNode => (node ??= make());
+  const d: DefNode<T> = {
+    tag: "def",
+    name,
+    get,
+    ...(o.atomic && { atomic: true }),
+    check: (v, p, e) => get().check(v, p, e),
+    partial() {
+      if (o.atomic) return d as unknown as DefNode<PartialOf<T>>;
+      const g = get();
+      if (!g.partial) return d as unknown as DefNode<PartialOf<T>>; // a leaf: its partial is itself, no second definition
+      return (part ??= def(`${name}Partial`, () => get().partial!())) as DefNode<PartialOf<T>>;
+    },
+  };
+  return d;
+}
+
+/** A node whose value is replaced whole in a merge (A0002.11): its partial is itself. Returns a new node. */
+export function atomic<T extends AnyNode>(n: T): T {
+  if (n.tag === "def") return def(n.name, () => n.get(), { atomic: true }) as T;
+  const a: AnyNode = { ...n, atomic: true, partial: () => a } as AnyNode;
+  return a as T;
+}
