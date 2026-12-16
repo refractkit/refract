@@ -8,9 +8,13 @@ theme/                   the root theme and the brand-blue island (TS)
 types/                   stand-in schema and builders; a stand-in until the real schema (M1.T1) replaces it
 refract.config.ts        build settings: css, scss and styled-components adapters
 refract.config.css-only.ts  the same with the css adapter alone
+refract.config.css-components.ts  the css-only build with `files: "components"`
 json/                    the JSON form of both themes (brand-blue extends ./theme.json)
 expected/full/           the manifest package for the full build (CSS, SCSS, styled-components)
 expected/css-only/       the manifest package for the CSS-only build
+expected/css-components/  the files of that build that differ from css-only/ (see below)
+expected/*/derivations.json  the data of the `derivations.js` module (below); the same in both packages
+expected/TRACE-derivations-components.md  its trace, picks and findings
 extras/                  a second golden theme (see below): theme/, refract.config.ts, json/, expected/
 structures/              a third golden theme, layout structures (see below): same layout as extras/
 harmony/                 a fourth golden theme, colour harmony and its clash case (see below)
@@ -18,6 +22,20 @@ harmony/                 a fourth golden theme, colour harmony and its clash cas
 
 The CSS-only variant differs from `full/` only in `manifest.json` (no `peers`, no `outputs.scss`/`outputs.styled`)
 and `package.json` (no scss/styled exports), and it drops `scss/` and `styled/`.
+
+`expected/*/derivations.json` is the golden for the `derivations.js` module the build prints (ADR 0008 decision 6): not
+code but `{ "data", "functions" }`. T4.S9 compares the module's data export to `data` per JSON path and the names of
+the functions it prints to `functions` as a set (`retheme`'s code is tested by behaviour). `data` lists every token
+with its variable, printed form, `dep` and the declarations (text or value, with the mode, scope or `@media` bind they
+are printed under), the seeds with their authored values, each resolved colour's ladder step, `alpha` or `contrast`
+parameters and cells, the ladders' `at` tables and the scales. `scratch/worked-example-0.2/check/derivations-data.mjs`
+(notes repo) writes it from the printed CSS and checks it against `colours.json`; `test/derivations.test.ts` checks it
+against `theme.css` and `scopes/blue.css`.
+
+`expected/css-components/` is the `files: "components"` build (ADR 0007 decision 1; T6.S6 compares against it): `theme.css`
+(tokens, reset, globals), `components/button.css` (every button part rule, each in its own layer block, after the same
+`@layer` statement), and the `package.json` (`./components/*.css`) and `manifest.json` (`files: "components"`) that
+differ. The island file `scopes/blue.css` is `css-only/`'s in both layouts (Q145), so it is not repeated.
 
 `extras/` is a second, CSS-only golden for the constructs the worked example leaves out: breakpoints and a container,
 `sets`, `vars`/`local`, a live seed, `external`, an instance part, a `nests: true` component and a moded part rule.

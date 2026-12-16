@@ -1,0 +1,17 @@
+{
+  "name": "refract-output",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": ["**/*.css"],
+  "exports": {
+    ".": { "types": "./index.d.ts", "default": "./index.js" },
+    "./theme.css": "./theme.css",
+    "./scopes/*.css": "./scopes/*.css",
+    "./components/*.css": "./components/*.css",
+    "./components/*": { "types": "./components/*.d.ts", "default": "./components/*.js" },
+    "./derivations": "./derivations.js",
+    "./raw": { "types": "./raw.d.ts", "default": "./raw.js" },
+    "./manifest.json": "./manifest.json"
+  }
+}
