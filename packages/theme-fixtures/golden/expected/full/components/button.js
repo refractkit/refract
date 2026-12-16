@@ -16,22 +16,22 @@ const root = /*#__PURE__*/ makePart({
 });
 // only what the part varies by state or axis (the override warning's input, ADR 0007 decision 7)
 root.varies = {
-  background: ["hover", "active", "pressed", "off", "kind"],
-  color: ["pressed", "off", "kind"],
+  background: ["hover", "active", "pressed", "kind"],
+  color: ["pressed", "kind"],
   "border-color": ["kind"],
   "border-radius": ["position"],
   "margin-inline-start": ["position"],
-  opacity: ["off"],
-  cursor: ["off"],
-  outline: ["focus-visible"],
-  "box-shadow": ["focus-visible"],
-  "z-index": ["focus-visible"],
+  opacity: ["disabled"],
+  cursor: ["disabled"],
+  outline: ["focusVisible"],
+  "box-shadow": ["focusVisible"],
+  "z-index": ["focusVisible"],
 };
 const icon = /*#__PURE__*/ makePart({
   component: "button", part: "icon", anchor: "df-button-icon", className: "df-button-icon", axes: {}, modes,
   attributes: ["data-df-theme", "data-df-tone", "data-df-size"],
 });
-icon.varies = { transform: ["within=root:hover"] };
+icon.varies = { transform: ["within(root/hover)"] };
 
 const parts = { root, icon };
 export default {

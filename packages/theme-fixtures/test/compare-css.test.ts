@@ -28,7 +28,7 @@ describe("canonCss on the goldens", () => {
     expectCssEqual(full, read("expected", "css-only", "theme.css"));
   });
   it("the first line is the layer statement", () => {
-    expect(canonFull[0]).toMatch(/^@layer! refract\.tokens, refract\.reset, .*refract\.env\.utilities$/);
+    expect(canonFull[0]).toMatch(/^@layer! refract\.tokens, refract\.reset, .*refract\.scopes\.d1, refract\.env\.parts$/);
   });
 });
 
@@ -49,7 +49,7 @@ describe("canonCss mutations of full/theme.css", () => {
 
   it("(c) two rules swapped inside one layer: same lines, different order", () => {
     const ruleA = ":where(*) {\n    margin: 0;\n    padding: 0;\n    border: 0;\n    font: inherit;\n    vertical-align: baseline;\n  }";
-    const ruleB = ":where(h1, h2, h3, h4, h5, h6) {\n    font-size: inherit;\n    font-weight: inherit;\n  }";
+    const ruleB = ":where(h1, h2, h3, h4, h5, h6) {\n    font-size: inherit;\n    font-weight: 700;\n  }";
     const bad = canonCss(mutate(mutate(full, ruleA, "@@A@@"), ruleB, ruleA).replace("@@A@@", ruleB));
     expect(delta(canonFull, bad)).toEqual({ only: [], added: [] });
     expect([...bad].sort()).toEqual([...canonFull].sort());
@@ -59,12 +59,12 @@ describe("canonCss mutations of full/theme.css", () => {
   });
 
   it("(d) the statement's last two names swapped changes only the statement line", () => {
-    const bad = canonCss(mutate(full, "refract.env.parts, refract.env.utilities;", "refract.env.utilities, refract.env.parts;"));
+    const bad = canonCss(mutate(full, "refract.scopes.d1, refract.env.parts;", "refract.env.parts, refract.scopes.d1;"));
     const d = delta(canonFull, bad);
     expect(d.only).toHaveLength(1);
-    expect(d.only[0]).toMatch(/^@layer! .*refract\.env\.parts, refract\.env\.utilities$/);
+    expect(d.only[0]).toMatch(/^@layer! .*refract\.scopes\.d1, refract\.env\.parts$/);
     expect(d.added).toHaveLength(1);
-    expect(d.added[0]).toMatch(/^@layer! .*refract\.env\.utilities, refract\.env\.parts$/);
+    expect(d.added[0]).toMatch(/^@layer! .*refract\.env\.parts, refract\.scopes\.d1$/);
   });
 
   it("(e) !important added shows (F1)", () => {

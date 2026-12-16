@@ -96,8 +96,6 @@ $df-typography-fontWeight-semibold: var(--df-typography-fontWeight-semibold);
 $df-typography-lineHeight: var(--df-typography-lineHeight);
 $df-typography-lineHeight-snug: var(--df-typography-lineHeight-snug);
 $df-typography-fontSize: var(--df-typography-fontSize);
-$df-typography-fontSize-px: var(--df-typography-fontSize-px);
-$df-typography-fontSize-ratio: var(--df-typography-fontSize-ratio);
 $df-typography-fontSize-xs: var(--df-typography-fontSize-xs);
 $df-typography-fontSize-sm: var(--df-typography-fontSize-sm);
 $df-typography-fontSize-md: var(--df-typography-fontSize-md);
@@ -261,8 +259,6 @@ $df-tokens: (
     ),
     "fontSize": (
       "DEFAULT": var(--df-typography-fontSize),
-      "px": var(--df-typography-fontSize-px),
-      "ratio": var(--df-typography-fontSize-ratio),
       "xs": var(--df-typography-fontSize-xs),
       "sm": var(--df-typography-fontSize-sm),
       "md": var(--df-typography-fontSize-md),
@@ -363,31 +359,31 @@ $df-tokens-static: (
     ),
     "blue": (
       "DEFAULT": #008cdd,
-      "50": #e1f1ff,
-      "100": #c2e2ff,
-      "200": #80c5ff,
-      "300": #33a6f8,
-      "400": #0086d3,
-      "500": #0068a5,
-      "600": #004b7a,
-      "700": #003051,
-      "800": #00182b,
-      "900": #00040a,
-      "950": #000001
+      "50": #f0f8ff,
+      "100": #ddefff,
+      "200": #b9deff,
+      "300": #88c8ff,
+      "400": #3aabfd,
+      "500": #008cdd,
+      "600": #0072b5,
+      "700": #005c93,
+      "800": #004672,
+      "900": #003253,
+      "950": #001f36
     ),
     "red": (
       "DEFAULT": #e03931,
-      "50": #ffe9e5,
-      "100": #ffd2cb,
-      "200": #ffa194,
-      "300": #ff6457,
-      "400": #e03931,
-      "500": #bc000b,
-      "600": #8b0006,
-      "700": #5d0002,
-      "800": #320001,
-      "900": #0d0000,
-      "950": #020000
+      "50": #fff4f2,
+      "100": #ffe5e1,
+      "200": #ffc8c0,
+      "300": #ffa195,
+      "400": #ff6557,
+      "500": #e03931,
+      "600": #c31114,
+      "700": #a10008,
+      "800": #7f0005,
+      "900": #5e0003,
+      "950": #3f0001
     ),
     "white": #ffffff,
     "accent": (
@@ -401,13 +397,13 @@ $df-tokens-static: (
       "on": #0b0a0f
     ),
     "danger": (
-      "DEFAULT": #e03931,
-      "hover": #ff6457,
-      "pressed": #ffa194,
-      "subtle": #ffd2cb,
-      "subtle-hover": #ffa194,
-      "subtle-pressed": #ff6457,
-      "text": #5d0002,
+      "DEFAULT": #ff6557,
+      "hover": #ffa195,
+      "pressed": #ffc8c0,
+      "subtle": #ffe5e1,
+      "subtle-hover": #ffc8c0,
+      "subtle-pressed": #ffa195,
+      "text": #a10008,
       "on": #0b0a0f
     ),
     "surface": (
@@ -451,8 +447,6 @@ $df-tokens-static: (
     ),
     "fontSize": (
       "DEFAULT": 1rem,
-      "px": 16,
-      "ratio": 1.25,
       "xs": 0.625rem,
       "sm": 0.8125rem,
       "md": 1rem,
@@ -521,29 +515,29 @@ $df-tokens-static: (
     "blue": (
       "colors": (
         "accent": (
-          "DEFAULT": #0086d3,
-          "hover": #33a6f8,
-          "pressed": #80c5ff,
-          "subtle": #c2e2ff,
-          "subtle-hover": #80c5ff,
-          "subtle-pressed": #33a6f8,
-          "text": #003051
+          "DEFAULT": #3aabfd,
+          "hover": #88c8ff,
+          "pressed": #b9deff,
+          "subtle": #ddefff,
+          "subtle-hover": #b9deff,
+          "subtle-pressed": #88c8ff,
+          "text": #005c93
         ),
-        "focus": #0086d3,
+        "focus": #3aabfd,
         "tone": (
-          "DEFAULT": #0086d3,
-          "fill-hover": #33a6f8,
-          "fill-pressed": #80c5ff,
-          "tint": #c2e2ff,
-          "tint-hover": #80c5ff,
-          "tint-pressed": #33a6f8,
-          "text": #003051,
-          "line": #0086d3
+          "DEFAULT": #3aabfd,
+          "fill-hover": #88c8ff,
+          "fill-pressed": #b9deff,
+          "tint": #ddefff,
+          "tint-hover": #b9deff,
+          "tint-pressed": #88c8ff,
+          "text": #005c93,
+          "line": #3aabfd
         )
       ),
       "effects": (
         "shadow": (
-          "focus": "0 0 0 3px #0086d3"
+          "focus": "0 0 0 3px #3aabfd"
         )
       )
     )

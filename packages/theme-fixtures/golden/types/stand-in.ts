@@ -1,5 +1,5 @@
 // P7.S1 run 5, variant D (the decided form, Q63/Q64): a plain, non-generic defineTheme against a stand-in schema type,
-// and ref(path: TokenPath | (string & {})) so the editor completes from out/tokens.d.ts and never shows a false error.
+// and ref(path: TokenPath | (string & {})) so the editor completes from `<theme>.tokens.d.ts` beside the theme file (Q320) and never shows a false error.
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface RefractPaths {}
 export type TokenPath = keyof RefractPaths extends never ? string : Extract<keyof RefractPaths, string>;
@@ -14,7 +14,7 @@ export interface TokenForm {
   variants?: Record<string, Value | { base?: Value; modes?: Record<string, unknown>; $description?: string; $extensions?: unknown }>;
   text?: Value | { base?: Value; modes?: Record<string, unknown> };
   modes?: Record<string, Record<string, Entry>>;
-  ladder?: { steps?: readonly (string | number)[]; at?: Record<string, unknown>; labels?: readonly (string | number)[] };
+  ladder?: true | string | { steps?: readonly (string | number)[]; at?: Record<string, unknown>; labels?: readonly (string | number)[] }; // a colour string is the seed (Q330)
   scale?: { steps?: readonly (string | number)[]; ratio?: string | number; precision?: number; unit?: string; curve?: string; factors?: readonly number[] };
   $description?: string;
   $extensions?: unknown;

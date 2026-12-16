@@ -1,0 +1,10 @@
+// The Dart Sass version guard (ADR 0010 decision 4, question 231): `_theme.scss` and `_api.scss` load it first. Dart Sass
+// before 1.50.0 leaves the parent selector `&` literally inside `:where(:not(.a > &))`, which the part mixins print;
+// `selector.nest` resolves it from 1.50.0, so a leftover `&` means the compiler is too old.
+@use "sass:meta";
+@use "sass:selector";
+@use "sass:string";
+
+@if string.index(meta.inspect(selector.nest(".refract-probe", ":where(:not(.a > &))")), "&") {
+  @error "Refract's SCSS needs Dart Sass 1.50.0 or later: this compiler leaves the parent selector & unresolved inside :where(:not(…)). Upgrade the sass package (npm install sass@latest).";
+}

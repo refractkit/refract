@@ -1,11 +1,6 @@
 // The layer-order statement (ADR 0007 decision 6), verbatim from theme.css. A Sass `@use` must come before any rule, so
 // the statement is a partial of its own that the theme, every component partial and every island `@use` first: Sass
 // emits a module once, so it prints once per compiled stylesheet and also when one partial is used alone.
-@layer refract.tokens, refract.reset, refract.globals.rules, refract.globals.scopes.d1,
-       refract.base.parts, refract.base.instances, refract.base.scopes.d1, refract.base.utilities,
-       refract.interactive.parts, refract.interactive.instances, refract.interactive.scopes.d1,
-       refract.interactive.utilities,
-       refract.selected.parts, refract.selected.instances, refract.selected.scopes.d1, refract.selected.utilities,
-       refract.invalid-disabled.parts, refract.invalid-disabled.instances, refract.invalid-disabled.scopes.d1,
-       refract.invalid-disabled.utilities,
-       refract.scopes.d1, refract.env.parts, refract.env.utilities;
+@layer refract.tokens, refract.reset, refract.globals.rules, refract.base.parts,
+       refract.interactive.parts, refract.selected.parts, refract.invalid-disabled.parts,
+       refract.scopes.d1, refract.env.parts;

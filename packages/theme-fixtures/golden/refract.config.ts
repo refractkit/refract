@@ -5,13 +5,18 @@ export default {
   themes: [
     { name: "diffract", theme: "./theme/theme.ts" },
     // a brand island: its own file, `data-df-brand="blue"`, depth d1 (it extends the root theme, no scoped ancestor)
-    { name: "blue", theme: "./theme/brand-blue.ts", scope: "island" },
+    { name: "blue", theme: "./theme/brand-blue.ts", route: "island" },
   ],
-  // S2 prints CSS + the manifest package; S3 SCSS and styled-components
-  adapters: [{ use: "css" }, { use: "scss" }, { use: "styled-components" }],
+  // S2 prints CSS + the manifest package; S3 SCSS and styled-components. `forcedColors` is off by default (R-OUT-7,
+  // Q247); this slice of Diffract turns it on, as Diffract does, so the goldens keep the derived focus-ring fix.
+  adapters: [
+    { use: "css", forcedColors: true },
+    { use: "scss", forcedColors: true },
+    { use: "styled-components", forcedColors: true },
+  ],
 } satisfies {
   prefix?: string;
   strategy?: "composed" | "atomic";
-  themes?: { name: string; theme: string; scope?: "island" | "mode"; selector?: string; package?: string }[];
+  themes?: { name: string; theme: string; route?: "island" | "mode"; selector?: string; out?: string; alias?: string; include?: string[]; package?: string; additions?: "note" | "error"; brands?: "mode" | "island" }[];
   adapters?: { use: string; name?: string; [k: string]: unknown }[];
 };

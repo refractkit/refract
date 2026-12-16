@@ -4,7 +4,7 @@
 // only as var(--…), no interpolation reads a prop, so a class never depends on props. The anchor class is the componentId.
 import * as sc from "styled-components";
 import { createElement } from "react";
-import { modes, scope } from "../index.js";
+import { scope } from "../index.js";
 import { LAYERS } from "./_layers.js";
 
 // the namespace import with the default interop (question 105): plain Node ESM hands over module.exports as the default
@@ -71,16 +71,22 @@ export const buttonStyles = {
   }
 
   @layer refract.interactive.parts {
-    &:where(:hover) {
-      background: var(--df-colors-tone-fill-hover);
+    @media (hover: hover) {
+      &:where(:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
+        background: var(--df-colors-tone-fill-hover);
+      }
     }
 
-    &:where([data-df-button-kind="soft"]:hover) {
-      background: var(--df-colors-tone-tint-hover);
+    @media (hover: hover) {
+      &:where([data-df-button-kind="soft"]:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
+        background: var(--df-colors-tone-tint-hover);
+      }
     }
 
-    &:where([data-df-button-kind="outline"]:hover) {
-      background: var(--df-colors-tone-tint);
+    @media (hover: hover) {
+      &:where([data-df-button-kind="outline"]:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
+        background: var(--df-colors-tone-tint);
+      }
     }
 
     &:where(:focus-visible) {
@@ -89,15 +95,15 @@ export const buttonStyles = {
       z-index: 1;
     }
 
-    &:where(:active) {
+    &:where(:active:not(:disabled, [disabled], [aria-disabled="true"])) {
       background: var(--df-colors-tone-fill-pressed);
     }
 
-    &:where([data-df-button-kind="soft"]:active) {
+    &:where([data-df-button-kind="soft"]:active:not(:disabled, [disabled], [aria-disabled="true"])) {
       background: var(--df-colors-tone-tint-pressed);
     }
 
-    &:where([data-df-button-kind="outline"]:active) {
+    &:where([data-df-button-kind="outline"]:active:not(:disabled, [disabled], [aria-disabled="true"])) {
       background: var(--df-colors-tone-tint-hover);
     }
   }
@@ -114,7 +120,6 @@ export const buttonStyles = {
 
     &:where([data-df-button-kind="outline"][aria-pressed="true"]) {
       background: var(--df-colors-tone-tint-pressed);
-      color: var(--df-colors-tone-text);
     }
   }
 
@@ -122,18 +127,6 @@ export const buttonStyles = {
     &:where(:disabled, [disabled], [aria-disabled="true"]) {
       opacity: var(--df-effects-opacity-disabled);
       cursor: not-allowed;
-      background: var(--df-colors-tone);
-      color: var(--df-colors-tone-on-fill);
-    }
-
-    &:where([data-df-button-kind="soft"]:is(:disabled, [disabled], [aria-disabled="true"])) {
-      background: var(--df-colors-tone-tint);
-      color: var(--df-colors-tone-text);
-    }
-
-    &:where([data-df-button-kind="outline"]:is(:disabled, [disabled], [aria-disabled="true"])) {
-      background: transparent;
-      color: var(--df-colors-tone-text);
     }
   }
 
@@ -166,10 +159,10 @@ export const buttonStyles = {
 
   @layer refract.interactive.parts {
     /* the one within read, written relative to & (the part), the anchor kept on the button */
-    :where(.df-button:hover:not(:disabled, [disabled], [aria-disabled="true"])) > &,
-    :where(.df-button:hover:not(:disabled, [disabled], [aria-disabled="true"])) > :where(:not(.df-button)) > &,
-    :where(.df-button:hover:not(:disabled, [disabled], [aria-disabled="true"])) &:where(:not(.df-button > &)):where(:not(.df-button > :where(:not(.df-button)) > &)) {
-      transform: translateX(2px);
+    @media (hover: hover) {
+      :where(.df-button:hover:not(:disabled, [disabled], [aria-disabled="true"])) & {
+        transform: translateX(2px);
+      }
     }
   }
 
@@ -230,29 +223,29 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
       --df-colors-violet-800: oklch(0.24 0.1318 295);
       --df-colors-violet-900: oklch(0.15 0.0824 295);
       --df-colors-blue: oklch(0.62 0.1561 245);
-      --df-colors-blue-50: oklch(0.95 0.0256 245);
-      --df-colors-blue-100: oklch(0.9 0.0521 245);
-      --df-colors-blue-200: oklch(0.8 0.1083 245);
-      --df-colors-blue-300: oklch(0.7 0.1561 245);
-      --df-colors-blue-400: oklch(0.6 0.151 245);
-      --df-colors-blue-500: oklch(0.5 0.1259 245);
-      --df-colors-blue-600: oklch(0.4 0.1007 245);
-      --df-colors-blue-700: oklch(0.3 0.0755 245);
-      --df-colors-blue-800: oklch(0.2 0.0503 245);
-      --df-colors-blue-900: oklch(0.1 0.0252 245);
-      --df-colors-blue-950: oklch(0.05 0.0127 245);
+      --df-colors-blue-50: oklch(0.975 0.0127 245);
+      --df-colors-blue-100: oklch(0.9432 0.0291 245);
+      --df-colors-blue-200: oklch(0.8849 0.0603 245);
+      --df-colors-blue-300: oklch(0.8107 0.102 245);
+      --df-colors-blue-400: oklch(0.7154 0.1561 245);
+      --df-colors-blue-500: oklch(0.62 0.1561 245);
+      --df-colors-blue-600: oklch(0.5344 0.1345 245);
+      --df-colors-blue-700: oklch(0.4583 0.1154 245);
+      --df-colors-blue-800: oklch(0.3822 0.0962 245);
+      --df-colors-blue-900: oklch(0.3061 0.0771 245);
+      --df-colors-blue-950: oklch(0.23 0.0579 245);
       --df-colors-red: oklch(0.6 0.205 28);
-      --df-colors-red-50: oklch(0.95 0.0249 28);
-      --df-colors-red-100: oklch(0.9 0.0521 28);
-      --df-colors-red-200: oklch(0.8 0.1146 28);
-      --df-colors-red-300: oklch(0.7 0.1911 28);
-      --df-colors-red-400: oklch(0.6 0.205 28);
-      --df-colors-red-500: oklch(0.5 0.2044 28);
-      --df-colors-red-600: oklch(0.4 0.1635 28);
-      --df-colors-red-700: oklch(0.3 0.1226 28);
-      --df-colors-red-800: oklch(0.2 0.0818 28);
-      --df-colors-red-900: oklch(0.1 0.0409 28);
-      --df-colors-red-950: oklch(0.05 0.0206 28);
+      --df-colors-red-50: oklch(0.975 0.0122 28);
+      --df-colors-red-100: oklch(0.9414 0.0294 28);
+      --df-colors-red-200: oklch(0.8799 0.0638 28);
+      --df-colors-red-300: oklch(0.8015 0.1136 28);
+      --df-colors-red-400: oklch(0.7007 0.1905 28);
+      --df-colors-red-500: oklch(0.6 0.205 28);
+      --df-colors-red-600: oklch(0.5188 0.205 28);
+      --df-colors-red-700: oklch(0.4466 0.1825 28);
+      --df-colors-red-800: oklch(0.3744 0.153 28);
+      --df-colors-red-900: oklch(0.3022 0.1235 28);
+      --df-colors-red-950: oklch(0.23 0.094 28);
       --df-colors-white: oklch(1 0 0);
       --df-colors-accent: var(--df-colors-violet-400);
       --df-colors-accent-hover: var(--df-colors-violet-300);
@@ -296,23 +289,21 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
       --df-typography-lineHeight: 1.5;
       --df-typography-lineHeight-snug: 1.25;
       --df-typography-fontSize: 1rem;
-      --df-typography-fontSize-px: 16;
-      --df-typography-fontSize-ratio: 1.25;
-      --df-typography-fontSize-xs: calc(round(var(--df-typography-fontSize-px) * pow(var(--df-typography-fontSize-ratio), -2), 1) / 16 * 1rem);
-      --df-typography-fontSize-sm: calc(round(var(--df-typography-fontSize-px) * pow(var(--df-typography-fontSize-ratio), -1), 1) / 16 * 1rem);
-      --df-typography-fontSize-md: calc(round(var(--df-typography-fontSize-px), 1) / 16 * 1rem);
-      --df-typography-fontSize-lg: calc(round(var(--df-typography-fontSize-px) * pow(var(--df-typography-fontSize-ratio), 1), 1) / 16 * 1rem);
-      --df-typography-fontSize-xl: calc(round(var(--df-typography-fontSize-px) * pow(var(--df-typography-fontSize-ratio), 2), 1) / 16 * 1rem);
-      --df-typography-fontSize-2xl: calc(round(var(--df-typography-fontSize-px) * pow(var(--df-typography-fontSize-ratio), 3), 1) / 16 * 1rem);
+      --df-typography-fontSize-xs: 0.625rem;
+      --df-typography-fontSize-sm: 0.8125rem;
+      --df-typography-fontSize-md: 1rem;
+      --df-typography-fontSize-lg: 1.25rem;
+      --df-typography-fontSize-xl: 1.5625rem;
+      --df-typography-fontSize-2xl: 1.9375rem;
       --df-typography-fontSize-control: var(--df-typography-fontSize-md);
       --df-layout-spacing: 4px;
-      --df-layout-spacing-2xs: calc(var(--df-layout-spacing) * 1);
-      --df-layout-spacing-xs: calc(var(--df-layout-spacing) * 2);
-      --df-layout-spacing-sm: calc(var(--df-layout-spacing) * 3);
-      --df-layout-spacing-md: calc(var(--df-layout-spacing) * 4);
-      --df-layout-spacing-lg: calc(var(--df-layout-spacing) * 6);
-      --df-layout-spacing-xl: calc(var(--df-layout-spacing) * 8);
-      --df-layout-spacing-2xl: calc(var(--df-layout-spacing) * 12);
+      --df-layout-spacing-2xs: 4px;
+      --df-layout-spacing-xs: 8px;
+      --df-layout-spacing-sm: 12px;
+      --df-layout-spacing-md: 16px;
+      --df-layout-spacing-lg: 24px;
+      --df-layout-spacing-xl: 32px;
+      --df-layout-spacing-2xl: 48px;
       --df-layout-spacing-control-x: var(--df-layout-spacing-md);
       --df-layout-spacing-control-y: var(--df-layout-spacing-xs);
       --df-layout-spacing-control-gap: var(--df-layout-spacing-xs);
@@ -343,9 +334,6 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
       --df-tone-accent: initial;
       --df-tone-neutral: var(--_,);
       --df-tone-danger: var(--_,);
-      --df-size-sm: var(--_,);
-      --df-size-md: initial;
-      --df-size-lg: var(--_,);
       color-scheme: light;
     }
 
@@ -501,9 +489,6 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
       --df-layout-spacing-control-y: var(--df-layout-spacing-xs);
       --df-layout-sizes-control: var(--df-layout-sizes-control-md);
       --df-borders-radius-control: var(--df-borders-radius-md);
-      --df-size-sm: var(--_,);
-      --df-size-md: initial;
-      --df-size-lg: var(--_,);
     }
 
     [data-df-size="sm"] {
@@ -512,9 +497,6 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
       --df-layout-spacing-control-y: var(--df-layout-spacing-xs);
       --df-layout-sizes-control: var(--df-layout-sizes-control-sm);
       --df-borders-radius-control: var(--df-borders-radius-sm);
-      --df-size-sm: initial;
-      --df-size-md: var(--_,);
-      --df-size-lg: var(--_,);
       /* padding: see refract docs, flip cost */
       --df-_pad-size-1: 0;
     }
@@ -525,9 +507,6 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
       --df-layout-spacing-control-y: var(--df-layout-spacing-sm);
       --df-layout-sizes-control: var(--df-layout-sizes-control-lg);
       --df-borders-radius-control: var(--df-borders-radius-md);
-      --df-size-sm: var(--_,);
-      --df-size-md: var(--_,);
-      --df-size-lg: initial;
       /* padding: see refract docs, flip cost */
       --df-_pad-size-1: 0;
       --df-_pad-size-2: 0;
@@ -549,7 +528,7 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
 
     :where(h1, h2, h3, h4, h5, h6) {
       font-size: inherit;
-      font-weight: inherit;
+      font-weight: 700;
     }
 
     :where(ul, ol) {
@@ -587,17 +566,20 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
   }
 
   @layer refract.globals.rules {
+    :root,
+    [data-df-theme] {
+      color: var(--df-colors-text);
+      background-color: var(--df-colors-surface);
+    }
+
     body {
       margin: 0;
       font-family: var(--df-typography-fontFamily);
       line-height: var(--df-typography-lineHeight);
-      color: var(--df-colors-text);
-      background: var(--df-colors-surface);
     }
   }
 `;
 
-/** Registry modes on any element (ADR 0003): `<Modes theme="dark" as="main">`. */
-export const Modes = ({ as: Tag = "div", theme, tone, size, ...rest }) => createElement(Tag, { ...modes({ theme, tone, size }), ...rest });
-/** A scope's markup form from the manifest, for either route: `<Scope name="blue" as="section">`. */
-export const Scope = ({ name, as: Tag = "div", ...rest }) => createElement(Tag, { ...scope(name), ...rest });
+/** A brand and registry modes on any element (ADR 0010 decision 8, Q345): `<Scope value="blue" as="section">`,
+ *  `<Scope value={{ theme: "dark" }} as="main">`. `value` takes what `scope()` takes, so no mode name meets styled-components' `theme` prop. */
+export const Scope = ({ value, as: Tag = "div", ...rest }) => createElement(Tag, { ...scope(value), ...rest });

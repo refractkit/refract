@@ -1,5 +1,6 @@
 // The entry for every stylesheet but the root one: emits nothing (ADR 0010 decision 4, question 178). It forwards the
 // token variables and the mixins, so `$df-colors-accent` and `@include df-button` work with no namespace
-// (`@use "@theme-registry/manifest/scss/api" as *;`) without printing the theme again.
+// (`@use "refract/scss/api" as *;`) without printing the theme again.
+@use "guard"; // Dart Sass 1.50.0 or later (question 231)
 @forward "tokens";
 @forward "mixins";

@@ -1,10 +1,10 @@
 import type { StyledComponent } from "styled-components";
 import type { FunctionComponent, ReactNode, JSX } from "react";
-import type { ModeProps, ButtonKind, ButtonPosition } from "../components/button.js";
+import type { ButtonKind, ButtonPosition } from "../components/button.js";
 
-export { modes, scope, elements, portalHost, portalProps } from "../index.js";
-export type { ScopeName, Attributes } from "../index.js";
-import type { ScopeName } from "../index.js";
+export { scope, elements, portalHost, portalProps } from "../index.js";
+export type { ScopeName, ScopeInput, Attributes } from "../index.js";
+import type { ScopeInput } from "../index.js";
 
 /** The layer-order statement every component block and GlobalStyle starts with (ADR 0010 decision 3). */
 export declare const LAYERS: string;
@@ -12,7 +12,7 @@ export declare const LAYERS: string;
 /** The theme lists no utility family, so `overrides` has no key to give: `{}` is its only value (ADR 0007 decision 7). */
 export type NoOverrides = Readonly<Record<string, never>>;
 
-/** Props a styled button takes: its own axes, `overrides` and, on a root, `instance` (ADR 0010 decision 3). */
+/** Props a styled button takes: its own axes (registry modes: `<Button {...scope({ theme: "dark" })} />`), `overrides` and, on a root, `instance` (ADR 0010 decision 3). */
 export interface ButtonProps {
   kind?: ButtonKind;
   position?: ButtonPosition;
@@ -31,10 +31,8 @@ export declare const ButtonIcon: StyledComponent<"span", ButtonIconProps>;
 export declare const GlobalStyle: FunctionComponent<object>;
 export declare const buttonStyles: { readonly root: import("styled-components").RuleSet<object>; readonly icon: import("styled-components").RuleSet<object> };
 
-/** Registry modes on any element: `<Modes theme="dark" as="main">`. */
-export declare const Modes: (props: ModeProps & { as?: keyof JSX.IntrinsicElements; children?: ReactNode } & Record<string, unknown>) => JSX.Element;
-/** A scope's markup form on an element: `<Scope name="blue">`. */
-export declare const Scope: (props: { name: ScopeName; as?: keyof JSX.IntrinsicElements; children?: ReactNode } & Record<string, unknown>) => JSX.Element;
+/** A brand and registry modes on any element: `<Scope value="blue">`, `<Scope value={{ theme: "dark" }} as="main">`; `value` takes what `scope()` takes. */
+export declare const Scope: (props: { value: ScopeInput; as?: keyof JSX.IntrinsicElements; children?: ReactNode } & Record<string, unknown>) => JSX.Element;
 
 export interface ThemeTree {
   readonly colors: {
@@ -158,8 +156,6 @@ export interface ThemeTree {
     };
     readonly fontSize: {
       readonly DEFAULT: string;
-      readonly px: number;
-      readonly ratio: number;
       readonly xs: string;
       readonly sm: string;
       readonly md: string;
@@ -378,8 +374,6 @@ export interface VarsTree {
     };
     readonly fontSize: {
       readonly DEFAULT: string;
-      readonly px: string;
-      readonly ratio: string;
       readonly xs: string;
       readonly sm: string;
       readonly md: string;

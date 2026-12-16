@@ -6,12 +6,9 @@
     "strategy": "composed",
     "root": ":root",
     "layers": [
-      "refract.tokens", "refract.reset", "refract.globals.rules", "refract.globals.scopes.d1",
-      "refract.base.parts", "refract.base.instances", "refract.base.scopes.d1", "refract.base.utilities",
-      "refract.interactive.parts", "refract.interactive.instances", "refract.interactive.scopes.d1", "refract.interactive.utilities",
-      "refract.selected.parts", "refract.selected.instances", "refract.selected.scopes.d1", "refract.selected.utilities",
-      "refract.invalid-disabled.parts", "refract.invalid-disabled.instances", "refract.invalid-disabled.scopes.d1", "refract.invalid-disabled.utilities",
-      "refract.scopes.d1", "refract.env.parts", "refract.env.utilities"
+      "refract.tokens", "refract.reset", "refract.globals.rules", "refract.base.parts",
+      "refract.interactive.parts", "refract.selected.parts", "refract.invalid-disabled.parts",
+      "refract.scopes.d1", "refract.env.parts"
     ]
   },
   "modes": {
@@ -36,14 +33,14 @@
   "components": {
     "button": {
       "$description": "Diffract's button: three kinds, a group position, a leading icon.",
-      "$extensions": { "com.theme-registry.refract.profile": { "source": "components.button" } },
+      "$extensions": { "com.refractkit.profile": { "source": "components.button" } },
       "parts": {
         "root": {
           "anchor": "df-button",
           "className": "df-button",
           "styles": {
-            "states": ["hover", "active", "focus-visible", "off"],
-            "aria": ["pressed"],
+            "states": ["hover", "focusVisible", "active", "pressed", "disabled"],
+            "aria": [],
             "data": [],
             "properties": {
               "font-family": { "conditions": ["base"], "axes": [], "reads": ["--df-typography-fontFamily"] },
@@ -63,26 +60,26 @@
               "border-style": { "conditions": ["base"], "axes": [], "reads": [] },
               "border-color": { "conditions": ["base", "kind=outline"], "axes": ["kind"], "reads": ["--df-colors-tone-line"] },
               "background": {
-                "conditions": ["base", "hover", "active", "pressed", "off", "kind=soft", "kind=soft+hover", "kind=soft+active", "kind=soft+pressed", "kind=soft+off", "kind=outline", "kind=outline+hover", "kind=outline+active", "kind=outline+pressed", "kind=outline+off"],
+                "conditions": ["base", "hover", "active", "pressed", "kind=soft", "kind=soft:hover", "kind=soft:active", "kind=soft:pressed", "kind=outline", "kind=outline:hover", "kind=outline:active", "kind=outline:pressed"],
                 "axes": ["kind"],
                 "reads": ["--df-colors-tone", "--df-colors-tone-fill-hover", "--df-colors-tone-fill-pressed", "--df-colors-tone-tint", "--df-colors-tone-tint-hover", "--df-colors-tone-tint-pressed"]
               },
               "color": {
-                "conditions": ["base", "pressed", "off", "kind=soft", "kind=soft+pressed", "kind=soft+off", "kind=outline", "kind=outline+pressed", "kind=outline+off"],
+                "conditions": ["base", "pressed", "kind=soft", "kind=soft:pressed", "kind=outline"],
                 "axes": ["kind"],
                 "reads": ["--df-colors-tone-on-fill", "--df-colors-tone-text"]
               },
-              "cursor": { "conditions": ["base", "off"], "axes": [], "reads": [] },
+              "cursor": { "conditions": ["base", "disabled"], "axes": [], "reads": [] },
               "user-select": { "conditions": ["base"], "axes": [], "reads": [] },
               "white-space": { "conditions": ["base"], "axes": [], "reads": [] },
               "text-decoration": { "conditions": ["base"], "axes": [], "reads": [] },
               "transition-property": { "conditions": ["base"], "axes": [], "reads": [] },
               "transition-duration": { "conditions": ["base", "reduced-motion"], "axes": [], "reads": ["--df-animation-duration-fast"] },
               "transition-timing-function": { "conditions": ["base"], "axes": [], "reads": ["--df-animation-easing"] },
-              "outline": { "conditions": ["focus-visible"], "axes": [], "reads": [] },
-              "box-shadow": { "conditions": ["focus-visible"], "axes": [], "reads": ["--df-effects-shadow-focus"] },
-              "z-index": { "conditions": ["focus-visible"], "axes": [], "reads": [] },
-              "opacity": { "conditions": ["off"], "axes": [], "reads": ["--df-effects-opacity-disabled"] },
+              "outline": { "conditions": ["focusVisible"], "axes": [], "reads": [] },
+              "box-shadow": { "conditions": ["focusVisible"], "axes": [], "reads": ["--df-effects-shadow-focus"] },
+              "z-index": { "conditions": ["focusVisible"], "axes": [], "reads": [] },
+              "opacity": { "conditions": ["disabled"], "axes": [], "reads": ["--df-effects-opacity-disabled"] },
               "border-start-end-radius": { "conditions": ["position=first"], "axes": ["position"], "reads": [] },
               "border-end-end-radius": { "conditions": ["position=first"], "axes": ["position"], "reads": [] },
               "border-start-start-radius": { "conditions": ["position=last"], "axes": ["position"], "reads": [] },
@@ -94,7 +91,7 @@
           "requires": {},
           "element": "button",
           "stateAttributes": {},
-          "$extensions": { "com.theme-registry.refract.profile": { "source": "components.button.parts.root" } }
+          "$extensions": { "com.refractkit.profile": { "source": "components.button.parts.root" } }
         },
         "icon": {
           "anchor": "df-button-icon",
@@ -111,14 +108,14 @@
               "transition-property": { "conditions": ["base"], "axes": [], "reads": [] },
               "transition-duration": { "conditions": ["base", "reduced-motion"], "axes": [], "reads": ["--df-animation-duration-fast"] },
               "transition-timing-function": { "conditions": ["base"], "axes": [], "reads": ["--df-animation-easing"] },
-              "transform": { "conditions": ["within=root:hover"], "axes": [], "reads": [] }
+              "transform": { "conditions": ["within(root/hover)"], "axes": [], "reads": [] }
             }
           },
           "attributes": ["data-df-theme", "data-df-tone", "data-df-size"],
           "requires": { "within": "root" },
           "element": "span",
           "stateAttributes": {},
-          "$extensions": { "com.theme-registry.refract.profile": { "source": "components.button.parts.icon" } }
+          "$extensions": { "com.refractkit.profile": { "source": "components.button.parts.icon" } }
         }
       },
       "axes": {
@@ -140,8 +137,7 @@
       "route": "island",
       "attributes": { "data-df-brand": "blue" },
       "depth": 1,
-      "file": "./scopes/blue.css",
-      "generated": {}
+      "file": "./scopes/blue.css"
     }
   },
   "presets": {},
@@ -241,8 +237,6 @@
     "typography.lineHeight": { "variable": "--df-typography-lineHeight", "kind": "number" },
     "typography.lineHeight.snug": { "variable": "--df-typography-lineHeight-snug", "kind": "number" },
     "typography.fontSize": { "variable": "--df-typography-fontSize", "kind": "length" },
-    "typography.fontSize.px": { "variable": "--df-typography-fontSize-px", "kind": "number" },
-    "typography.fontSize.ratio": { "variable": "--df-typography-fontSize-ratio", "kind": "number" },
     "typography.fontSize.xs": { "variable": "--df-typography-fontSize-xs", "kind": "length" },
     "typography.fontSize.sm": { "variable": "--df-typography-fontSize-sm", "kind": "length" },
     "typography.fontSize.md": { "variable": "--df-typography-fontSize-md", "kind": "length" },
@@ -280,11 +274,10 @@
     "effects.shadow": { "variable": "--df-effects-shadow", "kind": "shadow" },
     "effects.shadow.sm": { "variable": "--df-effects-shadow-sm", "kind": "shadow" },
     "effects.shadow.focus": { "variable": "--df-effects-shadow-focus", "kind": "shadow" },
-    "animation.duration": { "variable": "--df-animation-duration", "kind": "duration" },
-    "animation.duration.fast": { "variable": "--df-animation-duration-fast", "kind": "duration" },
+    "animation.duration": { "variable": "--df-animation-duration", "kind": "time" },
+    "animation.duration.fast": { "variable": "--df-animation-duration-fast", "kind": "time" },
     "animation.easing": { "variable": "--df-animation-easing", "kind": "easing" }
   },
-  "generated": {},
   "peers": { "react": ">=18", "styled-components": "^6" },
   "outputs": {
     "css": {
@@ -302,7 +295,7 @@
       "subpath": "./styled",
       "options": { "values": "live", "forcedColors": true },
       "contract": {
-        "import": "@theme-registry/manifest/styled",
+        "import": "@refract-theme/styled",
         "parts": {
           "button.root": { "export": "Button", "element": "button", "props": { "kind": ["solid", "soft", "outline"], "position": ["none", "first", "middle", "last"] } },
           "button.icon": { "export": "ButtonIcon", "element": "span", "props": {} }

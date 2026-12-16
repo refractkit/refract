@@ -9,24 +9,24 @@ export const lookup = (map, name) => {
   return map[name];
 };
 
-/** Write registry modes (`{ theme: "dark" }`) as attributes; a value is always written, the default included. */
-export const modeAttributes = (registry, props, owner) => {
+/** The one markup helper (ADR 0005 decision 4, Q345): `scope({ brand?, <mode>? })` writes a brand's markup form and
+ *  registry modes as attributes; `scope("blue")` is `scope({ brand: "blue" })`. A mode value is always written, the default included. */
+export const scopeAttributes = (scopes, registry, input, owner = "scope") => {
   const out = {};
-  for (const [name, value] of Object.entries(props ?? {})) {
+  const props = typeof input === "string" ? { brand: input } : input ?? {};
+  for (const [name, value] of Object.entries(props)) {
     if (value === undefined) continue;
-    if (name === "brand") { warn(`${owner}: "brand" is not a mode; use scope(name)`); continue; }
+    if (name === "brand") {
+      const entry = lookup(scopes, value);
+      if (entry) Object.assign(out, entry.attributes, entry.class ? { className: entry.class } : {});
+      continue;
+    }
     const mode = registry[name];
-    if (!mode) { warn(`${owner}: unknown mode "${name}" (known: ${Object.keys(registry).join(", ")})`); continue; }
+    if (!mode) { warn(`${owner}: unknown mode "${name}" (known: brand, ${Object.keys(registry).join(", ")})`); continue; }
     if (!mode.values.includes(value)) { warn(`${owner}: "${value}" is not a value of mode "${name}" (${mode.values.join(", ")})`); continue; }
     out[mode.attribute] = value;
   }
   return out;
-};
-
-/** The element's markup form for a scope (`scope("blue")`), the same for either route. */
-export const scopeAttributes = (scopes, name) => {
-  const entry = lookup(scopes, name);
-  return entry ? { ...entry.attributes, ...(entry.class ? { className: entry.class } : {}) } : {};
 };
 
 /** What a portalled element needs from its trigger: the nearest scope and the nearest value of every mode. */
@@ -50,18 +50,20 @@ const alternatives = (def, props) => {
   return result.map((tail) => `.${def.className}${tail}`).join(", ");
 };
 
-/** One part's helper: `(props?, overrides?) => { className, ...attributes }`, with its data on the function. */
+/** One part's helper: `(props?, overrides?) => { className, ...attributes }`, with its data on the function. A `className`
+ *  prop is added after the part's class (`button({ className: "mt-2" })`), as cva and tailwind-variants merge. */
 export const makePart = (def) => {
   const { component, part, className, axes, modes, attributes } = def;
   const helper = (props = {}, overrides = {}) => {
     const out = { className };
     for (const [name, value] of Object.entries(props)) {
       if (value === undefined) continue;
+      if (name === "className") { if (value) out.className += ` ${value}`; continue; } // added, never replacing the part's class
       const axis = axes[name];
       if (axis) {
         if (!axis.values.includes(value)) warn(`${component}.${part}: "${value}" is not a value of axis "${name}" (${axis.values.join(", ")})`);
         else if (value !== axis.default) out[axis.attribute] = value;
-      } else if (modes[name]) Object.assign(out, modeAttributes(modes, { [name]: value }, `${component}.${part}`));
+      } else if (modes[name]) warn(`${component}.${part}: "${name}" is a mode; set it with the scope({ ${name}: … }) spread`);
       else warn(`${component}.${part}: unknown prop "${name}"`);
     }
     if (overrides.instance) out.className += ` ${overrides.instance}`;

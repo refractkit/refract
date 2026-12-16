@@ -1,4 +1,4 @@
-import { modeAttributes, portalAttributes, scopeAttributes } from "./_runtime.js";
+import { portalAttributes, scopeAttributes } from "./_runtime.js";
 
 export const theme = {
   name: "diffract",
@@ -6,12 +6,9 @@ export const theme = {
   strategy: "composed",
   root: ":root",
   layers: [
-    "refract.tokens", "refract.reset", "refract.globals.rules", "refract.globals.scopes.d1",
-    "refract.base.parts", "refract.base.instances", "refract.base.scopes.d1", "refract.base.utilities",
-    "refract.interactive.parts", "refract.interactive.instances", "refract.interactive.scopes.d1", "refract.interactive.utilities",
-    "refract.selected.parts", "refract.selected.instances", "refract.selected.scopes.d1", "refract.selected.utilities",
-    "refract.invalid-disabled.parts", "refract.invalid-disabled.instances", "refract.invalid-disabled.scopes.d1", "refract.invalid-disabled.utilities",
-    "refract.scopes.d1", "refract.env.parts", "refract.env.utilities",
+    "refract.tokens", "refract.reset", "refract.globals.rules", "refract.base.parts",
+    "refract.interactive.parts", "refract.selected.parts", "refract.invalid-disabled.parts",
+    "refract.scopes.d1", "refract.env.parts",
   ],
 };
 const registry = {
@@ -21,14 +18,13 @@ const registry = {
 };
 const scopes = { blue: { route: "island", attributes: { "data-df-brand": "blue" } } };
 
-/** Registry modes as attributes, for any element: `<main {...modes({ theme: "dark" })}>`. */
-export const modes = (props) => modeAttributes(registry, props, "modes");
-/** A scope's markup form, the same for an island and a brand-mode child: `<section {...scope("blue")}>`. */
-export const scope = (name) => scopeAttributes(scopes, name);
+/** The one markup helper, for any element: `<main {...scope({ theme: "dark" })}>`, `<section {...scope("blue")}>` (the brand
+ *  shorthand), `scope({ brand: "blue", tone: "danger" })`. A brand's markup form is the same for an island and a brand-mode child. */
+export const scope = (input) => scopeAttributes(scopes, registry, input);
 /** Global elements with attributes of their own: none in this theme. */
 export const elements = {};
 /** Attributes for a portal host: the scope's markup form and the modes given. */
-export const portalHost = ({ scope: name, modes: given } = {}) => ({ ...(name ? scope(name) : {}), ...modes(given) });
+export const portalHost = ({ scope: name, modes: given } = {}) => ({ ...(name ? scope(name) : {}), ...scope(given) });
 /** Attributes that give portalled content the trigger's scope and mode values. */
 export const portalProps = (trigger) =>
   portalAttributes([...Object.values(registry).map((mode) => mode.attribute), ...Object.values(scopes).flatMap((s) => Object.keys(s.attributes))], trigger);

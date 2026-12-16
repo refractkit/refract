@@ -4,11 +4,16 @@ export type ThemeMode = "light" | "dark";
 export type ToneMode = "accent" | "neutral" | "danger";
 export type SizeMode = "sm" | "md" | "lg";
 
-/** Registry modes any part helper takes; a missing one inherits, a given one is always written. */
-export interface ModeProps {
+/** The registry modes: set with the `scope({ … })` spread, not on a helper. */
+export interface ModeValues {
   theme?: ThemeMode;
   tone?: ToneMode;
   size?: SizeMode;
+}
+/** Props any part helper takes: its axes. Registry modes go in the `scope({ … })` spread. */
+export interface ModeProps {
+  /** Extra classes, added after the part's own (never replacing it). */
+  className?: string;
 }
 export interface ButtonRootProps extends ModeProps {
   kind?: ButtonKind;

@@ -3,65 +3,7 @@
   "extends": "./theme.json",
   "colors": {
     "accent": {
-      "base": {
-        "ref": "colors.blue.400"
-      },
-      "variants": {
-        "hover": {
-          "ref": "colors.blue.300"
-        },
-        "pressed": {
-          "ref": "colors.blue.200"
-        },
-        "subtle": {
-          "base": {
-            "ref": "colors.blue.100"
-          },
-          "modes": {
-            "theme": {
-              "dark": {
-                "ref": "colors.blue.700"
-              }
-            }
-          }
-        },
-        "subtle-hover": {
-          "base": {
-            "ref": "colors.blue.200"
-          },
-          "modes": {
-            "theme": {
-              "dark": {
-                "ref": "colors.blue.600"
-              }
-            }
-          }
-        },
-        "subtle-pressed": {
-          "base": {
-            "ref": "colors.blue.300"
-          },
-          "modes": {
-            "theme": {
-              "dark": {
-                "ref": "colors.blue.500"
-              }
-            }
-          }
-        },
-        "text": {
-          "base": {
-            "ref": "colors.blue.700"
-          },
-          "modes": {
-            "theme": {
-              "dark": {
-                "ref": "colors.blue.200"
-              }
-            }
-          }
-        }
-      }
+      "palette": "blue"
     }
   }
 }

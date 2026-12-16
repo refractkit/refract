@@ -1,11 +1,6 @@
-@layer refract.tokens, refract.reset, refract.globals.rules, refract.globals.scopes.d1,
-       refract.base.parts, refract.base.instances, refract.base.scopes.d1, refract.base.utilities,
-       refract.interactive.parts, refract.interactive.instances, refract.interactive.scopes.d1,
-       refract.interactive.utilities,
-       refract.selected.parts, refract.selected.instances, refract.selected.scopes.d1, refract.selected.utilities,
-       refract.invalid-disabled.parts, refract.invalid-disabled.instances, refract.invalid-disabled.scopes.d1,
-       refract.invalid-disabled.utilities,
-       refract.scopes.d1, refract.env.parts, refract.env.utilities;
+@layer refract.tokens, refract.reset, refract.globals.rules, refract.base.parts,
+       refract.interactive.parts, refract.selected.parts, refract.invalid-disabled.parts,
+       refract.scopes.d1, refract.env.parts;
 
 @layer refract.scopes.d1 {
   [data-df-brand="blue"] {
@@ -26,6 +21,12 @@
     --df-colors-tone-text: var(--df-tone-accent, var(--df-colors-accent-text)) var(--df-tone-neutral, var(--df-colors-text)) var(--df-tone-danger, var(--df-colors-danger-text));
     --df-colors-tone-line: var(--df-tone-accent, var(--df-colors-accent)) var(--df-tone-neutral, var(--df-colors-border)) var(--df-tone-danger, var(--df-colors-danger));
     --df-effects-shadow-focus: 0 0 0 3px var(--df-colors-focus);
+  }
+
+  /* globals.themeSurface on the island's scope element (ADR 0002 d13, Q408) */
+  [data-df-brand="blue"] {
+    color: var(--df-colors-text);
+    background-color: var(--df-colors-surface);
   }
 
   [data-df-brand="blue"] :where([data-df-theme="light"]) {
