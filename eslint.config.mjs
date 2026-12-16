@@ -1,8 +1,53 @@
 // Lint for the workspace packages' sources and tests. Typecheck (`pnpm typecheck`) stays the type gate; this
-// catches what types don't: unused code, unsafe patterns, mistakes typescript-eslint knows about.
+// catches what types don't: unused code, unsafe patterns, mistakes typescript-eslint knows about, and (below)
+// the import-direction rule (goal 4, conventions C34/C35).
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 import prettier from "eslint-config-prettier";
+import { builtinModules } from "node:module";
+
+// Boundaries (conventions C34/C35). Relative-path direction inside `packages/refract/src` is NOT linted here: it is
+// checked on resolved paths by `packages/refract/test/import-direction.test.ts` (a `../` count can't be exact).
+// What lint does cover is what string matching gets exactly right: Node built-ins and globals outside `cli/`, and
+// package names in the other workspace packages.
+const NODE_MSG = "Node built-ins are for cli/ only: core and subsystems run in a Worker, so take the value as an argument.";
+const builtins = [...new Set(builtinModules.filter((n) => !n.startsWith("_")).flatMap((n) => [n.replace(/^node:/, ""), `node:${n.replace(/^node:/, "")}`]))];
+const topLevel = [...new Set(builtins.filter((n) => !n.startsWith("node:")).map((n) => n.split("/")[0]))];
+const nodeBan = {
+  files: ["packages/refract/src/**/*.ts"],
+  ignores: ["packages/refract/src/cli/**"],
+  rules: {
+    "no-restricted-imports": ["error", { paths: builtins.map((name) => ({ name, message: NODE_MSG })), patterns: [{ group: ["node:*", ...topLevel.map((n) => `${n}/*`)], message: NODE_MSG }] }],
+    "no-restricted-globals": ["error", ...["process", "Buffer", "require", "__dirname", "__filename", "global"].map((name) => ({ name, message: NODE_MSG }))],
+    // `import("node:fs")`: no-restricted-imports does not see dynamic imports.
+    "no-restricted-syntax": ["error", { selector: `ImportExpression > :matches(Literal[value=/^node:/], ${builtins.filter((n) => !n.startsWith("node:")).map((n) => `Literal[value="${n}"]`).join(", ")})`, message: NODE_MSG }],
+  },
+};
+
+const ADAPTERS = ["refract-css", "refract-scss", "refract-styled-components", "refract-json", "refract-dtcg"];
+const TOOLS = ["refract-tools", "refract-migrate", "refract-starter", "refract-dtcg-import", "refract-mcp", "refract-figma", "create-refract-theme"];
+const pkgGlob = (names, dir) => names.map((n) => `packages/${n}/${dir}/**/*.ts`);
+const ADAPTER_MSG = "An adapter imports `@refractkit/core/adapter` only (the output interface and naming helper): no root, no deep path, no other package.";
+const TOOL_MSG = "A tool package imports core's public entries and adapter packages' roots: no deep path.";
+// Regexes, not globs: gitignore-style groups can't both exclude a package and re-include its `/adapter`.
+const rx = (regex, message) => ({ regex, message });
+const adapterPatterns = (root) => [
+  // The other package of each family, and any deep path; `/adapter` (and, for tests, the core root) is the way in.
+  rx(root ? "^@theme-registry/refract/(?!adapter$)" : "^@theme-registry/refract(/(?!adapter$)|$)", ADAPTER_MSG),
+  rx("^@theme-registry/refract-", ADAPTER_MSG),
+  rx(root ? "^@refractkit/(?!core(/adapter)?$)" : "^@refractkit/(?!core/adapter$)", ADAPTER_MSG),
+];
+const packageBlocks = [
+  { files: pkgGlob(ADAPTERS, "src"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(false) }] } },
+  // Adapter tests may also use the core root (to build a theme to print).
+  { files: pkgGlob(ADAPTERS, "test"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(true) }] } },
+  { files: [...pkgGlob(TOOLS, "src"), ...pkgGlob(TOOLS, "test")], rules: { "no-restricted-imports": ["error", { patterns: [
+    rx("^@theme-registry/refract/(?!adapter$)", TOOL_MSG),
+    rx("^@theme-registry/refract-[^/]+/", TOOL_MSG),
+    rx("^@refractkit/(?!core/adapter$)[^/]+/", TOOL_MSG),
+  ] }] } },
+];
+const boundaries = [nodeBan, ...packageBlocks];
 
 export default tseslint.config(
   { ignores: ["**/dist/**", "**/node_modules/**", "**/*.d.ts"] },
@@ -16,4 +61,5 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", destructuredArrayIgnorePattern: "^_", caughtErrors: "none" }],
     },
   },
+  ...boundaries,
 );

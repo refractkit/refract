@@ -47,6 +47,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      eslint:
+        specifier: ^9.39.5
+        version: 9.39.5
       rimraf:
         specifier: ^5.0.5
         version: 5.0.10

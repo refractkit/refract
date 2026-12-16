@@ -12,14 +12,16 @@ describe("0.2 skeleton", () => {
     ["index", () => import("../src/index")],
     ["core", () => import("../src/core/index")],
     ["subsystems", () => import("../src/subsystems/index")],
-    ["kit", () => import("../src/kit/index")],
+    ["core/output", () => import("../src/core/output/index")],
+    ["core/names", () => import("../src/core/names/index")],
+    ["adapter", () => import("../src/adapter")],
     ["cli", () => import("../src/cli/index")],
   ])("the %s barrel exists and loads", async (_name, load) => {
     await expect(load()).resolves.toBeDefined();
   });
 
-  it("declares exactly the subpaths ., ./kit and ./package.json", () => {
-    expect(Object.keys(pkg.exports).sort()).toEqual([".", "./kit", "./package.json"]);
+  it("declares exactly the subpaths ., ./adapter and ./package.json", () => {
+    expect(Object.keys(pkg.exports).sort()).toEqual([".", "./adapter", "./package.json"]);
   });
 
   // Runs after `pnpm -r build` (the gate order); skipped on a fresh clone with no dist.

@@ -3,8 +3,8 @@
     "entry": "packages/refract/dist/index.esm.js",
     "maxGzip": 52224
   },
-  "@theme-registry/refract/kit": {
-    "entry": "packages/refract/dist/kit.esm.js",
+  "@theme-registry/refract/adapter": {
+    "entry": "packages/refract/dist/adapter.esm.js",
     "maxGzip": 52224
   }
 }
