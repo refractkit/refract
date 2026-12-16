@@ -23,9 +23,9 @@ root.varies = {
   "margin-inline-start": ["position"],
   opacity: ["disabled"],
   cursor: ["disabled"],
-  outline: ["focusVisible"],
-  "box-shadow": ["focusVisible"],
-  "z-index": ["focusVisible"],
+  outline: ["focus-visible"],
+  "box-shadow": ["focus-visible"],
+  "z-index": ["focus-visible"],
 };
 const icon = /*#__PURE__*/ makePart({
   component: "button", part: "icon", anchor: "df-button-icon", className: "df-button-icon", axes: {}, modes,

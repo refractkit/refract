@@ -1,0 +1,20 @@
+@layer refract.tokens, refract.reset, refract.globals.rules, refract.globals.scopes, refract.base.parts,
+       refract.base.instances, refract.base.scopes, refract.base.utilities, refract.interactive.parts,
+       refract.interactive.instances, refract.interactive.scopes, refract.interactive.utilities,
+       refract.selected.parts, refract.selected.instances, refract.selected.scopes, refract.selected.utilities,
+       refract.invalid-disabled.parts, refract.invalid-disabled.instances, refract.invalid-disabled.scopes,
+       refract.invalid-disabled.utilities, refract.scopes, refract.env.floor, refract.env.globals, refract.env.parts,
+       refract.env.utilities;
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-var.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter Display";
+  src: url("/fonts/inter-display.woff2") format("woff2");
+  font-display: swap;
+}

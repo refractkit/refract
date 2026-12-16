@@ -1,0 +1,239 @@
+@layer refract.tokens, refract.reset, refract.globals.rules, refract.globals.scopes, refract.base.parts,
+       refract.base.instances, refract.base.scopes, refract.base.utilities, refract.interactive.parts,
+       refract.interactive.instances, refract.interactive.scopes, refract.interactive.utilities,
+       refract.selected.parts, refract.selected.instances, refract.selected.scopes, refract.selected.utilities,
+       refract.invalid-disabled.parts, refract.invalid-disabled.instances, refract.invalid-disabled.scopes,
+       refract.invalid-disabled.utilities, refract.scopes, refract.env.floor, refract.env.globals, refract.env.parts,
+       refract.env.utilities;
+
+@layer refract.tokens {
+  :root {
+    --ex-colors-brand: oklch(0.55 0.12 160);
+    --ex-colors-brand-soft: oklch(from var(--ex-colors-brand) l c h / 0.15);
+    --ex-colors-white: oklch(1 0 0);
+    --ex-colors-ink: oklch(0.2178 0 0);
+    --ex-colors-page: var(--host-colors-surface);
+    --ex-colors-veil: oklch(from var(--ex-colors-page) l c h / 0.5);
+    --ex-typography-fontFamily: Inter, system-ui, sans-serif;
+    --ex-typography-fontFamily-display: 'Inter Display', Inter, system-ui, sans-serif;
+    --ex-typography-fontWeight: 400;
+    --ex-typography-fontWeight-bold: 700;
+    --ex-layout-spacing: 4px;
+    --ex-layout-spacing-xs: 4px;
+    --ex-layout-spacing-sm: 8px;
+    --ex-layout-spacing-md: 16px;
+    --ex-layout-spacing-lg: 24px;
+    --ex-layout-spacing-gap: var(--ex-layout-spacing-md);
+    --ex-animation-duration: 200ms;
+    --ex-animation-duration-fast: 120ms;
+    --ex-animation-easing: cubic-bezier(0.2, 0, 0, 1);
+    --ex-animation-animations-fade-in: var(--ex-animation-duration) var(--ex-animation-easing) ex-fade-in;
+    --ex-animation-transitions-fade: opacity var(--ex-animation-duration-fast) var(--ex-animation-easing);
+    --ex-density-comfortable: initial;
+    --ex-density-compact: var(--_,);
+  }
+
+  .ex-toolbar {
+    --ex-layout-spacing-gap: var(--ex-layout-spacing-sm);
+    --ex-density-comfortable: var(--_,);
+    --ex-density-compact: initial;
+    /* padding: see refract docs, flip cost */
+    --ex-_pad-density-1: 0;
+  }
+
+  [data-ex-density="comfortable"] {
+    --ex-layout-spacing-gap: var(--ex-layout-spacing-md);
+    --ex-density-comfortable: initial;
+    --ex-density-compact: var(--_,);
+  }
+
+  [data-ex-density="compact"] {
+    --ex-layout-spacing-gap: var(--ex-layout-spacing-sm);
+    --ex-density-comfortable: var(--_,);
+    --ex-density-compact: initial;
+    /* padding: see refract docs, flip cost */
+    --ex-_pad-density-1: 0;
+  }
+
+  @keyframes ex-fade-in {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@layer refract.globals.rules {
+  :root {
+    color: var(--ex-colors-ink);
+    background-color: var(--ex-colors-page);
+  }
+}
+
+@layer refract.base.parts {
+  .ex-cq-panel {
+    container: ex-panel / inline-size;
+  }
+
+  .ex-cq-sheet {
+    container: ex-sheet / inline-size;
+  }
+
+  .ex-card {
+    container: ex-panel / inline-size;
+    --ex-card-pad: var(--ex-layout-spacing-md);
+    display: grid;
+    background: var(--ex-colors-page);
+  }
+
+  .ex-card-header {
+    padding-inline: var(--ex-card-pad);
+    --_ex-card-header-padding-block: var(--ex-density-comfortable, var(--ex-layout-spacing-sm)) var(--ex-density-compact, var(--ex-layout-spacing-xs));
+    padding-block: var(--_ex-card-header-padding-block);
+  }
+
+  .ex-card-body {
+    display: block;
+    padding: var(--ex-card-pad);
+  }
+
+  @media (width < 640px) {
+    .ex-card-header {
+      padding-inline: var(--ex-layout-spacing-xs);
+    }
+  }
+
+  @media (width >= 768px) {
+    .ex-card-body {
+      display: flex;
+    }
+  }
+
+  @media (width >= 1024px) {
+    .ex-card-header {
+      padding-inline: var(--ex-layout-spacing-lg);
+    }
+  }
+
+  @container ex-panel (width >= 480px) {
+    .ex-card-body {
+      gap: var(--ex-layout-spacing-md);
+    }
+  }
+
+  .ex-card:where([data-ex-card-size="sm"]) {
+    --ex-card-pad: var(--ex-layout-spacing-sm);
+  }
+
+  :where(.ex-card[data-ex-card-size="sm"]) .ex-card-header {
+    font-size: 0.875rem;
+  }
+
+  .ex-menu {
+    display: grid;
+    background: var(--ex-colors-veil);
+    animation: var(--ex-animation-animations-fade-in);
+  }
+
+  .ex-menu-item {
+    padding-inline: var(--ex-layout-spacing-sm);
+  }
+
+  :where(.ex-menu[data-ex-menu-kind="inset"]) > .ex-menu-item,
+  :where(.ex-menu[data-ex-menu-kind="inset"]) > :where(:not(.ex-menu)) > .ex-menu-item,
+  :where(.ex-menu[data-ex-menu-kind="inset"]) .ex-menu-item:where(:not(.ex-menu > .ex-menu-item, .ex-menu > :where(:not(.ex-menu)) > .ex-menu-item)) {
+    padding-inline: var(--ex-layout-spacing-lg);
+  }
+
+  .ex-toolbar {
+    display: flex;
+    gap: var(--ex-layout-spacing-gap);
+  }
+
+  .ex-button {
+    padding-inline: var(--ex-layout-spacing-md);
+    background: var(--ex-colors-brand);
+    color: var(--ex-colors-white);
+    font-family: var(--ex-typography-fontFamily);
+    font-weight: var(--ex-typography-fontWeight-bold);
+    transition: var(--ex-animation-transitions-fade);
+  }
+
+  .ex-button:where([data-ex-button-tone="accent"]) {
+    background: var(--ex-colors-brand-soft);
+  }
+
+  .ex-rail {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ex-sheet {
+    container: ex-sheet / inline-size;
+    display: grid;
+  }
+
+  .ex-sheet-title {
+    font-family: var(--ex-typography-fontFamily-display);
+  }
+
+  @container ex-sheet (width >= 448px) {
+    .ex-sheet-title {
+      padding-inline: var(--ex-layout-spacing-md);
+    }
+  }
+}
+
+@layer refract.base.instances {
+  .ex-rail-item {
+    margin-block-start: auto;
+  }
+}
+
+@layer refract.interactive.parts {
+  @media (hover: hover) {
+    :where(.ex-card:hover) .ex-card-header {
+      color: var(--ex-colors-brand);
+    }
+  }
+
+  :where(.ex-card:focus-within) .ex-card-header {
+    color: var(--ex-colors-brand);
+  }
+
+  @media (hover: hover) {
+    .ex-button:where(:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
+      background: var(--ex-colors-brand-soft);
+    }
+  }
+
+  @media (hover: hover) {
+    .ex-button:where([data-ex-button-tone="accent"]:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
+      background: var(--ex-colors-brand);
+    }
+  }
+
+  .ex-button:where(:focus-visible) {
+    outline-offset: 2px;
+  }
+}
+
+@layer refract.invalid-disabled.parts {
+  .ex-button:where(:disabled, [disabled], [aria-disabled="true"]) {
+    opacity: 0.5;
+  }
+}
+
+@layer refract.env.floor {
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms;
+      animation-iteration-count: 1;
+      transition-duration: 0.01ms;
+      scroll-behavior: auto;
+    }
+  }
+}

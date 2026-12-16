@@ -1,0 +1,388 @@
+{
+  "format": 2,
+  "external": {
+    "prefix": "host"
+  },
+  "modes": {
+    "density": [
+      "comfortable",
+      "compact"
+    ]
+  },
+  "breakpoints": {
+    "sm": 640,
+    "md": 768,
+    "lg": 1024
+  },
+  "containers": {
+    "$sizes": {
+      "sm": 384,
+      "md": 448
+    },
+    "panel": {
+      "sizes": {
+        "sm": 320,
+        "md": 480
+      }
+    }
+  },
+  "colors": {
+    "brand": {
+      "base": "oklch(55% 0.12 160)",
+      "live": true,
+      "soft": {
+        "ref": "colors.brand",
+        "modifiers": [
+          {
+            "alpha": 0.15
+          }
+        ]
+      }
+    },
+    "white": "#ffffff",
+    "ink": "#1a1a1a",
+    "page": {
+      "external": "colors.surface"
+    },
+    "veil": {
+      "ref": "colors.page",
+      "modifiers": [
+        {
+          "alpha": 0.5
+        }
+      ]
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "base": "Inter, system-ui, sans-serif",
+      "display": "'Inter Display', Inter, system-ui, sans-serif"
+    },
+    "fontWeight": {
+      "base": 400,
+      "bold": 700
+    },
+    "fontFaces": {
+      "Inter": {
+        "src": "/fonts/inter-var.woff2",
+        "weight": "100 900",
+        "preload": true
+      },
+      "Inter Display": "/fonts/inter-display.woff2"
+    }
+  },
+  "layout": {
+    "spacing": {
+      "base": 4,
+      "scale": {
+        "xs": 1,
+        "sm": 2,
+        "md": 4,
+        "lg": 6
+      },
+      "fluid": {
+        "to": "lg",
+        "base": 5
+      },
+      "gap": {
+        "base": "{layout.spacing.md}",
+        "modes": {
+          "density": {
+            "compact": "{layout.spacing.sm}"
+          }
+        }
+      }
+    }
+  },
+  "animation": {
+    "duration": {
+      "base": 200,
+      "fast": 120
+    },
+    "easing": {
+      "base": "cubic-bezier(0.2, 0, 0, 1)"
+    },
+    "keyframes": {
+      "fade-in": {
+        "from": {
+          "opacity": 0
+        },
+        "to": {
+          "opacity": 1
+        }
+      }
+    },
+    "animations": {
+      "fade-in": {
+        "keyframes": "fade-in"
+      }
+    },
+    "transitions": {
+      "fade": {
+        "property": "opacity",
+        "duration": "{animation.duration.fast}",
+        "timingFunction": "{animation.easing}"
+      }
+    }
+  },
+  "components": {
+    "card": {
+      "axes": {
+        "size": {
+          "md": {},
+          "sm": {
+            "root": {
+              "vars": {
+                "pad": "{layout.spacing.sm}"
+              }
+            },
+            "header": {
+              "css": {
+                "fontSize": "0.875rem"
+              }
+            }
+          }
+        }
+      },
+      "parts": {
+        "root": {
+          "container": "panel",
+          "vars": {
+            "pad": "{layout.spacing.md}"
+          },
+          "css": {
+            "display": "grid",
+            "background": "{colors.page}"
+          }
+        },
+        "header": {
+          "css": {
+            "paddingInline": {
+              "local": "pad"
+            },
+            "paddingBlock": "{layout.spacing.sm}"
+          },
+          "when": [
+            {
+              "if": {
+                "at": {
+                  "max": "sm"
+                }
+              },
+              "css": {
+                "paddingInline": "{layout.spacing.xs}"
+              }
+            },
+            {
+              "if": {
+                "mode": {
+                  "density": "compact"
+                }
+              },
+              "css": {
+                "paddingBlock": "{layout.spacing.xs}"
+              }
+            },
+            {
+              "if": {
+                "within": {
+                  "part": "root",
+                  "state": {
+                    "any": [
+                      "hover",
+                      "focusWithin"
+                    ]
+                  }
+                }
+              },
+              "css": {
+                "color": "{colors.brand}"
+              }
+            }
+          ],
+          "at": {
+            "lg": {
+              "css": {
+                "paddingInline": "{layout.spacing.lg}"
+              }
+            }
+          }
+        },
+        "body": {
+          "css": {
+            "display": "block",
+            "padding": {
+              "local": "pad"
+            }
+          },
+          "when": [
+            {
+              "if": {
+                "at": "md"
+              },
+              "css": {
+                "display": "flex"
+              }
+            },
+            {
+              "if": {
+                "container": {
+                  "panel": "md"
+                }
+              },
+              "css": {
+                "gap": "{layout.spacing.md}"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "menu": {
+      "nests": true,
+      "axes": {
+        "kind": {
+          "plain": {},
+          "inset": {}
+        }
+      },
+      "parts": {
+        "root": {
+          "css": {
+            "display": "grid",
+            "background": "{colors.veil}",
+            "animation": "{animation.animations.fade-in}"
+          }
+        },
+        "item": {
+          "css": {
+            "paddingInline": "{layout.spacing.sm}"
+          },
+          "when": [
+            {
+              "if": {
+                "within": {
+                  "part": "root",
+                  "axis": {
+                    "kind": "inset"
+                  }
+                }
+              },
+              "css": {
+                "paddingInline": "{layout.spacing.lg}"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "toolbar": {
+      "parts": {
+        "root": {
+          "sets": {
+            "density": "compact"
+          },
+          "css": {
+            "display": "flex",
+            "gap": "{layout.spacing.gap}"
+          }
+        }
+      }
+    },
+    "button": {
+      "axes": {
+        "tone": {
+          "neutral": {},
+          "accent": {
+            "css": {
+              "background": "{colors.brand.soft}"
+            },
+            "states": {
+              "hover": {
+                "css": {
+                  "background": "{colors.brand}"
+                }
+              }
+            }
+          }
+        }
+      },
+      "parts": {
+        "root": {
+          "element": "button",
+          "css": {
+            "paddingInline": "{layout.spacing.md}",
+            "background": "{colors.brand}",
+            "color": "{colors.white}",
+            "fontFamily": "{typography.fontFamily}",
+            "fontWeight": "{typography.fontWeight.bold}",
+            "transition": "{animation.transitions.fade}"
+          },
+          "states": {
+            "hover": {
+              "css": {
+                "background": "{colors.brand.soft}"
+              }
+            },
+            "focusVisible": {
+              "css": {
+                "outlineOffset": "2px"
+              }
+            },
+            "disabled": {
+              "css": {
+                "opacity": 0.5
+              }
+            }
+          }
+        }
+      }
+    },
+    "rail": {
+      "parts": {
+        "root": {
+          "element": "nav",
+          "css": {
+            "display": "flex",
+            "flexDirection": "column"
+          }
+        },
+        "item": {
+          "instance": "button",
+          "css": {
+            "marginBlockStart": "auto"
+          }
+        }
+      }
+    },
+    "sheet": {
+      "parts": {
+        "root": {
+          "container": true,
+          "css": {
+            "display": "grid"
+          }
+        },
+        "title": {
+          "css": {
+            "fontFamily": "{typography.fontFamily.display}"
+          },
+          "at": {
+            "@sheet/md": {
+              "css": {
+                "paddingInline": "{layout.spacing.md}"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "globals": {
+    "themeSurface": {
+      "color": "{colors.ink}",
+      "background": "{colors.page}"
+    },
+    "reducedMotion": true
+  }
+}

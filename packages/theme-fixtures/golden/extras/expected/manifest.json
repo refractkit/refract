@@ -1,0 +1,334 @@
+{
+  "manifest": 1,
+  "theme": {
+    "name": "extras",
+    "prefix": "ex",
+    "strategy": "composed",
+    "root": ":root",
+    "layers": [
+      "refract.tokens", "refract.reset", "refract.globals.rules", "refract.globals.scopes", "refract.base.parts",
+      "refract.base.instances", "refract.base.scopes", "refract.base.utilities", "refract.interactive.parts",
+      "refract.interactive.instances", "refract.interactive.scopes", "refract.interactive.utilities",
+      "refract.selected.parts", "refract.selected.instances", "refract.selected.scopes", "refract.selected.utilities",
+      "refract.invalid-disabled.parts", "refract.invalid-disabled.instances", "refract.invalid-disabled.scopes",
+      "refract.invalid-disabled.utilities", "refract.scopes", "refract.env.floor", "refract.env.globals",
+      "refract.env.parts", "refract.env.utilities"
+    ]
+  },
+  "fonts": [
+    { "href": "/fonts/inter-var.woff2", "type": "font/woff2", "family": "Inter", "crossorigin": "anonymous" }
+  ],
+  "modes": {
+    "density": {
+      "attribute": "data-ex-density",
+      "values": ["comfortable", "compact"],
+      "default": "comfortable"
+    }
+  },
+  "components": {
+    "card": {
+      "$extensions": { "com.refractkit.profile": { "source": "components.card" } },
+      "parts": {
+        "root": {
+          "anchor": "ex-card",
+          "className": "ex-card",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "container": { "conditions": ["base"], "axes": [], "reads": [] },
+              "display": { "conditions": ["base"], "axes": [], "reads": [] },
+              "background": { "conditions": ["base"], "axes": [], "reads": ["--ex-colors-page"] }
+            }
+          },
+          "attributes": ["data-ex-card-size", "data-ex-density"],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "$extensions": { "com.refractkit.profile": { "source": "components.card.parts.root" } }
+        },
+        "header": {
+          "anchor": "ex-card-header",
+          "className": "ex-card-header",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "padding-inline": { "conditions": ["base", "max-sm", "lg"], "axes": [], "reads": ["--ex-card-pad", "--ex-layout-spacing-xs", "--ex-layout-spacing-lg"] },
+              "padding-block": { "conditions": ["base", "mode.density=compact"], "axes": [], "reads": ["--ex-layout-spacing-sm", "--ex-layout-spacing-xs"] },
+              "color": { "conditions": ["within(root/any(hover,focus-within))"], "axes": [], "reads": ["--ex-colors-brand"] },
+              "font-size": { "conditions": ["within(root/size=sm)"], "axes": ["size"], "reads": [] }
+            }
+          },
+          "attributes": ["data-ex-density"],
+          "requires": {"within": "root"},
+          "element": null,
+          "stateAttributes": {},
+          "$extensions": { "com.refractkit.profile": { "source": "components.card.parts.header" } }
+        },
+        "body": {
+          "anchor": "ex-card-body",
+          "className": "ex-card-body",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "display": { "conditions": ["base", "md"], "axes": [], "reads": [] },
+              "padding": { "conditions": ["base"], "axes": [], "reads": ["--ex-card-pad"] },
+              "gap": { "conditions": ["@panel/md"], "axes": [], "reads": ["--ex-layout-spacing-md"] }
+            }
+          },
+          "attributes": ["data-ex-density"],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "$extensions": { "com.refractkit.profile": { "source": "components.card.parts.body" } }
+        }
+      },
+      "axes": {
+        "size": { "attribute": "data-ex-card-size", "values": ["md", "sm"], "default": "md", "parts": ["root"] }
+      },
+      "modes": { "density": ["comfortable", "compact"] },
+      "sets": {},
+      "containers": { "root": ["panel"] }
+    },
+    "menu": {
+      "$extensions": { "com.refractkit.profile": { "source": "components.menu" } },
+      "parts": {
+        "root": {
+          "anchor": "ex-menu",
+          "className": "ex-menu",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "display": { "conditions": ["base"], "axes": [], "reads": [] },
+              "background": { "conditions": ["base"], "axes": [], "reads": ["--ex-colors-veil"] },
+              "animation": { "conditions": ["base"], "axes": [], "reads": ["--ex-animation-animations-fade-in"] }
+            }
+          },
+          "attributes": ["data-ex-menu-kind"],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "$extensions": { "com.refractkit.profile": { "source": "components.menu.parts.root" } }
+        },
+        "item": {
+          "anchor": "ex-menu-item",
+          "className": "ex-menu-item",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "padding-inline": { "conditions": ["base", "within(root/kind=inset)"], "axes": ["kind"], "reads": ["--ex-layout-spacing-sm", "--ex-layout-spacing-lg"] }
+            }
+          },
+          "attributes": [],
+          "requires": {"within": "root"},
+          "element": null,
+          "stateAttributes": {},
+          "$extensions": { "com.refractkit.profile": { "source": "components.menu.parts.item" } }
+        }
+      },
+      "axes": {
+        "kind": { "attribute": "data-ex-menu-kind", "values": ["plain", "inset"], "default": "plain", "parts": ["root"] }
+      },
+      "modes": {},
+      "sets": {},
+      "containers": {}
+    },
+    "toolbar": {
+      "$extensions": { "com.refractkit.profile": { "source": "components.toolbar" } },
+      "parts": {
+        "root": {
+          "anchor": "ex-toolbar",
+          "className": "ex-toolbar",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "display": { "conditions": ["base"], "axes": [], "reads": [] },
+              "gap": { "conditions": ["base"], "axes": [], "reads": ["--ex-layout-spacing-gap"] }
+            }
+          },
+          "attributes": ["data-ex-density"],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "$extensions": { "com.refractkit.profile": { "source": "components.toolbar.parts.root" } }
+        }
+      },
+      "axes": {},
+      "modes": { "density": ["comfortable", "compact"] },
+      "sets": { "root": { "density": "compact" } },
+      "containers": {}
+    },
+    "button": {
+      "$extensions": { "com.refractkit.profile": { "source": "components.button" } },
+      "parts": {
+        "root": {
+          "anchor": "ex-button",
+          "className": "ex-button",
+          "styles": {
+            "states": ["hover", "focus-visible", "disabled"],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "padding-inline": { "conditions": ["base"], "axes": [], "reads": ["--ex-layout-spacing-md"] },
+              "background": { "conditions": ["base", "tone=accent", "hover", "tone=accent:hover"], "axes": ["tone"], "reads": ["--ex-colors-brand", "--ex-colors-brand-soft"] },
+              "color": { "conditions": ["base"], "axes": [], "reads": ["--ex-colors-white"] },
+              "font-family": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-fontFamily"] },
+              "font-weight": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-fontWeight-bold"] },
+              "transition": { "conditions": ["base"], "axes": [], "reads": ["--ex-animation-transitions-fade"] },
+              "outline-offset": { "conditions": ["focus-visible"], "axes": [], "reads": [] },
+              "opacity": { "conditions": ["disabled"], "axes": [], "reads": [] }
+            }
+          },
+          "attributes": ["data-ex-button-tone"],
+          "requires": {},
+          "element": "button",
+          "stateAttributes": {},
+          "$extensions": { "com.refractkit.profile": { "source": "components.button.parts.root" } }
+        }
+      },
+      "axes": {
+        "tone": { "attribute": "data-ex-button-tone", "values": ["neutral", "accent"], "default": "neutral", "parts": ["root"] }
+      },
+      "modes": {},
+      "sets": {},
+      "containers": {}
+    },
+    "rail": {
+      "$extensions": { "com.refractkit.profile": { "source": "components.rail" } },
+      "parts": {
+        "root": {
+          "anchor": "ex-rail",
+          "className": "ex-rail",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "display": { "conditions": ["base"], "axes": [], "reads": [] },
+              "flex-direction": { "conditions": ["base"], "axes": [], "reads": [] }
+            }
+          },
+          "attributes": [],
+          "requires": {},
+          "element": "nav",
+          "stateAttributes": {},
+          "$extensions": { "com.refractkit.profile": { "source": "components.rail.parts.root" } }
+        },
+        "item": {
+          "anchor": "ex-rail-item",
+          "className": "ex-rail-item",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "margin-block-start": { "conditions": ["base"], "axes": [], "reads": [] }
+            }
+          },
+          "attributes": [],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "instance": "button",
+          "$extensions": { "com.refractkit.profile": { "source": "components.rail.parts.item" } }
+        }
+      },
+      "axes": {},
+      "modes": {},
+      "sets": {},
+      "containers": {}
+    },
+    "sheet": {
+      "$extensions": { "com.refractkit.profile": { "source": "components.sheet" } },
+      "parts": {
+        "root": {
+          "anchor": "ex-sheet",
+          "className": "ex-sheet",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "container": { "conditions": ["base"], "axes": [], "reads": [] },
+              "display": { "conditions": ["base"], "axes": [], "reads": [] }
+            }
+          },
+          "attributes": [],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "$extensions": { "com.refractkit.profile": { "source": "components.sheet.parts.root" } }
+        },
+        "title": {
+          "anchor": "ex-sheet-title",
+          "className": "ex-sheet-title",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "font-family": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-fontFamily-display"] },
+              "padding-inline": { "conditions": ["@sheet/md"], "axes": [], "reads": ["--ex-layout-spacing-md"] }
+            }
+          },
+          "attributes": [],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "$extensions": { "com.refractkit.profile": { "source": "components.sheet.parts.title" } }
+        }
+      },
+      "axes": {},
+      "modes": {},
+      "sets": {},
+      "containers": { "root": ["sheet"] }
+    }
+  },
+  "elements": {},
+  "scopes": {},
+  "presets": {},
+  "structures": {},
+  "utilities": {},
+  "tokens": {
+    "colors.brand": { "variable": "--ex-colors-brand", "kind": "color" },
+    "colors.brand.soft": { "variable": "--ex-colors-brand-soft", "kind": "color" },
+    "colors.white": { "variable": "--ex-colors-white", "kind": "color" },
+    "colors.ink": { "variable": "--ex-colors-ink", "kind": "color" },
+    "colors.page": { "variable": "--ex-colors-page", "kind": "color" },
+    "colors.veil": { "variable": "--ex-colors-veil", "kind": "color" },
+    "typography.fontFamily": { "variable": "--ex-typography-fontFamily", "kind": "fontFamily" },
+    "typography.fontFamily.display": { "variable": "--ex-typography-fontFamily-display", "kind": "fontFamily" },
+    "typography.fontWeight": { "variable": "--ex-typography-fontWeight", "kind": "fontWeight" },
+    "typography.fontWeight.bold": { "variable": "--ex-typography-fontWeight-bold", "kind": "fontWeight" },
+    "layout.spacing": { "variable": "--ex-layout-spacing", "kind": "length" },
+    "layout.spacing.xs": { "variable": "--ex-layout-spacing-xs", "kind": "length" },
+    "layout.spacing.sm": { "variable": "--ex-layout-spacing-sm", "kind": "length" },
+    "layout.spacing.md": { "variable": "--ex-layout-spacing-md", "kind": "length" },
+    "layout.spacing.lg": { "variable": "--ex-layout-spacing-lg", "kind": "length" },
+    "layout.spacing.gap": { "variable": "--ex-layout-spacing-gap", "kind": "length" },
+    "animation.duration": { "variable": "--ex-animation-duration", "kind": "time" },
+    "animation.duration.fast": { "variable": "--ex-animation-duration-fast", "kind": "time" },
+    "animation.easing": { "variable": "--ex-animation-easing", "kind": "easing" },
+    "animation.keyframes.fade-in": { "variable": null, "kind": "keyframes" },
+    "animation.animations.fade-in": { "variable": "--ex-animation-animations-fade-in", "kind": "animation" },
+    "animation.transitions.fade": { "variable": "--ex-animation-transitions-fade", "kind": "transition" }
+  },
+  "outputs": {
+    "css": {
+      "adapter": "css",
+      "subpath": "./theme.css",
+      "options": { "files": "single", "values": "live", "forcedColors": false }
+    }
+  }
+}

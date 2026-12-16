@@ -1,0 +1,9 @@
+[
+  {
+    "code": "build.not-yet",
+    "level": "warning",
+    "path": "layout.spacing.fluid",
+    "problem": "fluid scales is not built in 0.2.0 (arrives in a later 0.2 release)",
+    "fix": "remove it, or keep it: it is skipped until then"
+  }
+]

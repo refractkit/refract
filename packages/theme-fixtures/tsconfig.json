@@ -10,6 +10,6 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "test", "golden/theme", "golden/types", "golden/*.ts"],
+  "include": ["src", "test", "golden/theme", "golden/types", "golden/*.ts", "golden/extras/theme", "golden/extras/*.ts"],
   "exclude": ["golden/expected"]
 }
