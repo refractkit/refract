@@ -32,6 +32,7 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
     for (const [k, t] of Object.entries(n.opts.retired ?? {})) properties[k] = { not: {}, description: t.fix ? `${t.problem}; ${t.fix}` : t.problem };
     const out: JsonSchema = { type: "object", properties };
     if (required.length > 0) out["required"] = required;
+    if (n.opts.minProps) out["minProperties"] = n.opts.minProps.n;
     const lines = proseOf(n);
     const rest = n.opts.rest;
     if (!rest) {
@@ -103,7 +104,7 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
       case "nil":
         return { type: "null" };
       case "arr":
-        return { type: "array", items: schema(n.item) };
+        return { type: "array", items: schema(n.item), ...(n.opts.minItems && { minItems: n.opts.minItems.n }) };
       case "obj":
         return object(n);
       case "choice": {

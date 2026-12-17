@@ -32,6 +32,12 @@ export const CODES = {
   "name.css-case": code("error", "name", "css-case"),
   "name.custom-property": code("error", "name", "custom-property"),
   "shape.old-spelling": code("error", "shape", "old-spelling"),
+  "shape.empty": code("error", "shape", "empty"),
+  "shape.too-deep": code("error", "shape", "too-deep"),
+  "ref.alias-in-ts": code("error", "ref", "alias-in-ts"),
+  "ref.alias-form": code("error", "ref", "alias-form"),
+  "value.derivation-place": code("error", "value", "derivation-place"),
+  "value.local-place": code("error", "value", "local-place"),
 } as const satisfies Record<string, CodeInfo>;
 
 export type Code = keyof typeof CODES;

@@ -221,6 +221,8 @@ export interface StrOptions {
   typeHint?: (v: unknown) => string | undefined;
   notInMsg?: (v: string) => IssueText;
   patternMsg?: (v: string) => IssueText;
+  /** As a map's key, the TS index-signature key type (`` `${string}.${string}` ``) instead of `string`. */
+  tsKey?: string;
 }
 export function str(o: StrOptions = {}): StrNode {
   // One regex dialect: the `u` flag, the one the JSON Schema validators use. A source invalid under `u` throws here.
@@ -301,6 +303,8 @@ export function nil(): NilNode {
 export interface ArrOptions {
   /** When true, `partial()` maps the item to its partial (a list whose items are child-theme objects). Default false. */
   partialItems?: boolean;
+  /** Fewer items than `n` is one issue at the list's path with `msg` (`join: []`). JSON Schema `minItems`. */
+  minItems?: { n: number; msg: IssueText };
 }
 export function arr<N extends AnyNode>(item: N, o: ArrOptions = {}): ArrNode<Infer<N>> {
   const node: ArrNode<Infer<N>> = {
@@ -310,6 +314,7 @@ export function arr<N extends AnyNode>(item: N, o: ArrOptions = {}): ArrNode<Inf
     check(v, p, e) {
       if (fnIssue(v, p, e)) return;
       if (!Array.isArray(v)) return push(e, p, "type", `expected a list, got ${show(v)}`, "write a list");
+      if (o.minItems && v.length < o.minItems.n) pushMessage(e, p, "missing", o.minItems.msg, "add an item");
       for (let i = 0; i < v.length; i++) {
         if (!(i in v)) push(e, [...p, i], "type", "expected a value, got nothing", "write a value or remove it");
         else item.check(v[i], [...p, i], e);
@@ -363,6 +368,13 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   retired?: Readonly<Record<string, IssueText>>;
   /** Keys that exist only in `partial()` (child-theme grammar, A0002.11). */
   partialProps?: Record<string, AnyNode | AnyProp>;
+  /** Fewer keys than `n` is one issue at the object's path with `msg` (`ladder: {}`, A0006.5). Kept in `partial()` unless `inPartial: false` (Q550: a child theme may write `{}`). */
+  minProps?: { n: number; msg: IssueText; inPartial?: false };
+  /**
+   * Data with keys, none of them in `props`, is one issue at the object's path from `msg` (its keys, its path) instead of
+   * a missing/unknown issue per key (Q549: a group one level too deep). JSON Schema rejects it through the props it lacks.
+   */
+  allUnknown?: (keys: string[], path: Path) => IssueText;
 }
 
 /** A closed object. Missing required keys are reported first. An `undefined` value is an absent key. */
@@ -395,6 +407,11 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
           return;
         }
       }
+      if (o.allUnknown) {
+        const keys = Object.keys(v).filter((k) => v[k] !== undefined);
+        if (keys.length > 0 && !keys.some((k) => has(props, k))) return pushMessage(e, p, "unknown-key", o.allUnknown(keys, p), "rename the keys");
+      }
+      if (o.minProps && Object.values(v).filter((x) => x !== undefined).length < o.minProps.n) pushMessage(e, p, "missing", o.minProps.msg, `add ${o.minProps.n === 1 ? "a key" : `${o.minProps.n} keys`}`);
       const kebabs = new Map<string, string>();
       if (o.kebabUnique) for (const k of Object.keys(props)) kebabs.set(kebab(k), k);
       const lacking = Object.entries(props).filter(([k, pr]) => !pr.optional && (!has(v, k) || v[k] === undefined));
@@ -434,8 +451,8 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
         ...o.rest,
         value: o.mapNull === false ? (o.rest.value.partial?.() ?? o.rest.value) : orNull(o.rest.value.partial?.() ?? o.rest.value),
       };
-      const { partialProps: _dropped, ...keepOpts } = o;
-      return objImpl(pp, { ...keepOpts, rest }) as ObjNode<PartialOf<unknown>>;
+      const { partialProps: _dropped, minProps, ...keepOpts } = o;
+      return objImpl(pp, { ...keepOpts, ...(minProps && minProps.inPartial !== false && { minProps }), rest }) as ObjNode<PartialOf<unknown>>;
     },
   };
 }

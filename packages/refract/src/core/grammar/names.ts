@@ -42,7 +42,7 @@ export const RESERVED = {
   },
   /** In every domain: a value-form key would make its parent a value (Q518, Q528). */
   valueForm: {
-    names: ["ref", "modifiers", "join", "external", "var", "local"],
+    names: ["ref", "modifiers", "join", "external", "var", "local", "literal"],
     why: "a value-form key would make its parent a value",
     messages: {
       ref: valueForm("ref", 'colors.accent: { ref: "colors.violet.400" } is a token named accent'),
@@ -50,6 +50,7 @@ export const RESERVED = {
       join: valueForm("join", 'layout.offset: { join: ["calc(-1 * ", { ref: "borders.width.thin" }, ")"] }'),
       external: valueForm("external", 'colors.accent: { external: "colors.brand" }'),
       var: valueForm("var", 'colors.surface: { var: "--mat-sys-bg" }'),
+      literal: valueForm("literal", 'colors.mark: { literal: "{draft}" } is a token named mark'),
       local: { problem: '"local" makes its parent a value', fix: 'rename the token; local() reads a component variable and is written only in a component\'s declarations (padding: local("pad"))' },
     },
   },
@@ -79,6 +80,8 @@ export interface NameOptions {
 const invalid = (v: string): IssueText => {
   if (v === "") return { problem: "a name is not empty", fix: "write a name", code: "name.invalid" };
   if (v === "$type" || v === "$value") return { problem: `"${v}" is a DTCG key, not raw-theme grammar`, fix: "import a DTCG file with refract import, or write the token in the raw theme's form", code: "name.invalid" };
+  if (v === "$description" || v === "$extensions")
+    return { problem: `${v} is not allowed here`, fix: "metadata sits on the top level, a domain, a token or a child in token form; move it there", code: "name.invalid" };
   if (v.startsWith("$")) return { problem: `"${v}" is not a metadata key`, fix: "metadata keys are $description and $extensions", code: "name.invalid" };
   if (v.includes(".")) return { problem: "names have no dots", fix: `write ${JSON.stringify(v.replace(/\./g, "-"))}`, code: "name.invalid" };
   if (/^[_-][A-Za-z0-9_-]*$/.test(v)) return { problem: `${JSON.stringify(v)} starts with "${v[0]!}"`, fix: "a name starts with a letter or digit", code: "name.invalid" };

@@ -73,14 +73,16 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
     for (const k of never) lines.push(`${inner}${key(k)}?: never;`);
     if (rest) {
       const m = members(rest.value, `${path}[]`, false, false, inner);
-      for (const [k, p] of props) for (const x of members(p.node, `${path}.${k}`, false, false, inner)) if (!m.includes(x)) m.push(x);
+      const keyType = rest.key.tag === "str" && rest.key.opts.tsKey ? rest.key.opts.tsKey : "string";
+      // A `string` index signature must accept every named key's type; a pattern key type (tsKey) needs only those it matches.
+      if (keyType === "string") for (const [k, p] of props) for (const x of members(p.node, `${path}.${k}`, false, false, inner)) if (!m.includes(x)) m.push(x);
       if ((never.length > 0 || retired.length > 0 || props.some(([, p]) => p.optional || (asInput && p.tsOptional === true))) && !m.includes("undefined")) m.push("undefined");
       const near = nearKeysOf(n);
       const long = near.filter((k) => k.length >= 5);
       const short = near.filter((k) => k.length === 4);
       if (long.length > 0) lines.push(...doc([`A child named one or two edits from a grammar key warns: ${long.join(", ")}.`], inner));
       if (short.length > 0) lines.push(...doc([`A child that is one of these with two neighbouring characters swapped warns: ${short.join(", ")}.`], inner));
-      lines.push(`${inner}[k: string]: ${m.join(" | ")};`);
+      lines.push(`${inner}[k: ${keyType}]: ${m.join(" | ")};`);
     }
     return `{\n${lines.join("\n")}\n${ind}}`;
   }

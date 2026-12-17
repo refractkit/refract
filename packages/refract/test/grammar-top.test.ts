@@ -151,7 +151,7 @@ describe("2. names", () => {
     expect(under("colors", "$foo")[0]!.fix).toBe("metadata keys are $description and $extensions");
     expect(under("colors", "")[0]!.problem).toBe("a name is not empty");
     expect(check({ format: 2, colors: { $description: "d" } })).toEqual([]);
-    expect(check({ format: 2, colors: { $description: "d", $extensions: { x: {} } } })).toEqual([]);
+    expect(check({ format: 2, colors: { $description: "d", $extensions: { "com.x": {} } } })).toEqual([]);
     expect(check({ format: 2, colors: { $description: 5 } }).map((m) => m.path)).toEqual(['colors["$description"]']);
     for (const k of ["$type", "$value"]) {
       const m = under("colors", k);
@@ -203,9 +203,9 @@ describe("2. names", () => {
     expect(at({ colors: { iconButton: 1, "icon-button": 2 } })).toEqual([["name.clash", "colors.icon-button"]]);
     expect(at({ colors: { Brand: 1, brand: 2 } })).toEqual([["name.clash", "colors.brand"]]);
     expect(at({ colors: { a_b: 1, "a-b": 2 } })).toEqual([]);
-    expect(at({ components: { iconButton: 1, "icon-button": 2 } })).toEqual([["name.clash", "components.icon-button"]]);
-    expect(at({ components: { Brand: 1, brand: 2 } })).toEqual([["name.clash", "components.brand"]]);
-    expect(at({ components: { a_b: 1, "a-b": 2 } })).toEqual([]);
+    expect(at({ components: { iconButton: {}, "icon-button": {} } })).toEqual([["name.clash", "components.icon-button"]]);
+    expect(at({ components: { Brand: {}, brand: {} } })).toEqual([["name.clash", "components.brand"]]);
+    expect(at({ components: { a_b: {}, "a-b": {} } })).toEqual([]);
     // a rest key whose kebab equals a prop key's clashes with that prop (mixins), written or not
     expect(at({ colors: { Mixins: 1 } })).toEqual([["name.clash", "colors.Mixins"]]);
     expect(at({ colors: { mixins: {}, Mixins: 1 } })).toEqual([["name.clash", "colors.Mixins"]]);
@@ -221,7 +221,7 @@ describe("2. names", () => {
     const rows = (k: keyof typeof RESERVED) => [...RESERVED[k].names];
     expect(rows("domainToken")).toEqual(["base", "default", "modes", "when", "at", "ladder", "scale", "live", "unit"]);
     expect(rows("colorToken")).toEqual(["palette", "step", "harmony"]);
-    expect(rows("valueForm")).toEqual(["ref", "modifiers", "join", "external", "var", "local"]);
+    expect(rows("valueForm")).toEqual(["ref", "modifiers", "join", "external", "var", "local", "literal"]);
     expect(rows("everyName")).toEqual(["__proto__", "constructor", "prototype"]);
     expect(rows("colorChild")).toEqual(["on"]);
     expect(rows("mixins")).toEqual(["mixins"]);
