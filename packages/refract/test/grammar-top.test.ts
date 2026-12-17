@@ -1,7 +1,8 @@
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
 import { CODES } from "../src/core/messages/index";
-import { cssProperty, RawTheme, RESERVED } from "../src/core/grammar/index";
+import { cssProperty, RESERVED } from "../src/core/grammar/index";
+import { RawTheme } from "../src/subsystems/index";
 import { checkShape, emitJsonSchema, emitTs, num, oneOf, obj, opt, rec, unknown } from "../src/core/schema/index";
 import { kebab } from "../src/core/names/index";
 
@@ -130,7 +131,7 @@ describe("1. top level", () => {
       { format: 2, colors: { $description: "d", $extensions: { a: 1 } } },
     ];
     // The check is the authority (Q525): the schema cannot express a same-kebab clash, a reserved name or the retired-key rule.
-    const clash = { format: 2, colors: { iconButton: 1, "icon-button": 2 } };
+    const clash = { format: 2, colors: { iconButton: "#111", "icon-button": "#222" } };
     expect(check(clash).map((m) => m.code)).toEqual(["name.clash"]);
     expect(validate(clash)).toBe(true);
     for (const d of inputs) expect({ d, ajv: validate(d) }).toEqual({ d, ajv: !check(d).some((m) => m.level === "error") });
@@ -138,7 +139,11 @@ describe("1. top level", () => {
 });
 
 describe("2. names", () => {
-  const under = (domain: string, key: string) => check({ format: 2, [domain]: { [key]: 1 } });
+  // `domain` may name a slot ("typography.fontSize"): a non-colour domain is closed to its slots (step 73a), so a name is tried under one.
+  const under = (domain: string, key: string) => {
+    const [d, slot] = domain.split(".") as [string, string?];
+    return check({ format: 2, [d]: slot ? { [slot]: { [key]: 1 } } : { [key]: domain === "colors" ? "#111" : 1 } });
+  };
   it("invalid names", () => {
     const dot = under("colors", "ink.6");
     expect(dot.map((m) => [m.code, m.path, m.fix])).toEqual([["name.invalid", 'colors["ink.6"]', 'write "ink-6"']]);
@@ -175,12 +180,15 @@ describe("2. names", () => {
     }
     const base = under("colors", "base")[0]!;
     expect([base.problem, base.fix]).toEqual(["\"base\" is a token's value key", 'name the token and put base inside it (colors.brand: { base: "#0a5" })']);
-    expect(under("typography", "scale")[0]!.fix).toContain('typography.fontSize: { scale: "major-third" }');
-    expect(under("layout", "unit")[0]!.fix).toContain("layout.spacing: { unit: 4 }");
+    // a key the slot doesn't take names the slot and those that do (the composed slices say which)
+    expect(under("typography.fontWeight", "scale")[0]).toMatchObject({ code: "name.reserved", problem: "fontWeight takes no scale" });
+    expect(under("typography.fontWeight", "scale")[0]!.fix).toContain("fontSize, spacing");
+    expect(under("borders.style", "unit")[0]).toMatchObject({ problem: "style takes no unit" });
+    expect(under("borders.style", "unit")[0]!.fix).toContain("spacing");
     expect(under("colors", "ladder")[0]!.fix).toContain('colors.brand: { ladder: "#0a5" }');
     expect(under("colors", "modes")[0]!.fix).toContain('colors.surface: { modes: { theme: { dark: "#111" } } }');
-    expect(under("layout", "at")[0]!.fix).toContain("layout.gutter: { at: { md: 24 } }");
-    expect(under("layout", "when")[0]!.fix).toContain("layout.gutter: { at: { md: 24 } }");
+    expect(under("colors", "at")[0]!.fix).toContain("layout.gutters: { at: { md: 24 } }");
+    expect(under("colors", "when")[0]!.fix).toContain("layout.gutters: { at: { md: 24 } }");
     expect(under("colors", "live")[0]!.fix).toContain("live: true");
     expect(under("colors", "default")[0]!.problem).toBe('"default" is reserved inside a domain');
     expect(under("colors", "palette")[0]!.fix).toContain('colors.accent: { palette: "violet", base: 400 }');
@@ -193,22 +201,22 @@ describe("2. names", () => {
       expect(m[0]!.problem).toContain(`"${k}"`);
     }
     for (const dom of ["colors", "components"]) for (const k of ["constructor", "prototype", "__proto__"]) expect(under(dom, k).map((m) => m.code)).toEqual(["name.reserved"]);
-    expect(under("layout", "palette")).toEqual([]);
-    expect(under("layout", "base")[0]!.code).toBe("name.reserved");
+    expect(under("layout.spacing", "palette")).toEqual([]);
+    expect(under("layout.spacing", "default")[0]!.code).toBe("name.reserved");
     expect(under("colors", "on")).toEqual([]);
     expect(check({ format: 2, components: { default: {} } })).toEqual([]);
   });
   it("same-kebab clash", () => {
     const at = (d: unknown) => check({ format: 2, ...(d as object) }).map((m) => [m.code, m.path]);
-    expect(at({ colors: { iconButton: 1, "icon-button": 2 } })).toEqual([["name.clash", "colors.icon-button"]]);
-    expect(at({ colors: { Brand: 1, brand: 2 } })).toEqual([["name.clash", "colors.brand"]]);
-    expect(at({ colors: { a_b: 1, "a-b": 2 } })).toEqual([]);
+    expect(at({ colors: { iconButton: "#111", "icon-button": "#222" } })).toEqual([["name.clash", "colors.icon-button"]]);
+    expect(at({ colors: { Brand: "#111", brand: "#222" } })).toEqual([["name.clash", "colors.brand"]]);
+    expect(at({ colors: { a_b: "#111", "a-b": "#222" } })).toEqual([]);
     expect(at({ components: { iconButton: {}, "icon-button": {} } })).toEqual([["name.clash", "components.icon-button"]]);
     expect(at({ components: { Brand: {}, brand: {} } })).toEqual([["name.clash", "components.brand"]]);
     expect(at({ components: { a_b: {}, "a-b": {} } })).toEqual([]);
     // a rest key whose kebab equals a prop key's clashes with that prop (mixins), written or not
-    expect(at({ colors: { Mixins: 1 } })).toEqual([["name.clash", "colors.Mixins"]]);
-    expect(at({ colors: { mixins: { x: { css: {} } }, Mixins: 1 } })).toEqual([["name.clash", "colors.Mixins"]]);
+    expect(at({ colors: { Mixins: "#111" } })).toEqual([["name.clash", "colors.Mixins"]]);
+    expect(at({ colors: { mixins: { x: { css: {} } }, Mixins: "#111" } })).toEqual([["name.clash", "colors.Mixins"]]);
   });
   it("kebab()", () => {
     expect(kebab("iconButton")).toBe("icon-button");

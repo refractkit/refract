@@ -1,7 +1,7 @@
 // M1.T1.S7 (review fixes (71c).
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
-import { RawTheme, RawThemeJson } from "../src/core/grammar/index";
+import { RawTheme, RawThemeJson } from "../src/subsystems/index";
 import { checkShape, emitJsonSchema, emitTs } from "../src/core/schema/index";
 
 const theme = (o: object) => ({ format: 2, ...o });

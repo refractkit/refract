@@ -1,13 +1,17 @@
 // Name rules (A0002.4): the charset, the reserved names per position (the whole table, as data), the name node.
 import { kebab } from "../names/index.js";
 import { str } from "../schema/builder.js";
-import type { IssueText, StrNode } from "../schema/builder.js";
+import type { IssueText, Path, StrNode } from "../schema/builder.js";
 
 export interface ReservedRow {
   names: readonly string[];
   why: string;
   /** Per-name text (Q545): what to write instead, with the intended form. The problem is a statement, the fix an instruction. */
   messages?: Readonly<Record<string, { problem: string; fix: string }>>;
+  /** The row names the fields of a structured kind: a child holding one of them but not the kind's required key gets that field's message (`messages` may name more fields than `names` reserves). */
+  field?: true;
+  /** What a value of the structured kind is called in a message ("shadow layer"); default: the kind. */
+  noun?: string;
   /** A condition on the row (a note, not enforced here). */
   conditional?: string;
 }
@@ -25,11 +29,11 @@ export const RESERVED = {
     messages: {
       base: own("base", "a token's value key", 'colors.brand: { base: "#0a5" }'),
       scale: own("scale", "a token's own key", 'typography.fontSize: { scale: "major-third" }'),
-      unit: own("unit", "a token's own key", "layout.spacing: { unit: 4 }"),
+      unit: own("unit", "a token's own key", 'layout.spacing: { base: 4, unit: "rem" }'),
       ladder: own("ladder", "a token's own key", 'colors.brand: { ladder: "#0a5" }'),
       modes: own("modes", "a token's own key", 'colors.surface: { modes: { theme: { dark: "#111" } } }'),
-      when: own("when", "a token's own key", "layout.gutter: { at: { md: 24 } }"),
-      at: own("at", "a token's own key", "layout.gutter: { at: { md: 24 } }"),
+      when: own("when", "a token's own key", "layout.gutters: { at: { md: 24 } }"),
+      at: own("at", "a token's own key", "layout.gutters: { at: { md: 24 } }"),
       live: own("live", "a token's own key", 'colors.brand: { base: "#0a5", live: true }'),
       default: { problem: '"default" is reserved inside a domain', fix: "pick a name for what it is (colors.text, layout.spacing.md)" },
     },
@@ -57,7 +61,7 @@ export const RESERVED = {
   /** Every name node, at every position. */
   everyName: { names: ["__proto__", "constructor", "prototype"], why: "a program reads a theme through plain objects" },
   /** A child name of a colour token. `colors.on` as a token is an ordinary name. */
-  colorChild: { names: ["on"], why: "the colour extra" },
+  colorChild: { names: ["on"], why: "the colour extra", messages: { on: own("on", "a colour token's own key", 'colors.brand: { base: "#0a5", on: "#fff" }') } },
   /** A token name in a domain (the domain's mixins key; a prop of the domain, so the clash rule covers it). */
   mixins: { names: ["mixins"], why: "the domain's mixins key" },
   /** A child of a scale seed. */
@@ -70,11 +74,15 @@ export const RESERVED = {
   axisValueKey: { names: ["$default", "$part"], why: "the axis long form's settings" },
   /** A step name. */
   step: { names: ["curve", "ratio", "factors", "steps", "anchor", "precision"], why: "a scale parameter" },
+  /** A step name, beside `step` (A0008.3, Q368): `px` and `fluid` are the generated children of a live scale seed (`ratio` is in `step`). */
+  scaleStep: { names: ["px", "fluid"], why: "a scale parameter: a generated child of a live scale" },
 } as const satisfies Record<string, ReservedRow>;
 
 export interface NameOptions {
   /** Rows of reserved names; a name in one is `name.reserved`, with the row's why. */
   reserved?: readonly ReservedRow[];
+  /** A message of the position's own for a reserved name (a key the slot doesn't take): returns undefined for the row's text. */
+  denied?: (v: string, path: Path) => IssueText | undefined;
 }
 
 const invalid = (v: string): IssueText => {
@@ -99,7 +107,9 @@ export function name(o: NameOptions = {}): StrNode {
     patternMsg: invalid,
     notIn: rows.flatMap((r) => r.names),
     notInBy: kebab,
-    notInMsg(v: string): IssueText {
+    notInMsg(v: string, path: Path): IssueText {
+      const own = o.denied?.(v, path);
+      if (own) return own;
       const hit = why.get(kebab(v))!;
       const written = JSON.stringify(v);
       const canon = JSON.stringify(hit.name);
@@ -110,5 +120,5 @@ export function name(o: NameOptions = {}): StrNode {
   });
 }
 
-/** A token or child name in a domain; the colour extras only under `colors`. */
-export const tokenName = (domain: string): StrNode => name({ reserved: [RESERVED.domainToken, RESERVED.valueForm, ...(domain === "colors" ? [RESERVED.colorToken] : [])] });
+/** A token or child name in a domain's slot; a slot adds rows of its own (the colour extras `palette`, `step`, `harmony`). */
+export const tokenName = (extra: readonly ReservedRow[] = [], denied?: NameOptions["denied"]): StrNode => name({ reserved: [RESERVED.domainToken, RESERVED.valueForm, ...extra], ...(denied && { denied }) });

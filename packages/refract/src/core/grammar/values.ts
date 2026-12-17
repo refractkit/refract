@@ -3,9 +3,10 @@
 // (TS or JSON: only JSON reads the alias string) and per place (a token value, or a component declaration where
 // `local` is allowed and a derivation is not). Each value object is atomic: a child theme replaces it whole.
 // Shape only: whether a path names a token, `var(` in a literal and a literal equal to a path are the model's
-// (M1.T2.S5, M1.T2.S6). Argument shapes per function are M1.T3.S0's; here an argument is any value-like data.
-import { arr, atomic, bool, choice, def, nearest, num, obj, opt, rec, req, str, unknown } from "../schema/builder.js";
-import type { AnyNode, Case, DefNode, IssueText, StrNode } from "../schema/builder.js";
+// (M1.T2.S5, M1.T2.S6). Argument shapes per function: step 72 section 4.
+import { arr, choice, def, nearest, num, obj, oneOf, opt, req, str } from "../schema/builder.js";
+import type { AnyNode, Case, DefNode, IssueText, NumOptions, Path, StrNode } from "../schema/builder.js";
+import type { PathSegment } from "../schema/path.js";
 import { name } from "./names.js";
 
 /** Where a theme comes from: only JSON reads `"{path}"` as a reference (Q248). */
@@ -27,7 +28,7 @@ export const FUNCTIONS = ["alpha", "contrast", "adjust", "shift", "multiply", "a
 /** The value-form keys: an object with one of them is a value, never the token or entry form (A0002.5). */
 export const VALUE_KEYS = ["ref", "join", "external", "var", "local", "literal"] as const;
 
-const literalText = (v: string, source: Source): IssueText => {
+export const literalText = (v: string, source: Source): IssueText => {
   const path = parseAlias(v);
   if (path !== undefined && source === "ts") return { problem: `${JSON.stringify(v)} is JSON's alias form`, fix: `write ref(${JSON.stringify(path)})`, code: "ref.alias-in-ts" };
   return {
@@ -48,7 +49,7 @@ export const stringLiteral = (source: Source, also?: { not: RegExp; msg: (v: str
   });
 };
 
-const path = (what: string): StrNode =>
+export const tokenPath = (what: string): StrNode =>
   str({
     pattern: PATH,
     what,
@@ -83,11 +84,64 @@ const DERIVATION_OVER: IssueText = {
 const EMPTY_JOIN: IssueText = { problem: "an empty join", fix: "write its parts, or a literal", code: "shape.empty" };
 const VALUE = "a value: a literal, a reference, a derivation, a join, an external or a var";
 
+const pairText = (n: number): IssueText => ({
+  problem: `a light/dark pair has two values, got ${n}`,
+  fix: "write both ([light, dark]), or put the values in a modes table (modes: { theme: { dark: … } })",
+  code: "shape.wrong-form",
+});
+/** A light/dark pair (ADR 0002 d5, Q283): exactly two items, each `item` (the slot's own value, never a token form). Which mode they are is M1.T1.S14's. */
+export const pairOf = (item: AnyNode) => arr(item, { minItems: { n: 2, msg: pairText(1) }, maxItems: { n: 2, msg: pairText(3) } });
+
+/** The properties whose list is written as one string, and the joiner (the others: "write one string"). */
+const JOINERS: Readonly<Record<string, string>> = {
+  margin: " ", padding: " ", inset: " ", gap: " ", borderRadius: " ", borderWidth: " ",
+  transitionProperty: ", ", fontFamily: ", ", willChange: ", ",
+};
+const listFix = (v: readonly unknown[], property: PathSegment | undefined): string => {
+  const joiner = typeof property === "string" && Object.prototype.hasOwnProperty.call(JOINERS, property) ? JOINERS[property] : undefined;
+  if (joiner === undefined) return `${typeof property === "string" ? `${property} takes` : "this property takes"} one string, not a list: write one string`;
+  const joined = v.every((x) => typeof x === "string" || typeof x === "number") ? ` (${JSON.stringify(v.join(joiner))})` : "";
+  return `write one string with the items joined by ${JSON.stringify(joiner)}${joined}; only boxShadow, textShadow, backgroundImage, transition and animation take a list`;
+};
+
+/** A structured kind as the composed slices describe it: where its token lives, what a value is called, its identifying names and fields. */
+export interface StructuredHint {
+  where: string;
+  noun: string;
+  names: readonly string[];
+  fields: readonly string[];
+}
+const structured: StructuredHint[] = [];
+/** Registered by the composition (`domainOf`) for each slot of a structured kind, so a `css` declaration can say where such a value goes. Hints only; the check never reads it. */
+export const registerStructured = (h: StructuredHint): void => {
+  if (!structured.some((x) => x.where === h.where)) structured.push(h);
+};
+const structuredFix = (v: unknown): string | undefined => {
+  if (!isPlainObject(v)) return undefined;
+  const keys = Object.keys(v);
+  const hit = structured.find((h) => keys.some((k) => h.names.includes(k))) ?? structured.find((h) => keys.some((k) => h.fields.includes(k)));
+  return hit ? `${/^[aeiou]/.test(hit.noun) ? "an" : "a"} ${hit.noun} is a token: add it under ${hit.where} and ref() it` : undefined;
+};
+const isPlainObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+
 export interface ValueForms {
   /** The choice cases of a value at this place, in test order; a token adds its slot's structured cases and the token form after them. */
   cases: readonly Case[];
   /** A value and nothing else (a `when` value, a `var` fallback). */
   value: DefNode;
+  /** The shared forms by themselves, for a structured field that takes some of them (a shadow's `blur`: `ref`, `var`, `external`; no derivation, no `join`). */
+  parts: {
+    /** `{ ref }` with `modifiers` where the place allows a derivation (a token), else a reference alone. */
+    ref: AnyNode;
+    /** `{ ref }` alone, named `name` in the emitted types: `modifiers` is an error with this text. One def per name. */
+    refOnly: (name: string, msg: IssueText) => AnyNode;
+    external: AnyNode;
+    var: AnyNode;
+    /** The join value (a string-valued kind takes it). */
+    join: AnyNode;
+    /** `{ literal }` with any text (a slot with its own string check builds its own). */
+    literal: AnyNode;
+  };
 }
 
 const memo = new Map<string, ValueForms>();
@@ -100,48 +154,96 @@ export function valueForms(source: Source, place: Place): ValueForms {
   const P = place === "css" ? "Css" : "";
   const lit = stringLiteral(source);
 
-  const refOnly = (msg: IssueText) => atomic(obj({ ref: req(path("a token path")) }, { what: "a reference", where: "a reference", retired: { modifiers: msg } }));
-  const literalObj = atomic(obj({ literal: req(str()) }, { what: "a literal", where: "a literal (keys: literal)" }));
-  const external = atomic(
-    obj({ external: req(path("a token path of the parent theme")) }, { what: "an external reference", where: "an external reference (keys: external)", retired: { modifiers: DERIVATION_OVER } }),
+  // Each shared form is a named def, so the emitted types write it once and every slot refers to it (Q567).
+  const atomDef = (n: string, make: () => AnyNode) => def(n, make as () => never, { atomic: true });
+  const refOnly = (n: string, msg: IssueText) => atomDef(n, () => obj({ ref: req(tokenPath("a token path")) }, { what: "a reference", where: "a reference", retired: { modifiers: msg } }));
+  const literalObj = atomDef("Literal", () => obj({ literal: req(str()) }, { what: "a literal", where: "a literal (keys: literal)" }));
+  const external = atomDef("External", () =>
+    obj({ external: req(tokenPath("a token path of the parent theme")) }, { what: "an external reference", where: "an external reference (keys: external)", retired: { modifiers: DERIVATION_OVER } }),
   );
   const local =
     place === "css"
-      ? atomic(obj({ local: req(name()) }, { what: "a component variable", where: "a local read (keys: local)" }))
-      : atomic(obj({}, { what: "a value", retired: { local: LOCAL_HERE } }));
+      ? atomDef("CssLocal", () => obj({ local: req(name()) }, { what: "a component variable", where: "a local read (keys: local)" }))
+      : atomDef("LocalDenied", () => obj({}, { what: "a value", retired: { local: LOCAL_HERE } }));
 
   // A value and nothing else: the recursion point of `var` fallbacks.
-  const value: DefNode = def(`${P}Value`, () => choice(cases, { expect: VALUE }), { atomic: true });
+  // In a declaration a list is not a value form: only the list properties take one (`css.ts`), so any other says the string form.
+  const listHint = (v: unknown, path: Path): string | undefined => {
+    if (place !== "css") return undefined;
+    if (Array.isArray(v)) return listFix(v, path[path.length - 1]);
+    return structuredFix(v);
+  };
+  const value: DefNode = def(`${P}Value`, () => choice(cases, { expect: VALUE, typeHint: listHint }), { atomic: true });
   const varName = str({
     pattern: /^--[A-Za-z0-9_-]+$/,
     what: "a custom property name",
     patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not a custom property name`, fix: `write it with its dashes (${JSON.stringify(`--${v.replace(/^-*/, "")}`)})` }),
   });
-  const varRef = atomic(obj({ var: req(varName), fallback: opt(value) }, { what: "a foreign variable", where: "a foreign variable (keys: var, fallback)", retired: { modifiers: DERIVATION_OVER } }));
+  const varRef = atomDef(`${P}Var`, () => obj({ var: req(varName), fallback: opt(value) }, { what: "a foreign variable", where: "a foreign variable (keys: var, fallback)", retired: { modifiers: DERIVATION_OVER } }));
 
-  // An argument of a modifier: value-like data (argument shapes per function are M1.T3.S0's).
-  const arg: DefNode = def(
-    "ModifierArg",
-    () =>
-      choice(
-        [
-          [{ type: "string" }, lit],
-          [{ type: "number" }, num()],
-          [{ type: "boolean" }, bool()],
-          [{ type: "array" }, arr(arg)],
-          [{ has: ["ref"] }, derivation],
-          [{ has: ["external"] }, external],
-          [{ has: ["var"] }, varRef],
-          [{ has: ["join"] }, join],
-          [{ has: ["local"] }, local],
-          [{ type: "object" }, rec(name(), arg)],
-        ],
-        { expect: "an argument: a number, a string, a reference, a list or an object of them" },
-      ),
-    { atomic: true },
+  // The argument shapes of the shipped functions (step 72 section 4). They stay here beside FUNCTIONS until the
+  // `functions` hook (M1.T3.S1, M2.1) moves the colour ones (alpha, shift, adjust, contrast) to the colour subsystem.
+  // Evaluation and kind rules (colour → colour, length × length) are the model's (M1.T3.S5), not here.
+  const argHint = (what: string, listFix?: string) => (v: unknown): string | undefined => {
+    if (Array.isArray(v)) return listFix;
+    const k = v !== null && typeof v === "object" ? Object.keys(v as object)[0] : undefined;
+    return k && (["var", "external", "join", "local"] as string[]).includes(k)
+      ? `give the ${k === "join" ? "join" : k} its own token (colors.parent: { ${k}: … }) and write ref() of that token here`
+      : `write ${what}`;
+  };
+  const argAlias = (what: string) =>
+    str({
+      pattern: source === "json" ? ALIAS : /^(?!)/,
+      what,
+      patternMsg: (v) => (/^\{[^{}]*\}$/.test(v) ? literalText(v, source) : { problem: `${JSON.stringify(v)} is a string, not ${what}`, fix: `write ${what}` }),
+      tsType: source === "json" ? "`{${string}}`" : "never",
+    });
+  const refAlone = (n: string, msg: IssueText) => atomDef(n, () => obj({ ref: req(tokenPath("a token path")) }, { what: "a reference", where: "a reference (keys: ref)", retired: { modifiers: msg } }));
+  const OPACITY_OWN: IssueText = { problem: "a derived opacity gets its own token", fix: 'add a token (effects.opacity.soft: …) and ref() it here', code: "value.derivation-place" };
+  const EXPONENT_REF: IssueText = { problem: "an exponent is a number or a reference alone", fix: "give the derived exponent its own token and ref() it", code: "value.derivation-place" };
+  const CANDIDATE_REF: IssueText = { problem: "a contrast candidate is a reference or a colour, not a derivation", fix: "give the derived colour its own token and ref() it", code: "value.derivation-place" };
+  const ONE_PER_FACTOR = "multiply takes one operand: write one entry per factor, [{ multiply: 2 }, { multiply: 3 }]";
+  // A number, or a ref: `refForm` is the node of a `{ ref }` (the nested derivation, or a ref alone).
+  const numOrRef = (n: NumOptions, what: string, refForm: () => AnyNode, string: AnyNode = argAlias(what), listFix?: string) =>
+    choice(
+      [
+        [{ type: "number" }, num(n)],
+        [{ type: "string" }, string],
+        [{ has: ["ref"] }, refForm()],
+      ],
+      { expect: what, typeHint: argHint(what, listFix) },
+    );
+  const alphaArg = atomDef("AlphaArg", () => numOrRef({ min: 0, max: 1 }, "a number from 0 to 1 or a ref to an opacity token", () => refAlone("OpacityReference", OPACITY_OWN)));
+  const shiftArg = atomDef("ShiftArg", () => numOrRef({ min: -100, max: 100 }, "a number from -100 to 100 (lightness points) or a ref", () => derivation));
+  const multiplyArg = atomDef("MultiplyArg", () => numOrRef({}, "one operand: a number or a ref", () => derivation, argAlias("one operand: a number or a ref"), ONE_PER_FACTOR));
+  const addArg = atomDef("AddArg", () => numOrRef({}, "one operand: a number, a length string or a ref", () => derivation, lit));
+  const powArg = atomDef("PowArg", () => numOrRef({}, "an exponent: a number or a ref", () => refAlone("ExponentReference", EXPONENT_REF)));
+  const roundArg = atomDef("RoundArg", () => num({ gt: 0 }));
+  const adjustArg = atomDef("AdjustArg", () =>
+    obj({ l: opt(num({ min: 0, max: 100 })), c: opt(num({ min: 0 })), h: opt(num()) }, { what: "an adjustment: { l?, c?, h? } with numbers", where: "an adjustment (keys: l, c, h)", minProps: { n: 1, msg: { problem: "an empty adjustment", fix: "write at least one of l, c, h", code: "shape.empty" } } }),
   );
-  const modifier = choice(
-    FUNCTIONS.map((f): Case => [{ has: [f] }, obj({ [f]: req(arg) }, { what: `the ${f} modifier`, where: `the ${f} modifier (one function per entry)` })]),
+  const candidate = atomDef("ContrastCandidate", () =>
+    choice(
+      [
+        [{ type: "string" }, lit],
+        [{ has: ["ref"] }, refAlone("CandidateReference", CANDIDATE_REF)],
+      ],
+      { expect: "a candidate: a reference or a colour", typeHint: argHint("a reference or a colour") },
+    ),
+  );
+  const candidates = atomDef("ContrastCandidates", () => arr(candidate, { minItems: { n: 2, msg: { problem: "contrast needs at least two candidates", fix: 'write two or more, such as [ref("colors.white"), "#111"]', code: "shape.empty" } } }));
+  const contrastArg = atomDef("ContrastArg", () =>
+    choice(
+      [
+        [{ type: "array" }, candidates],
+        [{ type: "object" }, obj({ candidates: req(candidates), method: opt(oneOf(["wcag2", "apca"])) }, { what: "contrast options", where: "contrast options (keys: candidates, method)" })],
+      ],
+      { expect: "a list of candidates, or { candidates, method }" },
+    ),
+  );
+  const ARGS: Record<(typeof FUNCTIONS)[number], DefNode> = { alpha: alphaArg, contrast: contrastArg, adjust: adjustArg, shift: shiftArg, multiply: multiplyArg, add: addArg, pow: powArg, round: roundArg };
+  const modifier = def("Modifier", () => choice(
+    FUNCTIONS.map((f): Case => [{ has: [f] }, obj({ [f]: req(ARGS[f]) }, { what: `the ${f} modifier`, where: `the ${f} modifier (one function per entry)` })]),
     {
       expect: `a modifier: one function with its arguments (${FUNCTIONS.join(", ")})`,
       typeHint: (v) => {
@@ -150,11 +252,11 @@ export function valueForms(source: Source, place: Place): ValueForms {
         return near ? `did you mean "${near}"?` : "write { alpha: 0.5 } (one function per entry)";
       },
     },
-  );
+  ));
   const derivation: AnyNode =
     place === "token"
-      ? atomic(obj({ ref: req(path("a token path")), modifiers: opt(arr(modifier)) }, { what: "a reference", where: "a reference (keys: ref, modifiers)" }))
-      : refOnly(DERIVATION_HERE);
+      ? atomDef("Derivation", () => obj({ ref: req(tokenPath("a token path")), modifiers: opt(arr(modifier)) }, { what: "a reference", where: "a reference (keys: ref, modifiers)" }))
+      : refOnly("CssReference", DERIVATION_HERE);
 
   // A nested join is accepted and flattened by the build (A0002.6).
   const join: DefNode = def(
@@ -169,7 +271,7 @@ export function valueForms(source: Source, place: Place): ValueForms {
                   [{ type: "string" }, lit],
                   [{ type: "number" }, num()],
                   [{ has: ["join"] }, join],
-                  [{ has: ["ref"] }, refOnly(DERIVATION_IN_JOIN)],
+                  [{ has: ["ref"] }, refOnly("JoinReference", DERIVATION_IN_JOIN)],
                   [{ has: ["external"] }, external],
                   [{ has: ["var"] }, varRef],
                   [{ has: ["local"] }, local],
@@ -189,9 +291,9 @@ export function valueForms(source: Source, place: Place): ValueForms {
   const cases: Case[] = [
     [{ type: "string" }, lit],
     [{ type: "number" }, num()],
-    // Light/dark pairs (M1.T1.S14) and list kinds (shadow layers, gradient stops: M1.T1.S8) are read loosely until then;
-    // a declaration has no pair (its list values come with the property catalogue, M1.T1.S7).
-    ...(place === "token" ? [[{ type: "array" }, arr(unknown())] as Case] : []),
+    // A light/dark pair is two values (the slot's own forms replace this one in a slot with its own literal check); a
+    // declaration has no pair (its list values come with the property catalogue, M1.T1.S7).
+    ...(place === "token" ? [[{ type: "array" }, pairOf(def(`${P}PairItem`, () => choice(cases.filter(([t]) => !("type" in t && t.type === "array")), { expect: VALUE }), { atomic: true }))] as Case] : []),
     [{ has: ["ref"] }, derivation],
     [{ has: ["join"] }, join],
     [{ has: ["external"] }, external],
@@ -199,7 +301,7 @@ export function valueForms(source: Source, place: Place): ValueForms {
     [{ has: ["local"] }, local],
     [{ has: ["literal"] }, literalObj],
   ];
-  const out: ValueForms = { cases, value };
+  const out: ValueForms = { cases, value, parts: { ref: derivation, refOnly, external, var: varRef, join, literal: literalObj } };
   memo.set(key, out);
   return out;
 }

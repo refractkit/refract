@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { golden } from "@theme-registry/theme-fixtures";
 import { CODES } from "../src/core/messages/index";
-import { CONTENT, CORE_STATES, parseBind, RawTheme, RawThemeJson, STATE_ARIA, whenList } from "../src/core/grammar/index";
+import { CONTENT, CORE_STATES, parseBind, STATE_ARIA, whenList } from "../src/core/grammar/index";
+import { RawTheme, RawThemeJson } from "../src/subsystems/index";
 import type { ConditionPlace, Source } from "../src/core/grammar/index";
 import { checkShape, def, emitJsonSchema, emitTs, obj, opt } from "../src/core/schema/index";
 

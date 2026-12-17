@@ -4,3 +4,7 @@ export * from "./names/index.js";
 export * as schema from "./schema/index.js";
 export * as messages from "./messages/index.js";
 export * as grammar from "./grammar/index.js";
+export { defineSubsystem, domainOf, keys, kindOf, setting, SlotTable, token } from "./subsystem.js";
+export { rawThemeOf } from "./grammar/top.js";
+export type { KeyOptions, KindSpec, Kinds, PropsFn, Schema, Setting, SlotSpec, Subsystem, TokenOptions, TokenSlot } from "./subsystem.js";
+export { BASE_KINDS } from "./kinds.js";

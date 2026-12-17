@@ -24,6 +24,12 @@ export interface Issue {
 }
 
 export type Path = readonly PathSegment[];
+/** An issue a `refine` rule finds: its path is relative to the object; the kind defaults to `type` (a wrong form: `shape.wrong-form`). */
+export interface RefineIssue {
+  path?: PathSegment[];
+  kind?: IssueKind;
+  text: IssueText;
+}
 /** A message a caller supplies: the two parts stay separate (the value may contain any text). */
 export interface IssueText {
   problem: string;
@@ -219,7 +225,8 @@ export interface StrOptions {
   /** Describes the kind of value in "expected …". Default "a string". */
   what?: string;
   typeHint?: (v: unknown) => string | undefined;
-  notInMsg?: (v: string) => IssueText;
+  /** The issue for a reserved value; `path` is where it was written (a slot's name, for a message that names it). */
+  notInMsg?: (v: string, path: Path) => IssueText;
   patternMsg?: (v: string) => IssueText;
   /** The TS type instead of `string` (`"hover" | … | (string & {})` for completion); the check is unchanged. */
   tsType?: string;
@@ -235,7 +242,7 @@ export function str(o: StrOptions = {}): StrNode {
     check(v, p, e) {
       if (fnIssue(v, p, e)) return;
       if (typeof v !== "string") return push(e, p, "type", `expected ${o.what ?? "a string"}, got ${show(v)}`, o.typeHint?.(v) ?? `write ${o.what ?? "a string"}`);
-      if (o.notIn && (o.notInBy ? o.notIn.map(o.notInBy).includes(o.notInBy(v)) : o.notIn.includes(v))) return pushMessage(e, p, "reserved", o.notInMsg?.(v) ?? { problem: `${show(v)} is reserved` }, "rename it");
+      if (o.notIn && (o.notInBy ? o.notIn.map(o.notInBy).includes(o.notInBy(v)) : o.notIn.includes(v))) return pushMessage(e, p, "reserved", o.notInMsg?.(v, p) ?? { problem: `${show(v)} is reserved` }, "rename it");
       if (re && !re.test(v)) pushMessage(e, p, "pattern", o.patternMsg?.(v) ?? { problem: `${show(v)} is not in the allowed form` }, "rename it to match the allowed form");
     },
   };
@@ -310,6 +317,10 @@ export interface ArrOptions {
   partialItems?: boolean;
   /** Fewer items than `n` is one issue at the list's path with `msg` (`join: []`). JSON Schema `minItems`. */
   minItems?: { n: number; msg: IssueText; /** `false`: a child theme's `partial()` drops the rule (an empty list replaces the parent's whole). */ inPartial?: false };
+  /** More items than `n` is one issue at the list's path with `msg` (a light/dark pair has two). JSON Schema `maxItems`. */
+  maxItems?: { n: number; msg: IssueText };
+  /** Two equal items (strings or numbers) are an issue at the later item, with this text (JSON Schema `uniqueItems`). */
+  unique?: (item: unknown, index: number, first: number) => IssueText;
 }
 export function arr<N extends AnyNode>(item: N, o: ArrOptions = {}): ArrNode<Infer<N>> {
   const node: ArrNode<Infer<N>> = {
@@ -320,9 +331,15 @@ export function arr<N extends AnyNode>(item: N, o: ArrOptions = {}): ArrNode<Inf
       if (fnIssue(v, p, e)) return;
       if (!Array.isArray(v)) return push(e, p, "type", `expected a list, got ${show(v)}`, "write a list");
       if (o.minItems && v.length < o.minItems.n) pushMessage(e, p, "missing", o.minItems.msg, "add an item");
+      if (o.maxItems && v.length > o.maxItems.n) pushMessage(e, p, "type", o.maxItems.msg, "remove an item");
       for (let i = 0; i < v.length; i++) {
         if (!(i in v)) push(e, [...p, i], "type", "expected a value, got nothing", "write a value or remove it");
-        else item.check(v[i], [...p, i], e);
+        else {
+          const before = e.length;
+          item.check(v[i], [...p, i], e);
+          const first = o.unique && e.length === before ? v.indexOf(v[i]) : i;
+          if (o.unique && first < i) pushMessage(e, [...p, i], "clash", o.unique(v[i], i, first), "remove it");
+        }
       }
     },
     // Items keep their full form unless `partialItems` (keyed-list merges, A0002.10, come with the grammar).
@@ -351,6 +368,17 @@ export function req(x: AnyNode | AnyProp, missingHint?: string, o: { tsOptional?
   return { node: base.node, optional: false, missingHint: missingHint ?? base.missingHint, tsOptional: o.tsOptional ?? base.tsOptional };
 }
 const toProp = (x: AnyNode | AnyProp): AnyProp => (isProp(x) ? x : { node: x, optional: false });
+
+/**
+ * A rule across keys. `reads` names the keys it reads: it runs when those keys checked clean, even if another key has an
+ * issue (a ladder's label range is reported beside a bad pin). A plain function reads every key: it runs only when
+ * the whole object checked clean.
+ */
+export interface RefineRule {
+  reads: readonly string[];
+  rule: (v: Record<string, unknown>) => readonly RefineIssue[];
+}
+export type Refine = ((v: Record<string, unknown>) => readonly RefineIssue[]) | RefineRule | readonly RefineRule[];
 
 export interface ObjOptions<V extends AnyNode = AnyNode> {
   /** Keys outside `props`: a key node (checked first; the value is skipped when it fails) and a value node. */
@@ -393,6 +421,15 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
    * a missing/unknown issue per key (Q549: a group one level too deep). JSON Schema rejects it through the props it lacks.
    */
   allUnknown?: (keys: string[], path: Path) => IssueText;
+  /** More keys than `n` is one issue at the object's path with `msg` (a harmony has one scheme). JSON Schema `maxProperties`; the types stay looser. Kept in `partial()`. */
+  maxProps?: { n: number; msg: IssueText };
+  /**
+   * A rule across values that the shape can't state (a ladder's `curve` decides what its `labels` may be): not for a
+   * count (`maxItems`, `maxProps`) or a fixed length (a tuple), which the schema and the types carry. A rule runs when
+   * the keys it `reads` checked clean, so it reads well-typed data; returns issues (paths relative to the object).
+   * Runtime-only: the JSON Schema and the types are looser. `partial()` drops it (a child theme is merged before it's read).
+   */
+  refine?: Refine;
 }
 
 /** A closed object. Missing required keys are reported first. An `undefined` value is an absent key. */
@@ -430,11 +467,13 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
         if (keys.length > 0 && !keys.some((k) => has(props, k))) return pushMessage(e, p, "unknown-key", o.allUnknown(keys, p), "rename the keys");
       }
       if (o.minProps && (o.minProps.onlyWith === undefined || v[o.minProps.onlyWith] !== undefined) && Object.values(v).filter((x) => x !== undefined).length < o.minProps.n) pushMessage(e, p, "missing", o.minProps.msg, `add ${o.minProps.n === 1 ? "a key" : `${o.minProps.n} keys`}`);
+      if (o.maxProps && Object.values(v).filter((x) => x !== undefined).length > o.maxProps.n) pushMessage(e, p, "type", o.maxProps.msg, "remove a key");
       const kebabs = new Map<string, string>();
       if (o.kebabUnique) for (const k of Object.keys(props)) kebabs.set(kebab(k), k);
       const lacking = Object.entries(props).filter(([k, pr]) => !pr.optional && (!has(v, k) || v[k] === undefined));
       if (o.missingAt && lacking.length > 0) pushMessage(e, p, "missing", o.missingAt, `add ${lacking.map(([k]) => `"${k}"`).join(", ")}`);
       else for (const [k, pr] of lacking) push(e, [...p, k], "missing", "missing", pr.missingHint ?? `add "${k}"`);
+      const checked = e.length;
       for (const [k, x] of Object.entries(v)) {
         if (x === undefined) continue;
         if (has(props, k)) props[k]!.node.check(x, [...p, k], e);
@@ -459,6 +498,14 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
           push(e, [...p, k], "unknown-key", `unknown key${o.where ? ` in ${o.where}` : ""}`, near ? `did you mean "${near}"?` : `allowed: ${Object.keys(props).join(", ")}`);
         }
       }
+      if (o.refine) {
+        const rules: readonly RefineRule[] = typeof o.refine === "function" ? [{ reads: Object.keys(props), rule: o.refine }] : "rule" in o.refine ? [o.refine] : o.refine;
+        const fresh = e.slice(checked);
+        for (const r of rules) {
+          const clean = typeof o.refine === "function" ? fresh.length === 0 : !fresh.some((x) => x.path.length > p.length && r.reads.includes(String(x.path[p.length])));
+          if (clean) for (const i of r.rule(v)) pushMessage(e, [...p, ...(i.path ?? [])], i.kind ?? "type", i.text, "fix it");
+        }
+      }
     },
     /** Child theme (A0002.11): every key optional (`keep` stays required), parts partial, a map entry may be null. */
     partial() {
@@ -472,7 +519,7 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
         ...o.rest,
         value: o.mapNull === false ? (o.rest.value.partial?.() ?? o.rest.value) : orNull(o.rest.value.partial?.() ?? o.rest.value),
       };
-      const { partialProps: _dropped, minProps, ...keepOpts } = o;
+      const { partialProps: _dropped, minProps, refine: _refine, ...keepOpts } = o;
       return objImpl(pp, { ...keepOpts, ...(minProps && minProps.inPartial !== false && { minProps }), rest }) as ObjNode<PartialOf<unknown>>;
     },
   };
@@ -486,18 +533,20 @@ const orNull = (n: AnyNode): ChoiceNode<unknown> => choice([[{ type: "null" }, n
 // ---- choice
 
 export type TypeName = "string" | "number" | "boolean" | "object" | "array" | "null";
-/** A branch test: a type, an object that has any of the keys, or the fallback. */
-export type Test = { type: TypeName } | { has: readonly string[] } | { else: true };
+/** A branch test: a type, an object that has any of the keys, an object with a key of this form (keyframes offsets), or the fallback. */
+export type Test = { type: TypeName } | { has: readonly string[] } | { hasKey: RegExp } | { else: true };
 export type Case = readonly [Test, AnyNode];
 export interface ChoiceOptions {
   /** What is expected, for "expected <expect>, got …" when no test holds. */
   expect?: string;
-  typeHint?: (v: unknown) => string | undefined;
+  /** The fix for a value no test holds; `path` is where it was written (a property's name, for a hint that names it). */
+  typeHint?: (v: unknown, path: Path) => string | undefined;
 }
 
 function testHolds(t: Test, v: unknown): boolean {
   if ("else" in t) return true;
   if ("has" in t) return isPlain(v) && t.has.some((k) => has(v, k));
+  if ("hasKey" in t) return isPlain(v) && Object.keys(v).some((k) => v[k] !== undefined && t.hasKey.test(k));
   switch (t.type) {
     case "object":
       return isPlain(v);
@@ -525,7 +574,7 @@ function choiceImpl(cases: readonly Case[], o: ChoiceOptions): ChoiceNode<unknow
     check(v, p, e) {
       if (fnIssue(v, p, e)) return;
       for (const [t, n] of cases) if (testHolds(t, v)) return n.check(v, p, e);
-      push(e, p, "no-branch", `expected ${o.expect ?? "a valid value"}, got ${show(v)}`, o.typeHint?.(v) ?? `write ${o.expect ?? "a valid value"}`);
+      push(e, p, "no-branch", `expected ${o.expect ?? "a valid value"}, got ${show(v)}`, o.typeHint?.(v, p) ?? `write ${o.expect ?? "a valid value"}`);
     },
     partial: () => choiceImpl(cases.map(([t, n]): Case => [t, n.partial?.() ?? n]), o) as ChoiceNode<PartialOf<unknown>>,
   };

@@ -19,6 +19,18 @@ const esc = (s: string): string => s.replace(/\*\//g, "*\\/");
 const doc = (lines: readonly string[], ind: string): string[] =>
   lines.length === 0 ? [] : lines.length === 1 ? [`${ind}/** ${esc(lines[0]!)} */`] : [`${ind}/**`, ...lines.map((l) => `${ind} * ${esc(l)}`), `${ind} */`];
 
+/** A union or an intersection outside any braces: its text needs parentheses before `[]`. */
+const topLevelOperator = (t: string): boolean => {
+  let depth = 0;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i]!;
+    if (c === "{" || c === "(" || c === "[") depth++;
+    else if (c === "}" || c === ")" || c === "]") depth--;
+    else if (depth === 0 && (c === "|" || c === "&")) return true;
+  }
+  return false;
+};
+
 export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string {
   const table = new DefTable<string>((b) => b);
   const rootNames = new Set(roots.map((r) => r.name));
@@ -43,7 +55,8 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
       const parts = b.tag === "choice" ? members(b, path, false, false, ind) : [branch(b, otherKeys(n.cases, i), path, ind)];
       for (const m of parts) if (!out.includes(m)) out.push(m);
     });
-    return out;
+    // A branch that admits nothing in TS (an alias-only string case in a TS theme) adds no member.
+    return out.length > 1 ? out.filter((m) => m !== "never") : out;
   }
 
   /** An object branch of a choice with `has` cases: keys of the other cases it doesn't declare are `never`. */
@@ -70,7 +83,8 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
     const inner = `${ind}  `;
     const lines = props.flatMap(([k, p]) => prop(k, p, path, top, asInput, inner));
     for (const [k, t] of retired) lines.push(...doc([t.fix ? `${t.problem}; ${t.fix}` : t.problem], inner), `${inner}readonly ${key(k)}?: never;`);
-    for (const k of never) lines.push(`${inner}${key(k)}?: never;`);
+    // A key a `has` branch excludes and the object already denies (`deny`, `retired`) is written once: a repeated one is a duplicate identifier.
+    for (const k of never) if (!retired.some(([r]) => r === k)) lines.push(`${inner}${key(k)}?: never;`);
     if (rest) {
       const m = members(rest.value, `${path}[]`, false, false, inner);
       const keyType = rest.key.tag === "str" && rest.key.opts.tsKey ? rest.key.opts.tsKey : "string";
@@ -105,7 +119,12 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
         return "null";
       case "arr": {
         const m = members(n.item, `${path}[]`, false, false, ind);
-        return m.length > 1 ? `readonly (${m.join(" | ")})[]` : `readonly ${m[0]!}[]`;
+        // The item type, in parentheses where an array of it would otherwise bind wrong (`readonly "a" | "b"[]`).
+        const item = m.length > 1 || topLevelOperator(m[0]!) ? `(${m.join(" | ")})` : m[0]!;
+        // Exactly n items (minItems and maxItems equal) is a tuple.
+        const fixed = n.opts.minItems && n.opts.maxItems && n.opts.minItems.n === n.opts.maxItems.n && n.opts.maxItems.n <= 8 ? n.opts.maxItems.n : 0;
+        if (fixed > 0) return `readonly [${Array<string>(fixed).fill(item).join(", ")}]`;
+        return `readonly ${item}[]`;
       }
       case "obj":
         return object(n, path, top, asInput, ind);

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { golden } from "@theme-registry/theme-fixtures";
-import { RawTheme, RawThemeJson } from "../src/core/grammar/index";
+import { RawTheme, RawThemeJson } from "../src/subsystems/index";
 import { checkShape, emitJsonSchema, emitTs } from "../src/core/schema/index";
 
 const theme = (o: object) => ({ format: 2, ...o });

@@ -5,7 +5,8 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { golden } from "@theme-registry/theme-fixtures";
 import { CODES } from "../src/core/messages/index";
-import { parseAlias, PRE_SLICE, RawTheme, RawThemeJson, tokenNodes, valueForms } from "../src/core/grammar/index";
+import { parseAlias, tokenNodes, valueForms } from "../src/core/grammar/index";
+import { RawTheme, RawThemeJson } from "../src/subsystems/index";
 import { checkShape, emitJsonSchema, emitTs } from "../src/core/schema/index";
 import type { AnyNode } from "../src/core/schema/index";
 
@@ -42,7 +43,7 @@ describe("goldens", () => {
 
 describe("1. the discriminator: a value or the token form", () => {
   it("a bare value is the shorthand for { base }", () => {
-    expect(ts(colors({ a: "#fff", b: 4, c: { ref: "colors.a" }, d: { base: "#000" } }))).toEqual([]);
+    expect(ts(colors({ a: "#fff", b: "#444", c: { ref: "colors.a" }, d: { base: "#000" } }))).toEqual([]);
   });
   it("an object with a value-form key is a value, so token-form keys beside it are unknown", () => {
     expect(at(ts(colors({ a: { ref: "colors.b", base: "#fff" } })))).toEqual(["shape.unknown-key colors.a.base"]);
@@ -156,14 +157,14 @@ describe("5. the seven value forms by place (A0002.6)", () => {
     expect(typo[0]!.fix).toBe('did you mean "alpha"?');
     expect(at(ts(colors({ a: { ref: "colors.b", modifiers: [{ alpha: 0.5, shift: 2 }] } })))).toEqual(["shape.unknown-key colors.a.modifiers[0].shift"]);
     // arguments: numbers, refs, nested derivations, lists
-    expect(ts(colors({ a: { ref: "colors.b", modifiers: [{ contrast: [{ ref: "colors.w" }, { ref: "colors.k", modifiers: [{ alpha: 0.9 }] }] }, { adjust: { l: -5 } }] } }))).toEqual([]);
+    expect(ts(colors({ a: { ref: "colors.b", modifiers: [{ contrast: [{ ref: "colors.w" }, { ref: "colors.k" }] }, { adjust: { l: 5 } }] } }))).toEqual([]);
   });
   it("join: parts are literals, refs, externals, vars and nested joins; a derived part gets its own token", () => {
     const ok = { join: ["calc(-1 * ", { ref: "borders.width.thin" }, ")", 2, { external: "colors.x" }, { var: "--y" }, { join: ["a"] }, { literal: "{b}" }] };
-    expect(ts(theme({ layout: { offset: ok } }))).toEqual([]);
-    const [m] = ts(theme({ layout: { offset: { join: [{ ref: "colors.b", modifiers: [{ alpha: 0.5 }] }] } } }));
-    expect(m).toMatchObject({ code: "value.derivation-place", path: "layout.offset.join[0].modifiers" });
-    expect(at(ts(theme({ layout: { offset: { join: [true] } } })))).toEqual(["shape.no-branch layout.offset.join[0]"]);
+    expect(ts(theme({ borders: { offset: ok } }))).toEqual([]);
+    const [m] = ts(theme({ borders: { offset: { join: [{ ref: "colors.b", modifiers: [{ alpha: 0.5 }] }] } } }));
+    expect(m).toMatchObject({ code: "value.derivation-place", path: "borders.offset.join[0].modifiers" });
+    expect(at(ts(theme({ borders: { offset: { join: [true] } } })))).toEqual(["shape.no-branch borders.offset.join[0]"]);
   });
   it("external and var", () => {
     expect(ts(colors({ a: { external: "colors.brand" }, b: { var: "--mat-sys-bg", fallback: { ref: "colors.a" } }, c: { var: "--x", fallback: { var: "--y", fallback: "#fff" } } }))).toEqual([]);
@@ -231,7 +232,7 @@ describe("9. review fixes (69b: Q548–Q551, m1–m12)", () => {
     expect(ts(colors({ a: { ref: "colors.b", modifiers: [] } }))).toEqual([]);
   });
   it("Q551: a token's at map is read loosely until M1.T1.S14", () => {
-    expect(ts(theme({ layout: { gutter: { base: 16, at: { md: 24 } } } }))).toEqual([]);
+    expect(ts(theme({ layout: { gutters: { base: 16, at: { md: 24 } } } }))).toEqual([]);
   });
   it("m1: metadata in a mode entry names where it goes", () => {
     const [m] = ts(colors({ a: { base: 1, modes: { theme: { dark: { $description: "x" } } } } }));
@@ -239,8 +240,9 @@ describe("9. review fixes (69b: Q548–Q551, m1–m12)", () => {
     expect(m!.fix).toContain("a token or a child in token form");
   });
   it("m5: no local or list where it can't be", () => {
-    expect(at(ts(colors({ a: { ref: "colors.b", modifiers: [{ alpha: { join: [{ local: "x" }] } }] } })))).toEqual(["value.local-place colors.a.modifiers[0].alpha.join[0].local"]);
-    expect(at(ts(colors({ a: { ref: "colors.b", modifiers: [{ alpha: { local: "x" } }] } })))).toEqual(["value.local-place colors.a.modifiers[0].alpha.local"]);
+    // an argument takes no join or local (step 72 section 4): the error is the argument's, naming the token form
+    expect(at(ts(colors({ a: { ref: "colors.b", modifiers: [{ alpha: { join: [{ local: "x" }] } }] } })))).toEqual(["shape.no-branch colors.a.modifiers[0].alpha"]);
+    expect(at(ts(colors({ a: { ref: "colors.b", modifiers: [{ alpha: { local: "x" } }] } })))).toEqual(["shape.no-branch colors.a.modifiers[0].alpha"]);
     expect(checkShape(valueForms("ts", "css").value, ["a", "b"]).map((m) => m.code)).toEqual(["shape.no-branch"]);
   });
   it("m9: a derivation over an external or a var names the route", () => {
@@ -251,14 +253,14 @@ describe("9. review fixes (69b: Q548–Q551, m1–m12)", () => {
     }
   });
   it("m8: nodes are memoised per slot object, not per slot name", () => {
-    const other = { ...PRE_SLICE.default };
-    expect(tokenNodes("layout", "ts", other).token).not.toBe(tokenNodes("layout", "ts").token);
-    expect(tokenNodes("layout", "ts").token).toBe(tokenNodes("borders", "ts").token);
+    const slot = { name: "Length" };
+    expect(tokenNodes({ ...slot }, "ts").token).not.toBe(tokenNodes(slot, "ts").token);
+    expect(tokenNodes(slot, "ts").token).toBe(tokenNodes(slot, "ts").token);
   });
   it("m10: token types reference the one Value type", () => {
     const d = emitTs([RawTheme]);
-    expect(d).toMatch(/export type ColorToken = Value \| \{/);
-    expect(d).toMatch(/export type Token = Value \| \{/);
+    expect(d).toMatch(/export type ColorToken = string \| ColorValue \| \{/); // the colour kind has its own value type (a bare number is no colour)
+    expect(d).toMatch(/export type LengthToken = Value \| \{/);
   });
 });
 
@@ -280,7 +282,7 @@ describe("8. emitters and agreement", () => {
     colors({ action: { primary: { rest: 1, hover: 2 } } }),
     colors({ a: {}, j: { join: [] } }),
     colors({ a: { base: 1, $extensions: { figma: {} } } }),
-    theme({ layout: { gutter: { base: 16, at: { md: 24 } } } }),
+    theme({ layout: { gutters: { base: 16, at: { md: 24 } } } }),
     theme({ components: { b: { variants: {} } } }),
     ...JSON_GOLDENS.map(readJson),
   ];

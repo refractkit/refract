@@ -893,7 +893,7 @@ const defaultName = (() => {
   return str({
     ...n.opts,
     notIn: [...(n.opts.notIn ?? []), "true"],
-    notInMsg: (v: string) => (v === "true" ? { problem: "an on/off mode is off by default", fix: "remove default (set the attribute where it is on)" } : n.opts.notInMsg!(v)),
+    notInMsg: (v: string, path) => (v === "true" ? { problem: "an on/off mode is off by default", fix: "remove default (set the attribute where it is on)" } : n.opts.notInMsg!(v, path)),
     typeHint: (v) => (typeof v === "boolean" ? "an on/off mode is off by default: remove default" : undefined),
   });
 })();

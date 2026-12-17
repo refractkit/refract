@@ -8,7 +8,7 @@ import { arr, bool, choice, def, lit, num, obj, opt, rec, req, str, unknown } fr
 import type { DefNode, IssueText, Prop } from "../schema/builder.js";
 import { whenList } from "./conditions.js";
 import type { ConditionPlace, Props } from "./conditions.js";
-import { cssProperty } from "./css.js";
+import { cssDeclarations } from "./css.js";
 import { META } from "./meta.js";
 import { name, RESERVED } from "./names.js";
 import type { ReservedRow } from "./names.js";
@@ -29,8 +29,8 @@ const memo = <T>(make: (s: Source) => T): ((s: Source) => T) => {
   };
 };
 
-/** `css`: camelCase property → value. List values come with the property catalogue (M1.T3). */
-export const declarations = memo((s) => def("Declarations", () => rec(cssProperty(), valueForms(s, "css").value, { what: "css declarations" })));
+/** `css`: camelCase property → value; the list and function-valued properties are `css.ts`'s constants until the catalogue (M1.T3.S9). */
+export const declarations = memo((s) => def("Declarations", () => cssDeclarations(s, { what: "css declarations" })));
 
 const varKey = str({
   pattern: new RegExp(`^(?:${SEG}|components\\.mixins(?:\\.${SEG}){2,})$`),

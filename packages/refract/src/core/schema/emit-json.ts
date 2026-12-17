@@ -8,7 +8,14 @@ import { checkPattern, DefTable, proseOf } from "./emit-defs.js";
 export type JsonSchema = { [k: string]: unknown };
 
 /** `has` needs `properties` beside `required` (Ajv strictRequired). */
-const test = (t: Test): JsonSchema => ("type" in t ? { type: t.type } : "has" in t ? { type: "object", anyOf: t.has.map((k) => ({ required: [k], properties: { [k]: true } })) } : {});
+const test = (t: Test): JsonSchema =>
+  "type" in t
+    ? { type: t.type }
+    : "has" in t
+      ? { type: "object", anyOf: t.has.map((k) => ({ required: [k], properties: { [k]: true } })) }
+      : "hasKey" in t
+        ? { type: "object", not: { propertyNames: { not: { pattern: checkPattern(t.hasKey) } } } } // some key matches
+        : {};
 
 export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSchema {
   const table = new DefTable<JsonSchema>((b) => JSON.stringify(b));
@@ -33,6 +40,7 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
     const out: JsonSchema = { type: "object", properties };
     if (required.length > 0) out["required"] = required;
     if (n.opts.minProps) out["minProperties"] = n.opts.minProps.n;
+    if (n.opts.maxProps) out["maxProperties"] = n.opts.maxProps.n;
     const lines = proseOf(n);
     const rest = n.opts.rest;
     if (!rest) {
@@ -60,7 +68,7 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
     let keyed = false;
     for (const [t] of cases) {
       if ("else" in t) return false;
-      if ("has" in t) keyed = true;
+      if ("has" in t || "hasKey" in t) keyed = true;
       const ty = "type" in t ? t.type : "object";
       if (!types.includes(ty)) types.push(ty);
     }
@@ -104,7 +112,7 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
       case "nil":
         return { type: "null" };
       case "arr":
-        return { type: "array", items: schema(n.item), ...(n.opts.minItems && { minItems: n.opts.minItems.n }) };
+        return { type: "array", items: schema(n.item), ...(n.opts.minItems && { minItems: n.opts.minItems.n }), ...(n.opts.maxItems && { maxItems: n.opts.maxItems.n }), ...(n.opts.unique && { uniqueItems: true }) };
       case "obj":
         return object(n);
       case "choice": {
