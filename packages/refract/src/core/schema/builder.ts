@@ -232,6 +232,8 @@ export interface StrOptions {
   tsType?: string;
   /** As a map's key, the TS index-signature key type (`` `${string}.${string}` ``) instead of `string`. */
   tsKey?: string;
+  /** The string is the `ref` of a value object: the TS emitter writes its `tokenPath` option there (default `string`). The check and the JSON emitter ignore it. */
+  tsPath?: boolean;
 }
 export function str(o: StrOptions = {}): StrNode {
   // One regex dialect: the `u` flag, the one the JSON Schema validators use. A source invalid under `u` throws here.

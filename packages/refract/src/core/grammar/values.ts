@@ -49,10 +49,12 @@ export const stringLiteral = (source: Source, also?: { not: RegExp; msg: (v: str
   });
 };
 
-export const tokenPath = (what: string): StrNode =>
+/** A token path; `ts` marks the `ref` of a value object, typed by the generated `TokenPath` (an `external` path is the parent's: `ts` false). */
+export const tokenPath = (what: string, ts = true): StrNode =>
   str({
     pattern: PATH,
     what,
+    tsPath: ts,
     patternMsg: (v) => {
       const alias = parseAlias(v);
       return alias !== undefined
@@ -159,7 +161,7 @@ export function valueForms(source: Source, place: Place): ValueForms {
   const refOnly = (n: string, msg: IssueText) => atomDef(n, () => obj({ ref: req(tokenPath("a token path")) }, { what: "a reference", where: "a reference", retired: { modifiers: msg } }));
   const literalObj = atomDef("Literal", () => obj({ literal: req(str()) }, { what: "a literal", where: "a literal (keys: literal)" }));
   const external = atomDef("External", () =>
-    obj({ external: req(tokenPath("a token path of the parent theme")) }, { what: "an external reference", where: "an external reference (keys: external)", retired: { modifiers: DERIVATION_OVER } }),
+    obj({ external: req(tokenPath("a token path of the parent theme", false)) }, { what: "an external reference", where: "an external reference (keys: external)", retired: { modifiers: DERIVATION_OVER } }),
   );
   const local =
     place === "css"

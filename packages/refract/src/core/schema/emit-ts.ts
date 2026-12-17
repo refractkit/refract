@@ -11,6 +11,8 @@ export { SchemaEmitError } from "./emit-defs.js";
 export interface EmitTsOptions {
   /** Roots that also get an `<Name>Input` type: the root's own object with every `tsOptional` key optional. */
   input?: readonly DefNode[];
+  /** The type text written for the token path of a value object's `ref` (default `"string"`); `external` paths stay `string`. */
+  tokenPath?: string;
 }
 
 const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
@@ -78,7 +80,8 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
   function object(n: ObjNode, path: string, top: boolean, asInput: boolean, ind: string, never: readonly string[] = []): string {
     const props = Object.entries(n.props);
     const rest = n.opts.rest;
-    const retired = [...Object.entries(n.opts.retired ?? {}), ...Object.entries(n.opts.deny ?? {})];
+    // A retired or denied key the object declares as a prop (a partial's own `remove`) is the prop: written once, as the prop.
+    const retired = [...Object.entries(n.opts.retired ?? {}), ...Object.entries(n.opts.deny ?? {})].filter(([k]) => !(k in n.props));
     if (props.length === 0 && !rest && retired.length === 0) return "Record<string, never>";
     const inner = `${ind}  `;
     const lines = props.flatMap(([k, p]) => prop(k, p, path, top, asInput, inner));
@@ -104,7 +107,7 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
   function text(n: AnyNode, path: string, top: boolean, asInput: boolean, ind: string): string {
     switch (n.tag) {
       case "str":
-        return n.opts.tsType ?? "string";
+        return n.opts.tsType ?? (n.opts.tsPath ? (o.tokenPath ?? "string") : "string");
       case "num":
         return "number";
       case "bool":
