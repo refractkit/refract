@@ -108,3 +108,5 @@ case: its build fails (`clash-messages.json`).
   ladder steps) also carries `"$extensions": { "com.refractkit.profile": { "source": "colors.<source>.harmony" } }`,
   the key components and structures use, so a consumer can tell a member from an authored palette. Records edit:
   A0005.2 `tokens`.
+
+- **Step 67a** (Q531, Q536, Q532): the manifest gains `breakpoints: {}`, `containers: {}` and `outputs.css.subpaths: ["./theme.css"]`.

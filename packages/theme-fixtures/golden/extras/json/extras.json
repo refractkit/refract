@@ -376,6 +376,67 @@
           }
         }
       }
+    },
+    "badge": {
+      "axes": {
+        "size": {
+          "$responsive": ["md", "lg"],
+          "compact": {},
+          "cozy": {
+            "css": {
+              "paddingInline": "{layout.spacing.md}"
+            }
+          },
+          "roomy": {
+            "css": {
+              "fontWeight": "{typography.fontWeight.bold}"
+            },
+            "states": {
+              "hover": {
+                "css": {
+                  "fontWeight": "{typography.fontWeight}"
+                }
+              }
+            }
+          }
+        }
+      },
+      "parts": {
+        "root": {
+          "css": {
+            "display": "inline-flex",
+            "paddingInline": "{layout.spacing.sm}"
+          },
+          "at": {
+            "lg": {
+              "css": {
+                "paddingInline": "{layout.spacing.lg}"
+              }
+            }
+          }
+        }
+      }
+    },
+    "tag": {
+      "axes": {
+        "fit": {
+          "$responsive": true,
+          "snug": {},
+          "airy": {
+            "css": {
+              "paddingInline": "{layout.spacing.lg}"
+            }
+          }
+        }
+      },
+      "parts": {
+        "root": {
+          "css": {
+            "display": "inline-block",
+            "padding": "{layout.spacing.sm}"
+          }
+        }
+      }
     }
   },
   "globals": {

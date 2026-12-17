@@ -10,7 +10,7 @@ interface Owner {
   anchor: string;
   className: string;
   attributes: string[];
-  axes: Record<string, { attribute: string; values: string[]; default: string | null; breakpoints?: Record<string, string> }>;
+  axes: Record<string, { attribute: string; values: string[]; default: string | null; responsive?: Record<string, string> }>;
   styles: { properties: Record<string, { conditions: string[]; axes: string[]; reads: string[] }> };
   $extensions: { "com.refractkit.profile": { source: string } };
 }
@@ -90,7 +90,7 @@ describe("structures golden: manifest.json", () => {
       expect([...used].sort(), o.anchor).toEqual([...o.attributes].sort());
       for (const a of Object.values(o.axes)) {
         expect(o.attributes).toContain(a.attribute);
-        for (const b of Object.values(a.breakpoints ?? {})) expect(o.attributes).toContain(b);
+        for (const b of Object.values(a.responsive ?? {})) expect(o.attributes).toContain(b);
       }
     }
   });
@@ -169,8 +169,8 @@ describe("structures golden: column rules derive from the theme", () => {
     const { span, offset } = manifest.structures.layout.columns.col.axes;
     expect(span.values).toEqual(range(1, size).map(String));
     expect(offset.values).toEqual(range(0, size - 1).map(String));
-    expect(Object.keys(span.breakpoints!)).toEqual(bps.map(([b]) => b));
-    expect(Object.keys(offset.breakpoints!)).toEqual(bps.map(([b]) => b));
+    expect(Object.keys(span.responsive!)).toEqual(bps.map(([b]) => b));
+    expect(Object.keys(offset.responsive!)).toEqual(bps.map(([b]) => b));
   });
 });
 

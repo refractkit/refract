@@ -185,6 +185,109 @@
       padding-inline: var(--ex-layout-spacing-md);
     }
   }
+
+  .ex-badge {
+    display: inline-flex;
+    padding-inline: var(--ex-layout-spacing-sm);
+  }
+
+  @media (width >= 1024px) {
+    .ex-badge {
+      padding-inline: var(--ex-layout-spacing-lg);
+    }
+  }
+
+  .ex-badge:where([data-ex-badge-size="cozy"]) {
+    padding-inline: var(--ex-layout-spacing-md);
+  }
+
+  .ex-badge:where([data-ex-badge-size="roomy"]) {
+    font-weight: var(--ex-typography-fontWeight-bold);
+  }
+
+  @media (width >= 768px) {
+    .ex-badge:where([data-ex-badge-size-md="compact"]) {
+      padding-inline: var(--ex-layout-spacing-sm);
+      font-weight: revert-layer;
+    }
+
+    .ex-badge:where([data-ex-badge-size-md="cozy"]) {
+      padding-inline: var(--ex-layout-spacing-md);
+      font-weight: revert-layer;
+    }
+
+    .ex-badge:where([data-ex-badge-size-md="roomy"]) {
+      padding-inline: var(--ex-layout-spacing-sm);
+      font-weight: var(--ex-typography-fontWeight-bold);
+    }
+  }
+
+  @media (width >= 1024px) {
+    .ex-badge:where([data-ex-badge-size-md="compact"]) {
+      padding-inline: var(--ex-layout-spacing-lg);
+    }
+
+    .ex-badge:where([data-ex-badge-size-md="roomy"]) {
+      padding-inline: var(--ex-layout-spacing-lg);
+    }
+
+    .ex-badge:where([data-ex-badge-size-lg="compact"]) {
+      padding-inline: var(--ex-layout-spacing-lg);
+      font-weight: revert-layer;
+    }
+
+    .ex-badge:where([data-ex-badge-size-lg="cozy"]) {
+      padding-inline: var(--ex-layout-spacing-md);
+      font-weight: revert-layer;
+    }
+
+    .ex-badge:where([data-ex-badge-size-lg="roomy"]) {
+      padding-inline: var(--ex-layout-spacing-lg);
+      font-weight: var(--ex-typography-fontWeight-bold);
+    }
+  }
+
+  .ex-tag {
+    display: inline-block;
+    padding: var(--ex-layout-spacing-sm);
+  }
+
+  .ex-tag:where([data-ex-tag-fit="airy"]) {
+    padding-inline: var(--ex-layout-spacing-lg);
+  }
+
+  @media (width >= 640px) {
+    .ex-tag:where([data-ex-tag-fit-sm="snug"]) {
+      padding: var(--ex-layout-spacing-sm);
+    }
+
+    .ex-tag:where([data-ex-tag-fit-sm="airy"]) {
+      padding: var(--ex-layout-spacing-sm);
+      padding-inline: var(--ex-layout-spacing-lg);
+    }
+  }
+
+  @media (width >= 768px) {
+    .ex-tag:where([data-ex-tag-fit-md="snug"]) {
+      padding: var(--ex-layout-spacing-sm);
+    }
+
+    .ex-tag:where([data-ex-tag-fit-md="airy"]) {
+      padding: var(--ex-layout-spacing-sm);
+      padding-inline: var(--ex-layout-spacing-lg);
+    }
+  }
+
+  @media (width >= 1024px) {
+    .ex-tag:where([data-ex-tag-fit-lg="snug"]) {
+      padding: var(--ex-layout-spacing-sm);
+    }
+
+    .ex-tag:where([data-ex-tag-fit-lg="airy"]) {
+      padding: var(--ex-layout-spacing-sm);
+      padding-inline: var(--ex-layout-spacing-lg);
+    }
+  }
 }
 
 @layer refract.base.instances {
@@ -218,6 +321,60 @@
 
   .ex-button:where(:focus-visible) {
     outline-offset: 2px;
+  }
+
+  @media (hover: hover) {
+    .ex-badge:where([data-ex-badge-size="roomy"]:hover) {
+      font-weight: var(--ex-typography-fontWeight);
+    }
+  }
+
+  @media (hover: hover) {
+    @media (width >= 768px) {
+      .ex-badge:where([data-ex-badge-size-md="compact"]:hover) {
+        font-weight: revert-layer;
+      }
+    }
+  }
+
+  @media (hover: hover) {
+    @media (width >= 768px) {
+      .ex-badge:where([data-ex-badge-size-md="cozy"]:hover) {
+        font-weight: revert-layer;
+      }
+    }
+  }
+
+  @media (hover: hover) {
+    @media (width >= 768px) {
+      .ex-badge:where([data-ex-badge-size-md="roomy"]:hover) {
+        font-weight: var(--ex-typography-fontWeight);
+      }
+    }
+  }
+
+  @media (hover: hover) {
+    @media (width >= 1024px) {
+      .ex-badge:where([data-ex-badge-size-lg="compact"]:hover) {
+        font-weight: revert-layer;
+      }
+    }
+  }
+
+  @media (hover: hover) {
+    @media (width >= 1024px) {
+      .ex-badge:where([data-ex-badge-size-lg="cozy"]:hover) {
+        font-weight: revert-layer;
+      }
+    }
+  }
+
+  @media (hover: hover) {
+    @media (width >= 1024px) {
+      .ex-badge:where([data-ex-badge-size-lg="roomy"]:hover) {
+        font-weight: var(--ex-typography-fontWeight);
+      }
+    }
   }
 }
 

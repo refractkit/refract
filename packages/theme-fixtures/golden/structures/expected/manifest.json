@@ -35,6 +35,12 @@
   },
   "fonts": [],
   "modes": {},
+  "breakpoints": {
+    "sm": { "px": 640, "query": "(width >= 640px)" },
+    "md": { "px": 768, "query": "(width >= 768px)" },
+    "lg": { "px": 1024, "query": "(width >= 1024px)" }
+  },
+  "containers": {},
   "components": {},
   "elements": {},
   "scopes": {},
@@ -88,7 +94,7 @@
               "attribute": "data-st-col-span",
               "values": ["1", "2", "3", "4"],
               "default": null,
-              "breakpoints": {
+              "responsive": {
                 "sm": "data-st-col-span-sm",
                 "md": "data-st-col-span-md",
                 "lg": "data-st-col-span-lg"
@@ -98,7 +104,7 @@
               "attribute": "data-st-col-offset",
               "values": ["0", "1", "2", "3"],
               "default": null,
-              "breakpoints": {
+              "responsive": {
                 "sm": "data-st-col-offset-sm",
                 "md": "data-st-col-offset-md",
                 "lg": "data-st-col-offset-lg"
@@ -255,10 +261,12 @@
     "layout.gutters.md": { "variable": "--st-layout-gutters-md", "kind": "length" },
     "layout.sizes.wide": { "variable": "--st-layout-sizes-wide", "kind": "length" }
   },
+  "peers": {},
   "outputs": {
     "css": {
       "adapter": "css",
       "subpath": "./theme.css",
+      "subpaths": ["./theme.css"],
       "options": { "files": "single", "values": "live", "forcedColors": false }
     }
   }

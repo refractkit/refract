@@ -198,7 +198,7 @@ describe("extras golden: derived checks", () => {
 
   it("lists on each part the axes it carries, then the modes its component reacts to (run 2's attributes row)", () => {
     type C = {
-      axes: Record<string, { attribute: string; parts: string[] }>;
+      axes: Record<string, { attribute: string; parts: string[]; responsive?: Record<string, string> }>;
       modes: Record<string, unknown>;
       parts: Record<string, { attributes: string[]; instance?: string }>;
     };
@@ -211,7 +211,9 @@ describe("extras golden: derived checks", () => {
         const want = p.instance
           ? []
           : [
-              ...Object.values(c.axes).filter((a) => a.parts.includes(name)).map((a) => a.attribute),
+              ...Object.values(c.axes)
+                .filter((a) => a.parts.includes(name))
+                .flatMap((a) => [a.attribute, ...Object.values(a.responsive ?? {})]),
               ...Object.keys(c.modes).map((m) => raw.modes[m].attribute),
             ];
         expect(p.attributes, name).toEqual(want);

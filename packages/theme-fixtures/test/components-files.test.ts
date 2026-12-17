@@ -91,6 +91,7 @@ describe("components split", () => {
     const manC = JSON.parse(read("css-components", "manifest.json"));
     const expectedMan = structuredClone(man);
     expectedMan.outputs.css.options.files = "components";
+    expectedMan.outputs.css.subpaths = [...man.outputs.css.subpaths, "./components/*.css"];
     expect(manC).toEqual(expectedMan);
   });
 });

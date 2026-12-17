@@ -184,6 +184,36 @@ export default defineTheme({
         },
       },
     },
+
+    // A responsive axis (Q399, Q426, Q530, Q534): `$responsive` limits the breakpoint attributes to `md` and `lg`;
+    // from its breakpoint up the attribute wins, each value declaring every property the axis sets.
+    badge: {
+      axes: {
+        size: {
+          $responsive: ["md", "lg"],
+          compact: {},
+          cozy: { css: { paddingInline: ref("layout.spacing.md") } },
+          roomy: {
+            css: { fontWeight: ref("typography.fontWeight.bold") },
+            states: { hover: { css: { fontWeight: ref("typography.fontWeight") } } },
+          },
+        },
+      },
+      parts: {
+        root: {
+          css: { display: "inline-flex", paddingInline: ref("layout.spacing.sm") },
+          // the base's own `at` entry: the breakpoint rules restate it (Q539)
+          at: { lg: { css: { paddingInline: ref("layout.spacing.lg") } } },
+        },
+      },
+    },
+
+    // `$responsive: true` (every breakpoint) over a base shorthand and a value longhand (Q540, step 67c): the
+    // breakpoint rules restate the base's `padding` first, then the value's `padding-inline`.
+    tag: {
+      axes: { fit: { $responsive: true, snug: {}, airy: { css: { paddingInline: ref("layout.spacing.lg") } } } },
+      parts: { root: { css: { display: "inline-block", padding: ref("layout.spacing.sm") } } },
+    },
   },
 
   globals: {

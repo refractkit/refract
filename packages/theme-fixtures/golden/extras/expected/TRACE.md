@@ -101,8 +101,8 @@ Shape and key order are `../../expected/css-only/manifest.json`'s. Records: ADR 
 
 Left out, and why: component variables (`card`'s `pad`) have no key in the golden's shape, so they are not listed
 (a `vars` key per part or axis value would be a record decision). The theme's `breakpoints` and `containers`
-(names, px widths, a `matchMedia` query, the `ex-cq-panel` anchor) have no top-level key either, although A0002.13
-says the manifest lists them (finding F5).
+(names, px widths, a `matchMedia` query, the `ex-cq-panel` anchor) had no top-level key when this was written
+(finding F5); step 67a prints both.
 
 ## Picks (for skim or veto)
 
@@ -145,6 +145,9 @@ says the manifest lists them (finding F5).
 - **F5.** A0002.13 says the manifest lists each breakpoint (px and a `matchMedia` query, Q424) and each container's
   anchor class (Q429), but ADR 0005 decision 2's key list has no place for either, and the css-only golden has none.
   This golden writes neither (pick P10). Owner: a records pass (name the keys), then this golden.
+  Closed (step 67a): Q531 and Q536 named the keys `breakpoints` (`{ px, query }`) and `containers` (`{ anchor, type,
+  sizes }`, `panel` and the `sheet` that `container: true` makes, on the `$sizes` fallback), both always printed;
+  they are written after `modes` in this golden.
 - **F6.** The `theme.css` `.ex-toolbar` `sets` rule and its `--ex-density-*` toggle lines are not checked against
   the manifest's `tokens` (they are not tokens); the test excludes `--<prefix>-<mode>-<value>` from the variables
   it compares.
@@ -263,9 +266,13 @@ Nothing new is moded and nothing folds per mode; `fluid` is skipped, so the spac
 - **F9.** The manifest has no recorded place for a keyframes token's printed name (it has no variable), nor an
   `outputs` entry naming the `fonts.css` subpath (A0005.2 `outputs` lists the adapter's main subpath). Run 4's
   picks below; owner: a records pass (A0005.2).
+  Closed (step 67a): Q504 (`variable: null` was already printed) and Q532/Q536 (`outputs.css.subpaths` is
+  `["./theme.css", "./fonts.css"]`, so `./fonts.css` is named).
 - **F10.** Not covered here: a responsive axis (`$responsive`, Q399, Q426). The records don't state which rule wins
   where `data-…-size="sm"` and `data-…-size-md="md"` are both set and `md` has no content (the default prints
   nothing, so `sm` would still apply from `md` up). Owner: a records pass, then a golden.
+  Decided (Q530, Q534, ADR 0004 decision 1 "Responsive axis"); its golden case is left to step 67b.
+  Closed (step 67b): the `badge` component (Run 5 below).
 - **F11.** A0002.13 `themeSurface` names `color` and `background-color`, while the key is `background`; the golden
   prints `background-color` as the record says. No change asked; noted so a builder doesn't print `background`.
 
@@ -293,7 +300,7 @@ Q495; `any(…)`; `@<container>/<size>`).
 | button `stateAttributes: {}` | copied from the worked-example golden: `components.button.parts.root` in `../../expected/css-only/manifest.json` has a `disabled` state and writes `{}`; no `aria` or `data` condition here, so nothing maps |
 | `components.sheet` after `rail` (theme key order, P4) | `root`: `container` and `display`, `base`; `title`: `font-family` `base` (reads the `display` family), `padding-inline` with `@sheet/md` alone (no base value; C13 `@<container>/<size>`) |
 | `containers.sheet.root: ["sheet"]` | A0005.2 `containers`: the container a part establishes; `container: true` names it after the component (Q431), as `card.root` lists `["panel"]` |
-| `outputs` unchanged | A0005.2 lists the adapter's main subpath; `fonts.css` has no recorded place (finding F9). `$sizes`, `themeSurface` and the floor have no manifest key; `elements`, `scopes`, `presets`, `structures`, `utilities` stay empty |
+| `outputs.css.subpaths` (step 67a) | `["./theme.css", "./fonts.css"]` (Q532, Q536): fonts, no islands; the former "`outputs` unchanged" row. F9 is closed. `$sizes`, `themeSurface` and the floor have no manifest key; `elements`, `scopes`, `presets`, `structures`, `utilities` stay empty |
 
 ### Picks (run 4, for skim or veto)
 
@@ -329,10 +336,91 @@ Q495; `any(…)`; `@<container>/<size>`).
   user-flipped mode's non-colour tokens. The records don't say whether that report is a message (a note with a
   code) or the build summary. This golden reads it as the summary, so `messages.json` has no entry for `density`.
   Owner: a records pass (A0003.4, C45-style note or A0011.10's summary).
-- **The accept line's manifest part is met but for F5** (review m1): breakpoints and container anchors have no
-  manifest key until a records pass names them.
+  Closed (step 67a): Q529: the padded-modes report is the build `summary` (ADR 0011 decision 10), so `messages.json`
+  stays without it.
+- **The accept line's manifest part was met but for F5** (review m1): breakpoints and container anchors had no
+  manifest key until a records pass named them. Closed (step 67a): `breakpoints` and `containers` are now written.
 - Rejected: the padding row (review m3) is in run 1 ("no padding at the root", the `sets` row); the grammar points
   of section 4 (`$sizes`, `animation.animations`, `live` beside `base`) are decided records, outside a golden;
   coarser layers (section 5) are Q498/A0004.7's decision. The fixture shows every spelling on purpose (a coverage
   golden, not a teaching sample); its header says so, and the taught forms are the `states` and `at` groups.
 
+
+## Trace: run 5 (step 67b): a `$responsive` component axis
+
+Source: `components.badge` in `theme/extras.ts` (after `sheet`) and `json/extras.json`: axis `size` with
+`$responsive: ["md", "lg"]`, values `sm` (empty, the default: first value), `md` (`padding-inline`) and `lg`
+(`font-weight`); part `root` sets `display` and `padding-inline` (`spacing.sm`).
+
+| Output | Why (record) |
+|---|---|
+| `.ex-badge` (`theme.css` 189-192) | the root's own `css`, in key order, in `refract.base.parts` after `sheet` (theme key order, P4) |
+| `.ex-badge:where([data-ex-badge-size="md"])` and `="lg"` (194-200); no rule for `sm` | the plain-attribute rule form of `button`'s `tone="accent"`; `sm` is empty and prints nothing (A0004 decision 1) |
+| the axis sets `padding-inline` (base has it) and `font-weight` (base has none) | the properties any value sets, under any state, in `vars`, on any part: ADR 0004 decision 1 "Responsive axis" (Q530, Q534) |
+| `@media (width >= 768px)` (202-217), then `@media (width >= 1024px)` (219-234), in the same layer after the plain rules | "sort after the plain-attribute rules (as a narrower `at`)"; one block per breakpoint of the list (`$responsive: ["md", "lg"]` limits it, Q426), in breakpoint order; none for `sm` |
+| in each block three rules, `size-<bp>="sm"`, `"md"`, `"lg"`, each declaring both properties | Q534: "for each property any value of the axis sets, every value's breakpoint rule declares it: the value's own, else the base's at that state, else `revert-layer`" |
+| `sm`: `padding-inline: spacing.sm` (the base's), `font-weight: revert-layer` | the empty value sets neither: base for `padding-inline`, nothing in the base for `font-weight` |
+| `md`: `padding-inline: spacing.md` (own), `font-weight: revert-layer` | |
+| `lg`: `padding-inline: spacing.sm` (the base's), `font-weight: var(--ex-typography-fontWeight-bold)` (own) | |
+| `components.badge.axes.size` | A0005.2 `axes.<axis>`: `attribute`, `values` in source order, `default` `"sm"`, `parts` `["root"]`, and `attributes` breakpoint name → attribute, only `md` and `lg` (as `structures`' `col`, but limited by the list) |
+| `badge.parts.root.attributes` | the axis attribute, then its breakpoint attributes in breakpoint order (`structures` `col`: base then `sm`, `md`, `lg`) |
+| `padding-inline` conditions: `base`, `size=md`, `md:size=sm`, `md:size=md`, `md:size=lg`, `lg:size=sm`, `lg:size=md`, `lg:size=lg` | C13 and A0005.2 (`<bp>:<axis>=<value>`, Q506): print order; every breakpoint rule is a condition of each property it declares; `size=lg` is not one (it sets no `padding-inline`) |
+| `font-weight` conditions: `size=lg` then the six breakpoint rules; no `base` | only `lg` sets it plainly; the base has none |
+| `reads`: `padding-inline` `--ex-layout-spacing-sm`, `--ex-layout-spacing-md`; `font-weight` `--ex-typography-fontWeight-bold`; `axes` `["size"]` | first-read order, as P24 |
+
+### Picks (run 5, for skim or veto)
+
+- **P26.** Within a breakpoint block the rules follow the axis's value order (`sm`, `md`, `lg`); blocks follow
+  breakpoint order. The records fix neither (Q534 names the content, not the order); it matches `structures`' `col`.
+- **P27.** `font-weight: revert-layer` in `size-<bp>="sm"` and `"md"` (Q534: "else `revert-layer`").
+- **P28.** The `padding-inline` condition list starts with `base` and the plain `size=md`; the six breakpoint
+  conditions follow in print order (the manifest lists conditions in the order the rules print, C13).
+
+### Findings (run 5)
+
+- **F13.** Not covered here: a responsive value with a state or `vars`; Q534's "under any state" rule. A value map
+  with `$part` is not covered either. Closed for states in step 67c (hover, Run 6); open for `vars` and `$part`.
+
+
+## Trace: run 6 (step 67c): the review's answers on `badge`, and `tag`
+
+Run 5's `badge` is replaced (values renamed `compact`/`cozy`/`roomy`, F11; `roomy` gains a hover state; the root gains an
+`at` entry) and `tag` is new. Rules: ADR 0004 decision 1 "Responsive axis" (Q534, Q539, Q540), ADR 0005 decision 2
+(Q541, Q542). Lines are in `theme.css`.
+
+### `badge`
+
+| Output | Why (record) |
+|---|---|
+| `.ex-badge` (189), then its `at` entry `@media (width >= 1024px) { .ex-badge }` (194-198), then `[size="cozy"]`, `[size="roomy"]` | the root's plain rule, then the part's `at` entry as the card header's does (plain rules, then `at` blocks, then axis rules); `compact` is empty and prints nothing |
+| `@media (width >= 768px)`: `md` x `compact` (`padding-inline: sm; font-weight: revert-layer`), `cozy` (`padding-inline: md; revert-layer`), `roomy` (`padding-inline: sm; font-weight: bold`) | Q534: the value's own, else the base's, else `revert-layer`. The base's `padding-inline` at the `md` state is its plain value, `sm` (the `lg` entry does not reach `md`) |
+| `@media (width >= 1024px)` first `size-md="compact"` and `"roomy"` with `padding-inline: lg` | Q539: the base's whole entry set for the property is restated under the breakpoint; `md`'s rules took the base's value for `compact` and `roomy` (not `cozy`, which has its own), so at `lg` width they restate the base's `lg` entry |
+| then `size-lg="compact"`, `"cozy"`, `"roomy"`: `padding-inline` `lg`, `md`, `lg`; `font-weight` `revert-layer`, `revert-layer`, bold | the `lg` rules: same condition as the base's `lg` entry, the later declaration, so the base's entry set collapses to its `lg` value (`compact`, `roomy`); `cozy`'s own wins |
+| `refract.interactive.parts` (326-): `[size="roomy"]:hover { font-weight: fontWeight }` in `@media (hover: hover)` | the `button` hover form (Q443), minus the `:not(:disabled, ...)`: the badge has no `disabled` entry (ADR 0004 decision 4, question 208) |
+| then per breakpoint (`md`, `lg`) one hover rule per value, `font-weight` only: `compact`, `cozy` `revert-layer`; `roomy` `fontWeight` | Q534 "under any state": the property the values set under hover is declared by every value's breakpoint rule; `compact`/`cozy` have no base hover value, so `revert-layer` |
+| manifest: `size` values `compact`, `cozy`, `roomy`, default `compact`, `responsive: { md, lg }`; `states: ["hover"]`; `padding-inline` conditions gain `lg` (the base's `at`, the card header's form); `font-weight` conditions list the plain, breakpoint and then hover ones, hover after (layer order, the button's `tone=accent:hover`) | A0005.2 (Q541, Q506) |
+
+### `tag`
+
+| Output | Why (record) |
+|---|---|
+| `.ex-tag { display; padding: sm }`, `[fit="airy"] { padding-inline: lg }` | the root's `css`; the plain-attribute rule |
+| one block per breakpoint `sm` (640), `md`, `lg`; in each `fit-<bp>="snug" { padding: sm }` and `="airy" { padding: sm; padding-inline: lg }` | `$responsive: true` = every breakpoint (Q399). Q540: the base sets the shorthand `padding`, a value sets the longhand `padding-inline`; the rule restates the base's covering `padding` first, then the value's longhand. No `revert-layer`: the base covers every longhand the values set |
+| manifest: `padding` conditions `base` and the six breakpoint ones; `padding-inline` `fit=airy` and `<bp>:fit=airy`; `responsive: { sm, md, lg }` | as `badge` |
+
+### Renames and empty keys
+
+Every axis's breakpoint map is `responsive` (Q541: `structures` `span`/`offset`, `extras` `badge`, `tag`). Every golden
+manifest prints all 15 top-level keys in order (Q542): `fonts: []` added to the worked-example three, `peers: {}` to
+`css-only` and `css-components`.
+
+### Picks (run 6, for skim or veto)
+
+- **P29.** A breakpoint hover rule nests `@media (width >= 768px)` inside the `@media (hover: hover)` wrapper, one wrapper per rule like the button's. The records give no combined form; a single `@media (hover: hover) and (width >= 768px)` would be shorter.
+- **P30.** The hover rules print `:hover` plain, with no `:not(:disabled, ...)`: ADR 0004 decision 4 negates `disabled` only where the subject has a `disabled` entry, and `badge` has none. The step spec said "the button's form"; the ADR line is the authority.
+- **P31.** `padding-inline` conditions list the base's `lg` entry once (`lg`); the Q539 restatements under `md` are not separate conditions (they are the `md:size=compact`, `md:size=roomy` rules' own).
+
+### Findings (run 6, open)
+
+- **F14.** Unlayered outputs (styled-components, `values: "baked"` printing without layers): `revert-layer` acts as `revert` there and also drops a consumer's unlayered declarations. The printer step decides (review question 4).
+- **F15.** Known limit F10 (recorded in ADR 0004): `revert-layer` rolls back the whole layer for the property, so another part class on the same element in the same layer loses its value too.

@@ -20,7 +20,7 @@ structures/              a third golden theme, layout structures (see below): sa
 harmony/                 a fourth golden theme, colour harmony and its clash case (see below)
 ```
 
-The CSS-only variant differs from `full/` only in `manifest.json` (no `peers`, no `outputs.scss`/`outputs.styled`)
+The CSS-only variant differs from `full/` only in `manifest.json` (`peers: {}`, no `outputs.scss`/`outputs.styled`)
 and `package.json` (no scss/styled exports), and it drops `scss/` and `styled/`.
 
 `expected/*/derivations.json` is the golden for the `derivations.js` module the build prints (ADR 0008 decision 6): not
@@ -35,12 +35,12 @@ against `theme.css` and `scopes/blue.css`.
 `expected/css-components/` is the `files: "components"` build (ADR 0007 decision 1; T6.S6 compares against it): `theme.css`
 (tokens, reset, globals), `components/button.css` (every button part rule, each in its own layer block, after the same
 `@layer` statement), and the `package.json` (`./components/*.css`) and `manifest.json` (`files: "components"`) that
-differ. The island file `scopes/blue.css` is `css-only/`'s in both layouts (Q145), so it is not repeated.
+differ. The island file `scopes/blue.css` is `css-only/`'s in both layouts (Q145), so it is not repeated. The manifest's `subpaths` still lists `./scopes/*.css`, because the build writes `scopes/blue.css` in this layout too; the fixture just doesn't repeat the file.
 
 `extras/` is a second, CSS-only golden for the constructs the worked example leaves out: breakpoints and a container,
 `sets`, `vars`/`local`, a live seed, `external`, an instance part, a `nests: true` component and a moded part rule.
 Run 3 (T0.S8) adds `states` and `at` groups, `{ any }`, axis value maps, `fontFaces`, container `$sizes` and
-`container: true`, `themeSurface`, the `reducedMotion` floor, a transition and an animation token, and `fluid` as the
+`container: true`, a responsive axis, `themeSurface`, the `reducedMotion` floor, a transition and an animation token, and `fluid` as the
 "not built yet" warning case. Its `expected/theme.css` and `expected/manifest.json` are hand-traced to the records in
 `expected/TRACE.md` (picks and findings at the end); `expected/` holds no package, only those two files plus
 `fonts.css` (the `@font-face` rules) and `messages.json` (the build's warning).

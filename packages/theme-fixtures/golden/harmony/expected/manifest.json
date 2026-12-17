@@ -35,6 +35,8 @@
   },
   "fonts": [],
   "modes": {},
+  "breakpoints": {},
+  "containers": {},
   "components": {},
   "elements": {},
   "scopes": {},
@@ -80,10 +82,12 @@
     "colors.quad-complement": { "variable": "--hm-colors-quad-complement", "kind": "color", "$extensions": { "com.refractkit.profile": { "source": "colors.quad.harmony" } } },
     "colors.quad-tetradic2": { "variable": "--hm-colors-quad-tetradic2", "kind": "color", "$extensions": { "com.refractkit.profile": { "source": "colors.quad.harmony" } } }
   },
+  "peers": {},
   "outputs": {
     "css": {
       "adapter": "css",
       "subpath": "./theme.css",
+      "subpaths": ["./theme.css"],
       "options": { "files": "single", "values": "live", "forcedColors": false }
     }
   }

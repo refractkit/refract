@@ -25,6 +25,15 @@
       "default": "comfortable"
     }
   },
+  "breakpoints": {
+    "sm": { "px": 640, "query": "(width >= 640px)" },
+    "md": { "px": 768, "query": "(width >= 768px)" },
+    "lg": { "px": 1024, "query": "(width >= 1024px)" }
+  },
+  "containers": {
+    "panel": { "anchor": "ex-cq-panel", "type": "inline-size", "sizes": { "sm": 320, "md": 480 } },
+    "sheet": { "anchor": "ex-cq-sheet", "type": "inline-size", "sizes": { "sm": 384, "md": 448 } }
+  },
   "components": {
     "card": {
       "$extensions": { "com.refractkit.profile": { "source": "components.card" } },
@@ -293,6 +302,78 @@
       "modes": {},
       "sets": {},
       "containers": { "root": ["sheet"] }
+    },
+    "badge": {
+      "$extensions": { "com.refractkit.profile": { "source": "components.badge" } },
+      "parts": {
+        "root": {
+          "anchor": "ex-badge",
+          "className": "ex-badge",
+          "styles": {
+            "states": ["hover"],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "display": { "conditions": ["base"], "axes": [], "reads": [] },
+              "padding-inline": { "conditions": ["base", "lg", "size=cozy", "md:size=compact", "md:size=cozy", "md:size=roomy", "lg:size=compact", "lg:size=cozy", "lg:size=roomy"], "axes": ["size"], "reads": ["--ex-layout-spacing-sm", "--ex-layout-spacing-lg", "--ex-layout-spacing-md"] },
+              "font-weight": { "conditions": ["size=roomy", "md:size=compact", "md:size=cozy", "md:size=roomy", "lg:size=compact", "lg:size=cozy", "lg:size=roomy", "size=roomy:hover", "md:size=compact:hover", "md:size=cozy:hover", "md:size=roomy:hover", "lg:size=compact:hover", "lg:size=cozy:hover", "lg:size=roomy:hover"], "axes": ["size"], "reads": ["--ex-typography-fontWeight-bold", "--ex-typography-fontWeight"] }
+            }
+          },
+          "attributes": ["data-ex-badge-size", "data-ex-badge-size-md", "data-ex-badge-size-lg"],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "$extensions": { "com.refractkit.profile": { "source": "components.badge.parts.root" } }
+        }
+      },
+      "axes": {
+        "size": {
+          "attribute": "data-ex-badge-size",
+          "values": ["compact", "cozy", "roomy"],
+          "default": "compact",
+          "parts": ["root"],
+          "responsive": { "md": "data-ex-badge-size-md", "lg": "data-ex-badge-size-lg" }
+        }
+      },
+      "modes": {},
+      "sets": {},
+      "containers": {}
+    },
+    "tag": {
+      "$extensions": { "com.refractkit.profile": { "source": "components.tag" } },
+      "parts": {
+        "root": {
+          "anchor": "ex-tag",
+          "className": "ex-tag",
+          "styles": {
+            "states": [],
+            "aria": [],
+            "data": [],
+            "properties": {
+              "display": { "conditions": ["base"], "axes": [], "reads": [] },
+              "padding": { "conditions": ["base", "sm:fit=snug", "sm:fit=airy", "md:fit=snug", "md:fit=airy", "lg:fit=snug", "lg:fit=airy"], "axes": ["fit"], "reads": ["--ex-layout-spacing-sm"] },
+              "padding-inline": { "conditions": ["fit=airy", "sm:fit=airy", "md:fit=airy", "lg:fit=airy"], "axes": ["fit"], "reads": ["--ex-layout-spacing-lg"] }
+            }
+          },
+          "attributes": ["data-ex-tag-fit", "data-ex-tag-fit-sm", "data-ex-tag-fit-md", "data-ex-tag-fit-lg"],
+          "requires": {},
+          "element": null,
+          "stateAttributes": {},
+          "$extensions": { "com.refractkit.profile": { "source": "components.tag.parts.root" } }
+        }
+      },
+      "axes": {
+        "fit": {
+          "attribute": "data-ex-tag-fit",
+          "values": ["snug", "airy"],
+          "default": "snug",
+          "parts": ["root"],
+          "responsive": { "sm": "data-ex-tag-fit-sm", "md": "data-ex-tag-fit-md", "lg": "data-ex-tag-fit-lg" }
+        }
+      },
+      "modes": {},
+      "sets": {},
+      "containers": {}
     }
   },
   "elements": {},
@@ -324,10 +405,12 @@
     "animation.animations.fade-in": { "variable": "--ex-animation-animations-fade-in", "kind": "animation" },
     "animation.transitions.fade": { "variable": "--ex-animation-transitions-fade", "kind": "transition" }
   },
+  "peers": {},
   "outputs": {
     "css": {
       "adapter": "css",
       "subpath": "./theme.css",
+      "subpaths": ["./theme.css", "./fonts.css"],
       "options": { "files": "single", "values": "live", "forcedColors": false }
     }
   }

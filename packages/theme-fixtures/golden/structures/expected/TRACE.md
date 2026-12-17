@@ -140,3 +140,7 @@ Same top-level keys, order and `manifest`/`theme`/`outputs` shape as the extras 
   `max-sm`, `lg` with no axis. P13 is read from ADR 0007 decision 4 instead. Decided Q506 (review M2): keep
   `sm:span=1`; C13 and A0005.2 say a structure axis's breakpoint value is written `<bp>:<axis>=<value>`, its
   attribute named by the axis's `breakpoints` map (P11).
+
+- **Step 67a** (Q531, Q536, Q532): the manifest gains `breakpoints` (sm/md/lg as `{ px, query }`), `containers: {}` (the layout `container` structure is not a named container) and `outputs.css.subpaths: ["./theme.css"]`; each responsive axis's breakpoint-to-attribute map is renamed from `breakpoints` to `attributes` (ADR 0005 decision 2, `axes.<axis>`), so F6/P11 above now read `attributes`.
+
+- **Step 67c** (Q541): each responsive axis's breakpoint-to-attribute map is renamed from `attributes` to `responsive` (ADR 0005 decision 2, `axes.<axis>.responsive`); every manifest prints all 15 top-level keys (Q542).

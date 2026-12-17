@@ -17,6 +17,7 @@
       "refract.env.utilities"
     ]
   },
+  "fonts": [],
   "modes": {
     "theme": {
       "attribute": "data-df-theme",
@@ -36,6 +37,8 @@
       "default": "md"
     }
   },
+  "breakpoints": {},
+  "containers": {},
   "components": {
     "button": {
       "$description": "Diffract's button: three kinds, a group position, a leading icon.",
@@ -289,16 +292,19 @@
     "css": {
       "adapter": "css",
       "subpath": "./theme.css",
+      "subpaths": ["./theme.css", "./scopes/*.css"],
       "options": { "files": "single", "values": "live", "forcedColors": true }
     },
     "scss": {
       "adapter": "scss",
       "subpath": "./scss/theme",
+      "subpaths": ["./scss/theme", "./scss/api", "./scss/scopes/*", "./scss/components/*"],
       "options": { "files": "single", "values": "live", "forcedColors": true }
     },
     "styled": {
       "adapter": "styled-components",
       "subpath": "./styled",
+      "subpaths": ["./styled", "./styled/scopes/*"],
       "options": { "values": "live", "forcedColors": true },
       "contract": {
         "import": "@refract-theme/styled",

@@ -141,6 +141,7 @@ tokens, `colors.text`, `colors.text.secondary`, `colors.border`, `colors.focus`;
   contract, a contract; it asks for no per-component file entry for the CSS adapter. The manifest is therefore
   `css-only`'s with `options.files` `"components"` and the subpath still `"./theme.css"`; nothing was invented. Whether
   `outputs.css` should name `./components/*.css` as a second subpath is left open.
+  Closed (step 67a): Q532, Q536: `outputs.css.subpaths` names `./components/*.css`.
 - **F10** (62c) The split `components/button.css` keeps `css-only/theme.css`'s blocks as they are (each in its own
   `@layer <name> { … }`, nothing merged), and `theme.css` ends after `refract.globals.rules`. A layer that would be
   empty (`refract.env.parts`) is dropped, per item 7.
@@ -151,3 +152,4 @@ tokens, `colors.text`, `colors.text.secondary`, `colors.border`, `colors.focus`;
   block). The size is measured at the Q163 `retheme` gate, not here.
 - **F9 note** (62d, review 13) F9 stays open and is a record-edit candidate: ADR 0005 decision 2 should say whether
   `outputs.css` names the `./components/*.css` subpath.
+  Closed (step 67a): Q532, Q536: `outputs.css.subpaths` names `./components/*.css`.

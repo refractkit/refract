@@ -17,6 +17,7 @@
       "refract.env.utilities"
     ]
   },
+  "fonts": [],
   "modes": {
     "theme": {
       "attribute": "data-df-theme",
@@ -36,6 +37,8 @@
       "default": "md"
     }
   },
+  "breakpoints": {},
+  "containers": {},
   "components": {
     "button": {
       "$description": "Diffract's button: three kinds, a group position, a leading icon.",
@@ -284,10 +287,12 @@
     "animation.duration.fast": { "variable": "--df-animation-duration-fast", "kind": "time" },
     "animation.easing": { "variable": "--df-animation-easing", "kind": "easing" }
   },
+  "peers": {},
   "outputs": {
     "css": {
       "adapter": "css",
       "subpath": "./theme.css",
+      "subpaths": ["./theme.css", "./scopes/*.css"],
       "options": { "files": "single", "values": "live", "forcedColors": true }
     }
   }

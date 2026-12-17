@@ -5,10 +5,10 @@ import { assertJsonEqual, compareJson, golden } from "../src/index.ts";
 const read = (...p: string[]): Record<string, unknown> => JSON.parse(readFileSync(golden(...p), "utf8"));
 
 describe("compareJson on the goldens", () => {
-  it("full vs css-only manifest.json: three missing at peers, outputs.scss, outputs.styled", () => {
+  it("full vs css-only manifest.json: four missing at peers.react, peers.styled-components (css-only prints peers: {}, Q542), outputs.scss, outputs.styled", () => {
     const r = compareJson(read("expected", "full", "manifest.json"), read("expected", "css-only", "manifest.json"));
     expect(r.diffs.every((d) => d.kind === "missing")).toBe(true);
-    expect(r.diffs.map((d) => d.path).sort()).toEqual(["outputs.scss", "outputs.styled", "peers"]);
+    expect(r.diffs.map((d) => d.path).sort()).toEqual(["outputs.scss", "outputs.styled", "peers.react", 'peers["styled-components"]']);
   });
 
   it("full vs css-only package.json: six missing exports", () => {
