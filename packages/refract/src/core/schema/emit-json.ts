@@ -29,7 +29,7 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
       }
       properties[k] = s;
     }
-    for (const [k, t] of Object.entries(n.opts.retired ?? {})) properties[k] = { not: {}, description: t.fix ? `${t.problem}; ${t.fix}` : t.problem };
+    for (const [k, t] of [...Object.entries(n.opts.retired ?? {}), ...Object.entries(n.opts.deny ?? {})]) properties[k] = { not: {}, description: t.fix ? `${t.problem}; ${t.fix}` : t.problem };
     const out: JsonSchema = { type: "object", properties };
     if (required.length > 0) out["required"] = required;
     if (n.opts.minProps) out["minProperties"] = n.opts.minProps.n;
@@ -87,7 +87,7 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
         return describe(out, proseOf(n));
       }
       case "num": {
-        const out: JsonSchema = { type: "number" };
+        const out: JsonSchema = { type: n.opts.int ? "integer" : "number" };
         if (n.opts.gt !== undefined) out["exclusiveMinimum"] = n.opts.gt;
         if (n.opts.min !== undefined) out["minimum"] = n.opts.min;
         if (n.opts.max !== undefined) out["maximum"] = n.opts.max;

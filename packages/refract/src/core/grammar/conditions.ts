@@ -1,0 +1,1114 @@
+// Conditions and the registries they read (A0004.4, A0004.5, A0002.10, A0003.1–A0003.3): the `if` object with its
+// closed key set and per-key forms, `when` lists (a token's: breakpoints only; a part's, a mixin's, a pseudo block's and
+// a global element's: nested, to any depth), `{ if, remove: true }` in a child theme, the `modes` registry (short and
+// long forms; an override only, modes are implied by use) and the `states` registry (aliases and extended core states).
+// Shape only: that a condition names a declared mode, value, breakpoint, container, state or axis is M1.T2.S5's; the
+// implied registry is M1.T2.S10's; flattening nested `when` (a repeated or contradicting key) and `within.depth` outside a
+// `nests: true` component (Q553) are M1.T5.S1's.
+import { arr, atomic, bool, choice, def, lit, nil, num, obj, oneOf, opt, rec, req, str, unknown } from "../schema/builder.js";
+import type { AnyNode, ArrNode, Case, DefNode, IssueText, ObjNode, Prop } from "../schema/builder.js";
+import { kebab } from "../names/index.js";
+import { name } from "./names.js";
+
+/** The core states, in ADR 0004 decision 7's band table order (conventions section 3). camelCase (Q281). */
+export const CORE_STATES = [
+  // base
+  "first", "last", "only", "odd", "even", "empty", "link", "visited", "target", "placeholderShown", "required", "optional", "autofill",
+  // interactive
+  "hover", "focus", "focusVisible", "focusWithin", "active",
+  // selected
+  "current", "checked", "indeterminate", "selected", "expanded", "open", "pressed",
+  // invalid-disabled
+  "invalid", "userInvalid", "readOnly", "disabled",
+] as const;
+export type CoreState = (typeof CORE_STATES)[number];
+
+/**
+ * The aria forms a core state holds (conventions C21; Q233, Q276, Q442): `<attribute>=<value>` → the state. An `aria`
+ * condition or member whose printed selector equals one is the one-spelling error naming the state. A form that is not
+ * a member stays an `aria` condition: `aria: "current"` and `aria: "invalid"` (= `"true"`, narrower than the members,
+ * which match any value but `"false"`), `{ current: "page" }`, `{ expanded: "false" }`.
+ */
+export const STATE_ARIA: Readonly<Record<string, CoreState>> = {
+  "checked=true": "checked",
+  "checked=mixed": "indeterminate",
+  "selected=true": "selected",
+  "expanded=true": "expanded",
+  "pressed=true": "pressed",
+  "readonly=true": "readOnly",
+  "disabled=true": "disabled",
+  "required=true": "required",
+};
+
+const ONE = "condition.one-spelling" as const;
+const PLACE = "condition.place" as const;
+
+// ---- names inside conditions
+
+const CAMEL = /^[a-z][A-Za-z0-9]*$/;
+const camel = (v: string): string => v.replace(/-+([a-zA-Z0-9])/g, (_, c: string) => c.toUpperCase());
+
+/** A state name in a condition: a core state or an alias (which ones exist is M1.T2.S5's). camelCase (Q281). */
+const STATE_TS = `${CORE_STATES.map((x) => JSON.stringify(x)).join(" | ")} | (string & {})`;
+const stateName = str({
+  what: "a state name",
+  tsType: STATE_TS,
+  pattern: CAMEL,
+  notIn: ["rtl", "ltr"],
+  notInMsg: (v) => ({
+    problem: `${v} is a direction, not a state`,
+    fix: `write env: { dir: "${v}" }`,
+    code: ONE,
+  }),
+  patternMsg(v): IssueText {
+    if (/^aria-/i.test(v))
+      return {
+        problem: `${JSON.stringify(v)} is an aria attribute, not a state`,
+        fix: `write aria: "${v.slice(5)}" (or the core state that holds it)`,
+        code: ONE,
+      };
+    if (/^data-/i.test(v))
+      return {
+        problem: `${JSON.stringify(v)} is a data attribute, not a state`,
+        fix: `write data: "${v.slice(5)}"`,
+        code: ONE,
+      };
+    if (/^:/.test(v))
+      return {
+        problem: `${JSON.stringify(v)} is a selector; a state is a name`,
+        fix: `write ${JSON.stringify(camel(v.replace(/^:+/, "")))}`,
+        code: ONE,
+      };
+    if (/^[A-Za-z][A-Za-z0-9-]*$/.test(v))
+      return {
+        problem: `state names are camelCase: ${JSON.stringify(v)}`,
+        fix: `write ${JSON.stringify(camel(v.charAt(0).toLowerCase() + v.slice(1)))}`,
+        code: ONE,
+      };
+    return {
+      problem: `${JSON.stringify(v)} is not a state name`,
+      fix: "write a core state or a declared alias (hover, focusVisible, busy)",
+    };
+  },
+});
+const NO_NOT_OR: IssueText = {
+  problem: "a condition has no NOT or OR",
+  fix: 'for any of several states write state: { any: [...] }; for a reusable set or a negation, declare an alias in states (busy: [{ aria: "busy" }, { data: "loading" }])',
+  code: ONE,
+};
+const emptyList = (what: string, fix: string) => ({
+  n: 1,
+  msg: { problem: `an empty ${what}`, fix, code: "shape.empty" as const },
+});
+
+/** `state`: a name, a list (all of them), or `{ any: [...] }` (any of them, Q491). */
+const STATE: AnyNode = def("StateCondition", () =>
+  choice(
+    [
+      [{ type: "string" }, stateName],
+      [
+        { type: "array" },
+        arr(stateName, {
+          minItems: emptyList("state list", "name a state, or remove the key"),
+        }),
+      ],
+      [
+        { type: "object" },
+        obj(
+          {
+            any: req(
+              arr(stateName, {
+                minItems: emptyList("any list", "name the states any of which holds"),
+              }),
+              'write { any: ["hover", "focusWithin"] }',
+            ),
+          },
+          {
+            what: "{ any: [...] }",
+            where: "a state's any form (key: any)",
+            deny: { not: NO_NOT_OR, all: { problem: "a plain list already means all of them", fix: 'write state: ["checked", "disabled"]' } },
+          },
+        ),
+      ],
+    ],
+    { expect: "a state name, a list of states or { any: [...] }" },
+  ),
+);
+
+/** An aria attribute name without its prefix, lowercase (`haspopup`). */
+const ariaAttr = (o: { states: boolean }) =>
+  str({
+    what: "an aria attribute name",
+    pattern: /^[a-z]+$/,
+    patternMsg: (v) =>
+      /^aria-/i.test(v)
+        ? {
+            problem: `${JSON.stringify(v)} has the aria- prefix`,
+            fix: `write ${JSON.stringify(v.slice(5).toLowerCase())}`,
+            code: ONE,
+          }
+        : {
+            problem: `${JSON.stringify(v)} is not an aria attribute name`,
+            fix: /^[a-zA-Z]+$/.test(v) ? `write ${JSON.stringify(v.toLowerCase())}` : 'write the attribute without its prefix ("haspopup")',
+          },
+    // A bare name means "true": the ones a core state holds are its spelling (Q233).
+    ...(o.states && {
+      notIn: Object.keys(STATE_ARIA)
+        .filter((k) => k.endsWith("=true"))
+        .map((k) => k.slice(0, -5)),
+      notInMsg: (v: string) => ({
+        problem: `aria-${v}="true" is the core state ${STATE_ARIA[`${v}=true`]!}`,
+        fix: `write state: "${STATE_ARIA[`${v}=true`]!}"`,
+        code: ONE,
+      }),
+    }),
+  });
+/** An aria value; under a named attribute, the values a core state holds name the state. */
+const ariaValue = (attr?: string) => {
+  const held = attr
+    ? Object.keys(STATE_ARIA)
+        .filter((k) => k.startsWith(`${attr}=`))
+        .map((k) => k.slice(attr.length + 1))
+    : [];
+  return str({
+    what: "an aria value",
+    pattern: /^[\s\S]+$/,
+    patternMsg: () => ({ problem: "an empty aria value", fix: 'write the value ("page"), or the name alone for "true"', code: "shape.empty" }),
+    typeHint: valueHint("aria"),
+    notIn: [...new Set(["true", ...held])],
+    notInMsg: (v) => {
+      const s = attr && STATE_ARIA[`${attr}=${v}`];
+      if (s)
+        return {
+          problem: `aria-${attr}="${v}" is the core state ${s}`,
+          fix: `write state: "${s}"`,
+          code: ONE,
+        };
+      return {
+        problem: 'an aria attribute meaning "true" is written by name',
+        fix: 'write the name alone (aria: "haspopup")',
+        code: ONE,
+      };
+    },
+  });
+};
+/** A number or boolean where an attribute value is a string (a generator's first output, R-IN-7). */
+function valueHint(kind: "aria" | "data") {
+  return (v: unknown): string | undefined => {
+    if (typeof v === "number") return `quote it: "${v}"`;
+    if (v === true) return kind === "aria" ? 'an attribute meaning "true" is written by name (aria: "haspopup")' : 'an attribute that is only present is written by name (data: "open")';
+    if (v === false) return kind === "aria" ? 'quote it: "false"' : "leave the condition out (an absent attribute is the part's own declaration)";
+    return undefined;
+  };
+}
+const ARIA_HELD = [...new Set(Object.keys(STATE_ARIA).map((k) => k.split("=")[0]!))];
+/** `aria`: attribute names (meaning `"true"`), or attribute → value (A0004.4). */
+const ARIA: AnyNode = def("AriaCondition", () =>
+  choice(
+    [
+      [{ type: "string" }, ariaAttr({ states: true })],
+      [
+        { type: "array" },
+        arr(ariaAttr({ states: true }), {
+          minItems: emptyList("aria list", "name an attribute, or remove the key"),
+        }),
+      ],
+      [
+        { type: "object" },
+        obj(Object.fromEntries(ARIA_HELD.map((a) => [a, opt(ariaValue(a))])), {
+          rest: { key: ariaAttr({ states: false }), value: ariaValue() },
+          what: "aria attribute → value",
+          minProps: {
+            n: 1,
+            msg: {
+              problem: "an empty aria condition",
+              fix: 'write aria: "haspopup" or aria: { current: "page" }',
+              code: "shape.empty",
+            },
+          },
+        }),
+      ],
+    ],
+    {
+      expect: 'an aria attribute name, a list of them, or attribute → value ({ current: "page" })',
+    },
+  ),
+);
+
+/** A data attribute name without its prefix: lowercase, digits and `-` (`state`, `highlighted`). */
+const dataAttr = str({
+  what: "a data attribute name",
+  pattern: /^(?!data-)[a-z][a-z0-9-]*$/,
+  patternMsg: (v) =>
+    /^data-/i.test(v)
+      ? {
+          problem: `${JSON.stringify(v)} has the data- prefix`,
+          fix: `write ${JSON.stringify(v.slice(5).toLowerCase())}`,
+          code: ONE,
+        }
+      : {
+          problem: `${JSON.stringify(v)} is not a data attribute name`,
+          fix: `write it lowercase with dashes (${JSON.stringify(kebab(v))})`,
+        },
+});
+/** `data`: script-set attributes by name, or name → value. */
+const DATA: AnyNode = def("DataCondition", () =>
+  choice(
+    [
+      [{ type: "string" }, dataAttr],
+      [
+        { type: "array" },
+        arr(dataAttr, {
+          minItems: emptyList("data list", "name an attribute, or remove the key"),
+        }),
+      ],
+      [
+        { type: "object" },
+        rec(
+          dataAttr,
+          str({
+            what: "an attribute value",
+            pattern: /^[\s\S]+$/,
+            patternMsg: () => ({ problem: "an empty data value", fix: 'write the value ("open"), or the name alone for a present attribute', code: "shape.empty" }),
+            typeHint: valueHint("data"),
+          }),
+          {
+            what: "data attribute → value",
+            minProps: {
+              n: 1,
+              msg: {
+                problem: "an empty data condition",
+                fix: 'write data: "loading" or data: { state: "open" }',
+                code: "shape.empty",
+              },
+            },
+          },
+        ),
+      ],
+    ],
+    {
+      expect: 'a data attribute name, a list of them, or name → value ({ state: "open" })',
+    },
+  ),
+);
+
+const listHint = (v: unknown): string | undefined => (Array.isArray(v) ? "one value per condition: write one entry per value (or a state's { any } for states)" : undefined);
+/** A mode name in a condition: `"position.first"` is `{ position: "first" }` (one spelling). */
+const modeKey = (() => {
+  const n = name();
+  return str({
+    ...n.opts,
+    patternMsg: (v: string) =>
+      /^[^.]+\.[^.]+$/.test(v)
+        ? { problem: `${JSON.stringify(v)} is a mode and a value in one string`, fix: `write { ${v.split(".")[0]!}: "${v.split(".")[1]!}" }`, code: ONE }
+        : n.opts.patternMsg!(v),
+  });
+})();
+const onOnly = (what: string) =>
+  lit(true, {
+    msg: (v) => ({
+      problem: `${what} ${String(v)} is not a condition`,
+      fix: v === false ? "the off state is the part's own declaration: write it without the condition" : "write true, or a value name",
+    }),
+  });
+
+/** `axis`: the component's own axis → value (a name, an integer-like value, or `true` for an on/off axis). */
+const AXIS = def("AxisCondition", () =>
+  rec(
+    name(),
+    choice(
+      [
+        [{ type: "string" }, name()],
+        [{ type: "number" }, num({ int: true, min: 0 })],
+        [{ type: "boolean" }, onOnly("an on/off axis")],
+      ],
+      { expect: "an axis value", typeHint: listHint },
+    ),
+    {
+      what: "axis → value",
+      typeHint: () => 'write axis: { kind: "solid" }',
+      minProps: {
+        n: 1,
+        msg: {
+          problem: "an empty axis condition",
+          fix: 'write axis: { kind: "solid" }',
+          code: "shape.empty",
+        },
+      },
+    },
+  ),
+);
+/** `mode`: mode → value (ADR 0003 decision 2), `true` for an on/off mode (Q437). */
+const MODE = def("ModeCondition", () =>
+  rec(
+    modeKey,
+    choice(
+      [
+        [{ type: "string" }, name()],
+        [{ type: "boolean" }, onOnly("an on/off mode")],
+      ],
+      { expect: "a mode value", typeHint: listHint },
+    ),
+    {
+      what: "mode → value",
+      typeHint: (v) =>
+        typeof v === "string" && /^[^.]+\.[^.]+$/.test(v)
+          ? `write mode: { ${v.split(".")[0]!}: "${v.split(".")[1]!}" }`
+          : typeof v === "string"
+            ? `write mode: { <mode>: "${v}" } (mode: { theme: "dark" })`
+            : 'write mode: { theme: "dark" }',
+      minProps: {
+        n: 1,
+        msg: {
+          problem: "an empty mode condition",
+          fix: 'write mode: { theme: "dark" }',
+          code: "shape.empty",
+        },
+      },
+    },
+  ),
+);
+
+/** A range over named widths (ADR 0002 decision 13, Q422): a name (= min), `{ max }`, `{ only }`, `{ min, max }`; `{ min }` alone is the name. */
+const range = (what: string, example: string) =>
+  choice(
+    [
+      [{ type: "string" }, name()],
+      [{ has: ["only"] }, obj({ only: req(name()) }, { what: `{ only: <${what}> }`, where: "{ only } (no other key)" })],
+      [
+        { has: ["min"] },
+        obj(
+          { min: req(name()), max: req(name()) },
+          {
+            what: `a ${what} range`,
+            where: `a ${what} range (keys: min, max)`,
+            missingAt: {
+              problem: "{ min } alone is the name itself (a name is a min)",
+              fix: `write ${example}`,
+              code: ONE,
+            },
+          },
+        ),
+      ],
+      [
+        { type: "object" },
+        obj(
+          {
+            max: req(name(), `write { max: ${example} }, { only: ${example} } or { min, max }`),
+          },
+          {
+            what: `a ${what} range`,
+            where: `a ${what} range (keys: max, only, min)`,
+            missingAt: { problem: "a range with no bound", fix: `write ${example}, { max: ${example} }, { only: ${example} } or { min, max }`, code: "shape.empty" },
+          },
+        ),
+      ],
+    ],
+    {
+      expect: `a ${what} name, { max }, { only } or { min, max }`,
+      typeHint: (v) => (typeof v === "number" ? `write a ${what} name (${example}): widths are set where the names are declared` : undefined),
+    },
+  );
+const AT = range("breakpoint", '"md"');
+const CONTAINER = rec(name(), range("container size", '"md"'), {
+  what: "container → size",
+  typeHint: (v) => (typeof v === "string" ? `name the container: container: { card: "${v}" }` : undefined),
+  minProps: {
+    n: 1,
+    msg: {
+      problem: "an empty container condition",
+      fix: 'write container: { card: "md" }',
+      code: "shape.empty",
+    },
+  },
+});
+
+/** `env` (A0004.4): the closed list, or `{ dir }` (`:dir()`). */
+export const ENV = ["reduced-motion", "motion-safe", "forced-colors", "more-contrast", "print"] as const;
+const ENV_SPELLED: Readonly<Record<string, string>> = {
+  "motion-reduce": '"reduced-motion"',
+  "prefers-reduced-motion": '"reduced-motion"',
+  "reduce-motion": '"reduced-motion"',
+  "contrast-more": '"more-contrast"',
+  "high-contrast": '"more-contrast" (or "forced-colors")',
+  rtl: '{ dir: "rtl" }',
+  ltr: '{ dir: "ltr" }',
+};
+const envName = oneOf(ENV, {
+  msg: (v) => {
+    if (typeof v === "string" && ENV_SPELLED[v])
+      return {
+        problem: `env ${JSON.stringify(v)} is spelled differently`,
+        fix: `write ${ENV_SPELLED[v]}`,
+        code: ONE,
+      };
+    if (v === "dark" || v === "light")
+      return {
+        problem: `${JSON.stringify(v)} is a mode value`,
+        fix: `write mode: { theme: "${v}" }`,
+        code: ONE,
+      };
+    return {
+      problem: `env ${typeof v === "string" ? JSON.stringify(v) : "value"} is not an environment condition`,
+      fix: `write one of ${ENV.map((e) => JSON.stringify(e)).join(", ")}, or { dir: "rtl" }`,
+    };
+  },
+});
+const envItem: Case[] = [
+  [{ type: "string" }, envName],
+  [{ type: "object" }, obj({ dir: req(oneOf(["rtl", "ltr"])) }, { what: "{ dir }", where: "a direction (key: dir)" })],
+];
+const ENV_NODE: AnyNode = def("EnvCondition", () =>
+  choice(
+    [
+      ...envItem,
+      [
+        { type: "array" },
+        arr(choice(envItem, { expect: "an environment condition" }), {
+          minItems: emptyList("env list", "name a condition, or remove the key"),
+        }),
+      ],
+    ],
+    {
+      expect: 'an environment condition ("reduced-motion", { dir: "rtl" }) or a list of them',
+    },
+  ),
+);
+
+/** A part read in `has` / `within`: this component's part, or another's with one separator (`card.root`). */
+const partRef = str({
+  what: "a part",
+  pattern: /^[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9][A-Za-z0-9_-]*)?$/,
+  patternMsg: (v) => ({
+    problem: `${JSON.stringify(v)} is not a part`,
+    fix: 'write a part of this component ("root") or of another, with one dot ("card.root")',
+  }),
+});
+
+const NO_DATA_READ: IssueText = {
+  problem: "has and within read state, aria and axis",
+  fix: 'declare an alias for the data attribute in states (open: [{ data: { state: "open" } }]) and read it with state',
+  code: PLACE,
+};
+const HAS = obj(
+  { part: opt(partRef), state: opt(STATE), aria: opt(ARIA), axis: opt(AXIS) },
+  {
+    what: "a has condition",
+    typeHint: (v) => (typeof v === "string" ? `has is always an object: write has: { state: "${v}" }` : undefined),
+    deny: { data: NO_DATA_READ },
+    where: "has (keys: part, state, aria, axis)",
+    minProps: {
+      n: 1,
+      msg: {
+        problem: "an empty has",
+        fix: 'write what the descendant holds (has: { state: "checked" })',
+        code: "shape.empty",
+      },
+    },
+  },
+);
+
+/** `within`; `depth` (an integer ≥ 1) is a print setting, checked against the component's `nests` by M1.T5.S1 (Q553). */
+const WITHIN = def("WithinCondition", () =>
+  obj(
+    {
+      part: req(partRef, 'name the part the read is about (within: { part: "root", state: "hover" })'),
+      state: opt(STATE),
+      aria: opt(ARIA),
+      has: opt(HAS),
+      axis: opt(AXIS),
+      depth: opt(
+        num({
+          int: true,
+          min: 1,
+          rangeMsg: (v) => ({
+            problem: `depth ${v} is not a whole number of 1 or more`,
+            fix: "write 1 or more (the default is 2)",
+          }),
+        }),
+      ),
+      disabled: opt(
+        lit(true, {
+          msg: () => ({
+            problem: "disabled: false is the default",
+            fix: "remove it (disabled: true keeps the read on a disabled subject)",
+          }),
+        }),
+      ),
+    },
+    {
+      what: "a within condition",
+      where: "within (keys: part, state, aria, has, axis, depth, disabled)",
+      typeHint: (v) => (typeof v === "string" ? `write within: { part: "${v}", … }` : undefined),
+      deny: { data: NO_DATA_READ },
+    },
+  ),
+);
+
+/** The closed key set (A0004.4). */
+export const CONDITION_KEYS = ["state", "aria", "axis", "mode", "at", "container", "data", "env", "has", "within"] as const;
+
+/** Where a `when` list sits, which decides the condition keys it takes. */
+export interface ConditionPlace {
+  /** A component's part, pseudo block or one-part shorthand (`axis` allowed); false: a foundation mixin or a global element (no component, Q403). */
+  component: boolean;
+}
+
+const NO_AXIS: IssueText = {
+  problem: "axis is a component's own attribute; this entry has no component",
+  fix: "condition on a mode (mode: { … }), or write the axis entry in the component's part",
+  code: PLACE,
+};
+const condMemo = new Map<string, DefNode>();
+/** The `if` object for a place: every key present must hold (AND). Atomic: it is the entry's identity (A0004.6). */
+export function condition(place: ConditionPlace): DefNode {
+  const k = String(place.component);
+  const hit = condMemo.get(k);
+  if (hit) return hit;
+  const n = def(
+    place.component ? "Condition" : "ConditionNoAxis",
+    () =>
+      obj(
+        {
+          state: opt(STATE),
+          aria: opt(ARIA),
+          ...(place.component && { axis: opt(AXIS) }),
+          mode: opt(MODE),
+          at: opt(AT),
+          container: opt(CONTAINER),
+          data: opt(DATA),
+          env: opt(ENV_NODE),
+          has: opt(HAS),
+          within: opt(WITHIN),
+        },
+        {
+          what: "a condition",
+          where: `a condition (keys: ${CONDITION_KEYS.filter((c) => place.component || c !== "axis").join(", ")})`,
+          minProps: {
+            n: 1,
+            msg: {
+              problem: "an empty condition",
+              fix: 'write what must hold (if: { state: "hover" }); content with no condition belongs on the part itself',
+              code: "shape.empty",
+            },
+          },
+          typeHint: (v) => (typeof v === "string" ? `a condition is an object: write if: { state: "${v}" } (or the key it belongs to)` : undefined),
+          deny: { not: NO_NOT_OR, or: NO_NOT_OR, any: NO_NOT_OR, ...(!place.component && { axis: NO_AXIS }) },
+        },
+      ),
+    { atomic: true },
+  );
+  condMemo.set(k, n);
+  return n;
+}
+
+const TOKEN_ONLY_AT = (key: string, fix: string): IssueText => ({
+  problem: `a token's when holds breakpoints only (at); ${key} is not one`,
+  fix,
+  code: PLACE,
+});
+/** A token's `if` (A0004.4, Q366): `at` only. Modes go in the `modes` table; a container query lives on a part. */
+export const TOKEN_CONDITION = def(
+  "TokenCondition",
+  () =>
+    obj(
+      { at: opt(AT) },
+      {
+        what: "a token condition",
+        where: "a token's condition (key: at)",
+        minProps: {
+          n: 1,
+          msg: {
+            problem: "an empty condition",
+            fix: 'write the breakpoint (if: { at: "md" })',
+            code: "shape.empty",
+          },
+        },
+        deny: {
+          mode: TOKEN_ONLY_AT("mode", "write the value in the token's modes table (modes: { theme: { dark: … } }); a breakpoint under a mode is a when inside that mode's entry"),
+          container: TOKEN_ONLY_AT("container", "a root variable can't change inside @container: write the container value on the part that reads the token"),
+          ...Object.fromEntries(["state", "aria", "axis", "data", "env", "has", "within"].map((c) => [c, TOKEN_ONLY_AT(c, "condition the part that reads the token, or give it another token")])),
+        },
+      },
+    ),
+  { atomic: true },
+);
+
+// ---- when lists
+
+const REMOVE_IN_THEME: IssueText = {
+  problem: "remove: true drops a parent's entry: it is written in a child theme",
+  fix: "remove the entry instead",
+  code: PLACE,
+};
+const removeTrue = lit(true, {
+  msg: () => ({
+    problem: "remove takes true",
+    fix: "write remove: true, or leave the key out",
+  }),
+});
+
+/**
+ * A `when` entry that a child theme may drop with `{ if, remove: true }` (A0004.6, A0002.10): the entry's own node; its
+ * partial is the removal form or the entry's partial, picked by the `remove` key.
+ */
+function removable(entry: DefNode, cond: AnyNode, defName: string): DefNode {
+  const removal = obj(
+    { if: req(cond), remove: req(removeTrue) },
+    {
+      what: "an entry that removes",
+      where: "an entry that removes (keys: if, remove: true)",
+    },
+  );
+  let part: DefNode | undefined;
+  const d: DefNode = {
+    ...entry,
+    partial: () =>
+      (part ??= def(`${defName}InChild`, () =>
+        choice(
+          [
+            [{ has: ["remove"] }, removal],
+            [{ else: true }, entry.partial()],
+          ],
+          { expect: "a when entry" },
+        ),
+      )),
+  };
+  return d;
+}
+
+/** A when list: keyed by each entry's condition (A0002.10); a child theme changes one entry, so its items are partial. */
+const whenListOf = (item: AnyNode): ArrNode => arr(item, { partialItems: true });
+
+/** A token's `when` (Q366, Q357): `[{ if: { at }, value }]`, the value a value of the token's slot. */
+export function tokenWhen(value: AnyNode, defName: string): ArrNode {
+  const entry = def(defName, () =>
+    atomic(
+      obj(
+        { if: req(TOKEN_CONDITION), value: req(value) },
+        {
+          what: "a when entry",
+          where: "a when entry (keys: if, value)",
+          deny: { remove: REMOVE_IN_THEME },
+        },
+      ),
+    ),
+  );
+  return whenListOf(removable(entry, TOKEN_CONDITION, defName));
+}
+
+type Props = Readonly<Record<string, AnyNode | Prop>>;
+/** The content keys of a part's `when` entry until M1.T1.S7 types them (declarations, variables, mixins, `sets`). */
+export const PRE_CONTENT: Props = {
+  css: opt(unknown()),
+  vars: opt(unknown()),
+  use: opt(unknown()),
+  sets: opt(unknown()),
+};
+
+const whenMemo = new WeakMap<Props, Map<string, ArrNode>>();
+/**
+ * A `when` list on a part, a mixin, a pseudo block or a global element (A0004.4): `[{ if, …content, when? }]`, nested
+ * to any depth (Q237). `content` is the place's content keys (M1.T1.S7 passes the typed ones).
+ */
+export function whenList(place: ConditionPlace, content: Props = PRE_CONTENT): ArrNode {
+  const k = String(place.component);
+  const byContent = whenMemo.get(content) ?? new Map<string, ArrNode>();
+  whenMemo.set(content, byContent);
+  const hit = byContent.get(k);
+  if (hit) return hit;
+  const cond = condition(place);
+  const keys = ["if", ...Object.keys(content), "when"].join(", ");
+  const nameOf = `WhenEntry${place.component ? "" : "NoAxis"}`;
+  // The entry reads its own list lazily (a def's body is made on first use), so nesting recurses to any depth.
+  const entry: DefNode = def(nameOf, () =>
+    obj(
+      {
+        if: req(cond, 'write the condition (if: { state: "hover" })'),
+        ...content,
+        when: opt(list),
+      },
+      {
+        what: "a when entry",
+        where: `a when entry (keys: ${keys})`,
+        keep: ["if"],
+        deny: { remove: REMOVE_IN_THEME },
+      },
+    ),
+  );
+  const list: ArrNode = whenListOf(removable(entry, cond, nameOf));
+  byContent.set(k, list);
+  return list;
+}
+
+// ---- the modes registry (ADR 0003 decision 1)
+
+/** `bind` features (Q439), a closed list, with the values each takes. */
+export const BIND_FEATURES: Readonly<Record<string, readonly string[]>> = {
+  "prefers-color-scheme": ["light", "dark"],
+  "prefers-contrast": ["more", "less"],
+  "prefers-reduced-motion": ["reduce"],
+  "prefers-reduced-transparency": ["reduce"],
+  "forced-colors": ["active"],
+};
+const BIND_RE = new RegExp(
+  `^\\(\\s*(?:${Object.entries(BIND_FEATURES)
+    .map(([f, vs]) => `${f}\\s*:\\s*(?:${vs.join("|")})`)
+    .join("|")})\\s*\\)$`,
+);
+/** A `bind` query → its neutral descriptor (`{ feature: "prefers-color-scheme", value: "dark" }`), or undefined. M1.T2.S2 stores it. */
+export function parseBind(q: string): { feature: string; value: string } | undefined {
+  if (!BIND_RE.test(q)) return undefined;
+  const [feature, value] = q.replace(/[()\s]/g, "").split(":") as [string, string];
+  return { feature, value };
+}
+const bindQuery = str({
+  what: "a media query",
+  pattern: BIND_RE,
+  patternMsg: (v) => ({
+    problem: `${JSON.stringify(v)} is not a supported bind query`,
+    fix: `write one feature in parentheses: ${Object.entries(BIND_FEATURES)
+      .map(([f, vs]) => `(${f}: ${vs.join(" | ")})`)
+      .join(", ")}`,
+  }),
+});
+
+const modeName = name({
+  reserved: [
+    {
+      names: ["brand"],
+      why: "the generated brand mode",
+      messages: {
+        brand: {
+          problem: '"brand" is the generated brand mode',
+          fix: "declare brands under brands; name this mode for what it is",
+        },
+      },
+    },
+  ],
+});
+const valueName = name({
+  reserved: [
+    {
+      names: ["default"],
+      why: "the base values' name (index 0)",
+      messages: {
+        default: {
+          problem: '"default" names the base values (index 0)',
+          fix: "name the value for what it is; default: picks the one in force at the root",
+        },
+      },
+    },
+  ],
+});
+const MODE_VALUES = arr(
+  choice(
+    [
+      [{ type: "string" }, valueName],
+      [
+        { type: "boolean" },
+        lit(true, {
+          msg: () => ({
+            problem: "values: [false] is not a mode",
+            fix: "write values: [true] for an on/off mode",
+          }),
+        }),
+      ],
+    ],
+    { expect: "a value name, or true for an on/off mode" },
+  ),
+  {
+    minItems: {
+      n: 1,
+      msg: {
+        problem: "a mode with no values",
+        fix: 'list its values (["light", "dark"]), or [true] for an on/off mode',
+        code: "shape.empty",
+      },
+    },
+  },
+);
+const emptyMap = (what: string, example: string) => ({ n: 1, msg: { problem: `an empty ${what}`, fix: `write ${example}, or remove it`, code: "shape.empty" as const }, inPartial: false as const });
+/** A mode's default: one of its values. An on/off mode is off by default and can't default to on. */
+const defaultName = (() => {
+  const n = valueName;
+  return str({
+    ...n.opts,
+    notIn: [...(n.opts.notIn ?? []), "true"],
+    notInMsg: (v: string) => (v === "true" ? { problem: "an on/off mode is off by default", fix: "remove default (set the attribute where it is on)" } : n.opts.notInMsg!(v)),
+    typeHint: (v) => (typeof v === "boolean" ? "an on/off mode is off by default: remove default" : undefined),
+  });
+})();
+/**
+ * A registry entry: the short form (a values list) or the long form. An override of the implied entry (Q273, Q345); a
+ * long form without `values` adjusts the implied mode's values (Q555: M1.T2.S10 checks a mode no table implies has them).
+ */
+const MODE_ENTRY = def("ModeEntry", () =>
+  choice(
+    [
+      [{ type: "array" }, MODE_VALUES],
+      [
+        { type: "object" },
+        obj(
+          {
+            values: opt(MODE_VALUES),
+            default: opt(defaultName),
+            bind: opt(
+              choice(
+                [
+                  [{ type: "object" }, rec(valueName, bindQuery, { what: "value → media query", minProps: emptyMap("bind", 'bind: { dark: "(prefers-color-scheme: dark)" }, or bind: false') })],
+                  [
+                    { type: "boolean" },
+                    lit(false, {
+                      msg: () => ({
+                        problem: "bind: true is not a setting",
+                        fix: 'write value → query (bind: { dark: "(prefers-color-scheme: dark)" }), or bind: false to drop the kept binding',
+                      }),
+                    }),
+                  ],
+                ],
+                { expect: "value → media query, or false" },
+              ),
+            ),
+            scheme: opt(
+              rec(valueName, oneOf(["light", "dark"]), {
+                what: "value → light or dark",
+                minProps: emptyMap("scheme", 'scheme: { day: "light", night: "dark" }'),
+              }),
+            ),
+            pad: opt(bool()),
+            flip: opt(
+              lit(false, {
+                msg: () => ({
+                  problem: "flip: true is the default",
+                  fix: "remove flip, or write flip: false for a mode only the build or a component sets",
+                }),
+              }),
+            ),
+          },
+          {
+            what: "a mode entry",
+            where: "a mode entry (keys: values, default, bind, scheme, pad, flip)",
+            minProps: emptyMap("mode entry", 'values: ["light", "dark"], or the setting to change (default: "dark")'),
+          },
+        ),
+      ],
+    ],
+    {
+      expect: 'a values list (["light", "dark"]) or { values, default?, bind?, scheme?, pad?, flip? }',
+    },
+  ),
+);
+/** The top-level `modes` registry. */
+export const MODES: ObjNode = rec(modeName, MODE_ENTRY, {
+  kebabUnique: true,
+  what: "the modes registry (mode → values or entry)",
+  minProps: emptyMap("modes registry", 'tone: ["neutral", "danger"] (modes a token\'s table uses are implied)'),
+  retired: { nesting: { problem: "0.1's nesting is gone: modes nest in any order and depth", fix: "remove nesting (refract migrate removes it)" } },
+});
+
+// ---- the states registry (ADR 0004 decision 5, ADR 0012 decision 1)
+
+const className = str({
+  what: "a class name",
+  pattern: /^-?[_a-zA-Z][_a-zA-Z0-9-]*$/,
+  patternMsg: (v) => ({
+    problem: `${JSON.stringify(v)} is not one class name`,
+    fix: v.startsWith(".") ? `write ${JSON.stringify(v.slice(1))}` : "write one class name, no selector",
+  }),
+});
+const MEMBER_KEYS = { state: stateName, aria: ARIA, data: DATA, class: className } as const;
+const ONE_KEY: IssueText = {
+  problem: "a member holds one key: state, aria, data or class",
+  fix: 'write each as its own member (any of them holds), or one data object for several attributes ({ data: { state: "open", side: "top" } })',
+  code: ONE,
+};
+const memberEmpty = { n: 1, msg: { problem: "an empty member", fix: 'write what holds ({ data: "loading" })', code: "shape.empty" as const } };
+const STRING_MEMBER = (v: unknown) => (typeof v === "string" ? 'members are structured, never selector strings: write { data: "hovered" }, { aria: "busy" } or { class: "…" }' : undefined);
+/**
+ * A member: one structured condition, never a selector string (Q554: one key; any member holds). `withRemove`: in a
+ * child theme a member takes `remove: true` (Q444); a guard does not.
+ */
+const memberOf = (defName: string, withRemove: boolean) =>
+  def(defName, () =>
+    choice(
+      [
+        ...(Object.keys(MEMBER_KEYS) as (keyof typeof MEMBER_KEYS)[]).map((k): Case => [
+          { has: [k] },
+          obj(
+            { [k]: req(MEMBER_KEYS[k]) },
+            {
+              what: "a member",
+              where: "a member (one key: state, aria, data or class)",
+              deny: {
+                ...Object.fromEntries(
+                  Object.keys(MEMBER_KEYS)
+                    .filter((x) => x !== k)
+                    .map((x) => [x, ONE_KEY]),
+                ),
+                ...(withRemove ? { remove: REMOVE_IN_THEME } : {}),
+              },
+              ...(withRemove && { partialProps: { remove: opt(removeTrue) } }),
+            },
+          ),
+        ]),
+        [{ type: "object" }, obj({}, { what: "a member", where: "a member (one key: state, aria, data or class)", minProps: memberEmpty })],
+      ],
+      { expect: 'a member ({ data: "loading" })', typeHint: STRING_MEMBER },
+    ),
+  );
+const MEMBER = memberOf("StateMember", true);
+const GUARD = memberOf("StateGuard", false);
+const MEMBERS = arr(MEMBER, {
+  partialItems: true,
+  minItems: {
+    n: 1,
+    msg: {
+      problem: "a state with no members",
+      fix: 'list its members ([{ aria: "busy" }, { data: "loading" }])',
+      code: "shape.empty",
+    },
+  },
+});
+
+const AS_ON_CORE: IssueText = {
+  problem: "a core state keeps its own band and position: as places an alias",
+  fix: "remove as, or declare an alias under another name with as",
+  code: PLACE,
+};
+const NATIVE_ON_ALIAS: IssueText = {
+  problem: "native limits a core state's own selector: an alias has none",
+  fix: 'write native on the core state you extend (hover: { guard, native: "outside", members })',
+  code: PLACE,
+};
+const guardFix = 'native: "outside" needs guard: the member marking the library\'s own elements (guard: { data: "rac" })';
+const NATIVE = lit("outside", {
+  msg: (v) =>
+    v === "keep"
+      ? { problem: 'native: "keep" is the default', fix: "remove native" }
+      : { problem: `native ${typeof v === "string" ? JSON.stringify(v) : "value"} is not a setting`, fix: 'write native: "outside", or leave it out (keep the core selector)' },
+});
+
+/** A key naming a core state extends it: its members join the state's own selector. */
+const EXTEND = def("StateExtension", () =>
+  choice(
+    [
+      [{ type: "array" }, MEMBERS],
+      [
+        { has: ["native"] },
+        obj(
+          {
+            guard: req(GUARD, guardFix),
+            native: req(NATIVE),
+            members: req(MEMBERS),
+          },
+          {
+            what: "a core state's extension",
+            where: "a core state's extension (keys: guard, native, members)",
+            deny: { as: AS_ON_CORE },
+          },
+        ),
+      ],
+      [
+        { type: "object" },
+        obj(
+          { guard: opt(GUARD), members: req(MEMBERS) },
+          {
+            what: "a core state's extension",
+            where: "a core state's extension (keys: guard, native, members)",
+            deny: { as: AS_ON_CORE },
+          },
+        ),
+      ],
+    ],
+    { expect: "a member list or { guard?, native?, members }" },
+  ),
+);
+/** Any other key is an alias: its band and position from `as`, else its latest member. */
+const ALIAS = def("StateAlias", () =>
+  choice(
+    [
+      [{ type: "array" }, MEMBERS],
+      [
+        { type: "object" },
+        obj(
+          {
+            as: opt(
+              oneOf(CORE_STATES, {
+                msg: (v) => ({
+                  problem: `as ${typeof v === "string" ? JSON.stringify(v) : "value"} is not a core state`,
+                  fix: 'name the core state whose band and position the alias takes (as: "focusVisible")',
+                }),
+              }),
+            ),
+            guard: opt(GUARD),
+            members: req(MEMBERS),
+          },
+          {
+            what: "an alias",
+            where: "an alias (keys: as, guard, members)",
+            deny: { native: NATIVE_ON_ALIAS },
+          },
+        ),
+      ],
+    ],
+    { expect: "a member list or { as?, guard?, members }" },
+  ),
+);
+const ALIAS_PREFIX = /^(group|max|only|data|aria|not)[A-Z0-9]/;
+/** An alias name: camelCase, not a utility prefix's kebab form (Q444). */
+const flat = (v: string): string => v.toLowerCase().replace(/[-_]/g, "");
+const CORE_BY_FLAT = new Map<string, string>(CORE_STATES.map((c) => [flat(c), c]));
+const aliasName = str({
+  what: "a state name",
+  pattern: /^(?!(?:group|max|only|data|aria|not)[A-Z0-9])[a-z][A-Za-z0-9]*$/,
+  // Q552: a key equal to a core state but for case or dashes is that state misspelt, not a new alias.
+  notIn: ["rtl", "ltr", ...CORE_STATES],
+  notInBy: flat,
+  notInMsg: (v) => {
+    const core = CORE_BY_FLAT.get(flat(v));
+    if (core) return { problem: `${JSON.stringify(v)} is the core state ${core}`, fix: `write ${core} (a key naming a core state extends it)`, code: ONE };
+    return { problem: `${v} is a direction, not a state`, fix: `condition on env: { dir: "${v}" }`, code: ONE };
+  },
+  patternMsg(v): IssueText {
+    if (ALIAS_PREFIX.test(v))
+      return {
+        problem: `${JSON.stringify(v)} prints as ${JSON.stringify(kebab(v))}, which reads as a utility prefix (${v.match(ALIAS_PREFIX)![1]!}-)`,
+        fix: "rename the alias",
+        code: "name.reserved",
+      };
+    if (/^[A-Za-z][A-Za-z0-9-]*$/.test(v))
+      return {
+        problem: `state names are camelCase: ${JSON.stringify(v)}`,
+        fix: `write ${JSON.stringify(camel(v.charAt(0).toLowerCase() + v.slice(1)))}`,
+        code: ONE,
+      };
+    return {
+      problem: `${JSON.stringify(v)} is not a state name`,
+      fix: "name the alias in camelCase (busy, delayedOpen)",
+      code: "name.invalid",
+    };
+  },
+});
+/** In a child theme a core state's `null` drops the members a theme added (never the state); an alias's `null` removes it (Q444). */
+const orNullPartial = (n: AnyNode): Prop =>
+  opt(
+    choice([
+      [{ type: "null" }, nil()],
+      [{ else: true }, n.partial?.() ?? n],
+    ]),
+  );
+/** The top-level `states` registry: core states extended, aliases declared. Preset keys (`guard`, `native`) are data here; presets build in M3.1. */
+export const STATES: ObjNode = obj(Object.fromEntries(CORE_STATES.map((s) => [s, opt(EXTEND)])), {
+  rest: {
+    key: aliasName,
+    value: ALIAS,
+    near: CORE_STATES,
+    nearMsg: { problem: "an alias named like a core state", fix: 'did you mean "<near>"? A key naming a core state extends it; any other key declares an alias' },
+  },
+  kebabUnique: true,
+  what: "the states registry (state → members)",
+  where: "states",
+  minProps: { n: 1, msg: { problem: "an empty states registry", fix: 'declare an alias (busy: [{ aria: "busy" }]) or extend a core state, or remove states', code: "shape.empty" }, inPartial: false },
+  partialProps: Object.fromEntries(CORE_STATES.map((s) => [s, orNullPartial(EXTEND)])),
+});

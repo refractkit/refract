@@ -1,5 +1,6 @@
 // The raw theme's closed top level (A0002.3).
 import { choice, def, lit, num, obj, oneOf, opt, rec, req, str, unknown } from "../schema/builder.js";
+import { MODES, STATES } from "./conditions.js";
 import { META } from "./meta.js";
 import { name, tokenName } from "./names.js";
 import { PRE_SLICE_OPAQUE, tokenNodes } from "./token.js";
@@ -55,8 +56,8 @@ const rawTheme = (source: Source) => def("RawTheme", () =>
       extends: opt(choice([[{ type: "string" }, str({ pattern: /^[\s\S]+$/, what: "a path or a package name", patternMsg: () => ({ problem: "extends is empty", fix: 'write a path or a package name ("@scope/theme/raw")' }) })], [{ type: "object" }, Parent]], { expect: "a path, a package name or an imported raw theme" })),
       external: opt(obj({ prefix: req(name()) }, { what: "external settings" })),
       brands: opt(unknown()), // S7
-      modes: opt(unknown()), // S6
-      states: opt(unknown()), // S6
+      modes: opt(MODES),
+      states: opt(STATES),
       presets: opt(unknown()), // M3.1
       breakpoints: opt(unknown()), // S7
       containers: opt(unknown()), // S7

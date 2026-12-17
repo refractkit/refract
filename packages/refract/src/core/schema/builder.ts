@@ -221,6 +221,8 @@ export interface StrOptions {
   typeHint?: (v: unknown) => string | undefined;
   notInMsg?: (v: string) => IssueText;
   patternMsg?: (v: string) => IssueText;
+  /** The TS type instead of `string` (`"hover" | … | (string & {})` for completion); the check is unchanged. */
+  tsType?: string;
   /** As a map's key, the TS index-signature key type (`` `${string}.${string}` ``) instead of `string`. */
   tsKey?: string;
 }
@@ -240,6 +242,8 @@ export function str(o: StrOptions = {}): StrNode {
 }
 
 export interface NumOptions {
+  /** Whole numbers only (JSON Schema `integer`). */
+  int?: true;
   /** Exclusive lower bound. */
   gt?: number;
   min?: number;
@@ -256,6 +260,7 @@ export function num(o: NumOptions = {}): NumNode {
       if (fnIssue(v, p, e)) return;
       if (typeof v !== "number") return push(e, p, "type", `expected a number, got ${show(v)}`, "write a number");
       if (!Number.isFinite(v)) return push(e, p, "type", `expected a finite number, got ${String(v)}`, "write a number");
+      if (o.int && !Number.isInteger(v)) return pushMessage(e, p, "range", o.rangeMsg?.(v) ?? { problem: `${v} is not a whole number` }, "write a whole number");
       if ((o.gt !== undefined && v <= o.gt) || (o.min !== undefined && v < o.min) || (o.max !== undefined && v > o.max))
         pushMessage(e, p, "range", o.rangeMsg?.(v) ?? { problem: o.gt !== undefined && o.min === undefined && o.max === undefined ? `${v} is not above ${o.gt}` : `${v} is outside ${o.min ?? o.gt ?? "-∞"}–${o.max ?? "∞"}` }, rangeFix(o));
     },
@@ -350,6 +355,8 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
     value: V;
     /** Grammar keys a rest key may be mistaken for (`true`: this object's own props keys). A near one gets a `near-key` issue. */
     near?: readonly string[] | true;
+    /** The near-key warning's problem and fix (`<near>` is the grammar key). Default: a child token named like a grammar key. */
+    nearMsg?: { problem: string; fix: string };
   };
   /** "unknown key in <where>". */
   where?: string;
@@ -366,6 +373,11 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   kebabUnique?: true;
   /** 0.1 spellings: a key present in the data is a `retired` issue with its text (`<v>` in the fix is the key's string value). */
   retired?: Readonly<Record<string, IssueText>>;
+  /**
+   * Keys this position does not take, each with its own text (`depth` outside a `nests: true` component): a key present
+   * is an `unknown-key` issue (or the text's code) and the check goes on. Emitted as `?: never` / `not: {}`, as `retired`.
+   */
+  deny?: Readonly<Record<string, IssueText>>;
   /** Keys that exist only in `partial()` (child-theme grammar, A0002.11). */
   partialProps?: Record<string, AnyNode | AnyProp>;
   /** Fewer keys than `n` is one issue at the object's path with `msg` (`ladder: {}`, A0006.5). Kept in `partial()` unless `inPartial: false` (Q550: a child theme may write `{}`). */
@@ -420,6 +432,7 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
       for (const [k, x] of Object.entries(v)) {
         if (x === undefined) continue;
         if (has(props, k)) props[k]!.node.check(x, [...p, k], e);
+        else if (o.deny && has(o.deny, k)) pushMessage(e, [...p, k], "unknown-key", o.deny[k]!, "remove it");
         else if (o.rest) {
           const before = e.length;
           o.rest.key.check(k, [...p, k], e);
@@ -431,7 +444,7 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
             if (earlier === undefined) kebabs.set(kb, k);
             else push(e, [...p, k], "clash", `${show(k)} and ${show(earlier)} print the same name (${kb})`, "rename one");
           }
-          if (near) push(e, [...p, k], "near-key", "a child token named like a grammar key", `did you mean "${near}"?`);
+          if (near) push(e, [...p, k], "near-key", o.rest.nearMsg?.problem ?? "a child token named like a grammar key", (o.rest.nearMsg?.fix ?? 'did you mean "<near>"?').replace("<near>", near));
           o.rest.value.check(x, [...p, k], e);
         } else {
           const near = nearest(k, Object.keys(props));

@@ -65,7 +65,7 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
   function object(n: ObjNode, path: string, top: boolean, asInput: boolean, ind: string, never: readonly string[] = []): string {
     const props = Object.entries(n.props);
     const rest = n.opts.rest;
-    const retired = Object.entries(n.opts.retired ?? {});
+    const retired = [...Object.entries(n.opts.retired ?? {}), ...Object.entries(n.opts.deny ?? {})];
     if (props.length === 0 && !rest && retired.length === 0) return "Record<string, never>";
     const inner = `${ind}  `;
     const lines = props.flatMap(([k, p]) => prop(k, p, path, top, asInput, inner));
@@ -90,7 +90,7 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
   function text(n: AnyNode, path: string, top: boolean, asInput: boolean, ind: string): string {
     switch (n.tag) {
       case "str":
-        return "string";
+        return n.opts.tsType ?? "string";
       case "num":
         return "number";
       case "bool":

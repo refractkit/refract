@@ -7,3 +7,5 @@ export { LADDER, PRE_SLICE, PRE_SLICE_OPAQUE, tokenNodes } from "./token.js";
 export type { Slot, TokenNodes } from "./token.js";
 export { ALIAS, FUNCTIONS, parseAlias, PATH, stringLiteral, VALUE_KEYS, valueForms } from "./values.js";
 export type { Place, Source, ValueForms } from "./values.js";
+export { BIND_FEATURES, CONDITION_KEYS, condition, CORE_STATES, ENV, MODES, parseBind, PRE_CONTENT, STATE_ARIA, STATES, TOKEN_CONDITION, tokenWhen, whenList } from "./conditions.js";
+export type { ConditionPlace, CoreState } from "./conditions.js";

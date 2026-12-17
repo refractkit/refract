@@ -38,6 +38,8 @@ export const CODES = {
   "ref.alias-form": code("error", "ref", "alias-form"),
   "value.derivation-place": code("error", "value", "derivation-place"),
   "value.local-place": code("error", "value", "local-place"),
+  "condition.one-spelling": code("error", "condition", "one-spelling"),
+  "condition.place": code("error", "condition", "place"),
 } as const satisfies Record<string, CodeInfo>;
 
 export type Code = keyof typeof CODES;

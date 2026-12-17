@@ -71,7 +71,7 @@ describe("1. the discriminator: a value or the token form", () => {
 
 describe("2. child tokens", () => {
   it("a child in token form: base, modes, when, metadata", () => {
-    expect(ts(colors({ a: { base: 1, hover: { base: 2, modes: { theme: { dark: 3 } }, when: [{ if: {}, value: 4 }], $description: "x" } } }))).toEqual([]);
+    expect(ts(colors({ a: { base: 1, hover: { base: 2, modes: { theme: { dark: 3 } }, when: [{ if: { at: "md" }, value: 4 }], $description: "x" } } }))).toEqual([]);
   });
   it("a child has no children of its own, and token form needs its base", () => {
     const ms = ts(colors({ a: { base: 1, hover: { base: 2, soft: 3 } } }));

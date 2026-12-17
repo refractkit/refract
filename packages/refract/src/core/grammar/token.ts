@@ -4,7 +4,8 @@
 // recursive. A group's entry may carry its children's values (mode-first, Q236); that a child named there exists
 // beside the group's base, and that no value is set in both places, are the model's (M1.T2.S4).
 // The discriminator: an object with a value-form key is a value; any other object is the token or entry form.
-import { arr, atomic, bool, choice, def, lit, obj, oneOf, opt, rec, req, str, unknown } from "../schema/builder.js";
+import { bool, choice, def, lit, obj, oneOf, opt, rec, req, str, unknown } from "../schema/builder.js";
+import { tokenWhen } from "./conditions.js";
 import type { AnyNode, Case, DefNode, IssueText, ObjNode, Prop } from "../schema/builder.js";
 import { META } from "./meta.js";
 import { name, tokenName } from "./names.js";
@@ -126,8 +127,8 @@ export function tokenNodes(domain: string, source: Source, slot: Slot = domain =
   const value = slot.structured ? def(`${P || "Token"}Value`, () => choice(cases, { expect: VALUE }), { atomic: true }) : forms.value;
   // Each value test leads to the one value def, so the types read `Value | { …token form }`.
   const pre: Case[] = cases.map(([t]): Case => [t, value]);
-  // A token's `when` holds breakpoint values (Q366); the `if` forms are M1.T1.S6's. A `when` value is a value (Q357).
-  const when = arr(atomic(obj({ if: req(unknown()), value: req(value) }, { what: "a when entry", where: "a when entry (keys: if, value)" })));
+  // A token's `when` holds breakpoint values (Q366, M1.T1.S6). A `when` value is a value (Q357).
+  const when = tokenWhen(value, `${P}When`);
   const entryExtras = slot.entryExtras ?? {};
   const extras = slot.extras ?? {};
   const childKey = tokenName(domain);
