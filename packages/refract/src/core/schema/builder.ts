@@ -1,6 +1,6 @@
 // core's schema builder (ADR 0002 decision 2, ported from the P7 S2 probe). Each node checks data collect-all and
-// derives its child-theme form with `partial()` (decision 11). Internal in 0.2. The `ts()` / `json()` outputs and
-// the emitters are added per node by M1.T1.S3; message codes, levels and order are M1.T1.S2's (an Issue's `kind`
+// derives its child-theme form with `partial()` (decision 11). Internal in 0.2. The TS and JSON Schema emitters
+// (`emit-ts.ts`, `emit-json.ts`) switch on `tag`: nodes carry no emit methods. Message codes, levels and order are M1.T1.S2's (an Issue's `kind`
 // is what S2 maps to a code). No node is mutated after it is made: wrappers return new values.
 import type { Code } from "../messages/index.js";
 import type { PathSegment } from "./path.js";
@@ -193,6 +193,8 @@ export interface StrOptions {
   patternMsg?: (v: string) => IssueText;
 }
 export function str(o: StrOptions = {}): StrNode {
+  // One regex dialect: the `u` flag, the one the JSON Schema validators use. A source invalid under `u` throws here.
+  const re = o.pattern && new RegExp(o.pattern.source, "u");
   return {
     tag: "str",
     opts: o,
@@ -200,7 +202,7 @@ export function str(o: StrOptions = {}): StrNode {
       if (fnIssue(v, p, e)) return;
       if (typeof v !== "string") return push(e, p, "type", `expected ${o.what ?? "a string"}, got ${show(v)}`, o.typeHint?.(v) ?? `write ${o.what ?? "a string"}`);
       if (o.notIn?.includes(v)) return pushMessage(e, p, "reserved", o.notInMsg?.(v) ?? { problem: `${show(v)} is reserved` }, "rename it");
-      if (o.pattern && !o.pattern.test(v)) pushMessage(e, p, "pattern", o.patternMsg?.(v) ?? { problem: `${show(v)} is not in the allowed form` }, "rename it to match the allowed form");
+      if (re && !re.test(v)) pushMessage(e, p, "pattern", o.patternMsg?.(v) ?? { problem: `${show(v)} is not in the allowed form` }, "rename it to match the allowed form");
     },
   };
 }

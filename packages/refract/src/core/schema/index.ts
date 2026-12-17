@@ -35,3 +35,8 @@ export { keysAt } from "./keys.js";
 export { formatPath } from "./path.js";
 export type { PathSegment } from "./path.js";
 export { checkShape } from "./shape.js";
+export { emitTs } from "./emit-ts.js";
+export { SchemaEmitError } from "./emit-defs.js";
+export type { EmitTsOptions } from "./emit-ts.js";
+export { emitJsonSchema } from "./emit-json.js";
+export type { JsonSchema } from "./emit-json.js";

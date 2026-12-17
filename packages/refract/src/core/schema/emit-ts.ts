@@ -1,0 +1,120 @@
+// The TypeScript emitter (A0002 decision 2): one `export type <Name> = …;` per named definition, as plain `.d.ts` text.
+// It switches on `tag` (AnyNode is a closed union); nodes carry no emit methods. Internal in 0.2.
+// The types accept a superset of what the shape check accepts (a rest child is typed as the union with the grammar
+// keys' types; reserved names, ranges and patterns are not typed): the check is the authority.
+import type { AnyNode, Case, DefNode, ObjNode, Prop } from "./builder.js";
+import { DefTable, proseOf, SchemaEmitError } from "./emit-defs.js";
+
+export { SchemaEmitError } from "./emit-defs.js";
+
+export interface EmitTsOptions {
+  /** Roots that also get an `<Name>Input` type: the root's own object with every `tsOptional` key optional. */
+  input?: readonly DefNode[];
+}
+
+const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+const key = (k: string): string => (IDENT.test(k) ? k : JSON.stringify(k));
+const esc = (s: string): string => s.replace(/\*\//g, "*\\/");
+const doc = (lines: readonly string[], ind: string): string[] =>
+  lines.length === 0 ? [] : lines.length === 1 ? [`${ind}/** ${esc(lines[0]!)} */`] : [`${ind}/**`, ...lines.map((l) => `${ind} * ${esc(l)}`), `${ind} */`];
+
+export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string {
+  const table = new DefTable<string>((b) => b);
+  const rootNames = new Set(roots.map((r) => r.name));
+  const inputs = o.input ?? [];
+  for (const r of inputs) if (!rootNames.has(r.name)) throw new SchemaEmitError(`input root "${r.name}" is not in roots`);
+  const inputRoots = new Set(inputs.map((r) => r.name));
+
+  /** The `has` keys of every case but `i`, in case order, each once. */
+  const otherKeys = (cases: readonly Case[], i: number): string[] => {
+    const out: string[] = [];
+    cases.forEach(([t], j) => {
+      if (j !== i && "has" in t) for (const k of t.has) if (!out.includes(k)) out.push(k);
+    });
+    return out;
+  };
+
+  /** The union members of a node's text (a choice flattens, so `A | B` is one list). */
+  function members(n: AnyNode, path: string, top: boolean, asInput: boolean, ind: string): string[] {
+    if (n.tag !== "choice") return [text(n, path, top, asInput, ind)];
+    const out: string[] = [];
+    n.cases.forEach(([, b], i) => {
+      const parts = b.tag === "choice" ? members(b, path, false, false, ind) : [branch(b, otherKeys(n.cases, i), path, ind)];
+      for (const m of parts) if (!out.includes(m)) out.push(m);
+    });
+    return out;
+  }
+
+  /** An object branch of a choice with `has` cases: keys of the other cases it doesn't declare are `never`. */
+  function branch(b: AnyNode, others: string[], path: string, ind: string): string {
+    const o = b.tag === "obj" ? b : b.tag === "def" && b.get().tag === "obj" ? (b.get() as ObjNode) : undefined;
+    const miss = o ? others.filter((k) => !(k in o.props)) : [];
+    if (!o || miss.length === 0) return text(b, path, false, false, ind);
+    if (b.tag === "obj") return object(b, path, false, false, ind, miss);
+    return `${text(b, path, false, false, ind)} & { ${miss.map((k) => `${key(k)}?: never`).join("; ")} }`;
+  }
+
+  function prop(k: string, p: Prop, path: string, top: boolean, asInput: boolean, ind: string): string[] {
+    if (p.tsOptional && !top) throw new SchemaEmitError(`tsOptional is only allowed on a root's own keys: ${path}.${k}`);
+    const optional = p.optional || (asInput && p.tsOptional === true);
+    const hint = !p.optional && p.missingHint ? doc([p.missingHint], ind) : [];
+    return [...hint, `${ind}${key(k)}${optional ? "?" : ""}: ${text(p.node, `${path}.${k}`, false, false, ind)};`];
+  }
+
+  function object(n: ObjNode, path: string, top: boolean, asInput: boolean, ind: string, never: readonly string[] = []): string {
+    const props = Object.entries(n.props);
+    const rest = n.opts.rest;
+    if (props.length === 0 && !rest) return "Record<string, never>";
+    const inner = `${ind}  `;
+    const lines = props.flatMap(([k, p]) => prop(k, p, path, top, asInput, inner));
+    for (const k of never) lines.push(`${inner}${key(k)}?: never;`);
+    if (rest) {
+      const m = members(rest.value, `${path}[]`, false, false, inner);
+      for (const [k, p] of props) for (const x of members(p.node, `${path}.${k}`, false, false, inner)) if (!m.includes(x)) m.push(x);
+      if ((never.length > 0 || props.some(([, p]) => p.optional || (asInput && p.tsOptional === true))) && !m.includes("undefined")) m.push("undefined");
+      const near = rest.near === true ? Object.keys(n.props) : rest.near;
+      if (near && near.length > 0) lines.push(...doc([`A child named one or two edits from a grammar key warns: ${near.join(", ")}.`], inner));
+      lines.push(`${inner}[k: string]: ${m.join(" | ")};`);
+    }
+    return `{\n${lines.join("\n")}\n${ind}}`;
+  }
+
+  function text(n: AnyNode, path: string, top: boolean, asInput: boolean, ind: string): string {
+    switch (n.tag) {
+      case "str":
+        return "string";
+      case "num":
+        return "number";
+      case "bool":
+        return "boolean";
+      case "lit":
+        return JSON.stringify(n.value);
+      case "unknown":
+        return "unknown";
+      case "nil":
+        return "null";
+      case "arr": {
+        const m = members(n.item, `${path}[]`, false, false, ind);
+        return m.length > 1 ? `readonly (${m.join(" | ")})[]` : `readonly ${m[0]!}[]`;
+      }
+      case "obj":
+        return object(n, path, top, asInput, ind);
+      case "choice":
+        return members(n, path, top, asInput, ind).join(" | ");
+      case "def":
+        return table.visit(n, (g) => text(g, n.name, rootNames.has(n.name), false, ""));
+    }
+  }
+
+  for (const r of roots) table.visit(r, (g) => text(g, r.name, true, false, ""));
+  const entries = table.finish();
+  const lines: string[] = [];
+  for (const e of entries) {
+    lines.push(...doc(proseOf(e.node), ""), `export type ${e.name} = ${e.body};`);
+    if (inputRoots.has(e.name)) {
+      if (table.get(`${e.name}Input`)) throw new SchemaEmitError(`two definitions named "${e.name}Input" differ`);
+      lines.push(`export type ${e.name}Input = ${text(e.node, e.name, true, true, "")};`);
+    }
+  }
+  return lines.map((l) => `${l}\n`).join("");
+}
