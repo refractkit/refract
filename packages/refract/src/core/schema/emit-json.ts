@@ -1,6 +1,7 @@
 // The JSON Schema emitter (A0002 decision 2): a draft 2020-12 document, one `$defs` entry per named definition,
 // a union as the `if`/`then`/`else` chain of its table. It switches on `tag`; shape only. Internal in 0.2.
 // Patterns are JS regex sources read in the `u` dialect (what Ajv and the builder use).
+import { nearKeysOf } from "./builder.js";
 import type { AnyNode, Case, DefNode, ObjNode, Test } from "./builder.js";
 import { checkPattern, DefTable, proseOf } from "./emit-defs.js";
 
@@ -28,6 +29,7 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
       }
       properties[k] = s;
     }
+    for (const [k, t] of Object.entries(n.opts.retired ?? {})) properties[k] = { not: {}, description: t.fix ? `${t.problem}; ${t.fix}` : t.problem };
     const out: JsonSchema = { type: "object", properties };
     if (required.length > 0) out["required"] = required;
     const lines = proseOf(n);
@@ -40,8 +42,11 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
     const keys = Object.keys(n.props);
     const rk = schema(rest.key);
     out["propertyNames"] = keys.length > 0 ? { anyOf: [{ enum: keys }, rk] } : rk;
-    const near = rest.near === true ? keys : rest.near;
-    if (near && near.length > 0) lines.push(`A child named one or two edits from a grammar key warns: ${near.join(", ")}.`);
+    const near = nearKeysOf(n);
+    const long = near.filter((k) => k.length >= 5);
+    const short = near.filter((k) => k.length === 4);
+    if (long.length > 0) lines.push(`A child named one or two edits from a grammar key warns: ${long.join(", ")}.`);
+    if (short.length > 0) lines.push(`A child that is one of these with two neighbouring characters swapped warns: ${short.join(", ")}.`);
     return describe(out, lines);
   }
 
@@ -82,6 +87,7 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
       }
       case "num": {
         const out: JsonSchema = { type: "number" };
+        if (n.opts.gt !== undefined) out["exclusiveMinimum"] = n.opts.gt;
         if (n.opts.min !== undefined) out["minimum"] = n.opts.min;
         if (n.opts.max !== undefined) out["maximum"] = n.opts.max;
         return out;
@@ -90,6 +96,8 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
         return { type: "boolean" };
       case "lit":
         return { const: n.value };
+      case "oneof":
+        return { enum: [...n.values] };
       case "unknown":
         return {};
       case "nil":

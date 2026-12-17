@@ -83,8 +83,10 @@ describe("1. nodes (P7 behaviour)", () => {
     expect(run(token, { ladr: "x", hover: "y" })).toEqual([{ path: ["ladr"], kind: "near-key", problem: "a child token named like a grammar key", fix: `did you mean "ladder"?` }]);
     expect(run(token, { ladr: 5 }).map((i) => i.kind)).toEqual(["near-key", "type"]);
     expect(nearest("ladr", ["base", "ladder"])).toBe("ladder");
-    const list = obj({}, { rest: { key: str(), value: str(), near: ["when"] } });
-    expect(run(list, { wen: "x" })[0]!.kind).toBe("near-key");
+    // Q535: only candidates of 5+ characters (updated from "when", which is 4)
+    const list = obj({}, { rest: { key: str(), value: str(), near: ["scale", "when"] } });
+    expect(run(list, { scal: "x" })[0]!.kind).toBe("near-key");
+    expect(run(list, { wen: "x" })).toEqual([]);
   });
   it("opt keys may be absent, required keys may not", () => {
     expect(run(obj({ a: opt(num()) }), {})).toEqual([]);

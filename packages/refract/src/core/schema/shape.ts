@@ -18,6 +18,8 @@ const KIND_CODE: Record<IssueKind, Code> = {
   pattern: "shape.pattern",
   reserved: "name.reserved",
   function: "shape.function-value",
+  clash: "name.clash",
+  retired: "shape.old-spelling",
 };
 
 const FN_FIX = "write a registered name with its parameters (a theme is plain data: JSON can hold it)";

@@ -4,13 +4,14 @@
 // is what S2 maps to a code). No node is mutated after it is made: wrappers return new values.
 import type { Code } from "../messages/index.js";
 import type { PathSegment } from "./path.js";
+import { kebab } from "../names/index.js";
 
 // Static types (63c): every node carries the TypeScript type of the data it accepts in a phantom field `__type`
 // (never set at runtime); `Infer<node>` reads it. The runtime `partial()` is the source of truth for a child theme;
 // `PartialOf` is a plain approximation (S3's emitted `RawThemePartial` is the exact type).
 
 /** What went wrong. S2 maps each kind to a code and a level. */
-export type IssueKind = "type" | "missing" | "unknown-key" | "near-key" | "range" | "pattern" | "reserved" | "literal" | "no-branch" | "function";
+export type IssueKind = "type" | "missing" | "unknown-key" | "near-key" | "range" | "pattern" | "reserved" | "literal" | "no-branch" | "function" | "clash" | "retired";
 
 /** One fault the check found. `path` segments are keys, or list indexes (numbers). */
 export interface Issue {
@@ -66,6 +67,10 @@ export interface LitNode<V extends string | number | boolean = string | number |
   readonly tag: "lit";
   readonly value: V;
 }
+export interface OneOfNode<V extends string | number = string | number> extends NodeBase<V> {
+  readonly tag: "oneof";
+  readonly values: readonly V[];
+}
 export interface UnknownNode extends NodeBase<unknown> {
   readonly tag: "unknown";
 }
@@ -99,7 +104,7 @@ export interface DefNode<T = unknown> extends NodeBase<T> {
   partial(): DefNode<PartialOf<T>>;
 }
 /** Every node there is: switch on `tag`. */
-export type AnyNode = StrNode | NumNode | BoolNode | LitNode | UnknownNode | NilNode | ArrNode | ObjNode | ChoiceNode | DefNode;
+export type AnyNode = StrNode | NumNode | BoolNode | LitNode | OneOfNode | UnknownNode | NilNode | ArrNode | ObjNode | ChoiceNode | DefNode;
 /** A node that accepts data of type `T`. */
 export type SchemaNode<T = unknown> = AnyNode & { readonly __type?: T };
 /** The type of the data a node accepts. */
@@ -155,12 +160,18 @@ function fnIssue(v: unknown, p: Path, e: Issue[]): boolean {
   return true;
 }
 
-function lev(a: string, b: string): number {
+/**
+ * Edit distance, restricted Damerau–Levenshtein (optimal string alignment): an insertion, a deletion, a substitution
+ * or a swap of two neighbouring characters is one edit; no further edit inside a swapped pair (A0002.5, Q543).
+ */
+export function editDistance(a: string, b: string): number {
   const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) d[0]![j] = j;
   for (let i = 1; i <= a.length; i++)
-    for (let j = 1; j <= b.length; j++)
+    for (let j = 1; j <= b.length; j++) {
       d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i]![j] = Math.min(d[i]![j]!, d[i - 2]![j - 2]! + 1);
+    }
   return d[a.length]![b.length]!;
 }
 /**
@@ -172,7 +183,7 @@ export function nearest(k: string, keys: readonly string[]): string | undefined 
   let bd = 3;
   for (const c of keys) {
     if (c === k) continue;
-    const d = lev(k.toLowerCase(), c.toLowerCase());
+    const d = editDistance(k.toLowerCase(), c.toLowerCase());
     if ((d <= 1 || (d === 2 && c.length >= 6)) && d < bd) {
       bd = d;
       best = c;
@@ -181,11 +192,30 @@ export function nearest(k: string, keys: readonly string[]): string | undefined 
   return best;
 }
 
+/**
+ * The near-key rule for a child name (A0002.5): a candidate of 5 or more characters by `nearest`; a candidate of exactly
+ * 4 characters only when `k` is it with one pair of neighbouring characters swapped (Q546).
+ */
+export function nearKey(k: string, keys: readonly string[]): string | undefined {
+  const long = nearest(k, keys.filter((c) => c.length >= 5));
+  if (long) return long;
+  const lk = k.toLowerCase();
+  return keys.find((c) => {
+    if (c.length !== 4 || c === k || lk.length !== 4) return false;
+    const lc = c.toLowerCase();
+    if (lc === lk) return false;
+    for (let i = 0; i < 3; i++) if (lk === lc.slice(0, i) + lc[i + 1]! + lc[i]! + lc.slice(i + 2)) return true;
+    return false;
+  });
+}
+
 // ---- leaves (a leaf has no partial: it stays as it is)
 
 export interface StrOptions {
   pattern?: RegExp;
   notIn?: readonly string[];
+  /** Maps a value before `notIn` compares it (the entries of `notIn` are mapped too): reserved names compare kebab forms. */
+  notInBy?: (v: string) => string;
   /** Describes the kind of value in "expected …". Default "a string". */
   what?: string;
   typeHint?: (v: unknown) => string | undefined;
@@ -201,19 +231,21 @@ export function str(o: StrOptions = {}): StrNode {
     check(v, p, e) {
       if (fnIssue(v, p, e)) return;
       if (typeof v !== "string") return push(e, p, "type", `expected ${o.what ?? "a string"}, got ${show(v)}`, o.typeHint?.(v) ?? `write ${o.what ?? "a string"}`);
-      if (o.notIn?.includes(v)) return pushMessage(e, p, "reserved", o.notInMsg?.(v) ?? { problem: `${show(v)} is reserved` }, "rename it");
+      if (o.notIn && (o.notInBy ? o.notIn.map(o.notInBy).includes(o.notInBy(v)) : o.notIn.includes(v))) return pushMessage(e, p, "reserved", o.notInMsg?.(v) ?? { problem: `${show(v)} is reserved` }, "rename it");
       if (re && !re.test(v)) pushMessage(e, p, "pattern", o.patternMsg?.(v) ?? { problem: `${show(v)} is not in the allowed form` }, "rename it to match the allowed form");
     },
   };
 }
 
 export interface NumOptions {
+  /** Exclusive lower bound. */
+  gt?: number;
   min?: number;
   max?: number;
   rangeMsg?: (v: number) => IssueText;
 }
 const rangeFix = (o: NumOptions): string =>
-  o.min !== undefined && o.max !== undefined ? `use a value from ${o.min} to ${o.max}` : o.min !== undefined ? `use a value of at least ${o.min}` : `use a value of at most ${o.max}`;
+  o.gt !== undefined ? `use a value above ${o.gt}` : o.min !== undefined && o.max !== undefined ? `use a value from ${o.min} to ${o.max}` : o.min !== undefined ? `use a value of at least ${o.min}` : `use a value of at most ${o.max}`;
 export function num(o: NumOptions = {}): NumNode {
   return {
     tag: "num",
@@ -222,8 +254,8 @@ export function num(o: NumOptions = {}): NumNode {
       if (fnIssue(v, p, e)) return;
       if (typeof v !== "number") return push(e, p, "type", `expected a number, got ${show(v)}`, "write a number");
       if (!Number.isFinite(v)) return push(e, p, "type", `expected a finite number, got ${String(v)}`, "write a number");
-      if ((o.min !== undefined && v < o.min) || (o.max !== undefined && v > o.max))
-        pushMessage(e, p, "range", o.rangeMsg?.(v) ?? { problem: `${v} is outside ${o.min ?? "-∞"}–${o.max ?? "∞"}` }, rangeFix(o));
+      if ((o.gt !== undefined && v <= o.gt) || (o.min !== undefined && v < o.min) || (o.max !== undefined && v > o.max))
+        pushMessage(e, p, "range", o.rangeMsg?.(v) ?? { problem: o.gt !== undefined && o.min === undefined && o.max === undefined ? `${v} is not above ${o.gt}` : `${v} is outside ${o.min ?? o.gt ?? "-∞"}–${o.max ?? "∞"}` }, rangeFix(o));
     },
   };
 }
@@ -232,8 +264,28 @@ export function bool(): BoolNode {
   return { tag: "bool", check: (v, p, e) => void (!fnIssue(v, p, e) && typeof v !== "boolean" && push(e, p, "type", `expected true or false, got ${show(v)}`, "write true or false")) };
 }
 
-export function lit<const V extends string | number | boolean>(value: V): LitNode<V> {
-  return { tag: "lit", value, check: (v, p, e) => void (!fnIssue(v, p, e) && v !== value && push(e, p, "literal", `expected ${JSON.stringify(value)}, got ${show(v)}`, `write ${JSON.stringify(value)}`)) };
+export function lit<const V extends string | number | boolean>(value: V, o: { msg?: (v: unknown) => IssueText } = {}): LitNode<V> {
+  return {
+    tag: "lit",
+    value,
+    check(v, p, e) {
+      if (fnIssue(v, p, e) || v === value) return;
+      pushMessage(e, p, "literal", o.msg?.(v) ?? { problem: `expected ${JSON.stringify(value)}, got ${show(v)}` }, `write ${JSON.stringify(value)}`);
+    },
+  };
+}
+
+/** One of a few strings or numbers (a literal union). The issue is a `literal` one; its fix lists the values. */
+export function oneOf<const V extends string | number>(values: readonly V[], o: { msg?: (v: unknown) => IssueText } = {}): OneOfNode<V> {
+  const list = values.map((x) => JSON.stringify(x));
+  return {
+    tag: "oneof",
+    values,
+    check(v, p, e) {
+      if (fnIssue(v, p, e) || (typeof v === "string" || typeof v === "number" ? (values as readonly unknown[]).includes(v) : false)) return;
+      pushMessage(e, p, "literal", o.msg?.(v) ?? { problem: `expected ${list.join(", ")}, got ${show(v)}` }, `write ${list.length > 1 ? `${list.slice(0, -1).join(", ")} or ${list[list.length - 1]!}` : list[0]!}`);
+    },
+  };
 }
 
 export function unknown(): UnknownNode {
@@ -303,6 +355,12 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   keep?: readonly string[];
   /** `false`: a map entry may not be `null` in `partial()`. */
   mapNull?: boolean;
+  /** One issue at the object's own path replaces the per-key "missing" issues (they stay in the schema as required keys). */
+  missingAt?: IssueText;
+  /** Among rest keys, two with the same kebab form are an error (`clash`, A0002.4). */
+  kebabUnique?: true;
+  /** 0.1 spellings: a key present in the data is a `retired` issue with its text (`<v>` in the fix is the key's string value). */
+  retired?: Readonly<Record<string, IssueText>>;
   /** Keys that exist only in `partial()` (child-theme grammar, A0002.11). */
   partialProps?: Record<string, AnyNode | AnyProp>;
 }
@@ -311,9 +369,14 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
 export function obj<P extends Record<string, AnyNode | AnyProp>, V extends AnyNode = never>(propsIn: P, o: ObjOptions<V> = {}): ObjNode<ObjType<P, V>> {
   return objImpl(propsIn, o) as ObjNode<ObjType<P, V>>;
 }
+/** The grammar keys a rest key is checked against for the near-key warning: those of 4 or more characters (Q535, Q546). */
+export function nearKeysOf(n: ObjNode): readonly string[] {
+  const near = n.opts.rest?.near === true ? Object.keys(n.props) : (n.opts.rest?.near ?? []);
+  return near.filter((k) => k.length >= 4);
+}
 function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): ObjNode<unknown> {
   const props: Record<string, AnyProp> = Object.fromEntries(Object.entries(propsIn).map(([k, x]) => [k, toProp(x)]));
-  const nearKeys = o.rest?.near === true ? Object.keys(props) : o.rest?.near;
+  const nearKeys = (o.rest?.near === true ? Object.keys(props) : o.rest?.near)?.filter((k) => k.length >= 4);
   return {
     tag: "obj",
     props,
@@ -321,7 +384,22 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
     check(v, p, e) {
       if (fnIssue(v, p, e)) return;
       if (!isPlain(v)) return push(e, p, "type", `expected ${o.what ?? "an object"}, got ${show(v)}`, o.typeHint?.(v) ?? `write ${o.what ?? "an object"}`);
-      for (const [k, pr] of Object.entries(props)) if (!pr.optional && (!has(v, k) || v[k] === undefined)) push(e, [...p, k], "missing", "missing", pr.missingHint ?? `add "${k}"`);
+      if (o.retired) {
+        const hit = Object.keys(o.retired).filter((k) => has(v, k) && v[k] !== undefined);
+        if (hit.length > 0) {
+          for (const k of hit) {
+            const m = o.retired[k]!;
+            const x = v[k];
+            pushMessage(e, [...p, k], "retired", { ...m, ...(m.fix && { fix: typeof x === "string" ? m.fix.replace("<v>", () => x) : m.fix.replace(': "<v>"', "") }) }, "rename it");
+          }
+          return;
+        }
+      }
+      const kebabs = new Map<string, string>();
+      if (o.kebabUnique) for (const k of Object.keys(props)) kebabs.set(kebab(k), k);
+      const lacking = Object.entries(props).filter(([k, pr]) => !pr.optional && (!has(v, k) || v[k] === undefined));
+      if (o.missingAt && lacking.length > 0) pushMessage(e, p, "missing", o.missingAt, `add ${lacking.map(([k]) => `"${k}"`).join(", ")}`);
+      else for (const [k, pr] of lacking) push(e, [...p, k], "missing", "missing", pr.missingHint ?? `add "${k}"`);
       for (const [k, x] of Object.entries(v)) {
         if (x === undefined) continue;
         if (has(props, k)) props[k]!.node.check(x, [...p, k], e);
@@ -329,7 +407,13 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
           const before = e.length;
           o.rest.key.check(k, [...p, k], e);
           if (e.length !== before) continue;
-          const near = nearKeys && nearest(k, nearKeys);
+          const near = nearKeys && nearKey(k, nearKeys);
+          if (o.kebabUnique) {
+            const kb = kebab(k);
+            const earlier = kebabs.get(kb);
+            if (earlier === undefined) kebabs.set(kb, k);
+            else push(e, [...p, k], "clash", `${show(k)} and ${show(earlier)} print the same name (${kb})`, "rename one");
+          }
           if (near) push(e, [...p, k], "near-key", "a child token named like a grammar key", `did you mean "${near}"?`);
           o.rest.value.check(x, [...p, k], e);
         } else {

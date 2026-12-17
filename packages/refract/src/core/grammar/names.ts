@@ -1,0 +1,111 @@
+// Name rules (A0002.4): the charset, the reserved names per position (the whole table, as data), the name node.
+import { kebab } from "../names/index.js";
+import { str } from "../schema/builder.js";
+import type { IssueText, StrNode } from "../schema/builder.js";
+
+export interface ReservedRow {
+  names: readonly string[];
+  why: string;
+  /** Per-name text (Q545): what to write instead, with the intended form. The problem is a statement, the fix an instruction. */
+  messages?: Readonly<Record<string, { problem: string; fix: string }>>;
+  /** A condition on the row (a note, not enforced here). */
+  conditional?: string;
+}
+
+const own = (name: string, what: string, example: string) => ({ problem: `"${name}" is ${what}`, fix: `name the token and put ${name} inside it (${example})` });
+const valueForm = (name: string, example: string) => ({ problem: `"${name}" makes its parent a value`, fix: `name the token and put ${name} inside it (${example})` });
+const COLOR = 'colors.accent: { palette: "violet", base: 400 }';
+
+/** A0002.4's reserved-names table, one row per position. Only `domainToken`, `colorToken`, `valueForm` and `everyName` are wired in S4; later steps wire the rest. */
+export const RESERVED = {
+  /** A token or child name in a domain. */
+  domainToken: {
+    names: ["base", "default", "modes", "when", "at", "ladder", "scale", "live", "unit"],
+    why: "a grammar key at that position",
+    messages: {
+      base: own("base", "a token's value key", 'colors.brand: { base: "#0a5" }'),
+      scale: own("scale", "a token's own key", 'typography.fontSize: { scale: "major-third" }'),
+      unit: own("unit", "a token's own key", "layout.spacing: { unit: 4 }"),
+      ladder: own("ladder", "a token's own key", 'colors.brand: { ladder: "#0a5" }'),
+      modes: own("modes", "a token's own key", 'colors.surface: { modes: { theme: { dark: "#111" } } }'),
+      when: own("when", "a token's own key", "layout.gutter: { at: { md: 24 } }"),
+      at: own("at", "a token's own key", "layout.gutter: { at: { md: 24 } }"),
+      live: own("live", "a token's own key", 'colors.brand: { base: "#0a5", live: true }'),
+      default: { problem: '"default" is reserved inside a domain', fix: "pick a name for what it is (colors.text, layout.spacing.md)" },
+    },
+  },
+  /** On colour tokens only. */
+  colorToken: {
+    names: ["palette", "step", "harmony"],
+    why: "a grammar key at that position",
+    messages: { palette: own("palette", "a colour token's own key", COLOR), step: own("step", "a colour token's own key", COLOR), harmony: own("harmony", "a colour token's own key", COLOR) },
+  },
+  /** In every domain: a value-form key would make its parent a value (Q518, Q528). */
+  valueForm: {
+    names: ["ref", "modifiers", "join", "external", "var", "local"],
+    why: "a value-form key would make its parent a value",
+    messages: {
+      ref: valueForm("ref", 'colors.accent: { ref: "colors.violet.400" } is a token named accent'),
+      modifiers: valueForm("modifiers", 'colors.accent: { ref: "colors.violet.400", modifiers: [{ alpha: 0.5 }] }'),
+      join: valueForm("join", 'layout.offset: { join: ["calc(-1 * ", { ref: "borders.width.thin" }, ")"] }'),
+      external: valueForm("external", 'colors.accent: { external: "colors.brand" }'),
+      var: valueForm("var", 'colors.surface: { var: "--mat-sys-bg" }'),
+      local: { problem: '"local" makes its parent a value', fix: 'rename the token; local() reads a component variable and is written only in a component\'s declarations (padding: local("pad"))' },
+    },
+  },
+  /** Every name node, at every position. */
+  everyName: { names: ["__proto__", "constructor", "prototype"], why: "a program reads a theme through plain objects" },
+  /** A child name of a colour token. `colors.on` as a token is an ordinary name. */
+  colorChild: { names: ["on"], why: "the colour extra" },
+  /** A token name in a domain (the domain's mixins key; a prop of the domain, so the clash rule covers it). */
+  mixins: { names: ["mixins"], why: "the domain's mixins key" },
+  /** A child of a scale seed. */
+  scaleSeedChild: { names: ["ratio", "px"], why: "a generated child token of a live scale" },
+  /** An axis name. */
+  axis: { names: ["theme", "as", "className", "style", "children", "ref", "key", "overrides", "instance"], why: "a helper or component prop" },
+  /** A mode name. */
+  mode: { names: ["brand", "theme"], why: "the generated brand mode; `theme` only for the theme mode (the one that declares `scheme`)", conditional: "`theme` is reserved only for a mode that is not the theme mode" },
+  /** An axis-value or state map key. */
+  axisValueKey: { names: ["$default", "$part"], why: "the axis long form's settings" },
+  /** A step name. */
+  step: { names: ["curve", "ratio", "factors", "steps", "anchor", "precision"], why: "a scale parameter" },
+} as const satisfies Record<string, ReservedRow>;
+
+export interface NameOptions {
+  /** Rows of reserved names; a name in one is `name.reserved`, with the row's why. */
+  reserved?: readonly ReservedRow[];
+}
+
+const invalid = (v: string): IssueText => {
+  if (v === "") return { problem: "a name is not empty", fix: "write a name", code: "name.invalid" };
+  if (v === "$type" || v === "$value") return { problem: `"${v}" is a DTCG key, not raw-theme grammar`, fix: "import a DTCG file with refract import, or write the token in the raw theme's form", code: "name.invalid" };
+  if (v.startsWith("$")) return { problem: `"${v}" is not a metadata key`, fix: "metadata keys are $description and $extensions", code: "name.invalid" };
+  if (v.includes(".")) return { problem: "names have no dots", fix: `write ${JSON.stringify(v.replace(/\./g, "-"))}`, code: "name.invalid" };
+  if (/^[_-][A-Za-z0-9_-]*$/.test(v)) return { problem: `${JSON.stringify(v)} starts with "${v[0]!}"`, fix: "a name starts with a letter or digit", code: "name.invalid" };
+  return { problem: 'a name is letters, digits, "-" and "_"', fix: "rename it", code: "name.invalid" };
+};
+
+/** A name node: letters, digits, `-`, `_`, starting with a letter or digit; not reserved at its position (kebab forms compared). */
+export function name(o: NameOptions = {}): StrNode {
+  const rows = [RESERVED.everyName, ...(o.reserved ?? [])] as readonly ReservedRow[];
+  const why = new Map<string, { name: string; why: string; msg?: { problem: string; fix: string } }>();
+  for (const r of rows) for (const n of r.names) if (!why.has(kebab(n))) why.set(kebab(n), { name: n, why: r.why, msg: r.messages?.[n] });
+  return str({
+    pattern: /^[A-Za-z0-9][A-Za-z0-9_-]*$/,
+    what: "a name",
+    patternMsg: invalid,
+    notIn: rows.flatMap((r) => r.names),
+    notInBy: kebab,
+    notInMsg(v: string): IssueText {
+      const hit = why.get(kebab(v))!;
+      const written = JSON.stringify(v);
+      const canon = JSON.stringify(hit.name);
+      if (!hit.msg) return { problem: v === hit.name ? `${written} is reserved here: ${hit.why}` : `${written} prints as ${canon}, which is reserved here: ${hit.why}`, fix: "rename it", code: "name.reserved" };
+      const problem = v === hit.name ? hit.msg.problem : hit.msg.problem.replace(canon, `${written} (the name ${canon})`);
+      return { problem, fix: hit.msg.fix, code: "name.reserved" };
+    },
+  });
+}
+
+/** A token or child name in a domain; the colour extras only under `colors`. */
+export const tokenName = (domain: string): StrNode => name({ reserved: [RESERVED.domainToken, RESERVED.valueForm, ...(domain === "colors" ? [RESERVED.colorToken] : [])] });

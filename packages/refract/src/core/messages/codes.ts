@@ -27,6 +27,11 @@ export const CODES = {
   "shape.not-json": code("error", "shape", "not-json"),
   "name.reserved": code("error", "name", "reserved"),
   "name.invalid": code("error", "name", "invalid"),
+  "name.clash": code("error", "name", "clash"),
+  "name.kebab-property": code("error", "name", "kebab-property"),
+  "name.css-case": code("error", "name", "css-case"),
+  "name.custom-property": code("error", "name", "custom-property"),
+  "shape.old-spelling": code("error", "shape", "old-spelling"),
 } as const satisfies Record<string, CodeInfo>;
 
 export type Code = keyof typeof CODES;

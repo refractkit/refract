@@ -2,6 +2,7 @@
 // It switches on `tag` (AnyNode is a closed union); nodes carry no emit methods. Internal in 0.2.
 // The types accept a superset of what the shape check accepts (a rest child is typed as the union with the grammar
 // keys' types; reserved names, ranges and patterns are not typed): the check is the authority.
+import { nearKeysOf } from "./builder.js";
 import type { AnyNode, Case, DefNode, ObjNode, Prop } from "./builder.js";
 import { DefTable, proseOf, SchemaEmitError } from "./emit-defs.js";
 
@@ -64,16 +65,21 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
   function object(n: ObjNode, path: string, top: boolean, asInput: boolean, ind: string, never: readonly string[] = []): string {
     const props = Object.entries(n.props);
     const rest = n.opts.rest;
-    if (props.length === 0 && !rest) return "Record<string, never>";
+    const retired = Object.entries(n.opts.retired ?? {});
+    if (props.length === 0 && !rest && retired.length === 0) return "Record<string, never>";
     const inner = `${ind}  `;
     const lines = props.flatMap(([k, p]) => prop(k, p, path, top, asInput, inner));
+    for (const [k, t] of retired) lines.push(...doc([t.fix ? `${t.problem}; ${t.fix}` : t.problem], inner), `${inner}readonly ${key(k)}?: never;`);
     for (const k of never) lines.push(`${inner}${key(k)}?: never;`);
     if (rest) {
       const m = members(rest.value, `${path}[]`, false, false, inner);
       for (const [k, p] of props) for (const x of members(p.node, `${path}.${k}`, false, false, inner)) if (!m.includes(x)) m.push(x);
-      if ((never.length > 0 || props.some(([, p]) => p.optional || (asInput && p.tsOptional === true))) && !m.includes("undefined")) m.push("undefined");
-      const near = rest.near === true ? Object.keys(n.props) : rest.near;
-      if (near && near.length > 0) lines.push(...doc([`A child named one or two edits from a grammar key warns: ${near.join(", ")}.`], inner));
+      if ((never.length > 0 || retired.length > 0 || props.some(([, p]) => p.optional || (asInput && p.tsOptional === true))) && !m.includes("undefined")) m.push("undefined");
+      const near = nearKeysOf(n);
+      const long = near.filter((k) => k.length >= 5);
+      const short = near.filter((k) => k.length === 4);
+      if (long.length > 0) lines.push(...doc([`A child named one or two edits from a grammar key warns: ${long.join(", ")}.`], inner));
+      if (short.length > 0) lines.push(...doc([`A child that is one of these with two neighbouring characters swapped warns: ${short.join(", ")}.`], inner));
       lines.push(`${inner}[k: string]: ${m.join(" | ")};`);
     }
     return `{\n${lines.join("\n")}\n${ind}}`;
@@ -89,6 +95,8 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
         return "boolean";
       case "lit":
         return JSON.stringify(n.value);
+      case "oneof":
+        return n.values.map((x) => JSON.stringify(x)).join(" | ");
       case "unknown":
         return "unknown";
       case "nil":
