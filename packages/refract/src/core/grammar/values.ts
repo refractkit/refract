@@ -4,7 +4,7 @@
 // `local` is allowed and a derivation is not). Each value object is atomic: a child theme replaces it whole.
 // Shape only: whether a path names a token, `var(` in a literal and a literal equal to a path are the model's
 // (M1.T2.S5, M1.T2.S6). Argument shapes per function: step 72 section 4.
-import { arr, choice, def, nearest, num, obj, oneOf, opt, req, str } from "../schema/builder.js";
+import { arr, choice, def, nearest, num, obj, oneOf, opt, reads, req, str } from "../schema/builder.js";
 import type { AnyNode, Case, DefNode, IssueText, NumOptions, Path, StrNode } from "../schema/builder.js";
 import type { PathSegment } from "../schema/path.js";
 import { name } from "./names.js";
@@ -42,16 +42,17 @@ export const literalText = (v: string, source: Source): IssueText => {
 export const stringLiteral = (source: Source, also?: { not: RegExp; msg: (v: string) => IssueText; what: string }): StrNode => {
   const base = source === "json" ? `(?:\\{${SEG}(?:\\.${SEG})*\\}$|(?!\\{[^{}]*\\}$))` : "(?!\\{[^{}]*\\}$)";
   // `also` adds a form the string may not take (a bare name where a token is meant), with its own message.
-  return str({
+  const node = str({
     pattern: new RegExp(`^${also ? `(?!(?:${also.not.source})$)` : ""}${base}`),
     what: also?.what ?? "a string",
     patternMsg: (v) => (also && new RegExp(`^(?:${also.not.source})$`).test(v) ? also.msg(v) : literalText(v, source)),
   });
+  return source === "json" ? reads("alias", node) : node;
 };
 
 /** A token path; `ts` marks the `ref` of a value object, typed by the generated `TokenPath` (an `external` path is the parent's: `ts` false). */
-export const tokenPath = (what: string, ts = true): StrNode =>
-  str({
+export const tokenPath = (what: string, ts = true): StrNode => {
+  const node = str({
     pattern: PATH,
     what,
     tsPath: ts,
@@ -62,6 +63,9 @@ export const tokenPath = (what: string, ts = true): StrNode =>
         : { problem: `${JSON.stringify(v)} is not a token path`, fix: "write names joined by dots (colors.neutral.900)" };
     },
   });
+  // a `ref` names a token of this theme; an `external` path (`ts` false) is the parent's, not a read here
+  return ts ? reads("token", node) : node;
+};
 
 const DERIVATION_HERE: IssueText = {
   problem: "a derivation is not written in a declaration",
@@ -196,13 +200,15 @@ export function valueForms(source: Source, place: Place): ValueForms {
       ? `give the ${k === "join" ? "join" : k} its own token (colors.parent: { ${k}: … }) and write ref() of that token here`
       : `write ${what}`;
   };
-  const argAlias = (what: string) =>
-    str({
+  const argAlias = (what: string) => {
+    const node = str({
       pattern: source === "json" ? ALIAS : /^(?!)/,
       what,
       patternMsg: (v) => (/^\{[^{}]*\}$/.test(v) ? literalText(v, source) : { problem: `${JSON.stringify(v)} is a string, not ${what}`, fix: `write ${what}` }),
       tsType: source === "json" ? "`{${string}}`" : "never",
     });
+    return source === "json" ? reads("alias", node) : node;
+  };
   const refAlone = (n: string, msg: IssueText) => atomDef(n, () => obj({ ref: req(tokenPath("a token path")) }, { what: "a reference", where: "a reference (keys: ref)", retired: { modifiers: msg } }));
   const OPACITY_OWN: IssueText = { problem: "a derived opacity gets its own token", fix: 'add a token (effects.opacity.soft: …) and ref() it here', code: "value.derivation-place" };
   const EXPONENT_REF: IssueText = { problem: "an exponent is a number or a reference alone", fix: "give the derived exponent its own token and ref() it", code: "value.derivation-place" };

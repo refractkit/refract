@@ -43,9 +43,19 @@ interface NodeBase<T = unknown> {
   readonly __type?: T;
   /** A value replaced whole in a merge (A0002.11): its partial is itself. */
   readonly atomic?: boolean;
+  /** What a value here refers to (a token path, a breakpoint, a state name, ...): a mark like `atomic`. `core/model/refs.ts` walks the grammar by it. */
+  readonly reads?: ReadKind;
   check(value: unknown, path: Path, issues: Issue[]): void;
   partial?(): AnyNode;
 }
+
+/**
+ * What a node's value (or, on a map's key node, the key) names elsewhere in the theme (`reads()`): `token` a token path; `alias` a string that is a
+ * reference when it is JSON's `"{path}"`; `mixin` a mixin path; `breakpoint` a breakpoint name; `at-key` a breakpoint name or `@container/size`;
+ * `container-size` `"container/size"`; `container` a map of container → size or range; `mode` a map of mode → value (or value → entry);
+ * `mode-value` `value` or `mode=value`; `state` a state name (a core state or an alias).
+ */
+export type ReadKind = "token" | "alias" | "mixin" | "breakpoint" | "at-key" | "container-size" | "container" | "mode" | "mode-value" | "state";
 
 /** A key of an object: the node plus whether the key may be absent. Optionality belongs to the key, not the node. */
 export interface Prop<N extends AnyNode = AnyNode, O extends boolean = boolean, TO extends boolean = boolean> {
@@ -398,6 +408,10 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
     /** The near-key warning's problem and fix (`<near>` is the grammar key). Default: a child token named like a grammar key. */
     nearMsg?: { problem: string; fix: string };
   };
+  /** The key of this token node's colour-like seed (`ladder`): a bare value over it re-seeds instead of setting `base` (ADR 0002 d9, Q351). Set by the slot. */
+  seed?: string;
+  /** A map whose absence means something else than an empty map (`breakpoints`, `modes`, `containers`: the implied set returns): a merge keeps it empty and reports, never deletes it. */
+  absenceMeans?: true;
   /** "unknown key in <where>". */
   where?: string;
   /** Describes the object in "expected …". Default "an object". */
@@ -571,7 +585,8 @@ export interface ChoiceOptions {
   typeHint?: (v: unknown, path: Path) => string | undefined;
 }
 
-function testHolds(t: Test, v: unknown): boolean {
+/** Whether a branch test holds for a value: the one rule `choice` and a merge both pick a branch by. */
+export function testHolds(t: Test, v: unknown): boolean {
   if ("else" in t) return true;
   if ("has" in t) return isPlain(v) && t.has.some((k) => has(v, k)) && (!t.only || Object.keys(v).filter((k) => v[k] !== undefined).length === 1);
   if ("hasKey" in t) return isPlain(v) && Object.keys(v).some((k) => v[k] !== undefined && t.hasKey.test(k));
@@ -629,6 +644,11 @@ export function def<T = unknown>(name: string, make: () => SchemaNode<T>, o: { a
     },
   };
   return d;
+}
+
+/** Marks what a node's value names (`ReadKind`). Returns a new node. */
+export function reads<T extends AnyNode>(kind: ReadKind, n: T): T {
+  return { ...n, reads: kind } as T;
 }
 
 /** A node whose value is replaced whole in a merge (A0002.11): its partial is itself. Returns a new node. */

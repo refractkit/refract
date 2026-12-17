@@ -1,0 +1,251 @@
+// The reference walk: every place the grammar holds a name that lives elsewhere in the theme, found by the nodes' own `reads` marks
+// (`schema/builder.ts`), never by key names, and the facts a theme holds to answer "does it still exist" (`factsOf`, `resolves`).
+// M1.T2.S3 (the child-theme merge) uses it to find what a removal leaves dangling; M1.T2.S5's "every reference resolves" check
+// (with did-you-mean) reuses this walk and these facts.
+import { ALIAS } from "../grammar/values.js";
+import { CORE_STATES } from "../grammar/conditions.js";
+import { isPlain, testHolds } from "../schema/builder.js";
+import type { AnyNode, ObjNode } from "../schema/index.js";
+import { STANDARD_BREAKPOINTS } from "./context.js";
+
+type Seg = string | number;
+type Dict = Record<string, unknown>;
+
+export type ReferenceKind = "token" | "mixin" | "breakpoint" | "container" | "mode" | "state";
+/** One place a theme names something: `target` is the name (a token path, a breakpoint, a container, a mode, a state), `part` a container's size or a mode's value. */
+export interface Reference {
+  kind: ReferenceKind;
+  target: string;
+  part?: string;
+  /** Where the name is written. */
+  path: Seg[];
+  /** The name is a map key (a state block's name): dropping the reader is deleting the key, not the entry it sits in. */
+  key?: boolean;
+}
+
+const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+const STATE_NAME = /^[a-z][A-Za-z0-9]*$/;
+
+function collect(kind: NonNullable<AnyNode["reads"]>, v: unknown, path: Seg[], key: boolean, out: Reference[]): void {
+  const push = (r: Omit<Reference, "path" | "key">, at = path): void => void out.push({ ...r, path: at, ...(key && { key }) });
+  const rangeSizes = (r: unknown): string[] => (typeof r === "string" ? [r] : isPlain(r) ? Object.values(r).filter((x): x is string => typeof x === "string") : []);
+  switch (kind) {
+    case "token":
+      if (typeof v === "string" && v !== "") push({ kind: "token", target: v });
+      return;
+    case "alias": {
+      const m = typeof v === "string" ? ALIAS.exec(v) : null;
+      if (m) push({ kind: "token", target: m[1]! });
+      return;
+    }
+    case "mixin":
+      if (typeof v === "string") push({ kind: "mixin", target: v });
+      return;
+    case "breakpoint":
+      if (typeof v === "string") push({ kind: "breakpoint", target: v });
+      return;
+    case "at-key": {
+      if (typeof v !== "string") return;
+      if (v.startsWith("@")) {
+        const [container, size] = v.slice(1).split("/");
+        if (container) push({ kind: "container", target: container, ...(size !== undefined && { part: size }) });
+      } else push({ kind: "breakpoint", target: v });
+      return;
+    }
+    case "container-size": {
+      if (typeof v !== "string") return;
+      const [container, size] = v.split("/");
+      if (container) push({ kind: "container", target: container, ...(size !== undefined && { part: size }) });
+      return;
+    }
+    case "container":
+      if (isPlain(v)) for (const [name, r] of Object.entries(v)) {
+        const sizes = rangeSizes(r);
+        if (sizes.length === 0) push({ kind: "container", target: name }, [...path, name]);
+        for (const s of sizes) push({ kind: "container", target: name, part: s }, [...path, name]);
+      }
+      return;
+    case "mode":
+      if (isPlain(v)) for (const [mode, x] of Object.entries(v)) {
+        if (typeof x === "string") push({ kind: "mode", target: mode, part: x }, [...path, mode]);
+        else if (isPlain(x)) for (const value of Object.keys(x)) push({ kind: "mode", target: mode, part: value }, [...path, mode, value]);
+        else push({ kind: "mode", target: mode }, [...path, mode]);
+      }
+      return;
+    case "mode-value":
+      if (typeof v === "string") {
+        const eq = v.indexOf("=");
+        if (eq > 0) push({ kind: "mode", target: v.slice(0, eq), part: v.slice(eq + 1) });
+        else push({ kind: "mode", target: "*", part: v });
+      }
+      return;
+    case "state": {
+      const name = typeof v === "string" ? v.replace(/^group-/, "") : "";
+      if (STATE_NAME.test(name)) push({ kind: "state", target: name });
+    }
+  }
+}
+
+/** The key node of a map, looked through its defs. */
+function readsOf(n: AnyNode | undefined): NonNullable<AnyNode["reads"]> | undefined {
+  let x = n;
+  while (x) {
+    if (x.reads) return x.reads;
+    if (x.tag !== "def") return undefined;
+    x = x.get();
+  }
+  return undefined;
+}
+
+function walk(n0: AnyNode, v: unknown, path: Seg[], out: Reference[]): void {
+  if (v === undefined || v === null) return;
+  let n = n0;
+  for (;;) {
+    if (n.reads) collect(n.reads, v, path, false, out);
+    if (n.tag === "def") n = n.get();
+    else break;
+  }
+  switch (n.tag) {
+    case "choice": {
+      const branch = n.cases.find(([t]) => testHolds(t, v))?.[1];
+      if (branch) walk(branch, v, path, out);
+      return;
+    }
+    case "arr":
+      if (Array.isArray(v)) v.forEach((x, i) => walk(n.item, x, [...path, i], out));
+      return;
+    case "obj": {
+      if (!isPlain(v)) return;
+      const o = n as ObjNode;
+      const keyReads = readsOf(o.opts.rest?.key);
+      for (const [k, x] of Object.entries(v)) {
+        const prop = o.props[k]?.node;
+        if (prop) walk(prop, x, [...path, k], out);
+        else if (o.opts.rest) {
+          if (keyReads) collect(keyReads, k, [...path, k], true, out);
+          walk(o.opts.rest.value, x, [...path, k], out);
+        }
+      }
+      return;
+    }
+    default:
+  }
+}
+
+/**
+ * Every name a theme reads, in document order: token paths (`{ ref }`, derivation operands and modifiers, contrast candidates, JSON alias
+ * strings, utilities' `include`), mixin paths (`use`), breakpoints (`at` conditions and keys, utilities' `at`), containers and their sizes
+ * (`if.container`, `@card/md` keys, utilities' `containers`), modes and values (`if.mode`, a token's `modes` table, `sets`, utilities'
+ * `modes`) and state names (`if.state`, a state block's key). `grammar` is the full raw-theme grammar.
+ */
+export function referencesOf(theme: object, grammar: AnyNode): Reference[] {
+  const out: Reference[] = [];
+  walk(grammar, theme, [], out);
+  return out;
+}
+
+// ---- facts
+
+/** What a theme holds that a reference can resolve to. */
+export interface Facts {
+  theme: Dict;
+  grammar: AnyNode;
+  breakpoints: Set<string>;
+  containers: Map<string, string[]>;
+  modes: Map<string, string[]>;
+  states: Set<string>;
+}
+
+/** A state a preset declares, beside the theme's own aliases: a preset is a fragment of the `states` registry (ADR 0012 decision 1). */
+const aliasKeys = (states: unknown): string[] => (isPlain(states) ? Object.keys(states).filter((k) => !(CORE_STATES as readonly string[]).includes(k)) : []);
+
+export function factsOf(theme: Dict, grammar: AnyNode): Facts {
+  const bp = theme["breakpoints"];
+  const breakpoints = new Set(bp === true ? Object.keys(STANDARD_BREAKPOINTS) : isPlain(bp) ? Object.keys(bp) : []);
+  const containers = new Map<string, string[]>();
+  const cs = theme["containers"];
+  if (isPlain(cs)) {
+    const shared = isPlain(cs["$sizes"]) ? Object.keys(cs["$sizes"]) : [];
+    for (const [name, c] of Object.entries(cs)) if (name !== "$sizes") containers.set(name, isPlain(c) && isPlain(c["sizes"]) ? Object.keys(c["sizes"]) : shared);
+  }
+  const modes = new Map<string, string[]>();
+  if (isPlain(theme["modes"]))
+    for (const [name, e] of Object.entries(theme["modes"])) {
+      const vs = Array.isArray(e) ? e : isPlain(e) && Array.isArray(e["values"]) ? e["values"] : [];
+      modes.set(name, vs.filter((x): x is string => typeof x === "string"));
+    }
+  const states = new Set<string>(aliasKeys(theme["states"]));
+  if (isPlain(theme["presets"])) for (const p of Object.values(theme["presets"])) if (isPlain(p)) for (const k of aliasKeys(p["states"])) states.add(k);
+  return { theme, grammar, breakpoints, containers, modes, states };
+}
+
+const unwrapDefs = (n: AnyNode): AnyNode => {
+  let x = n;
+  while (x.tag === "def") x = x.get();
+  return x;
+};
+const TOKEN_FORM_KEYS = ["base", "modes", "when", "at", "$description", "$extensions"];
+
+/**
+ * Whether a path leads to something a token can read: each segment is a key of the theme (read through the grammar), or lies under a token
+ * that generates its children (a ladder, a scale: a key of the token form beyond `base`, `modes`, `when` and `at`). A token written with
+ * only children (no value of its own, no generator) has nothing to print at its own path: `{ base: null }` leaves it so.
+ */
+export function hasPath(f: Facts, path: string, valued = true): boolean {
+  const segs = path.split(".");
+  if (!segs.every((s) => SEGMENT.test(s))) return false;
+  let node: AnyNode = f.grammar;
+  let value: unknown = f.theme;
+  for (const seg of segs) {
+    let n = unwrapDefs(node);
+    if (n.tag === "choice") {
+      const b = n.cases.find(([t]) => testHolds(t, value))?.[1];
+      if (!b) return false;
+      n = unwrapDefs(b);
+    }
+    if (n.tag !== "obj" || !isPlain(value)) return false;
+    const o = n as ObjNode;
+    if (value[seg] !== undefined) {
+      node = o.props[seg]?.node ?? o.opts.rest?.value ?? n;
+      value = value[seg];
+      continue;
+    }
+    // under a generator: the token form has a key beyond its core ones and the value holds it
+    return "base" in o.props && Object.keys(value).some((k) => k in o.props && !TOKEN_FORM_KEYS.includes(k));
+  }
+  if (!valued) return true;
+  // the end is a token with no value of its own and no generator: a group of children only
+  let n = unwrapDefs(node);
+  if (n.tag === "choice") {
+    const b = n.cases.find(([t]) => testHolds(t, value))?.[1];
+    n = b ? unwrapDefs(b) : n;
+  }
+  if (n.tag === "obj" && "base" in (n as ObjNode).props && isPlain(value)) {
+    const o = n as ObjNode;
+    return Object.keys(value).some((k) => k in o.props && !["$description", "$extensions"].includes(k));
+  }
+  return true;
+}
+
+/** Whether a reference resolves against the facts of a theme. A mode read with no mode registered (implied by a table) and a bare `mode-value` are looked up in every mode. */
+export function resolves(f: Facts, r: Reference): boolean {
+  switch (r.kind) {
+    case "token":
+      return hasPath(f, r.target);
+    case "mixin":
+      return hasPath(f, r.target, false);
+    case "breakpoint":
+      return f.breakpoints.has(r.target);
+    case "container": {
+      const sizes = f.containers.get(r.target);
+      return sizes !== undefined && (r.part === undefined || sizes.includes(r.part));
+    }
+    case "mode": {
+      if (r.target === "*") return [...f.modes.values()].some((vs) => r.part === undefined || vs.includes(r.part));
+      const vs = f.modes.get(r.target);
+      return vs !== undefined && (r.part === undefined || vs.includes(r.part));
+    }
+    case "state":
+      return (CORE_STATES as readonly string[]).includes(r.target) || f.states.has(r.target);
+  }
+}

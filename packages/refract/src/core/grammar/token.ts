@@ -4,7 +4,7 @@
 // recursive. A group's entry may carry its children's values (mode-first, Q236); that a child named there exists
 // beside the group's base, and that no value is set in both places, are the model's (M1.T2.S4).
 // The discriminator: an object with a value-form key is a value; any other object is the token or entry form.
-import { atomic, choice, def, num, obj, opt, rec, req, str } from "../schema/builder.js";
+import { atomic, choice, def, num, obj, opt, reads, rec, req, str } from "../schema/builder.js";
 import type { NumOptions, RefineIssue } from "../schema/builder.js";
 import { tokenWhen } from "./conditions.js";
 import { fluidReference } from "./fluid.js";
@@ -53,6 +53,8 @@ export interface Slot {
   denied?: (v: string, path: Path) => IssueText | undefined;
   /** A scaled length slot: a reference in its values may carry `fluid` (one token between two steps, Q486). */
   fluid?: true;
+  /** The key of the token's seed (`ladder`): a bare value over a token written with it re-seeds (ADR 0002 d9, Q351). */
+  seed?: string;
   /** Extra reserved-name rows for a child's and an entry's names only (the colour extra `on`: `colors.on` stays an ordinary token). */
   childReserved?: readonly ReservedRow[];
 }
@@ -78,7 +80,7 @@ export interface TokenNodes {
 const WHEN_RANGE: IssueText = { problem: "", fix: 'write when: [{ if: { at: { min: "md" } }, value: … }] (a range is a when entry)', code: "name.invalid" };
 const BASE_KEY = { problem: 'the value below every breakpoint is the token\'s base, not an at key', fix: "write base: … beside at" };
 /** A breakpoint key of an `at` map: a name; a container query, a range or a length is refused with where it goes (A0004.4, Q366). */
-const atKey = str({
+const atKey = reads("at-key", str({
   pattern: /^(?![0-9.]+(?:px|rem|em|vw)?$)[A-Za-z0-9][A-Za-z0-9_-]*$/,
   what: "a breakpoint name",
   notIn: ["base", ...RESERVED.everyName.names],
@@ -89,7 +91,7 @@ const atKey = str({
       : /^[<>]/.test(v) || /^[0-9.]+(?:px|rem|em|vw)?$/.test(v)
         ? { ...WHEN_RANGE, problem: `${JSON.stringify(v)} is a range or a length, and an at key is a breakpoint name` }
         : invalid(v),
-});
+}));
 
 /** The `at` key of a slot that reserves names (typography's `fontFaces`): those names get the reserved-name text. */
 const atKeyOf = (rows: readonly ReservedRow[]): StrNode => {
@@ -113,11 +115,11 @@ const EMPTY_ENTRY = empty("an empty mode entry", "write the value under this mod
 
 /** A mode table: mode → value → entry (ADR 0003 decision 3). */
 const modesOf = (entry: AnyNode): ObjNode =>
-  rec(
+  reads("mode", rec(
     name(),
     rec(name(), entry, { kebabUnique: true, what: "the values of a mode (value → entry)", minProps: empty("an empty mode", 'add a value (theme: { dark: "#111" }), or remove it') }),
     { kebabUnique: true, what: "a modes table (mode → value → entry)", minProps: empty("an empty modes table", 'add mode → value → entry (modes: { theme: { dark: "#111" } }), or remove it') },
-  );
+  ));
 
 /** Q549: a child holding only names is a group one level too deep (depth is token → child). */
 const tooDeep = (keys: string[], path: readonly (string | number)[]): IssueText => {
@@ -338,6 +340,7 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
             marked({
               rest: { key: childKey, value: child, near: [...CORE, ...Object.keys(extras)] },
               kebabUnique: true,
+              ...(slot.seed !== undefined && { seed: slot.seed }),
               what: "a token",
               ...(stepNode && { refine: stepsNeedingScale(slot.steps!, [...Object.keys(extras), ...Object.keys(slot.childExtras ?? {}), ...Object.keys(entryExtras)].filter((k) => !asChild.includes(k))) }),
               minProps: empty("an empty token", 'write its value (colors.brand: "#0a5"), or remove it'),

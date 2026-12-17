@@ -55,6 +55,15 @@ export const CODES = {
   "build.breakpoint-zero": code("warning", "build", "breakpoint-zero"),
   "build.state-core": code("error", "build", "state-core"),
   "build.state-as": code("error", "build", "state-as"),
+  "merge.format-changed": code("error", "merge", "format-changed"),
+  "merge.external-changed": code("error", "merge", "external-changed"),
+  "merge.extends-cycle": code("error", "merge", "extends-cycle"),
+  "merge.extends-unresolved": code("error", "merge", "extends-unresolved"),
+  "merge.removed-read": code("error", "merge", "removed-read"),
+  "merge.removed-condition": code("note", "merge", "removed-condition"),
+  "merge.replace-pending": code("note", "merge", "replace-pending"),
+  "merge.null-missing": code("warning", "merge", "null-missing"),
+  "merge.remove-missing": code("warning", "merge", "remove-missing"),
 } as const satisfies Record<string, CodeInfo>;
 
 export type Code = keyof typeof CODES;

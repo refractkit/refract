@@ -50,7 +50,7 @@ export const BREAKPOINTS = def("Breakpoints", () =>
   choice(
     [
       [{ type: "boolean" }, lit(true, { msg: () => ({ problem: "breakpoints: false is not a form", fix: "write true (Tailwind's set), the widths (breakpoints: { md: 768 }), or remove it" }) })],
-      [{ type: "object" }, rec(name(), width, { what: "breakpoints (name → min-width)", minProps: EMPTY("breakpoints", "write the widths (breakpoints: { md: 768 }), or remove it"), refine: sameWidth })],
+      [{ type: "object" }, rec(name(), width, { what: "breakpoints (name → min-width)", absenceMeans: true, minProps: EMPTY("breakpoints", "write the widths (breakpoints: { md: 768 }), or remove it"), refine: sameWidth })],
     ],
     { expect: "true (Tailwind's set) or the widths (name → min-width)" },
   ),
@@ -86,7 +86,7 @@ const containerEntry = def("ContainerEntry", () =>
 );
 /** `containers`: `$sizes` (the shared scale) and the containers by name. */
 export const CONTAINERS = def("Containers", () =>
-  obj({ $sizes: opt(sizes) }, { rest: { key: name(), value: containerEntry }, kebabUnique: true, what: "containers", where: "containers", minProps: EMPTY("containers", "write the containers (containers: { card: { sizes: { md: 448 } } }), or remove it") }),
+  obj({ $sizes: opt(sizes) }, { rest: { key: name(), value: containerEntry }, kebabUnique: true, absenceMeans: true, what: "containers", where: "containers", minProps: EMPTY("containers", "write the containers (containers: { card: { sizes: { md: 448 } } }), or remove it") }),
 );
 
 const packageName = str({ pattern: /\S/, what: "a package name", patternMsg: () => ({ problem: "an empty package name", fix: 'write the preset\'s package ("@refractkit/preset-radix")' }) });

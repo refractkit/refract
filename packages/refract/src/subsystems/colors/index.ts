@@ -17,6 +17,7 @@ export const colors = defineSubsystem({
         number: STEP_NUMBER,
       },
       asChild: ["on"],
+      seed: "ladder",
       extras: () => ({
         ladder: opt(LADDER),
         palette: opt(

@@ -5,7 +5,7 @@
 // exists, `[true]` stands alone, `nests` depth and cycles are M1.T2's; `states`, `at`, `container`, value-map axes, per-part
 // content and `responsive` are step 75b's (read loosely here); the `states` and `at` groups, `container` and the closed pseudo list are checked.
 import { kebab } from "../names/index.js";
-import { arr, bool, choice, def, lit, num, obj, opt, rec, req, str } from "../schema/builder.js";
+import { arr, bool, choice, def, lit, num, obj, opt, reads, rec, req, str } from "../schema/builder.js";
 import type { DefNode, IssueText, Prop, RefineIssue } from "../schema/builder.js";
 import { CORE_STATES, groups, SETS_PLACES, whenList, whenRules } from "./conditions.js";
 import type { ConditionPlace, Groups, Props } from "./conditions.js";
@@ -63,7 +63,7 @@ const varKey = str({
 /** `vars`: a component-local variable, or a used component mixin's variable by its full path. */
 const variables = memo((s) => def("Vars", () => rec(varKey, valueForms(s, "css").value, { what: "variables" })));
 
-const usePath = str({
+const usePath = reads("mixin", str({
   pattern: new RegExp(`^${SEG}\\.mixins(?:\\.${SEG})+$`),
   tsType: "`${string}.mixins.${string}`",
   what: "a mixin path",
@@ -80,7 +80,7 @@ const usePath = str({
     }
     return { problem: `${JSON.stringify(v)} is not a mixin path`, fix: 'write names joined by dots ("colors.mixins.control.primary")' };
   },
-});
+}));
 const EMPTY_USE: IssueText = { problem: "an empty use list", fix: 'write the mixins (use: ["typography.mixins.control"]), or remove it', code: "shape.empty" };
 export const useList = def("Use", () =>
   choice([[{ type: "array" }, arr(usePath, { minItems: { n: 1, msg: EMPTY_USE, inPartial: false } })]], {
@@ -100,7 +100,7 @@ const setValue = choice(
   { expect: "a mode value: a name, or true" },
 );
 /** `sets`: modes the part fixes for its subtree (mode → value). */
-const setList = def("Sets", () => rec(name(), setValue, { what: "mode → value", minProps: empty("sets", 'sets: { theme: "dark" }') }));
+const setList = def("Sets", () => reads("mode", rec(name(), setValue, { what: "mode → value", minProps: empty("sets", 'sets: { theme: "dark" }') })));
 
 type Content = Record<string, Prop>;
 /** A part's and a part's `when` entry's content. */

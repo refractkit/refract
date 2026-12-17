@@ -5,7 +5,7 @@
 // Shape only: that a condition names a declared mode, value, breakpoint, container, state or axis is M1.T2.S5's; the
 // implied registry is M1.T2.S10's; flattening nested `when` (a repeated or contradicting key) and `within.depth` outside a
 // `nests: true` component (Q553) are M1.T5.S1's.
-import { arr, atomic, bool, choice, def, lit, nil, num, obj, oneOf, opt, rec, req, str } from "../schema/builder.js";
+import { arr, atomic, bool, choice, def, lit, nil, num, obj, oneOf, opt, reads, rec, req, str } from "../schema/builder.js";
 import type { AnyNode, ArrNode, Case, DefNode, IssueText, ObjNode, Prop, RefineIssue, RefineRule } from "../schema/builder.js";
 import { kebab } from "../names/index.js";
 import { name } from "./names.js";
@@ -47,7 +47,7 @@ const camel = (v: string): string => v.replace(/-+([a-zA-Z0-9])/g, (_, c: string
 
 /** A state name in a condition: a core state or an alias (which ones exist is M1.T2.S5's). camelCase (Q281). */
 const STATE_TS = `${CORE_STATES.map((x) => JSON.stringify(x)).join(" | ")} | (string & {})`;
-const stateName = str({
+const stateName = reads("state", str({
   what: "a state name",
   tsType: STATE_TS,
   pattern: CAMEL,
@@ -87,7 +87,7 @@ const stateName = str({
       fix: "write a core state or a declared alias (hover, focusVisible, busy)",
     };
   },
-});
+}));
 const NO_NOT_OR: IssueText = {
   problem: "a condition has no NOT or OR",
   fix: 'for any of several states write state: { any: [...] }; for a reusable set or a negation, declare an alias in states (busy: [{ aria: "busy" }, { data: "loading" }])',
@@ -337,7 +337,7 @@ const AXIS = def("AxisCondition", () =>
 );
 /** `mode`: mode → value (ADR 0003 decision 2), `true` for an on/off mode (Q437). */
 const MODE = def("ModeCondition", () =>
-  rec(
+  reads("mode", rec(
     modeKey,
     choice(
       [
@@ -363,19 +363,20 @@ const MODE = def("ModeCondition", () =>
         },
       },
     },
-  ),
+  )),
 );
 
 /** A range over named widths (ADR 0002 decision 13, Q422): a name (= min), `{ max }`, `{ only }`, `{ min, max }`; `{ min }` alone is the name. */
-const range = (what: string, example: string) =>
-  choice(
+const range = (what: string, example: string) => {
+  const nm = () => (what === "breakpoint" ? reads("breakpoint", name()) : name());
+  return choice(
     [
-      [{ type: "string" }, name()],
-      [{ has: ["only"] }, obj({ only: req(name()) }, { what: `{ only: <${what}> }`, where: "{ only } (no other key)" })],
+      [{ type: "string" }, nm()],
+      [{ has: ["only"] }, obj({ only: req(nm()) }, { what: `{ only: <${what}> }`, where: "{ only } (no other key)" })],
       [
         { has: ["min"] },
         obj(
-          { min: req(name()), max: req(name()) },
+          { min: req(nm()), max: req(nm()) },
           {
             what: `a ${what} range`,
             where: `a ${what} range (keys: min, max)`,
@@ -391,7 +392,7 @@ const range = (what: string, example: string) =>
         { type: "object" },
         obj(
           {
-            max: req(name(), `write { max: ${example} }, { only: ${example} } or { min, max }`),
+            max: req(nm(), `write { max: ${example} }, { only: ${example} } or { min, max }`),
           },
           {
             what: `a ${what} range`,
@@ -406,8 +407,9 @@ const range = (what: string, example: string) =>
       typeHint: (v) => (typeof v === "number" ? `write a ${what} name (${example}): widths are set where the names are declared` : undefined),
     },
   );
+};
 const AT = range("breakpoint", '"md"');
-const CONTAINER = rec(name(), range("container size", '"md"'), {
+const CONTAINER = reads("container", rec(name(), range("container size", '"md"'), {
   what: "container → size",
   typeHint: (v) => (typeof v === "string" ? `name the container: container: { card: "${v}" }` : undefined),
   minProps: {
@@ -418,7 +420,7 @@ const CONTAINER = rec(name(), range("container size", '"md"'), {
       code: "shape.empty",
     },
   },
-});
+}));
 
 /** `env` (A0004.4): the closed list, or `{ dir }` (`:dir()`). */
 export const ENV = ["reduced-motion", "motion-safe", "forced-colors", "more-contrast", "print"] as const;
@@ -1055,6 +1057,7 @@ const MODE_ENTRY = def("ModeEntry", () =>
 /** The top-level `modes` registry. */
 export const MODES: ObjNode = rec(modeName, MODE_ENTRY, {
   kebabUnique: true,
+  absenceMeans: true,
   what: "the modes registry (mode → values or entry)",
   minProps: emptyMap("modes registry", 'tone: ["neutral", "danger"] (modes a token\'s table uses are implied)'),
   retired: { nesting: { problem: "0.1's nesting is gone: modes nest in any order and depth", fix: "remove nesting (refract migrate removes it)" } },
@@ -1276,7 +1279,7 @@ const NAME_RE = "[A-Za-z0-9][A-Za-z0-9_-]*";
 const RANGE_GUARD = "(?!(?:max|min|only)-|\\d+(?:px|rem|em)?$)";
 const atName = name();
 /** A key of an `at` group: a breakpoint name (the `name()` rule, = min) or `@<container>/<size>`. Ranges are `when` entries. */
-const atKey = str({
+const atKey = reads("at-key", str({
   ...atName.opts,
   what: "a breakpoint name or @<container>/<size>",
   pattern: new RegExp(`^(?:${RANGE_GUARD}${NAME_RE}|@${NAME_RE}/${RANGE_GUARD}${NAME_RE})$`),
@@ -1293,7 +1296,7 @@ const atKey = str({
     if (v.startsWith("@")) return { problem: `${w} is not a container breakpoint`, fix: 'write @<container>/<size> ("@card/md")' };
     return atName.opts.patternMsg!(v);
   },
-});
+}));
 
 export type GroupKind = "Part" | "ComponentMixin" | "FoundationMixin" | "Element" | "ElementAxes";
 export interface Groups {

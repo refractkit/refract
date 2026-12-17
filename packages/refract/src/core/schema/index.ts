@@ -1,5 +1,5 @@
 // The schema builder (internal in 0.2; nothing here is re-exported from src/index.ts or src/adapter.ts).
-export { arr, atomic, bool, choice, def, editDistance, lit, nearest, nearKey, nearKeysOf, nil, num, obj, oneOf, opt, rec, req, str, unknown } from "./builder.js";
+export { arr, atomic, bool, choice, def, editDistance, lit, nearest, nearKey, nearKeysOf, nil, num, obj, oneOf, opt, reads, rec, req, str, testHolds, unknown } from "./builder.js";
 export type {
   AnyNode,
   ArrNode,
@@ -22,6 +22,7 @@ export type {
   ObjOptions,
   Path,
   PartialOf,
+  ReadKind,
   Prop,
   Refine,
   RefineIssue,
@@ -39,6 +40,7 @@ export { keysAt } from "./keys.js";
 export { formatPath } from "./path.js";
 export type { PathSegment } from "./path.js";
 export { checkShape } from "./shape.js";
+export { isPlain } from "./builder.js";
 export { emitTs } from "./emit-ts.js";
 export { SchemaEmitError } from "./emit-defs.js";
 export type { EmitTsOptions } from "./emit-ts.js";

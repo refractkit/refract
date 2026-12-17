@@ -1,6 +1,6 @@
 // `utilities` (A0002 decision 13, Q412-Q420): schema only; the build skips it until M2.5. Which breakpoint, container, mode or
 // state a name refers to is the model's. Token paths are `string` in TS (a path typed by domain would cost more than it says).
-import { arr, choice, def, lit, nil, obj, oneOf, opt, rec, str } from "../schema/builder.js";
+import { arr, choice, def, lit, nil, obj, oneOf, opt, reads, rec, str } from "../schema/builder.js";
 import type { AnyNode, DefNode, IssueText, Prop } from "../schema/builder.js";
 import { cssProperty } from "./css.js";
 import { META } from "./meta.js";
@@ -17,7 +17,7 @@ const camel = (v: string): string => v.replace(/-+([a-zA-Z0-9])/g, (_, c: string
 const envFix = (v: string): IssueText => ({ problem: `${JSON.stringify(v)} is an environment, not a state`, fix: `put it in env: [${JSON.stringify(v)}]` });
 
 /** A state: a raw-theme name (camelCase), or a `data-`, `aria-` or `group-` form. */
-const state = str({
+const state = reads("state", str({
   what: "a state name",
   // A state (`hover`), a `data-` or `aria-` form (`data-open`, `data-state=open`), or `group-` before any of them (ADR 0007 decision 4).
   pattern: /^(?:group-)?(?:[a-z][A-Za-z0-9]*|(?:data|aria)-[A-Za-z0-9][A-Za-z0-9_-]*(?:=[^\s[\]=]+)?)$/,
@@ -36,19 +36,19 @@ const state = str({
       : /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/.test(v)
         ? { problem: `${JSON.stringify(v)} is a kebab state`, fix: `write ${JSON.stringify(camel(v))} (the class prints ${v}:)` }
         : { problem: `${JSON.stringify(v)} is not a state name`, fix: 'write a state in camelCase ("focusVisible"), or a data-, aria- or group- form' },
-});
+}));
 
 const env = oneOf(ENV, { msg: (v) => ({ problem: `${typeof v === "string" ? JSON.stringify(v) : "value"} is not an environment`, fix: `write one of ${ENV.map((e) => JSON.stringify(e)).join(", ")}` }) });
 const all = (what: string) => lit(true, { msg: () => ({ problem: `${what}: false is not a form`, fix: "write true (all), a list, or remove it" }) });
-const container = str({
+const container = reads("container-size", str({
   what: "a container size",
   pattern: /^[A-Za-z0-9][A-Za-z0-9_-]*\/[A-Za-z0-9][A-Za-z0-9_-]*$/,
   patternMsg: (v) => (v.startsWith("@") ? { problem: `${JSON.stringify(v)} has an @`, fix: `no @ here: write ${JSON.stringify(v.slice(1))}` } : { problem: `${JSON.stringify(v)} is not a container size`, fix: 'write "<container>/<size>" ("card/md")' }),
-});
+}));
 const listHint = (v: unknown): string | undefined => (typeof v === "string" ? `write a list: [${JSON.stringify(v)}]` : undefined);
 const list = (item: AnyNode) => arr(item, { typeHint: listHint });
 const properties = cssProperty();
-const path = tokenPath("a token path", false);
+const path = reads("token", tokenPath("a token path", false));
 
 /** In a child theme a key may be `null`: it removes the parent's (Q420). */
 const orNullProps = (props: Record<string, Prop>): Record<string, Prop> =>
@@ -57,7 +57,7 @@ const orNullProps = (props: Record<string, Prop>): Record<string, Prop> =>
 /** A mode in a family's `modes`: a value (`dark`), or `name=value` (`size=sm`), always allowed and needed when the bare value is also a breakpoint, a container size or another mode's value (Q417). */
 const modeRef = (() => {
   const n = name();
-  return str({
+  return reads("mode-value", str({
     ...n.opts,
     what: "a mode value or name=value",
     pattern: /^[A-Za-z0-9][A-Za-z0-9_-]*(?:=[A-Za-z0-9][A-Za-z0-9_-]*)?$/,
@@ -71,7 +71,7 @@ const modeRef = (() => {
         ? { problem: `${JSON.stringify(v)} is not a mode value`, fix: 'write a value (dark) or name=value (size=sm)' }
         : { problem: `${JSON.stringify(v)} is not name=value`, fix: 'write one mode name, "=", one value (size=sm): letters, digits, - and _' };
     },
-  });
+  }));
 })();
 
 const family = () =>
@@ -87,7 +87,7 @@ const family = () =>
     const props: Record<string, Prop> = {
         states: opt(list(state)),
         env: opt(list(env)),
-        at: opt(choice([[{ type: "boolean" }, all("at")], [{ type: "array" }, list(name())]], { expect: "true or a list of breakpoint names", typeHint: listHint })),
+        at: opt(choice([[{ type: "boolean" }, all("at")], [{ type: "array" }, list(reads("breakpoint", name()))]], { expect: "true or a list of breakpoint names", typeHint: listHint })),
         containers: opt(choice([[{ type: "boolean" }, all("containers")], [{ type: "array" }, list(container)]], { expect: 'true or a list of "<container>/<size>"', typeHint: listHint })),
         modes: opt(list(modeRef)),
         include: opt(include),
@@ -103,11 +103,11 @@ const family = () =>
     );
   });
 
-const mixinPath = str({
+const mixinPath = reads("mixin", str({
   what: "a mixin path",
   pattern: /^[A-Za-z0-9_-]+\.mixins(?:\.[A-Za-z0-9_-]+)+$/,
   patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not a mixin path`, fix: 'write <domain>.mixins.<name> ("colors.mixins.solid")' }),
-});
+}));
 const className = str({ what: "a class name", pattern: /^\S+$/, patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not a class name`, fix: 'write one class, no spaces ("p-4")' }) });
 
 const EMPTY_UTILITIES: IssueText = { problem: "an empty utilities block", fix: "write utilities: true (the starter set), the families you want, or remove it", code: "shape.empty" };

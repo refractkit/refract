@@ -3,7 +3,9 @@
 import { lit, opt } from "../schema/builder.js";
 import type { AnyNode, IssueText, ObjOptions, RefineIssue, RefineRule } from "../schema/builder.js";
 
-const KEYS = ["$new", "$replace"] as const;
+/** The two child-theme markers: a merge reads and strips them. */
+export const MARKS = ["$new", "$replace"] as const;
+const KEYS = MARKS;
 const refused = (k: string): IssueText => ({ problem: `${k} marks a change in a child theme`, fix: "only a child theme marks additions or replacements: remove it" });
 const mark = (k: string) =>
   opt(lit(true, { msg: (v) => (v === false ? { problem: `${k}: false is not a form`, fix: "remove the key" } : { problem: `${k} is true or absent`, fix: `write ${k}: true` }) }) as AnyNode);
