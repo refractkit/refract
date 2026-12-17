@@ -12,8 +12,8 @@ export type {
   Infer,
   Issue,
   IssueKind,
+  IssueText,
   LitNode,
-  Message,
   NilNode,
   NumNode,
   NumOptions,
@@ -34,3 +34,4 @@ export type { Kind } from "./kind.js";
 export { keysAt } from "./keys.js";
 export { formatPath } from "./path.js";
 export type { PathSegment } from "./path.js";
+export { checkShape } from "./shape.js";

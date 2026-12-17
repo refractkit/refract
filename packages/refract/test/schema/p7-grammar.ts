@@ -1,9 +1,9 @@
 // A small test grammar shaped like the P7 S2 probe's slice, built with core's schema builder. Texts are the probe's.
 import { arr, atomic, choice, def, kind, lit, num, obj, opt, rec, req, str, unknown } from "../../src/core/schema/index";
-import type { Case, Message, SchemaNode, Test } from "../../src/core/schema/index";
+import type { Case, IssueText, SchemaNode, Test } from "../../src/core/schema/index";
 
 export const NAME = /^[A-Za-z0-9_-]+$/;
-const nameMsg = (v: string): Message =>
+const nameMsg = (v: string): IssueText =>
   v.includes(".") ? { problem: `${JSON.stringify(v)} has a dot`, fix: `names have no dots; write "${v.replace(/\./g, "-")}"` } : { problem: `${JSON.stringify(v)} is not a name`, fix: `a name is letters, digits, "-" and "_"` };
 export const name = () => str({ pattern: NAME, patternMsg: nameMsg });
 const tokenName = str({

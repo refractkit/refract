@@ -2,6 +2,7 @@
 // derives its child-theme form with `partial()` (decision 11). Internal in 0.2. The `ts()` / `json()` outputs and
 // the emitters are added per node by M1.T1.S3; message codes, levels and order are M1.T1.S2's (an Issue's `kind`
 // is what S2 maps to a code). No node is mutated after it is made: wrappers return new values.
+import type { Code } from "../messages/index.js";
 import type { PathSegment } from "./path.js";
 
 // Static types (63c): every node carries the TypeScript type of the data it accepts in a phantom field `__type`
@@ -9,7 +10,7 @@ import type { PathSegment } from "./path.js";
 // `PartialOf` is a plain approximation (S3's emitted `RawThemePartial` is the exact type).
 
 /** What went wrong. S2 maps each kind to a code and a level. */
-export type IssueKind = "type" | "missing" | "unknown-key" | "near-key" | "range" | "pattern" | "reserved" | "literal" | "no-branch";
+export type IssueKind = "type" | "missing" | "unknown-key" | "near-key" | "range" | "pattern" | "reserved" | "literal" | "no-branch" | "function";
 
 /** One fault the check found. `path` segments are keys, or list indexes (numbers). */
 export interface Issue {
@@ -17,13 +18,17 @@ export interface Issue {
   kind: IssueKind;
   problem: string;
   fix?: string;
+  /** A code that replaces the kind's own (a node's message sets it). */
+  code?: Code;
 }
 
 export type Path = readonly PathSegment[];
 /** A message a caller supplies: the two parts stay separate (the value may contain any text). */
-export interface Message {
+export interface IssueText {
   problem: string;
   fix?: string;
+  /** Replaces the code of the kind (e.g. a name node codes its pattern issue `name.invalid`). */
+  code?: Code;
 }
 
 interface NodeBase<T = unknown> {
@@ -117,17 +122,18 @@ type ObjType<P, V> = [V] extends [never]
   ? PropsOf<P>
   : PropsOf<P> & { [k: string]: Infer<V> | { [K in keyof P]: PropType<P[K]> }[keyof P] | undefined };
 
-const isPlain = (v: unknown): v is Record<string, unknown> => {
+export const isPlain = (v: unknown): v is Record<string, unknown> => {
   if (v === null || typeof v !== "object" || Array.isArray(v)) return false;
   const proto: unknown = Object.getPrototypeOf(v);
   return proto === null || Object.getPrototypeOf(proto) === null;
 };
 const has = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
-const show = (v: unknown): string => {
+export const show = (v: unknown): string => {
   if (typeof v === "string") return JSON.stringify(v);
   if (Array.isArray(v)) return "an array";
   if (v === null) return "null";
   if (isPlain(v)) return "an object";
+  if (typeof v === "function") return "a function";
   if (typeof v === "object") {
     const name = (v as { constructor?: { name?: unknown } }).constructor?.name;
     return `a ${typeof name === "string" && name ? name : "non-plain object"}`;
@@ -135,12 +141,19 @@ const show = (v: unknown): string => {
   return String(v);
 };
 
-function push(issues: Issue[], path: Path, kind: IssueKind, problem: string, fix?: string): void {
+function push(issues: Issue[], path: Path, kind: IssueKind, problem: string, fix?: string, code?: Code): void {
   const issue: Issue = { path: [...path], kind, problem };
   if (fix) issue.fix = fix;
+  if (code) issue.code = code;
   issues.push(issue);
 }
-const pushMessage = (issues: Issue[], path: Path, kind: IssueKind, m: Message): void => push(issues, path, kind, m.problem, m.fix);
+const pushMessage = (issues: Issue[], path: Path, kind: IssueKind, m: IssueText, fix: string): void => push(issues, path, kind, m.problem, m.fix ?? fix, m.code);
+/** A function is never theme data (A0002.1): one issue, whatever the node. True when it pushed. */
+function fnIssue(v: unknown, p: Path, e: Issue[]): boolean {
+  if (typeof v !== "function") return false;
+  push(e, p, "function", "a function is not theme data", "write a registered name with its parameters (a theme is plain data: JSON can hold it)");
+  return true;
+}
 
 function lev(a: string, b: string): number {
   const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
@@ -150,13 +163,17 @@ function lev(a: string, b: string): number {
       d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[a.length]![b.length]!;
 }
-/** The key nearest to `k` (edit distance under 3, case-insensitive), if any. */
+/**
+ * The key nearest to `k` (case-insensitive): edit distance 1, or 2 when the candidate has 6 or more characters.
+ * `k` itself is not near (an exact match is not a typo).
+ */
 export function nearest(k: string, keys: readonly string[]): string | undefined {
   let best: string | undefined;
   let bd = 3;
   for (const c of keys) {
+    if (c === k) continue;
     const d = lev(k.toLowerCase(), c.toLowerCase());
-    if (d < bd) {
+    if ((d <= 1 || (d === 2 && c.length >= 6)) && d < bd) {
       bd = d;
       best = c;
     }
@@ -172,17 +189,18 @@ export interface StrOptions {
   /** Describes the kind of value in "expected …". Default "a string". */
   what?: string;
   typeHint?: (v: unknown) => string | undefined;
-  notInMsg?: (v: string) => Message;
-  patternMsg?: (v: string) => Message;
+  notInMsg?: (v: string) => IssueText;
+  patternMsg?: (v: string) => IssueText;
 }
 export function str(o: StrOptions = {}): StrNode {
   return {
     tag: "str",
     opts: o,
     check(v, p, e) {
-      if (typeof v !== "string") return push(e, p, "type", `expected ${o.what ?? "a string"}, got ${show(v)}`, o.typeHint?.(v));
-      if (o.notIn?.includes(v)) return pushMessage(e, p, "reserved", o.notInMsg?.(v) ?? { problem: `${show(v)} is reserved` });
-      if (o.pattern && !o.pattern.test(v)) pushMessage(e, p, "pattern", o.patternMsg?.(v) ?? { problem: `${show(v)} does not match ${o.pattern}` });
+      if (fnIssue(v, p, e)) return;
+      if (typeof v !== "string") return push(e, p, "type", `expected ${o.what ?? "a string"}, got ${show(v)}`, o.typeHint?.(v) ?? `write ${o.what ?? "a string"}`);
+      if (o.notIn?.includes(v)) return pushMessage(e, p, "reserved", o.notInMsg?.(v) ?? { problem: `${show(v)} is reserved` }, "rename it");
+      if (o.pattern && !o.pattern.test(v)) pushMessage(e, p, "pattern", o.patternMsg?.(v) ?? { problem: `${show(v)} is not in the allowed form` }, "rename it to match the allowed form");
     },
   };
 }
@@ -190,35 +208,38 @@ export function str(o: StrOptions = {}): StrNode {
 export interface NumOptions {
   min?: number;
   max?: number;
-  rangeMsg?: (v: number) => Message;
+  rangeMsg?: (v: number) => IssueText;
 }
+const rangeFix = (o: NumOptions): string =>
+  o.min !== undefined && o.max !== undefined ? `use a value from ${o.min} to ${o.max}` : o.min !== undefined ? `use a value of at least ${o.min}` : `use a value of at most ${o.max}`;
 export function num(o: NumOptions = {}): NumNode {
   return {
     tag: "num",
     opts: o,
     check(v, p, e) {
-      if (typeof v !== "number") return push(e, p, "type", `expected a number, got ${show(v)}`);
-      if (!Number.isFinite(v)) return push(e, p, "type", `expected a finite number, got ${String(v)}`);
+      if (fnIssue(v, p, e)) return;
+      if (typeof v !== "number") return push(e, p, "type", `expected a number, got ${show(v)}`, "write a number");
+      if (!Number.isFinite(v)) return push(e, p, "type", `expected a finite number, got ${String(v)}`, "write a number");
       if ((o.min !== undefined && v < o.min) || (o.max !== undefined && v > o.max))
-        pushMessage(e, p, "range", o.rangeMsg?.(v) ?? { problem: `${v} is outside ${o.min ?? "-∞"}–${o.max ?? "∞"}` });
+        pushMessage(e, p, "range", o.rangeMsg?.(v) ?? { problem: `${v} is outside ${o.min ?? "-∞"}–${o.max ?? "∞"}` }, rangeFix(o));
     },
   };
 }
 
 export function bool(): BoolNode {
-  return { tag: "bool", check: (v, p, e) => void (typeof v !== "boolean" && push(e, p, "type", `expected true or false, got ${show(v)}`)) };
+  return { tag: "bool", check: (v, p, e) => void (!fnIssue(v, p, e) && typeof v !== "boolean" && push(e, p, "type", `expected true or false, got ${show(v)}`, "write true or false")) };
 }
 
 export function lit<const V extends string | number | boolean>(value: V): LitNode<V> {
-  return { tag: "lit", value, check: (v, p, e) => void (v !== value && push(e, p, "literal", `expected ${JSON.stringify(value)}, got ${show(v)}`)) };
+  return { tag: "lit", value, check: (v, p, e) => void (!fnIssue(v, p, e) && v !== value && push(e, p, "literal", `expected ${JSON.stringify(value)}, got ${show(v)}`, `write ${JSON.stringify(value)}`)) };
 }
 
 export function unknown(): UnknownNode {
-  return { tag: "unknown", check() {} };
+  return { tag: "unknown", check: (v, p, e) => void fnIssue(v, p, e) };
 }
 
 export function nil(): NilNode {
-  return { tag: "nil", check: (v, p, e) => void (v !== null && push(e, p, "type", `expected null, got ${show(v)}`)) };
+  return { tag: "nil", check: (v, p, e) => void (!fnIssue(v, p, e) && v !== null && push(e, p, "type", `expected null, got ${show(v)}`, "write null")) };
 }
 
 // ---- containers
@@ -233,9 +254,10 @@ export function arr<N extends AnyNode>(item: N, o: ArrOptions = {}): ArrNode<Inf
     item,
     opts: o,
     check(v, p, e) {
-      if (!Array.isArray(v)) return push(e, p, "type", `expected a list, got ${show(v)}`);
+      if (fnIssue(v, p, e)) return;
+      if (!Array.isArray(v)) return push(e, p, "type", `expected a list, got ${show(v)}`, "write a list");
       for (let i = 0; i < v.length; i++) {
-        if (!(i in v)) push(e, [...p, i], "type", "expected a value, got nothing");
+        if (!(i in v)) push(e, [...p, i], "type", "expected a value, got nothing", "write a value or remove it");
         else item.check(v[i], [...p, i], e);
       }
     },
@@ -295,8 +317,9 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
     props,
     opts: o,
     check(v, p, e) {
-      if (!isPlain(v)) return push(e, p, "type", `expected ${o.what ?? "an object"}, got ${show(v)}`, o.typeHint?.(v));
-      for (const [k, pr] of Object.entries(props)) if (!pr.optional && (!has(v, k) || v[k] === undefined)) push(e, [...p, k], "missing", "missing", pr.missingHint);
+      if (fnIssue(v, p, e)) return;
+      if (!isPlain(v)) return push(e, p, "type", `expected ${o.what ?? "an object"}, got ${show(v)}`, o.typeHint?.(v) ?? `write ${o.what ?? "an object"}`);
+      for (const [k, pr] of Object.entries(props)) if (!pr.optional && (!has(v, k) || v[k] === undefined)) push(e, [...p, k], "missing", "missing", pr.missingHint ?? `add "${k}"`);
       for (const [k, x] of Object.entries(v)) {
         if (x === undefined) continue;
         if (has(props, k)) props[k]!.node.check(x, [...p, k], e);
@@ -376,8 +399,9 @@ function choiceImpl(cases: readonly Case[], o: ChoiceOptions): ChoiceNode<unknow
     cases,
     opts: o,
     check(v, p, e) {
+      if (fnIssue(v, p, e)) return;
       for (const [t, n] of cases) if (testHolds(t, v)) return n.check(v, p, e);
-      push(e, p, "no-branch", `expected ${o.expect ?? "a valid value"}, got ${show(v)}`, o.typeHint?.(v));
+      push(e, p, "no-branch", `expected ${o.expect ?? "a valid value"}, got ${show(v)}`, o.typeHint?.(v) ?? `write ${o.expect ?? "a valid value"}`);
     },
     partial: () => choiceImpl(cases.map(([t, n]): Case => [t, n.partial?.() ?? n]), o) as ChoiceNode<PartialOf<unknown>>,
   };

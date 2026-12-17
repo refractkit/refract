@@ -15,8 +15,8 @@ const text = (i: Issue) => (i.fix ? `${i.problem}; ${i.fix}` : i.problem);
 describe("1. nodes (P7 behaviour)", () => {
   it("str", () => {
     expect(run(str(), "a")).toEqual([]);
-    expect(run(str(), 3)).toEqual([{ path: [], kind: "type", problem: "expected a string, got 3" }]);
-    expect(run(str({ notIn: ["x"] }), "x")).toEqual([{ path: [], kind: "reserved", problem: `"x" is reserved` }]);
+    expect(run(str(), 3)).toEqual([{ path: [], kind: "type", problem: "expected a string, got 3", fix: "write a string" }]);
+    expect(run(str({ notIn: ["x"] }), "x")).toEqual([{ path: [], kind: "reserved", problem: `"x" is reserved`, fix: "rename it" }]);
     const bad = run(str({ pattern: /^[a-z]+$/, patternMsg: (v) => ({ problem: `bad ${v}`, fix: "write fixed" }) }), "A");
     expect(bad).toEqual([{ path: [], kind: "pattern", problem: "bad A", fix: "write fixed" }]);
   });
@@ -28,12 +28,12 @@ describe("1. nodes (P7 behaviour)", () => {
   });
   it("num", () => {
     expect(run(num({ min: 0, max: 1 }), 0.5)).toEqual([]);
-    expect(run(num({ min: 0, max: 1 }), 6)).toEqual([{ path: [], kind: "range", problem: "6 is outside 0–1" }]);
+    expect(run(num({ min: 0, max: 1 }), 6)).toEqual([{ path: [], kind: "range", problem: "6 is outside 0–1", fix: "use a value from 0 to 1" }]);
     expect(run(num(), "x")[0]!.problem).toBe(`expected a number, got "x"`);
   });
   it("num rejects NaN and infinities, also under min/max", () => {
     for (const v of [NaN, Infinity, -Infinity]) {
-      expect(run(num(), v)).toEqual([{ path: [], kind: "type", problem: `expected a finite number, got ${String(v)}` }]);
+      expect(run(num(), v)).toEqual([{ path: [], kind: "type", problem: `expected a finite number, got ${String(v)}`, fix: "write a number" }]);
       expect(run(num({ min: 0, max: 1 }), v)).toHaveLength(1);
     }
   });
@@ -48,12 +48,12 @@ describe("1. nodes (P7 behaviour)", () => {
   });
   it("arr reports list items by index", () => {
     expect(run(arr(num()), [1, 2])).toEqual([]);
-    expect(run(arr(num()), [1, "x"])).toEqual([{ path: [1], kind: "type", problem: `expected a number, got "x"` }]);
+    expect(run(arr(num()), [1, "x"])).toEqual([{ path: [1], kind: "type", problem: `expected a number, got "x"`, fix: "write a number" }]);
     expect(run(arr(num()), 1)[0]!.problem).toBe("expected a list, got 1");
   });
   it("arr: a hole is an issue at its index", () => {
     // eslint-disable-next-line no-sparse-arrays
-    expect(run(arr(num()), [1, , 3])).toEqual([{ path: [1], kind: "type", problem: "expected a value, got nothing" }]);
+    expect(run(arr(num()), [1, , 3])).toEqual([{ path: [1], kind: "type", problem: "expected a value, got nothing", fix: "write a value or remove it" }]);
   });
   it("obj: missing, unknown key with did-you-mean, allowed list", () => {
     const o = obj({ a: req(num(), "add a"), variants: opt(num()) }, { where: "a token" });
@@ -65,7 +65,7 @@ describe("1. nodes (P7 behaviour)", () => {
   });
   it("obj and rec accept plain objects only; a Date or class instance names its constructor", () => {
     class Foo {}
-    expect(run(obj({}), new Date(0))).toEqual([{ path: [], kind: "type", problem: "expected an object, got a Date" }]);
+    expect(run(obj({}), new Date(0))).toEqual([{ path: [], kind: "type", problem: "expected an object, got a Date", fix: "write an object" }]);
     expect(run(rec(str(), num()), new Foo())[0]!.problem).toBe("expected an object, got a Foo");
     expect(run(obj({}), Object.create(null))).toEqual([]);
   });
@@ -123,7 +123,7 @@ describe("2. partial() and atomic", () => {
   const p = o.partial();
   it("makes every key optional except keep ones", () => {
     expect(run(p, { k: 1 })).toEqual([]);
-    expect(run(p, {})).toEqual([{ path: ["k"], kind: "missing", problem: "missing" }]);
+    expect(run(p, {})).toEqual([{ path: ["k"], kind: "missing", problem: "missing", fix: 'add "k"' }]);
   });
   it("a map entry may be null; mapNull false refuses it", () => {
     expect(run(p, { k: 1, m: { x: null, y: 2 } })).toEqual([]);
@@ -135,7 +135,7 @@ describe("2. partial() and atomic", () => {
     const A = atomic(obj({ x: num() }));
     expect(A.partial()).toBe(A);
     const holder = obj({ v: A }).partial();
-    expect(run(holder, { v: {} })).toEqual([{ path: ["v", "x"], kind: "missing", problem: "missing" }]);
+    expect(run(holder, { v: {} })).toEqual([{ path: ["v", "x"], kind: "missing", problem: "missing", fix: 'add "x"' }]);
     expect(run(holder, {})).toEqual([]);
   });
   it("tsOptional and missingHint are data on a req prop, kept through keep in partial()", () => {
@@ -150,7 +150,7 @@ describe("2. partial() and atomic", () => {
     expect(V.atomic).toBeUndefined();
     expect(V.partial().name).toBe("VPartial");
     const holder = obj({ v: opt(AV) }).partial();
-    expect(run(holder, { v: {} })).toEqual([{ path: ["v", "x"], kind: "missing", problem: "missing" }]);
+    expect(run(holder, { v: {} })).toEqual([{ path: ["v", "x"], kind: "missing", problem: "missing", fix: 'add "x"' }]);
     expect(holder.props.v!.node).toBe(AV);
   });
   it("req(opt(n)) is required; opt(req(n)) is optional (the outer wins)", () => {
