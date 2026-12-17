@@ -3,11 +3,11 @@
 // part, Q405) and `axis` only when the element has `axes` (which need a `name`). Built per source (its declarations read values
 // through `valueForms(source, "css")`), memoised per source.
 // Shape only: that a selector parses and is no component's anchor class, that an element's `name` is free, that `use` paths exist
-// and the printing are the build's / M1.T2's; `states`, `at` and value-map axes are M1.T1.S13's (read loosely).
-import { bool, choice, def, obj, oneOf, opt, rec, req, str, unknown } from "../schema/builder.js";
+// and the printing are the build's / M1.T2's; a value map's rules and `$part` carriers are checked in component.ts (step 75b).
+import { bool, choice, def, obj, oneOf, opt, rec, req, str } from "../schema/builder.js";
 import type { DefNode, IssueText, Prop } from "../schema/builder.js";
-import { axes, declarations, globalPseudo, useList } from "./component.js";
-import { whenList } from "./conditions.js";
+import { declarations, elementAxes, globalPseudo, useList } from "./component.js";
+import { groups, whenList } from "./conditions.js";
 import type { Props } from "./conditions.js";
 import { META } from "./meta.js";
 import { name } from "./names.js";
@@ -54,23 +54,21 @@ const content = memo((s): Content => ({ css: opt(declarations(s)), use: opt(useL
 
 /** An element: with `axes` (and its `name`) its `when` may read `axis`; without, it may not. */
 const element = memo((s) => {
-  const common = (hasAxes: boolean) => ({
-    ...content(s),
-    pseudo: opt(globalPseudo(s, hasAxes)),
-    states: opt(unknown()), // M1.T1.S13
-    at: opt(unknown()), // M1.T1.S13
-    ...META,
-  });
+  const whenFor = (hasAxes: boolean) => whenList({ component: hasAxes, global: true }, content(s) as Props, "Element");
+  const common = (hasAxes: boolean) => {
+    const g = groups(hasAxes ? "ElementAxes" : "Element", content(s), whenFor(hasAxes));
+    return { ...content(s), pseudo: opt(globalPseudo(s, hasAxes)), states: opt(g.states), at: opt(g.at), ...META };
+  };
   const keys = (hasAxes: boolean) => ["name", ...(hasAxes ? ["axes"] : []), "css", "use", "when", "pseudo", "states", "at"].join(", ");
   const withAxes = def("GlobalElementAxes", () =>
     obj(
-      { name: req(name(), NAME_FIRST.fix), axes: req(axes), ...common(true), when: opt(whenList({ component: true, global: true }, content(s) as Props, "Element")) },
+      { name: req(name(), NAME_FIRST.fix), axes: req(elementAxes(groups("ElementAxes", content(s), whenFor(true)))), ...common(true), when: opt(whenFor(true)) },
       { what: "a global element", where: `a global element (keys: ${keys(true)})` },
     ),
   );
   const plain = def("GlobalElement", () =>
     obj(
-      { name: opt(name()), ...common(false), when: opt(whenList({ component: false, global: true }, content(s) as Props, "Element")) },
+      { name: opt(name()), ...common(false), when: opt(whenFor(false)) },
       { what: "a global element", where: `a global element (keys: ${keys(false)}; axes with a name)` },
     ),
   );

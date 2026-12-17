@@ -131,14 +131,16 @@
         "size": {
           "md": {},
           "sm": {
-            "root": {
-              "vars": {
-                "pad": "{layout.spacing.sm}"
-              }
-            },
-            "header": {
-              "css": {
-                "fontSize": "0.875rem"
+            "parts": {
+              "root": {
+                "vars": {
+                  "pad": "{layout.spacing.sm}"
+                }
+              },
+              "header": {
+                "css": {
+                  "fontSize": "0.875rem"
+                }
               }
             }
           }

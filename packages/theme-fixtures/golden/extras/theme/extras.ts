@@ -81,10 +81,10 @@ export default defineTheme({
   components: {
     // A container, component-local variables, breakpoint and container entries, and a moded part rule.
     card: {
-      // A value map whose value holds per-part content (ADR 0004 decision 1, Q398): `root` re-sets a component
+      // A value map whose value holds per-part content under `parts` (ADR 0004 decision 1, Q398, Q571): `root` re-sets a component
       // variable, `header` compiles to an entry reading the root's attribute.
       axes: {
-        size: { md: {}, sm: { root: { vars: { pad: ref("layout.spacing.sm") } }, header: { css: { fontSize: "0.875rem" } } } },
+        size: { md: {}, sm: { parts: { root: { vars: { pad: ref("layout.spacing.sm") } }, header: { css: { fontSize: "0.875rem" } } } } },
       },
       parts: {
         root: {

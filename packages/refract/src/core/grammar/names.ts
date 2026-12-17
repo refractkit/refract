@@ -71,7 +71,7 @@ export const RESERVED = {
   /** A mode name. */
   mode: { names: ["brand", "theme"], why: "the generated brand mode; `theme` only for the theme mode (the one that declares `scheme`)", conditional: "`theme` is reserved only for a mode that is not the theme mode" },
   /** An axis-value or state map key. */
-  axisValueKey: { names: ["$default", "$part"], why: "the axis long form's settings" },
+  axisValueKey: { names: ["$default", "$part", "$responsive"], why: "the axis long form's settings" },
   /** A step name. */
   step: { names: ["curve", "ratio", "factors", "steps", "anchor", "precision"], why: "a scale parameter" },
   /** A step name, beside `step` (A0008.3, Q368): `px` and `fluid` are the generated children of a live scale seed (`ratio` is in `step`). */

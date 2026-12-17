@@ -1170,3 +1170,95 @@ export const STATES: ObjNode = obj(Object.fromEntries(CORE_STATES.map((s) => [s,
   minProps: { n: 1, msg: { problem: "an empty states registry", fix: 'declare an alias (busy: [{ aria: "busy" }]) or extend a core state, or remove states', code: "shape.empty" }, inPartial: false },
   partialProps: Object.fromEntries(CORE_STATES.map((s) => [s, orNullPartial(EXTEND)])),
 });
+
+// ---- the `states` and `at` groups (A0004.4, M1.T1.S13)
+
+const SHAPE_EMPTY = (what: string, fix: string): { n: 1; msg: IssueText; inPartial: false } => ({ n: 1, msg: { problem: `an empty ${what}`, fix, code: "shape.empty" }, inPartial: false });
+const NAME_RE = "[A-Za-z0-9][A-Za-z0-9_-]*";
+
+const RANGE_GUARD = "(?!(?:max|min|only)-|\\d+(?:px|rem|em)?$)";
+const atName = name();
+/** A key of an `at` group: a breakpoint name (the `name()` rule, = min) or `@<container>/<size>`. Ranges are `when` entries. */
+const atKey = str({
+  ...atName.opts,
+  what: "a breakpoint name or @<container>/<size>",
+  pattern: new RegExp(`^(?:${RANGE_GUARD}${NAME_RE}|@${NAME_RE}/${RANGE_GUARD}${NAME_RE})$`),
+  patternMsg(v): IssueText {
+    const w = JSON.stringify(v);
+    const size = v.startsWith("@") ? (v.split("/")[1] ?? "") : v;
+    const entry = (cond: string) => `write a when entry: when: [{ if: { ${v.startsWith("@") ? `container: { ${v.slice(1).split("/")[0]}: ` : "at: "}${cond}${v.startsWith("@") ? " }" : ""} }, css: { … } }]`;
+    const range = /^(max|min|only)-(.+)$/.exec(size);
+    if (range) {
+      if (range[1] === "min") return { problem: `${w} is a range; a name in an at group is already a min (a breakpoint may not be named so)`, fix: `write ${JSON.stringify(v.startsWith("@") ? `${v.split("/")[0]}/${range[2]}` : range[2])}` };
+      return { problem: `${w} is a range; an at group holds minimums only (a breakpoint may not be named so)`, fix: entry(`{ ${range[1]}: ${JSON.stringify(range[2])} }`) };
+    }
+    if (/^\d+(?:px|rem|em)?$/.test(size)) return { problem: `${w} is a width; an at group is keyed by breakpoint name`, fix: "name the width where breakpoints are declared (breakpoints: { md: 768 }) and write at: { md: { … } }" };
+    if (v.startsWith("@")) return { problem: `${w} is not a container breakpoint`, fix: 'write @<container>/<size> ("@card/md")' };
+    return atName.opts.patternMsg!(v);
+  },
+});
+
+export type GroupKind = "Part" | "ComponentMixin" | "FoundationMixin" | "Element" | "ElementAxes";
+export interface Groups {
+  states: DefNode;
+  at: DefNode;
+  /** The entry of both groups, and its keys (the place's content, `when`, `states`, `at`): an axis value holds them too (step 75b). */
+  entry: DefNode;
+  entryProps: Record<string, Prop>;
+}
+const groupMemo = new WeakMap<Props, Map<string, Groups>>();
+/**
+ * The `states` and `at` groups of a place. A group's entry holds the place's content (`content`: no `sets`), its `when`
+ * list (`when`: the place's own, or one built for this content) and both groups again, to any depth. Named per `kind`.
+ */
+export function groups(kind: GroupKind, content: Props, when: AnyNode): Groups {
+  const byKind = groupMemo.get(content) ?? new Map<string, Groups>();
+  groupMemo.set(content, byKind);
+  const hit = byKind.get(kind);
+  if (hit) return hit;
+  const keys = [...Object.keys(content), "when", "states", "at"].join(", ");
+  const entryProps: Record<string, Prop> = {
+    ...Object.fromEntries(Object.entries(content).map(([k, v]) => [k, "node" in v ? v : opt(v)])),
+    when: opt(when),
+    get states() { return opt(g.states); },
+    get at() { return opt(g.at); },
+  };
+  const entry = def(`GroupEntry${kind}`, () =>
+    obj(
+      entryProps,
+      { what: "a state's block", where: `a state's block (keys: ${keys})`, minProps: SHAPE_EMPTY("state block", "write what applies (css: { … }), or remove it") },
+    ),
+  );
+  // `use` sits under a state or an axis-only condition, not directly under a breakpoint (A0004.3); a state inside the block may hold it.
+  const atEntry = def(`AtEntry${kind}`, () =>
+    obj(
+      Object.fromEntries(Object.entries(entryProps).filter(([k]) => k !== "use")),
+      {
+        what: "a breakpoint's block",
+        where: `a breakpoint's block (keys: ${keys.replace("use, ", "")})`,
+        minProps: SHAPE_EMPTY("breakpoint block", "write what applies (css: { … }), or remove it"),
+        deny: { use: { problem: "use sits under a state, not directly under a breakpoint", fix: "put the mixin on the part, or under a state (at: { md: { states: { hover: { use: [...] } } } })" } },
+      },
+    ),
+  );
+  const listHint = (group: string) => (v: unknown) => (Array.isArray(v) ? `write ${group}: { ${typeof v[0] === "string" ? v[0] : "<name>"}: { … } }` : undefined);
+  const g: Groups = {
+    entry,
+    entryProps,
+    // The core states are named keys (they complete in an editor); an alias is any other camelCase name.
+    states: def(`States${kind}`, () =>
+      obj(Object.fromEntries(CORE_STATES.map((st) => [st, opt(entry)])), {
+        rest: { key: stateName, value: entry },
+        what: "state → content",
+        where: "a states group",
+        typeHint: listHint("states"),
+        minProps: SHAPE_EMPTY("states group", "write the states (states: { hover: { css: { … } } }), or remove it"),
+      }),
+    ),
+    at: def(`At${kind}`, () =>
+      rec(atKey, atEntry, { what: "breakpoint → content", where: "an at group", typeHint: listHint("at"), minProps: SHAPE_EMPTY("at group", "write the breakpoints (at: { md: { css: { … } } }), or remove it") }),
+    ),
+  };
+  byKind.set(kind, g);
+  return g;
+}

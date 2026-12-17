@@ -65,10 +65,11 @@ describe("2. shapes", () => {
     expect(ms[0]!.fix).toBe("move it under parts.root, or drop parts");
     for (const k of ["use", "when", "vars", "sets", "element", "pseudo", "states", "at", "container"]) expect(ts(comp({ parts: { root: {} }, [k]: {} })).map((m) => m.problem)).toContain("the one-part shorthand may not also have parts");
   });
-  it("parts without root name root", () => {
-    const ms = ts(comp({ parts: { label: { css: {} } } }));
-    expect(at(ms)).toEqual(["shape.missing-key components.card.parts.root"]);
-    expect(ms[0]!.fix).toContain("root");
+  it("parts without root are valid without axes (Q450, step 75b); with an axis and no carrier they name $part", () => {
+    expect(ts(comp({ parts: { label: { css: {} } } }))).toEqual([]);
+    const ms = ts(comp({ parts: { label: { css: {} } }, axes: { size: ["sm", "md"] } }));
+    expect(at(ms)).toEqual(["shape.wrong-form components.card.axes.size"]);
+    expect(ms[0]!.fix).toContain("part:");
     expect(ts(comp({ parts: { root: {}, label: {}, "icon-end": {} } }))).toEqual([]);
     expect(at(ts(comp({ parts: { root: {}, iconEnd: {}, "icon-end": {} } })))).toEqual(["name.clash components.card.parts.icon-end"]);
   });

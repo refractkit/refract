@@ -237,7 +237,7 @@ describe("2. names", () => {
     expect(rows("axis")).toEqual(["theme", "as", "className", "style", "children", "ref", "key", "overrides", "instance"]);
     expect(rows("mode")).toEqual(["brand", "theme"]);
     expect((RESERVED.mode as { conditional?: string }).conditional).toMatch(/theme/);
-    expect(rows("axisValueKey")).toEqual(["$default", "$part"]);
+    expect(rows("axisValueKey")).toEqual(["$default", "$part", "$responsive"]);
     expect(rows("step")).toEqual(["curve", "ratio", "factors", "steps", "anchor", "precision"]);
     for (const r of Object.values(RESERVED)) expect(r.why).not.toBe("");
   });

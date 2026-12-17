@@ -6,7 +6,9 @@ import { RawTheme } from "../src/subsystems/index";
 
 // Lines of `emitTs([RawTheme])` and of `emitTs([RawTheme, RawTheme.partial()])`, counted as `text.split("\n").length`.
 // 73f left 7148 and 10275; 73g named the shared forms once (reference, derivation, modifier, external, var, no-number css value).
-const RECORDED = { theme: 3794, withPartial: 6767 };
+// Step 75c raised both on purpose: the 29 core states and the 11 pseudo names are named keys of every states group and pseudo block
+// (they complete in an editor), 3794 -> 4306 and 6759 -> 7789 lines.
+const RECORDED = { theme: 4306, withPartial: 7789 };
 const lines = (s: string) => s.split("\n").length;
 
 describe("emitted types stay small", () => {
