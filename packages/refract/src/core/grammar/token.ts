@@ -10,6 +10,7 @@ import { tokenWhen } from "./conditions.js";
 import { fluidReference } from "./fluid.js";
 import type { AnyNode, Case, DefNode, IssueText, ObjNode, Path, Prop, StrNode } from "../schema/builder.js";
 import type { LiteralResult } from "./literals.js";
+import { marked } from "./marks.js";
 import { META } from "./meta.js";
 import { kebab } from "../names/index.js";
 import { invalid, name, RESERVED, tokenName } from "./names.js";
@@ -300,7 +301,7 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
               ...META,
               ...(slot.childExtras ?? {}),
             },
-            { what: "a child token", where: `a child token (keys: base, modes, when, at, $description, $extensions${childKeys}; a child has no children of its own)`, unknownMsg: (key) => ownKey(slot, [key]), allUnknown: (keys, path) => fieldHint(slot, keys, path) ?? ownKey(slot, keys) ?? tooDeep(keys, path) },
+            marked({ what: "a child token", where: `a child token (keys: base, modes, when, at, $description, $extensions${childKeys}; a child has no children of its own)`, unknownMsg: (key) => ownKey(slot, [key]), allUnknown: (keys, path) => fieldHint(slot, keys, path) ?? ownKey(slot, keys) ?? tooDeep(keys, path) }),
           ),
         ],
       ],
@@ -334,13 +335,13 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
           { type: "object" },
           obj(
             { base: opt(value), modes: opt(modesOf(entry)), when: opt(when), at: opt(at), ...META, ...extras },
-            {
+            marked({
               rest: { key: childKey, value: child, near: [...CORE, ...Object.keys(extras)] },
               kebabUnique: true,
               what: "a token",
               ...(stepNode && { refine: stepsNeedingScale(slot.steps!, [...Object.keys(extras), ...Object.keys(slot.childExtras ?? {}), ...Object.keys(entryExtras)].filter((k) => !asChild.includes(k))) }),
               minProps: empty("an empty token", 'write its value (colors.brand: "#0a5"), or remove it'),
-            },
+            }),
           ),
         ],
       ],

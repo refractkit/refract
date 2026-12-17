@@ -1,0 +1,35 @@
+// The child-theme markers (A0002 decision 11, Q463, Q464, Q500): `$new: true` marks an addition, `$replace: true` replaces
+// the parent's node whole. Only a child theme (`partial()`) takes them; a full theme refuses both with a fix.
+import { lit, opt } from "../schema/builder.js";
+import type { AnyNode, IssueText, ObjOptions, RefineIssue } from "../schema/builder.js";
+
+const KEYS = ["$new", "$replace"] as const;
+const refused = (k: string): IssueText => ({ problem: `${k} marks a change in a child theme`, fix: "only a child theme marks additions or replacements: remove it" });
+const mark = (k: string) =>
+  opt(lit(true, { msg: (v) => (v === false ? { problem: `${k}: false is not a form`, fix: "remove the key" } : { problem: `${k} is true or absent`, fix: `write ${k}: true` }) }) as AnyNode);
+
+/** A marked node with nothing else, or both markers: the child form's own rules (the full theme refuses the markers before). */
+const markRules = (noun: string) => (v: Record<string, unknown>): RefineIssue[] => {
+  const out: RefineIssue[] = [];
+  const has = (k: string) => v[k] !== undefined;
+  if (has("$new") && has("$replace")) out.push({ path: ["$replace"], kind: "clash", text: { problem: "$new and $replace are both written", fix: "one or the other: $new adds, $replace replaces what the parent has" } });
+  const content = Object.keys(v).filter((k) => v[k] !== undefined && !KEYS.includes(k as (typeof KEYS)[number]) && k !== "$description" && k !== "$extensions");
+  if (content.length === 0 && (has("$new") || has("$replace"))) {
+    const k = has("$new") ? "$new" : "$replace";
+    out.push({ path: [k], kind: "missing", text: has("$new") ? { problem: `${k} is written with no value`, fix: `an added ${noun} needs ${noun === "token" ? "a value" : "its content"} (write it beside ${k})` } : { problem: `${k} is written with no value`, fix: `a replaced ${noun} needs its new ${noun === "token" ? "value" : "content"}` } });
+  }
+  return out;
+};
+
+/**
+ * Object options for a node that stands for a token, a token child, a component, a part or a mixin: the full theme denies the
+ * two keys (not in the TS type: it is `RawThemePartial` that carries them), `partial()` takes them as `true`, alone they
+ * need content, and not together.
+ */
+export const marked = <V extends AnyNode>(o: ObjOptions<V>, noun = "token"): ObjOptions<V> => ({
+  ...o,
+  deny: { ...o.deny, ...Object.fromEntries(KEYS.map((k) => [k, refused(k)])) },
+  tsDeny: o.tsDeny ?? Object.keys(o.deny ?? {}),
+  partialProps: { ...o.partialProps, ...Object.fromEntries(KEYS.map((k) => [k, mark(k)])) },
+  partialRefine: { reads: [...KEYS], rule: markRules(noun) },
+});

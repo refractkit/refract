@@ -1,11 +1,13 @@
 // The raw theme's closed top level (A0002.3).
 import { choice, def, lit, num, obj, oneOf, opt, req, str, unknown } from "../schema/builder.js";
-import { domainOf, SlotTable } from "../subsystem.js";
+import { brandDomainOf, domainOf, SlotTable } from "../subsystem.js";
 import type { Subsystem } from "../subsystem.js";
 import { componentsBlock } from "./component.js";
 import { MODES, STATES } from "./conditions.js";
+import { brands } from "./brands.js";
 import { BREAKPOINTS, CONTAINERS, presets } from "./context.js";
 import { globals } from "./globals.js";
+import { utilities } from "./utilities.js";
 import { META } from "./meta.js";
 import { name } from "./names.js";
 import type { Source } from "./values.js";
@@ -36,7 +38,12 @@ export const rawThemeOf = (source: Source, subsystems: readonly Subsystem[]) => 
   }
   const table = new SlotTable();
   // Eager: a slot-name clash is a programming error, found when the grammar is composed.
-  const domains = Object.fromEntries(subsystems.map((sub) => [sub.key, opt(domainOf(source, sub, table))]));
+  // Named once each (`ColorsDomain`), so a brand's entry and the child theme share one `ColorsDomainPartial`.
+  const sfx = source === "json" ? "Json" : "";
+  const domainDefs = Object.fromEntries(subsystems.map((sub) => [sub.key, def(`${sub.key[0]!.toUpperCase()}${sub.key.slice(1)}Domain${sfx}`, () => domainOf(source, sub, table))]));
+  for (const d of Object.values(domainDefs)) d.get(); // eager, as before
+  const brandDefs = Object.fromEntries(subsystems.map((sub) => [sub.key, def(`${sub.key[0]!.toUpperCase()}${sub.key.slice(1)}BrandDomain${sfx}`, () => brandDomainOf(source, sub, table))]));
+  const domains = Object.fromEntries(Object.entries(domainDefs).map(([k, d]) => [k, opt(d)]));
   return def("RawTheme", () =>
   obj(
     {
@@ -44,7 +51,7 @@ export const rawThemeOf = (source: Source, subsystems: readonly Subsystem[]) => 
       format: req(lit(2, { msg: (v) => ({ problem: `format ${typeof v === "string" ? JSON.stringify(v) : String(v)} is not this grammar`, fix: typeof v === "number" && v > 2 ? "this Refract reads format 2: upgrade Refract" : FORMAT_FIX }) }), "add format: 2 (refract check --fix adds it to a 0.2 theme; refract migrate rewrites a 0.1 theme)", { tsOptional: true }),
       extends: opt(choice([[{ type: "string" }, str({ pattern: /^[\s\S]+$/, what: "a path or a package name", patternMsg: () => ({ problem: "extends is empty", fix: 'write a path or a package name ("@scope/theme/raw")' }) })], [{ type: "object" }, Parent]], { expect: "a path, a package name or an imported raw theme" })),
       external: opt(obj({ prefix: req(name()) }, { what: "external settings" })),
-      brands: opt(unknown()), // M1.T1.S16
+      brands: opt(brands(brandDefs, sfx)),
       modes: opt(MODES),
       states: opt(STATES),
       presets: opt(presets(source)), // schema only; built in M3.1
@@ -55,7 +62,7 @@ export const rawThemeOf = (source: Source, subsystems: readonly Subsystem[]) => 
       ...domains,
       components: opt(componentsBlock(source)),
       globals: opt(globals(source)),
-      utilities: opt(unknown()), // M1.T1.S16
+      utilities: opt(utilities()),
       ...META,
     },
     { where: "the top level", what: "a raw theme", keep: ["format"] },

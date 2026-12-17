@@ -94,6 +94,7 @@ export const invalid = (v: string): IssueText => {
   if (v === "$type" || v === "$value") return { problem: `"${v}" is a DTCG key, not raw-theme grammar`, fix: "import a DTCG file with refract import, or write the token in the raw theme's form", code: "name.invalid" };
   if (v === "$description" || v === "$extensions")
     return { problem: `${v} is not allowed here`, fix: "metadata sits on the top level, a domain, a token or a child in token form; move it there", code: "name.invalid" };
+  if (v === "$new" || v === "$replace") return { problem: `${v} is not allowed here`, fix: "markers go on a token, a token child, a component, a part or a mixin", code: "name.invalid" };
   if (v.startsWith("$")) return { problem: `"${v}" is not a metadata key`, fix: "metadata keys are $description and $extensions", code: "name.invalid" };
   if (v.includes(".")) return { problem: "names have no dots", fix: `write ${JSON.stringify(v.replace(/\./g, "-"))}`, code: "name.invalid" };
   if (/^[_-][A-Za-z0-9_-]*$/.test(v)) return { problem: `${JSON.stringify(v)} starts with "${v[0]!}"`, fix: "a name starts with a letter or digit", code: "name.invalid" };

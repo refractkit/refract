@@ -1,0 +1,84 @@
+// `brands` (ADR 0003, Q277, Q456-Q462, Q575): brand-mode values in the theme file. An entry is a values-only child that changes
+// existing tokens: the token slots of each domain in their child form, plus `route: "island"`. Everything else is refused with the rule.
+import { def, isPlain, obj, oneOf, opt, rec } from "../schema/builder.js";
+import type { AnyNode, DefNode, IssueText, Prop, RefineIssue } from "../schema/builder.js";
+import { META } from "./meta.js";
+import { name } from "./names.js";
+
+const keys = (names: readonly string[], text: IssueText): Record<string, IssueText> => Object.fromEntries(names.map((k) => [k, text]));
+
+const DENY: Record<string, IssueText> = {
+  ...keys(["globals"], { problem: "a brand holds values only (Q462)", fix: "put element rules in the theme, or make the brand a child file" }),
+  ...keys(["external"], { problem: "a brand holds values only: external is the theme's", fix: "set external in the theme, or make the brand a child file" }),
+  ...keys(["extends"], { problem: "a brand extends this theme already", fix: "remove extends" }),
+  ...keys(["modes", "states", "components", "utilities", "brands", "presets"], { problem: "a brand holds values only", fix: "make it a child file with a themes entry" }),
+  ...keys(["breakpoints", "rootSize", "queryUnit", "containers"], { problem: "a brand may not change breakpoints or container sizes", fix: "a media or container query can't read a variable: change them in the theme, or make the brand a child file" }),
+};
+
+const CHANGES_ONLY: IssueText = { problem: "a brand changes token values only", fix: "make it a child file with a themes entry" };
+const EMPTY: IssueText = { problem: "an empty brand", fix: 'write what the brand changes (colors: { brand: "#2563eb" }), or remove it', code: "shape.empty" };
+
+/** A brand changes existing tokens: no `$new`, `$replace` or `null` anywhere in its domains (Q575). */
+const walk = (v: unknown, path: (string | number)[], out: RefineIssue[]): void => {
+  if (v === null) out.push({ path, kind: "type", text: CHANGES_ONLY });
+  else if (Array.isArray(v)) v.forEach((x, i) => walk(x, [...path, i], out));
+  else if (isPlain(v))
+    for (const [k, x] of Object.entries(v)) {
+      if (k === "$extensions" || x === undefined) continue;
+      if (k === "$new" || k === "$replace") out.push({ path: [...path, k], kind: "unknown-key", text: CHANGES_ONLY });
+      else walk(x, [...path, k], out);
+    }
+};
+/** A domain has something to change when it holds a key besides its metadata. */
+const nonEmpty = (d: unknown): boolean => isPlain(d) && Object.keys(d).some((k) => d[k] !== undefined && k !== "$description" && k !== "$extensions");
+
+/**
+ * `brands: { <name>: <brand> }`. `domains` are the brand forms of the theme's domains (token slots only, in the child form);
+ * the entry's own `partial()` is itself (a child theme writes the same entry or `null`, Q461), so its rules hold in both.
+ */
+export const brands = (domains: Readonly<Record<string, DefNode>>, suffix: string): AnyNode => {
+  const props: Record<string, Prop> = {};
+  for (const [k, d] of Object.entries(domains)) props[k] = opt(d);
+  const domainKeys = Object.keys(domains);
+  const entry = def(`Brand${suffix}`, () =>
+    obj(
+      {
+        ...props,
+        route: opt(oneOf(["island"], { msg: (v) => ({ problem: `route ${typeof v === "string" ? JSON.stringify(v) : "value"} is not a route of a brand`, fix: 'write route: "island" (a brand without route is a value of the brand mode)' }) })),
+        ...META,
+      },
+      {
+        what: "a brand",
+        where: `a brand (the theme's domains: ${domainKeys.join(", ")}; route)`,
+        typeHint: (v) => `write what the brand changes: { colors: { brand: ${typeof v === "string" ? JSON.stringify(v) : '"#2563eb"'} } }`,
+        deny: DENY,
+        tsDeny: [], // the type is closed already: completion offers the domains, route and metadata only
+        minProps: { n: 1, msg: EMPTY },
+        refine: [
+          { reads: domainKeys, rule: (v) => (Object.keys(v).filter((k) => v[k] !== undefined).length > 0 && !domainKeys.some((k) => nonEmpty(v[k])) ? [{ kind: "missing" as const, text: EMPTY }] : []) },
+          {
+            reads: domainKeys,
+            rule: (v) => {
+              const out: RefineIssue[] = [];
+              for (const k of domainKeys) if (v[k] !== undefined) walk(v[k], [k], out);
+              return out;
+            },
+          },
+        ],
+      },
+    ),
+  );
+  const own: DefNode = { ...entry, partial: () => own };
+  const DEFAULT: IssueText = { problem: '"default" is the parent\'s value', fix: "name the brand (default is the parent's value: name the brand)" };
+  return def(`Brands${suffix}`, () =>
+    rec(name(), own, {
+      kebabUnique: true,
+      what: "brands (name → brand)",
+      where: "brands",
+      typeHint: (v) =>
+        v === "island" ? 'brands: "island" is refract.config\'s key (or a themes entry\'s): here write brands: { <name>: { … } }' : "write brands: { <name>: { colors: { … } } }",
+      deny: { default: DEFAULT },
+      minProps: { n: 1, msg: { problem: "an empty brands map", fix: 'add a brand (brands: { blue: { colors: { brand: "#2563eb" } } }), or remove it', code: "shape.empty" }, inPartial: false },
+    }),
+  );
+};

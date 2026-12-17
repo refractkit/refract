@@ -15,7 +15,7 @@ import { tokenNodes } from "./grammar/token.js";
 import type { Props, Slot, StepSpec } from "./grammar/token.js";
 import { registerStructured } from "./grammar/values.js";
 import type { Source } from "./grammar/values.js";
-import { bool, nearest, obj, oneOf, opt } from "./schema/builder.js";
+import { bool, choice, nearest, nil, obj, oneOf, opt } from "./schema/builder.js";
 import type { AnyNode, Case, DefNode, IssueText, Path, Prop } from "./schema/builder.js";
 
 /**
@@ -73,6 +73,8 @@ export interface TokenSlot extends TokenOptions {
 export interface Setting {
   readonly tag: "setting";
   readonly make: (source: Source) => AnyNode | Prop;
+  /** A setting of the theme root (typography's `fontFaces`): a brand may not write it (Q462). */
+  readonly root?: true;
 }
 
 export type SlotSpec = TokenSlot | Setting;
@@ -93,7 +95,7 @@ export interface Subsystem<K extends string = string, S extends Schema = Schema>
 export const token = (kind: string, options: TokenOptions = {}): TokenSlot => ({ tag: "token", kind, ...options });
 
 /** A non-token key of the slice. */
-export const setting = (make: (source: Source) => AnyNode | Prop): Setting => ({ tag: "setting", make });
+export const setting = (make: (source: Source) => AnyNode | Prop, o: { root?: true } = {}): Setting => ({ tag: "setting", make, ...(o.root && { root: true as const }) });
 
 export interface KeyOptions {
   /** The scale key: `"length"` slots take `precision`, the others round by their kind (`KindSpec.rounding`). */
@@ -270,3 +272,36 @@ export function domainOf(source: Source, sub: Subsystem, table: SlotTable): ObjN
   );
 }
 type ObjNodeOf = ReturnType<typeof obj>;
+
+/** What a brand says of a key it may not write (Q575): `root` settings are the theme root's, the rest are rules. */
+const BRAND_TOKENS_ONLY: IssueText = { problem: "a brand changes token values only", fix: "make it a child file with a themes entry" };
+const brandRoot = (domain: string, key: string): IssueText => ({
+  problem: `"${key}" is set once, at the theme root (${domain}.${key})`,
+  fix: `move it to ${domain}.${key} in the theme; a brand changes which values tokens take, not what the root declares`,
+});
+
+/**
+ * One subsystem's domain as a brand writes it (Q575): its token slots in their child (partial) form, nothing else. `mixins` and
+ * the settings are refused with the rule (so the types hold only the slots). Run on the slots `domainOf` made, so a slot-name clash is found there.
+ */
+export function brandDomainOf(source: Source, sub: Subsystem, table: SlotTable): ObjNodeOf {
+  const props: Record<string, AnyNode | Prop> = {};
+  const deny: Record<string, IssueText> = { mixins: BRAND_TOKENS_ONLY };
+  let rest: Slot | undefined;
+  // null is read here so the brand's refine can say why it is refused (a brand changes values, Q575); the type admits it.
+  const child = (slot: Slot): AnyNode => choice([[{ type: "null" }, nil()], [{ else: true }, tokenNodes(slot, source).token.partial()]]);
+  const lengths = Object.entries(sub.schema).some(([k, sp]) => sp.tag === "token" && "fluid" in (sp.extras?.(source, kindOf(sub, sp.kind, `${sub.key}.${k}`)) ?? {}));
+  for (const [k, spec] of Object.entries(sub.schema)) {
+    const where = `${sub.key}.${k}`;
+    if (spec.tag === "setting") deny[k] = spec.root ? brandRoot(sub.key, k) : BRAND_TOKENS_ONLY;
+    else if (k === "*") rest = table.slot(spec, kindOf(sub, spec.kind, where), source, where, "*", sub.key, lengths);
+    else props[k] = opt(child(table.slot(spec, kindOf(sub, spec.kind, where), source, where, k, sub.key, lengths)));
+  }
+  const common = { deny, tsDeny: [] as string[] };
+  return obj(
+    { ...props, ...META },
+    rest
+      ? { ...common, rest: { key: tokenName(rest.reserved), value: child(rest) }, kebabUnique: true, where: sub.key, what: `the ${sub.key} domain of a brand` }
+      : { ...common, where: `${sub.key} of a brand (keys: ${Object.keys(props).join(", ")})`, what: `the ${sub.key} domain of a brand` },
+  );
+}

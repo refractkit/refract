@@ -2,7 +2,7 @@
 // Shape only: widths ordering, two names with one width, a container size's rem conversion, `breakpoints: true`, the edge and unit
 // rules (M1.T1.S16), that an `at` / `container` condition names a declared one, and a preset's content beyond its shape (M1.T2, M3.1).
 import { arr, choice, def, lit, num, obj, oneOf, opt, rec, req, str } from "../schema/builder.js";
-import type { IssueText } from "../schema/builder.js";
+import type { IssueText, RefineIssue } from "../schema/builder.js";
 import { STATES } from "./conditions.js";
 import { META } from "./meta.js";
 import { name } from "./names.js";
@@ -19,12 +19,30 @@ const width = choice(
   ],
   { expect: 'a min-width: a number (px) or a length string ("48em")' },
 );
+/** A width in px (rem and em at 16 px, the build's root size is not known here: two names with one width are the same breakpoint either way). */
+const px = (w: unknown): number => (typeof w === "number" ? w : parseFloat(String(w)) * (String(w).endsWith("px") ? 1 : 16));
+/**
+ * Two names with one width (A0002.13, Q426): the later one is the error, naming the first. A `refine` is dropped by `partial()`, so a
+ * child theme is not checked here: the model re-checks the merged breakpoints (M1.T2).
+ */
+const sameWidth = (v: Record<string, unknown>): RefineIssue[] => {
+  const seen = new Map<number, string>();
+  const out: RefineIssue[] = [];
+  for (const [k, w] of Object.entries(v)) {
+    if (w === undefined) continue;
+    const at = px(w);
+    const first = seen.get(at);
+    if (first === undefined) seen.set(at, k);
+    else out.push({ path: [k], kind: "clash", text: { problem: `breakpoints ${JSON.stringify(first)} and ${JSON.stringify(k)} have the same width (${at}px)`, fix: `give each its own width, or remove ${JSON.stringify(k)}` } });
+  }
+  return out;
+};
 /** `breakpoints`: name → min-width. */
 export const BREAKPOINTS = def("Breakpoints", () =>
   choice(
     [
       [{ type: "boolean" }, lit(true, { msg: () => ({ problem: "breakpoints: false is not a form", fix: "write true (Tailwind's set), the widths (breakpoints: { md: 768 }), or remove it" }) })],
-      [{ type: "object" }, rec(name(), width, { what: "breakpoints (name → min-width)", minProps: EMPTY("breakpoints", "write the widths (breakpoints: { md: 768 }), or remove it") })],
+      [{ type: "object" }, rec(name(), width, { what: "breakpoints (name → min-width)", minProps: EMPTY("breakpoints", "write the widths (breakpoints: { md: 768 }), or remove it"), refine: sameWidth })],
     ],
     { expect: "true (Tailwind's set) or the widths (name → min-width)" },
   ),

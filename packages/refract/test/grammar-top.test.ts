@@ -14,7 +14,7 @@ const full = () => ({
   format: 2,
   extends: "@diffract/theme/raw",
   external: { prefix: "dt" },
-  brands: {},
+  brands: { blue: { colors: { brand: "#2563eb" } } },
   modes: { tone: ["a", "b"] },
   states: { busy: [{ aria: "busy" }] },
   presets: { radix: { name: "radix", version: "1.0.0", library: { "@radix-ui/react-dialog": "^1.1.0" }, states: { open: [{ data: { state: "open" } }] } } },
@@ -30,7 +30,7 @@ const full = () => ({
   animation: {},
   components: {},
   globals: {},
-  utilities: {},
+  utilities: { spacing: true },
   $description: "A theme",
   $extensions: { "com.example": {} },
 });

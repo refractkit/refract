@@ -133,6 +133,8 @@ type ObjType<P, V> = [V] extends [never]
   ? PropsOf<P>
   : PropsOf<P> & { [k: string]: Infer<V> | { [K in keyof P]: PropType<P[K]> }[keyof P] | undefined };
 
+/** Where the child-theme markers go (A0002 decision 11). */
+export const MARKER_PLACES = "markers go on a token, a token child, a component, a part or a mixin";
 export const isPlain = (v: unknown): v is Record<string, unknown> => {
   if (v === null || typeof v !== "object" || Array.isArray(v)) return false;
   const proto: unknown = Object.getPrototypeOf(v);
@@ -323,6 +325,8 @@ export interface ArrOptions {
   maxItems?: { n: number; msg: IssueText };
   /** Two equal items (strings or numbers) are an issue at the later item, with this text (JSON Schema `uniqueItems`). */
   unique?: (item: unknown, index: number, first: number) => IssueText;
+  /** The fix for a value that is not a list (a string written for a one-item list). */
+  typeHint?: (v: unknown) => string | undefined;
 }
 export function arr<N extends AnyNode>(item: N, o: ArrOptions = {}): ArrNode<Infer<N>> {
   const node: ArrNode<Infer<N>> = {
@@ -331,7 +335,7 @@ export function arr<N extends AnyNode>(item: N, o: ArrOptions = {}): ArrNode<Inf
     opts: o,
     check(v, p, e) {
       if (fnIssue(v, p, e)) return;
-      if (!Array.isArray(v)) return push(e, p, "type", `expected a list, got ${show(v)}`, "write a list");
+      if (!Array.isArray(v)) return push(e, p, "type", `expected a list, got ${show(v)}`, o.typeHint?.(v) ?? "write a list");
       if (o.minItems && v.length < o.minItems.n) pushMessage(e, p, "missing", o.minItems.msg, "add an item");
       if (o.maxItems && v.length > o.maxItems.n) pushMessage(e, p, "type", o.maxItems.msg, "remove an item");
       for (let i = 0; i < v.length; i++) {
@@ -434,6 +438,8 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
    * Runtime-only: the JSON Schema and the types are looser. `partial()` drops it (a child theme is merged before it's read).
    */
   refine?: Refine;
+  /** A rule that `partial()` keeps (and adds to `refine`'s absence): it reads the child form's own keys (the markers). Runtime-only. */
+  partialRefine?: Refine;
 }
 
 /** A closed object. Missing required keys are reported first. An `undefined` value is an absent key. */
@@ -497,6 +503,8 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
           o.rest.value.check(x, [...p, k], e);
         } else if (o.unknownMsg?.(k, x)) {
           pushMessage(e, [...p, k], "unknown-key", o.unknownMsg(k, x)!, "remove it");
+        } else if (k === "$new" || k === "$replace") {
+          push(e, [...p, k], "unknown-key", `${k} is not a key of ${o.what ?? "this object"}`, MARKER_PLACES);
         } else {
           const near = nearest(k, Object.keys(props));
           push(e, [...p, k], "unknown-key", `unknown key${o.where ? ` in ${o.where}` : ""}`, near ? `did you mean "${near}"?` : `allowed: ${Object.keys(props).join(", ")}`);
@@ -523,8 +531,11 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
         ...o.rest,
         value: o.mapNull === false ? (o.rest.value.partial?.() ?? o.rest.value) : orNull(o.rest.value.partial?.() ?? o.rest.value),
       };
-      const { partialProps: _dropped, minProps, refine: _refine, ...keepOpts } = o;
-      return objImpl(pp, { ...keepOpts, ...(minProps && minProps.inPartial !== false && { minProps }), rest }) as ObjNode<PartialOf<unknown>>;
+      const { partialProps: _dropped, minProps, refine: _refine, partialRefine, deny, ...keepOpts } = o;
+      // A key the partial takes as a prop (`$new`) is no longer denied.
+      const denied = deny && Object.fromEntries(Object.entries(deny).filter(([k]) => !has(o.partialProps ?? {}, k)));
+      const tsDeny = o.tsDeny?.filter((k) => !has(o.partialProps ?? {}, k));
+      return objImpl(pp, { ...keepOpts, ...(denied && Object.keys(denied).length > 0 && { deny: denied }), ...(tsDeny && { tsDeny }), ...(minProps && minProps.inPartial !== false && { minProps }), ...(partialRefine && { refine: partialRefine }), rest }) as ObjNode<PartialOf<unknown>>;
     },
   };
 }

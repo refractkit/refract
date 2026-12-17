@@ -10,6 +10,7 @@ import type { DefNode, IssueText, Prop, RefineIssue } from "../schema/builder.js
 import { CORE_STATES, groups, whenList } from "./conditions.js";
 import type { ConditionPlace, Groups, Props } from "./conditions.js";
 import { cssDeclarations } from "./css.js";
+import { marked } from "./marks.js";
 import { META } from "./meta.js";
 import { name, RESERVED } from "./names.js";
 import type { ReservedRow } from "./names.js";
@@ -201,7 +202,7 @@ const groupSlip = (k: string): IssueText | undefined =>
       ? { problem: `${k} looks like a breakpoint, and breakpoints sit in an at group`, fix: `write at: { ${k}: { … } }` }
       : undefined;
 const BREAKPOINT_LOOK = /^(?:xs|sm|md|lg|xl|[2-9]xl)$/;
-const part = memo((s) => def("Part", () => obj({ ...partKeys(s), ...META }, { what: "a part", where: `a part (keys: ${PART_KEYS.join(", ")})`, unknownMsg: (k) => groupSlip(k) })));
+const part = memo((s) => def("Part", () => obj({ ...partKeys(s), ...META }, marked({ what: "a part", where: `a part (keys: ${PART_KEYS.join(", ")})`, unknownMsg: (k) => groupSlip(k) }, "part"))));
 
 // ---- axes
 
@@ -243,7 +244,7 @@ const valueKey = (() => {
   return str({
     ...n.opts,
     patternMsg: (v: string) =>
-      v.startsWith("$") ? { problem: `${JSON.stringify(v)} is not an axis setting`, fix: `the settings are ${SETTINGS.join(", ")}; a value is a name` } : n.opts.patternMsg!(v),
+      v === "$new" || v === "$replace" ? { problem: `${v} is not an axis setting`, fix: "markers go on a token, a token child, a component, a part or a mixin" } : v.startsWith("$") ? { problem: `${JSON.stringify(v)} is not an axis setting`, fix: `the settings are ${SETTINGS.join(", ")}; a value is a name` } : n.opts.patternMsg!(v),
   });
 })();
 
@@ -418,13 +419,13 @@ function carrierRules(v: Record<string, unknown>): readonly RefineIssue[] {
 const full = memo((s) =>
   obj(
     { ...own(s), parts: req(parts(s)), ...META },
-    { what: "a component", where: "a component (keys: axes, nests, parts)", retired: NO_VARIANTS, deny: Object.fromEntries(PART_KEYS.map((k) => [k, BESIDE_PARTS])), refine: { reads: ["axes", "parts"], rule: carrierRules } },
+    marked({ what: "a component", where: "a component (keys: axes, nests, parts)", retired: NO_VARIANTS, deny: Object.fromEntries(PART_KEYS.map((k) => [k, BESIDE_PARTS])), refine: { reads: ["axes", "parts"], rule: carrierRules } }, "component"),
   ),
 );
 const shorthand = memo((s) =>
   obj(
     { ...own(s), ...partKeys(s), ...META },
-    {
+    marked({
       what: "a component",
       where: `a component (keys: axes, nests, parts, ${PART_KEYS.join(", ")})`,
       retired: NO_VARIANTS,
@@ -434,7 +435,7 @@ const shorthand = memo((s) =>
         (v !== null && typeof v === "object" && !Array.isArray(v)
           ? { problem: `${k} is not a key of a one-part component`, fix: `parts go under parts (parts: { root: {…}, ${k}: {…} })` }
           : undefined),
-    },
+    }, "component"),
   ),
 );
 /** A component: parts, or the one-part shorthand (the root part's keys beside `axes` and `nests`). */
@@ -478,11 +479,11 @@ const mixin = (s: Source, kind: "foundation" | "component") =>
         at: opt(g.at),
         ...META,
       },
-      {
+      marked({
         what: "a mixin",
         where: `a ${kind} mixin (keys: ${keys.join(", ")})`,
         ...(kind === "foundation" && { deny: { vars: { problem: "a foundation mixin has no variables", fix: "put the variable on a component mixin, or write the value in css" } } }),
-      },
+      }, "mixin"),
     );
   });
 

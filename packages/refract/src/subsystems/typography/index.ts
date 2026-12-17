@@ -41,6 +41,6 @@ export const typography = defineSubsystem({
     lineHeight: token("lineHeight", { reserved }),
     letterSpacing: token("length", { extras: keys({ unit: ["em", "px"] }), reserved }),
     textTransform: token("textTransform", { reserved }),
-    fontFaces: setting(() => opt(fontFaces)),
+    fontFaces: setting(() => opt(fontFaces), { root: true }),
   },
 });

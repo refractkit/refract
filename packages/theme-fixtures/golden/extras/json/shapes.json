@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "colors": { "brand": "#0a7f5a", "ink": "#1a1a1a" },
+  "typography": { "fontFamily": { "base": "Inter, sans-serif" } },
+  "brands": {
+    "blue": { "colors": { "brand": "#2563eb" } },
+    "serif": { "typography": { "fontFamily": { "base": "Georgia, serif" } }, "route": "island" }
+  },
+  "utilities": {
+    "spacing": true,
+    "colors": { "states": ["hover", "focusVisible"], "at": true },
+    "mixins": ["colors.mixins.solid"],
+    "keep": ["p-4"]
+  }
+}

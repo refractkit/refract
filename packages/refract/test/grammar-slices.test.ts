@@ -148,9 +148,11 @@ describe("4. the hook", () => {
       expect(new Ajv2020({ strict: true, allErrors: true }).compile(schema)(theme({ motion: { sped: 3 } }))).toBe(false);
     }
     const dts = emitTs([rawThemeOf("ts", [...SUBSYSTEMS, motion])]);
-    expect(dts).toMatch(/motion\?: \{/);
+    // step 78a: a domain is a named definition (`MotionDomain`), so a brand's entry and the child theme share it.
+    expect(dts).toMatch(/motion\?: (\{|MotionDomain\b)/);
     expect(dts).toMatch(/speed\?: NumberToken/);
-    expect(emitTs([RawTheme])).not.toMatch(/motion\?:/);
+    // step 78b: `utilities.motion` is a family key now, so the domain is told apart by its type.
+    expect(emitTs([RawTheme])).not.toMatch(/motion\?: (\{|MotionDomain\b)/);
   });
   it("core code holds no domain branch", () => {
     const root = fileURLToPath(new URL("../src/core", import.meta.url));
