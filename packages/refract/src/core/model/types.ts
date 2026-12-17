@@ -1,5 +1,5 @@
 // The theme model's types (ADR 0001 decisions 1-5, ADR 0004 decisions 6-7, ADR 0010 decision 10): three parts (context, tokens,
-// rules), one canonical condition shared by tokens and rules, and an expression type that holds no CSS text. Shaped to what the
+// rules), one canonical condition shared by tokens and rules, and an expression type that holds CSS text only as the opaque `css` literal (ADR 0001 decision 3, Q593). Shaped to what the
 // resolve spike needed (scratch/probes-0.2/p8-rn, M0b.T1.S1: Q588-Q590). Types, `BANDS` and the value guards; the build returns
 // `{ model, messages }` (a later step), so the model holds no messages. "kind" below is always a value's kind (length, color, shadow, ...).
 /** A raw-theme path (conventions C9) a model entry came from, `components.button.parts.root.when[0]`. */
@@ -21,6 +21,12 @@ export type TypedValue =
   | { kind: "color"; value: string }
   /** Keywords, angles and other strings. */
   | { kind: "string"; value: string }
+  /**
+   * Opaque CSS text the build never parses (`clamp(...)`, `min(...)`, `calc(...)`, `cubic-bezier(...)`, `linear(...)`, `steps(...)`, a
+   * keyframe's `rotate(...)`, a join's text parts): CSS-family adapters print it as written, the others report it (Q593). It is
+   * the one place CSS text enters the model; a `length` token may hold it, so a token's `kind` is not always its literal's.
+   */
+  | { kind: "css"; text: string }
   | { kind: string; value: unknown };
 
 /** The derivation functions core ships (the raw theme's helpers). */
@@ -107,15 +113,47 @@ export interface Condition {
 
 /**
  * A value of a token under a condition (its modes, breakpoints and containers; ADR 0001 decision 3). Which override applies: those
- * whose `mode` values all hold; the one with the most mode keys wins; two with the same count are an error (the spike's rule).
+ * whose condition holds; the winner order is
+ *   1. the combination: the most mode keys (`theme=dark + tone=danger` beats `theme=dark`);
+ *   2. then a single mode, whatever its width (a mode entry sits on the attribute's element, the media value on the root: the mode wins, Q592);
+ *   3. then the top-level `at` and container values (no mode);
+ *   4. then the token's base.
+ * Within one of these the narrower width wins (`at: lg` beats `at: md`; `max` and a range by the width they cover). Two cells of one
+ * level that can both hold and neither beats the other are an error, found when the tokens are built (`build.token-combination` for
+ * two modes with no combination, `build.token-width-tie` for two widths that overlap and neither contains the other). A mode cell
+ * that varies by width writes its own `at`.
  */
 export interface Override {
   condition: Condition;
   value: Expr;
+  /** The generator data written in this entry (a mode's own `ladder` or `scale`), recorded as written; see `GeneratorUse` for what an override without it uses. */
+  generators?: readonly GeneratorUse[];
+  /** The raw-theme path of the entry (`colors.fill.modes.theme.dark`). */
+  source: Source;
   /** The computed value of `value` under this condition; filled by a later pass (ADR 0001 decision 3). */
   computed?: TypedValue;
 }
-/** A token: what a value is and how it was made (ADR 0001 decision 3). */
+/**
+ * A generator a token writes (`scale`, `ladder`, `harmony`, `fluid`), recorded as written and never expanded here: the model builder
+ * only makes the token's own value (`data` is the raw theme's value of the key). M1.T3.S7 (scale, ladder), S13 (harmony) and S14
+ * (fluid) expand them into child tokens.
+ *
+ * The rule for a cell: an override's generator data is its own `generators` where it has them (an entry that writes `ladder` replaces
+ * the token's `ladder` for that cell), else the token's; every cell a light/dark pair spreads to carries the pair's generators. A
+ * reference inside the data (`fluid.value`) is found by the grammar's `reads` marks on the raw theme (`referencesOf`), not by walking
+ * `data`. The names a generator makes (`colors.brand.500`) are not tokens yet when references are checked (M1.T2.S5 runs before
+ * M1.T3.S7): S5 asks the generator for its step names from this data; that seam is left to S7.
+ */
+export interface GeneratorUse {
+  key: string;
+  data: unknown;
+  source: Source;
+}
+/**
+ * A token: what a value is and how it was made (ADR 0001 decision 3). `kind` is the slot's kind and is not always the literal's:
+ * a `length` token may hold a `css` literal (`clamp(...)`) or a keyword (`auto`). ADR 0001's `unit?` is not a field here: a length
+ * literal carries its own unit, and a `css` or keyword literal has none to carry.
+ */
 export interface Token {
   path: string;
   /** The kind: `color`, `length`, `number`, `string` or a registered subsystem kind. */
@@ -126,6 +164,12 @@ export interface Token {
   overrides: readonly Override[];
   /** A seed marked live: it prints as variables, not as a resolved value (ADR 0003 decision 4). */
   live?: true;
+  /** `$description` as written (ADR 0009 goal 7). */
+  description?: string;
+  /** `$extensions` as written, kept for round trips (ADR 0009 goal 7). */
+  extensions?: Readonly<Record<string, unknown>>;
+  /** The generators the token writes, as written (see `GeneratorUse`); absent when it writes none. */
+  generators?: readonly GeneratorUse[];
   source?: Source;
 }
 

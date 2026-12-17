@@ -19,6 +19,7 @@ export const BASE_KINDS = {
   // A colour is a string (its patterns are M1.T1.S15's), a reference or a derivation. A number is a palette step, which
   // only a token form with `palette` holds (`{ palette: "violet", base: 400 }`): as a whole token it is an error.
   colour: {
+    model: "color",
     literal: literalOf({
       string: anyString,
       anyText: true,

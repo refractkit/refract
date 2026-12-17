@@ -53,9 +53,9 @@ interface NodeBase<T = unknown> {
  * What a node's value (or, on a map's key node, the key) names elsewhere in the theme (`reads()`): `token` a token path; `alias` a string that is a
  * reference when it is JSON's `"{path}"`; `mixin` a mixin path; `breakpoint` a breakpoint name; `at-key` a breakpoint name or `@container/size`;
  * `container-size` `"container/size"`; `container` a map of container → size or range; `mode` a map of mode → value (or value → entry);
- * `mode-value` `value` or `mode=value`; `state` a state name (a core state or an alias).
+ * `mode-value` `value` or `mode=value`; `state` a state name (a core state or an alias); `link:<path>` a name that is a token of `<path>` (`link:animation.keyframes`: "fade-in" is `animation.keyframes.fade-in`).
  */
-export type ReadKind = "token" | "alias" | "mixin" | "breakpoint" | "at-key" | "container-size" | "container" | "mode" | "mode-value" | "state";
+export type ReadKind = `link:${string}` | "token" | "alias" | "mixin" | "breakpoint" | "at-key" | "container-size" | "container" | "mode" | "mode-value" | "state";
 
 /** A key of an object: the node plus whether the key may be absent. Optionality belongs to the key, not the node. */
 export interface Prop<N extends AnyNode = AnyNode, O extends boolean = boolean, TO extends boolean = boolean> {

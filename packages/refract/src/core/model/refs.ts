@@ -29,6 +29,10 @@ const STATE_NAME = /^[a-z][A-Za-z0-9]*$/;
 function collect(kind: NonNullable<AnyNode["reads"]>, v: unknown, path: Seg[], key: boolean, out: Reference[]): void {
   const push = (r: Omit<Reference, "path" | "key">, at = path): void => void out.push({ ...r, path: at, ...(key && { key }) });
   const rangeSizes = (r: unknown): string[] => (typeof r === "string" ? [r] : isPlain(r) ? Object.values(r).filter((x): x is string => typeof x === "string") : []);
+  if (kind.startsWith("link:")) {
+    if (typeof v === "string" && v !== "" && !ALIAS.test(v)) push({ kind: "token", target: `${kind.slice(5)}.${v}` });
+    return;
+  }
   switch (kind) {
     case "token":
       if (typeof v === "string" && v !== "") push({ kind: "token", target: v });

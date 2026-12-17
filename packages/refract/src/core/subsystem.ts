@@ -24,6 +24,8 @@ import type { AnyNode, Case, DefNode, IssueText, Path, Prop } from "./schema/bui
  * slot: its generator and setting keys. M1.T3.S1 adds `check`, `print`, `fold` and `normalize` to the same entry.
  */
 export interface KindSpec {
+  /** The name the model gives this kind's tokens, when it is not the kind's own (`colour` is `color`, as `TypedValue` spells it). */
+  model?: string;
   /**
    * The kind's own plain cases for a source (`"none"`, a list of layers, a keyword list, a number range), replacing the
    * string, number and list cases of the shared forms; the light/dark pair is built from them (`LiteralResult`).
@@ -218,6 +220,9 @@ export class SlotTable {
       slot = {
         name: hit.name,
         kind: spec.kind,
+        ...(kind.model && { model: kind.model }),
+        // keys of the token that set how it reads, not generators: the core ones (`live`, `unit`) and the one that names the palette steps
+        settings: [...Object.keys(extras ?? {}).filter((k) => k === "live" || k === "unit"), ...(spec.steps ? [spec.steps.needs] : [])],
         ...(!kind.join && { noJoin: true as const }),
         ...(extras && { extras }),
         ...(extras && "fluid" in extras && { fluid: true as const }),

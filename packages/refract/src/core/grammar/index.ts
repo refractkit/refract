@@ -9,7 +9,7 @@ export type { NameOptions, ReservedRow } from "./names.js";
 export { rawThemeOf } from "./top.js";
 export { SCALE_RATIOS, scale } from "./scale.js";
 export type { Rounding } from "./scale.js";
-export { tokenNodes } from "./token.js";
+export { slotOfToken, tokenNodes } from "./token.js";
 export type { Props, Slot, TokenNodes } from "./token.js";
 export { ALIAS, FUNCTIONS, literalText, parseAlias, PATH, stringLiteral, tokenPath, VALUE_KEYS, valueForms } from "./values.js";
 export type { Place, Source, ValueForms } from "./values.js";

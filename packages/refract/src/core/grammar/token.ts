@@ -4,7 +4,7 @@
 // recursive. A group's entry may carry its children's values (mode-first, Q236); that a child named there exists
 // beside the group's base, and that no value is set in both places, are the model's (M1.T2.S4).
 // The discriminator: an object with a value-form key is a value; any other object is the token or entry form.
-import { atomic, choice, def, num, obj, opt, reads, rec, req, str } from "../schema/builder.js";
+import { atomic, choice, def, num, obj, opt, reads, rec, req, str, testHolds } from "../schema/builder.js";
 import type { NumOptions, RefineIssue } from "../schema/builder.js";
 import { tokenWhen } from "./conditions.js";
 import { fluidReference } from "./fluid.js";
@@ -43,6 +43,10 @@ export interface Slot {
   asChild?: readonly string[];
   /** The kind's name, for messages. */
   kind?: string;
+  /** The model's name for the kind, when it is not `kind` (`color` for `colour`). */
+  model?: string;
+  /** Keys of the token that are settings of how it reads (`live`, `unit`, the key naming a palette), not generators. */
+  settings?: readonly string[];
   /** Set where the kind's values are not strings (a keyword, a number, a structured value): a `join` there is an error. Absent: a join is a value. */
   noJoin?: true;
   /** What a child holding only keys of the kind's own gets, instead of "one level too deep" (the kind's message for a misplaced field or offset). */
@@ -108,6 +112,10 @@ const atKeyOf = (rows: readonly ReservedRow[]): StrNode => {
 };
 
 const memo = new WeakMap<Slot, Map<Source, TokenNodes>>();
+/** The slot each token node was made for: the model's default walk (M1.T2.S4) finds a theme's tokens by the grammar's own marks, not by domain names. */
+const SLOTS = new WeakMap<AnyNode, Slot>();
+/** The slot a grammar node is the token form of, or undefined for any other node. */
+export const slotOfToken = (n: AnyNode): Slot | undefined => SLOTS.get(n);
 
 // Q550: an empty form is an error in a theme; a child theme may write `{}` (it changes nothing).
 const empty = (problem: string, fix: string) => ({ n: 1, msg: { problem, fix, code: "shape.empty" } satisfies IssueText, inPartial: false as const });
@@ -188,6 +196,31 @@ function stepsNeedingScale(steps: StepSpec, extraKeys: readonly string[]): (v: R
       for (const [k, x] of Object.entries(f)) if (!own.has(k) && x !== undefined) value(x, [...path, k]);
     };
     form(token, []);
+    return out;
+  };
+}
+
+/**
+ * A mode entry that carries children's values (mode-first, Q236) on a token with no base of its own: the grammar refuses it (ADR 0003
+ * decision 3: the children a mode entry names must exist beside the group's base). A token whose seed key holds a value has a base.
+ */
+function modeFirstNeedsBase(slot: Slot, own: readonly string[]): (v: Record<string, unknown>) => readonly RefineIssue[] {
+  const isValueObj = (e: Record<string, unknown>): boolean => VALUE_KEYS.some((k) => k in e) || (slot.steps !== undefined && "step" in e) || slot.structured?.some(([t]) => testHolds(t, e)) === true;
+  return (token) => {
+    if (token["base"] !== undefined && token["base"] !== null) return [];
+    if (slot.seed !== undefined && token[slot.seed] !== undefined) return [];
+    const out: RefineIssue[] = [];
+    const entry = (e: unknown, path: (string | number)[]): void => {
+      if (!isObj(e) || isValueObj(e) || e["base"] !== undefined) return; // an entry with its own base is a value of the token; the build checks its children
+      for (const [k, x] of Object.entries(e)) {
+        if (x === undefined) continue;
+        if (k === "modes" && isObj(x)) {
+          for (const [m, vs] of Object.entries(x)) if (isObj(vs)) for (const [n, c] of Object.entries(vs)) entry(c, [...path, "modes", m, n]);
+        } else if (!own.includes(k) && !["$description", "$extensions"].includes(k))
+          out.push({ path: [...path, k], text: { problem: `${k} is written under a mode, but this token has no base: its children are not a group a mode can reach`, fix: `give the token a base (the group's own value), or write ${k}'s values in its own modes table`, code: "shape.wrong-form" } });
+      }
+    };
+    if (isObj(token["modes"])) for (const [m, vs] of Object.entries(token["modes"])) if (isObj(vs)) for (const [n, c] of Object.entries(vs)) entry(c, ["modes", m, n]);
     return out;
   };
 }
@@ -342,7 +375,10 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
               kebabUnique: true,
               ...(slot.seed !== undefined && { seed: slot.seed }),
               what: "a token",
-              ...(stepNode && { refine: stepsNeedingScale(slot.steps!, [...Object.keys(extras), ...Object.keys(slot.childExtras ?? {}), ...Object.keys(entryExtras)].filter((k) => !asChild.includes(k))) }),
+              refine: ((first, second) => (v: Record<string, unknown>) => [...first(v), ...(second ? second(v) : [])])(
+                modeFirstNeedsBase(slot, [...CORE, "at", ...Object.keys(entryKeys0)]),
+                stepNode ? stepsNeedingScale(slot.steps!, [...Object.keys(extras), ...Object.keys(slot.childExtras ?? {}), ...Object.keys(entryExtras)].filter((k) => !asChild.includes(k))) : undefined,
+              ),
               minProps: empty("an empty token", 'write its value (colors.brand: "#0a5"), or remove it'),
             }),
           ),
@@ -352,6 +388,7 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
     ),
   );
   const out: TokenNodes = { token, child, entry, childEntry };
+  SLOTS.set(token, slot);
   bySlot.set(source, out);
   return out;
 }

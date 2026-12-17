@@ -3,7 +3,7 @@
 import { ALIAS, cssDeclarations, cssProperty, easingField, fieldRow, layerList, literalText, oneObject, structuredString, timeField, valueForms } from "../../core/grammar/index.js";
 import type { LiteralResult, Source } from "../../core/grammar/index.js";
 import type { KindSpec } from "../../core/subsystem.js";
-import { choice, def, num, obj, oneOf, opt, rec, req, str } from "../../core/schema/index.js";
+import { choice, def, num, obj, oneOf, opt, rec, reads, req, str } from "../../core/schema/index.js";
 import type { Case, DefNode, IssueText } from "../../core/schema/index.js";
 
 const memo = <T>(make: (s: Source) => T): ((s: Source) => T) => {
@@ -69,12 +69,12 @@ export const transition = {
 const NAME = "[A-Za-z0-9][A-Za-z0-9_-]*";
 /** A keyframes name (a keyframes token's name), or in JSON an alias. */
 const keyframesName = (s: Source) =>
-  str({
+  reads("link:animation.keyframes", str({
     pattern: new RegExp(`^(?:${NAME}${s === "json" ? `|${ALIAS.source.slice(1, -1)}` : ""})$`),
     what: "a keyframes name",
     patternMsg: (v): IssueText =>
       /^\{[^{}]*\}$/.test(v) ? literalText(v, s) : { problem: `${JSON.stringify(v)} is not a keyframes name`, fix: 'write the name of a keyframes token ("fade-in"), or a reference to it', code: "name.invalid" },
-  });
+  }));
 
 const animationObj = memo((s): DefNode => {
   const { parts } = valueForms(s, "token");

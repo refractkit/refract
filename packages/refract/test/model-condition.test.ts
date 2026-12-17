@@ -298,7 +298,7 @@ describe("types", () => {
       kind: "color",
       value: { kind: "literal", value: { kind: "color", value: "#336699" } },
       computed: { kind: "color", value: "#336699" },
-      overrides: [{ condition: { mode: { theme: "dark" } }, value: { kind: "ref", path: "colors.other" }, computed: { kind: "color", value: "#003366" } }],
+      overrides: [{ condition: { mode: { theme: "dark" } }, source: "colors.x.dark", value: { kind: "ref", path: "colors.other" }, computed: { kind: "color", value: "#003366" } }],
     };
     const model: ThemeModel = {
       context: {

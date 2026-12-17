@@ -25,6 +25,15 @@ export const parseAlias = (s: string): string | undefined => ALIAS.exec(s)?.[1];
 /** The functions core and the colour subsystem ship (A0002.6, Q239). The `functions` hook adds to them at M2.1. */
 export const FUNCTIONS = ["alpha", "contrast", "adjust", "shift", "multiply", "add", "pow", "round"] as const;
 
+/**
+ * How a derivation function's argument becomes the model's `derive`: `operand` is one value (`args: [base, operand]`), `params` an object of
+ * numbers (`params`, `args: [base]`), `candidates` a list of values or `{ candidates, method? }` (`args: [base, ...candidates]`,
+ * `params.method`). A function a subsystem adds reads as `operand`.
+ */
+export const DERIVE_SHAPES: Readonly<Record<(typeof FUNCTIONS)[number], "operand" | "params" | "candidates">> = {
+  alpha: "operand", shift: "operand", multiply: "operand", add: "operand", pow: "operand", round: "operand", adjust: "params", contrast: "candidates",
+};
+
 /** The value-form keys: an object with one of them is a value, never the token or entry form (A0002.5). */
 export const VALUE_KEYS = ["ref", "join", "external", "var", "local", "literal"] as const;
 
