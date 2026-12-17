@@ -53,9 +53,9 @@ interface NodeBase<T = unknown> {
  * What a node's value (or, on a map's key node, the key) names elsewhere in the theme (`reads()`): `token` a token path; `alias` a string that is a
  * reference when it is JSON's `"{path}"`; `mixin` a mixin path; `breakpoint` a breakpoint name; `at-key` a breakpoint name or `@container/size`;
  * `container-size` `"container/size"`; `container` a map of container → size or range; `mode` a map of mode → value (or value → entry);
- * `mode-value` `value` or `mode=value`; `state` a state name (a core state or an alias); `link:<path>` a name that is a token of `<path>` (`link:animation.keyframes`: "fade-in" is `animation.keyframes.fade-in`).
+ * `mode-value` `value` or `mode=value`; `state` a state name (a core state or an alias); `every-breakpoint` the value `true` (utilities `at: true`, a responsive axis) or `"fixed"` (a container's base): every breakpoint of the theme is read, no name; `pair` a light/dark pair (it names the theme mode, which the registry holds); `link:<path>` a name that is a token of `<path>` (`link:animation.keyframes`: "fade-in" is `animation.keyframes.fade-in`).
  */
-export type ReadKind = `link:${string}` | "token" | "alias" | "mixin" | "breakpoint" | "at-key" | "container-size" | "container" | "mode" | "mode-value" | "state";
+export type ReadKind = `link:${string}` | "token" | "alias" | "mixin" | "breakpoint" | "at-key" | "container-size" | "container" | "mode" | "mode-value" | "state" | "pair" | "every-breakpoint";
 
 /** A key of an object: the node plus whether the key may be absent. Optionality belongs to the key, not the node. */
 export interface Prop<N extends AnyNode = AnyNode, O extends boolean = boolean, TO extends boolean = boolean> {
@@ -648,7 +648,8 @@ export function def<T = unknown>(name: string, make: () => SchemaNode<T>, o: { a
 
 /** Marks what a node's value names (`ReadKind`). Returns a new node. */
 export function reads<T extends AnyNode>(kind: ReadKind, n: T): T {
-  return { ...n, reads: kind } as T;
+  const p = n.partial; // the child form of a read node reads the same thing (a brand's table, a child's entry)
+  return { ...n, reads: kind, ...(p && { partial: () => reads(kind, p.call(n) as AnyNode) }) } as T;
 }
 
 /** A node whose value is replaced whole in a merge (A0002.11): its partial is itself. Returns a new node. */

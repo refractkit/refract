@@ -6,6 +6,7 @@ import { CODES } from "../src/core/messages/codes";
 import { buildContext } from "../src/core/model/context";
 import type { ImpliedRegistry } from "../src/core/model/context";
 import { referencesOf } from "../src/core/model/refs";
+import { impliedRegistry } from "../src/core/model/registry";
 import { buildTokens, tokenSlotsOf } from "../src/core/model/tokens";
 import type { Expr, Override, Token } from "../src/core/model/types";
 import { defineSubsystem, token } from "../src/core/subsystem";
@@ -432,22 +433,8 @@ describe("the codes this step adds are registered", () => {
 
 const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
 const FOLDERS = ["colors", "modes", "typography", "layout", "borders", "effects", "animation"];
-/**
- * What S10 implies, for the examples that write a table on a mode the theme does not declare: the modes the tables name (first value
- * `default`), and the theme mode (light and dark) when the theme does not write it. A pair or a `theme` table implies `theme`; S10 owns
- * this rule, so it is only the test's stand-in for passing `implied` to buildContext.
- */
-function impliedOf(raw: R): ImpliedRegistry {
-  const modes: Record<string, (string | true)[]> = {};
-  for (const r of referencesOf(raw, RawTheme))
-    if (r.kind === "mode" && r.target !== "*" && !raw["modes"]?.[r.target]) {
-      const list = (modes[r.target] ??= r.part === "true" ? [] : ["default"]);
-      const v = r.part === "true" ? true : r.part;
-      if (v !== undefined && !list.includes(v)) list.push(v);
-    }
-  if (!raw["modes"]?.theme) modes["theme"] = ["light", "dark", ...(modes["theme"] ?? []).filter((x) => x !== "default" && x !== "light" && x !== "dark")] as string[];
-  return { modes };
-}
+/** The implied registry of S10, for the examples that write a table on a mode the theme does not declare. */
+const impliedOf = (raw: R): ImpliedRegistry => impliedRegistry(raw as never, { grammar: RawTheme }).implied;
 /**
  * One fact per file, about what the example shows: a token path and kind, its value, each override's combination and value
  * (`theme=dark+tone=danger=ref colors.x`, `at:min:md=...`), and the generators it writes (key and data). Chosen per file: a token with

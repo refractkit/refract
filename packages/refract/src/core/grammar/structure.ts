@@ -3,7 +3,7 @@
 // `[{ if: { at }, …its settings }]` (`structureWhen`, built on the token condition: `at` only).
 // Shape only: that a ref names a length token, `maxWidth` of a `fixed` container being a breakpoint name or px, and that an `at`
 // names a breakpoint are M1.T2's; the set of keywords of a CSS string (`align`, `wrap`) is the build's.
-import { bool, choice, def, num, obj, oneOf, opt, rec, req, str } from "../schema/builder.js";
+import { bool, choice, def, num, obj, oneOf, opt, reads, rec, req, str } from "../schema/builder.js";
 import type { DefNode, Prop } from "../schema/builder.js";
 import { structureWhen } from "./conditions.js";
 import { META } from "./meta.js";
@@ -127,7 +127,7 @@ const grid = memo((s) => {
 
 const container = memo((s) => {
   const child = {
-    base: opt(keyword("base", ["fixed", "fluid"])),
+    base: opt(reads("every-breakpoint", keyword("base", ["fixed", "fluid"]))),
     inset: opt(refOrLength(s, "Inset")),
     maxWidth: opt(valueForms(s, "css").value),
     direction: opt(keyword("direction", ["row", "column"])),

@@ -176,7 +176,7 @@ export const globalPseudo = (s: Source, hasAxes: boolean): DefNode => (hasAxes ?
 const container = def("PartContainer", () =>
   choice(
     [
-      [{ type: "string" }, name()],
+      [{ type: "string" }, reads("container-size", name())],
       [{ type: "boolean" }, lit(true, { msg: (v) => ({ problem: `container: ${String(v)} is not a form`, fix: "write true, a container name from the top-level containers, or leave container out" }) })],
     ],
     { expect: "a container name, or true" },
@@ -233,8 +233,8 @@ const SETTINGS = ["$default", "$part", "$responsive"];
 const responsive = def("AxisResponsive", () =>
   choice(
     [
-      [{ type: "boolean" }, lit(true, { msg: (v) => ({ problem: `responsive: ${String(v)} is not a form`, fix: "write true (every breakpoint), a list of breakpoint names, or leave it out" }) })],
-      [{ type: "array" }, arr(name(), { unique: (v) => ({ problem: `${JSON.stringify(v)} is listed twice`, fix: "list each breakpoint once" }), minItems: { n: 1, msg: { problem: "an empty breakpoint list", fix: 'write the breakpoints (["md", "lg"]), true for all, or leave it out', code: "shape.empty" }, inPartial: false } })],
+      [{ type: "boolean" }, reads("every-breakpoint", lit(true, { msg: (v) => ({ problem: `responsive: ${String(v)} is not a form`, fix: "write true (every breakpoint), a list of breakpoint names, or leave it out" }) }))],
+      [{ type: "array" }, arr(reads("breakpoint", name()), { unique: (v) => ({ problem: `${JSON.stringify(v)} is listed twice`, fix: "list each breakpoint once" }), minItems: { n: 1, msg: { problem: "an empty breakpoint list", fix: 'write the breakpoints (["md", "lg"]), true for all, or leave it out', code: "shape.empty" }, inPartial: false } })],
     ],
     { expect: 'true or a list of breakpoint names (["md", "lg"])', typeHint: (v) => (typeof v === "string" ? `write a list: ["${v}"]` : undefined) },
   ),

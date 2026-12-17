@@ -487,6 +487,8 @@ function removedOf(r: Reference, parent: Facts, merged: Facts): { what: string; 
     }
     case "state":
       return { what: "the state", name: JSON.stringify(r.target), path: `states.${r.target}` };
+    case "pair": // a pair resolves always (`resolves`), so it is never dangling
+      return { what: "the theme mode", name: "theme", path: "modes.theme" };
   }
 }
 const label = (r: Reference): string =>

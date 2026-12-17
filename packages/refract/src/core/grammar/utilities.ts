@@ -87,7 +87,7 @@ const family = () =>
     const props: Record<string, Prop> = {
         states: opt(list(state)),
         env: opt(list(env)),
-        at: opt(choice([[{ type: "boolean" }, all("at")], [{ type: "array" }, list(reads("breakpoint", name()))]], { expect: "true or a list of breakpoint names", typeHint: listHint })),
+        at: opt(choice([[{ type: "boolean" }, reads("every-breakpoint", all("at"))], [{ type: "array" }, list(reads("breakpoint", name()))]], { expect: "true or a list of breakpoint names", typeHint: listHint })),
         containers: opt(choice([[{ type: "boolean" }, all("containers")], [{ type: "array" }, list(container)]], { expect: 'true or a list of "<container>/<size>"', typeHint: listHint })),
         modes: opt(list(modeRef)),
         include: opt(include),

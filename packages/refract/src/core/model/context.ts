@@ -20,6 +20,8 @@ export interface ImpliedRegistry {
   breakpoints?: Raw["breakpoints"];
   containers?: Raw["containers"];
   modes?: Readonly<Record<string, readonly (string | true)[]>>;
+  /** Every use that implied an entry (raw-theme paths), whole: the note lists a few, the manifest keeps them all. `buildContext` ignores it. */
+  uses?: { modes: Readonly<Record<string, readonly string[]>>; breakpoints?: readonly string[] };
 }
 export interface BuiltContext {
   context: Context;

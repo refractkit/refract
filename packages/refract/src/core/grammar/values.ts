@@ -105,7 +105,7 @@ const pairText = (n: number): IssueText => ({
   code: "shape.wrong-form",
 });
 /** A light/dark pair (ADR 0002 d5, Q283): exactly two items, each `item` (the slot's own value, never a token form). Which mode they are is the model's (M1.T2). */
-export const pairOf = (item: AnyNode) => arr(item, { minItems: { n: 2, msg: pairText }, maxItems: { n: 2, msg: pairText } });
+export const pairOf = (item: AnyNode) => reads("pair", arr(item, { minItems: { n: 2, msg: pairText }, maxItems: { n: 2, msg: pairText } }));
 
 /** The properties whose list is written as one string, and the joiner (the others: "write one string"). */
 const JOINERS: Readonly<Record<string, string>> = {

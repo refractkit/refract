@@ -11,14 +11,16 @@ import { STANDARD_BREAKPOINTS } from "./context.js";
 type Seg = string | number;
 type Dict = Record<string, unknown>;
 
-export type ReferenceKind = "token" | "mixin" | "breakpoint" | "container" | "mode" | "state";
-/** One place a theme names something: `target` is the name (a token path, a breakpoint, a container, a mode, a state), `part` a container's size or a mode's value. */
+export type ReferenceKind = "token" | "mixin" | "breakpoint" | "container" | "mode" | "state" | "pair";
+/** One place a theme names something: `target` is the name (a token path, a breakpoint, a container, a mode, a state; `*` for every breakpoint, or a mode value that names no mode), `part` a container's size or a mode's value. */
 export interface Reference {
   kind: ReferenceKind;
   target: string;
   part?: string;
   /** Where the name is written. */
   path: Seg[];
+  /** A mode named by a token's `modes` table (`part` is the table's value): a use that declares the value, as a condition does not. */
+  table?: boolean;
   /** The name is a map key (a state block's name): dropping the reader is deleting the key, not the entry it sits in. */
   key?: boolean;
 }
@@ -72,9 +74,15 @@ function collect(kind: NonNullable<AnyNode["reads"]>, v: unknown, path: Seg[], k
     case "mode":
       if (isPlain(v)) for (const [mode, x] of Object.entries(v)) {
         if (typeof x === "string") push({ kind: "mode", target: mode, part: x }, [...path, mode]);
-        else if (isPlain(x)) for (const value of Object.keys(x)) push({ kind: "mode", target: mode, part: value }, [...path, mode, value]);
+        else if (isPlain(x)) for (const value of Object.keys(x)) push({ kind: "mode", target: mode, part: value, table: true }, [...path, mode, value]);
         else push({ kind: "mode", target: mode }, [...path, mode]);
       }
+      return;
+    case "pair":
+      push({ kind: "pair", target: "*" });
+      return;
+    case "every-breakpoint":
+      if (v === true || v === "fixed") push({ kind: "breakpoint", target: "*" });
       return;
     case "mode-value":
       if (typeof v === "string") {
@@ -239,7 +247,7 @@ export function resolves(f: Facts, r: Reference): boolean {
     case "mixin":
       return hasPath(f, r.target, false);
     case "breakpoint":
-      return f.breakpoints.has(r.target);
+      return r.target === "*" || f.breakpoints.has(r.target);
     case "container": {
       const sizes = f.containers.get(r.target);
       return sizes !== undefined && (r.part === undefined || sizes.includes(r.part));
@@ -249,6 +257,8 @@ export function resolves(f: Facts, r: Reference): boolean {
       const vs = f.modes.get(r.target);
       return vs !== undefined && (r.part === undefined || vs.includes(r.part));
     }
+    case "pair":
+      return true;
     case "state":
       return (CORE_STATES as readonly string[]).includes(r.target) || f.states.has(r.target);
   }
