@@ -17,6 +17,18 @@ const test = (t: Test): JsonSchema =>
         ? { type: "object", not: { propertyNames: { not: { pattern: checkPattern(t.hasKey) } } } } // some key matches
         : {};
 
+/** A reference a `jsonRules` fragment may use: no `$new`, `$replace` or `null` anywhere below (a brand changes values only). */
+export const NO_MARKS_REF = "#/$defs/NoMarks";
+const NO_MARKS: JsonSchema = {
+  anyOf: [
+    { type: "object", properties: { $new: false, $replace: false }, additionalProperties: { $ref: NO_MARKS_REF } },
+    { type: "array", items: { $ref: NO_MARKS_REF } },
+    { type: "string" },
+    { type: "number" },
+    { type: "boolean" },
+  ],
+};
+
 export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSchema {
   const table = new DefTable<JsonSchema>((b) => JSON.stringify(b));
 
@@ -41,6 +53,7 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
     if (required.length > 0) out["required"] = required;
     if (n.opts.minProps) out["minProperties"] = n.opts.minProps.n;
     if (n.opts.maxProps) out["maxProperties"] = n.opts.maxProps.n;
+    if (n.opts.jsonRules && n.opts.jsonRules.length > 0) out["allOf"] = n.opts.jsonRules.map((r) => ({ ...r }));
     const lines = proseOf(n);
     const rest = n.opts.rest;
     if (!rest) {
@@ -128,5 +141,6 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
   table.visit(root, schema);
   const $defs: Record<string, JsonSchema> = {};
   for (const e of table.finish()) $defs[e.name] = e.body!;
+  if (JSON.stringify($defs).includes(NO_MARKS_REF)) $defs["NoMarks"] = NO_MARKS;
   return { $schema: "https://json-schema.org/draft/2020-12/schema", ...(o.id !== undefined && { $id: o.id }), $ref: `#/$defs/${root.name}`, $defs };
 }

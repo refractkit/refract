@@ -17,7 +17,11 @@ const labelKey = str({
 const colorAt = def("LadderPin", () =>
   choice(
     [
-      [{ type: "string" }, str({ what: "a colour" })],
+      [
+        { type: "string" },
+        // a pin is a colour literal, never a reference: a braced string is refused in either form
+        str({ what: "a colour", pattern: /^(?!\{[^{}]*\}$)/, patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is a reference, and a pin is a colour`, fix: "write the colour itself, or { l, c?, h? }", code: "shape.pattern" }) }),
+      ],
       [{ type: "object" }, obj({ l: req(num({ min: 0, max: 100 }), "a pinned label has its lightness l (0–100)"), c: opt(num({ min: 0 })), h: opt(num()) }, { what: "a pin", where: "a pin (keys: l, c, h)" })],
     ],
     { expect: "a colour or { l, c?, h? }" },

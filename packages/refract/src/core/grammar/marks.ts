@@ -32,4 +32,9 @@ export const marked = <V extends AnyNode>(o: ObjOptions<V>, noun = "token"): Obj
   tsDeny: o.tsDeny ?? Object.keys(o.deny ?? {}),
   partialProps: { ...o.partialProps, ...Object.fromEntries(KEYS.map((k) => [k, mark(k)])) },
   partialRefine: { reads: [...KEYS], rule: markRules(noun) },
+  // the schema states the same: a marker has company (beside content or metadata), and the two do not come together
+  partialJsonRules: [
+    ...KEYS.map((k) => ({ if: { required: [k], properties: { [k]: true } }, then: { minProperties: 2 } })),
+    { not: { required: [...KEYS], properties: { $new: true, $replace: true } } },
+  ],
 });

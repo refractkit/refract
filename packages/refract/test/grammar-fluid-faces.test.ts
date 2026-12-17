@@ -99,10 +99,10 @@ describe("2. rejected, with a fix", () => {
     }
   });
   it("follow: container needs from and to", () => {
-    expect(text(fail(sp({ follow: "container" }), false))).toContain('needs both from and to');
-    expect(text(fail(sp({ follow: "container", from: "@card/sm" }), false))).toContain("needs both");
-    expect(text(fail(sp({ follow: "container", from: "md", to: "@card/lg" }), false))).toContain("viewport size");
-    expect(text(fail(sp({ from: "@card/sm", to: "@card/lg" }), false))).toContain("container size");
+    expect(text(fail(sp({ follow: "container", base: 5 }), false))).toContain('needs both from and to');
+    expect(text(fail(sp({ follow: "container", from: "@card/sm", base: 5 }), false))).toContain("needs both");
+    expect(text(fail(sp({ follow: "container", from: "md", to: "@card/lg", base: 5 }), false))).toContain("viewport size");
+    expect(text(fail(sp({ from: "@card/sm", to: "@card/lg", base: 5 }), false))).toContain("container size");
   });
   it("a follow that is not a range to follow", () => {
     const [m] = fail(fs({ follow: "page", base: 20 }));
@@ -224,8 +224,8 @@ describe("3. goldens and agreement", () => {
   });
   it("Ajv agrees with the check but for the refine-only rules (listed above: follow without from/to, container/viewport size, from equal to)", () => {
     // Carried by Ajv: the shapes. Not carried: `refine` rules, which `fail(…, false)` lists in section 2.
-    expect(validate(fs({ follow: "container" }))).toBe(true);
-    expect(validate(fs({ from: 480, to: 480 }))).toBe(true);
+    expect(validate(fs({ follow: "container", base: 20 }))).toBe(true);
+    expect(validate(fs({ from: 480, to: 480, base: 20 }))).toBe(true);
     expect(validate(fs({ follow: "page" }))).toBe(false);
     expect(validate(fs({ steps: ["a"] }))).toBe(false);
   });
@@ -336,7 +336,7 @@ describe("77b. review fixes (Q573, Q574, F3-F11)", () => {
   });
 
   it("F6: a root fluid with no large end", () => {
-    for (const f of [{}, { to: "lg" }]) expect(text(fail(fs(f), false))).toContain("set the large end: base or ratio");
+    for (const f of [{}, { to: "lg" }]) expect(text(fail(fs(f)))).toContain("set the large end: base or ratio"); // the schema carries it too (anyOf base, ratio)
     pass(fs({ ratio: 1.2 }));
     expect(checkShape(RawTheme.partial(), { format: 2, typography: { fontSize: { fluid: {} } } })).toEqual([]);
   });

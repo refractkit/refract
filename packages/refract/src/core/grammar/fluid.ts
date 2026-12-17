@@ -96,6 +96,8 @@ const fluidObj = (root: boolean): ObjNode =>
       // Only `value` is a key in the TS type: it keeps `{ base: 16, fluid: { to, value } }` an error there; the others are messages.
       tsDeny: ["value"],
       refine: root ? [RULE, LARGE_END] : RULE,
+      // the schema states the large end as well (the runtime message is LARGE_END's)
+      ...(root && { jsonRules: [{ anyOf: [{ required: ["base"], properties: { base: true } }, { required: ["ratio"], properties: { ratio: true } }] }] }),
     },
   );
 

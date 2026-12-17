@@ -398,7 +398,7 @@ export type External = {
  * a foreign variable (keys: var, fallback)
  */
 export type Var = {
-  var: string;
+  var: `--${string}`;
   fallback?: Value;
   /** a derivation names a theme token as its source; give the external or var its own token (colors.parent: { external: "colors.brand" }), then derive over ref("colors.parent") */
   readonly modifiers?: never;
@@ -2883,7 +2883,7 @@ export type CssJoin = {
  * a foreign variable (keys: var, fallback)
  */
 export type CssVar = {
-  var: string;
+  var: `--${string}`;
   fallback?: CssValue;
   /** a derivation names a theme token as its source; give the external or var its own token (colors.parent: { external: "colors.brand" }), then derive over ref("colors.parent") */
   readonly modifiers?: never;

@@ -320,9 +320,9 @@ export interface ArrOptions {
   /** When true, `partial()` maps the item to its partial (a list whose items are child-theme objects). Default false. */
   partialItems?: boolean;
   /** Fewer items than `n` is one issue at the list's path with `msg` (`join: []`). JSON Schema `minItems`. */
-  minItems?: { n: number; msg: IssueText; /** `false`: a child theme's `partial()` drops the rule (an empty list replaces the parent's whole). */ inPartial?: false };
+  minItems?: { n: number; msg: IssueText | ((length: number) => IssueText); /** `false`: a child theme's `partial()` drops the rule (an empty list replaces the parent's whole). */ inPartial?: false };
   /** More items than `n` is one issue at the list's path with `msg` (a light/dark pair has two). JSON Schema `maxItems`. */
-  maxItems?: { n: number; msg: IssueText };
+  maxItems?: { n: number; msg: IssueText | ((length: number) => IssueText) };
   /** Two equal items (strings or numbers) are an issue at the later item, with this text (JSON Schema `uniqueItems`). */
   unique?: (item: unknown, index: number, first: number) => IssueText;
   /** The fix for a value that is not a list (a string written for a one-item list). */
@@ -336,8 +336,8 @@ export function arr<N extends AnyNode>(item: N, o: ArrOptions = {}): ArrNode<Inf
     check(v, p, e) {
       if (fnIssue(v, p, e)) return;
       if (!Array.isArray(v)) return push(e, p, "type", `expected a list, got ${show(v)}`, o.typeHint?.(v) ?? "write a list");
-      if (o.minItems && v.length < o.minItems.n) pushMessage(e, p, "missing", o.minItems.msg, "add an item");
-      if (o.maxItems && v.length > o.maxItems.n) pushMessage(e, p, "type", o.maxItems.msg, "remove an item");
+      if (o.minItems && v.length < o.minItems.n) pushMessage(e, p, "missing", typeof o.minItems.msg === "function" ? o.minItems.msg(v.length) : o.minItems.msg, "add an item");
+      if (o.maxItems && v.length > o.maxItems.n) pushMessage(e, p, "type", typeof o.maxItems.msg === "function" ? o.maxItems.msg(v.length) : o.maxItems.msg, "remove an item");
       for (let i = 0; i < v.length; i++) {
         if (!(i in v)) push(e, [...p, i], "type", "expected a value, got nothing", "write a value or remove it");
         else {
@@ -440,6 +440,13 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   refine?: Refine;
   /** A rule that `partial()` keeps (and adds to `refine`'s absence): it reads the child form's own keys (the markers). Runtime-only. */
   partialRefine?: Refine;
+  /**
+   * JSON Schema fragments the object also carries (`allOf`), for a rule the schema can state that the shape cannot: "base or ratio",
+   * "a marker has company". The runtime check does not read them (its own rule says the same, with a message). Dropped by `partial()`.
+   */
+  jsonRules?: readonly Readonly<Record<string, unknown>>[];
+  /** `jsonRules` for the child form: `partial()` keeps these instead. */
+  partialJsonRules?: readonly Readonly<Record<string, unknown>>[];
 }
 
 /** A closed object. Missing required keys are reported first. An `undefined` value is an absent key. */
@@ -531,11 +538,11 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
         ...o.rest,
         value: o.mapNull === false ? (o.rest.value.partial?.() ?? o.rest.value) : orNull(o.rest.value.partial?.() ?? o.rest.value),
       };
-      const { partialProps: _dropped, minProps, refine: _refine, partialRefine, deny, ...keepOpts } = o;
+      const { partialProps: _dropped, minProps, refine: _refine, partialRefine, jsonRules: _json, partialJsonRules, deny, ...keepOpts } = o;
       // A key the partial takes as a prop (`$new`) is no longer denied.
       const denied = deny && Object.fromEntries(Object.entries(deny).filter(([k]) => !has(o.partialProps ?? {}, k)));
       const tsDeny = o.tsDeny?.filter((k) => !has(o.partialProps ?? {}, k));
-      return objImpl(pp, { ...keepOpts, ...(denied && Object.keys(denied).length > 0 && { deny: denied }), ...(tsDeny && { tsDeny }), ...(minProps && minProps.inPartial !== false && { minProps }), ...(partialRefine && { refine: partialRefine }), rest }) as ObjNode<PartialOf<unknown>>;
+      return objImpl(pp, { ...keepOpts, ...(denied && Object.keys(denied).length > 0 && { deny: denied }), ...(tsDeny && { tsDeny }), ...(minProps && minProps.inPartial !== false && { minProps }), ...(partialRefine && { refine: partialRefine }), ...(partialJsonRules && { jsonRules: partialJsonRules }), rest }) as ObjNode<PartialOf<unknown>>;
     },
   };
 }

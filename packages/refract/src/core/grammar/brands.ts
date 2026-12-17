@@ -2,6 +2,7 @@
 // existing tokens: the token slots of each domain in their child form, plus `route: "island"`. Everything else is refused with the rule.
 import { def, isPlain, obj, oneOf, opt, rec } from "../schema/builder.js";
 import type { AnyNode, DefNode, IssueText, Prop, RefineIssue } from "../schema/builder.js";
+import { NO_MARKS_REF } from "../schema/emit-json.js";
 import { META } from "./meta.js";
 import { name } from "./names.js";
 
@@ -54,6 +55,9 @@ export const brands = (domains: Readonly<Record<string, DefNode>>, suffix: strin
         deny: DENY,
         tsDeny: [], // the type is closed already: completion offers the domains, route and metadata only
         minProps: { n: 1, msg: EMPTY },
+        // the schema states the Q575 rule too: no $new, $replace or null anywhere below a domain (the runtime walk gives the message)
+        jsonRules: [{ properties: Object.fromEntries(domainKeys.map((k) => [k, { $ref: NO_MARKS_REF }])) }],
+        partialJsonRules: [{ properties: Object.fromEntries(domainKeys.map((k) => [k, { $ref: NO_MARKS_REF }])) }],
         refine: [
           { reads: domainKeys, rule: (v) => (Object.keys(v).filter((k) => v[k] !== undefined).length > 0 && !domainKeys.some((k) => nonEmpty(v[k])) ? [{ kind: "missing" as const, text: EMPTY }] : []) },
           {
