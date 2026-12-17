@@ -183,7 +183,7 @@ describe("2. child markers", () => {
     }
   });
   it("the TS types: RawThemePartial carries them as true, RawTheme does not", () => {
-    const ok: RawThemePartial = { format: 2, colors: { brand: { base: "#000", $new: true } }, components: { card: { $replace: true, parts: { root: {} } } }, brands: { blue: null } };
+    const ok: RawThemePartial = { format: 2, extends: "./parent.json", colors: { brand: { base: "#000", $new: true } }, components: { card: { $replace: true, parts: { root: {} } } }, brands: { blue: null } };
     expect(ok).toBeDefined();
     // @ts-expect-error only true
     const bad: RawThemePartial = { format: 2, colors: { brand: { base: "#000", $new: false } } };

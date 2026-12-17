@@ -71,7 +71,7 @@ describe("utilities", () => {
     expect(errors(theme(null)).length).toBeGreaterThan(0);
   });
   it("the types", () => {
-    const ok: RawThemePartial = { format: 2, utilities: { spacing: true, radii: null, colors: { states: ["hover"], at: true } } };
+    const ok: RawThemePartial = { format: 2, extends: "./parent.json", utilities: { spacing: true, radii: null, colors: { states: ["hover"], at: true } } };
     expect(ok).toBeDefined();
     const full: RawThemeType = { format: 2, utilities: { colors: { include: ["colors.brand"] }, mixins: ["colors.mixins.solid"] } };
     expect(full).toBeDefined();

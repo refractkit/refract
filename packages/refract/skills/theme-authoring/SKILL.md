@@ -17,13 +17,12 @@ patch. Full narrative reference lives in [`docs/authoring.md`](https://github.co
 
 ## Frame the theme
 
-- **Type it.** `export const raw = defineTheme({ … })`, with
-  `import { defineTheme } from "@theme-registry/refract"`. It gives autocomplete, rejects a wrong
+- **Type it.** `export default { … } satisfies RawThemeInput`, with
+  `import type { RawThemeInput } from "@theme-registry/refract"` (a child theme: `{ extends: parent, … } satisfies RawThemePartialInput`). It gives autocomplete, rejects a wrong
   shape, and checks every `ref("…")` path, component composition field (`colors: "solid.primary"`)
   and subsystem recipe value (`background: "brand"`, `fontSize: "3xl"`) against the theme: an
   unknown one fails `tsc` naming it, and a token path left as a bare string in `css` fails with
   `Write ref("…")`. A red squiggle means the theme is wrong; fix the theme, not the types.
-  (`satisfies RawTheme` still works and checks the shape only.)
 - **Breakpoints first.** `breakpoints: { name: minWidthPx }`. Every responsive override
   references these names, so settle them before anything else (a `0`-width base is fine).
   Breakpoints, containers, and the shared responsive/variant/target/modes/states vocabulary
@@ -145,6 +144,6 @@ through the adapter's `naming.className` (`kind: "utility"`); `shortNames()` fro
   `.tokens` / `.classes`). See **adapter-usage** for the call surface.
 - Building to disk? Run `refract build` and check the files under each `outDir` — see
   **build-config**.
-- Typecheck the `satisfies RawTheme` / `defineTheme` (an `Unknown token path` error names the typo).
+- Typecheck the `satisfies RawThemeInput` theme (an `Unknown token path` error names the typo).
 - MCP server connected? Run `validateTheme` (all problems at once) and `diffTheme` (the edit's blast
   radius) against the real adapters *before* writing — see **Agent tools** above.

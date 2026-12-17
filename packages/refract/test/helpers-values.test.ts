@@ -1,19 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { defineTheme, local, ref, tokens } from "../src/index";
+import { local, ref, tokens } from "../src/index";
 import { checkShape } from "../src/core/schema/index";
 import { RawTheme } from "../src/subsystems/index";
+import type { RawThemeInput } from "../src/index";
 
-describe("defineTheme", () => {
-  it("injects format first", () => {
-    const t = defineTheme({ colors: { brand: "#0af" } });
-    expect(t).toEqual({ format: 2, colors: { brand: "#0af" } });
-    expect(Object.keys(t)[0]).toBe("format");
-  });
-  it("passes the shape check", () => expect(checkShape(RawTheme, defineTheme({ colors: { brand: "#0af" } }))).toEqual([]));
-  it("keeps a format the author wrote", () => {
-    // @ts-expect-error format 3 is a type error; the check reports it
-    expect(defineTheme({ format: 3, colors: {} }).format).toBe(3);
-  });
+describe("a theme written with satisfies", () => {
+  it("passes the shape check", () => expect(checkShape(RawTheme, { format: 2, colors: { brand: "#0af" } } satisfies RawThemeInput)).toEqual([]));
 });
 
 describe("ref and local", () => {

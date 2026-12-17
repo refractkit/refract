@@ -55,6 +55,8 @@ export interface Prop<N extends AnyNode = AnyNode, O extends boolean = boolean, 
   readonly missingHint?: string;
   /** Required in the data but optional in the TS type (a key a helper injects, such as `format`). */
   readonly tsOptional?: TO;
+  /** Optional in the data, required in the TS type (a child theme's `extends`: set by `tsKeep` in `partial()`). */
+  readonly tsRequired?: boolean;
 }
 type AnyProp = Prop<AnyNode, boolean, boolean>;
 
@@ -403,6 +405,10 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   typeHint?: (v: unknown) => string | undefined;
   /** Keys that stay required in `partial()`. */
   keep?: readonly string[];
+  /** Keys the TS type writes optional while the data requires them (an imported parent object's `format`). */
+  tsOptionalKeys?: readonly string[];
+  /** Keys that are required in the TS type of `partial()` only (the data and the JSON Schema keep them optional). */
+  tsKeep?: readonly string[];
   /** `false`: a map entry may not be `null` in `partial()`. */
   mapNull?: boolean;
   /** One issue at the object's own path replaces the per-key "missing" issues (they stay in the schema as required keys). */
@@ -531,7 +537,7 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
       const pp: Record<string, AnyProp> = {};
       for (const [k, pr] of Object.entries(props)) {
         const node = pr.node.partial ? pr.node.partial() : pr.node;
-        pp[k] = { ...pr, node, optional: !o.keep?.includes(k) };
+        pp[k] = { ...pr, node, optional: !o.keep?.includes(k), ...(o.tsKeep?.includes(k) && { tsRequired: true }) };
       }
       for (const [k, x] of Object.entries(o.partialProps ?? {})) pp[k] = toProp(x);
       const rest = o.rest && {

@@ -14,7 +14,7 @@ const run = (body: string, spans = false): string[] => {
   const dir = mkdtempSync(join(tmpdir(), "strict-"));
   try {
     const file = join(dir, "probe.ts");
-    writeFileSync(file, `import { defineTheme, ref } from ${JSON.stringify(SRC.replace(/\.ts$/, ""))};\n${body}\nexport { defineTheme, ref };\n`);
+    writeFileSync(file, `import { ref } from ${JSON.stringify(SRC.replace(/\.ts$/, ""))};\nimport type { RawThemeInput } from ${JSON.stringify(SRC.replace(/\.ts$/, ""))};\n${body}\nexport { ref };\n`);
     const program = ts.createProgram([file], { strict: true, noEmit: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, skipLibCheck: true, types: [] });
     return ts.getPreEmitDiagnostics(program).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n") + (spans ? `\n${d.file?.text.slice(d.start, d.start! + d.length!)}` : ""));
   } finally {
@@ -27,10 +27,10 @@ const augment = (options = "", module = TOKENS) => `declare module ${JSON.string
 }`;
 
 describe("with a tokens augmentation (strictTokens on)", () => {
-  it("a known path passes", () => expect(run(`${augment()}\nref("colors.brand");\ndefineTheme({ colors: { x: { base: { ref: "colors.ink" } } } });`)).toEqual([]));
+  it("a known path passes", () => expect(run(`${augment()}\nref("colors.brand");\n({ colors: { x: { base: { ref: "colors.ink" } } } } satisfies RawThemeInput);`)).toEqual([]));
   it("an unknown path in ref() is an error", () => expect(run(`${augment()}\nref("colors.nope");`).join("\n")).toContain("not assignable"));
   it("an unknown path in a value object is an error naming the path", () => {
-    const diagnostics = run(`${augment()}\ndefineTheme({ colors: { x: { base: { ref: "colors.nope" as const } } } });`, true).join("\n");
+    const diagnostics = run(`${augment()}\n({ colors: { x: { base: { ref: "colors.nope" as const } } } } satisfies RawThemeInput);`, true).join("\n");
     expect(diagnostics).toContain("colors.nope");
   });
 });
@@ -45,5 +45,5 @@ describe("with an augmentation through the package entry (what tokens.d.ts write
 
 describe("with strictTokens: false", () => {
   const options = "interface RefractTypeOptions { strictTokens: false }";
-  it("an unknown path passes", () => expect(run(`${augment(options)}\nref("colors.nope");\ndefineTheme({ colors: { x: { base: { ref: "colors.nope" } } } });`)).toEqual([]));
+  it("an unknown path passes", () => expect(run(`${augment(options)}\nref("colors.nope");\n({ colors: { x: { base: { ref: "colors.nope" } } } } satisfies RawThemeInput);`)).toEqual([]));
 });

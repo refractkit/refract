@@ -159,7 +159,9 @@ const compile = (typed: Typed[]): { failed: Set<string>; extraErrors: string[]; 
   const dir = mkdtempSync(join(tmpdir(), "matrix-"));
   try {
     const file = join(dir, "cells.ts");
-    const lines = typed.map((c, i) => `const c${i}: ${c.type} = ${JSON.stringify(c.theme)};`);
+    // a child theme names its parent in TS (RawThemePartial requires `extends`, ADR 0001 d9): the cell gets one unless it writes its own
+    const withParent = (c: Typed): unknown => (c.type === "RawThemePartial" && c.theme !== null && typeof c.theme === "object" && !Array.isArray(c.theme) ? { extends: "./parent.json", ...c.theme } : c.theme);
+    const lines = typed.map((c, i) => `const c${i}: ${c.type} = ${JSON.stringify(withParent(c))};`);
     const header = [`import type { RawTheme, RawThemePartial } from ${JSON.stringify(TYPES)};`];
     writeFileSync(file, `${header.join("\n")}\n${lines.join("\n")}\nexport {};\n`);
     const program = ts.createProgram([file], { strict: true, noEmit: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, allowImportingTsExtensions: true, skipLibCheck: true, types: [] });

@@ -15,9 +15,11 @@ import type { Source } from "./values.js";
 const FORMAT_FIX = "write format: 2 (refract migrate rewrites a 0.1 theme)";
 const unit = oneOf(["px", "em", "rem"], { msg: (v) => ({ problem: `queryUnit ${typeof v === "string" ? JSON.stringify(v) : "value"} is not a unit`, fix: "write px, em or rem" }) });
 
+// Required in the data, optional in the TS type: an imported parent object is written `satisfies RawThemeInput`, so it has no `format` until the loader adds it.
 const Parent = obj(
   { format: req(lit(2)) },
   {
+    tsOptionalKeys: ["format"],
     rest: { key: str(), value: unknown() },
     what: "an imported raw theme",
     missingAt: { problem: "not a raw theme", fix: "in JSON write a path or a package name; in TS import the parent theme (it has format: 2)" },
@@ -65,7 +67,7 @@ export const rawThemeOf = (source: Source, subsystems: readonly Subsystem[]) => 
       utilities: opt(utilities()),
       ...META,
     },
-    { where: "the top level", what: "a raw theme", keep: ["format"] },
+    { where: "the top level", what: "a raw theme", keep: ["format"], tsKeep: ["extends"] },
   ),
   );
 };

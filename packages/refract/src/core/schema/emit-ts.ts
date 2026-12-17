@@ -70,9 +70,9 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
     return `${text(b, path, false, false, ind)} & { ${miss.map((k) => `${key(k)}?: never`).join("; ")} }`;
   }
 
-  function prop(k: string, p: Prop, path: string, top: boolean, asInput: boolean, ind: string): string[] {
+  function prop(k: string, p: Prop, path: string, top: boolean, asInput: boolean, ind: string, tsOptionalKeys?: readonly string[]): string[] {
     if (p.tsOptional && !top) throw new SchemaEmitError(`tsOptional is only allowed on a root's own keys: ${path}.${k}`);
-    const optional = p.optional || (asInput && p.tsOptional === true);
+    const optional = (p.optional && !p.tsRequired) || (asInput && p.tsOptional === true) || (tsOptionalKeys?.includes(k) ?? false);
     const hint = !p.optional && p.missingHint ? doc([p.missingHint], ind) : [];
     return [...hint, `${ind}${key(k)}${optional ? "?" : ""}: ${text(p.node, `${path}.${k}`, false, false, ind)};`];
   }
@@ -84,7 +84,7 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
     const retired = [...Object.entries(n.opts.retired ?? {}), ...Object.entries(n.opts.deny ?? {}).filter(([k]) => !n.opts.tsDeny || n.opts.tsDeny.includes(k))].filter(([k]) => !(k in n.props));
     if (props.length === 0 && !rest && retired.length === 0) return "Record<string, never>";
     const inner = `${ind}  `;
-    const lines = props.flatMap(([k, p]) => prop(k, p, path, top, asInput, inner));
+    const lines = props.flatMap(([k, p]) => prop(k, p, path, top, asInput, inner, n.opts.tsOptionalKeys));
     for (const [k, t] of retired) lines.push(...doc([t.fix ? `${t.problem}; ${t.fix}` : t.problem], inner), `${inner}readonly ${key(k)}?: never;`);
     // A key a `has` branch excludes and the object already denies (`deny`, `retired`) is written once: a repeated one is a duplicate identifier.
     for (const k of never) if (!retired.some(([r]) => r === k)) lines.push(`${inner}${key(k)}?: never;`);
@@ -93,7 +93,7 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
       const keyType = rest.key.tag === "str" && rest.key.opts.tsKey ? rest.key.opts.tsKey : "string";
       // A `string` index signature must accept every named key's type; a pattern key type (tsKey) needs only those it matches.
       if (keyType === "string") for (const [k, p] of props) for (const x of members(p.node, `${path}.${k}`, false, false, inner)) if (!m.includes(x)) m.push(x);
-      if ((never.length > 0 || retired.length > 0 || props.some(([, p]) => p.optional || (asInput && p.tsOptional === true))) && !m.includes("undefined")) m.push("undefined");
+      if ((never.length > 0 || retired.length > 0 || props.some(([k, p]) => p.optional || (asInput && p.tsOptional === true) || (n.opts.tsOptionalKeys?.includes(k) ?? false))) && !m.includes("undefined")) m.push("undefined");
       const near = nearKeysOf(n);
       const long = near.filter((k) => k.length >= 5);
       const short = near.filter((k) => k.length === 4);

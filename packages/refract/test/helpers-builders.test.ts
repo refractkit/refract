@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { add, adjust, alpha, and, aria, at, axis, contrast, defineTheme, env, has, mode, multiply, pow, ref, round, shift, state, tokens, within } from "../src/index";
+import { add, adjust, alpha, and, aria, at, axis, contrast, env, has, mode, multiply, pow, ref, round, shift, state, tokens, within } from "../src/index";
+import type { RawThemeInput } from "../src/index";
 import { KEY_ORDER } from "../src/core/helpers/conditions";
 import { CONDITION_KEYS } from "../src/core/grammar/conditions";
 import { checkShape } from "../src/core/schema/index";
@@ -111,7 +112,8 @@ describe("same as the golden stand-in", () => {
 });
 
 describe("a theme written with the builders", () => {
-  const built = defineTheme({
+  const built = ({
+    format: 2,
     colors: { brand: "#06f", ink: "#111", white: "#fff", shade: { base: alpha("colors.ink", 0.1) }, on: { base: contrast("colors.brand", [ref("colors.white"), ref("colors.ink")]) } },
     layout: { spacing: { gutter: { base: 8, when: [{ if: at("md"), value: 12 }] } } },
     components: {
@@ -129,7 +131,7 @@ describe("a theme written with the builders", () => {
         },
       },
     },
-  });
+  } satisfies RawThemeInput);
   const byHand = {
     format: 2,
     colors: {

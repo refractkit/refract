@@ -4,7 +4,7 @@ import * as api from "../src/index";
 describe("the main entry's runtime exports", () => {
   it("are exactly the helpers and the builders", () => {
     const expected = [
-      "defineTheme", "local", "ref", "tokens",
+      "local", "ref", "tokens",
       "add", "adjust", "alpha", "contrast", "multiply", "pow", "round", "shift",
       "and", "aria", "at", "axis", "env", "has", "mode", "state", "within",
     ];

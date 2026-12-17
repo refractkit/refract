@@ -26,3 +26,6 @@ test.raw.ts
 
 # Docs kit — maintained out of tree (untracked by decision 2026-07-23)
 theme-authoring-kit/
+
+# Completion gate output (scripts/completion.mjs)
+scripts/out/

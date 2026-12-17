@@ -11,7 +11,7 @@ export type RawTheme = {
   /** add format: 2 (refract check --fix adds it to a 0.2 theme; refract migrate rewrites a 0.1 theme) */
   format: 2;
   extends?: string | {
-    format: 2;
+    format?: 2;
     /** 0.1's extends: { prefix } is external: { prefix } in 0.2; write external: { prefix: "<v>" }; extends names a parent theme (refract migrate rewrites both) */
     readonly prefix?: never;
     [k: string]: unknown | 2 | undefined;
@@ -83,7 +83,7 @@ export type RawThemeInput = {
   /** add format: 2 (refract check --fix adds it to a 0.2 theme; refract migrate rewrites a 0.1 theme) */
   format?: 2;
   extends?: string | {
-    format: 2;
+    format?: 2;
     /** 0.1's extends: { prefix } is external: { prefix } in 0.2; write external: { prefix: "<v>" }; extends names a parent theme (refract migrate rewrites both) */
     readonly prefix?: never;
     [k: string]: unknown | 2 | undefined;
@@ -7330,7 +7330,7 @@ export type RawThemePartial = {
   $schema?: string;
   /** add format: 2 (refract check --fix adds it to a 0.2 theme; refract migrate rewrites a 0.1 theme) */
   format: 2;
-  extends?: string | {
+  extends: string | {
     format?: 2;
     /** 0.1's extends: { prefix } is external: { prefix } in 0.2; write external: { prefix: "<v>" }; extends names a parent theme (refract migrate rewrites both) */
     readonly prefix?: never;
@@ -7402,7 +7402,7 @@ export type RawThemePartialInput = {
   $schema?: string;
   /** add format: 2 (refract check --fix adds it to a 0.2 theme; refract migrate rewrites a 0.1 theme) */
   format?: 2;
-  extends?: string | {
+  extends: string | {
     format?: 2;
     /** 0.1's extends: { prefix } is external: { prefix } in 0.2; write external: { prefix: "<v>" }; extends names a parent theme (refract migrate rewrites both) */
     readonly prefix?: never;
