@@ -163,7 +163,7 @@ describe("2. child markers", () => {
     expect(m({ colors: { a: { base: "#000", $new: true, $replace: true } } })).toContain("one or the other: $new adds, $replace replaces what the parent has");
     expect(m({ colors: { a: { base: "#000", $new: "yes" } } })).toContain("write $new: true");
     expect(m({ components: { c: { $new: true } } })).toContain("an added component needs its content");
-    for (const d of [{ colors: { $new: true } }, { globals: { $new: true } }, { components: { card: { axes: { size: { $new: true } }, parts: { root: {} } } } }]) expect(m(d)).toContain("markers go on a token, a token child, a component, a part or a mixin");
+    for (const d of [{ colors: { $new: true } }, { globals: { $new: true } }, { components: { card: { axes: { size: { $new: true } }, parts: { root: {} } } } }]) expect(m(d)).toContain("markers go on a token, a token child, a component, a part, a mixin or an axis value");
     // a child writes the token form to mark a bare value; a bare value with a marker is the token form
     passP({ format: 2, colors: { a: { base: "#000", $new: true } } });
   });

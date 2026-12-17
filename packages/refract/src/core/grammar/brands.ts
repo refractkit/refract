@@ -2,7 +2,7 @@
 // existing tokens: the token slots of each domain in their child form, plus `route: "island"`. Everything else is refused with the rule.
 import { def, isPlain, obj, oneOf, opt, rec } from "../schema/builder.js";
 import type { AnyNode, DefNode, IssueText, Prop, RefineIssue } from "../schema/builder.js";
-import { NO_MARKS_REF } from "../schema/emit-json.js";
+import { NO_MARKS_FLUID_REF, NO_MARKS_REF } from "../schema/emit-json.js";
 import { META } from "./meta.js";
 import { name } from "./names.js";
 
@@ -19,15 +19,31 @@ const DENY: Record<string, IssueText> = {
 const CHANGES_ONLY: IssueText = { problem: "a brand changes token values only", fix: "make it a child file with a themes entry" };
 const EMPTY: IssueText = { problem: "an empty brand", fix: 'write what the brand changes (colors: { brand: "#2563eb" }), or remove it', code: "shape.empty" };
 
-/** A brand changes existing tokens: no `$new`, `$replace` or `null` anywhere in its domains (Q575). */
-const walk = (v: unknown, path: (string | number)[], out: RefineIssue[]): void => {
+/** A brand changes existing tokens: no `$new`, `$replace` or `null` anywhere in its domains (Q575), but `fluid: null` (Q585). */
+/** The slots of each domain that have a `fluid` field: the one place a brand may hold a null. */
+type FluidSlots = Readonly<Record<string, readonly string[]>>;
+/**
+ * `fluid: null` removes a scale's fluid, a field of the token (A0002.6, Q478, Q585, Q587): it is a field only on a scaled length slot
+ * (`layout.spacing.fluid`), or in a mode entry of one (`layout.spacing.modes.<mode>.<value>.fluid`, to any depth). A token named
+ * `fluid` in a domain with no such slot is a token, and its `null` a removal (Q575).
+ */
+const isFluidField = (path: readonly (string | number)[], slots: FluidSlots): boolean => {
+  const [domain, slot, ...tail] = path;
+  if (typeof domain !== "string" || typeof slot !== "string" || tail[tail.length - 1] !== "fluid") return false;
+  const mid = tail.slice(0, -1);
+  if (mid.length % 3 !== 0 || !mid.every((x, i) => i % 3 !== 0 || x === "modes")) return false;
+  const of = slots[domain] ?? [];
+  return of.includes(slot) || of.includes("*");
+};
+const walk = (v: unknown, path: (string | number)[], out: RefineIssue[], slots: FluidSlots): void => {
+  if (v === null && isFluidField(path, slots)) return;
   if (v === null) out.push({ path, kind: "type", text: CHANGES_ONLY });
-  else if (Array.isArray(v)) v.forEach((x, i) => walk(x, [...path, i], out));
+  else if (Array.isArray(v)) v.forEach((x, i) => walk(x, [...path, i], out, slots));
   else if (isPlain(v))
     for (const [k, x] of Object.entries(v)) {
       if (k === "$extensions" || x === undefined) continue;
       if (k === "$new" || k === "$replace") out.push({ path: [...path, k], kind: "unknown-key", text: CHANGES_ONLY });
-      else walk(x, [...path, k], out);
+      else walk(x, [...path, k], out, slots);
     }
 };
 /** A domain has something to change when it holds a key besides its metadata. */
@@ -37,10 +53,12 @@ const nonEmpty = (d: unknown): boolean => isPlain(d) && Object.keys(d).some((k) 
  * `brands: { <name>: <brand> }`. `domains` are the brand forms of the theme's domains (token slots only, in the child form);
  * the entry's own `partial()` is itself (a child theme writes the same entry or `null`, Q461), so its rules hold in both.
  */
-export const brands = (domains: Readonly<Record<string, DefNode>>, suffix: string): AnyNode => {
+export const brands = (domains: Readonly<Record<string, DefNode>>, suffix: string, fluidSlots: FluidSlots = {}): AnyNode => {
   const props: Record<string, Prop> = {};
   for (const [k, d] of Object.entries(domains)) props[k] = opt(d);
   const domainKeys = Object.keys(domains);
+  // a domain with a scaled length slot also lets a field `fluid: null` through; the others take no null at all
+  const noMarksOf = (k: string): string => ((fluidSlots[k]?.length ?? 0) > 0 ? NO_MARKS_FLUID_REF : NO_MARKS_REF);
   const entry = def(`Brand${suffix}`, () =>
     obj(
       {
@@ -56,15 +74,15 @@ export const brands = (domains: Readonly<Record<string, DefNode>>, suffix: strin
         tsDeny: [], // the type is closed already: completion offers the domains, route and metadata only
         minProps: { n: 1, msg: EMPTY },
         // the schema states the Q575 rule too: no $new, $replace or null anywhere below a domain (the runtime walk gives the message)
-        jsonRules: [{ properties: Object.fromEntries(domainKeys.map((k) => [k, { $ref: NO_MARKS_REF }])) }],
-        partialJsonRules: [{ properties: Object.fromEntries(domainKeys.map((k) => [k, { $ref: NO_MARKS_REF }])) }],
+        jsonRules: [{ properties: Object.fromEntries(domainKeys.map((k) => [k, { $ref: noMarksOf(k) }])) }],
+        partialJsonRules: [{ properties: Object.fromEntries(domainKeys.map((k) => [k, { $ref: noMarksOf(k) }])) }],
         refine: [
           { reads: domainKeys, rule: (v) => (Object.keys(v).filter((k) => v[k] !== undefined).length > 0 && !domainKeys.some((k) => nonEmpty(v[k])) ? [{ kind: "missing" as const, text: EMPTY }] : []) },
           {
             reads: domainKeys,
             rule: (v) => {
               const out: RefineIssue[] = [];
-              for (const k of domainKeys) if (v[k] !== undefined) walk(v[k], [k], out);
+              for (const k of domainKeys) if (v[k] !== undefined) walk(v[k], [k], out, fluidSlots);
               return out;
             },
           },

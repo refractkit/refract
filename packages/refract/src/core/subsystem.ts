@@ -273,6 +273,13 @@ export function domainOf(source: Source, sub: Subsystem, table: SlotTable): ObjN
 }
 type ObjNodeOf = ReturnType<typeof obj>;
 
+/** The token slots of a domain that have a `fluid` field (the scaled length slots; `*` is the domain's token slot): where a brand may write `fluid: null` (Q585, Q587). */
+export function fluidSlotsOf(source: Source, sub: Subsystem): string[] {
+  return Object.entries(sub.schema)
+    .filter(([k, sp]) => sp.tag === "token" && "fluid" in (sp.extras?.(source, kindOf(sub, sp.kind, `${sub.key}.${k}`)) ?? {}))
+    .map(([k]) => k);
+}
+
 /** What a brand says of a key it may not write (Q575): `root` settings are the theme root's, the rest are rules. */
 const BRAND_TOKENS_ONLY: IssueText = { problem: "a brand changes token values only", fix: "make it a child file with a themes entry" };
 const brandRoot = (domain: string, key: string): IssueText => ({

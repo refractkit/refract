@@ -62,6 +62,11 @@ const LEAVES: Record<string, (form: Form) => unknown> = {
   fontFaceList: () => [{ src: "/fonts/inter.woff2" }],
   paletteToken: () => ({ palette: "blue", base: 300 }),
   transitionToken: () => ({ property: "opacity", duration: "200ms" }),
+  modeValue: () => "size=sm", // step 84: name=value in a utility's modes
+  axisValueSets: () => ({ sets: { tone: "x" } }), // step 84: sets in an axis value
+  stateCondition: () => ({ state: "hover" }), // step 84: use in a when entry
+  envCondition: () => ({ env: { dir: "rtl" } }),
+  withinCondition: () => ({ within: { part: "root", aria: "busy" } }), // step 84b: sets reads within, never a state
 };
 
 // ---- the positions: where a leaf can sit ------------------------------------------------------------------------
@@ -104,6 +109,12 @@ const FULL: Record<string, (v: unknown) => object> = {
   "brand token": (v) => ({ brands: { b: { colors: { p: v } } } }),
   "brand child": (v) => ({ brands: { b: { colors: { p: { base: "#fff", c: v } } } } }),
   "utilities family": (v) => ({ utilities: { colors: v } }),
+  "utility mode": (v) => ({ utilities: { colors: { modes: [v] } } }), // step 84 (G2)
+  "brand fluid": (v) => ({ brands: { b: { typography: { fontSize: { fluid: v } } } } }), // step 84 (U1)
+  "axis value": (v) => ({ components: { m: { axes: { kind: { a: v } }, parts: { root: {} } } } }), // step 84 (G1)
+  "when use": (v) => ({ components: { m: { css: {}, when: [{ if: v, use: ["typography.mixins.text.nav"] }] } } }), // step 84 (A0004.3)
+  "when sets": (v) => ({ components: { m: { css: {}, when: [{ if: v, sets: { tone: "x" } }] } } }), // step 84b (Q587a)
+  "axis when sets": (v) => ({ components: { m: { axes: { kind: { a: { when: [{ if: v, sets: { tone: "x" } }] } } }, parts: { root: {} } } } }), // step 84b (Q587a)
 };
 const PARTIAL_LEAVES: Record<string, (form: Form) => unknown> = {
   null: () => null,
@@ -121,6 +132,10 @@ const PARTIAL_LEAVES: Record<string, (form: Form) => unknown> = {
   replaceContent: () => ({ css: { color: "red" }, $replace: true }),
   newComponent: () => ({ parts: { root: { css: { color: "red" } } }, $new: true }),
   fluidRange: () => ({ to: "xl" }),
+  axisValueSets: () => ({ sets: { tone: "x" } }),
+  stateCondition: () => ({ state: "hover" }),
+  envCondition: () => ({ env: { dir: "rtl" } }),
+  withinCondition: () => ({ within: { part: "root", aria: "busy" } }), // step 84b: sets reads within, never a state
 };
 const PARTIAL: Record<string, (v: unknown) => object> = {
   "colors token": (v) => ({ colors: { p: v } }),
@@ -133,6 +148,11 @@ const PARTIAL: Record<string, (v: unknown) => object> = {
   mixin: (v) => ({ components: { mixins: { x: v } } }),
   "part css": (v) => ({ components: { m: { parts: { root: { css: { color: v } } } } } }),
   fluid: (v) => ({ typography: { fontSize: { fluid: v } } }),
+  "axis value": (v) => ({ components: { m: { axes: { kind: { a: v } }, parts: { root: {} } } } }), // step 84 (G1, G3)
+  "brand fluid": (v) => ({ brands: { b: { typography: { fontSize: { fluid: v } } } } }), // step 84 (U1)
+  "when use": (v) => ({ components: { m: { css: {}, when: [{ if: v, use: ["typography.mixins.text.nav"] }] } } }), // step 84 (A0004.3)
+  "when sets": (v) => ({ components: { m: { css: {}, when: [{ if: v, sets: { tone: "x" } }] } } }), // step 84b (Q587a)
+  "axis when sets": (v) => ({ components: { m: { axes: { kind: { a: { when: [{ if: v, sets: { tone: "x" } }] } } }, parts: { root: {} } } } }), // step 84b (Q587a)
 };
 
 const cells = (positions: Record<string, (v: unknown) => object>, leaves: Record<string, (f: Form) => unknown>, form: Form): Cell[] =>
@@ -195,6 +215,7 @@ const JSON_SCHEMA_CANT: Rule[] = [
   { name: "palette", codes: ["shape.wrong-form"], problem: /palette step needs/, reason: "a step or a number needs the palette of the role, which sits at another depth: the check reads siblings across depths, a schema cannot" },
   { name: "axis-default", codes: ["shape.wrong-form"], problem: /\$default .* is not one of the values/, reason: "an axis default must be one of the values listed beside it: a value of the data, which a schema cannot refer to" },
   { name: "same-width", codes: ["name.clash"], problem: /same width/, reason: "two breakpoints with one width, after the unit is read: arithmetic over sibling keys" },
+  { name: "use-condition", codes: ["shape.wrong-form"], problem: /use sits under a state or under axis values/, reason: "use needs the condition accumulated from the entries and blocks around it to hold a state or only axis values: a schema reads one entry, not the ones around it" },
 ];
 /** EMITTER_TODO: runtime-invalid, Ajv-valid, and a JSON Schema could say it, but the emitter does not yet. Empty. */
 const EMITTER_TODO: Rule[] = [];
@@ -203,6 +224,8 @@ const EMITTER_TODO: Rule[] = [];
 // Order matters: the first rule that covers the first error wins, so the specific rules come before the index signature.
 const TS_LOOSER: Rule[] = [
   { name: "palette", codes: ["shape.wrong-form"], problem: /palette step needs/, reason: "a step or a number needs the palette of the role: a rule across depths, runtime only" },
+  { name: "use-condition", codes: ["shape.wrong-form"], problem: /use sits under a state or under axis values/, reason: "use in a when entry needs the accumulated condition to hold a state or only axis values (A0004.3, Q587): a rule across the entries around, the type keeps `if` and `use` independent" },
+  { name: "sets-condition", codes: ["shape.wrong-form"], problem: /sets reads axis values and within/, reason: "sets in a when entry reads axis values and within, never a state (ADR 0003 d6, Q587a): a rule across the entry's two keys, the type keeps `if` and `sets` independent" },
   { name: "axis-default", codes: ["shape.wrong-form", "shape.no-branch", "name.invalid"], problem: /\$default|axis value|a name is|names have no dots/, reason: "an axis default must be one of the values listed beside it: a value of the data, the type is `string | number | true`" },
   { name: "same-width", codes: ["name.clash"], problem: /same width/, reason: "two breakpoints with one width, after the unit is read: runtime only" },
   { name: "string-pattern", codes: ["shape.pattern", "ref.alias-in-ts", "shape.old-spelling"], reason: "a patterned string (a length, a time, a keyword, a var name, a pin, an alias, a shadow's CSS string) is `string` in the types: the pattern is a runtime rule" },

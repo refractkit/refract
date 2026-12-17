@@ -7,7 +7,7 @@
 import { kebab } from "../names/index.js";
 import { arr, bool, choice, def, lit, num, obj, opt, rec, req, str } from "../schema/builder.js";
 import type { DefNode, IssueText, Prop, RefineIssue } from "../schema/builder.js";
-import { CORE_STATES, groups, whenList } from "./conditions.js";
+import { CORE_STATES, groups, SETS_PLACES, whenList, whenRules } from "./conditions.js";
 import type { ConditionPlace, Groups, Props } from "./conditions.js";
 import { cssDeclarations } from "./css.js";
 import { marked } from "./marks.js";
@@ -22,13 +22,20 @@ const empty = (what: string, example: string) => ({ n: 1, msg: { problem: `an em
 
 // ---- content keys
 
-const memoBy = <K extends object, T>(make: (k: K, sfx: string) => T): ((k: K, sfx: string) => T) => {
-  const m = new WeakMap<K, Map<string, T>>();
-  return (k, sfx) => {
-    const by = m.get(k) ?? new Map<string, T>();
+/** Memoised per key and suffix; `extra` is part of the identity, so two callers with different extras for one suffix are a programming error, found here. */
+const memoBy = <K extends object, T, X = undefined>(make: (k: K, sfx: string, extra: X) => T): ((k: K, sfx: string, extra?: X) => T) => {
+  const m = new WeakMap<K, Map<string, { v: T; extra: X | undefined }>>();
+  return (k, sfx, extra) => {
+    const by = m.get(k) ?? new Map<string, { v: T; extra: X | undefined }>();
     m.set(k, by);
-    if (!by.has(sfx)) by.set(sfx, make(k, sfx));
-    return by.get(sfx)!;
+    const hit = by.get(sfx);
+    if (hit) {
+      if (hit.extra !== extra) throw new Error(`memoBy: "${sfx}" was made with another extra`);
+      return hit.v;
+    }
+    const v = make(k, sfx, extra as X);
+    by.set(sfx, { v, extra });
+    return v;
   };
 };
 const memo = <T>(make: (s: Source) => T): ((s: Source) => T) => {
@@ -202,7 +209,7 @@ const groupSlip = (k: string): IssueText | undefined =>
       ? { problem: `${k} looks like a breakpoint, and breakpoints sit in an at group`, fix: `write at: { ${k}: { … } }` }
       : undefined;
 const BREAKPOINT_LOOK = /^(?:xs|sm|md|lg|xl|[2-9]xl)$/;
-const part = memo((s) => def("Part", () => obj({ ...partKeys(s), ...META }, marked({ what: "a part", where: `a part (keys: ${PART_KEYS.join(", ")})`, unknownMsg: (k) => groupSlip(k) }, "part"))));
+const part = memo((s) => def("Part", () => obj({ ...partKeys(s), ...META }, marked({ what: "a part", where: `a part (keys: ${PART_KEYS.join(", ")})`, unknownMsg: (k) => groupSlip(k), refine: whenRules("part"), partialRefine: whenRules("part") }, "part"))));
 
 // ---- axes
 
@@ -244,7 +251,7 @@ const valueKey = (() => {
   return str({
     ...n.opts,
     patternMsg: (v: string) =>
-      v === "$new" || v === "$replace" ? { problem: `${v} is not an axis setting`, fix: "markers go on a token, a token child, a component, a part or a mixin" } : v.startsWith("$") ? { problem: `${JSON.stringify(v)} is not an axis setting`, fix: `the settings are ${SETTINGS.join(", ")}; a value is a name` } : n.opts.patternMsg!(v),
+      v === "$new" || v === "$replace" ? { problem: `${v} is not an axis setting`, fix: "markers go on a token, a token child, a component, a part, a mixin or an axis value" } : v.startsWith("$") ? { problem: `${JSON.stringify(v)} is not an axis setting`, fix: `the settings are ${SETTINGS.join(", ")}; a value is a name` } : n.opts.patternMsg!(v),
   });
 })();
 
@@ -254,36 +261,49 @@ const valueSlip = (k: string, v: unknown, element: boolean): IssueText => {
   if (k === "parts" && element) return { problem: "an element has no parts, so its axis values have no per-part content", fix: "write the content directly (css: { … }, states: { … })" };
   const slip = groupSlip(k);
   if (slip) return slip;
+  if (k === "sets") return { problem: "a global element's axis value has no sets: an element has no subtree of parts to fix a mode for", fix: SETS_PLACES };
   if (v !== null && typeof v === "object" && !Array.isArray(v) && !element) return { problem, fix: `per-part content goes under parts: { ${k}: { … } }` };
   return { problem, fix: `declarations go under css: { ${k}: … }` };
 };
+/** A marker on an axis value's part block: it goes on the value. */
+const MARK_ON_VALUE: Record<string, IssueText> = Object.fromEntries(["$new", "$replace"].map((k) => [k, { problem: `${k} goes on the axis value, not on its part block`, fix: `write ${k}: true beside the value's parts, in the value itself` }]));
 const SETTING_OF: Readonly<Record<string, string>> = { default: "$default", part: "$part", responsive: "$responsive" };
 const NO_FALSE: IssueText = { problem: "an on/off axis has no false key: off is the default", fix: "write { true: { … } } alone; the off look is the part's own declaration" };
 const NO_ELEMENT_PART: IssueText = { problem: "a global element has no parts, so its axis has no carrier", fix: "remove it; the axis is carried by the element itself" };
 
-const axisNodes = memoBy((g: Groups, sfx: string) => {
+/** What a component's axis value holds beside its group content (Q441): `sets`, and a `when` whose entries may hold it. */
+type ValueExtra = { sets: Prop; when: Prop };
+const axisNodes = memoBy((g: Groups, sfx: string, extra: ValueExtra | undefined) => {
   const element = sfx === "Element";
-  const roots = Object.keys(g.entryProps).filter((k) => ROOT_FORM.includes(k));
+  const entryProps: Record<string, Prop> = { ...g.entryProps, ...extra };
+  const roots = Object.keys(entryProps).filter((k) => ROOT_FORM.includes(k));
   /** A part's block under `parts`: the place's group content. */
   const partBlock = def(`AxisPartBlock${sfx}`, () =>
-    obj(g.entryProps, { what: "a part's block", where: `a part's block (keys: ${Object.keys(g.entryProps).join(", ")})`, minProps: { n: 1, msg: { problem: "an empty part block", fix: "write what applies (css: { … }), or remove it", code: "shape.empty" }, inPartial: false } }),
+    obj(entryProps, { what: "a part's block", where: `a part's block (keys: ${Object.keys(entryProps).join(", ")})`, refine: whenRules("part"), partialRefine: whenRules("part"), deny: MARK_ON_VALUE, tsDeny: [], minProps: { n: 1, msg: { problem: "an empty part block", fix: "write what applies (css: { … }), or remove it", code: "shape.empty" }, inPartial: false } }),
   );
   const partsMap = def(`AxisParts${sfx}`, () => rec(name(), partBlock, { kebabUnique: true, what: "part → content", where: "parts of an axis value" }));
   /** One value's content (Q571): the place's group content, and `parts` holding per-part content. */
   const value = def(`AxisValue${sfx}`, () =>
     obj(
-      { ...g.entryProps, ...(!element && { parts: opt(partsMap) }) },
-      {
+      { ...entryProps, ...(!element && { parts: opt(partsMap) }) },
+      marked({
         what: "an axis value",
-        where: `an axis value (keys: ${[...Object.keys(g.entryProps), ...(element ? [] : ["parts"])].join(", ")})`,
+        where: `an axis value (keys: ${[...Object.keys(entryProps), ...(element ? [] : ["parts"])].join(", ")})`,
         unknownMsg: (k, v) => valueSlip(k, v, element),
-        refine: (v) => {
-          const body = v["parts"] as Record<string, unknown> | undefined;
-          return body && "root" in body && roots.some((k) => v[k] !== undefined)
-            ? [{ path: ["parts", "root"], text: { problem: "this value has root-form content and a parts.root block", fix: "write one: the content directly, or under parts.root" } }]
-            : [];
-        },
-      },
+        refine: [
+          {
+            reads: [...Object.keys(entryProps), ...(element ? [] : ["parts"])],
+            rule: (v) => {
+              const body = v["parts"] as Record<string, unknown> | undefined;
+              return body && "root" in body && roots.some((k) => v[k] !== undefined)
+                ? [{ path: ["parts", "root"], text: { problem: "this value has root-form content and a parts.root block", fix: "write one: the content directly, or under parts.root" } }]
+                : [];
+            },
+          },
+          whenRules(element ? "element" : "part"),
+        ],
+        partialRefine: whenRules(element ? "element" : "part"),
+      }, "axis value", true),
     ),
   );
   /** A value-map entry: content, an empty value, or a setting written without its `$`. */
@@ -330,7 +350,7 @@ const axisNodes = memoBy((g: Groups, sfx: string) => {
   return def(`Axes${sfx}`, () => rec(axisName, axis, { what: "axes", kebabUnique: true }));
 });
 const axisName = name({ reserved: [RESERVED.axis] });
-const ROOT_FORM = ["css", "vars", "use", "when", "states", "at"];
+const ROOT_FORM = ["css", "vars", "use", "when", "states", "at", "sets"];
 
 const keyList = (v: Record<string, unknown>) => Object.keys(v).filter((k) => !SETTINGS.includes(k));
 /** The rules across a value map's keys (A0004.1); runtime-only, the JSON Schema is looser. */
@@ -357,7 +377,7 @@ function valueMapRules(v: Record<string, unknown>): readonly RefineIssue[] {
       const c = v[k];
       if (c === null || typeof c !== "object") continue;
       const cc = c as Record<string, unknown>;
-      for (const ck of Object.keys(cc)) if (ck !== "parts") out.push({ path: [k, ck], text: why(`${JSON.stringify(ck)} is not under parts`) });
+      for (const ck of Object.keys(cc)) if (ck !== "parts" && ck !== "$new" && ck !== "$replace") out.push({ path: [k, ck], text: why(`${JSON.stringify(ck)} is not under parts`) });
       const body = cc["parts"];
       if (body !== null && typeof body === "object")
         for (const pk of Object.keys(body)) if (!carriers.includes(pk)) out.push({ path: [k, "parts", pk], text: { problem: `${JSON.stringify(pk)} is not a carrier of this axis`, fix: `write one of: ${carriers.join(", ")}` } });
@@ -367,8 +387,8 @@ function valueMapRules(v: Record<string, unknown>): readonly RefineIssue[] {
 }
 const EMPTY_VALUES_MAP: IssueText = { problem: "an axis with no values", fix: 'write its values (size: { sm: {}, md: {} }), or a list (["sm", "md"])', code: "shape.empty" };
 
-/** A component's axes: a value's content is a part's (`sets` aside). */
-export const axes = memo((s) => axisNodes(partGroups(s), ""));
+/** A component's axes: a value's content is a part's, `sets` included (Q441). */
+export const axes = memo((s) => axisNodes(partGroups(s), "", { sets: opt(setList), when: opt(whenList({ component: true }, partContent(s), "Part")) }));
 /** A global element's axes: a value's content is an element's. */
 export const elementAxes = (g: Groups): DefNode => axisNodes(g, "Element");
 
@@ -429,6 +449,8 @@ const shorthand = memo((s) =>
       what: "a component",
       where: `a component (keys: axes, nests, parts, ${PART_KEYS.join(", ")})`,
       retired: NO_VARIANTS,
+      refine: whenRules("part"),
+      partialRefine: whenRules("part"),
       // `card: { root: {…}, label: {…} }`: parts written beside the root part's keys (F5).
       unknownMsg: (k, v) =>
         groupSlip(k) ??
@@ -482,6 +504,8 @@ const mixin = (s: Source, kind: "foundation" | "component") =>
       marked({
         what: "a mixin",
         where: `a ${kind} mixin (keys: ${keys.join(", ")})`,
+        refine: whenRules("mixin"),
+        partialRefine: whenRules("mixin"),
         ...(kind === "foundation" && { deny: { vars: { problem: "a foundation mixin has no variables", fix: "put the variable on a component mixin, or write the value in css" } } }),
       }, "mixin"),
     );

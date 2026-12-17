@@ -6,7 +6,7 @@
 // implied registry is M1.T2.S10's; flattening nested `when` (a repeated or contradicting key) and `within.depth` outside a
 // `nests: true` component (Q553) are M1.T5.S1's.
 import { arr, atomic, bool, choice, def, lit, nil, num, obj, oneOf, opt, rec, req, str } from "../schema/builder.js";
-import type { AnyNode, ArrNode, Case, DefNode, IssueText, ObjNode, Prop } from "../schema/builder.js";
+import type { AnyNode, ArrNode, Case, DefNode, IssueText, ObjNode, Prop, RefineIssue, RefineRule } from "../schema/builder.js";
 import { kebab } from "../names/index.js";
 import { name } from "./names.js";
 
@@ -761,6 +761,103 @@ export function structureWhen(settings: Readonly<Record<string, AnyNode | Prop>>
 
 export type Props = Readonly<Record<string, AnyNode | Prop>>;
 
+// ---- `use` and `sets` under a condition (A0004.3 Q375 Q587b; ADR 0003 d6 Q441 Q587a)
+
+/** What the `when` entries and the state and breakpoint blocks above a node hold: the condition keys, and how a state is read. */
+interface Held {
+  keys: ReadonlySet<string>;
+  /** The spellings that read a state: `state`, `within`, `has`, or the enclosing state block. */
+  states: ReadonlySet<string>;
+}
+const NONE: Held = { keys: new Set(), states: new Set() };
+const plainObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+/** The condition keys an `if` adds; `state`, `within: { state }` and `has: { state }` hold a state (Q587b). */
+const holdIf = (h: Held, c: unknown): Held => {
+  if (!plainObj(c)) return h;
+  const keys = new Set(h.keys);
+  const states = new Set(h.states);
+  for (const k of Object.keys(c)) {
+    if (c[k] === undefined) continue;
+    keys.add(k);
+    if (k === "state") states.add("state");
+    else if ((k === "within" || k === "has") && plainObj(c[k]) && (c[k] as Record<string, unknown>)["state"] !== undefined) states.add(k);
+  }
+  return { keys, states };
+};
+const holdBlock = (h: Held, key: "state" | "at"): Held => ({ keys: new Set(h.keys).add(key), states: key === "state" ? new Set(h.states).add("state") : h.states });
+const list = (xs: Iterable<string>): string => [...xs].map((x) => JSON.stringify(x)).join(", ");
+
+export type WhenOwner = "part" | "element" | "mixin";
+const useFix = (owner: WhenOwner): string =>
+  `${owner === "part" ? "put the mixin on the part, or " : owner === "element" ? "put the mixin on the element, or " : "put the mixin in the mixin's own use list, or "}write the state form: when: [{ if: { state: "hover" }, use: ["borders.mixins.outline"] }] (or an axis form: if: { axis: { type: "nav" } })`;
+/** `use` is legal under a state, or under condition keys that are all `axis`. */
+const useIssue = (h: Held, owner: WhenOwner): IssueText | undefined => {
+  if (h.states.size > 0) return undefined;
+  const keys = [...h.keys];
+  if (keys.length > 0 && keys.every((k) => k === "axis")) return undefined;
+  const bad = keys.filter((k) => k !== "axis");
+  return { problem: `use sits under a state or under axis values only, not under ${list(bad)} (the condition, with the entries and blocks around it, holds ${list(keys)})`, fix: useFix(owner) };
+};
+/** `sets` is legal under axis values and `within` reads, and never under a state, direct or in `within` or `has`. */
+const setsIssue = (h: Held): IssueText | undefined => {
+  const bad = [...h.keys].filter((k) => k !== "axis" && k !== "within");
+  if (h.states.size === 0 && bad.length === 0) return undefined;
+  const offenders = [...new Set([...bad, ...(h.states.size > 0 ? ["state"] : [])])];
+  return {
+    problem: `sets reads axis values and within, never a state or another condition: not under ${list(offenders)}${h.states.has("has") || h.states.has("within") ? " (a state inside within or has counts)" : ""}`,
+    fix: SETS_PLACES,
+  };
+};
+
+/**
+ * The rule across an owner's `when` entries and its state and breakpoint blocks: each entry's `use` and `sets` are judged by
+ * the condition accumulated from the entries and blocks around it (Q587), so nesting order does not change legality.
+ */
+function whenIssues(node: Record<string, unknown>, held: Held, path: (string | number)[], owner: WhenOwner, out: RefineIssue[]): void {
+  const when = node["when"];
+  if (Array.isArray(when))
+    when.forEach((e, i) => {
+      if (!plainObj(e)) return;
+      const h = holdIf(held, e["if"]);
+      const at = [...path, "when", i];
+      if (e["use"] !== undefined) {
+        const t = useIssue(h, owner);
+        if (t) out.push({ path: [...at, "use"], text: t });
+      }
+      if (e["sets"] !== undefined) {
+        const t = setsIssue(h);
+        if (t) out.push({ path: [...at, "sets"], text: t });
+      }
+      whenIssues(e, h, at, owner, out);
+    });
+  for (const g of ["states", "at"] as const) {
+    const blocks = node[g];
+    if (plainObj(blocks)) for (const [k, b] of Object.entries(blocks)) if (plainObj(b)) whenIssues(b, holdBlock(held, g === "states" ? "state" : "at"), [...path, g, k], owner, out);
+  }
+}
+/** The refine (and child-form refine) of a place that holds `when` lists: a part, a mixin, a global element, an axis value or its part block. */
+export const whenRules = (owner: WhenOwner): RefineRule => ({
+  reads: ["when", "states", "at"],
+  rule: (v) => {
+    const out: RefineIssue[] = [];
+    whenIssues(v, NONE, [], owner, out);
+    return out;
+  },
+});
+/** The schema's share: an entry's own condition, which no entry or block around it can undo (state, `at`, `mode`… stay in the accumulated one). */
+const SETS_JSON_RULE = {
+  if: { type: "object", required: ["sets"], properties: { sets: true } },
+  then: {
+    properties: {
+      if: {
+        type: "object",
+        propertyNames: { enum: ["axis", "within"] },
+        properties: { within: { not: { type: "object", required: ["state"], properties: { state: true } } } },
+      },
+    },
+  },
+};
+
 const whenMemo = new WeakMap<Props, Map<string, AnyNode>>();
 /**
  * A `when` list on a part, a mixin, a pseudo block or a global element (A0004.4): `[{ if, …content, when? }]`, nested
@@ -790,6 +887,7 @@ export function whenList(place: ConditionPlace, content: Props, suffix: string):
         keep: ["if"],
         deny: { remove: REMOVE_IN_THEME },
         minProps: ONLY_IF,
+        ...("sets" in content && { jsonRules: [SETS_JSON_RULE], partialJsonRules: [SETS_JSON_RULE] }),
       },
     ),
   );
@@ -1173,6 +1271,8 @@ export const STATES: ObjNode = obj(Object.fromEntries(CORE_STATES.map((s) => [s,
 
 // ---- the `states` and `at` groups (A0004.4, M1.T1.S13)
 
+/** Where a conditioned `sets` is written (Q441, ADR 0003 d6). */
+export const SETS_PLACES = 'a conditioned sets goes in a component\'s axis value (axes: { look: { urgent: { sets: { tone: "danger" } } } }) or in a when entry whose condition is a within read';
 const SHAPE_EMPTY = (what: string, fix: string): { n: 1; msg: IssueText; inPartial: false } => ({ n: 1, msg: { problem: `an empty ${what}`, fix, code: "shape.empty" }, inPartial: false });
 const NAME_RE = "[A-Za-z0-9][A-Za-z0-9_-]*";
 
@@ -1226,7 +1326,7 @@ export function groups(kind: GroupKind, content: Props, when: AnyNode): Groups {
   const entry = def(`GroupEntry${kind}`, () =>
     obj(
       entryProps,
-      { what: "a state's block", where: `a state's block (keys: ${keys})`, minProps: SHAPE_EMPTY("state block", "write what applies (css: { … }), or remove it") },
+      { what: "a state's block", where: `a state's block (keys: ${keys})`, deny: { sets: { problem: `sets is not a key of a state's block (keys: ${keys}): a mode change on hover would re-style the subtree on every pointer move`, fix: SETS_PLACES } }, tsDeny: [], minProps: SHAPE_EMPTY("state block", "write what applies (css: { … }), or remove it") },
     ),
   );
   // `use` sits under a state or an axis-only condition, not directly under a breakpoint (A0004.3); a state inside the block may hold it.
@@ -1237,7 +1337,8 @@ export function groups(kind: GroupKind, content: Props, when: AnyNode): Groups {
         what: "a breakpoint's block",
         where: `a breakpoint's block (keys: ${keys.replace("use, ", "")})`,
         minProps: SHAPE_EMPTY("breakpoint block", "write what applies (css: { … }), or remove it"),
-        deny: { use: { problem: "use sits under a state, not directly under a breakpoint", fix: "put the mixin on the part, or under a state (at: { md: { states: { hover: { use: [...] } } } })" } },
+        tsDeny: ["use"],
+        deny: { sets: { problem: `sets is not a key of a breakpoint's block (keys: ${keys.replace("use, ", "")}): a breakpoint is not a condition a mode can follow`, fix: SETS_PLACES }, use: { problem: "use sits under a state, not directly under a breakpoint", fix: "put the mixin on the part, or under a state (at: { md: { states: { hover: { use: [...] } } } })" } },
       },
     ),
   );

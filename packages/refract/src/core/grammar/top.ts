@@ -1,6 +1,6 @@
 // The raw theme's closed top level (A0002.3).
 import { choice, def, lit, num, obj, oneOf, opt, req, str, unknown } from "../schema/builder.js";
-import { brandDomainOf, domainOf, SlotTable } from "../subsystem.js";
+import { brandDomainOf, domainOf, fluidSlotsOf, SlotTable } from "../subsystem.js";
 import type { Subsystem } from "../subsystem.js";
 import { componentsBlock } from "./component.js";
 import { MODES, STATES } from "./conditions.js";
@@ -53,7 +53,7 @@ export const rawThemeOf = (source: Source, subsystems: readonly Subsystem[]) => 
       format: req(lit(2, { msg: (v) => ({ problem: `format ${typeof v === "string" ? JSON.stringify(v) : String(v)} is not this grammar`, fix: typeof v === "number" && v > 2 ? "this Refract reads format 2: upgrade Refract" : FORMAT_FIX }) }), "add format: 2 (refract check --fix adds it to a 0.2 theme; refract migrate rewrites a 0.1 theme)", { tsOptional: true }),
       extends: opt(choice([[{ type: "string" }, str({ pattern: /^[\s\S]+$/, what: "a path or a package name", patternMsg: () => ({ problem: "extends is empty", fix: 'write a path or a package name ("@scope/theme/raw")' }) })], [{ type: "object" }, Parent]], { expect: "a path, a package name or an imported raw theme" })),
       external: opt(obj({ prefix: req(name()) }, { what: "external settings" })),
-      brands: opt(brands(brandDefs, sfx)),
+      brands: opt(brands(brandDefs, sfx, Object.fromEntries(subsystems.map((sub) => [sub.key, fluidSlotsOf(source, sub)])))),
       modes: opt(MODES),
       states: opt(STATES),
       presets: opt(presets(source)), // schema only; built in M3.1

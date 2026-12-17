@@ -136,7 +136,7 @@ type ObjType<P, V> = [V] extends [never]
   : PropsOf<P> & { [k: string]: Infer<V> | { [K in keyof P]: PropType<P[K]> }[keyof P] | undefined };
 
 /** Where the child-theme markers go (A0002 decision 11). */
-export const MARKER_PLACES = "markers go on a token, a token child, a component, a part or a mixin";
+export const MARKER_PLACES = "markers go on a token, a token child, a component, a part, a mixin or an axis value";
 export const isPlain = (v: unknown): v is Record<string, unknown> => {
   if (v === null || typeof v !== "object" || Array.isArray(v)) return false;
   const proto: unknown = Object.getPrototypeOf(v);

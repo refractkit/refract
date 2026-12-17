@@ -6662,30 +6662,36 @@ export type AxisDefault = string | number | true;
 export type AxisMapValue = AxisValue;
 /**
  * an axis value
- * an axis value (keys: css, vars, use, when, states, at, parts)
+ * an axis value (keys: css, vars, use, when, states, at, sets, parts)
  */
 export type AxisValue = {
   css?: Declarations;
   vars?: Vars;
   use?: Use;
-  when?: readonly WhenEntryPartState[];
+  when?: readonly WhenEntryPart[];
   states?: StatesPart;
   at?: AtPart;
+  sets?: Sets;
   parts?: AxisParts;
 };
 /**
  * a when entry
- * a when entry (keys: if, css, vars, use, when)
+ * a when entry (keys: if, css, vars, use, sets, when)
  */
-export type WhenEntryPartState = {
+export type WhenEntryPart = {
   /** write the condition (if: { state: "hover" }) */
   if: Condition;
   css?: Declarations;
   vars?: Vars;
   use?: Use;
-  when?: readonly WhenEntryPartState[];
+  sets?: Sets;
+  when?: readonly WhenEntryPart[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
+};
+/** mode → value */
+export type Sets = {
+  [k: string]: string | true;
 };
 /**
  * state → content
@@ -6736,6 +6742,20 @@ export type GroupEntryPart = {
   at?: AtPart;
 };
 /**
+ * a when entry
+ * a when entry (keys: if, css, vars, use, when)
+ */
+export type WhenEntryPartState = {
+  /** write the condition (if: { state: "hover" }) */
+  if: Condition;
+  css?: Declarations;
+  vars?: Vars;
+  use?: Use;
+  when?: readonly WhenEntryPartState[];
+  /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
+  readonly remove?: never;
+};
+/**
  * breakpoint → content
  * an at group
  */
@@ -6764,15 +6784,16 @@ export type AxisParts = {
 };
 /**
  * a part's block
- * a part's block (keys: css, vars, use, when, states, at)
+ * a part's block (keys: css, vars, use, when, states, at, sets)
  */
 export type AxisPartBlock = {
   css?: Declarations;
   vars?: Vars;
   use?: Use;
-  when?: readonly WhenEntryPartState[];
+  when?: readonly WhenEntryPart[];
   states?: StatesPart;
   at?: AtPart;
+  sets?: Sets;
 };
 /**
  * the parts
@@ -6802,30 +6823,11 @@ export type Part = {
     [k: `${string}.${string}`]: unknown;
   };
 };
-/** mode → value */
-export type Sets = {
-  [k: string]: string | true;
-};
 /** a tag name ("button") or { import, export, component? } */
 export type Element = string | {
   import: string;
   export: string;
   component?: string;
-};
-/**
- * a when entry
- * a when entry (keys: if, css, vars, use, sets, when)
- */
-export type WhenEntryPart = {
-  /** write the condition (if: { state: "hover" }) */
-  if: Condition;
-  css?: Declarations;
-  vars?: Vars;
-  use?: Use;
-  sets?: Sets;
-  when?: readonly WhenEntryPart[];
-  /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
-  readonly remove?: never;
 };
 /** a container name, or true */
 export type PartContainer = string | true;
@@ -8400,35 +8402,43 @@ export type AxisDefaultPartial = string | number | true;
 export type AxisMapValuePartial = AxisValuePartial;
 /**
  * an axis value
- * an axis value (keys: css, vars, use, when, states, at, parts)
+ * an axis value (keys: css, vars, use, when, states, at, sets, parts)
  */
 export type AxisValuePartial = {
   css?: DeclarationsPartial;
   vars?: VarsPartial;
   use?: UsePartial;
-  when?: readonly WhenEntryPartStateInChild[];
+  when?: readonly WhenEntryPartInChild[];
   states?: StatesPartPartial;
   at?: AtPartPartial;
+  sets?: SetsPartial;
   parts?: AxisPartsPartial;
+  $new?: true;
+  $replace?: true;
 };
 /** a when entry */
-export type WhenEntryPartStateInChild = {
+export type WhenEntryPartInChild = {
   if: Condition;
   remove: true;
-} | WhenEntryPartStatePartial & { remove?: never };
+} | WhenEntryPartPartial & { remove?: never };
 /**
  * a when entry
- * a when entry (keys: if, css, vars, use, when)
+ * a when entry (keys: if, css, vars, use, sets, when)
  */
-export type WhenEntryPartStatePartial = {
+export type WhenEntryPartPartial = {
   /** write the condition (if: { state: "hover" }) */
   if: Condition;
   css?: DeclarationsPartial;
   vars?: VarsPartial;
   use?: UsePartial;
-  when?: readonly WhenEntryPartStateInChild[];
+  sets?: SetsPartial;
+  when?: readonly WhenEntryPartInChild[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
+};
+/** mode → value */
+export type SetsPartial = {
+  [k: string]: null | string | true;
 };
 /**
  * state → content
@@ -8478,6 +8488,25 @@ export type GroupEntryPartPartial = {
   states?: StatesPartPartial;
   at?: AtPartPartial;
 };
+/** a when entry */
+export type WhenEntryPartStateInChild = {
+  if: Condition;
+  remove: true;
+} | WhenEntryPartStatePartial & { remove?: never };
+/**
+ * a when entry
+ * a when entry (keys: if, css, vars, use, when)
+ */
+export type WhenEntryPartStatePartial = {
+  /** write the condition (if: { state: "hover" }) */
+  if: Condition;
+  css?: DeclarationsPartial;
+  vars?: VarsPartial;
+  use?: UsePartial;
+  when?: readonly WhenEntryPartStateInChild[];
+  /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
+  readonly remove?: never;
+};
 /**
  * breakpoint → content
  * an at group
@@ -8507,15 +8536,16 @@ export type AxisPartsPartial = {
 };
 /**
  * a part's block
- * a part's block (keys: css, vars, use, when, states, at)
+ * a part's block (keys: css, vars, use, when, states, at, sets)
  */
 export type AxisPartBlockPartial = {
   css?: DeclarationsPartial;
   vars?: VarsPartial;
   use?: UsePartial;
-  when?: readonly WhenEntryPartStateInChild[];
+  when?: readonly WhenEntryPartInChild[];
   states?: StatesPartPartial;
   at?: AtPartPartial;
+  sets?: SetsPartial;
 };
 /**
  * the parts
@@ -8547,35 +8577,11 @@ export type PartPartial = {
   $new?: true;
   $replace?: true;
 };
-/** mode → value */
-export type SetsPartial = {
-  [k: string]: null | string | true;
-};
 /** a tag name ("button") or { import, export, component? } */
 export type ElementPartial = string | {
   import?: string;
   export?: string;
   component?: string;
-};
-/** a when entry */
-export type WhenEntryPartInChild = {
-  if: Condition;
-  remove: true;
-} | WhenEntryPartPartial & { remove?: never };
-/**
- * a when entry
- * a when entry (keys: if, css, vars, use, sets, when)
- */
-export type WhenEntryPartPartial = {
-  /** write the condition (if: { state: "hover" }) */
-  if: Condition;
-  css?: DeclarationsPartial;
-  vars?: VarsPartial;
-  use?: UsePartial;
-  sets?: SetsPartial;
-  when?: readonly WhenEntryPartInChild[];
-  /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
-  readonly remove?: never;
 };
 /** a container name, or true */
 export type PartContainerPartial = string | true;
@@ -8660,6 +8666,8 @@ export type AxisValueElementPartial = {
   when?: readonly WhenEntryGlobalElementInChild[];
   states?: StatesElementAxesPartial;
   at?: AtElementAxesPartial;
+  $new?: true;
+  $replace?: true;
 };
 /** a when entry */
 export type WhenEntryGlobalElementInChild = {

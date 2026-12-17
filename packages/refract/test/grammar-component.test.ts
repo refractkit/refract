@@ -126,8 +126,9 @@ describe("3. places", () => {
     expect(ts(theme({ components: { mixins: { box: { pseudo } } } }))).toEqual([]);
   });
   it("a mixin entry's content is its owner's: no sets in a mixin entry, sets in a part's", () => {
-    expect(ts(comp({ when: [{ if: { state: "hover" }, sets: { theme: "dark" } }] }))).toEqual([]);
-    expect(at(ts(theme({ colors: { mixins: { m: { css: {}, when: [{ if: { state: "hover" }, sets: { theme: "dark" } }] } } } })))).toEqual(["shape.unknown-key colors.mixins.m.when[0].sets"]);
+    // a condition that reads within (never a state, Q587a) may carry a sets
+    expect(ts(comp({ when: [{ if: { within: { part: "root", aria: "busy" } }, sets: { theme: "dark" } }] }))).toEqual([]);
+    expect(at(ts(theme({ colors: { mixins: { m: { css: {}, when: [{ if: { within: { part: "root", aria: "busy" } }, sets: { theme: "dark" } }] } } } })))).toEqual(["shape.unknown-key colors.mixins.m.when[0].sets"]);
   });
 });
 

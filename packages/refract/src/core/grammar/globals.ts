@@ -7,7 +7,7 @@
 import { bool, choice, def, obj, oneOf, opt, rec, req, str } from "../schema/builder.js";
 import type { DefNode, IssueText, Prop } from "../schema/builder.js";
 import { declarations, elementAxes, globalPseudo, useList } from "./component.js";
-import { groups, whenList } from "./conditions.js";
+import { groups, whenList, whenRules } from "./conditions.js";
 import type { Props } from "./conditions.js";
 import { META } from "./meta.js";
 import { name } from "./names.js";
@@ -63,13 +63,13 @@ const element = memo((s) => {
   const withAxes = def("GlobalElementAxes", () =>
     obj(
       { name: req(name(), NAME_FIRST.fix), axes: req(elementAxes(groups("ElementAxes", content(s), whenFor(true)))), ...common(true), when: opt(whenFor(true)) },
-      { what: "a global element", where: `a global element (keys: ${keys(true)})` },
+      { what: "a global element", where: `a global element (keys: ${keys(true)})`, refine: whenRules("element"), partialRefine: whenRules("element") },
     ),
   );
   const plain = def("GlobalElement", () =>
     obj(
       { name: opt(name()), ...common(false), when: opt(whenFor(false)) },
-      { what: "a global element", where: `a global element (keys: ${keys(false)}; axes with a name)` },
+      { what: "a global element", where: `a global element (keys: ${keys(false)}; axes with a name)`, refine: whenRules("element"), partialRefine: whenRules("element") },
     ),
   );
   return def("GlobalElementOrAxes", () =>

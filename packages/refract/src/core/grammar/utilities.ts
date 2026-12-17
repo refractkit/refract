@@ -54,6 +54,26 @@ const path = tokenPath("a token path", false);
 const orNullProps = (props: Record<string, Prop>): Record<string, Prop> =>
   Object.fromEntries(Object.entries(props).map(([k, p]) => [k, opt(choice([[{ type: "null" }, nil()], [{ else: true }, p.node.partial?.() ?? p.node]]))]));
 
+/** A mode in a family's `modes`: a value (`dark`), or `name=value` (`size=sm`), always allowed and needed when the bare value is also a breakpoint, a container size or another mode's value (Q417). */
+const modeRef = (() => {
+  const n = name();
+  return str({
+    ...n.opts,
+    what: "a mode value or name=value",
+    pattern: /^[A-Za-z0-9][A-Za-z0-9_-]*(?:=[A-Za-z0-9][A-Za-z0-9_-]*)?$/,
+    patternMsg: (v) => {
+      const eq = v.indexOf("=");
+      const colon = /^([A-Za-z0-9][A-Za-z0-9_-]*):([A-Za-z0-9][A-Za-z0-9_-]*)$/.exec(v);
+      if (colon) return { problem: `${JSON.stringify(v)} is not a mode value: name and value are joined by "="`, fix: `write ${JSON.stringify(`${colon[1]}=${colon[2]}`)}` };
+      if (eq < 0) return n.opts.patternMsg!(v);
+      const [mode, value] = [v.slice(0, eq), v.slice(eq + 1)];
+      return /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(mode) && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value)
+        ? { problem: `${JSON.stringify(v)} is not a mode value`, fix: 'write a value (dark) or name=value (size=sm)' }
+        : { problem: `${JSON.stringify(v)} is not name=value`, fix: 'write one mode name, "=", one value (size=sm): letters, digits, - and _' };
+    },
+  });
+})();
+
 const family = () =>
   def("UtilityFamily", () => {
     const tokens = choice([[{ type: "array" }, list(path)], [{ type: "object" }, rec(name(), list(path), { what: "tokens by group (slot or domain name → names)" })]], { expect: "a list of token paths or a map of slot or domain → names" });
@@ -69,7 +89,7 @@ const family = () =>
         env: opt(list(env)),
         at: opt(choice([[{ type: "boolean" }, all("at")], [{ type: "array" }, list(name())]], { expect: "true or a list of breakpoint names", typeHint: listHint })),
         containers: opt(choice([[{ type: "boolean" }, all("containers")], [{ type: "array" }, list(container)]], { expect: 'true or a list of "<container>/<size>"', typeHint: listHint })),
-        modes: opt(list(name())),
+        modes: opt(list(modeRef)),
         include: opt(include),
         exclude: opt(list(path)),
     };
