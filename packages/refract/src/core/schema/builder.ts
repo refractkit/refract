@@ -309,7 +309,7 @@ export interface ArrOptions {
   /** When true, `partial()` maps the item to its partial (a list whose items are child-theme objects). Default false. */
   partialItems?: boolean;
   /** Fewer items than `n` is one issue at the list's path with `msg` (`join: []`). JSON Schema `minItems`. */
-  minItems?: { n: number; msg: IssueText };
+  minItems?: { n: number; msg: IssueText; /** `false`: a child theme's `partial()` drops the rule (an empty list replaces the parent's whole). */ inPartial?: false };
 }
 export function arr<N extends AnyNode>(item: N, o: ArrOptions = {}): ArrNode<Infer<N>> {
   const node: ArrNode<Infer<N>> = {
@@ -326,7 +326,11 @@ export function arr<N extends AnyNode>(item: N, o: ArrOptions = {}): ArrNode<Inf
       }
     },
     // Items keep their full form unless `partialItems` (keyed-list merges, A0002.10, come with the grammar).
-    partial: () => (o.partialItems ? (arr(item.partial?.() ?? item, o) as ArrNode<Infer<N>>) : node),
+    partial: () => {
+      const { minItems, ...rest } = o;
+      const kept: ArrOptions = minItems && minItems.inPartial !== false ? o : rest;
+      return o.partialItems ? (arr(item.partial?.() ?? item, kept) as ArrNode<Infer<N>>) : kept === o ? node : (arr(item, kept) as ArrNode<Infer<N>>);
+    },
   };
   return node;
 }
@@ -378,10 +382,12 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
    * is an `unknown-key` issue (or the text's code) and the check goes on. Emitted as `?: never` / `not: {}`, as `retired`.
    */
   deny?: Readonly<Record<string, IssueText>>;
+  /** A key outside `props` (no `rest`, no `deny`): its own text when this returns one, else the plain unknown-key issue. */
+  unknownMsg?: (key: string, value: unknown) => IssueText | undefined;
   /** Keys that exist only in `partial()` (child-theme grammar, A0002.11). */
   partialProps?: Record<string, AnyNode | AnyProp>;
   /** Fewer keys than `n` is one issue at the object's path with `msg` (`ladder: {}`, A0006.5). Kept in `partial()` unless `inPartial: false` (Q550: a child theme may write `{}`). */
-  minProps?: { n: number; msg: IssueText; inPartial?: false };
+  minProps?: { n: number; msg: IssueText; inPartial?: false; /** The check runs only when this key is present (a `when` entry holding only `if`, whose lack of `if` is its own issue). */ onlyWith?: string };
   /**
    * Data with keys, none of them in `props`, is one issue at the object's path from `msg` (its keys, its path) instead of
    * a missing/unknown issue per key (Q549: a group one level too deep). JSON Schema rejects it through the props it lacks.
@@ -423,7 +429,7 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
         const keys = Object.keys(v).filter((k) => v[k] !== undefined);
         if (keys.length > 0 && !keys.some((k) => has(props, k))) return pushMessage(e, p, "unknown-key", o.allUnknown(keys, p), "rename the keys");
       }
-      if (o.minProps && Object.values(v).filter((x) => x !== undefined).length < o.minProps.n) pushMessage(e, p, "missing", o.minProps.msg, `add ${o.minProps.n === 1 ? "a key" : `${o.minProps.n} keys`}`);
+      if (o.minProps && (o.minProps.onlyWith === undefined || v[o.minProps.onlyWith] !== undefined) && Object.values(v).filter((x) => x !== undefined).length < o.minProps.n) pushMessage(e, p, "missing", o.minProps.msg, `add ${o.minProps.n === 1 ? "a key" : `${o.minProps.n} keys`}`);
       const kebabs = new Map<string, string>();
       if (o.kebabUnique) for (const k of Object.keys(props)) kebabs.set(kebab(k), k);
       const lacking = Object.entries(props).filter(([k, pr]) => !pr.optional && (!has(v, k) || v[k] === undefined));
@@ -446,6 +452,8 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
           }
           if (near) push(e, [...p, k], "near-key", o.rest.nearMsg?.problem ?? "a child token named like a grammar key", (o.rest.nearMsg?.fix ?? 'did you mean "<near>"?').replace("<near>", near));
           o.rest.value.check(x, [...p, k], e);
+        } else if (o.unknownMsg?.(k, x)) {
+          pushMessage(e, [...p, k], "unknown-key", o.unknownMsg(k, x)!, "remove it");
         } else {
           const near = nearest(k, Object.keys(props));
           push(e, [...p, k], "unknown-key", `unknown key${o.where ? ` in ${o.where}` : ""}`, near ? `did you mean "${near}"?` : `allowed: ${Object.keys(props).join(", ")}`);

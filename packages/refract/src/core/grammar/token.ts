@@ -75,7 +75,6 @@ export const PRE_SLICE_OPAQUE: Readonly<Record<string, readonly string[]>> = {
   typography: ["fontFaces"],
   effects: ["shadow", "gradient"],
   animation: ["keyframes", "animations", "transitions"],
-  layout: ["columns", "stacks", "grids", "container"],
 };
 
 const CORE = ["base", "modes", "when"] as const;

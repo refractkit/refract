@@ -38,12 +38,15 @@ const literalText = (v: string, source: Source): IssueText => {
 };
 
 /** A string literal. In JSON an alias string is a reference; in TS it is an error naming `ref()`. A wholly braced non-path is an error in both. */
-export const stringLiteral = (source: Source): StrNode =>
-  str({
-    pattern: source === "json" ? new RegExp(`^(?:\\{${SEG}(?:\\.${SEG})*\\}$|(?!\\{[^{}]*\\}$))`) : /^(?!\{[^{}]*\}$)/,
-    what: "a string",
-    patternMsg: (v) => literalText(v, source),
+export const stringLiteral = (source: Source, also?: { not: RegExp; msg: (v: string) => IssueText; what: string }): StrNode => {
+  const base = source === "json" ? `(?:\\{${SEG}(?:\\.${SEG})*\\}$|(?!\\{[^{}]*\\}$))` : "(?!\\{[^{}]*\\}$)";
+  // `also` adds a form the string may not take (a bare name where a token is meant), with its own message.
+  return str({
+    pattern: new RegExp(`^${also ? `(?!(?:${also.not.source})$)` : ""}${base}`),
+    what: also?.what ?? "a string",
+    patternMsg: (v) => (also && new RegExp(`^(?:${also.not.source})$`).test(v) ? also.msg(v) : literalText(v, source)),
   });
+};
 
 const path = (what: string): StrNode =>
   str({

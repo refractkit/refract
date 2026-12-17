@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { golden } from "@theme-registry/theme-fixtures";
 import { CODES } from "../src/core/messages/index";
-import { CORE_STATES, parseBind, RawTheme, RawThemeJson, STATE_ARIA, whenList } from "../src/core/grammar/index";
-import type { ConditionPlace } from "../src/core/grammar/index";
+import { CONTENT, CORE_STATES, parseBind, RawTheme, RawThemeJson, STATE_ARIA, whenList } from "../src/core/grammar/index";
+import type { ConditionPlace, Source } from "../src/core/grammar/index";
 import { checkShape, def, emitJsonSchema, emitTs, obj, opt } from "../src/core/schema/index";
 
 const theme = (o: object) => ({ format: 2, ...o });
@@ -15,7 +15,8 @@ const at = (ms: ReturnType<typeof ts>) => ms.map((m) => `${m.code} ${m.path}`);
 
 const PART: ConditionPlace = { component: true };
 const MIXIN: ConditionPlace = { component: false };
-const holder = (place: ConditionPlace) => def(`Holder${place.component}`, () => obj({ when: opt(whenList(place)) }));
+const holder = (place: ConditionPlace, source: Source = "ts") =>
+  def(`Holder${place.component}${source}`, () => obj({ when: opt(whenList(place, place.component ? CONTENT.part(source) : CONTENT.foundationMixin(source), place.component ? "Part" : "FoundationMixin")) }));
 const part = (when: unknown[], place = PART) => checkShape(holder(place), { when });
 const child = (when: unknown[], place = PART) => checkShape(holder(place).partial(), { when });
 const cond = (c: unknown, place = PART) => part([{ if: c, css: {} }], place);
@@ -42,7 +43,7 @@ describe("goldens", () => {
               n++;
               expect({
                 at: `${f} ${path}`,
-                m: checkShape(holder({ component: true }), { when: x }),
+                m: checkShape(holder({ component: true }, "json"), { when: x }),
               }).toEqual({ at: `${f} ${path}`, m: [] });
             } else walk(x, `${path}.${k}`);
           }
@@ -286,8 +287,8 @@ describe("2. when lists", () => {
       ),
     ).toEqual(["shape.empty when[0].when[0].when[0].if"]);
   });
-  it("content keys are closed (css, vars, use, sets until S7 types them)", () => {
-    expect(part([{ if: { state: "hover" }, css: {}, vars: {}, use: [], sets: {} }])).toEqual([]);
+  it("content keys are closed (css, vars, use, sets; S7 types them, so an empty use list or sets is shape.empty)", () => {
+    expect(part([{ if: { state: "hover" }, css: {}, vars: {}, use: ["typography.mixins.control"], sets: { theme: "dark" } }])).toEqual([]);
     expect(at(part([{ if: { state: "hover" }, style: {} }]))).toEqual(["shape.unknown-key when[0].style"]);
   });
   it("remove: true is a child theme's (A0004.6, A0002.10)", () => {

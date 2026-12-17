@@ -5,7 +5,7 @@
 // Shape only: that a condition names a declared mode, value, breakpoint, container, state or axis is M1.T2.S5's; the
 // implied registry is M1.T2.S10's; flattening nested `when` (a repeated or contradicting key) and `within.depth` outside a
 // `nests: true` component (Q553) are M1.T5.S1's.
-import { arr, atomic, bool, choice, def, lit, nil, num, obj, oneOf, opt, rec, req, str, unknown } from "../schema/builder.js";
+import { arr, atomic, bool, choice, def, lit, nil, num, obj, oneOf, opt, rec, req, str } from "../schema/builder.js";
 import type { AnyNode, ArrNode, Case, DefNode, IssueText, ObjNode, Prop } from "../schema/builder.js";
 import { kebab } from "../names/index.js";
 import { name } from "./names.js";
@@ -552,21 +552,34 @@ export const CONDITION_KEYS = ["state", "aria", "axis", "mode", "at", "container
 export interface ConditionPlace {
   /** A component's part, pseudo block or one-part shorthand (`axis` allowed); false: a foundation mixin or a global element (no component, Q403). */
   component: boolean;
+  /** A global element (A0002.13, Q405): it has no part, so `within` is an error. */
+  global?: boolean;
 }
+
+const NO_WITHIN: IssueText = {
+  problem: "within reads a part of a component; a global element has no part",
+  fix: "condition on the element itself (state, aria, mode, …), read a descendant with has, or style a component's part",
+  code: PLACE,
+};
 
 const NO_AXIS: IssueText = {
   problem: "axis is a component's own attribute; this entry has no component",
   fix: "condition on a mode (mode: { … }), or write the axis entry in the component's part",
   code: PLACE,
 };
+const NO_AXIS_ELEMENT: IssueText = {
+  problem: "an element's axis needs its name and axes",
+  fix: 'add name and axes (name: "link", axes: { kind: ["default", "subtle"] })',
+  code: PLACE,
+};
 const condMemo = new Map<string, DefNode>();
 /** The `if` object for a place: every key present must hold (AND). Atomic: it is the entry's identity (A0004.6). */
 export function condition(place: ConditionPlace): DefNode {
-  const k = String(place.component);
+  const k = `${place.component}:${place.global === true}`;
   const hit = condMemo.get(k);
   if (hit) return hit;
   const n = def(
-    place.component ? "Condition" : "ConditionNoAxis",
+    `Condition${place.global ? "Global" : ""}${place.component ? "" : "NoAxis"}`,
     () =>
       obj(
         {
@@ -579,11 +592,11 @@ export function condition(place: ConditionPlace): DefNode {
           data: opt(DATA),
           env: opt(ENV_NODE),
           has: opt(HAS),
-          within: opt(WITHIN),
+          ...(!place.global && { within: opt(WITHIN) }),
         },
         {
           what: "a condition",
-          where: `a condition (keys: ${CONDITION_KEYS.filter((c) => place.component || c !== "axis").join(", ")})`,
+          where: `a condition (keys: ${CONDITION_KEYS.filter((c) => (place.component || c !== "axis") && (!place.global || c !== "within")).join(", ")})`,
           minProps: {
             n: 1,
             msg: {
@@ -593,7 +606,7 @@ export function condition(place: ConditionPlace): DefNode {
             },
           },
           typeHint: (v) => (typeof v === "string" ? `a condition is an object: write if: { state: "${v}" } (or the key it belongs to)` : undefined),
-          deny: { not: NO_NOT_OR, or: NO_NOT_OR, any: NO_NOT_OR, ...(!place.component && { axis: NO_AXIS }) },
+          deny: { not: NO_NOT_OR, or: NO_NOT_OR, any: NO_NOT_OR, ...(!place.component && { axis: place.global ? NO_AXIS_ELEMENT : NO_AXIS }), ...(place.global && { within: NO_WITHIN }) },
         },
       ),
     { atomic: true },
@@ -629,6 +642,32 @@ export const TOKEN_CONDITION = def(
           container: TOKEN_ONLY_AT("container", "a root variable can't change inside @container: write the container value on the part that reads the token"),
           ...Object.fromEntries(["state", "aria", "axis", "data", "env", "has", "within"].map((c) => [c, TOKEN_ONLY_AT(c, "condition the part that reads the token, or give it another token")])),
         },
+      },
+    ),
+  { atomic: true },
+);
+
+const STRUCTURE_ONLY_AT = (key: string, fix: string): IssueText => ({
+  problem: `a structure's when holds breakpoints only (at); ${key} is not one`,
+  fix,
+  code: PLACE,
+});
+/** A structure's `if` (A0002.13): `at` only, as a token's, with texts about a structure. */
+export const STRUCTURE_CONDITION = def(
+  "StructureCondition",
+  () =>
+    obj(
+      { at: opt(AT) },
+      {
+        what: "a structure condition",
+        where: "a structure's condition (key: at)",
+        minProps: { n: 1, msg: { problem: "an empty condition", fix: 'write the breakpoint (if: { at: "md" })', code: "shape.empty" } },
+        deny: Object.fromEntries(
+          ["mode", "container", "state", "aria", "axis", "data", "env", "has", "within"].map((c) => [
+            c,
+            STRUCTURE_ONLY_AT(c, c === "mode" ? "set the structure per mode in a part's css, or use a breakpoint" : 'write at (if: { at: "md" })'),
+          ]),
+        ),
       },
     ),
   { atomic: true },
@@ -677,6 +716,13 @@ function removable(entry: DefNode, cond: AnyNode, defName: string): DefNode {
   return d;
 }
 
+/** A `when` is a list: a lone object is the common slip (F7). */
+const listOnly = (list: ArrNode): AnyNode =>
+  choice([[{ type: "array" }, list]], {
+    expect: "a when list",
+    typeHint: (v) => (v !== null && typeof v === "object" ? "write when: [{ if, … }] (a list of entries)" : undefined),
+  });
+
 /** A when list: keyed by each entry's condition (A0002.10); a child theme changes one entry, so its items are partial. */
 const whenListOf = (item: AnyNode): ArrNode => arr(item, { partialItems: true });
 
@@ -697,48 +743,60 @@ export function tokenWhen(value: AnyNode, defName: string): ArrNode {
   return whenListOf(removable(entry, TOKEN_CONDITION, defName));
 }
 
-type Props = Readonly<Record<string, AnyNode | Prop>>;
-/** The content keys of a part's `when` entry until M1.T1.S7 types them (declarations, variables, mixins, `sets`). */
-export const PRE_CONTENT: Props = {
-  css: opt(unknown()),
-  vars: opt(unknown()),
-  use: opt(unknown()),
-  sets: opt(unknown()),
+const ONLY_IF = {
+  n: 2,
+  msg: { problem: "an entry with a condition and nothing under it", fix: "write what applies (css: { … }), or remove it", code: "shape.empty" } satisfies IssueText,
+  inPartial: false as const,
+  onlyWith: "if",
 };
 
-const whenMemo = new WeakMap<Props, Map<string, ArrNode>>();
+/** A structure's `when` (A0002.13): `[{ if: { at }, …the structure's settings }]`, flat; `at` only, as a token's (the same `TOKEN_CONDITION`). */
+export function structureWhen(settings: Readonly<Record<string, AnyNode | Prop>>, defName: string): AnyNode {
+  const keys = ["if", ...Object.keys(settings)].join(", ");
+  const entry = def(defName, () =>
+    atomic(obj({ if: req(STRUCTURE_CONDITION), ...settings }, { what: "a when entry", where: `a when entry (keys: ${keys})`, keep: ["if"], deny: { remove: REMOVE_IN_THEME }, minProps: ONLY_IF })),
+  );
+  return listOnly(whenListOf(removable(entry, STRUCTURE_CONDITION, defName)));
+}
+
+export type Props = Readonly<Record<string, AnyNode | Prop>>;
+
+const whenMemo = new WeakMap<Props, Map<string, AnyNode>>();
 /**
  * A `when` list on a part, a mixin, a pseudo block or a global element (A0004.4): `[{ if, …content, when? }]`, nested
- * to any depth (Q237). `content` is the place's content keys (M1.T1.S7 passes the typed ones).
+ * to any depth (Q237). `content` is the place's content keys (component.ts builds them per place and source); `suffix`
+ * names the entry's def apart from other places' (`WhenEntryPart`), so a content set is one named type in the `.d.ts`.
  */
-export function whenList(place: ConditionPlace, content: Props = PRE_CONTENT): ArrNode {
-  const k = String(place.component);
+export function whenList(place: ConditionPlace, content: Props, suffix: string): AnyNode {
+  const k = `${place.component}:${place.global === true}:${suffix}`;
   const byContent = whenMemo.get(content) ?? new Map<string, ArrNode>();
   whenMemo.set(content, byContent);
   const hit = byContent.get(k);
   if (hit) return hit;
   const cond = condition(place);
   const keys = ["if", ...Object.keys(content), "when"].join(", ");
-  const nameOf = `WhenEntry${place.component ? "" : "NoAxis"}`;
+  const nameOf = `WhenEntry${place.global ? "Global" : ""}${place.component ? "" : "NoAxis"}${suffix}`;
   // The entry reads its own list lazily (a def's body is made on first use), so nesting recurses to any depth.
   const entry: DefNode = def(nameOf, () =>
     obj(
       {
         if: req(cond, 'write the condition (if: { state: "hover" })'),
         ...content,
-        when: opt(list),
+        when: opt(wrapped),
       },
       {
         what: "a when entry",
         where: `a when entry (keys: ${keys})`,
         keep: ["if"],
         deny: { remove: REMOVE_IN_THEME },
+        minProps: ONLY_IF,
       },
     ),
   );
   const list: ArrNode = whenListOf(removable(entry, cond, nameOf));
-  byContent.set(k, list);
-  return list;
+  const wrapped = listOnly(list);
+  byContent.set(k, wrapped);
+  return wrapped;
 }
 
 // ---- the modes registry (ADR 0003 decision 1)

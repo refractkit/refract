@@ -1,0 +1,95 @@
+// The theme's context keys (A0002.13, A0012): `breakpoints`, `containers` and `presets`.
+// Shape only: widths ordering, two names with one width, a container size's rem conversion, `breakpoints: true`, the edge and unit
+// rules (M1.T1.S16), that an `at` / `container` condition names a declared one, and a preset's content beyond its shape (M1.T2, M3.1).
+import { arr, choice, def, lit, num, obj, oneOf, opt, rec, req, str } from "../schema/builder.js";
+import type { IssueText } from "../schema/builder.js";
+import { STATES } from "./conditions.js";
+import { META } from "./meta.js";
+import { name } from "./names.js";
+import type { Source } from "./values.js";
+
+const LENGTH = /^\d+(?:\.\d+)?(?:px|rem|em)$/;
+const PX_REM = /^\d+(?:\.\d+)?(?:px|rem)$/;
+const EMPTY = (what: string, fix: string) => ({ n: 1, msg: { problem: `an empty ${what}`, fix, code: "shape.empty" } satisfies IssueText, inPartial: false as const });
+
+const width = choice(
+  [
+    [{ type: "number" }, num({ min: 0, rangeMsg: (v) => ({ problem: `a breakpoint of ${v} is below 0`, fix: "write a width of 0 or more (px), or a length string" }) })],
+    [{ type: "string" }, str({ pattern: LENGTH, what: "a length", patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not a length`, fix: 'write a number (px) or a px, rem or em string ("48em")' }) })],
+  ],
+  { expect: 'a min-width: a number (px) or a length string ("48em")' },
+);
+/** `breakpoints`: name → min-width. */
+export const BREAKPOINTS = def("Breakpoints", () =>
+  choice(
+    [
+      [{ type: "boolean" }, lit(true, { msg: () => ({ problem: "breakpoints: false is not a form", fix: "write true (Tailwind's set), the widths (breakpoints: { md: 768 }), or remove it" }) })],
+      [{ type: "object" }, rec(name(), width, { what: "breakpoints (name → min-width)", minProps: EMPTY("breakpoints", "write the widths (breakpoints: { md: 768 }), or remove it") })],
+    ],
+    { expect: "true (Tailwind's set) or the widths (name → min-width)" },
+  ),
+);
+
+const size = choice(
+  [
+    [{ type: "number" }, num({ min: 0, rangeMsg: (v) => ({ problem: `a container size of ${v} is below 0`, fix: "write a width of 0 or more (px)" }) })],
+    [
+      { type: "string" },
+      str({
+        pattern: PX_REM,
+        what: "a px or rem length",
+        patternMsg: (v) =>
+          /^\d+(?:\.\d+)?em$/.test(v)
+            ? { problem: `${JSON.stringify(v)} is in em`, fix: `write px or rem: in @container, em reads the container's own font size, so the threshold would not be a fixed width (${JSON.stringify(v.replace("em", "rem"))} reads the root's)` }
+            : { problem: `${JSON.stringify(v)} is not a length`, fix: 'write a number (px) or a px or rem string ("30rem")' },
+      }),
+    ],
+  ],
+  { expect: 'a size: a number (px) or a px or rem string ("30rem")' },
+);
+const sizes = rec(name(), size, { what: "sizes (name → width)", minProps: EMPTY("sizes", "write the sizes (sizes: { md: 448 }), or remove it") });
+const containerEntry = def("ContainerEntry", () =>
+  obj(
+    {
+      type: opt(oneOf(["inline-size", "size"], { msg: (v) => ({ problem: `type ${typeof v === "string" ? JSON.stringify(v) : "value"} is not a containment type`, fix: 'write "inline-size" (the default) or "size"' }) })),
+      sizes: opt(sizes),
+      ...META,
+    },
+    { what: "a container", where: "a container (keys: type, sizes)" },
+  ),
+);
+/** `containers`: `$sizes` (the shared scale) and the containers by name. */
+export const CONTAINERS = def("Containers", () =>
+  obj({ $sizes: opt(sizes) }, { rest: { key: name(), value: containerEntry }, kebabUnique: true, what: "containers", where: "containers", minProps: EMPTY("containers", "write the containers (containers: { card: { sizes: { md: 448 } } }), or remove it") }),
+);
+
+const packageName = str({ pattern: /\S/, what: "a package name", patternMsg: () => ({ problem: "an empty package name", fix: 'write the preset\'s package ("@refractkit/preset-radix")' }) });
+const Preset = def("Preset", () =>
+  obj(
+    {
+      name: req(str()),
+      version: req(str()),
+      library: req(rec(str(), str(), { what: "peer ranges (package → range)" })),
+      states: req(STATES, "write the states the library sets (states: { open: [{ data: { state: \"open\" } }] })"),
+      attributes: opt(rec(str(), arr(str()), { what: "attributes (attribute → values)" })),
+    },
+    { what: "a preset", where: "a preset (keys: name, version, library, states, attributes)" },
+  ),
+);
+/** `presets`: a TS theme holds the imported objects; a JSON theme a package name, resolved at build (A0012). */
+const tsPreset = def("PresetObject", () =>
+  choice([[{ type: "object" }, Preset]], {
+    expect: "a preset object",
+    typeHint: (v) =>
+      typeof v === "string"
+        ? `in TS import the preset (import radix from ${JSON.stringify(v)}) and write presets: { radix }; a package name is JSON's form`
+        : undefined,
+  }),
+);
+export const presets = (source: Source) =>
+  def(`Presets${source === "json" ? "Json" : ""}`, () =>
+    rec(name(), source === "json" ? packageName : tsPreset, {
+      what: source === "json" ? "presets (name → package name)" : "presets (name → preset)",
+      minProps: EMPTY("presets", "list the presets (presets: { radix }), or remove it"),
+    }),
+  );

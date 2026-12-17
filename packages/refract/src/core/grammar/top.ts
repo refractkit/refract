@@ -1,6 +1,10 @@
 // The raw theme's closed top level (A0002.3).
-import { choice, def, lit, num, obj, oneOf, opt, rec, req, str, unknown } from "../schema/builder.js";
+import { choice, def, lit, num, obj, oneOf, opt, req, str, unknown } from "../schema/builder.js";
+import { componentsBlock, foundationMixins } from "./component.js";
 import { MODES, STATES } from "./conditions.js";
+import { BREAKPOINTS, CONTAINERS, presets } from "./context.js";
+import { globals } from "./globals.js";
+import { structures } from "./structure.js";
 import { META } from "./meta.js";
 import { name, tokenName } from "./names.js";
 import { PRE_SLICE_OPAQUE, tokenNodes } from "./token.js";
@@ -9,27 +13,12 @@ import type { Source } from "./values.js";
 /** The domains. S8 replaces this list by the subsystems' schema hook. */
 export const DOMAINS = ["colors", "typography", "layout", "borders", "effects", "animation"] as const;
 
-/** A domain: its tokens (A0002.5). Until M1.T1.S7/S8/S15 a slot of a structured kind or a structure setting is read loosely (PRE_SLICE_OPAQUE). */
+/** A domain: its tokens (A0002.5). Until M1.T1.S8/S15 a slot of a structured kind is read loosely (PRE_SLICE_OPAQUE); `layout` holds the structure settings. */
 const domain = (d: string, source: Source) =>
   obj(
-    { mixins: opt(unknown()), ...Object.fromEntries((PRE_SLICE_OPAQUE[d] ?? []).map((k) => [k, opt(unknown())])), ...META },
+    { mixins: opt(foundationMixins(source)), ...Object.fromEntries((PRE_SLICE_OPAQUE[d] ?? []).map((k) => [k, opt(unknown())])), ...(d === "layout" ? structures(source) : {}), ...META },
     { rest: { key: tokenName(d), value: tokenNodes(d, source).token }, kebabUnique: true, where: d, what: `the ${d} domain` },
   );
-
-/** A component until M1.T1.S7: any keys, but 0.1's `variants` is gone (A0001.10, A0004.1). */
-const Component = obj(
-  {},
-  {
-    rest: { key: str(), value: unknown() },
-    what: "a component",
-    retired: {
-      variants: {
-        problem: "a component has no variants in 0.2: its alternatives are its axes",
-        fix: 'write them under axes (axes: { kind: ["solid", "soft"] }); refract migrate rewrites 0.1\'s variants',
-      },
-    },
-  },
-);
 
 const FORMAT_FIX = "write format: 2 (refract migrate rewrites a 0.1 theme)";
 const unit = oneOf(["px", "em", "rem"], { msg: (v) => ({ problem: `queryUnit ${typeof v === "string" ? JSON.stringify(v) : "value"} is not a unit`, fix: "write px, em or rem" }) });
@@ -55,18 +44,18 @@ const rawTheme = (source: Source) => def("RawTheme", () =>
       format: req(lit(2, { msg: (v) => ({ problem: `format ${typeof v === "string" ? JSON.stringify(v) : String(v)} is not this grammar`, fix: typeof v === "number" && v > 2 ? "this Refract reads format 2: upgrade Refract" : FORMAT_FIX }) }), "add format: 2 (refract check --fix adds it to a 0.2 theme; refract migrate rewrites a 0.1 theme)"),
       extends: opt(choice([[{ type: "string" }, str({ pattern: /^[\s\S]+$/, what: "a path or a package name", patternMsg: () => ({ problem: "extends is empty", fix: 'write a path or a package name ("@scope/theme/raw")' }) })], [{ type: "object" }, Parent]], { expect: "a path, a package name or an imported raw theme" })),
       external: opt(obj({ prefix: req(name()) }, { what: "external settings" })),
-      brands: opt(unknown()), // S7
+      brands: opt(unknown()), // M1.T1.S16
       modes: opt(MODES),
       states: opt(STATES),
-      presets: opt(unknown()), // M3.1
-      breakpoints: opt(unknown()), // S7
-      containers: opt(unknown()), // S7
+      presets: opt(presets(source)), // schema only; built in M3.1
+      breakpoints: opt(BREAKPOINTS), // M1.T1.S16 adds `true`, edges and units
+      containers: opt(CONTAINERS), // M1.T1.S16 adds the `$sizes` rules
       rootSize: opt(num({ gt: 0, rangeMsg: (v) => ({ problem: `rootSize ${v} is not above 0`, fix: "write a number above 0 (16)" }) })),
       queryUnit: opt(unit),
       ...domainsOf(source),
-      components: opt(rec(name(), Component, { kebabUnique: true })),
-      globals: opt(unknown()), // S7
-      utilities: opt(unknown()), // S7
+      components: opt(componentsBlock(source)),
+      globals: opt(globals(source)),
+      utilities: opt(unknown()), // M1.T1.S16
       ...META,
     },
     { where: "the top level", what: "a raw theme", keep: ["format"] },

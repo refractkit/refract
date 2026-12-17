@@ -1,3 +1,7 @@
+export { component, componentsBlock, CONTENT, foundationMixins } from "./component.js";
+export { BREAKPOINTS, CONTAINERS, presets } from "./context.js";
+export { globals } from "./globals.js";
+export { structures } from "./structure.js";
 export { cssProperty } from "./css.js";
 export { META } from "./meta.js";
 export { name, RESERVED, tokenName } from "./names.js";
@@ -7,5 +11,5 @@ export { LADDER, PRE_SLICE, PRE_SLICE_OPAQUE, tokenNodes } from "./token.js";
 export type { Slot, TokenNodes } from "./token.js";
 export { ALIAS, FUNCTIONS, parseAlias, PATH, stringLiteral, VALUE_KEYS, valueForms } from "./values.js";
 export type { Place, Source, ValueForms } from "./values.js";
-export { BIND_FEATURES, CONDITION_KEYS, condition, CORE_STATES, ENV, MODES, parseBind, PRE_CONTENT, STATE_ARIA, STATES, TOKEN_CONDITION, tokenWhen, whenList } from "./conditions.js";
+export { BIND_FEATURES, CONDITION_KEYS, condition, CORE_STATES, ENV, MODES, parseBind, STATE_ARIA, STATES, structureWhen, TOKEN_CONDITION, tokenWhen, whenList } from "./conditions.js";
 export type { ConditionPlace, CoreState } from "./conditions.js";

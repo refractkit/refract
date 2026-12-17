@@ -16,9 +16,9 @@ const full = () => ({
   brands: {},
   modes: { tone: ["a", "b"] },
   states: { busy: [{ aria: "busy" }] },
-  presets: {},
-  breakpoints: {},
-  containers: {},
+  presets: { radix: { name: "radix", version: "1.0.0", library: { "@radix-ui/react-dialog": "^1.1.0" }, states: { open: [{ data: { state: "open" } }] } } },
+  breakpoints: { md: 768 },
+  containers: { card: {} },
   rootSize: 16,
   queryUnit: "rem",
   colors: {},
@@ -208,7 +208,7 @@ describe("2. names", () => {
     expect(at({ components: { a_b: {}, "a-b": {} } })).toEqual([]);
     // a rest key whose kebab equals a prop key's clashes with that prop (mixins), written or not
     expect(at({ colors: { Mixins: 1 } })).toEqual([["name.clash", "colors.Mixins"]]);
-    expect(at({ colors: { mixins: {}, Mixins: 1 } })).toEqual([["name.clash", "colors.Mixins"]]);
+    expect(at({ colors: { mixins: { x: { css: {} } }, Mixins: 1 } })).toEqual([["name.clash", "colors.Mixins"]]);
   });
   it("kebab()", () => {
     expect(kebab("iconButton")).toBe("icon-button");
