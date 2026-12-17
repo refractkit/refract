@@ -40,6 +40,21 @@ export const CODES = {
   "value.local-place": code("error", "value", "local-place"),
   "condition.one-spelling": code("error", "condition", "one-spelling"),
   "condition.place": code("error", "condition", "place"),
+  "build.mode-bind-default": code("error", "build", "mode-bind-default"),
+  "build.mode-bind-overlap": code("note", "build", "mode-bind-overlap"),
+  "build.mode-bind-query": code("error", "build", "mode-bind-query"),
+  "build.mode-default-unknown": code("error", "build", "mode-default-unknown"),
+  "build.mode-on-off-mixed": code("error", "build", "mode-on-off-mixed"),
+  "build.mode-scheme-twice": code("error", "build", "mode-scheme-twice"),
+  "build.mode-scheme-value": code("error", "build", "mode-scheme-value"),
+  "build.mode-values-missing": code("error", "build", "mode-values-missing"),
+  "build.mode-on-off-key": code("error", "build", "mode-on-off-key"),
+  "build.state-member": code("error", "build", "state-member"),
+  "build.state-cycle": code("error", "build", "state-cycle"),
+  "build.mode-value-unknown": code("error", "build", "mode-value-unknown"),
+  "build.breakpoint-zero": code("warning", "build", "breakpoint-zero"),
+  "build.state-core": code("error", "build", "state-core"),
+  "build.state-as": code("error", "build", "state-as"),
 } as const satisfies Record<string, CodeInfo>;
 
 export type Code = keyof typeof CODES;

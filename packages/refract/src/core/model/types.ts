@@ -181,17 +181,70 @@ export interface Rule {
 /** A breakpoint, in ascending order of `min` (ADR 0002 decision 13). */
 export interface Breakpoint {
   name: string;
+  /** The width as written (`48em` stays em): the print unit is `Context.queryUnit`'s. */
   min: Extract<TypedValue, { kind: "length" }>;
+  /** The width in px (rem and em at 16 per unit, whatever `rootSize` says: a media query reads the browser's initial size), for ordering and derived steps. */
+  px: number;
 }
-/** A named container and its sizes. */
+/** A named container and its sizes (px; a rem size is converted by `rootSize`, ADR 0002 decision 13). */
 export interface Container {
   name: string;
+  /** `inline-size` unless the theme says `size`. */
+  type: "inline-size" | "size";
   sizes: Readonly<Record<string, Extract<TypedValue, { kind: "length" }>>>;
 }
-/** A theme-wide mode: its values and its default (ADR 0003). */
-export interface ModeInfo {
-  values: readonly string[];
-  default: string;
+/** What a `bind` stores for one value: the feature and its value, no CSS text (`{ feature: "prefers-color-scheme", value: "dark" }`; ADR 0003 decision 1). */
+export interface BindInfo {
+  feature: string;
+  value: string;
+}
+/**
+ * A theme-wide mode (ADR 0003 decision 1). A mode and a component axis may share a name: they never shadow each other (a `mode`
+ * condition names modes, an `axis` condition names axes), so no check or message treats the shared name as a clash.
+ */
+export type ModeInfo = {
+  /** The mode's place in the registry as written (implied-only modes follow, no gaps); it fixes the printed bytes, never the values. */
+  order: number;
+  pad?: boolean;
+  /** `false`: a mode only the build or a component sets, outside goal 11. */
+  flip?: false;
+} & (
+  | {
+      kind: "values";
+      /** The value names, in registry order; `default` is one of them. */
+      values: readonly string[];
+      default: string;
+      /** Value to the media feature it follows while no attribute is set; in `values` order, the later of two matching values wins. */
+      bind?: Readonly<Record<string, BindInfo>>;
+      /** Value to the colour scheme it takes; the mode that has it is the theme mode (one only). */
+      scheme?: Readonly<Record<string, "light" | "dark">>;
+    }
+  /** An on/off mode (`values: [true]`): `data-<mode>` present is on; off by default; no values, default, bind or scheme. */
+  | { kind: "onOff" }
+);
+/** A state member as the theme wrote it: one key, any member holds (ADR 0004 decision 5). */
+export type StateMember = Readonly<{
+  state?: string;
+  /** An attribute name, a list of them, or name to value (`{ current: "page" }`). */
+  aria?: string | readonly string[] | Readonly<Record<string, string | undefined>>;
+  data?: string | readonly string[] | Readonly<Record<string, string | undefined>>;
+  class?: string;
+}>;
+/** A state the theme may use: a core state (with the members a theme or preset added) or an alias (ADR 0004 decision 5, additive only). */
+export interface StateInfo {
+  name: string;
+  core: boolean;
+  /** The state band (ADR 0004 decision 7): a core state's own; an alias's from `as`, else the latest of its members in band order. */
+  band: Band;
+  /** The place within the band (ADR 0004 decision 7, key 2): a core state's index in its band; an alias takes `as`'s, else its latest member's; -1 is before the band's core states (a member no core state owns). */
+  position: number;
+  /** An alias: the core state whose band and position it takes. */
+  as?: string;
+  /** A member that marks a headless library's own elements (a core state's `guard`, ADR 0012 decision 1). */
+  guard?: StateMember;
+  native?: "outside";
+  /** What a theme or preset added; absent on an untouched core state. */
+  members?: readonly StateMember[];
 }
 /** A component axis: its values, default and place in the component's axis order (a later axis wins a tie, ADR 0004 decision 7). */
 export interface AxisInfo {
@@ -208,13 +261,15 @@ export interface Context {
   /** The mode registry: mode name to its values and default. */
   modes: Readonly<Record<string, ModeInfo>>;
   /** The states and pseudo-elements a theme may use; core defines it, not the adapter. */
-  vocabulary: { states: readonly string[]; pseudoElements: readonly string[] };
+  vocabulary: { states: readonly StateInfo[]; pseudoElements: readonly string[] };
   /** The registered value kinds (ADR 0001 decision 3). */
   kinds: readonly string[];
   /** The component axes registry: owner path (`components.button`) to axis name to its info. Beside ADR 0001 decision 1, which puts axes on the component: the order pass and `resolve()` read them here (the ADR needs this amendment). */
   axes: Readonly<Record<string, Readonly<Record<string, AxisInfo>>>>;
   /** Pixels per `rem`, for targets without it. */
   rootSize: number;
+  /** The unit media thresholds print in (ADR 0002 decision 13); container thresholds always print px. */
+  queryUnit: "px" | "em" | "rem";
 }
 
 /** The whole contract between core and adapters (ADR 0001 decision 1): three parts and nothing else. */

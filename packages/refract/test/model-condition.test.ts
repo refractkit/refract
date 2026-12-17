@@ -302,13 +302,14 @@ describe("types", () => {
     };
     const model: ThemeModel = {
       context: {
-        breakpoints: [{ name: "md", min: { kind: "length", value: 768, unit: "px" } }],
-        containers: [{ name: "card", sizes: { md: { kind: "length", value: 28, unit: "rem" } } }],
-        modes: { theme: { values: ["light", "dark"], default: "light" } },
-        vocabulary: { states: ["hover", "disabled"], pseudoElements: ["before"] },
+        breakpoints: [{ name: "md", min: { kind: "length", value: 768, unit: "px" }, px: 768 }],
+        containers: [{ name: "card", type: "inline-size", sizes: { md: { kind: "length", value: 28, unit: "rem" } } }],
+        modes: { theme: { kind: "values", values: ["light", "dark"], default: "light", order: 0 } },
+        vocabulary: { states: [{ name: "hover", core: true, band: "interactive", position: 0 }, { name: "disabled", core: true, band: "invalid-disabled", position: 3 }], pseudoElements: ["before"] },
         kinds: ["color", "length", "number", "string"],
         axes: { "components.button": { kind: { values: ["solid", "soft"], default: "solid", order: 0 } } },
         rootSize: 16,
+        queryUnit: "px",
       },
       tokens: [token],
       rules: [],

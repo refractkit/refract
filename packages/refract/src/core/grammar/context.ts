@@ -20,7 +20,15 @@ const width = choice(
   { expect: 'a min-width: a number (px) or a length string ("48em")' },
 );
 /** A width in px (rem and em at 16 px, the build's root size is not known here: two names with one width are the same breakpoint either way). */
-const px = (w: unknown): number => (typeof w === "number" ? w : parseFloat(String(w)) * (String(w).endsWith("px") ? 1 : 16));
+export const px = (w: unknown): number => (typeof w === "number" ? w : parseFloat(String(w)) * (String(w).endsWith("px") ? 1 : 16));
+/** The same-width message, shared with the model's re-check of merged breakpoints and container sizes. */
+export const sameWidthText = (what: string, first: string, name: string, at: number): IssueText => ({ problem: `${what} ${JSON.stringify(first)} and ${JSON.stringify(name)} have the same width (${at}px)`, fix: `give each its own width, or remove ${JSON.stringify(name)}` });
+/** A written width as a length: a number is px; a string keeps its px, rem or em. */
+export function parseLength(w: number | string): { value: number; unit: "px" | "rem" | "em" } {
+  if (typeof w === "number") return { value: w, unit: "px" };
+  const m = /^(\d+(?:\.\d+)?)(px|rem|em)$/.exec(w);
+  return m ? { value: parseFloat(m[1]!), unit: m[2] as "px" | "rem" | "em" } : { value: parseFloat(w), unit: "px" };
+}
 /**
  * Two names with one width (A0002.13, Q426): the later one is the error, naming the first. A `refine` is dropped by `partial()`, so a
  * child theme is not checked here: the model re-checks the merged breakpoints (M1.T2).
@@ -33,7 +41,7 @@ const sameWidth = (v: Record<string, unknown>): RefineIssue[] => {
     const at = px(w);
     const first = seen.get(at);
     if (first === undefined) seen.set(at, k);
-    else out.push({ path: [k], kind: "clash", text: { problem: `breakpoints ${JSON.stringify(first)} and ${JSON.stringify(k)} have the same width (${at}px)`, fix: `give each its own width, or remove ${JSON.stringify(k)}` } });
+    else out.push({ path: [k], kind: "clash", text: sameWidthText("breakpoints", first, k, at) });
   }
   return out;
 };

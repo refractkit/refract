@@ -1,5 +1,5 @@
 export { component, componentsBlock, CONTENT, foundationMixins } from "./component.js";
-export { BREAKPOINTS, CONTAINERS, presets } from "./context.js";
+export { BREAKPOINTS, CONTAINERS, parseLength, presets, px, sameWidthText } from "./context.js";
 export { globals } from "./globals.js";
 export { structures } from "./structure.js";
 export { cssDeclarations, cssProperty, CSS_LIST, CSS_NO_NUMBER } from "./css.js";
@@ -13,7 +13,7 @@ export { tokenNodes } from "./token.js";
 export type { Props, Slot, TokenNodes } from "./token.js";
 export { ALIAS, FUNCTIONS, literalText, parseAlias, PATH, stringLiteral, tokenPath, VALUE_KEYS, valueForms } from "./values.js";
 export type { Place, Source, ValueForms } from "./values.js";
-export { BIND_FEATURES, CONDITION_KEYS, condition, CORE_STATES, ENV, MODES, parseBind, STATE_ARIA, STATES, structureWhen, TOKEN_CONDITION, tokenWhen, whenList } from "./conditions.js";
+export { BIND_FEATURE_TEXT, BIND_FEATURES, CONDITION_KEYS, condition, CORE_BANDS, CORE_STATES, ENV, MODES, parseBind, STATE_ARIA, STATES, structureWhen, TOKEN_CONDITION, tokenWhen, whenList } from "./conditions.js";
 export type { ConditionPlace, CoreState } from "./conditions.js";
 export { blurField, colorField, easingField, fieldRow, layerList, lengthField, oneObject, structuredString, timeField } from "./fields.js";
 export { anyString, easingString, keywordString, lengthString, lineHeightString, literalOf, literalString, nonEmptyString, noString, ratioString, timeString } from "./literals.js";

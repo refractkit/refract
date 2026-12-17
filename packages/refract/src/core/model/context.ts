@@ -1,0 +1,348 @@
+// The model's context from the raw theme (ADR 0001 decision 1): breakpoints, containers, the modes registry and the states
+// vocabulary, as WRITTEN. The implied registry (modes a token's table implies, breakpoints used by `at`, the standard set) is
+// M1.T2.S10's: it passes `implied` and the written entry only overrides (the merge rule is on `buildContext`). Input is a raw theme
+// that passed the grammar, so the shape rules are not repeated; the rules the shape can't hold are here (plan M1.T2.S2). Axes and
+// kinds are filled by later steps.
+import { kebab } from "../names/index.js";
+import { BIND_FEATURE_TEXT, CORE_BANDS, CORE_STATES, parseBind, STATE_ARIA } from "../grammar/conditions.js";
+import { PSEUDOS } from "../grammar/component.js";
+import { parseLength, px, sameWidthText } from "../grammar/context.js";
+import { CODES } from "../messages/codes.js";
+import type { Code } from "../messages/codes.js";
+import type { Message } from "../messages/index.js";
+import type { RawThemeInput } from "../types/index.js";
+import { BANDS } from "./types.js";
+import type { Band, BindInfo, Breakpoint, Container, Context, ModeInfo, StateInfo, StateMember } from "./types.js";
+
+type Raw = RawThemeInput;
+/** What S10 implies: breakpoints and containers in the raw forms, and modes as their values only (ADR 0003 decision 1: `["default", "compact"]`). */
+export interface ImpliedRegistry {
+  breakpoints?: Raw["breakpoints"];
+  containers?: Raw["containers"];
+  modes?: Readonly<Record<string, readonly (string | true)[]>>;
+}
+export interface BuiltContext {
+  context: Context;
+  messages: Message[];
+}
+
+/** `breakpoints: true`: Tailwind's set (ADR 0002 decision 13). */
+export const STANDARD_BREAKPOINTS: Readonly<Record<string, number>> = { sm: 640, md: 768, lg: 1024, xl: 1280, "2xl": 1536 };
+
+/** The band of each core state, from the grammar's one table (`CORE_BANDS`). */
+export const CORE_STATE_BANDS: Readonly<Record<string, Band>> = Object.fromEntries(
+  (Object.entries(CORE_BANDS) as [Band, readonly string[]][]).flatMap(([band, states]) => states.map((s) => [s, band] as const)),
+);
+/** A core state's place in its band (the order of `CORE_BANDS`). */
+const CORE_POSITION: Readonly<Record<string, number>> = Object.fromEntries(Object.values(CORE_BANDS).flatMap((states) => states.map((s, i) => [s, i] as const)));
+
+/** A message with the level its code registers (C5-C7); a fix is written for errors and warnings. */
+function msg(code: Code, path: string, problem: string, fix?: string, sources?: { path: string }[]): Message {
+  return { code, level: CODES[code].level, path, problem, ...(fix !== undefined && { fix }), ...(sources && { sources }) };
+}
+const RESERVED_VALUES = ["default", "bind", "scheme"];
+const list = (xs: readonly string[]): string => xs.map((x) => JSON.stringify(x)).join(", ");
+
+// ---- breakpoints and containers
+
+/**
+ * A written `breakpoints` replaces the implied set whole (ADR 0002 decision 13: declaring changes or replaces the set; a name outside
+ * it is an error), so an example that writes three names has three.
+ */
+function buildBreakpoints(raw: Raw["breakpoints"], messages: Message[]): Breakpoint[] {
+  if (raw === undefined) return [];
+  const widths: Record<string, number | string> = raw === true ? { ...STANDARD_BREAKPOINTS } : raw;
+  const out: Breakpoint[] = Object.entries(widths).map(([name, w]) => {
+    const l = parseLength(w);
+    return { name, min: { kind: "length" as const, ...l }, px: px(w) };
+  });
+  const seen = new Map<number, string>();
+  for (const b of out) {
+    const first = seen.get(b.px);
+    if (first === undefined) seen.set(b.px, b.name);
+    else {
+      const t = sameWidthText("breakpoints", first, b.name, b.px);
+      messages.push(msg("name.clash", `breakpoints.${b.name}`, t.problem, t.fix, [{ path: `breakpoints.${first}` }]));
+    }
+    if (b.px === 0) messages.push(msg("build.breakpoint-zero", `breakpoints.${b.name}`, `breakpoint ${JSON.stringify(b.name)} is 0: its entries hold at every width`, "give it a width, or write the entries in the base"));
+  }
+  return out.sort((a, b) => a.px - b.px);
+}
+
+function buildContainers(raw: Raw["containers"], rootSize: number, messages: Message[]): Container[] {
+  if (raw === undefined) return [];
+  const shared = raw.$sizes;
+  const sized = (owner: string, m: Record<string, number | string> | undefined) => {
+    const out: Record<string, Container["sizes"][string]> = {};
+    const seen = new Map<number, string>();
+    const toPx = (w: number | string) => {
+      const l = parseLength(w);
+      return l.unit === "px" ? l.value : l.value * (l.unit === "rem" ? rootSize : 16);
+    };
+    for (const [k, w] of Object.entries(m ?? {}).sort(([, a], [, b]) => toPx(a) - toPx(b))) {
+      const at = toPx(w);
+      const first = seen.get(at);
+      if (first !== undefined) {
+        const t = sameWidthText("sizes", first, k, at);
+        messages.push(msg("name.clash", `${owner}.${k}`, t.problem, t.fix, [{ path: `${owner}.${first}` }]));
+      } else seen.set(at, k);
+      out[k] = { kind: "length", value: at, unit: "px" };
+    }
+    return out;
+  };
+  const out: Container[] = [];
+  for (const [name, entry] of Object.entries(raw)) {
+    if (name === "$sizes" || entry === undefined) continue;
+    const e = entry as { type?: "inline-size" | "size"; sizes?: Record<string, number | string> };
+    out.push({ name, type: e.type ?? "inline-size", sizes: sized(e.sizes ? `containers.${name}.sizes` : "containers.$sizes", e.sizes ?? shared) });
+  }
+  return out;
+}
+
+// ---- modes
+
+type ModeEntry = NonNullable<NonNullable<Raw["modes"]>[string]>;
+interface LongEntry {
+  values?: readonly (string | true)[];
+  default?: string;
+  bind?: Record<string, string> | false;
+  scheme?: Record<string, "light" | "dark">;
+  pad?: boolean;
+  flip?: false;
+}
+const long = (e: ModeEntry): LongEntry => (Array.isArray(e) ? { values: e } : (e as LongEntry));
+
+/**
+ * The merge rule (one for every key): the implied registry gives a mode's `values` only; the written entry overrides key by key
+ * (its `values` replace the implied ones; a long form without `values` adjusts them). Everything else is derived from the final
+ * values: the theme mode's `scheme` (light and dark by name) and its kept OS binding. The rules on how an entry is written (reserved
+ * and duplicate value names, `bind`, `scheme`, `default`) run on the written entry only, so an implied entry is never blamed for
+ * what nobody wrote.
+ */
+function buildModes(written: Raw["modes"], implied: ImpliedRegistry["modes"], messages: Message[]): Record<string, ModeInfo> {
+  const w = Object.fromEntries(Object.entries(written ?? {}).filter(([k, v]) => k !== "nesting" && v !== undefined).map(([k, v]) => [k, long(v as ModeEntry)])) as Record<string, LongEntry>;
+  const i = (implied ?? {}) as Record<string, readonly (string | true)[]>;
+  const names = [...Object.keys(w), ...Object.keys(i).filter((k) => !(k in w))];
+
+  // pass 1: the values of each mode, and whether it is on/off
+  const valuesOf: Record<string, readonly (string | true)[]> = {};
+  for (const n of names) {
+    const v = w[n]?.values ?? i[n];
+    if (v === undefined) messages.push(msg("build.mode-values-missing", `modes.${n}`, `${n} is a long-form entry with no values, and no token table implies it`, `list its values (${n}: { values: ["a", "b"], … }), or [true] for an on/off mode`));
+    else valuesOf[n] = v;
+  }
+  const modeNames = names.filter((n) => valuesOf[n] !== undefined);
+  const isOnOff = (n: string) => valuesOf[n]!.some((v) => v === true);
+
+  // the mode that writes `scheme` is the theme mode, one only; else the mode named `theme`
+  const explicit = modeNames.filter((n) => w[n]?.scheme !== undefined && !isOnOff(n));
+  for (const n of explicit.slice(1)) messages.push(msg("build.mode-scheme-twice", `modes.${n}.scheme`, `modes ${JSON.stringify(explicit[0])} and ${JSON.stringify(n)} both declare scheme`, "one mode is the theme mode: keep scheme on one and remove it from the other", [{ path: `modes.${explicit[0]}.scheme` }]));
+  const themeMode = explicit[0] ?? (modeNames.includes("theme") && !isOnOff("theme") ? "theme" : undefined);
+  if (w.theme !== undefined && explicit.length > 0 && explicit[0] !== "theme")
+    messages.push(msg("name.reserved", "modes.theme", `"theme" is the theme mode's name, and ${JSON.stringify(explicit[0])} is the theme mode (it declares scheme)`, `rename this mode, or move scheme to it and remove it from ${JSON.stringify(explicit[0])}`, [{ path: `modes.${explicit[0]}.scheme` }]));
+
+  const out: Record<string, ModeInfo> = {};
+  let order = 0;
+  for (const name of modeNames) {
+    const path = `modes.${name}`;
+    const we = w[name];
+    const values = valuesOf[name]!;
+    const extra = { ...(we?.pad !== undefined && { pad: we.pad }), ...(we?.flip !== undefined && { flip: we.flip }) };
+
+    if (isOnOff(name)) {
+      if (values.length > 1 && we?.values) messages.push(msg("build.mode-on-off-mixed", `${path}.values`, "true is mixed with value names: [true] declares an on/off mode alone", "write values: [true], or name every value"));
+      if (name === "theme") messages.push(msg("name.reserved", path, '"theme" is the light/dark mode, not an on/off mode', "rename this mode (dense, compact)"));
+      for (const k of ["default", "bind", "scheme"] as const)
+        if (we?.[k] !== undefined) messages.push(msg("build.mode-on-off-key", `${path}.${k}`, `${k} is for a mode with named values: an on/off mode is off by default and has no values to ${k === "default" ? "default to" : k === "bind" ? "bind" : "give a scheme"}`, `remove ${k}, or name the mode's values`));
+      out[name] = { kind: "onOff", order: order++, ...extra };
+      continue;
+    }
+
+    const names_ = values as readonly string[];
+    const unique: string[] = [];
+    const seen = new Map<string, number>();
+    names_.forEach((v, idx) => {
+      if (we?.values !== undefined && RESERVED_VALUES.includes(v)) messages.push(msg("name.reserved", `${path}.values[${idx}]`, `${JSON.stringify(v)} is a registry key, not a value name`, `name the value for what it is; ${v} is set beside values (${name}: { values: [...], ${v}: ... })`));
+      const k = kebab(v);
+      const first = seen.get(k);
+      if (first !== undefined) {
+        if (we?.values !== undefined) messages.push(msg("name.clash", `${path}.values[${idx}]`, `values ${JSON.stringify(names_[first])} and ${JSON.stringify(v)} are one name (${JSON.stringify(k)})`, "remove one, or name them apart", [{ path: `${path}.values[${first}]` }]));
+      } else {
+        seen.set(k, idx);
+        unique.push(v);
+      }
+    });
+    let def = we?.default ?? unique[0]!;
+    if (!unique.includes(def)) {
+      messages.push(msg("build.mode-default-unknown", `${path}.default`, `default ${JSON.stringify(def)} is not one of the values (${unique.join(", ")})`, "name one of the values, or add it to values"));
+      def = unique[0]!;
+    }
+
+    // scheme: the theme mode takes light and dark by name unless written, and every value needs one
+    const isTheme = name === themeMode;
+    let scheme: Record<string, "light" | "dark"> | undefined;
+    if (isTheme) {
+      scheme = { ...Object.fromEntries(unique.filter((v) => v === "light" || v === "dark").map((v) => [v, v as "light" | "dark"])), ...we?.scheme };
+      const lacking = unique.filter((v) => scheme![v] === undefined);
+      if (lacking.length > 0) messages.push(msg("build.mode-scheme-value", we ? `${path}.scheme` : path, `the theme mode needs scheme: ${list(lacking)} ${lacking.length > 1 ? "have" : "has"} none (only light and dark are known by name)${we ? "" : "; the mode is implied by a token table"}`, `write modes.${name}.scheme: { ${lacking.map((v) => `${v}: "light" | "dark"`).join(", ")} }`));
+    }
+    for (const k of Object.keys(we?.scheme ?? {})) if (!unique.includes(k)) messages.push(msg("build.mode-value-unknown", `${path}.scheme.${k}`, `scheme names ${JSON.stringify(k)}, which is not a value of ${name}`, `name one of ${unique.join(", ")}`));
+    if (scheme) for (const k of Object.keys(scheme)) if (!unique.includes(k)) delete scheme[k];
+
+    // bind: the theme mode keeps its OS binding for light and dark unless `bind: false`; a written bind adds to it and wins a clash
+    const bind: Record<string, BindInfo> = {};
+    if (isTheme && we?.bind !== false)
+      for (const v of unique) if ((v === "light" || v === "dark") && v !== def) bind[v] = { feature: "prefers-color-scheme", value: v };
+    if (we?.bind && typeof we.bind === "object") {
+      for (const [v, q] of Object.entries(we.bind)) {
+        if (!unique.includes(v)) {
+          messages.push(msg("build.mode-value-unknown", `${path}.bind.${v}`, `bind names ${JSON.stringify(v)}, which is not a value of ${name}`, `name one of ${unique.join(", ")}`));
+          continue;
+        }
+        const d = parseBind(q);
+        if (!d) messages.push(msg("build.mode-bind-query", `${path}.bind.${v}`, `${JSON.stringify(q)} is not a supported bind query`, `write one feature in parentheses: ${BIND_FEATURE_TEXT}`));
+        else if (v === def) messages.push(msg("build.mode-bind-default", `${path}.bind.${v}`, `bind names the default value ${JSON.stringify(def)}: it is in force with no attribute already`, "bind the other values, or change default"));
+        else bind[v] = d;
+      }
+    }
+    // bind order is `values` order: the later of two matching values wins
+    const ordered: Record<string, BindInfo> = {};
+    const byQuery = new Map<string, string>();
+    for (const v of unique) {
+      const d = bind[v];
+      if (!d) continue;
+      ordered[v] = d;
+      const k = `${d.feature}:${d.value}`;
+      const first = byQuery.get(k);
+      if (first !== undefined) messages.push(msg("build.mode-bind-overlap", `${path}.bind.${v}`, `values ${JSON.stringify(first)} and ${JSON.stringify(v)} are both bound to (${d.feature}: ${d.value}): ${JSON.stringify(v)}, the later in values, wins`, "bind one of them to another query, or reorder values to change the winner", [{ path: `${path}.bind.${first}` }]));
+      byQuery.set(k, v);
+    }
+    out[name] = {
+      kind: "values",
+      values: unique,
+      default: def,
+      order: order++,
+      ...(Object.keys(ordered).length > 0 && { bind: ordered }),
+      ...(scheme && Object.keys(scheme).length > 0 && { scheme }),
+      ...extra,
+    };
+  }
+  return out;
+}
+
+// ---- states
+
+type StateEntry = readonly StateMember[] | { as?: string; guard?: StateMember; native?: "outside"; members: readonly StateMember[] };
+const flat = (v: string): string => v.toLowerCase().replace(/[-_]/g, "");
+const membersOf = (e: StateEntry): readonly StateMember[] => (Array.isArray(e) ? e : (e as { members: readonly StateMember[] }).members);
+const detail = (e: StateEntry) => (Array.isArray(e) ? {} : (e as { as?: string; guard?: StateMember; native?: "outside" }));
+
+/**
+ * The core state each aria attribute (with its value) sits at when a member names it (ADR 0004 decision 7: an aria member sits where its
+ * state does): the grammar's `STATE_ARIA` forms, plus `aria-current` and `aria-invalid` (any value). Any other attribute (`aria-busy`)
+ * is no core state's, so it is in the base band, before the band's core states.
+ */
+const ARIA_ATTRIBUTE_STATE: Readonly<Record<string, string>> = { current: "current", invalid: "invalid" };
+interface Rank {
+  band: number;
+  position: number;
+}
+const rankOfCore = (s: string): Rank => ({ band: BANDS.indexOf(CORE_STATE_BANDS[s]!), position: CORE_POSITION[s]! });
+const BASE_UNOWNED: Rank = { band: 0, position: -1 };
+const later = (a: Rank, b: Rank): Rank => (b.band > a.band || (b.band === a.band && b.position > a.position) ? b : a);
+const attrPairs = (v: NonNullable<StateMember["aria"]>, whenBare: string): [string, string][] =>
+  typeof v === "string" ? [[v, whenBare]] : Array.isArray(v) ? (v as readonly string[]).map((a) => [a, whenBare] as [string, string]) : Object.entries(v as Record<string, string | undefined>).map(([a, x]) => [a, x ?? whenBare] as [string, string]);
+
+function buildStates(written: Raw["states"], messages: Message[]): StateInfo[] {
+  const merged = (written ?? {}) as Record<string, StateEntry | undefined>;
+  const coreSet = new Set<string>(CORE_STATES);
+  const out: StateInfo[] = CORE_STATES.map((name) => {
+    const e = merged[name];
+    const d = e ? detail(e) : {};
+    if ("as" in d && d.as !== undefined) messages.push(msg("build.state-as", `states.${name}.as`, `${name} is a core state and keeps its own band and position, so it takes no as (as is for aliases)`, "remove as, or declare an alias under another name with as"));
+    return { name, core: true, band: CORE_STATE_BANDS[name]!, position: CORE_POSITION[name]!, ...(e && membersOf(e).length > 0 && { members: membersOf(e) }), ...(d.guard && { guard: d.guard }), ...(d.native && { native: d.native }) };
+  });
+
+  // what a core state's added members cover: a `data` or `class` member written there sits at that state
+  const owned = new Map<string, string>();
+  for (const s of CORE_STATES) for (const m of merged[s] ? membersOf(merged[s]!) : []) if (m.state === undefined) owned.set(JSON.stringify(m), s);
+
+  const aliases = Object.entries(merged).filter(([n, e]) => e !== undefined && !coreSet.has(n));
+  const aliasNames = new Set(aliases.map(([n]) => n));
+  const resolved = new Map<string, Rank | null>();
+  const resolving: string[] = [];
+  const rankOfAlias = (name: string): Rank | null => {
+    if (resolved.has(name)) return resolved.get(name)!;
+    if (resolving.includes(name)) {
+      messages.push(msg("build.state-cycle", `states.${name}`, `alias ${JSON.stringify(name)} reaches itself through ${list([...resolving.slice(resolving.indexOf(name)), name])}`, "remove the member that closes the loop"));
+      return null;
+    }
+    resolving.push(name);
+    const e = merged[name]!;
+    const d = detail(e);
+    let rank: Rank | null = null;
+    if (d.as !== undefined && coreSet.has(d.as)) rank = rankOfCore(d.as);
+    else {
+      membersOf(e).forEach((m, idx) => {
+        let r: Rank | null = BASE_UNOWNED;
+        if (m.state !== undefined) {
+          if (coreSet.has(m.state)) r = rankOfCore(m.state);
+          else if (aliasNames.has(m.state)) r = rankOfAlias(m.state);
+          else {
+            messages.push(msg("build.state-member", `states.${name}[${idx}].state`, `member state ${JSON.stringify(m.state)} is neither a core state nor an alias`, `name a core state (${CORE_STATES.slice(0, 6).join(", ")}, …) or an alias declared in states`));
+            r = null;
+          }
+        } else if (m.aria !== undefined) {
+          for (const [a, v] of attrPairs(m.aria, "true")) {
+            const s = STATE_ARIA[`${a}=${v}`] ?? ARIA_ATTRIBUTE_STATE[a];
+            if (s) r = later(r ?? BASE_UNOWNED, rankOfCore(s));
+          }
+        } else if (m.data !== undefined || m.class !== undefined) {
+          const s = owned.get(JSON.stringify(m));
+          if (s) r = rankOfCore(s);
+        }
+        if (r) rank = later(rank ?? BASE_UNOWNED, r);
+      });
+    }
+    resolving.pop();
+    resolved.set(name, rank);
+    return rank;
+  };
+
+  for (const [name, e] of aliases) {
+    const core = CORE_STATES.find((c) => flat(c) === flat(name));
+    if (core) {
+      messages.push(msg("build.state-core", `states.${name}`, `${JSON.stringify(name)} is the core state ${core}: an alias can't redefine it`, `write ${core} to extend it, or name the alias for what it is`));
+      continue;
+    }
+    const d = detail(e!);
+    if (d.as !== undefined && !coreSet.has(d.as)) messages.push(msg("build.state-as", `states.${name}.as`, `as ${JSON.stringify(d.as)} is not a core state: as names the core state whose band and position this alias takes`, `write one of ${CORE_STATES.join(", ")}`));
+    const r = rankOfAlias(name) ?? BASE_UNOWNED;
+    out.push({ name, core: false, band: BANDS[r.band]!, position: r.position, ...(d.as !== undefined && coreSet.has(d.as) && { as: d.as }), ...(d.guard && { guard: d.guard }), members: membersOf(e!) });
+  }
+  return out;
+}
+
+// ---- the context
+
+/**
+ * Builds the context from what the raw theme writes, with `implied` (M1.T2.S10) under it. The one merge rule: a written `breakpoints`
+ * replaces the implied set; a written container replaces the implied one of its name; a mode's implied `values` are overridden key by key
+ * (see `buildModes`). States are never implied. `kinds` and `axes` are later steps'; `rootSize` is 16 and `queryUnit` px unless written.
+ */
+export function buildContext(raw: Raw, implied?: ImpliedRegistry): BuiltContext {
+  const messages: Message[] = [];
+  const rootSize = raw.rootSize ?? 16;
+  const containers = { ...(implied?.containers as object), ...(raw.containers as object) } as Raw["containers"];
+  const context: Context = {
+    breakpoints: buildBreakpoints(raw.breakpoints ?? implied?.breakpoints, messages),
+    containers: buildContainers(Object.keys(containers ?? {}).length > 0 ? containers : undefined, rootSize, messages),
+    modes: buildModes(raw.modes, implied?.modes, messages),
+    vocabulary: { states: buildStates(raw.states, messages), pseudoElements: [...PSEUDOS] },
+    kinds: [],
+    axes: {},
+    rootSize,
+    queryUnit: raw.queryUnit ?? "px",
+  };
+  return { context, messages };
+}

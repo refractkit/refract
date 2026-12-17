@@ -10,17 +10,14 @@ import type { AnyNode, ArrNode, Case, DefNode, IssueText, ObjNode, Prop, RefineI
 import { kebab } from "../names/index.js";
 import { name } from "./names.js";
 
-/** The core states, in ADR 0004 decision 7's band table order (conventions section 3). camelCase (Q281). */
-export const CORE_STATES = [
-  // base
-  "first", "last", "only", "odd", "even", "empty", "link", "visited", "target", "placeholderShown", "required", "optional", "autofill",
-  // interactive
-  "hover", "focus", "focusVisible", "focusWithin", "active",
-  // selected
-  "current", "checked", "indeterminate", "selected", "expanded", "open", "pressed",
-  // invalid-disabled
-  "invalid", "userInvalid", "readOnly", "disabled",
-] as const;
+/** The core states by state band (ADR 0004 decision 7), each band in its position order (conventions section 3). camelCase (Q281). One source: `CORE_STATES` and the model's bands come from it. */
+export const CORE_BANDS = {
+  base: ["first", "last", "only", "odd", "even", "empty", "link", "visited", "target", "placeholderShown", "required", "optional", "autofill"],
+  interactive: ["hover", "focus", "focusVisible", "focusWithin", "active"],
+  selected: ["current", "checked", "indeterminate", "selected", "expanded", "open", "pressed"],
+  "invalid-disabled": ["invalid", "userInvalid", "readOnly", "disabled"],
+} as const;
+export const CORE_STATES = [...CORE_BANDS.base, ...CORE_BANDS.interactive, ...CORE_BANDS.selected, ...CORE_BANDS["invalid-disabled"]] as const;
 export type CoreState = (typeof CORE_STATES)[number];
 
 /**
@@ -918,14 +915,14 @@ export function parseBind(q: string): { feature: string; value: string } | undef
   const [feature, value] = q.replace(/[()\s]/g, "").split(":") as [string, string];
   return { feature, value };
 }
+/** The supported bind queries as text, for the messages that list them. */
+export const BIND_FEATURE_TEXT = Object.entries(BIND_FEATURES).map(([f, vs]) => `(${f}: ${vs.join(" | ")})`).join(", ");
 const bindQuery = str({
   what: "a media query",
   pattern: BIND_RE,
   patternMsg: (v) => ({
     problem: `${JSON.stringify(v)} is not a supported bind query`,
-    fix: `write one feature in parentheses: ${Object.entries(BIND_FEATURES)
-      .map(([f, vs]) => `(${f}: ${vs.join(" | ")})`)
-      .join(", ")}`,
+    fix: `write one feature in parentheses: ${BIND_FEATURE_TEXT}`,
   }),
 });
 
