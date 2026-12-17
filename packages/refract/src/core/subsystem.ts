@@ -3,6 +3,7 @@
 // `grammar/top.ts`) and holds no domain name: a domain is closed to its slots, unless its schema has the `"*"` slot (any
 // other name, as the colour domain). Hooks are pure; this file only describes slots and resolves them for a source.
 import { foundationMixins } from "./grammar/component.js";
+import { fluid, fluidEntry } from "./grammar/fluid.js";
 import { scale } from "./grammar/scale.js";
 import type { Rounding } from "./grammar/scale.js";
 import type { LiteralResult } from "./grammar/literals.js";
@@ -14,7 +15,7 @@ import { tokenNodes } from "./grammar/token.js";
 import type { Props, Slot, StepSpec } from "./grammar/token.js";
 import { registerStructured } from "./grammar/values.js";
 import type { Source } from "./grammar/values.js";
-import { bool, nearest, obj, oneOf, opt, unknown } from "./schema/builder.js";
+import { bool, nearest, obj, oneOf, opt } from "./schema/builder.js";
 import type { AnyNode, Case, DefNode, IssueText, Path, Prop } from "./schema/builder.js";
 
 /**
@@ -58,6 +59,8 @@ export interface TokenOptions {
   steps?: StepSpec;
   /** Extras that are child tokens (`on`): a value, or `{ base, modes?, when?, at? }`, in the token and in a mode entry. */
   asChild?: readonly string[];
+  /** Rows of reserved names for the slot's token, child and entry names, beside its kind's (typography: `fontFaces` is the domain's, never a child). */
+  reserved?: readonly ReservedRow[];
 }
 
 /** A token slot: a token (a value, or the token form) of a kind. */
@@ -97,13 +100,16 @@ export interface KeyOptions {
   scale?: "length" | "other";
   unit?: readonly string[];
   live?: boolean;
-  fluid?: boolean;
+  /** `true`: the `fluid` key of a token; `"entry"`: of a mode entry (it may also be `null`). */
+  fluid?: boolean | "entry";
 }
+
+const NO_FLUID: ReservedRow = { names: ["fluid"], why: "a scaled length slot's key" };
 
 const keySets = new Map<string, PropsFn>();
 /**
  * The generator and setting keys a kind takes beside `base`, `modes`, `when`, as one function made once per option set,
- * so slots written with equal options share one set of type names. `fluid` stays loose until M1.T1.S15 types it. `at` is core's (every slot takes it, M1.T1.S14).
+ * so slots written with equal options share one set of type names. `fluid` is `grammar/fluid.ts`'s. `at` is core's (every slot takes it, M1.T1.S14).
  */
 export const keys = (o: KeyOptions): PropsFn => {
   const id = JSON.stringify([o.scale, o.unit, o.live, o.fluid]);
@@ -117,7 +123,7 @@ export const keys = (o: KeyOptions): PropsFn => {
         if (o.scale) props["scale"] = opt(scale(o.scale === "length", kind.rounding));
         if (o.unit) props["unit"] = opt(oneOf([...o.unit]));
         if (o.live) props["live"] = opt(bool());
-        if (o.fluid) props["fluid"] = opt(unknown()); // M1.T1.S15 types fluid
+        if (o.fluid) props["fluid"] = opt(o.fluid === "entry" ? fluidEntry : fluid);
         byKind.set(kind, props);
       }
       return props;
@@ -153,12 +159,12 @@ export function kindOf(sub: Subsystem, kind: string, where: string): KindSpec {
   throw new Error(`${where}: unknown kind ${JSON.stringify(kind)}${near ? ` (did you mean ${JSON.stringify(near)}?)` : ""}; declare it in the subsystem's kinds, or use one of core's: ${Object.keys(BASE_KINDS).join(", ")}`);
 }
 
-const same = (a: TokenSlot, b: TokenSlot): boolean => a.kind === b.kind && a.extras === b.extras && a.childExtras === b.childExtras && a.entryExtras === b.entryExtras && a.steps === b.steps && a.asChild === b.asChild;
+const same = (a: TokenSlot, b: TokenSlot): boolean => a.kind === b.kind && a.extras === b.extras && a.childExtras === b.childExtras && a.entryExtras === b.entryExtras && a.steps === b.steps && a.asChild === b.asChild && a.reserved === b.reserved;
 
 interface Variant {
   spec: TokenSlot;
   name: string;
-  bySource: Map<Source, Slot>;
+  bySource: Map<string, Slot>;
 }
 
 /** Resolves slot specs for a source, one `Slot` per type-name prefix (slots with the same kind and options share their defs). */
@@ -178,6 +184,7 @@ export class SlotTable {
     const label = star ? domain : String(path[1]);
     if (takers.includes(label)) return undefined;
     const list = `${takers.slice(0, 4).join(", ")}${takers.length > 4 ? ", …" : ""}`;
+    if (v === "fluid") return { problem: `${label} takes no fluid`, fix: `fluid needs a scaled length slot (${list}); write the child under another name`, code: "name.reserved" };
     return {
       problem: star ? `${domain} tokens take no ${v}` : `${label} takes no ${v}`,
       fix: `${v} belongs to ${list}; remove it from ${star ? "this token" : label}, or write the child under another name`,
@@ -186,7 +193,7 @@ export class SlotTable {
   };
 
   /** `key` is the slot's own key in its schema (`letterSpacing`): a slot whose keys differ from an earlier slot of its kind takes it as its type-name prefix (`LetterSpacingToken`). */
-  slot(spec: TokenSlot, kind: KindSpec, source: Source, where: string, key: string, domain: string): Slot {
+  slot(spec: TokenSlot, kind: KindSpec, source: Source, where: string, key: string, domain: string, lengths = false): Slot {
     const base = spec.name ?? pascal(spec.kind);
     const list = this.variants.get(base) ?? [];
     this.variants.set(base, list);
@@ -198,27 +205,31 @@ export class SlotTable {
       if (list.length > 0 && (own === "" || [...this.variants.values()].some((vs) => vs.some((v) => v.name === own)))) throw new Error(`${where}: two slots of kind "${spec.kind}" with different options need distinct slot names for their type names`);
       list.push((hit = { spec, name: list.length === 0 ? base : own, bySource: new Map() }));
     }
-    let slot = hit.bySource.get(source);
+    const memoKey = `${source}:${lengths}`;
+    let slot = hit.bySource.get(memoKey);
     const label = key === "*" ? domain : key;
     if (key === "*") this.stars.add(domain);
     if (!slot) {
+      const extras = spec.extras?.(source, kind);
       slot = {
         name: hit.name,
         kind: spec.kind,
         ...(!kind.join && { noJoin: true as const }),
-        ...(spec.extras && { extras: spec.extras(source, kind) }),
+        ...(extras && { extras }),
+        ...(extras && "fluid" in extras && { fluid: true as const }),
         ...(spec.childExtras && { childExtras: spec.childExtras(source, kind) }),
         ...(spec.entryExtras && { entryExtras: spec.entryExtras(source, kind) }),
         ...(spec.steps && { steps: spec.steps }),
         ...(spec.asChild && { asChild: spec.asChild }),
-        ...(kind.reserved && { reserved: kind.reserved }),
+        // In a domain with a fluid slot, a slot with no `fluid` key reserves the name (`colors.fluid` stays a name; ADR 0002 d4), so `fluid` there says where it goes (`denied`) instead of being a child.
+        reserved: [...(kind.reserved ?? []), ...(spec.reserved ?? []), ...(lengths && !(extras && "fluid" in extras) ? [NO_FLUID] : [])],
         ...(kind.childReserved && { childReserved: kind.childReserved }),
         ...(kind.structured && { structured: kind.structured(source) }),
         ...(kind.literal && { literal: kind.literal(source) }),
         ...(kind.childHint && { childHint: kind.childHint }),
         denied: this.denied,
       };
-      hit.bySource.set(source, slot);
+      hit.bySource.set(memoKey, slot);
     }
     for (const k of Object.keys(slot.extras ?? {})) {
       const list = this.takers.get(k) ?? [];
@@ -236,14 +247,16 @@ export class SlotTable {
 export function domainOf(source: Source, sub: Subsystem, table: SlotTable): ObjNodeOf {
   const props: Record<string, AnyNode | Prop> = { mixins: opt(foundationMixins(source)) };
   let rest: Slot | undefined;
+  // A domain with a scaled length slot (one that takes `fluid`) is a length domain.
+  const lengths = Object.entries(sub.schema).some(([k, sp]) => sp.tag === "token" && "fluid" in (sp.extras?.(source, kindOf(sub, sp.kind, `${sub.key}.${k}`)) ?? {}));
   for (const [k, spec] of Object.entries(sub.schema)) {
     const where = `${sub.key}.${k}`;
     if (spec.tag === "setting") {
       if (k === "*") throw new Error(`${where}: the "*" slot is a token slot`);
       props[k] = opt(spec.make(source) as AnyNode); // `opt` takes a node or a prop
-    } else if (k === "*") rest = table.slot(spec, kindOf(sub, spec.kind, where), source, where, "*", sub.key);
+    } else if (k === "*") rest = table.slot(spec, kindOf(sub, spec.kind, where), source, where, "*", sub.key, lengths);
     else {
-      const slot = table.slot(spec, kindOf(sub, spec.kind, where), source, where, k, sub.key);
+      const slot = table.slot(spec, kindOf(sub, spec.kind, where), source, where, k, sub.key, lengths);
       props[k] = opt(tokenNodes(slot, source).token as DefNode);
       for (const r of slot.reserved ?? []) if (r.field) registerStructured({ where, noun: r.noun ?? slot.kind ?? k, names: r.names, fields: Object.keys(r.messages ?? {}) });
     }

@@ -81,7 +81,7 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
     const props = Object.entries(n.props);
     const rest = n.opts.rest;
     // A retired or denied key the object declares as a prop (a partial's own `remove`) is the prop: written once, as the prop.
-    const retired = [...Object.entries(n.opts.retired ?? {}), ...Object.entries(n.opts.deny ?? {})].filter(([k]) => !(k in n.props));
+    const retired = [...Object.entries(n.opts.retired ?? {}), ...Object.entries(n.opts.deny ?? {}).filter(([k]) => !n.opts.tsDeny || n.opts.tsDeny.includes(k))].filter(([k]) => !(k in n.props));
     if (props.length === 0 && !rest && retired.length === 0) return "Record<string, never>";
     const inner = `${ind}  `;
     const lines = props.flatMap(([k, p]) => prop(k, p, path, top, asInput, inner));

@@ -412,6 +412,8 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
    * is an `unknown-key` issue (or the text's code) and the check goes on. Emitted as `?: never` / `not: {}`, as `retired`.
    */
   deny?: Readonly<Record<string, IssueText>>;
+  /** Of the `deny` keys, those the TS type writes as `?: never` (default: all). The others are runtime messages only, so completion doesn't offer them. */
+  tsDeny?: readonly string[];
   /** A key outside `props` (no `rest`, no `deny`): its own text when this returns one, else the plain unknown-key issue. */
   unknownMsg?: (key: string, value: unknown) => IssueText | undefined;
   /** Keys that exist only in `partial()` (child-theme grammar, A0002.11). */

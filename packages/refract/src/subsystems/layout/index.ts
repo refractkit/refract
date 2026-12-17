@@ -4,9 +4,9 @@ import type { IssueText } from "../../core/schema/index.js";
 import { defineSubsystem, keys, setting, token } from "../../core/subsystem.js";
 
 const ratioRange = (v: number): IssueText => ({ problem: `an aspect ratio of ${v} is not above 0`, fix: 'write a number above 0 (1.5) or "w / h" ("16 / 9")', code: "shape.out-of-range" });
-const aspectRatio = literalOf({ string: ratioString, number: { gt: 0, rangeMsg: ratioRange } });
+const aspectRatio = literalOf({ string: ratioString, anyText: true, number: { gt: 0, rangeMsg: ratioRange } });
 
-const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true }), entryExtras: keys({ scale: "length" }) };
+const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true }), entryExtras: keys({ scale: "length", fluid: "entry" }) };
 
 export const layout = defineSubsystem({
   key: "layout",

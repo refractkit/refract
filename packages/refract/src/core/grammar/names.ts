@@ -12,6 +12,8 @@ export interface ReservedRow {
   field?: true;
   /** What a value of the structured kind is called in a message ("shadow layer"); default: the kind. */
   noun?: string;
+  /** The names are a domain's own settings (typography's `fontFaces`): refused as a child, an entry and an `at` key too. */
+  root?: true;
   /** A condition on the row (a note, not enforced here). */
   conditional?: string;
 }

@@ -7,9 +7,11 @@
 import { atomic, choice, def, num, obj, opt, rec, req, str } from "../schema/builder.js";
 import type { NumOptions, RefineIssue } from "../schema/builder.js";
 import { tokenWhen } from "./conditions.js";
-import type { AnyNode, Case, DefNode, IssueText, ObjNode, Path, Prop } from "../schema/builder.js";
+import { fluidReference } from "./fluid.js";
+import type { AnyNode, Case, DefNode, IssueText, ObjNode, Path, Prop, StrNode } from "../schema/builder.js";
 import type { LiteralResult } from "./literals.js";
 import { META } from "./meta.js";
+import { kebab } from "../names/index.js";
 import { invalid, name, RESERVED, tokenName } from "./names.js";
 import type { ReservedRow } from "./names.js";
 import { pairOf, valueForms, VALUE_KEYS } from "./values.js";
@@ -48,6 +50,8 @@ export interface Slot {
   reserved?: readonly ReservedRow[];
   /** The message for a reserved key the slot doesn't take (`fontWeight takes no scale`), by the key and the path it was written at. */
   denied?: (v: string, path: Path) => IssueText | undefined;
+  /** A scaled length slot: a reference in its values may carry `fluid` (one token between two steps, Q486). */
+  fluid?: true;
   /** Extra reserved-name rows for a child's and an entry's names only (the colour extra `on`: `colors.on` stays an ordinary token). */
   childReserved?: readonly ReservedRow[];
 }
@@ -85,6 +89,20 @@ const atKey = str({
         ? { ...WHEN_RANGE, problem: `${JSON.stringify(v)} is a range or a length, and an at key is a breakpoint name` }
         : invalid(v),
 });
+
+/** The `at` key of a slot that reserves names (typography's `fontFaces`): those names get the reserved-name text. */
+const atKeyOf = (rows: readonly ReservedRow[]): StrNode => {
+  const reserved = rows.flatMap((r) => r.names.map((n) => [n, r.messages?.[n]] as const));
+  const names = reserved.map(([n]) => n);
+  return str({
+    ...atKey.opts,
+    notIn: [...(atKey.opts.notIn ?? []), ...names],
+    notInMsg: (v, path) => {
+      const hit = reserved.find(([n]) => kebab(n) === kebab(v))?.[1];
+      return hit ? { ...hit, code: "name.reserved" } : atKey.opts.notInMsg!(v, path);
+    },
+  });
+};
 
 const memo = new WeakMap<Slot, Map<Source, TokenNodes>>();
 
@@ -181,12 +199,13 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
   const forms = valueForms(source, "token");
   const own = slot.literal;
   // A slot with its own literal check, or one that takes no join, builds its own value def; the others share the one def of the forms.
-  const custom = Boolean(own || slot.structured || slot.noJoin || slot.steps);
+  const custom = Boolean(own || slot.structured || slot.noJoin || slot.steps || slot.fluid);
   const fromForms = (c: Case): Case => {
     const t = c[0];
     if ("has" in t && t.has.includes("join") && slot.noJoin) return [t, atomic(obj({}, { what: "a value", retired: { join: joinDenied(slot.kind ?? "this") } }))];
     // `{ literal }` goes through the slot's own string check (Q565), unless that check takes any text.
     if ("has" in t && t.has.includes("literal") && own?.text) return [t, def(`${P}Literal`, () => obj({ literal: req(own.text!) }, { what: "a literal", where: "a literal (keys: literal)" }), { atomic: true })];
+    if ("has" in t && t.has.includes("ref") && slot.fluid) return [t, fluidReference(forms, source)];
     return c;
   };
   const listCase = (c: Case): boolean => "type" in c[0] && c[0].type === "array";
@@ -229,7 +248,7 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
   const when = tokenWhen(value, `${P}When`);
   // A token's `at` map (A0002.12, Q425): breakpoint → value, the same values `when` holds. A container query lives on a part.
   const at = def(`${P}At`, () =>
-    rec(atKey, value, { what: "an at map (breakpoint → value)", minProps: empty("an empty at map", 'write a breakpoint and its value (at: { md: 24 }), or remove it') }),
+    rec(slot.reserved?.some((r) => r.root) ? atKeyOf(slot.reserved.filter((r) => r.root)) : atKey, value, { what: "an at map (breakpoint → value)", minProps: empty("an empty at map", 'write a breakpoint and its value (at: { md: 24 }), or remove it') }),
   );
   const entryKeys0 = slot.entryExtras ?? {};
   const asChild = slot.asChild ?? [];

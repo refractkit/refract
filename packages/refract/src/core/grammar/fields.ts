@@ -1,13 +1,13 @@
 // The fields of a structured value (A0002.7, Q382; step 72 section 3): a length, a colour, a time and an easing field,
-// and the slot literals shared by the structured kinds. Each is built once per source. Shape only: the length and time
-// string patterns are M1.T1.S15's, the easing pattern is `literals.ts`'s, and whether a reference names a token of the right
+// and the slot literals shared by the structured kinds. Each is built once per source. Shape only: the length, time and easing
+// string patterns are `literals.ts`'s, and whether a reference names a token of the right
 // kind is the model's.
 import { arr, choice, def, num, str } from "../schema/builder.js";
 import type { AnyNode, ArrOptions, Case, ChoiceOptions, DefNode, IssueText } from "../schema/builder.js";
-import { ALIAS, literalText, stringLiteral, valueForms } from "./values.js";
+import { ALIAS, literalText, valueForms } from "./values.js";
 import type { Source } from "./values.js";
 import type { ReservedRow } from "./names.js";
-import { easingString } from "./literals.js";
+import { easingString, lengthString, timeString } from "./literals.js";
 
 const memo = <T>(make: (s: Source) => T): ((s: Source) => T) => {
   const m = new Map<Source, T>();
@@ -41,22 +41,22 @@ const refCases = (source: Source): Case[] => {
 const field = (name: string, what: string, scalar: (s: Source) => Case[]) =>
   memo((s) => def(name, () => choice([...scalar(s), ...refCases(s)], { expect: what }), { atomic: true }));
 
-/** A length: a number (px), a string (a length; its pattern is M1.T1.S15's), or `ref`, `var`, `external`. */
+/** A length: a number (px), a string (a length), or `ref`, `var`, `external`. */
 export const lengthField = field("LengthField", "a length: a number, a string, a reference, an external or a var", (s) => [
   [{ type: "number" }, num()],
-  [{ type: "string" }, stringLiteral(s)],
+  [{ type: "string" }, lengthString(s)],
 ]);
 
 /** A length that CSS forbids below 0 (a shadow's `blur`): a number from 0, a string, or `ref`, `var`, `external`. */
 export const blurField = field("BlurField", "a length from 0: a number, a string, a reference, an external or a var", (s) => [
   [{ type: "number" }, num({ min: 0, rangeMsg: (v) => ({ problem: `a blur of ${v} is below 0`, fix: "write a length from 0 (blur: 2)", code: "shape.out-of-range" }) })],
-  [{ type: "string" }, stringLiteral(s)],
+  [{ type: "string" }, lengthString(s)],
 ]);
 
-/** A time: a number or a string (the time kind's forms are M1.T1.S15's), or `ref`, `var`, `external`. */
+/** A time: a number or a string (a time), or `ref`, `var`, `external`. */
 export const timeField = field("TimeField", "a time: a number, a string, a reference, an external or a var", (s) => [
   [{ type: "number" }, num()],
-  [{ type: "string" }, stringLiteral(s)],
+  [{ type: "string" }, timeString(s)],
 ]);
 
 /** An easing: a string (its pattern is 73d's) or `ref`, `var`, `external`. */

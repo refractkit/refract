@@ -78,7 +78,7 @@ export const easingString = memo((source) =>
   literalString(source, {
     body: EASING_BODY,
     what: "an easing",
-    tsType: `${quoted(EASING_WORDS)} | \`cubic-bezier(\${string})\` | \`steps(\${string})\` | \`linear(\${string})\``,
+    tsType: `${quoted(EASING_WORDS)} | (string & {})`, // Q574: `string` in TS; the pattern stays in the check and the JSON Schema
     msg: (v) => {
       if (/^cubic-bezier\(/.test(v)) return { problem: `${JSON.stringify(v)} is not a cubic-bezier`, fix: 'cubic-bezier takes four numbers ("cubic-bezier(0.2, 0, 0, 1)")' };
       if (/^steps\(/.test(v)) return { problem: `${JSON.stringify(v)} is not a steps easing`, fix: `write steps(n) or steps(n, <position>) with n a whole number from 1 (positions: ${list(STEP_POSITIONS)})` };
@@ -104,6 +104,67 @@ export const ratioString = memo((source) =>
     msg: (v) => ({ problem: `${JSON.stringify(v)} is not a ratio`, fix: 'write two positive numbers around a slash ("16 / 9"), or one number (1.5)' }),
   }),
 );
+
+// ---- length and time (M1.T1.S15)
+
+/** The CSS length units a length string may end in. */
+export const LENGTH_UNITS = [
+  "px", "rem", "em", "%", "vw", "vh", "vi", "vb", "vmin", "vmax", "svw", "svh", "lvw", "lvh", "dvw", "dvh", "svmin", "svmax", "lvmin", "lvmax", "dvmin", "dvmax",
+  "cqw", "cqh", "cqi", "cqb", "cqmin", "cqmax", "ch", "ex", "cap", "ic", "lh", "rlh", "rex", "rch", "fr", "pt", "pc", "cm", "mm", "in", "Q",
+] as const;
+/** The CSS time units. */
+export const TIME_UNITS = ["ms", "s"] as const;
+/** Keywords a length string may be (the sizes and borders a length slot holds). */
+const LENGTH_KEYWORDS = ["auto", "none", "normal", "stretch", "thin", "medium", "thick", "fit-content", "min-content", "max-content", "inherit", "initial", "unset", "revert", "revert-layer"] as const;
+// Any `<ident>(…)` function passes (`minmax(0, 1fr)`, `fit-content(20rem)`, `anchor-size(width)`): what it computes is the browser's.
+// Parentheses balance to four levels, which a regex (and so JSON Schema) can say.
+const GROUP = ((): string => {
+  let inner = "[^()]*";
+  for (let i = 0; i < 3; i++) inner = `(?:[^()]|\\(${inner}\\))*`;
+  return inner;
+})();
+const FUNCTION_BODY = `-?[A-Za-z][A-Za-z0-9-]*\\(${GROUP}\\)`;
+const DIM = "[+-]?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)";
+const NUMBER_ONLY = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/;
+const withUnit = (v: string): { n: string; unit: string; spaced: boolean } | undefined => {
+  const m = /^([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))(\s*)([A-Za-z%]+)$/.exec(v.trim());
+  return m ? { n: m[1]!, unit: m[3]!, spaced: m[2] !== "" } : undefined;
+};
+const sentence = (parts: string[]): string => (parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} or ${parts[parts.length - 1]!}`);
+const dimension = (units: readonly string[], what: string, o: { zero: boolean; keywords: readonly string[]; number: string; quoted: (n: string) => string }) =>
+  memo((source: Source) => {
+    const body = [`${DIM}(?:${alt(units)})`, ...(o.zero ? ["[+-]?0"] : []), FUNCTION_BODY, ...(o.keywords.length > 0 ? [alt(o.keywords)] : [])].join("|");
+    const unitList = units.join(" ");
+    return literalString(source, {
+      body,
+      what,
+      // The string is `string` in TS (Q574): the pattern stays in the check and the JSON Schema. Keywords are completion hints.
+      tsType: o.keywords.length > 0 ? `${quoted(o.keywords)} | (string & {})` : "string",
+      msg: (v) => {
+        const escape = `or write { literal: ${JSON.stringify(v)} } to print it as written`;
+        if (NUMBER_ONLY.test(v.trim())) return { problem: `${JSON.stringify(v)} is a number in quotes, not ${what}`, fix: o.quoted(v.trim()) };
+        const bad = withUnit(v);
+        const known = bad && units.includes(bad.unit);
+        if (bad && known && bad.spaced) return { problem: `${JSON.stringify(v)} has a space before its unit`, fix: `did you mean "${bad.n}${bad.unit}"?` };
+        const near = bad && !known ? nearest(bad.unit, units) : undefined;
+        const write = sentence([
+          `write a number with a unit (${unitList})`,
+          ...(o.zero ? ["0"] : []),
+          `a function (${["calc()", "clamp()", "min()", "max()", "var()", "env()"].join(", ")}, any name(…))`,
+          ...(o.keywords.length > 0 ? [`a keyword (${o.keywords.slice(0, 4).join(", ")}, …)`] : []),
+          escape,
+        ]);
+        return { problem: `${JSON.stringify(v)} is not ${what}`, fix: near && bad ? `did you mean "${bad.n}${near}"? (${write})` : write };
+      },
+    });
+  });
+
+/** A length string: a number with a CSS length unit, `0`, a function form (`calc(`, `clamp(`, …) or a keyword (`auto`, `none`, …). */
+export const lengthString = dimension(LENGTH_UNITS, "a length", { zero: true, keywords: LENGTH_KEYWORDS, number: "length", quoted: (n) => `write the number ${n}, or "${n}px" with a unit` });
+/** A line height string: a length or `normal`; a bare number is a number, not a string. */
+export const lineHeightString = dimension(LENGTH_UNITS, "a line height", { zero: true, keywords: ["normal"], number: "line height", quoted: (n) => `write the number ${n} (printed bare), or a number with a unit ("${n}rem")` });
+/** A time string: a number with `ms` or `s`, or a function form. */
+export const timeString = dimension(TIME_UNITS, "a time", { zero: false, keywords: [], number: "time", quoted: (n) => `write "${n}ms" with a unit, or the number ${n} (milliseconds)` });
 
 // ---- the literal option
 

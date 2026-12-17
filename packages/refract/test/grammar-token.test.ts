@@ -262,7 +262,7 @@ describe("9. review fixes (69b: Q548–Q551, m1–m12)", () => {
   it("m10: token types reference the one Value type", () => {
     const d = emitTs([RawTheme]);
     expect(d).toMatch(/export type ColorToken = string \| readonly \[ColorBarePairItem, ColorBarePairItem\] \| ColorBareValue \| \{/); // the colour kind has its own value type (a bare number is no colour)
-    expect(d).toMatch(/export type LengthToken = Value \| \{/);
+    expect(d).toMatch(/export type LengthToken = LengthValue \| \{/); // the length kind has its own value type too (step 77: a length string is checked)
   });
 });
 

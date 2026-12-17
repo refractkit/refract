@@ -2,7 +2,7 @@
 // subsystem's own `kinds` are looked up first. A kind says what its values are (its literal forms, its reserved
 // names, whether a join builds one); a slot adds only its keys. M1.T3.S1 adds `check`, `print`, `fold` and
 // `normalize` to the same entries.
-import { anyString, literalOf, noString } from "./grammar/literals.js";
+import { anyString, lengthString, literalOf, noString } from "./grammar/literals.js";
 import { RESERVED } from "./grammar/names.js";
 import type { NumOptions } from "./schema/builder.js";
 import type { KindSpec } from "./subsystem.js";
@@ -32,7 +32,8 @@ export const BASE_KINDS = {
     reserved: [RESERVED.colorToken],
     childReserved: [RESERVED.colorChild],
   },
-  length: { join: true },
+  // A length string is a number with a CSS unit, 0, a function form or a keyword (M1.T1.S15); a number is px (or the slot's unit).
+  length: { literal: literalOf({ string: lengthString, anyText: true, number: {} }), join: true },
   number: { literal: literalOf({ string: (s) => noString(s, "a number", "write a number"), number: {} }) },
   string: { join: true },
 } as const satisfies Record<string, KindSpec>;

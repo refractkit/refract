@@ -82,7 +82,15 @@ export type RawTheme = {
     lineHeight?: LineHeightToken;
     letterSpacing?: LetterSpacingToken;
     textTransform?: TextTransformToken;
-    fontFaces?: unknown;
+    fontFaces?: {
+      $description?: string;
+      $extensions?: {
+        [k: `${string}.${string}`]: unknown;
+      };
+      [k: string]: FamilyFaces | string | {
+        [k: `${string}.${string}`]: unknown;
+      } | undefined;
+    };
     $description?: string;
     $extensions?: {
       [k: `${string}.${string}`]: unknown;
@@ -90,9 +98,9 @@ export type RawTheme = {
   };
   layout?: {
     mixins?: FoundationMixinGroup;
-    spacing?: LengthToken;
-    gutters?: LengthToken;
-    sizes?: LengthToken;
+    spacing?: SpacingToken;
+    gutters?: SpacingToken;
+    sizes?: SpacingToken;
     aspectRatio?: RatioToken;
     columns?: Columns;
     stacks?: Stacks;
@@ -105,9 +113,9 @@ export type RawTheme = {
   };
   borders?: {
     mixins?: FoundationMixinGroup;
-    width?: LengthToken;
-    radius?: LengthToken;
-    offset?: LengthToken;
+    width?: SpacingToken;
+    radius?: SpacingToken;
+    offset?: SpacingToken;
     style?: StrokeStyleToken;
     $description?: string;
     $extensions?: {
@@ -118,7 +126,7 @@ export type RawTheme = {
     mixins?: FoundationMixinGroup;
     shadow?: ShadowToken;
     gradient?: GradientToken;
-    blur?: LengthToken;
+    blur?: SpacingToken;
     opacity?: OpacityToken;
     zIndex?: IntegerToken;
     $description?: string;
@@ -223,7 +231,15 @@ export type RawThemeInput = {
     lineHeight?: LineHeightToken;
     letterSpacing?: LetterSpacingToken;
     textTransform?: TextTransformToken;
-    fontFaces?: unknown;
+    fontFaces?: {
+      $description?: string;
+      $extensions?: {
+        [k: `${string}.${string}`]: unknown;
+      };
+      [k: string]: FamilyFaces | string | {
+        [k: `${string}.${string}`]: unknown;
+      } | undefined;
+    };
     $description?: string;
     $extensions?: {
       [k: `${string}.${string}`]: unknown;
@@ -231,9 +247,9 @@ export type RawThemeInput = {
   };
   layout?: {
     mixins?: FoundationMixinGroup;
-    spacing?: LengthToken;
-    gutters?: LengthToken;
-    sizes?: LengthToken;
+    spacing?: SpacingToken;
+    gutters?: SpacingToken;
+    sizes?: SpacingToken;
     aspectRatio?: RatioToken;
     columns?: Columns;
     stacks?: Stacks;
@@ -246,9 +262,9 @@ export type RawThemeInput = {
   };
   borders?: {
     mixins?: FoundationMixinGroup;
-    width?: LengthToken;
-    radius?: LengthToken;
-    offset?: LengthToken;
+    width?: SpacingToken;
+    radius?: SpacingToken;
+    offset?: SpacingToken;
     style?: StrokeStyleToken;
     $description?: string;
     $extensions?: {
@@ -259,7 +275,7 @@ export type RawThemeInput = {
     mixins?: FoundationMixinGroup;
     shadow?: ShadowToken;
     gradient?: GradientToken;
-    blur?: LengthToken;
+    blur?: SpacingToken;
     opacity?: OpacityToken;
     zIndex?: IntegerToken;
     $description?: string;
@@ -1300,8 +1316,8 @@ export type FontFamilyChild = FontFamilyValue | {
   literal?: never;
 };
 /** a value or a token */
-export type LengthToken = Value | {
-  base?: Value;
+export type LengthToken = LengthValue | {
+  base?: LengthValue;
   modes?: {
     [k: string]: {
       [k: string]: LengthEntry;
@@ -1316,7 +1332,7 @@ export type LengthToken = Value | {
   scale?: LengthScale;
   unit?: "px" | "rem";
   live?: boolean;
-  fluid?: unknown;
+  fluid?: Fluid;
   ref?: never;
   join?: never;
   external?: never;
@@ -1325,17 +1341,52 @@ export type LengthToken = Value | {
   literal?: never;
   /** A child named one or two edits from a grammar key warns: modes, scale, fluid. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when, unit, live. */
-  [k: string]: LengthChild | Value | {
+  [k: string]: LengthChild | LengthValue | {
     [k: string]: {
       [k: string]: LengthEntry;
     };
   } | readonly LengthWhen[] | LengthAt | string | {
     [k: `${string}.${string}`]: unknown;
-  } | LengthScale | "px" | "rem" | boolean | unknown | undefined;
+  } | LengthScale | "px" | "rem" | boolean | Fluid | undefined;
+};
+/** a value: a literal, a reference, a derivation, a join, an external or a var */
+export type LengthValue = "auto" | "none" | "normal" | "stretch" | "thin" | "medium" | "thick" | "fit-content" | "min-content" | "max-content" | "inherit" | "initial" | "unset" | "revert" | "revert-layer" | (string & {}) | number | readonly [LengthPairItem, LengthPairItem] | FluidReference & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+/** a value: a literal, a reference, a derivation, a join, an external or a var */
+export type LengthPairItem = "auto" | "none" | "normal" | "stretch" | "thin" | "medium" | "thick" | "fit-content" | "min-content" | "max-content" | "inherit" | "initial" | "unset" | "revert" | "revert-layer" | (string & {}) | number | FluidReference & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+/**
+ * a reference
+ * a reference (keys: ref, modifiers, fluid)
+ */
+export type FluidReference = {
+  ref: TokenPath;
+  modifiers?: readonly Modifier[];
+  fluid?: FluidPair;
+};
+/**
+ * a fluid between two steps
+ * a fluid between two steps (keys: from, to, follow, value)
+ */
+export type FluidPair = {
+  from?: FluidEdge;
+  to?: FluidEdge;
+  follow?: "viewport" | "container";
+  /** name the large end (fluid: { to: "xl", value: ref("layout.spacing.2xl") }) */
+  value: FluidEnd;
+};
+/** a breakpoint name, a width (480, "40rem") or a container size ("@card/md") */
+export type FluidEdge = number | string;
+/**
+ * a reference
+ * a reference
+ */
+export type FluidEnd = {
+  ref: TokenPath;
+  /** the large end is a reference alone; give a derived end its own token and ref() it */
+  readonly modifiers?: never;
 };
 /** a value or a mode entry */
-export type LengthEntry = Value | {
-  base?: Value;
+export type LengthEntry = LengthValue | {
+  base?: LengthValue;
   modes?: {
     [k: string]: {
       [k: string]: LengthEntry;
@@ -1344,19 +1395,20 @@ export type LengthEntry = Value | {
   when?: readonly LengthWhen[];
   at?: LengthAt;
   scale?: LengthScale;
+  fluid?: FluidEntry;
   ref?: never;
   join?: never;
   external?: never;
   var?: never;
   local?: never;
   literal?: never;
-  /** A child named one or two edits from a grammar key warns: modes, scale. */
+  /** A child named one or two edits from a grammar key warns: modes, scale, fluid. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when. */
-  [k: string]: LengthChildEntry | Value | {
+  [k: string]: LengthChildEntry | LengthValue | {
     [k: string]: {
       [k: string]: LengthEntry;
     };
-  } | readonly LengthWhen[] | LengthAt | LengthScale | undefined;
+  } | readonly LengthWhen[] | LengthAt | LengthScale | FluidEntry | undefined;
 };
 /**
  * a when entry
@@ -1364,13 +1416,13 @@ export type LengthEntry = Value | {
  */
 export type LengthWhen = {
   if: TokenCondition;
-  value: Value;
+  value: LengthValue;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
 /** an at map (breakpoint → value) */
 export type LengthAt = {
-  [k: string]: Value;
+  [k: string]: LengthValue;
 };
 /** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
 export type LengthScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | LengthScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
@@ -1393,9 +1445,24 @@ export type ScaleSteps = readonly string[];
 export type ScaleFactors = {
   [k: string]: number;
 };
+/** a fluid range, or null to remove it */
+export type FluidEntry = null | FluidRange;
+/**
+ * a fluid range
+ * a fluid range (keys: from, to, base, ratio, follow)
+ */
+export type FluidRange = {
+  from?: FluidEdge;
+  to?: FluidEdge;
+  follow?: "viewport" | "container";
+  base?: number;
+  ratio?: ScaleRatio;
+  /** value is for one token between two steps; write it on a reference: { ref: ref("layout.spacing.md"), fluid: { to: "xl", value: ref("layout.spacing.2xl") } } */
+  readonly value?: never;
+};
 /** a value or a mode entry */
-export type LengthChildEntry = Value | {
-  base?: Value;
+export type LengthChildEntry = LengthValue | {
+  base?: LengthValue;
   modes?: {
     [k: string]: {
       [k: string]: LengthChildEntry;
@@ -1404,6 +1471,7 @@ export type LengthChildEntry = Value | {
   when?: readonly LengthWhen[];
   at?: LengthAt;
   scale?: LengthScale;
+  fluid?: FluidEntry;
   ref?: never;
   join?: never;
   external?: never;
@@ -1411,10 +1479,23 @@ export type LengthChildEntry = Value | {
   local?: never;
   literal?: never;
 };
+/**
+ * a fluid range
+ * a fluid range (keys: from, to, base, ratio, follow)
+ */
+export type Fluid = {
+  from?: FluidEdge;
+  to?: FluidEdge;
+  follow?: "viewport" | "container";
+  base?: number;
+  ratio?: ScaleRatio;
+  /** value is for one token between two steps; write it on a reference: { ref: ref("layout.spacing.md"), fluid: { to: "xl", value: ref("layout.spacing.2xl") } } */
+  readonly value?: never;
+};
 /** a value or a child token */
-export type LengthChild = Value | {
+export type LengthChild = LengthValue | {
   /** a child token in token form has a base (colors.accent.hover: { base: …, modes: … }) */
-  base: Value;
+  base: LengthValue;
   modes?: {
     [k: string]: {
       [k: string]: LengthChildEntry;
@@ -1472,7 +1553,7 @@ export type FontWeightValue = "normal" | "bold" | "lighter" | "bolder" | number 
   var?: never;
   local?: never;
   literal?: never;
-} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | FontWeightLiteral & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
 export type FontWeightPairItem = "normal" | "bold" | "lighter" | "bolder" | number | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | {
   /** a fontWeight value is not a string, so a join does not build it; write the value, or ref() a token */
@@ -1482,14 +1563,7 @@ export type FontWeightPairItem = "normal" | "bold" | "lighter" | "bolder" | numb
   var?: never;
   local?: never;
   literal?: never;
-} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | FontWeightLiteral & { ref?: never; join?: never; external?: never; var?: never; local?: never };
-/**
- * a literal
- * a literal (keys: literal)
- */
-export type FontWeightLiteral = {
-  literal: "normal" | "bold" | "lighter" | "bolder";
-};
+} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value or a mode entry */
 export type FontWeightEntry = FontWeightValue | {
   base?: FontWeightValue;
@@ -1598,9 +1672,9 @@ export type LineHeightToken = LineHeightValue | {
   } | undefined;
 };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
-export type LineHeightValue = string | number | readonly [LineHeightPairItem, LineHeightPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+export type LineHeightValue = "normal" | (string & {}) | number | readonly [LineHeightPairItem, LineHeightPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
-export type LineHeightPairItem = string | number | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+export type LineHeightPairItem = "normal" | (string & {}) | number | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value or a mode entry */
 export type LineHeightEntry = LineHeightValue | {
   base?: LineHeightValue;
@@ -1679,8 +1753,8 @@ export type LineHeightChild = LineHeightValue | {
   literal?: never;
 };
 /** a value or a token */
-export type LetterSpacingToken = Value | {
-  base?: Value;
+export type LetterSpacingToken = LetterSpacingValue | {
+  base?: LetterSpacingValue;
   modes?: {
     [k: string]: {
       [k: string]: LetterSpacingEntry;
@@ -1701,7 +1775,7 @@ export type LetterSpacingToken = Value | {
   literal?: never;
   /** A child named one or two edits from a grammar key warns: modes. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when, unit. */
-  [k: string]: LetterSpacingChild | Value | {
+  [k: string]: LetterSpacingChild | LetterSpacingValue | {
     [k: string]: {
       [k: string]: LetterSpacingEntry;
     };
@@ -1709,9 +1783,13 @@ export type LetterSpacingToken = Value | {
     [k: `${string}.${string}`]: unknown;
   } | "em" | "px" | undefined;
 };
+/** a value: a literal, a reference, a derivation, a join, an external or a var */
+export type LetterSpacingValue = "auto" | "none" | "normal" | "stretch" | "thin" | "medium" | "thick" | "fit-content" | "min-content" | "max-content" | "inherit" | "initial" | "unset" | "revert" | "revert-layer" | (string & {}) | number | readonly [LetterSpacingPairItem, LetterSpacingPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+/** a value: a literal, a reference, a derivation, a join, an external or a var */
+export type LetterSpacingPairItem = "auto" | "none" | "normal" | "stretch" | "thin" | "medium" | "thick" | "fit-content" | "min-content" | "max-content" | "inherit" | "initial" | "unset" | "revert" | "revert-layer" | (string & {}) | number | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value or a mode entry */
-export type LetterSpacingEntry = Value | {
-  base?: Value;
+export type LetterSpacingEntry = LetterSpacingValue | {
+  base?: LetterSpacingValue;
   modes?: {
     [k: string]: {
       [k: string]: LetterSpacingEntry;
@@ -1727,7 +1805,7 @@ export type LetterSpacingEntry = Value | {
   literal?: never;
   /** A child named one or two edits from a grammar key warns: modes. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when. */
-  [k: string]: LetterSpacingChildEntry | Value | {
+  [k: string]: LetterSpacingChildEntry | LetterSpacingValue | {
     [k: string]: {
       [k: string]: LetterSpacingEntry;
     };
@@ -1739,17 +1817,17 @@ export type LetterSpacingEntry = Value | {
  */
 export type LetterSpacingWhen = {
   if: TokenCondition;
-  value: Value;
+  value: LetterSpacingValue;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
 /** an at map (breakpoint → value) */
 export type LetterSpacingAt = {
-  [k: string]: Value;
+  [k: string]: LetterSpacingValue;
 };
 /** a value or a mode entry */
-export type LetterSpacingChildEntry = Value | {
-  base?: Value;
+export type LetterSpacingChildEntry = LetterSpacingValue | {
+  base?: LetterSpacingValue;
   modes?: {
     [k: string]: {
       [k: string]: LetterSpacingChildEntry;
@@ -1765,9 +1843,9 @@ export type LetterSpacingChildEntry = Value | {
   literal?: never;
 };
 /** a value or a child token */
-export type LetterSpacingChild = Value | {
+export type LetterSpacingChild = LetterSpacingValue | {
   /** a child token in token form has a base (colors.accent.hover: { base: …, modes: … }) */
-  base: Value;
+  base: LetterSpacingValue;
   modes?: {
     [k: string]: {
       [k: string]: LetterSpacingChildEntry;
@@ -1825,7 +1903,7 @@ export type TextTransformValue = "none" | "capitalize" | "uppercase" | "lowercas
   var?: never;
   local?: never;
   literal?: never;
-} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | TextTransformLiteral & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
 export type TextTransformPairItem = "none" | "capitalize" | "uppercase" | "lowercase" | "full-width" | "full-size-kana" | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | {
   /** a textTransform value is not a string, so a join does not build it; write the value, or ref() a token */
@@ -1835,14 +1913,7 @@ export type TextTransformPairItem = "none" | "capitalize" | "uppercase" | "lower
   var?: never;
   local?: never;
   literal?: never;
-} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | TextTransformLiteral & { ref?: never; join?: never; external?: never; var?: never; local?: never };
-/**
- * a literal
- * a literal (keys: literal)
- */
-export type TextTransformLiteral = {
-  literal: "none" | "capitalize" | "uppercase" | "lowercase" | "full-width" | "full-size-kana";
-};
+} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value or a mode entry */
 export type TextTransformEntry = TextTransformValue | {
   base?: TextTransformValue;
@@ -1920,6 +1991,203 @@ export type TextTransformChild = TextTransformValue | {
   local?: never;
   literal?: never;
 };
+/** a font file URL, a face { src, … }, a list of faces, or { faces, fallback } */
+export type FamilyFaces = FaceSrc | FaceList | FacesWithFallback | Face & { faces?: never };
+/** a font file URL */
+export type FaceSrc = string;
+export type FaceList = readonly ListFace[];
+/**
+ * a font face
+ * a font face (keys: src, weight, style, stretch, display, unicodeRange, preload)
+ */
+export type ListFace = {
+  /** add the font file (src: "/fonts/inter.woff2") */
+  src: FaceSrcs;
+  weight?: FaceWeight;
+  style?: string;
+  stretch?: string;
+  display?: "auto" | "block" | "swap" | "fallback" | "optional";
+  unicodeRange?: string;
+  preload?: boolean;
+  /** fallback metrics are per family, not per face; write { faces: [...], fallback: { local: "Arial" } } */
+  readonly fallback?: never;
+};
+/** a font file URL, or a list of them ("/fonts/inter.woff2") */
+export type FaceSrcs = FaceSrc | readonly FaceSrc[];
+/** a weight: a number from 1 to 1000, or a range ("100 900") */
+export type FaceWeight = number | string;
+/**
+ * faces with a fallback
+ * faces with a fallback (keys: faces, fallback)
+ */
+export type FacesWithFallback = {
+  faces: Faces;
+  /** add the fallback metrics (fallback: { local: "Arial", sizeAdjust: "105%" }), or write the faces without { faces } */
+  fallback: FaceFallback;
+};
+/** a font file URL, a face { src, … } or a list of faces */
+export type Faces = FaceSrc | FaceList | BareFace;
+/**
+ * a font face
+ * a font face (keys: src, weight, style, stretch, display, unicodeRange, preload)
+ */
+export type BareFace = {
+  /** add the font file (src: "/fonts/inter.woff2") */
+  src: FaceSrcs;
+  weight?: FaceWeight;
+  style?: string;
+  stretch?: string;
+  display?: "auto" | "block" | "swap" | "fallback" | "optional";
+  unicodeRange?: string;
+  preload?: boolean;
+  /** the family has a fallback already; remove fallback from the face; the family's applies to all its faces */
+  readonly fallback?: never;
+};
+/**
+ * fallback metrics
+ * fallback metrics (keys: local, sizeAdjust, ascentOverride, descentOverride, lineGapOverride)
+ */
+export type FaceFallback = {
+  local: string;
+  sizeAdjust?: string;
+  ascentOverride?: string;
+  descentOverride?: string;
+  lineGapOverride?: string;
+};
+/**
+ * a font face
+ * a font face (keys: src, weight, style, stretch, display, unicodeRange, preload, fallback)
+ */
+export type Face = {
+  /** add the font file (src: "/fonts/inter.woff2") */
+  src: FaceSrcs;
+  weight?: FaceWeight;
+  style?: string;
+  stretch?: string;
+  display?: "auto" | "block" | "swap" | "fallback" | "optional";
+  unicodeRange?: string;
+  preload?: boolean;
+  fallback?: FaceFallback;
+};
+/** a value or a token */
+export type SpacingToken = SpacingValue | {
+  base?: SpacingValue;
+  modes?: {
+    [k: string]: {
+      [k: string]: SpacingEntry;
+    };
+  };
+  when?: readonly SpacingWhen[];
+  at?: SpacingAt;
+  $description?: string;
+  $extensions?: {
+    [k: `${string}.${string}`]: unknown;
+  };
+  scale?: LengthScale;
+  unit?: "px" | "rem";
+  live?: boolean;
+  fluid?: Fluid;
+  ref?: never;
+  join?: never;
+  external?: never;
+  var?: never;
+  local?: never;
+  literal?: never;
+  /** A child named one or two edits from a grammar key warns: modes, scale, fluid. */
+  /** A child that is one of these with two neighbouring characters swapped warns: base, when, unit, live. */
+  [k: string]: SpacingChild | SpacingValue | {
+    [k: string]: {
+      [k: string]: SpacingEntry;
+    };
+  } | readonly SpacingWhen[] | SpacingAt | string | {
+    [k: `${string}.${string}`]: unknown;
+  } | LengthScale | "px" | "rem" | boolean | Fluid | undefined;
+};
+/** a value: a literal, a reference, a derivation, a join, an external or a var */
+export type SpacingValue = "auto" | "none" | "normal" | "stretch" | "thin" | "medium" | "thick" | "fit-content" | "min-content" | "max-content" | "inherit" | "initial" | "unset" | "revert" | "revert-layer" | (string & {}) | number | readonly [SpacingPairItem, SpacingPairItem] | FluidReference & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+/** a value: a literal, a reference, a derivation, a join, an external or a var */
+export type SpacingPairItem = "auto" | "none" | "normal" | "stretch" | "thin" | "medium" | "thick" | "fit-content" | "min-content" | "max-content" | "inherit" | "initial" | "unset" | "revert" | "revert-layer" | (string & {}) | number | FluidReference & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+/** a value or a mode entry */
+export type SpacingEntry = SpacingValue | {
+  base?: SpacingValue;
+  modes?: {
+    [k: string]: {
+      [k: string]: SpacingEntry;
+    };
+  };
+  when?: readonly SpacingWhen[];
+  at?: SpacingAt;
+  scale?: LengthScale;
+  fluid?: FluidEntry;
+  ref?: never;
+  join?: never;
+  external?: never;
+  var?: never;
+  local?: never;
+  literal?: never;
+  /** A child named one or two edits from a grammar key warns: modes, scale, fluid. */
+  /** A child that is one of these with two neighbouring characters swapped warns: base, when. */
+  [k: string]: SpacingChildEntry | SpacingValue | {
+    [k: string]: {
+      [k: string]: SpacingEntry;
+    };
+  } | readonly SpacingWhen[] | SpacingAt | LengthScale | FluidEntry | undefined;
+};
+/**
+ * a when entry
+ * a when entry (keys: if, value)
+ */
+export type SpacingWhen = {
+  if: TokenCondition;
+  value: SpacingValue;
+  /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
+  readonly remove?: never;
+};
+/** an at map (breakpoint → value) */
+export type SpacingAt = {
+  [k: string]: SpacingValue;
+};
+/** a value or a mode entry */
+export type SpacingChildEntry = SpacingValue | {
+  base?: SpacingValue;
+  modes?: {
+    [k: string]: {
+      [k: string]: SpacingChildEntry;
+    };
+  };
+  when?: readonly SpacingWhen[];
+  at?: SpacingAt;
+  scale?: LengthScale;
+  fluid?: FluidEntry;
+  ref?: never;
+  join?: never;
+  external?: never;
+  var?: never;
+  local?: never;
+  literal?: never;
+};
+/** a value or a child token */
+export type SpacingChild = SpacingValue | {
+  /** a child token in token form has a base (colors.accent.hover: { base: …, modes: … }) */
+  base: SpacingValue;
+  modes?: {
+    [k: string]: {
+      [k: string]: SpacingChildEntry;
+    };
+  };
+  when?: readonly SpacingWhen[];
+  at?: SpacingAt;
+  $description?: string;
+  $extensions?: {
+    [k: `${string}.${string}`]: unknown;
+  };
+  ref?: never;
+  join?: never;
+  external?: never;
+  var?: never;
+  local?: never;
+  literal?: never;
+};
 /** a value or a token */
 export type RatioToken = RatioValue | {
   base?: RatioValue;
@@ -1959,7 +2227,7 @@ export type RatioValue = `${number} / ${number}` | `${number}/${number}` | numbe
   var?: never;
   local?: never;
   literal?: never;
-} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | RatioLiteral & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
 export type RatioPairItem = `${number} / ${number}` | `${number}/${number}` | number | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | {
   /** a ratio value is not a string, so a join does not build it; write the value, or ref() a token */
@@ -1969,14 +2237,7 @@ export type RatioPairItem = `${number} / ${number}` | `${number}/${number}` | nu
   var?: never;
   local?: never;
   literal?: never;
-} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | RatioLiteral & { ref?: never; join?: never; external?: never; var?: never; local?: never };
-/**
- * a literal
- * a literal (keys: literal)
- */
-export type RatioLiteral = {
-  literal: `${number} / ${number}` | `${number}/${number}`;
-};
+} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value or a mode entry */
 export type RatioEntry = RatioValue | {
   base?: RatioValue;
@@ -2282,7 +2543,7 @@ export type StrokeStyleValue = "none" | "hidden" | "dotted" | "dashed" | "solid"
   var?: never;
   local?: never;
   literal?: never;
-} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | StrokeStyleLiteral & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
 export type StrokeStylePairItem = "none" | "hidden" | "dotted" | "dashed" | "solid" | "double" | "groove" | "ridge" | "inset" | "outset" | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | {
   /** a strokeStyle value is not a string, so a join does not build it; write the value, or ref() a token */
@@ -2292,14 +2553,7 @@ export type StrokeStylePairItem = "none" | "hidden" | "dotted" | "dashed" | "sol
   var?: never;
   local?: never;
   literal?: never;
-} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | StrokeStyleLiteral & { ref?: never; join?: never; external?: never; var?: never; local?: never };
-/**
- * a literal
- * a literal (keys: literal)
- */
-export type StrokeStyleLiteral = {
-  literal: "none" | "hidden" | "dotted" | "dashed" | "solid" | "double" | "groove" | "ridge" | "inset" | "outset";
-};
+} | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value or a mode entry */
 export type StrokeStyleEntry = StrokeStyleValue | {
   base?: StrokeStyleValue;
@@ -2437,7 +2691,7 @@ export type ShadowLayer = {
   inset?: boolean;
 };
 /** a length: a number, a string, a reference, an external or a var */
-export type LengthField = number | string | FieldReference & { external?: never; var?: never } | External & { ref?: never; var?: never } | Var & { ref?: never; external?: never };
+export type LengthField = number | "auto" | "none" | "normal" | "stretch" | "thin" | "medium" | "thick" | "fit-content" | "min-content" | "max-content" | "inherit" | "initial" | "unset" | "revert" | "revert-layer" | (string & {}) | FieldReference & { external?: never; var?: never } | External & { ref?: never; var?: never } | Var & { ref?: never; external?: never };
 /**
  * a reference
  * a reference
@@ -2448,7 +2702,7 @@ export type FieldReference = {
   readonly modifiers?: never;
 };
 /** a length from 0: a number, a string, a reference, an external or a var */
-export type BlurField = number | string | FieldReference & { external?: never; var?: never } | External & { ref?: never; var?: never } | Var & { ref?: never; external?: never };
+export type BlurField = number | "auto" | "none" | "normal" | "stretch" | "thin" | "medium" | "thick" | "fit-content" | "min-content" | "max-content" | "inherit" | "initial" | "unset" | "revert" | "revert-layer" | (string & {}) | FieldReference & { external?: never; var?: never } | External & { ref?: never; var?: never } | Var & { ref?: never; external?: never };
 /** a colour: a reference (with modifiers), an external, a var or one of transparent, currentColor, inherit */
 export type ColorField = "transparent" | "currentColor" | "inherit" | Derivation & { external?: never; var?: never } | External & { ref?: never; var?: never } | Var & { ref?: never; external?: never };
 /**
@@ -2993,8 +3247,8 @@ export type IntegerChild = IntegerValue | {
   literal?: never;
 };
 /** a value or a token */
-export type TimeToken = Value | {
-  base?: Value;
+export type TimeToken = TimeValue | {
+  base?: TimeValue;
   modes?: {
     [k: string]: {
       [k: string]: TimeEntry;
@@ -3016,7 +3270,7 @@ export type TimeToken = Value | {
   literal?: never;
   /** A child named one or two edits from a grammar key warns: modes, scale. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when, live. */
-  [k: string]: TimeChild | Value | {
+  [k: string]: TimeChild | TimeValue | {
     [k: string]: {
       [k: string]: TimeEntry;
     };
@@ -3024,9 +3278,13 @@ export type TimeToken = Value | {
     [k: `${string}.${string}`]: unknown;
   } | TimeScale | boolean | undefined;
 };
+/** a value: a literal, a reference, a derivation, a join, an external or a var */
+export type TimeValue = string | number | readonly [TimePairItem, TimePairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+/** a value: a literal, a reference, a derivation, a join, an external or a var */
+export type TimePairItem = string | number | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value or a mode entry */
-export type TimeEntry = Value | {
-  base?: Value;
+export type TimeEntry = TimeValue | {
+  base?: TimeValue;
   modes?: {
     [k: string]: {
       [k: string]: TimeEntry;
@@ -3043,7 +3301,7 @@ export type TimeEntry = Value | {
   literal?: never;
   /** A child named one or two edits from a grammar key warns: modes, scale. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when. */
-  [k: string]: TimeChildEntry | Value | {
+  [k: string]: TimeChildEntry | TimeValue | {
     [k: string]: {
       [k: string]: TimeEntry;
     };
@@ -3055,13 +3313,13 @@ export type TimeEntry = Value | {
  */
 export type TimeWhen = {
   if: TokenCondition;
-  value: Value;
+  value: TimeValue;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
 /** an at map (breakpoint → value) */
 export type TimeAt = {
-  [k: string]: Value;
+  [k: string]: TimeValue;
 };
 /** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
 export type TimeScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | TimeScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
@@ -3079,8 +3337,8 @@ export type TimeScaleParams = {
   readonly precision?: never;
 };
 /** a value or a mode entry */
-export type TimeChildEntry = Value | {
-  base?: Value;
+export type TimeChildEntry = TimeValue | {
+  base?: TimeValue;
   modes?: {
     [k: string]: {
       [k: string]: TimeChildEntry;
@@ -3097,9 +3355,9 @@ export type TimeChildEntry = Value | {
   literal?: never;
 };
 /** a value or a child token */
-export type TimeChild = Value | {
+export type TimeChild = TimeValue | {
   /** a child token in token form has a base (colors.accent.hover: { base: …, modes: … }) */
-  base: Value;
+  base: TimeValue;
   modes?: {
     [k: string]: {
       [k: string]: TimeChildEntry;
@@ -3149,16 +3407,9 @@ export type EasingToken = EasingValue | {
   } | undefined;
 };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
-export type EasingValue = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" | "step-start" | "step-end" | `cubic-bezier(${string})` | `steps(${string})` | `linear(${string})` | readonly [EasingPairItem, EasingPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | EasingLiteral & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+export type EasingValue = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" | "step-start" | "step-end" | (string & {}) | readonly [EasingPairItem, EasingPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
-export type EasingPairItem = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" | "step-start" | "step-end" | `cubic-bezier(${string})` | `steps(${string})` | `linear(${string})` | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | EasingLiteral & { ref?: never; join?: never; external?: never; var?: never; local?: never };
-/**
- * a literal
- * a literal (keys: literal)
- */
-export type EasingLiteral = {
-  literal: "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" | "step-start" | "step-end" | `cubic-bezier(${string})` | `steps(${string})` | `linear(${string})`;
-};
+export type EasingPairItem = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" | "step-start" | "step-end" | (string & {}) | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /** a value or a mode entry */
 export type EasingEntry = EasingValue | {
   base?: EasingValue;
@@ -3452,7 +3703,7 @@ export type KeyframesReference = {
 /** a time: a number, a string, a reference, an external or a var */
 export type TimeField = number | string | FieldReference & { external?: never; var?: never } | External & { ref?: never; var?: never } | Var & { ref?: never; external?: never };
 /** an easing: a string, a reference, an external or a var */
-export type EasingField = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" | "step-start" | "step-end" | `cubic-bezier(${string})` | `steps(${string})` | `linear(${string})` | FieldReference & { external?: never; var?: never } | External & { ref?: never; var?: never } | Var & { ref?: never; external?: never };
+export type EasingField = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" | "step-start" | "step-end" | (string & {}) | FieldReference & { external?: never; var?: never } | External & { ref?: never; var?: never } | Var & { ref?: never; external?: never };
 /** a value or a mode entry */
 export type AnimationEntry = AnimationValue | {
   base?: AnimationValue;
@@ -4675,7 +4926,15 @@ export type RawThemePartial = {
     lineHeight?: LineHeightTokenPartial;
     letterSpacing?: LetterSpacingTokenPartial;
     textTransform?: TextTransformTokenPartial;
-    fontFaces?: unknown;
+    fontFaces?: {
+      $description?: string;
+      $extensions?: {
+        [k: `${string}.${string}`]: unknown;
+      };
+      [k: string]: null | FamilyFaces | string | {
+        [k: `${string}.${string}`]: unknown;
+      } | undefined;
+    };
     $description?: string;
     $extensions?: {
       [k: `${string}.${string}`]: unknown;
@@ -4683,9 +4942,9 @@ export type RawThemePartial = {
   };
   layout?: {
     mixins?: FoundationMixinGroupPartial;
-    spacing?: LengthTokenPartial;
-    gutters?: LengthTokenPartial;
-    sizes?: LengthTokenPartial;
+    spacing?: SpacingTokenPartial;
+    gutters?: SpacingTokenPartial;
+    sizes?: SpacingTokenPartial;
     aspectRatio?: RatioTokenPartial;
     columns?: ColumnsPartial;
     stacks?: StacksPartial;
@@ -4698,9 +4957,9 @@ export type RawThemePartial = {
   };
   borders?: {
     mixins?: FoundationMixinGroupPartial;
-    width?: LengthTokenPartial;
-    radius?: LengthTokenPartial;
-    offset?: LengthTokenPartial;
+    width?: SpacingTokenPartial;
+    radius?: SpacingTokenPartial;
+    offset?: SpacingTokenPartial;
     style?: StrokeStyleTokenPartial;
     $description?: string;
     $extensions?: {
@@ -4711,7 +4970,7 @@ export type RawThemePartial = {
     mixins?: FoundationMixinGroupPartial;
     shadow?: ShadowTokenPartial;
     gradient?: GradientTokenPartial;
-    blur?: LengthTokenPartial;
+    blur?: SpacingTokenPartial;
     opacity?: OpacityTokenPartial;
     zIndex?: IntegerTokenPartial;
     $description?: string;
@@ -4816,7 +5075,15 @@ export type RawThemePartialInput = {
     lineHeight?: LineHeightTokenPartial;
     letterSpacing?: LetterSpacingTokenPartial;
     textTransform?: TextTransformTokenPartial;
-    fontFaces?: unknown;
+    fontFaces?: {
+      $description?: string;
+      $extensions?: {
+        [k: `${string}.${string}`]: unknown;
+      };
+      [k: string]: null | FamilyFaces | string | {
+        [k: `${string}.${string}`]: unknown;
+      } | undefined;
+    };
     $description?: string;
     $extensions?: {
       [k: `${string}.${string}`]: unknown;
@@ -4824,9 +5091,9 @@ export type RawThemePartialInput = {
   };
   layout?: {
     mixins?: FoundationMixinGroupPartial;
-    spacing?: LengthTokenPartial;
-    gutters?: LengthTokenPartial;
-    sizes?: LengthTokenPartial;
+    spacing?: SpacingTokenPartial;
+    gutters?: SpacingTokenPartial;
+    sizes?: SpacingTokenPartial;
     aspectRatio?: RatioTokenPartial;
     columns?: ColumnsPartial;
     stacks?: StacksPartial;
@@ -4839,9 +5106,9 @@ export type RawThemePartialInput = {
   };
   borders?: {
     mixins?: FoundationMixinGroupPartial;
-    width?: LengthTokenPartial;
-    radius?: LengthTokenPartial;
-    offset?: LengthTokenPartial;
+    width?: SpacingTokenPartial;
+    radius?: SpacingTokenPartial;
+    offset?: SpacingTokenPartial;
     style?: StrokeStyleTokenPartial;
     $description?: string;
     $extensions?: {
@@ -4852,7 +5119,7 @@ export type RawThemePartialInput = {
     mixins?: FoundationMixinGroupPartial;
     shadow?: ShadowTokenPartial;
     gradient?: GradientTokenPartial;
-    blur?: LengthTokenPartial;
+    blur?: SpacingTokenPartial;
     opacity?: OpacityTokenPartial;
     zIndex?: IntegerTokenPartial;
     $description?: string;
@@ -5518,8 +5785,8 @@ export type FontFamilyChildPartial = FontFamilyValue | {
   literal?: never;
 };
 /** a value or a token */
-export type LengthTokenPartial = Value | {
-  base?: Value;
+export type LengthTokenPartial = LengthValue | {
+  base?: LengthValue;
   modes?: {
     [k: string]: null | {
       [k: string]: null | LengthEntryPartial;
@@ -5534,7 +5801,7 @@ export type LengthTokenPartial = Value | {
   scale?: LengthScalePartial;
   unit?: "px" | "rem";
   live?: boolean;
-  fluid?: unknown;
+  fluid?: FluidPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5543,17 +5810,17 @@ export type LengthTokenPartial = Value | {
   literal?: never;
   /** A child named one or two edits from a grammar key warns: modes, scale, fluid. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when, unit, live. */
-  [k: string]: null | LengthChildPartial | Value | {
+  [k: string]: null | LengthChildPartial | LengthValue | {
     [k: string]: null | {
       [k: string]: null | LengthEntryPartial;
     };
   } | readonly LengthWhenInChild[] | LengthAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
-  } | LengthScalePartial | "px" | "rem" | boolean | unknown | undefined;
+  } | LengthScalePartial | "px" | "rem" | boolean | FluidPartial | undefined;
 };
 /** a value or a mode entry */
-export type LengthEntryPartial = Value | {
-  base?: Value;
+export type LengthEntryPartial = LengthValue | {
+  base?: LengthValue;
   modes?: {
     [k: string]: null | {
       [k: string]: null | LengthEntryPartial;
@@ -5562,19 +5829,20 @@ export type LengthEntryPartial = Value | {
   when?: readonly LengthWhenInChild[];
   at?: LengthAtPartial;
   scale?: LengthScalePartial;
+  fluid?: FluidEntryPartial;
   ref?: never;
   join?: never;
   external?: never;
   var?: never;
   local?: never;
   literal?: never;
-  /** A child named one or two edits from a grammar key warns: modes, scale. */
+  /** A child named one or two edits from a grammar key warns: modes, scale, fluid. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when. */
-  [k: string]: null | LengthChildEntryPartial | Value | {
+  [k: string]: null | LengthChildEntryPartial | LengthValue | {
     [k: string]: null | {
       [k: string]: null | LengthEntryPartial;
     };
-  } | readonly LengthWhenInChild[] | LengthAtPartial | LengthScalePartial | undefined;
+  } | readonly LengthWhenInChild[] | LengthAtPartial | LengthScalePartial | FluidEntryPartial | undefined;
 };
 /** a when entry */
 export type LengthWhenInChild = {
@@ -5587,13 +5855,13 @@ export type LengthWhenInChild = {
  */
 export type LengthWhenPartial = {
   if: TokenCondition;
-  value: Value;
+  value: LengthValue;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
 /** an at map (breakpoint → value) */
 export type LengthAtPartial = {
-  [k: string]: null | Value;
+  [k: string]: null | LengthValue;
 };
 /** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
 export type LengthScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | LengthScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
@@ -5616,9 +5884,26 @@ export type ScaleStepsPartial = readonly string[];
 export type ScaleFactorsPartial = {
   [k: string]: null | number;
 };
+/** a fluid range, or null to remove it */
+export type FluidEntryPartial = null | FluidRangePartial;
+/**
+ * a fluid range
+ * a fluid range (keys: from, to, base, ratio, follow)
+ */
+export type FluidRangePartial = {
+  from?: FluidEdgePartial;
+  to?: FluidEdgePartial;
+  follow?: "viewport" | "container";
+  base?: number;
+  ratio?: ScaleRatioPartial;
+  /** value is for one token between two steps; write it on a reference: { ref: ref("layout.spacing.md"), fluid: { to: "xl", value: ref("layout.spacing.2xl") } } */
+  readonly value?: never;
+};
+/** a breakpoint name, a width (480, "40rem") or a container size ("@card/md") */
+export type FluidEdgePartial = number | string;
 /** a value or a mode entry */
-export type LengthChildEntryPartial = Value | {
-  base?: Value;
+export type LengthChildEntryPartial = LengthValue | {
+  base?: LengthValue;
   modes?: {
     [k: string]: null | {
       [k: string]: null | LengthChildEntryPartial;
@@ -5627,6 +5912,7 @@ export type LengthChildEntryPartial = Value | {
   when?: readonly LengthWhenInChild[];
   at?: LengthAtPartial;
   scale?: LengthScalePartial;
+  fluid?: FluidEntryPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5634,9 +5920,18 @@ export type LengthChildEntryPartial = Value | {
   local?: never;
   literal?: never;
 };
+export type FluidPartial = null | {
+  from?: FluidEdgePartial;
+  to?: FluidEdgePartial;
+  follow?: "viewport" | "container";
+  base?: number;
+  ratio?: ScaleRatioPartial;
+  /** value is for one token between two steps; write it on a reference: { ref: ref("layout.spacing.md"), fluid: { to: "xl", value: ref("layout.spacing.2xl") } } */
+  readonly value?: never;
+};
 /** a value or a child token */
-export type LengthChildPartial = Value | {
-  base?: Value;
+export type LengthChildPartial = LengthValue | {
+  base?: LengthValue;
   modes?: {
     [k: string]: null | {
       [k: string]: null | LengthChildEntryPartial;
@@ -5878,8 +6173,8 @@ export type LineHeightChildPartial = LineHeightValue | {
   literal?: never;
 };
 /** a value or a token */
-export type LetterSpacingTokenPartial = Value | {
-  base?: Value;
+export type LetterSpacingTokenPartial = LetterSpacingValue | {
+  base?: LetterSpacingValue;
   modes?: {
     [k: string]: null | {
       [k: string]: null | LetterSpacingEntryPartial;
@@ -5900,7 +6195,7 @@ export type LetterSpacingTokenPartial = Value | {
   literal?: never;
   /** A child named one or two edits from a grammar key warns: modes. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when, unit. */
-  [k: string]: null | LetterSpacingChildPartial | Value | {
+  [k: string]: null | LetterSpacingChildPartial | LetterSpacingValue | {
     [k: string]: null | {
       [k: string]: null | LetterSpacingEntryPartial;
     };
@@ -5909,8 +6204,8 @@ export type LetterSpacingTokenPartial = Value | {
   } | "em" | "px" | undefined;
 };
 /** a value or a mode entry */
-export type LetterSpacingEntryPartial = Value | {
-  base?: Value;
+export type LetterSpacingEntryPartial = LetterSpacingValue | {
+  base?: LetterSpacingValue;
   modes?: {
     [k: string]: null | {
       [k: string]: null | LetterSpacingEntryPartial;
@@ -5926,7 +6221,7 @@ export type LetterSpacingEntryPartial = Value | {
   literal?: never;
   /** A child named one or two edits from a grammar key warns: modes. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when. */
-  [k: string]: null | LetterSpacingChildEntryPartial | Value | {
+  [k: string]: null | LetterSpacingChildEntryPartial | LetterSpacingValue | {
     [k: string]: null | {
       [k: string]: null | LetterSpacingEntryPartial;
     };
@@ -5943,17 +6238,17 @@ export type LetterSpacingWhenInChild = {
  */
 export type LetterSpacingWhenPartial = {
   if: TokenCondition;
-  value: Value;
+  value: LetterSpacingValue;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
 /** an at map (breakpoint → value) */
 export type LetterSpacingAtPartial = {
-  [k: string]: null | Value;
+  [k: string]: null | LetterSpacingValue;
 };
 /** a value or a mode entry */
-export type LetterSpacingChildEntryPartial = Value | {
-  base?: Value;
+export type LetterSpacingChildEntryPartial = LetterSpacingValue | {
+  base?: LetterSpacingValue;
   modes?: {
     [k: string]: null | {
       [k: string]: null | LetterSpacingChildEntryPartial;
@@ -5969,8 +6264,8 @@ export type LetterSpacingChildEntryPartial = Value | {
   literal?: never;
 };
 /** a value or a child token */
-export type LetterSpacingChildPartial = Value | {
-  base?: Value;
+export type LetterSpacingChildPartial = LetterSpacingValue | {
+  base?: LetterSpacingValue;
   modes?: {
     [k: string]: null | {
       [k: string]: null | LetterSpacingChildEntryPartial;
@@ -6089,6 +6384,125 @@ export type TextTransformChildPartial = TextTransformValue | {
   };
   when?: readonly TextTransformWhenInChild[];
   at?: TextTransformAtPartial;
+  $description?: string;
+  $extensions?: {
+    [k: `${string}.${string}`]: unknown;
+  };
+  ref?: never;
+  join?: never;
+  external?: never;
+  var?: never;
+  local?: never;
+  literal?: never;
+};
+/** a value or a token */
+export type SpacingTokenPartial = SpacingValue | {
+  base?: SpacingValue;
+  modes?: {
+    [k: string]: null | {
+      [k: string]: null | SpacingEntryPartial;
+    };
+  };
+  when?: readonly SpacingWhenInChild[];
+  at?: SpacingAtPartial;
+  $description?: string;
+  $extensions?: {
+    [k: `${string}.${string}`]: unknown;
+  };
+  scale?: LengthScalePartial;
+  unit?: "px" | "rem";
+  live?: boolean;
+  fluid?: FluidPartial;
+  ref?: never;
+  join?: never;
+  external?: never;
+  var?: never;
+  local?: never;
+  literal?: never;
+  /** A child named one or two edits from a grammar key warns: modes, scale, fluid. */
+  /** A child that is one of these with two neighbouring characters swapped warns: base, when, unit, live. */
+  [k: string]: null | SpacingChildPartial | SpacingValue | {
+    [k: string]: null | {
+      [k: string]: null | SpacingEntryPartial;
+    };
+  } | readonly SpacingWhenInChild[] | SpacingAtPartial | string | {
+    [k: `${string}.${string}`]: unknown;
+  } | LengthScalePartial | "px" | "rem" | boolean | FluidPartial | undefined;
+};
+/** a value or a mode entry */
+export type SpacingEntryPartial = SpacingValue | {
+  base?: SpacingValue;
+  modes?: {
+    [k: string]: null | {
+      [k: string]: null | SpacingEntryPartial;
+    };
+  };
+  when?: readonly SpacingWhenInChild[];
+  at?: SpacingAtPartial;
+  scale?: LengthScalePartial;
+  fluid?: FluidEntryPartial;
+  ref?: never;
+  join?: never;
+  external?: never;
+  var?: never;
+  local?: never;
+  literal?: never;
+  /** A child named one or two edits from a grammar key warns: modes, scale, fluid. */
+  /** A child that is one of these with two neighbouring characters swapped warns: base, when. */
+  [k: string]: null | SpacingChildEntryPartial | SpacingValue | {
+    [k: string]: null | {
+      [k: string]: null | SpacingEntryPartial;
+    };
+  } | readonly SpacingWhenInChild[] | SpacingAtPartial | LengthScalePartial | FluidEntryPartial | undefined;
+};
+/** a when entry */
+export type SpacingWhenInChild = {
+  if: TokenCondition;
+  remove: true;
+} | SpacingWhenPartial & { remove?: never };
+/**
+ * a when entry
+ * a when entry (keys: if, value)
+ */
+export type SpacingWhenPartial = {
+  if: TokenCondition;
+  value: SpacingValue;
+  /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
+  readonly remove?: never;
+};
+/** an at map (breakpoint → value) */
+export type SpacingAtPartial = {
+  [k: string]: null | SpacingValue;
+};
+/** a value or a mode entry */
+export type SpacingChildEntryPartial = SpacingValue | {
+  base?: SpacingValue;
+  modes?: {
+    [k: string]: null | {
+      [k: string]: null | SpacingChildEntryPartial;
+    };
+  };
+  when?: readonly SpacingWhenInChild[];
+  at?: SpacingAtPartial;
+  scale?: LengthScalePartial;
+  fluid?: FluidEntryPartial;
+  ref?: never;
+  join?: never;
+  external?: never;
+  var?: never;
+  local?: never;
+  literal?: never;
+};
+/** a value or a child token */
+export type SpacingChildPartial = SpacingValue | {
+  base?: SpacingValue;
+  modes?: {
+    [k: string]: null | {
+      [k: string]: null | SpacingChildEntryPartial;
+    };
+  };
+  when?: readonly SpacingWhenInChild[];
+  at?: SpacingAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -6983,8 +7397,8 @@ export type IntegerChildPartial = IntegerValue | {
   literal?: never;
 };
 /** a value or a token */
-export type TimeTokenPartial = Value | {
-  base?: Value;
+export type TimeTokenPartial = TimeValue | {
+  base?: TimeValue;
   modes?: {
     [k: string]: null | {
       [k: string]: null | TimeEntryPartial;
@@ -7006,7 +7420,7 @@ export type TimeTokenPartial = Value | {
   literal?: never;
   /** A child named one or two edits from a grammar key warns: modes, scale. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when, live. */
-  [k: string]: null | TimeChildPartial | Value | {
+  [k: string]: null | TimeChildPartial | TimeValue | {
     [k: string]: null | {
       [k: string]: null | TimeEntryPartial;
     };
@@ -7015,8 +7429,8 @@ export type TimeTokenPartial = Value | {
   } | TimeScalePartial | boolean | undefined;
 };
 /** a value or a mode entry */
-export type TimeEntryPartial = Value | {
-  base?: Value;
+export type TimeEntryPartial = TimeValue | {
+  base?: TimeValue;
   modes?: {
     [k: string]: null | {
       [k: string]: null | TimeEntryPartial;
@@ -7033,7 +7447,7 @@ export type TimeEntryPartial = Value | {
   literal?: never;
   /** A child named one or two edits from a grammar key warns: modes, scale. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when. */
-  [k: string]: null | TimeChildEntryPartial | Value | {
+  [k: string]: null | TimeChildEntryPartial | TimeValue | {
     [k: string]: null | {
       [k: string]: null | TimeEntryPartial;
     };
@@ -7050,13 +7464,13 @@ export type TimeWhenInChild = {
  */
 export type TimeWhenPartial = {
   if: TokenCondition;
-  value: Value;
+  value: TimeValue;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
 /** an at map (breakpoint → value) */
 export type TimeAtPartial = {
-  [k: string]: null | Value;
+  [k: string]: null | TimeValue;
 };
 /** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
 export type TimeScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | TimeScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
@@ -7074,8 +7488,8 @@ export type TimeScaleParamsPartial = {
   readonly precision?: never;
 };
 /** a value or a mode entry */
-export type TimeChildEntryPartial = Value | {
-  base?: Value;
+export type TimeChildEntryPartial = TimeValue | {
+  base?: TimeValue;
   modes?: {
     [k: string]: null | {
       [k: string]: null | TimeChildEntryPartial;
@@ -7092,8 +7506,8 @@ export type TimeChildEntryPartial = Value | {
   literal?: never;
 };
 /** a value or a child token */
-export type TimeChildPartial = Value | {
-  base?: Value;
+export type TimeChildPartial = TimeValue | {
+  base?: TimeValue;
   modes?: {
     [k: string]: null | {
       [k: string]: null | TimeChildEntryPartial;

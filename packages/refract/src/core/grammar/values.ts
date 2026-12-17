@@ -141,6 +141,8 @@ export interface ValueForms {
     var: AnyNode;
     /** The join value (a string-valued kind takes it). */
     join: AnyNode;
+    /** One entry of a reference's `modifiers` list (a derivation function). */
+    modifier: AnyNode;
     /** `{ literal }` with any text (a slot with its own string check builds its own). */
     literal: AnyNode;
   };
@@ -303,7 +305,7 @@ export function valueForms(source: Source, place: Place): ValueForms {
     [{ has: ["local"] }, local],
     [{ has: ["literal"] }, literalObj],
   ];
-  const out: ValueForms = { cases, value, parts: { ref: derivation, refOnly, external, var: varRef, join, literal: literalObj } };
+  const out: ValueForms = { cases, value, parts: { ref: derivation, refOnly, external, var: varRef, join, modifier, literal: literalObj } };
   memo.set(key, out);
   return out;
 }

@@ -28,7 +28,8 @@ const ratioName = oneOf(RATIO_NAMES, {
     return { problem: `${JSON.stringify(v)} is not a named ratio`, fix: near ? `did you mean "${near}"?` : `use a number above 1, or one of: ${RATIO_NAMES.join(", ")}` };
   },
 });
-const ratio = def("ScaleRatio", () => choice([[{ type: "number" }, num({ gt: 1 })], [{ type: "string" }, ratioName]], { expect: "a number above 1 or a named ratio" }));
+/** A ratio: a number above 1 or a named ratio (the scale's, and a fluid large end's). */
+export const ratio = def("ScaleRatio", () => choice([[{ type: "number" }, num({ gt: 1 })], [{ type: "string" }, ratioName]], { expect: "a number above 1 or a named ratio" }));
 const step = name({ reserved: [RESERVED.step, RESERVED.scaleStep] });
 const steps = def("ScaleSteps", () =>
   arr(step, {

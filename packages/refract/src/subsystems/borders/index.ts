@@ -3,9 +3,9 @@ import { keywordString, literalOf } from "../../core/grammar/index.js";
 import { defineSubsystem, keys, token } from "../../core/subsystem.js";
 
 const STYLES = ["none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset"] as const;
-const strokeStyle = literalOf({ string: (s) => keywordString(s, STYLES, "a border style keyword"), numberFix: `write one of: ${STYLES.join(", ")}` });
+const strokeStyle = literalOf({ string: (s) => keywordString(s, STYLES, "a border style keyword"), anyText: true, numberFix: `write one of: ${STYLES.join(", ")}` });
 
-const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true }), entryExtras: keys({ scale: "length" }) };
+const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true }), entryExtras: keys({ scale: "length", fluid: "entry" }) };
 
 export const borders = defineSubsystem({
   key: "borders",

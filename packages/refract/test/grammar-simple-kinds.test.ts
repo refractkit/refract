@@ -172,8 +172,8 @@ describe("4. css lists and the number rule", () => {
 
 describe("5. value forms per kind (73f)", () => {
   const colours = (v: unknown) => theme({ colors: { x: v } });
-  it("{ literal } goes through the slot's literal check", () => {
-    fail(fontWeight({ literal: "heavy" }));
+  it("{ literal } takes any string on a kind that checks one (step 77b, Q573: the escape for CSS the pattern doesn't know)", () => {
+    pass(fontWeight({ literal: "heavy" }));
     pass(fontWeight({ literal: "bold" }));
     // the escape for text that reads as an alias stays where any string is allowed
     expect(json(colours({ literal: "{draft}" })).filter((m) => m.level === "error")).toEqual([]);
