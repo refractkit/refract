@@ -12,7 +12,7 @@ const test = (t: Test): JsonSchema =>
   "type" in t
     ? { type: t.type }
     : "has" in t
-      ? { type: "object", anyOf: t.has.map((k) => ({ required: [k], properties: { [k]: true } })) }
+      ? { type: "object", anyOf: t.has.map((k) => ({ required: [k], properties: { [k]: true } })), ...(t.only && { maxProperties: 1 }) }
       : "hasKey" in t
         ? { type: "object", not: { propertyNames: { not: { pattern: checkPattern(t.hasKey) } } } } // some key matches
         : {};

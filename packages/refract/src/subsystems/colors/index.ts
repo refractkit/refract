@@ -1,7 +1,7 @@
 // colors (ADR 0008 d1): any name is a colour token (a palette or a role). Its keys beside the core token form (A0002.5).
 import { name } from "../../core/grammar/index.js";
-import { valueForms } from "../../core/grammar/index.js";
-import { bool, opt, unknown } from "../../core/schema/index.js";
+import { STEP_NUMBER } from "../../core/kinds.js";
+import { bool, opt } from "../../core/schema/index.js";
 import { defineSubsystem, token } from "../../core/subsystem.js";
 import { HARMONY_NODE, LADDER } from "./ladder.js";
 
@@ -10,14 +10,23 @@ export const colors = defineSubsystem({
   schema: {
     "*": token("colour", {
       name: "Color",
-      extras: (source) => ({
+      steps: {
+        needs: "palette",
+        problem: "a palette step needs the role's palette",
+        fix: 'add palette: "<name>" to this token, or write a colour',
+        number: STEP_NUMBER,
+      },
+      asChild: ["on"],
+      extras: () => ({
         ladder: opt(LADDER),
-        palette: opt(name()),
+        palette: opt(
+          name({
+            invalid: (v) => (v.includes(".") ? { problem: `a palette is named by its name, not a path (${JSON.stringify(v)})`, fix: `write ${JSON.stringify(v.slice(v.lastIndexOf(".") + 1))}`, code: "name.invalid" } : undefined),
+          }),
+        ),
         harmony: opt(HARMONY_NODE),
-        // The text colour on this one: any token value (A0002.8). Which pairs pass contrast is M1.T1.S14's.
-        on: opt(valueForms(source, "token").value),
+        // `on` (the text colour on this one, A0002.8) is a child token: the slot adds it (`asChild`). Which pairs pass contrast is the model's (M1.T3).
         live: opt(bool()),
-        at: opt(unknown()), // M1.T1.S14 types the at map
       }),
       childExtras: () => ({ live: opt(bool()) }),
       entryExtras: () => ({ ladder: opt(LADDER) }),

@@ -99,8 +99,8 @@ describe("3. keys per slot", () => {
     expect(l).toEqual(["name.reserved", "layout.spacing.ladder", "spacing takes no ladder", expect.stringContaining("colors")]);
     const [u] = one({ borders: { style: { base: "solid", unit: "px" } } });
     expect(u).toEqual(["name.reserved", "borders.style.unit", "style takes no unit", expect.any(String)]);
-    const [a] = one({ effects: { shadow: { base: "none", at: { md: "none" } } } });
-    expect(a).toEqual(["name.reserved", "effects.shadow.at", "shadow takes no at", expect.stringContaining("fontFamily")]);
+    // `at` is core's since M1.T1.S14: every slot takes it, so no slot is denied it
+    expect(one({ effects: { shadow: { base: "none", at: { md: "none" } } } })).toEqual([]);
     // a colour token names the domain
     expect(one({ colors: { brand: { base: "#0a5", scale: 2 } } })[0]).toEqual(["name.reserved", "colors.brand.scale", "colors tokens take no scale", expect.stringContaining("fontSize")]);
     // the slots come from the composed slices: a seventh subsystem's slot that takes `scale` joins the list
@@ -125,14 +125,14 @@ describe("4. the hook", () => {
     expect(() => rawThemeOf("ts", [defineSubsystem({ key: "components", schema: {} })])).toThrow(/top-level key/);
   });
   it("two slots of one kind whose keys differ compose, each with its own type names", () => {
-    const a = defineSubsystem({ key: "one", schema: { a: token("number"), b: token("number", { extras: keys({ at: true }) }) } });
+    const a = defineSubsystem({ key: "one", schema: { a: token("number"), b: token("number", { extras: keys({ live: true }) }) } });
     const d = emitTs([rawThemeOf("ts", [a])]);
     expect(d).toMatch(/a\?: NumberToken/);
     expect(d).toMatch(/b\?: BToken/);
     expect(d).not.toMatch(/[A-Za-z]\dToken/);
   });
   it("two slots with one explicit name and different keys throw", () => {
-    const a = defineSubsystem({ key: "one", schema: { a: token("number", { name: "N" }), b: token("number", { name: "N", extras: keys({ at: true }) }) } });
+    const a = defineSubsystem({ key: "one", schema: { a: token("number", { name: "N" }), b: token("number", { name: "N", extras: keys({ live: true }) }) } });
     expect(() => rawThemeOf("ts", [a])).toThrow(/distinct name/);
   });
   it("a test subsystem composed beside the six adds its slot to the check, the .d.ts and the JSON Schema", () => {

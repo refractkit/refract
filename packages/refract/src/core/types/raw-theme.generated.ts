@@ -824,7 +824,7 @@ export type AtEntryFoundationMixin = {
   readonly use?: never;
 };
 /** a value or a token */
-export type ColorToken = string | ColorValue | {
+export type ColorToken = string | readonly [ColorBarePairItem, ColorBarePairItem] | ColorBareValue | {
   base?: ColorValue;
   modes?: {
     [k: string]: {
@@ -832,6 +832,7 @@ export type ColorToken = string | ColorValue | {
     };
   };
   when?: readonly ColorWhen[];
+  at?: ColorAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -839,9 +840,9 @@ export type ColorToken = string | ColorValue | {
   ladder?: Ladder;
   palette?: string;
   harmony?: Harmony;
-  on?: Value;
   live?: boolean;
-  at?: unknown;
+  on?: ColorChild;
+  step?: never;
   ref?: never;
   join?: never;
   external?: never;
@@ -854,14 +855,12 @@ export type ColorToken = string | ColorValue | {
     [k: string]: {
       [k: string]: ColorEntry;
     };
-  } | readonly ColorWhen[] | string | {
+  } | readonly ColorWhen[] | ColorAt | string | {
     [k: `${string}.${string}`]: unknown;
-  } | Ladder | Harmony | Value | boolean | unknown | undefined;
+  } | Ladder | Harmony | boolean | undefined;
 };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
-export type ColorValue = string | number | readonly [ColorPairItem, ColorPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
-/** a value: a literal, a reference, a derivation, a join, an external or a var */
-export type ColorPairItem = string | number | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+export type ColorBarePairItem = string | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
 /**
  * a reference
  * a reference (keys: ref, modifiers)
@@ -1025,6 +1024,19 @@ export type LocalDenied = {
   /** local() reads a component variable: it is written only in a component's declarations; write the value here, or ref() a token */
   readonly local?: never;
 };
+/** a value: a literal, a reference, a derivation, a join, an external or a var */
+export type ColorBareValue = string | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
+/** a value: a literal, a reference, a derivation, a join, an external or a var */
+export type ColorValue = string | number | readonly [ColorPairItem, ColorPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never; step?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never; step?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never; step?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never; step?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never; step?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never; step?: never } | ColorStep & { ref?: never; join?: never; external?: never; var?: never; local?: never; literal?: never };
+/** a value: a literal, a reference, a derivation, a join, an external or a var */
+export type ColorPairItem = string | number | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never; step?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never; step?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never; step?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never; step?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never; step?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never; step?: never } | ColorStep & { ref?: never; join?: never; external?: never; var?: never; local?: never; literal?: never };
+/**
+ * a step
+ * a step (keys: step)
+ */
+export type ColorStep = {
+  step: number | string;
+};
 /** a value or a mode entry */
 export type ColorEntry = ColorValue | {
   base?: ColorValue;
@@ -1034,20 +1046,23 @@ export type ColorEntry = ColorValue | {
     };
   };
   when?: readonly ColorWhen[];
+  at?: ColorAt;
   ladder?: Ladder;
+  on?: ColorChild;
   ref?: never;
   join?: never;
   external?: never;
   var?: never;
   local?: never;
   literal?: never;
+  step?: never;
   /** A child named one or two edits from a grammar key warns: modes, ladder. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when. */
   [k: string]: ColorChildEntry | ColorValue | {
     [k: string]: {
       [k: string]: ColorEntry;
     };
-  } | readonly ColorWhen[] | Ladder | undefined;
+  } | readonly ColorWhen[] | ColorAt | Ladder | ColorChild | undefined;
 };
 /**
  * a when entry
@@ -1096,6 +1111,10 @@ export type TokenCondition = {
   /** a token's when holds breakpoints only (at); within is not one; condition the part that reads the token, or give it another token */
   readonly within?: never;
 };
+/** an at map (breakpoint → value) */
+export type ColorAt = {
+  [k: string]: ColorValue;
+};
 /** true, a seed colour or a ladder object */
 export type Ladder = true | string | {
   curve?: "table" | "linear";
@@ -1113,31 +1132,6 @@ export type LadderPin = string | {
   c?: number;
   h?: number;
 };
-/** a value or a mode entry */
-export type ColorChildEntry = ColorValue | {
-  base?: ColorValue;
-  modes?: {
-    [k: string]: {
-      [k: string]: ColorChildEntry;
-    };
-  };
-  when?: readonly ColorWhen[];
-  ladder?: Ladder;
-  ref?: never;
-  join?: never;
-  external?: never;
-  var?: never;
-  local?: never;
-  literal?: never;
-};
-/** a scheme or { scheme: [names] } */
-export type Harmony = "complement" | "analogous" | "split-complement" | "triadic" | "tetradic" | {
-  complement?: readonly [string];
-  analogous?: readonly [string, string];
-  "split-complement"?: readonly [string, string];
-  triadic?: readonly [string, string];
-  tetradic?: readonly [string, string, string];
-};
 /** a value or a child token */
 export type ColorChild = ColorValue | {
   /** a child token in token form has a base (colors.accent.hover: { base: …, modes: … }) */
@@ -1148,6 +1142,7 @@ export type ColorChild = ColorValue | {
     };
   };
   when?: readonly ColorWhen[];
+  at?: ColorAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -1159,6 +1154,34 @@ export type ColorChild = ColorValue | {
   var?: never;
   local?: never;
   literal?: never;
+  step?: never;
+};
+/** a value or a mode entry */
+export type ColorChildEntry = ColorValue | {
+  base?: ColorValue;
+  modes?: {
+    [k: string]: {
+      [k: string]: ColorChildEntry;
+    };
+  };
+  when?: readonly ColorWhen[];
+  at?: ColorAt;
+  ladder?: Ladder;
+  ref?: never;
+  join?: never;
+  external?: never;
+  var?: never;
+  local?: never;
+  literal?: never;
+  step?: never;
+};
+/** a scheme or { scheme: [names] } */
+export type Harmony = "complement" | "analogous" | "split-complement" | "triadic" | "tetradic" | {
+  complement?: readonly [string];
+  analogous?: readonly [string, string];
+  "split-complement"?: readonly [string, string];
+  triadic?: readonly [string, string];
+  tetradic?: readonly [string, string, string];
 };
 /** a value or a token */
 export type FontFamilyToken = FontFamilyValue | {
@@ -1169,11 +1192,11 @@ export type FontFamilyToken = FontFamilyValue | {
     };
   };
   when?: readonly FontFamilyWhen[];
+  at?: FontFamilyAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -1186,9 +1209,9 @@ export type FontFamilyToken = FontFamilyValue | {
     [k: string]: {
       [k: string]: FontFamilyEntry;
     };
-  } | readonly FontFamilyWhen[] | string | {
+  } | readonly FontFamilyWhen[] | FontFamilyAt | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
 export type FontFamilyValue = string | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | FontFamilyLiteral & { ref?: never; join?: never; external?: never; var?: never; local?: never };
@@ -1208,6 +1231,7 @@ export type FontFamilyEntry = FontFamilyValue | {
     };
   };
   when?: readonly FontFamilyWhen[];
+  at?: FontFamilyAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -1220,7 +1244,7 @@ export type FontFamilyEntry = FontFamilyValue | {
     [k: string]: {
       [k: string]: FontFamilyEntry;
     };
-  } | readonly FontFamilyWhen[] | undefined;
+  } | readonly FontFamilyWhen[] | FontFamilyAt | undefined;
 };
 /**
  * a when entry
@@ -1232,6 +1256,10 @@ export type FontFamilyWhen = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type FontFamilyAt = {
+  [k: string]: FontFamilyValue;
+};
 /** a value or a mode entry */
 export type FontFamilyChildEntry = FontFamilyValue | {
   base?: FontFamilyValue;
@@ -1241,6 +1269,7 @@ export type FontFamilyChildEntry = FontFamilyValue | {
     };
   };
   when?: readonly FontFamilyWhen[];
+  at?: FontFamilyAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -1258,6 +1287,7 @@ export type FontFamilyChild = FontFamilyValue | {
     };
   };
   when?: readonly FontFamilyWhen[];
+  at?: FontFamilyAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -1278,6 +1308,7 @@ export type LengthToken = Value | {
     };
   };
   when?: readonly LengthWhen[];
+  at?: LengthAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -1286,7 +1317,6 @@ export type LengthToken = Value | {
   unit?: "px" | "rem";
   live?: boolean;
   fluid?: unknown;
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -1299,7 +1329,7 @@ export type LengthToken = Value | {
     [k: string]: {
       [k: string]: LengthEntry;
     };
-  } | readonly LengthWhen[] | string | {
+  } | readonly LengthWhen[] | LengthAt | string | {
     [k: `${string}.${string}`]: unknown;
   } | LengthScale | "px" | "rem" | boolean | unknown | undefined;
 };
@@ -1312,6 +1342,7 @@ export type LengthEntry = Value | {
     };
   };
   when?: readonly LengthWhen[];
+  at?: LengthAt;
   scale?: LengthScale;
   ref?: never;
   join?: never;
@@ -1325,7 +1356,7 @@ export type LengthEntry = Value | {
     [k: string]: {
       [k: string]: LengthEntry;
     };
-  } | readonly LengthWhen[] | LengthScale | undefined;
+  } | readonly LengthWhen[] | LengthAt | LengthScale | undefined;
 };
 /**
  * a when entry
@@ -1336,6 +1367,10 @@ export type LengthWhen = {
   value: Value;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
+};
+/** an at map (breakpoint → value) */
+export type LengthAt = {
+  [k: string]: Value;
 };
 /** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
 export type LengthScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | LengthScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
@@ -1367,6 +1402,7 @@ export type LengthChildEntry = Value | {
     };
   };
   when?: readonly LengthWhen[];
+  at?: LengthAt;
   scale?: LengthScale;
   ref?: never;
   join?: never;
@@ -1385,6 +1421,7 @@ export type LengthChild = Value | {
     };
   };
   when?: readonly LengthWhen[];
+  at?: LengthAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -1405,11 +1442,11 @@ export type FontWeightToken = FontWeightValue | {
     };
   };
   when?: readonly FontWeightWhen[];
+  at?: FontWeightAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -1422,9 +1459,9 @@ export type FontWeightToken = FontWeightValue | {
     [k: string]: {
       [k: string]: FontWeightEntry;
     };
-  } | readonly FontWeightWhen[] | string | {
+  } | readonly FontWeightWhen[] | FontWeightAt | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
 export type FontWeightValue = "normal" | "bold" | "lighter" | "bolder" | number | readonly [FontWeightPairItem, FontWeightPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | {
@@ -1462,6 +1499,7 @@ export type FontWeightEntry = FontWeightValue | {
     };
   };
   when?: readonly FontWeightWhen[];
+  at?: FontWeightAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -1474,7 +1512,7 @@ export type FontWeightEntry = FontWeightValue | {
     [k: string]: {
       [k: string]: FontWeightEntry;
     };
-  } | readonly FontWeightWhen[] | undefined;
+  } | readonly FontWeightWhen[] | FontWeightAt | undefined;
 };
 /**
  * a when entry
@@ -1486,6 +1524,10 @@ export type FontWeightWhen = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type FontWeightAt = {
+  [k: string]: FontWeightValue;
+};
 /** a value or a mode entry */
 export type FontWeightChildEntry = FontWeightValue | {
   base?: FontWeightValue;
@@ -1495,6 +1537,7 @@ export type FontWeightChildEntry = FontWeightValue | {
     };
   };
   when?: readonly FontWeightWhen[];
+  at?: FontWeightAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -1512,6 +1555,7 @@ export type FontWeightChild = FontWeightValue | {
     };
   };
   when?: readonly FontWeightWhen[];
+  at?: FontWeightAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -1532,11 +1576,11 @@ export type LineHeightToken = LineHeightValue | {
     };
   };
   when?: readonly LineHeightWhen[];
+  at?: LineHeightAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -1549,9 +1593,9 @@ export type LineHeightToken = LineHeightValue | {
     [k: string]: {
       [k: string]: LineHeightEntry;
     };
-  } | readonly LineHeightWhen[] | string | {
+  } | readonly LineHeightWhen[] | LineHeightAt | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
 export type LineHeightValue = string | number | readonly [LineHeightPairItem, LineHeightPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | Literal & { ref?: never; join?: never; external?: never; var?: never; local?: never };
@@ -1566,6 +1610,7 @@ export type LineHeightEntry = LineHeightValue | {
     };
   };
   when?: readonly LineHeightWhen[];
+  at?: LineHeightAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -1578,7 +1623,7 @@ export type LineHeightEntry = LineHeightValue | {
     [k: string]: {
       [k: string]: LineHeightEntry;
     };
-  } | readonly LineHeightWhen[] | undefined;
+  } | readonly LineHeightWhen[] | LineHeightAt | undefined;
 };
 /**
  * a when entry
@@ -1590,6 +1635,10 @@ export type LineHeightWhen = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type LineHeightAt = {
+  [k: string]: LineHeightValue;
+};
 /** a value or a mode entry */
 export type LineHeightChildEntry = LineHeightValue | {
   base?: LineHeightValue;
@@ -1599,6 +1648,7 @@ export type LineHeightChildEntry = LineHeightValue | {
     };
   };
   when?: readonly LineHeightWhen[];
+  at?: LineHeightAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -1616,6 +1666,7 @@ export type LineHeightChild = LineHeightValue | {
     };
   };
   when?: readonly LineHeightWhen[];
+  at?: LineHeightAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -1636,12 +1687,12 @@ export type LetterSpacingToken = Value | {
     };
   };
   when?: readonly LetterSpacingWhen[];
+  at?: LetterSpacingAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
   unit?: "em" | "px";
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -1654,9 +1705,9 @@ export type LetterSpacingToken = Value | {
     [k: string]: {
       [k: string]: LetterSpacingEntry;
     };
-  } | readonly LetterSpacingWhen[] | string | {
+  } | readonly LetterSpacingWhen[] | LetterSpacingAt | string | {
     [k: `${string}.${string}`]: unknown;
-  } | "em" | "px" | unknown | undefined;
+  } | "em" | "px" | undefined;
 };
 /** a value or a mode entry */
 export type LetterSpacingEntry = Value | {
@@ -1667,6 +1718,7 @@ export type LetterSpacingEntry = Value | {
     };
   };
   when?: readonly LetterSpacingWhen[];
+  at?: LetterSpacingAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -1679,7 +1731,7 @@ export type LetterSpacingEntry = Value | {
     [k: string]: {
       [k: string]: LetterSpacingEntry;
     };
-  } | readonly LetterSpacingWhen[] | undefined;
+  } | readonly LetterSpacingWhen[] | LetterSpacingAt | undefined;
 };
 /**
  * a when entry
@@ -1691,6 +1743,10 @@ export type LetterSpacingWhen = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type LetterSpacingAt = {
+  [k: string]: Value;
+};
 /** a value or a mode entry */
 export type LetterSpacingChildEntry = Value | {
   base?: Value;
@@ -1700,6 +1756,7 @@ export type LetterSpacingChildEntry = Value | {
     };
   };
   when?: readonly LetterSpacingWhen[];
+  at?: LetterSpacingAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -1717,6 +1774,7 @@ export type LetterSpacingChild = Value | {
     };
   };
   when?: readonly LetterSpacingWhen[];
+  at?: LetterSpacingAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -1737,11 +1795,11 @@ export type TextTransformToken = TextTransformValue | {
     };
   };
   when?: readonly TextTransformWhen[];
+  at?: TextTransformAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -1754,9 +1812,9 @@ export type TextTransformToken = TextTransformValue | {
     [k: string]: {
       [k: string]: TextTransformEntry;
     };
-  } | readonly TextTransformWhen[] | string | {
+  } | readonly TextTransformWhen[] | TextTransformAt | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
 export type TextTransformValue = "none" | "capitalize" | "uppercase" | "lowercase" | "full-width" | "full-size-kana" | readonly [TextTransformPairItem, TextTransformPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | {
@@ -1794,6 +1852,7 @@ export type TextTransformEntry = TextTransformValue | {
     };
   };
   when?: readonly TextTransformWhen[];
+  at?: TextTransformAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -1806,7 +1865,7 @@ export type TextTransformEntry = TextTransformValue | {
     [k: string]: {
       [k: string]: TextTransformEntry;
     };
-  } | readonly TextTransformWhen[] | undefined;
+  } | readonly TextTransformWhen[] | TextTransformAt | undefined;
 };
 /**
  * a when entry
@@ -1818,6 +1877,10 @@ export type TextTransformWhen = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type TextTransformAt = {
+  [k: string]: TextTransformValue;
+};
 /** a value or a mode entry */
 export type TextTransformChildEntry = TextTransformValue | {
   base?: TextTransformValue;
@@ -1827,6 +1890,7 @@ export type TextTransformChildEntry = TextTransformValue | {
     };
   };
   when?: readonly TextTransformWhen[];
+  at?: TextTransformAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -1844,6 +1908,7 @@ export type TextTransformChild = TextTransformValue | {
     };
   };
   when?: readonly TextTransformWhen[];
+  at?: TextTransformAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -1864,11 +1929,11 @@ export type RatioToken = RatioValue | {
     };
   };
   when?: readonly RatioWhen[];
+  at?: RatioAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -1881,9 +1946,9 @@ export type RatioToken = RatioValue | {
     [k: string]: {
       [k: string]: RatioEntry;
     };
-  } | readonly RatioWhen[] | string | {
+  } | readonly RatioWhen[] | RatioAt | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
 export type RatioValue = `${number} / ${number}` | `${number}/${number}` | number | readonly [RatioPairItem, RatioPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | {
@@ -1921,6 +1986,7 @@ export type RatioEntry = RatioValue | {
     };
   };
   when?: readonly RatioWhen[];
+  at?: RatioAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -1933,7 +1999,7 @@ export type RatioEntry = RatioValue | {
     [k: string]: {
       [k: string]: RatioEntry;
     };
-  } | readonly RatioWhen[] | undefined;
+  } | readonly RatioWhen[] | RatioAt | undefined;
 };
 /**
  * a when entry
@@ -1945,6 +2011,10 @@ export type RatioWhen = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type RatioAt = {
+  [k: string]: RatioValue;
+};
 /** a value or a mode entry */
 export type RatioChildEntry = RatioValue | {
   base?: RatioValue;
@@ -1954,6 +2024,7 @@ export type RatioChildEntry = RatioValue | {
     };
   };
   when?: readonly RatioWhen[];
+  at?: RatioAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -1971,6 +2042,7 @@ export type RatioChild = RatioValue | {
     };
   };
   when?: readonly RatioWhen[];
+  at?: RatioAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -2180,11 +2252,11 @@ export type StrokeStyleToken = StrokeStyleValue | {
     };
   };
   when?: readonly StrokeStyleWhen[];
+  at?: StrokeStyleAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -2197,9 +2269,9 @@ export type StrokeStyleToken = StrokeStyleValue | {
     [k: string]: {
       [k: string]: StrokeStyleEntry;
     };
-  } | readonly StrokeStyleWhen[] | string | {
+  } | readonly StrokeStyleWhen[] | StrokeStyleAt | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
 export type StrokeStyleValue = "none" | "hidden" | "dotted" | "dashed" | "solid" | "double" | "groove" | "ridge" | "inset" | "outset" | readonly [StrokeStylePairItem, StrokeStylePairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | {
@@ -2237,6 +2309,7 @@ export type StrokeStyleEntry = StrokeStyleValue | {
     };
   };
   when?: readonly StrokeStyleWhen[];
+  at?: StrokeStyleAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -2249,7 +2322,7 @@ export type StrokeStyleEntry = StrokeStyleValue | {
     [k: string]: {
       [k: string]: StrokeStyleEntry;
     };
-  } | readonly StrokeStyleWhen[] | undefined;
+  } | readonly StrokeStyleWhen[] | StrokeStyleAt | undefined;
 };
 /**
  * a when entry
@@ -2261,6 +2334,10 @@ export type StrokeStyleWhen = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type StrokeStyleAt = {
+  [k: string]: StrokeStyleValue;
+};
 /** a value or a mode entry */
 export type StrokeStyleChildEntry = StrokeStyleValue | {
   base?: StrokeStyleValue;
@@ -2270,6 +2347,7 @@ export type StrokeStyleChildEntry = StrokeStyleValue | {
     };
   };
   when?: readonly StrokeStyleWhen[];
+  at?: StrokeStyleAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -2287,6 +2365,7 @@ export type StrokeStyleChild = StrokeStyleValue | {
     };
   };
   when?: readonly StrokeStyleWhen[];
+  at?: StrokeStyleAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -2307,6 +2386,7 @@ export type ShadowToken = ShadowValue | {
     };
   };
   when?: readonly ShadowWhen[];
+  at?: ShadowAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -2325,7 +2405,7 @@ export type ShadowToken = ShadowValue | {
     [k: string]: {
       [k: string]: ShadowEntry;
     };
-  } | readonly ShadowWhen[] | string | {
+  } | readonly ShadowWhen[] | ShadowAt | string | {
     [k: `${string}.${string}`]: unknown;
   } | undefined;
 };
@@ -2387,6 +2467,7 @@ export type ShadowEntry = ShadowValue | {
     };
   };
   when?: readonly ShadowWhen[];
+  at?: ShadowAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -2401,7 +2482,7 @@ export type ShadowEntry = ShadowValue | {
     [k: string]: {
       [k: string]: ShadowEntry;
     };
-  } | readonly ShadowWhen[] | undefined;
+  } | readonly ShadowWhen[] | ShadowAt | undefined;
 };
 /**
  * a when entry
@@ -2413,6 +2494,10 @@ export type ShadowWhen = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type ShadowAt = {
+  [k: string]: ShadowValue;
+};
 /** a value or a mode entry */
 export type ShadowChildEntry = ShadowValue | {
   base?: ShadowValue;
@@ -2422,6 +2507,7 @@ export type ShadowChildEntry = ShadowValue | {
     };
   };
   when?: readonly ShadowWhen[];
+  at?: ShadowAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -2441,6 +2527,7 @@ export type ShadowChild = ShadowValue | {
     };
   };
   when?: readonly ShadowWhen[];
+  at?: ShadowAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -2463,6 +2550,7 @@ export type GradientToken = GradientValue | {
     };
   };
   when?: readonly GradientWhen[];
+  at?: GradientAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -2480,7 +2568,7 @@ export type GradientToken = GradientValue | {
     [k: string]: {
       [k: string]: GradientEntry;
     };
-  } | readonly GradientWhen[] | string | {
+  } | readonly GradientWhen[] | GradientAt | string | {
     [k: `${string}.${string}`]: unknown;
   } | undefined;
 };
@@ -2527,6 +2615,7 @@ export type GradientEntry = GradientValue | {
     };
   };
   when?: readonly GradientWhen[];
+  at?: GradientAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -2540,7 +2629,7 @@ export type GradientEntry = GradientValue | {
     [k: string]: {
       [k: string]: GradientEntry;
     };
-  } | readonly GradientWhen[] | undefined;
+  } | readonly GradientWhen[] | GradientAt | undefined;
 };
 /**
  * a when entry
@@ -2552,6 +2641,10 @@ export type GradientWhen = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type GradientAt = {
+  [k: string]: GradientValue;
+};
 /** a value or a mode entry */
 export type GradientChildEntry = GradientValue | {
   base?: GradientValue;
@@ -2561,6 +2654,7 @@ export type GradientChildEntry = GradientValue | {
     };
   };
   when?: readonly GradientWhen[];
+  at?: GradientAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -2579,6 +2673,7 @@ export type GradientChild = GradientValue | {
     };
   };
   when?: readonly GradientWhen[];
+  at?: GradientAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -2600,13 +2695,13 @@ export type OpacityToken = OpacityValue | {
     };
   };
   when?: readonly OpacityWhen[];
+  at?: OpacityAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
   scale?: OpacityScale;
   live?: boolean;
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -2619,9 +2714,9 @@ export type OpacityToken = OpacityValue | {
     [k: string]: {
       [k: string]: OpacityEntry;
     };
-  } | readonly OpacityWhen[] | string | {
+  } | readonly OpacityWhen[] | OpacityAt | string | {
     [k: `${string}.${string}`]: unknown;
-  } | OpacityScale | boolean | unknown | undefined;
+  } | OpacityScale | boolean | undefined;
 };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
 export type OpacityValue = number | readonly [OpacityPairItem, OpacityPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | {
@@ -2659,6 +2754,7 @@ export type OpacityEntry = OpacityValue | {
     };
   };
   when?: readonly OpacityWhen[];
+  at?: OpacityAt;
   scale?: OpacityScale;
   ref?: never;
   join?: never;
@@ -2672,7 +2768,7 @@ export type OpacityEntry = OpacityValue | {
     [k: string]: {
       [k: string]: OpacityEntry;
     };
-  } | readonly OpacityWhen[] | OpacityScale | undefined;
+  } | readonly OpacityWhen[] | OpacityAt | OpacityScale | undefined;
 };
 /**
  * a when entry
@@ -2683,6 +2779,10 @@ export type OpacityWhen = {
   value: OpacityValue;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
+};
+/** an at map (breakpoint → value) */
+export type OpacityAt = {
+  [k: string]: OpacityValue;
 };
 /** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
 export type OpacityScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | OpacityScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
@@ -2708,6 +2808,7 @@ export type OpacityChildEntry = OpacityValue | {
     };
   };
   when?: readonly OpacityWhen[];
+  at?: OpacityAt;
   scale?: OpacityScale;
   ref?: never;
   join?: never;
@@ -2726,6 +2827,7 @@ export type OpacityChild = OpacityValue | {
     };
   };
   when?: readonly OpacityWhen[];
+  at?: OpacityAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -2746,13 +2848,13 @@ export type IntegerToken = IntegerValue | {
     };
   };
   when?: readonly IntegerWhen[];
+  at?: IntegerAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
   scale?: IntegerScale;
   live?: boolean;
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -2765,9 +2867,9 @@ export type IntegerToken = IntegerValue | {
     [k: string]: {
       [k: string]: IntegerEntry;
     };
-  } | readonly IntegerWhen[] | string | {
+  } | readonly IntegerWhen[] | IntegerAt | string | {
     [k: `${string}.${string}`]: unknown;
-  } | IntegerScale | boolean | unknown | undefined;
+  } | IntegerScale | boolean | undefined;
 };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
 export type IntegerValue = number | readonly [IntegerPairItem, IntegerPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | {
@@ -2805,6 +2907,7 @@ export type IntegerEntry = IntegerValue | {
     };
   };
   when?: readonly IntegerWhen[];
+  at?: IntegerAt;
   scale?: IntegerScale;
   ref?: never;
   join?: never;
@@ -2818,7 +2921,7 @@ export type IntegerEntry = IntegerValue | {
     [k: string]: {
       [k: string]: IntegerEntry;
     };
-  } | readonly IntegerWhen[] | IntegerScale | undefined;
+  } | readonly IntegerWhen[] | IntegerAt | IntegerScale | undefined;
 };
 /**
  * a when entry
@@ -2829,6 +2932,10 @@ export type IntegerWhen = {
   value: IntegerValue;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
+};
+/** an at map (breakpoint → value) */
+export type IntegerAt = {
+  [k: string]: IntegerValue;
 };
 /** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
 export type IntegerScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | IntegerScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
@@ -2854,6 +2961,7 @@ export type IntegerChildEntry = IntegerValue | {
     };
   };
   when?: readonly IntegerWhen[];
+  at?: IntegerAt;
   scale?: IntegerScale;
   ref?: never;
   join?: never;
@@ -2872,6 +2980,7 @@ export type IntegerChild = IntegerValue | {
     };
   };
   when?: readonly IntegerWhen[];
+  at?: IntegerAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -2892,13 +3001,13 @@ export type TimeToken = Value | {
     };
   };
   when?: readonly TimeWhen[];
+  at?: TimeAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
   scale?: TimeScale;
   live?: boolean;
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -2911,9 +3020,9 @@ export type TimeToken = Value | {
     [k: string]: {
       [k: string]: TimeEntry;
     };
-  } | readonly TimeWhen[] | string | {
+  } | readonly TimeWhen[] | TimeAt | string | {
     [k: `${string}.${string}`]: unknown;
-  } | TimeScale | boolean | unknown | undefined;
+  } | TimeScale | boolean | undefined;
 };
 /** a value or a mode entry */
 export type TimeEntry = Value | {
@@ -2924,6 +3033,7 @@ export type TimeEntry = Value | {
     };
   };
   when?: readonly TimeWhen[];
+  at?: TimeAt;
   scale?: TimeScale;
   ref?: never;
   join?: never;
@@ -2937,7 +3047,7 @@ export type TimeEntry = Value | {
     [k: string]: {
       [k: string]: TimeEntry;
     };
-  } | readonly TimeWhen[] | TimeScale | undefined;
+  } | readonly TimeWhen[] | TimeAt | TimeScale | undefined;
 };
 /**
  * a when entry
@@ -2948,6 +3058,10 @@ export type TimeWhen = {
   value: Value;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
+};
+/** an at map (breakpoint → value) */
+export type TimeAt = {
+  [k: string]: Value;
 };
 /** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
 export type TimeScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | TimeScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
@@ -2973,6 +3087,7 @@ export type TimeChildEntry = Value | {
     };
   };
   when?: readonly TimeWhen[];
+  at?: TimeAt;
   scale?: TimeScale;
   ref?: never;
   join?: never;
@@ -2991,6 +3106,7 @@ export type TimeChild = Value | {
     };
   };
   when?: readonly TimeWhen[];
+  at?: TimeAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -3011,11 +3127,11 @@ export type EasingToken = EasingValue | {
     };
   };
   when?: readonly EasingWhen[];
+  at?: EasingAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -3028,9 +3144,9 @@ export type EasingToken = EasingValue | {
     [k: string]: {
       [k: string]: EasingEntry;
     };
-  } | readonly EasingWhen[] | string | {
+  } | readonly EasingWhen[] | EasingAt | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value: a literal, a reference, a derivation, a join, an external or a var */
 export type EasingValue = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" | "step-start" | "step-end" | `cubic-bezier(${string})` | `steps(${string})` | `linear(${string})` | readonly [EasingPairItem, EasingPairItem] | Derivation & { join?: never; external?: never; var?: never; local?: never; literal?: never } | Join & { ref?: never; external?: never; var?: never; local?: never; literal?: never } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never } | EasingLiteral & { ref?: never; join?: never; external?: never; var?: never; local?: never };
@@ -3052,6 +3168,7 @@ export type EasingEntry = EasingValue | {
     };
   };
   when?: readonly EasingWhen[];
+  at?: EasingAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -3064,7 +3181,7 @@ export type EasingEntry = EasingValue | {
     [k: string]: {
       [k: string]: EasingEntry;
     };
-  } | readonly EasingWhen[] | undefined;
+  } | readonly EasingWhen[] | EasingAt | undefined;
 };
 /**
  * a when entry
@@ -3076,6 +3193,10 @@ export type EasingWhen = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type EasingAt = {
+  [k: string]: EasingValue;
+};
 /** a value or a mode entry */
 export type EasingChildEntry = EasingValue | {
   base?: EasingValue;
@@ -3085,6 +3206,7 @@ export type EasingChildEntry = EasingValue | {
     };
   };
   when?: readonly EasingWhen[];
+  at?: EasingAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -3102,6 +3224,7 @@ export type EasingChild = EasingValue | {
     };
   };
   when?: readonly EasingWhen[];
+  at?: EasingAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -3122,6 +3245,7 @@ export type KeyframesToken = KeyframesValue | {
     };
   };
   when?: readonly KeyframesWhen[];
+  at?: KeyframesAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -3138,7 +3262,7 @@ export type KeyframesToken = KeyframesValue | {
     [k: string]: {
       [k: string]: KeyframesEntry;
     };
-  } | readonly KeyframesWhen[] | string | {
+  } | readonly KeyframesWhen[] | KeyframesAt | string | {
     [k: `${string}.${string}`]: unknown;
   } | undefined;
 };
@@ -3184,6 +3308,7 @@ export type KeyframesEntry = KeyframesValue | {
     };
   };
   when?: readonly KeyframesWhen[];
+  at?: KeyframesAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -3196,7 +3321,7 @@ export type KeyframesEntry = KeyframesValue | {
     [k: string]: {
       [k: string]: KeyframesEntry;
     };
-  } | readonly KeyframesWhen[] | undefined;
+  } | readonly KeyframesWhen[] | KeyframesAt | undefined;
 };
 /**
  * a when entry
@@ -3208,6 +3333,10 @@ export type KeyframesWhen = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type KeyframesAt = {
+  [k: string]: KeyframesValue;
+};
 /** a value or a mode entry */
 export type KeyframesChildEntry = KeyframesValue | {
   base?: KeyframesValue;
@@ -3217,6 +3346,7 @@ export type KeyframesChildEntry = KeyframesValue | {
     };
   };
   when?: readonly KeyframesWhen[];
+  at?: KeyframesAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -3234,6 +3364,7 @@ export type KeyframesChild = KeyframesValue | {
     };
   };
   when?: readonly KeyframesWhen[];
+  at?: KeyframesAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -3254,6 +3385,7 @@ export type AnimationToken = AnimationValue | {
     };
   };
   when?: readonly AnimationWhen[];
+  at?: AnimationAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -3271,7 +3403,7 @@ export type AnimationToken = AnimationValue | {
     [k: string]: {
       [k: string]: AnimationEntry;
     };
-  } | readonly AnimationWhen[] | string | {
+  } | readonly AnimationWhen[] | AnimationAt | string | {
     [k: `${string}.${string}`]: unknown;
   } | undefined;
 };
@@ -3330,6 +3462,7 @@ export type AnimationEntry = AnimationValue | {
     };
   };
   when?: readonly AnimationWhen[];
+  at?: AnimationAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -3343,7 +3476,7 @@ export type AnimationEntry = AnimationValue | {
     [k: string]: {
       [k: string]: AnimationEntry;
     };
-  } | readonly AnimationWhen[] | undefined;
+  } | readonly AnimationWhen[] | AnimationAt | undefined;
 };
 /**
  * a when entry
@@ -3355,6 +3488,10 @@ export type AnimationWhen = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type AnimationAt = {
+  [k: string]: AnimationValue;
+};
 /** a value or a mode entry */
 export type AnimationChildEntry = AnimationValue | {
   base?: AnimationValue;
@@ -3364,6 +3501,7 @@ export type AnimationChildEntry = AnimationValue | {
     };
   };
   when?: readonly AnimationWhen[];
+  at?: AnimationAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -3382,6 +3520,7 @@ export type AnimationChild = AnimationValue | {
     };
   };
   when?: readonly AnimationWhen[];
+  at?: AnimationAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -3403,6 +3542,7 @@ export type TransitionToken = TransitionValue | {
     };
   };
   when?: readonly TransitionWhen[];
+  at?: TransitionAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -3420,7 +3560,7 @@ export type TransitionToken = TransitionValue | {
     [k: string]: {
       [k: string]: TransitionEntry;
     };
-  } | readonly TransitionWhen[] | string | {
+  } | readonly TransitionWhen[] | TransitionAt | string | {
     [k: `${string}.${string}`]: unknown;
   } | undefined;
 };
@@ -3462,6 +3602,7 @@ export type TransitionEntry = TransitionValue | {
     };
   };
   when?: readonly TransitionWhen[];
+  at?: TransitionAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -3475,7 +3616,7 @@ export type TransitionEntry = TransitionValue | {
     [k: string]: {
       [k: string]: TransitionEntry;
     };
-  } | readonly TransitionWhen[] | undefined;
+  } | readonly TransitionWhen[] | TransitionAt | undefined;
 };
 /**
  * a when entry
@@ -3487,6 +3628,10 @@ export type TransitionWhen = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type TransitionAt = {
+  [k: string]: TransitionValue;
+};
 /** a value or a mode entry */
 export type TransitionChildEntry = TransitionValue | {
   base?: TransitionValue;
@@ -3496,6 +3641,7 @@ export type TransitionChildEntry = TransitionValue | {
     };
   };
   when?: readonly TransitionWhen[];
+  at?: TransitionAt;
   ref?: never;
   join?: never;
   external?: never;
@@ -3514,6 +3660,7 @@ export type TransitionChild = TransitionValue | {
     };
   };
   when?: readonly TransitionWhen[];
+  at?: TransitionAt;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -5112,7 +5259,7 @@ export type AtEntryFoundationMixinPartial = {
   readonly use?: never;
 };
 /** a value or a token */
-export type ColorTokenPartial = string | ColorValue | {
+export type ColorTokenPartial = ColorValue | readonly [ColorPairItem, ColorPairItem] | ColorBareValue | {
   base?: ColorValue;
   modes?: {
     [k: string]: null | {
@@ -5120,6 +5267,7 @@ export type ColorTokenPartial = string | ColorValue | {
     };
   };
   when?: readonly ColorWhenInChild[];
+  at?: ColorAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -5127,9 +5275,9 @@ export type ColorTokenPartial = string | ColorValue | {
   ladder?: LadderPartial;
   palette?: string;
   harmony?: HarmonyPartial;
-  on?: Value;
   live?: boolean;
-  at?: unknown;
+  on?: ColorChildPartial;
+  step?: never;
   ref?: never;
   join?: never;
   external?: never;
@@ -5142,9 +5290,9 @@ export type ColorTokenPartial = string | ColorValue | {
     [k: string]: null | {
       [k: string]: null | ColorEntryPartial;
     };
-  } | readonly ColorWhenInChild[] | string | {
+  } | readonly ColorWhenInChild[] | ColorAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
-  } | LadderPartial | HarmonyPartial | Value | boolean | unknown | undefined;
+  } | LadderPartial | HarmonyPartial | boolean | undefined;
 };
 /** a value or a mode entry */
 export type ColorEntryPartial = ColorValue | {
@@ -5155,20 +5303,23 @@ export type ColorEntryPartial = ColorValue | {
     };
   };
   when?: readonly ColorWhenInChild[];
+  at?: ColorAtPartial;
   ladder?: LadderPartial;
+  on?: ColorChildPartial;
   ref?: never;
   join?: never;
   external?: never;
   var?: never;
   local?: never;
   literal?: never;
+  step?: never;
   /** A child named one or two edits from a grammar key warns: modes, ladder. */
   /** A child that is one of these with two neighbouring characters swapped warns: base, when. */
   [k: string]: null | ColorChildEntryPartial | ColorValue | {
     [k: string]: null | {
       [k: string]: null | ColorEntryPartial;
     };
-  } | readonly ColorWhenInChild[] | LadderPartial | undefined;
+  } | readonly ColorWhenInChild[] | ColorAtPartial | LadderPartial | ColorChildPartial | undefined;
 };
 /** a when entry */
 export type ColorWhenInChild = {
@@ -5184,6 +5335,10 @@ export type ColorWhenPartial = {
   value: ColorValue;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
+};
+/** an at map (breakpoint → value) */
+export type ColorAtPartial = {
+  [k: string]: null | ColorValue;
 };
 /** true, a seed colour or a ladder object */
 export type LadderPartial = true | string | {
@@ -5201,31 +5356,6 @@ export type LadderPinPartial = string | {
   c?: number;
   h?: number;
 };
-/** a value or a mode entry */
-export type ColorChildEntryPartial = ColorValue | {
-  base?: ColorValue;
-  modes?: {
-    [k: string]: null | {
-      [k: string]: null | ColorChildEntryPartial;
-    };
-  };
-  when?: readonly ColorWhenInChild[];
-  ladder?: LadderPartial;
-  ref?: never;
-  join?: never;
-  external?: never;
-  var?: never;
-  local?: never;
-  literal?: never;
-};
-/** a scheme or { scheme: [names] } */
-export type HarmonyPartial = "complement" | "analogous" | "split-complement" | "triadic" | "tetradic" | {
-  complement?: readonly [string];
-  analogous?: readonly [string, string];
-  "split-complement"?: readonly [string, string];
-  triadic?: readonly [string, string];
-  tetradic?: readonly [string, string, string];
-};
 /** a value or a child token */
 export type ColorChildPartial = ColorValue | {
   base?: ColorValue;
@@ -5235,6 +5365,7 @@ export type ColorChildPartial = ColorValue | {
     };
   };
   when?: readonly ColorWhenInChild[];
+  at?: ColorAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -5246,6 +5377,34 @@ export type ColorChildPartial = ColorValue | {
   var?: never;
   local?: never;
   literal?: never;
+  step?: never;
+};
+/** a value or a mode entry */
+export type ColorChildEntryPartial = ColorValue | {
+  base?: ColorValue;
+  modes?: {
+    [k: string]: null | {
+      [k: string]: null | ColorChildEntryPartial;
+    };
+  };
+  when?: readonly ColorWhenInChild[];
+  at?: ColorAtPartial;
+  ladder?: LadderPartial;
+  ref?: never;
+  join?: never;
+  external?: never;
+  var?: never;
+  local?: never;
+  literal?: never;
+  step?: never;
+};
+/** a scheme or { scheme: [names] } */
+export type HarmonyPartial = "complement" | "analogous" | "split-complement" | "triadic" | "tetradic" | {
+  complement?: readonly [string];
+  analogous?: readonly [string, string];
+  "split-complement"?: readonly [string, string];
+  triadic?: readonly [string, string];
+  tetradic?: readonly [string, string, string];
 };
 /** a value or a token */
 export type FontFamilyTokenPartial = FontFamilyValue | {
@@ -5256,11 +5415,11 @@ export type FontFamilyTokenPartial = FontFamilyValue | {
     };
   };
   when?: readonly FontFamilyWhenInChild[];
+  at?: FontFamilyAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -5273,9 +5432,9 @@ export type FontFamilyTokenPartial = FontFamilyValue | {
     [k: string]: null | {
       [k: string]: null | FontFamilyEntryPartial;
     };
-  } | readonly FontFamilyWhenInChild[] | string | {
+  } | readonly FontFamilyWhenInChild[] | FontFamilyAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value or a mode entry */
 export type FontFamilyEntryPartial = FontFamilyValue | {
@@ -5286,6 +5445,7 @@ export type FontFamilyEntryPartial = FontFamilyValue | {
     };
   };
   when?: readonly FontFamilyWhenInChild[];
+  at?: FontFamilyAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5298,7 +5458,7 @@ export type FontFamilyEntryPartial = FontFamilyValue | {
     [k: string]: null | {
       [k: string]: null | FontFamilyEntryPartial;
     };
-  } | readonly FontFamilyWhenInChild[] | undefined;
+  } | readonly FontFamilyWhenInChild[] | FontFamilyAtPartial | undefined;
 };
 /** a when entry */
 export type FontFamilyWhenInChild = {
@@ -5315,6 +5475,10 @@ export type FontFamilyWhenPartial = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type FontFamilyAtPartial = {
+  [k: string]: null | FontFamilyValue;
+};
 /** a value or a mode entry */
 export type FontFamilyChildEntryPartial = FontFamilyValue | {
   base?: FontFamilyValue;
@@ -5324,6 +5488,7 @@ export type FontFamilyChildEntryPartial = FontFamilyValue | {
     };
   };
   when?: readonly FontFamilyWhenInChild[];
+  at?: FontFamilyAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5340,6 +5505,7 @@ export type FontFamilyChildPartial = FontFamilyValue | {
     };
   };
   when?: readonly FontFamilyWhenInChild[];
+  at?: FontFamilyAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -5360,6 +5526,7 @@ export type LengthTokenPartial = Value | {
     };
   };
   when?: readonly LengthWhenInChild[];
+  at?: LengthAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -5368,7 +5535,6 @@ export type LengthTokenPartial = Value | {
   unit?: "px" | "rem";
   live?: boolean;
   fluid?: unknown;
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -5381,7 +5547,7 @@ export type LengthTokenPartial = Value | {
     [k: string]: null | {
       [k: string]: null | LengthEntryPartial;
     };
-  } | readonly LengthWhenInChild[] | string | {
+  } | readonly LengthWhenInChild[] | LengthAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
   } | LengthScalePartial | "px" | "rem" | boolean | unknown | undefined;
 };
@@ -5394,6 +5560,7 @@ export type LengthEntryPartial = Value | {
     };
   };
   when?: readonly LengthWhenInChild[];
+  at?: LengthAtPartial;
   scale?: LengthScalePartial;
   ref?: never;
   join?: never;
@@ -5407,7 +5574,7 @@ export type LengthEntryPartial = Value | {
     [k: string]: null | {
       [k: string]: null | LengthEntryPartial;
     };
-  } | readonly LengthWhenInChild[] | LengthScalePartial | undefined;
+  } | readonly LengthWhenInChild[] | LengthAtPartial | LengthScalePartial | undefined;
 };
 /** a when entry */
 export type LengthWhenInChild = {
@@ -5423,6 +5590,10 @@ export type LengthWhenPartial = {
   value: Value;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
+};
+/** an at map (breakpoint → value) */
+export type LengthAtPartial = {
+  [k: string]: null | Value;
 };
 /** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
 export type LengthScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | LengthScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
@@ -5454,6 +5625,7 @@ export type LengthChildEntryPartial = Value | {
     };
   };
   when?: readonly LengthWhenInChild[];
+  at?: LengthAtPartial;
   scale?: LengthScalePartial;
   ref?: never;
   join?: never;
@@ -5471,6 +5643,7 @@ export type LengthChildPartial = Value | {
     };
   };
   when?: readonly LengthWhenInChild[];
+  at?: LengthAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -5491,11 +5664,11 @@ export type FontWeightTokenPartial = FontWeightValue | {
     };
   };
   when?: readonly FontWeightWhenInChild[];
+  at?: FontWeightAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -5508,9 +5681,9 @@ export type FontWeightTokenPartial = FontWeightValue | {
     [k: string]: null | {
       [k: string]: null | FontWeightEntryPartial;
     };
-  } | readonly FontWeightWhenInChild[] | string | {
+  } | readonly FontWeightWhenInChild[] | FontWeightAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value or a mode entry */
 export type FontWeightEntryPartial = FontWeightValue | {
@@ -5521,6 +5694,7 @@ export type FontWeightEntryPartial = FontWeightValue | {
     };
   };
   when?: readonly FontWeightWhenInChild[];
+  at?: FontWeightAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5533,7 +5707,7 @@ export type FontWeightEntryPartial = FontWeightValue | {
     [k: string]: null | {
       [k: string]: null | FontWeightEntryPartial;
     };
-  } | readonly FontWeightWhenInChild[] | undefined;
+  } | readonly FontWeightWhenInChild[] | FontWeightAtPartial | undefined;
 };
 /** a when entry */
 export type FontWeightWhenInChild = {
@@ -5550,6 +5724,10 @@ export type FontWeightWhenPartial = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type FontWeightAtPartial = {
+  [k: string]: null | FontWeightValue;
+};
 /** a value or a mode entry */
 export type FontWeightChildEntryPartial = FontWeightValue | {
   base?: FontWeightValue;
@@ -5559,6 +5737,7 @@ export type FontWeightChildEntryPartial = FontWeightValue | {
     };
   };
   when?: readonly FontWeightWhenInChild[];
+  at?: FontWeightAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5575,6 +5754,7 @@ export type FontWeightChildPartial = FontWeightValue | {
     };
   };
   when?: readonly FontWeightWhenInChild[];
+  at?: FontWeightAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -5595,11 +5775,11 @@ export type LineHeightTokenPartial = LineHeightValue | {
     };
   };
   when?: readonly LineHeightWhenInChild[];
+  at?: LineHeightAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -5612,9 +5792,9 @@ export type LineHeightTokenPartial = LineHeightValue | {
     [k: string]: null | {
       [k: string]: null | LineHeightEntryPartial;
     };
-  } | readonly LineHeightWhenInChild[] | string | {
+  } | readonly LineHeightWhenInChild[] | LineHeightAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value or a mode entry */
 export type LineHeightEntryPartial = LineHeightValue | {
@@ -5625,6 +5805,7 @@ export type LineHeightEntryPartial = LineHeightValue | {
     };
   };
   when?: readonly LineHeightWhenInChild[];
+  at?: LineHeightAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5637,7 +5818,7 @@ export type LineHeightEntryPartial = LineHeightValue | {
     [k: string]: null | {
       [k: string]: null | LineHeightEntryPartial;
     };
-  } | readonly LineHeightWhenInChild[] | undefined;
+  } | readonly LineHeightWhenInChild[] | LineHeightAtPartial | undefined;
 };
 /** a when entry */
 export type LineHeightWhenInChild = {
@@ -5654,6 +5835,10 @@ export type LineHeightWhenPartial = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type LineHeightAtPartial = {
+  [k: string]: null | LineHeightValue;
+};
 /** a value or a mode entry */
 export type LineHeightChildEntryPartial = LineHeightValue | {
   base?: LineHeightValue;
@@ -5663,6 +5848,7 @@ export type LineHeightChildEntryPartial = LineHeightValue | {
     };
   };
   when?: readonly LineHeightWhenInChild[];
+  at?: LineHeightAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5679,6 +5865,7 @@ export type LineHeightChildPartial = LineHeightValue | {
     };
   };
   when?: readonly LineHeightWhenInChild[];
+  at?: LineHeightAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -5699,12 +5886,12 @@ export type LetterSpacingTokenPartial = Value | {
     };
   };
   when?: readonly LetterSpacingWhenInChild[];
+  at?: LetterSpacingAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
   unit?: "em" | "px";
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -5717,9 +5904,9 @@ export type LetterSpacingTokenPartial = Value | {
     [k: string]: null | {
       [k: string]: null | LetterSpacingEntryPartial;
     };
-  } | readonly LetterSpacingWhenInChild[] | string | {
+  } | readonly LetterSpacingWhenInChild[] | LetterSpacingAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
-  } | "em" | "px" | unknown | undefined;
+  } | "em" | "px" | undefined;
 };
 /** a value or a mode entry */
 export type LetterSpacingEntryPartial = Value | {
@@ -5730,6 +5917,7 @@ export type LetterSpacingEntryPartial = Value | {
     };
   };
   when?: readonly LetterSpacingWhenInChild[];
+  at?: LetterSpacingAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5742,7 +5930,7 @@ export type LetterSpacingEntryPartial = Value | {
     [k: string]: null | {
       [k: string]: null | LetterSpacingEntryPartial;
     };
-  } | readonly LetterSpacingWhenInChild[] | undefined;
+  } | readonly LetterSpacingWhenInChild[] | LetterSpacingAtPartial | undefined;
 };
 /** a when entry */
 export type LetterSpacingWhenInChild = {
@@ -5759,6 +5947,10 @@ export type LetterSpacingWhenPartial = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type LetterSpacingAtPartial = {
+  [k: string]: null | Value;
+};
 /** a value or a mode entry */
 export type LetterSpacingChildEntryPartial = Value | {
   base?: Value;
@@ -5768,6 +5960,7 @@ export type LetterSpacingChildEntryPartial = Value | {
     };
   };
   when?: readonly LetterSpacingWhenInChild[];
+  at?: LetterSpacingAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5784,6 +5977,7 @@ export type LetterSpacingChildPartial = Value | {
     };
   };
   when?: readonly LetterSpacingWhenInChild[];
+  at?: LetterSpacingAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -5804,11 +5998,11 @@ export type TextTransformTokenPartial = TextTransformValue | {
     };
   };
   when?: readonly TextTransformWhenInChild[];
+  at?: TextTransformAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -5821,9 +6015,9 @@ export type TextTransformTokenPartial = TextTransformValue | {
     [k: string]: null | {
       [k: string]: null | TextTransformEntryPartial;
     };
-  } | readonly TextTransformWhenInChild[] | string | {
+  } | readonly TextTransformWhenInChild[] | TextTransformAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value or a mode entry */
 export type TextTransformEntryPartial = TextTransformValue | {
@@ -5834,6 +6028,7 @@ export type TextTransformEntryPartial = TextTransformValue | {
     };
   };
   when?: readonly TextTransformWhenInChild[];
+  at?: TextTransformAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5846,7 +6041,7 @@ export type TextTransformEntryPartial = TextTransformValue | {
     [k: string]: null | {
       [k: string]: null | TextTransformEntryPartial;
     };
-  } | readonly TextTransformWhenInChild[] | undefined;
+  } | readonly TextTransformWhenInChild[] | TextTransformAtPartial | undefined;
 };
 /** a when entry */
 export type TextTransformWhenInChild = {
@@ -5863,6 +6058,10 @@ export type TextTransformWhenPartial = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type TextTransformAtPartial = {
+  [k: string]: null | TextTransformValue;
+};
 /** a value or a mode entry */
 export type TextTransformChildEntryPartial = TextTransformValue | {
   base?: TextTransformValue;
@@ -5872,6 +6071,7 @@ export type TextTransformChildEntryPartial = TextTransformValue | {
     };
   };
   when?: readonly TextTransformWhenInChild[];
+  at?: TextTransformAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5888,6 +6088,7 @@ export type TextTransformChildPartial = TextTransformValue | {
     };
   };
   when?: readonly TextTransformWhenInChild[];
+  at?: TextTransformAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -5908,11 +6109,11 @@ export type RatioTokenPartial = RatioValue | {
     };
   };
   when?: readonly RatioWhenInChild[];
+  at?: RatioAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -5925,9 +6126,9 @@ export type RatioTokenPartial = RatioValue | {
     [k: string]: null | {
       [k: string]: null | RatioEntryPartial;
     };
-  } | readonly RatioWhenInChild[] | string | {
+  } | readonly RatioWhenInChild[] | RatioAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value or a mode entry */
 export type RatioEntryPartial = RatioValue | {
@@ -5938,6 +6139,7 @@ export type RatioEntryPartial = RatioValue | {
     };
   };
   when?: readonly RatioWhenInChild[];
+  at?: RatioAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5950,7 +6152,7 @@ export type RatioEntryPartial = RatioValue | {
     [k: string]: null | {
       [k: string]: null | RatioEntryPartial;
     };
-  } | readonly RatioWhenInChild[] | undefined;
+  } | readonly RatioWhenInChild[] | RatioAtPartial | undefined;
 };
 /** a when entry */
 export type RatioWhenInChild = {
@@ -5967,6 +6169,10 @@ export type RatioWhenPartial = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type RatioAtPartial = {
+  [k: string]: null | RatioValue;
+};
 /** a value or a mode entry */
 export type RatioChildEntryPartial = RatioValue | {
   base?: RatioValue;
@@ -5976,6 +6182,7 @@ export type RatioChildEntryPartial = RatioValue | {
     };
   };
   when?: readonly RatioWhenInChild[];
+  at?: RatioAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -5992,6 +6199,7 @@ export type RatioChildPartial = RatioValue | {
     };
   };
   when?: readonly RatioWhenInChild[];
+  at?: RatioAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -6178,11 +6386,11 @@ export type StrokeStyleTokenPartial = StrokeStyleValue | {
     };
   };
   when?: readonly StrokeStyleWhenInChild[];
+  at?: StrokeStyleAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -6195,9 +6403,9 @@ export type StrokeStyleTokenPartial = StrokeStyleValue | {
     [k: string]: null | {
       [k: string]: null | StrokeStyleEntryPartial;
     };
-  } | readonly StrokeStyleWhenInChild[] | string | {
+  } | readonly StrokeStyleWhenInChild[] | StrokeStyleAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value or a mode entry */
 export type StrokeStyleEntryPartial = StrokeStyleValue | {
@@ -6208,6 +6416,7 @@ export type StrokeStyleEntryPartial = StrokeStyleValue | {
     };
   };
   when?: readonly StrokeStyleWhenInChild[];
+  at?: StrokeStyleAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -6220,7 +6429,7 @@ export type StrokeStyleEntryPartial = StrokeStyleValue | {
     [k: string]: null | {
       [k: string]: null | StrokeStyleEntryPartial;
     };
-  } | readonly StrokeStyleWhenInChild[] | undefined;
+  } | readonly StrokeStyleWhenInChild[] | StrokeStyleAtPartial | undefined;
 };
 /** a when entry */
 export type StrokeStyleWhenInChild = {
@@ -6237,6 +6446,10 @@ export type StrokeStyleWhenPartial = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type StrokeStyleAtPartial = {
+  [k: string]: null | StrokeStyleValue;
+};
 /** a value or a mode entry */
 export type StrokeStyleChildEntryPartial = StrokeStyleValue | {
   base?: StrokeStyleValue;
@@ -6246,6 +6459,7 @@ export type StrokeStyleChildEntryPartial = StrokeStyleValue | {
     };
   };
   when?: readonly StrokeStyleWhenInChild[];
+  at?: StrokeStyleAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -6262,6 +6476,7 @@ export type StrokeStyleChildPartial = StrokeStyleValue | {
     };
   };
   when?: readonly StrokeStyleWhenInChild[];
+  at?: StrokeStyleAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -6282,6 +6497,7 @@ export type ShadowTokenPartial = ShadowValue | {
     };
   };
   when?: readonly ShadowWhenInChild[];
+  at?: ShadowAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -6300,7 +6516,7 @@ export type ShadowTokenPartial = ShadowValue | {
     [k: string]: null | {
       [k: string]: null | ShadowEntryPartial;
     };
-  } | readonly ShadowWhenInChild[] | string | {
+  } | readonly ShadowWhenInChild[] | ShadowAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
   } | undefined;
 };
@@ -6313,6 +6529,7 @@ export type ShadowEntryPartial = ShadowValue | {
     };
   };
   when?: readonly ShadowWhenInChild[];
+  at?: ShadowAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -6327,7 +6544,7 @@ export type ShadowEntryPartial = ShadowValue | {
     [k: string]: null | {
       [k: string]: null | ShadowEntryPartial;
     };
-  } | readonly ShadowWhenInChild[] | undefined;
+  } | readonly ShadowWhenInChild[] | ShadowAtPartial | undefined;
 };
 /** a when entry */
 export type ShadowWhenInChild = {
@@ -6344,6 +6561,10 @@ export type ShadowWhenPartial = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type ShadowAtPartial = {
+  [k: string]: null | ShadowValue;
+};
 /** a value or a mode entry */
 export type ShadowChildEntryPartial = ShadowValue | {
   base?: ShadowValue;
@@ -6353,6 +6574,7 @@ export type ShadowChildEntryPartial = ShadowValue | {
     };
   };
   when?: readonly ShadowWhenInChild[];
+  at?: ShadowAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -6371,6 +6593,7 @@ export type ShadowChildPartial = ShadowValue | {
     };
   };
   when?: readonly ShadowWhenInChild[];
+  at?: ShadowAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -6393,6 +6616,7 @@ export type GradientTokenPartial = GradientValue | {
     };
   };
   when?: readonly GradientWhenInChild[];
+  at?: GradientAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -6410,7 +6634,7 @@ export type GradientTokenPartial = GradientValue | {
     [k: string]: null | {
       [k: string]: null | GradientEntryPartial;
     };
-  } | readonly GradientWhenInChild[] | string | {
+  } | readonly GradientWhenInChild[] | GradientAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
   } | undefined;
 };
@@ -6423,6 +6647,7 @@ export type GradientEntryPartial = GradientValue | {
     };
   };
   when?: readonly GradientWhenInChild[];
+  at?: GradientAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -6436,7 +6661,7 @@ export type GradientEntryPartial = GradientValue | {
     [k: string]: null | {
       [k: string]: null | GradientEntryPartial;
     };
-  } | readonly GradientWhenInChild[] | undefined;
+  } | readonly GradientWhenInChild[] | GradientAtPartial | undefined;
 };
 /** a when entry */
 export type GradientWhenInChild = {
@@ -6453,6 +6678,10 @@ export type GradientWhenPartial = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type GradientAtPartial = {
+  [k: string]: null | GradientValue;
+};
 /** a value or a mode entry */
 export type GradientChildEntryPartial = GradientValue | {
   base?: GradientValue;
@@ -6462,6 +6691,7 @@ export type GradientChildEntryPartial = GradientValue | {
     };
   };
   when?: readonly GradientWhenInChild[];
+  at?: GradientAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -6479,6 +6709,7 @@ export type GradientChildPartial = GradientValue | {
     };
   };
   when?: readonly GradientWhenInChild[];
+  at?: GradientAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -6500,13 +6731,13 @@ export type OpacityTokenPartial = OpacityValue | {
     };
   };
   when?: readonly OpacityWhenInChild[];
+  at?: OpacityAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
   scale?: OpacityScalePartial;
   live?: boolean;
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -6519,9 +6750,9 @@ export type OpacityTokenPartial = OpacityValue | {
     [k: string]: null | {
       [k: string]: null | OpacityEntryPartial;
     };
-  } | readonly OpacityWhenInChild[] | string | {
+  } | readonly OpacityWhenInChild[] | OpacityAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
-  } | OpacityScalePartial | boolean | unknown | undefined;
+  } | OpacityScalePartial | boolean | undefined;
 };
 /** a value or a mode entry */
 export type OpacityEntryPartial = OpacityValue | {
@@ -6532,6 +6763,7 @@ export type OpacityEntryPartial = OpacityValue | {
     };
   };
   when?: readonly OpacityWhenInChild[];
+  at?: OpacityAtPartial;
   scale?: OpacityScalePartial;
   ref?: never;
   join?: never;
@@ -6545,7 +6777,7 @@ export type OpacityEntryPartial = OpacityValue | {
     [k: string]: null | {
       [k: string]: null | OpacityEntryPartial;
     };
-  } | readonly OpacityWhenInChild[] | OpacityScalePartial | undefined;
+  } | readonly OpacityWhenInChild[] | OpacityAtPartial | OpacityScalePartial | undefined;
 };
 /** a when entry */
 export type OpacityWhenInChild = {
@@ -6561,6 +6793,10 @@ export type OpacityWhenPartial = {
   value: OpacityValue;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
+};
+/** an at map (breakpoint → value) */
+export type OpacityAtPartial = {
+  [k: string]: null | OpacityValue;
 };
 /** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
 export type OpacityScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | OpacityScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
@@ -6586,6 +6822,7 @@ export type OpacityChildEntryPartial = OpacityValue | {
     };
   };
   when?: readonly OpacityWhenInChild[];
+  at?: OpacityAtPartial;
   scale?: OpacityScalePartial;
   ref?: never;
   join?: never;
@@ -6603,6 +6840,7 @@ export type OpacityChildPartial = OpacityValue | {
     };
   };
   when?: readonly OpacityWhenInChild[];
+  at?: OpacityAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -6623,13 +6861,13 @@ export type IntegerTokenPartial = IntegerValue | {
     };
   };
   when?: readonly IntegerWhenInChild[];
+  at?: IntegerAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
   scale?: IntegerScalePartial;
   live?: boolean;
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -6642,9 +6880,9 @@ export type IntegerTokenPartial = IntegerValue | {
     [k: string]: null | {
       [k: string]: null | IntegerEntryPartial;
     };
-  } | readonly IntegerWhenInChild[] | string | {
+  } | readonly IntegerWhenInChild[] | IntegerAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
-  } | IntegerScalePartial | boolean | unknown | undefined;
+  } | IntegerScalePartial | boolean | undefined;
 };
 /** a value or a mode entry */
 export type IntegerEntryPartial = IntegerValue | {
@@ -6655,6 +6893,7 @@ export type IntegerEntryPartial = IntegerValue | {
     };
   };
   when?: readonly IntegerWhenInChild[];
+  at?: IntegerAtPartial;
   scale?: IntegerScalePartial;
   ref?: never;
   join?: never;
@@ -6668,7 +6907,7 @@ export type IntegerEntryPartial = IntegerValue | {
     [k: string]: null | {
       [k: string]: null | IntegerEntryPartial;
     };
-  } | readonly IntegerWhenInChild[] | IntegerScalePartial | undefined;
+  } | readonly IntegerWhenInChild[] | IntegerAtPartial | IntegerScalePartial | undefined;
 };
 /** a when entry */
 export type IntegerWhenInChild = {
@@ -6684,6 +6923,10 @@ export type IntegerWhenPartial = {
   value: IntegerValue;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
+};
+/** an at map (breakpoint → value) */
+export type IntegerAtPartial = {
+  [k: string]: null | IntegerValue;
 };
 /** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
 export type IntegerScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | IntegerScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
@@ -6709,6 +6952,7 @@ export type IntegerChildEntryPartial = IntegerValue | {
     };
   };
   when?: readonly IntegerWhenInChild[];
+  at?: IntegerAtPartial;
   scale?: IntegerScalePartial;
   ref?: never;
   join?: never;
@@ -6726,6 +6970,7 @@ export type IntegerChildPartial = IntegerValue | {
     };
   };
   when?: readonly IntegerWhenInChild[];
+  at?: IntegerAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -6746,13 +6991,13 @@ export type TimeTokenPartial = Value | {
     };
   };
   when?: readonly TimeWhenInChild[];
+  at?: TimeAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
   scale?: TimeScalePartial;
   live?: boolean;
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -6765,9 +7010,9 @@ export type TimeTokenPartial = Value | {
     [k: string]: null | {
       [k: string]: null | TimeEntryPartial;
     };
-  } | readonly TimeWhenInChild[] | string | {
+  } | readonly TimeWhenInChild[] | TimeAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
-  } | TimeScalePartial | boolean | unknown | undefined;
+  } | TimeScalePartial | boolean | undefined;
 };
 /** a value or a mode entry */
 export type TimeEntryPartial = Value | {
@@ -6778,6 +7023,7 @@ export type TimeEntryPartial = Value | {
     };
   };
   when?: readonly TimeWhenInChild[];
+  at?: TimeAtPartial;
   scale?: TimeScalePartial;
   ref?: never;
   join?: never;
@@ -6791,7 +7037,7 @@ export type TimeEntryPartial = Value | {
     [k: string]: null | {
       [k: string]: null | TimeEntryPartial;
     };
-  } | readonly TimeWhenInChild[] | TimeScalePartial | undefined;
+  } | readonly TimeWhenInChild[] | TimeAtPartial | TimeScalePartial | undefined;
 };
 /** a when entry */
 export type TimeWhenInChild = {
@@ -6807,6 +7053,10 @@ export type TimeWhenPartial = {
   value: Value;
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
+};
+/** an at map (breakpoint → value) */
+export type TimeAtPartial = {
+  [k: string]: null | Value;
 };
 /** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
 export type TimeScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | TimeScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
@@ -6832,6 +7082,7 @@ export type TimeChildEntryPartial = Value | {
     };
   };
   when?: readonly TimeWhenInChild[];
+  at?: TimeAtPartial;
   scale?: TimeScalePartial;
   ref?: never;
   join?: never;
@@ -6849,6 +7100,7 @@ export type TimeChildPartial = Value | {
     };
   };
   when?: readonly TimeWhenInChild[];
+  at?: TimeAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -6869,11 +7121,11 @@ export type EasingTokenPartial = EasingValue | {
     };
   };
   when?: readonly EasingWhenInChild[];
+  at?: EasingAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  at?: unknown;
   ref?: never;
   join?: never;
   external?: never;
@@ -6886,9 +7138,9 @@ export type EasingTokenPartial = EasingValue | {
     [k: string]: null | {
       [k: string]: null | EasingEntryPartial;
     };
-  } | readonly EasingWhenInChild[] | string | {
+  } | readonly EasingWhenInChild[] | EasingAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
-  } | unknown | undefined;
+  } | undefined;
 };
 /** a value or a mode entry */
 export type EasingEntryPartial = EasingValue | {
@@ -6899,6 +7151,7 @@ export type EasingEntryPartial = EasingValue | {
     };
   };
   when?: readonly EasingWhenInChild[];
+  at?: EasingAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -6911,7 +7164,7 @@ export type EasingEntryPartial = EasingValue | {
     [k: string]: null | {
       [k: string]: null | EasingEntryPartial;
     };
-  } | readonly EasingWhenInChild[] | undefined;
+  } | readonly EasingWhenInChild[] | EasingAtPartial | undefined;
 };
 /** a when entry */
 export type EasingWhenInChild = {
@@ -6928,6 +7181,10 @@ export type EasingWhenPartial = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type EasingAtPartial = {
+  [k: string]: null | EasingValue;
+};
 /** a value or a mode entry */
 export type EasingChildEntryPartial = EasingValue | {
   base?: EasingValue;
@@ -6937,6 +7194,7 @@ export type EasingChildEntryPartial = EasingValue | {
     };
   };
   when?: readonly EasingWhenInChild[];
+  at?: EasingAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -6953,6 +7211,7 @@ export type EasingChildPartial = EasingValue | {
     };
   };
   when?: readonly EasingWhenInChild[];
+  at?: EasingAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -6973,6 +7232,7 @@ export type KeyframesTokenPartial = KeyframesValue | {
     };
   };
   when?: readonly KeyframesWhenInChild[];
+  at?: KeyframesAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -6989,7 +7249,7 @@ export type KeyframesTokenPartial = KeyframesValue | {
     [k: string]: null | {
       [k: string]: null | KeyframesEntryPartial;
     };
-  } | readonly KeyframesWhenInChild[] | string | {
+  } | readonly KeyframesWhenInChild[] | KeyframesAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
   } | undefined;
 };
@@ -7002,6 +7262,7 @@ export type KeyframesEntryPartial = KeyframesValue | {
     };
   };
   when?: readonly KeyframesWhenInChild[];
+  at?: KeyframesAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -7014,7 +7275,7 @@ export type KeyframesEntryPartial = KeyframesValue | {
     [k: string]: null | {
       [k: string]: null | KeyframesEntryPartial;
     };
-  } | readonly KeyframesWhenInChild[] | undefined;
+  } | readonly KeyframesWhenInChild[] | KeyframesAtPartial | undefined;
 };
 /** a when entry */
 export type KeyframesWhenInChild = {
@@ -7031,6 +7292,10 @@ export type KeyframesWhenPartial = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type KeyframesAtPartial = {
+  [k: string]: null | KeyframesValue;
+};
 /** a value or a mode entry */
 export type KeyframesChildEntryPartial = KeyframesValue | {
   base?: KeyframesValue;
@@ -7040,6 +7305,7 @@ export type KeyframesChildEntryPartial = KeyframesValue | {
     };
   };
   when?: readonly KeyframesWhenInChild[];
+  at?: KeyframesAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -7056,6 +7322,7 @@ export type KeyframesChildPartial = KeyframesValue | {
     };
   };
   when?: readonly KeyframesWhenInChild[];
+  at?: KeyframesAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -7076,6 +7343,7 @@ export type AnimationTokenPartial = AnimationValue | {
     };
   };
   when?: readonly AnimationWhenInChild[];
+  at?: AnimationAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -7093,7 +7361,7 @@ export type AnimationTokenPartial = AnimationValue | {
     [k: string]: null | {
       [k: string]: null | AnimationEntryPartial;
     };
-  } | readonly AnimationWhenInChild[] | string | {
+  } | readonly AnimationWhenInChild[] | AnimationAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
   } | undefined;
 };
@@ -7106,6 +7374,7 @@ export type AnimationEntryPartial = AnimationValue | {
     };
   };
   when?: readonly AnimationWhenInChild[];
+  at?: AnimationAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -7119,7 +7388,7 @@ export type AnimationEntryPartial = AnimationValue | {
     [k: string]: null | {
       [k: string]: null | AnimationEntryPartial;
     };
-  } | readonly AnimationWhenInChild[] | undefined;
+  } | readonly AnimationWhenInChild[] | AnimationAtPartial | undefined;
 };
 /** a when entry */
 export type AnimationWhenInChild = {
@@ -7136,6 +7405,10 @@ export type AnimationWhenPartial = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type AnimationAtPartial = {
+  [k: string]: null | AnimationValue;
+};
 /** a value or a mode entry */
 export type AnimationChildEntryPartial = AnimationValue | {
   base?: AnimationValue;
@@ -7145,6 +7418,7 @@ export type AnimationChildEntryPartial = AnimationValue | {
     };
   };
   when?: readonly AnimationWhenInChild[];
+  at?: AnimationAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -7162,6 +7436,7 @@ export type AnimationChildPartial = AnimationValue | {
     };
   };
   when?: readonly AnimationWhenInChild[];
+  at?: AnimationAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -7183,6 +7458,7 @@ export type TransitionTokenPartial = TransitionValue | {
     };
   };
   when?: readonly TransitionWhenInChild[];
+  at?: TransitionAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
@@ -7200,7 +7476,7 @@ export type TransitionTokenPartial = TransitionValue | {
     [k: string]: null | {
       [k: string]: null | TransitionEntryPartial;
     };
-  } | readonly TransitionWhenInChild[] | string | {
+  } | readonly TransitionWhenInChild[] | TransitionAtPartial | string | {
     [k: `${string}.${string}`]: unknown;
   } | undefined;
 };
@@ -7213,6 +7489,7 @@ export type TransitionEntryPartial = TransitionValue | {
     };
   };
   when?: readonly TransitionWhenInChild[];
+  at?: TransitionAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -7226,7 +7503,7 @@ export type TransitionEntryPartial = TransitionValue | {
     [k: string]: null | {
       [k: string]: null | TransitionEntryPartial;
     };
-  } | readonly TransitionWhenInChild[] | undefined;
+  } | readonly TransitionWhenInChild[] | TransitionAtPartial | undefined;
 };
 /** a when entry */
 export type TransitionWhenInChild = {
@@ -7243,6 +7520,10 @@ export type TransitionWhenPartial = {
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
 };
+/** an at map (breakpoint → value) */
+export type TransitionAtPartial = {
+  [k: string]: null | TransitionValue;
+};
 /** a value or a mode entry */
 export type TransitionChildEntryPartial = TransitionValue | {
   base?: TransitionValue;
@@ -7252,6 +7533,7 @@ export type TransitionChildEntryPartial = TransitionValue | {
     };
   };
   when?: readonly TransitionWhenInChild[];
+  at?: TransitionAtPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -7269,6 +7551,7 @@ export type TransitionChildPartial = TransitionValue | {
     };
   };
   when?: readonly TransitionWhenInChild[];
+  at?: TransitionAtPartial;
   $description?: string;
   $extensions?: {
     [k: `${string}.${string}`]: unknown;

@@ -79,13 +79,15 @@ export const RESERVED = {
 } as const satisfies Record<string, ReservedRow>;
 
 export interface NameOptions {
+  /** A message of the position's own for a name the charset refuses (a breakpoint key that is a container query): undefined for the plain `name.invalid` text. */
+  invalid?: (v: string) => IssueText | undefined;
   /** Rows of reserved names; a name in one is `name.reserved`, with the row's why. */
   reserved?: readonly ReservedRow[];
   /** A message of the position's own for a reserved name (a key the slot doesn't take): returns undefined for the row's text. */
   denied?: (v: string, path: Path) => IssueText | undefined;
 }
 
-const invalid = (v: string): IssueText => {
+export const invalid = (v: string): IssueText => {
   if (v === "") return { problem: "a name is not empty", fix: "write a name", code: "name.invalid" };
   if (v === "$type" || v === "$value") return { problem: `"${v}" is a DTCG key, not raw-theme grammar`, fix: "import a DTCG file with refract import, or write the token in the raw theme's form", code: "name.invalid" };
   if (v === "$description" || v === "$extensions")
@@ -104,7 +106,7 @@ export function name(o: NameOptions = {}): StrNode {
   return str({
     pattern: /^[A-Za-z0-9][A-Za-z0-9_-]*$/,
     what: "a name",
-    patternMsg: invalid,
+    patternMsg: (v) => o.invalid?.(v) ?? invalid(v),
     notIn: rows.flatMap((r) => r.names),
     notInBy: kebab,
     notInMsg(v: string, path: Path): IssueText {

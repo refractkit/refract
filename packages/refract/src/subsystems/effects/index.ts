@@ -9,8 +9,8 @@ const zRange = (v: number): IssueText => ({ problem: `a z-index of ${v} is not a
 const opacity = literalOf({ string: (s) => noString(s, "a number from 0 to 1", "write a number from 0 to 1 (0.5)"), number: { min: 0, max: 1, rangeMsg: opacityRange } });
 const zIndex = literalOf({ string: (s) => noString(s, "a whole number", "write a whole number (10)"), number: { int: true, rangeMsg: zRange } });
 
-const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true, at: true }), entryExtras: keys({ scale: "length" }) };
-const scaled = { extras: keys({ scale: "other", live: true, at: true }), entryExtras: keys({ scale: "other" }) };
+const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true }), entryExtras: keys({ scale: "length" }) };
+const scaled = { extras: keys({ scale: "other", live: true }), entryExtras: keys({ scale: "other" }) };
 
 export const effects = defineSubsystem({
   key: "effects",

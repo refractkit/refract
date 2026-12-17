@@ -91,7 +91,7 @@ const pairText = (n: number): IssueText => ({
   fix: "write both ([light, dark]), or put the values in a modes table (modes: { theme: { dark: … } })",
   code: "shape.wrong-form",
 });
-/** A light/dark pair (ADR 0002 d5, Q283): exactly two items, each `item` (the slot's own value, never a token form). Which mode they are is M1.T1.S14's. */
+/** A light/dark pair (ADR 0002 d5, Q283): exactly two items, each `item` (the slot's own value, never a token form). Which mode they are is the model's (M1.T2). */
 export const pairOf = (item: AnyNode) => arr(item, { minItems: { n: 2, msg: pairText(1) }, maxItems: { n: 2, msg: pairText(3) } });
 
 /** The properties whose list is written as one string, and the joiner (the others: "write one string"). */

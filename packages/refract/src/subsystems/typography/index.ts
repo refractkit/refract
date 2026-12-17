@@ -4,7 +4,6 @@ import { opt, unknown } from "../../core/schema/index.js";
 import type { IssueText } from "../../core/schema/index.js";
 import { defineSubsystem, keys, setting, token } from "../../core/subsystem.js";
 
-const at = keys({ at: true });
 
 const WEIGHTS = ["normal", "bold", "lighter", "bolder"] as const;
 const TRANSFORMS = ["none", "capitalize", "uppercase", "lowercase", "full-width", "full-size-kana"] as const;
@@ -22,7 +21,7 @@ const fontFamily = literalOf({
 });
 // A line height string is a length (its pattern is M1.T1.S15's).
 const lineHeight = literalOf({ string: anyString, anyText: true, number: { min: 0, rangeMsg: lineRange } });
-const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true, at: true }), entryExtras: keys({ scale: "length" }) };
+const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true }), entryExtras: keys({ scale: "length" }) };
 
 export const typography = defineSubsystem({
   key: "typography",
@@ -33,12 +32,12 @@ export const typography = defineSubsystem({
     textTransform: { literal: textTransform },
   },
   schema: {
-    fontFamily: token("fontFamily", { extras: at }),
+    fontFamily: token("fontFamily"),
     fontSize: token("length", length),
-    fontWeight: token("fontWeight", { extras: at }),
-    lineHeight: token("lineHeight", { extras: at }),
-    letterSpacing: token("length", { extras: keys({ unit: ["em", "px"], at: true }) }),
-    textTransform: token("textTransform", { extras: at }),
+    fontWeight: token("fontWeight"),
+    lineHeight: token("lineHeight"),
+    letterSpacing: token("length", { extras: keys({ unit: ["em", "px"] }) }),
+    textTransform: token("textTransform"),
     fontFaces: setting(() => opt(unknown())), // M1.T1.S15 types font faces
   },
 });

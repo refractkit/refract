@@ -504,7 +504,7 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
         const rules: readonly RefineRule[] = typeof o.refine === "function" ? [{ reads: Object.keys(props), rule: o.refine }] : "rule" in o.refine ? [o.refine] : o.refine;
         const fresh = e.slice(checked);
         for (const r of rules) {
-          const clean = typeof o.refine === "function" ? fresh.length === 0 : !fresh.some((x) => x.path.length > p.length && r.reads.includes(String(x.path[p.length])));
+          const clean = typeof o.refine === "function" ? fresh.every((x) => x.kind === "near-key") : !fresh.some((x) => x.path.length > p.length && r.reads.includes(String(x.path[p.length])));
           if (clean) for (const i of r.rule(v)) pushMessage(e, [...p, ...(i.path ?? [])], i.kind ?? "type", i.text, "fix it");
         }
       }
@@ -536,7 +536,7 @@ const orNull = (n: AnyNode): ChoiceNode<unknown> => choice([[{ type: "null" }, n
 
 export type TypeName = "string" | "number" | "boolean" | "object" | "array" | "null";
 /** A branch test: a type, an object that has any of the keys, an object with a key of this form (keyframes offsets), or the fallback. */
-export type Test = { type: TypeName } | { has: readonly string[] } | { hasKey: RegExp } | { else: true };
+export type Test = { type: TypeName } | { has: readonly string[]; /** The object has no other key (a form that is the key alone: `{ step }`). */ only?: true } | { hasKey: RegExp } | { else: true };
 export type Case = readonly [Test, AnyNode];
 export interface ChoiceOptions {
   /** What is expected, for "expected <expect>, got …" when no test holds. */
@@ -547,7 +547,7 @@ export interface ChoiceOptions {
 
 function testHolds(t: Test, v: unknown): boolean {
   if ("else" in t) return true;
-  if ("has" in t) return isPlain(v) && t.has.some((k) => has(v, k));
+  if ("has" in t) return isPlain(v) && t.has.some((k) => has(v, k)) && (!t.only || Object.keys(v).filter((k) => v[k] !== undefined).length === 1);
   if ("hasKey" in t) return isPlain(v) && Object.keys(v).some((k) => v[k] !== undefined && t.hasKey.test(k));
   switch (t.type) {
     case "object":

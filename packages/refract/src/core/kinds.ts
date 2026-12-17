@@ -4,7 +4,16 @@
 // `normalize` to the same entries.
 import { anyString, literalOf, noString } from "./grammar/literals.js";
 import { RESERVED } from "./grammar/names.js";
+import type { NumOptions } from "./schema/builder.js";
 import type { KindSpec } from "./subsystem.js";
+
+/** A number in a colour is a palette step: a whole number from 0 to 1000 (the ladder's labels). */
+export const STEP_NUMBER: NumOptions = {
+  int: true,
+  min: 0,
+  max: 1000,
+  rangeMsg: (v) => ({ problem: `the palette step ${v} is not a whole number from 0 to 1000`, fix: 'write a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a" })', code: "shape.out-of-range" }),
+};
 
 export const BASE_KINDS = {
   // A colour is a string (its patterns are M1.T1.S15's), a reference or a derivation. A number is a palette step, which
@@ -13,7 +22,7 @@ export const BASE_KINDS = {
     literal: literalOf({
       string: anyString,
       anyText: true,
-      number: {},
+      number: STEP_NUMBER,
       bareNumber: {
         what: "a colour",
         fix: 'write a string ("#0a5", "oklch(51% 0.1 295)"), a reference or a derivation; a number is a palette step, written in a token that names its palette ({ palette: "violet", base: 400 })',

@@ -4,14 +4,15 @@
 // recursive. A group's entry may carry its children's values (mode-first, Q236); that a child named there exists
 // beside the group's base, and that no value is set in both places, are the model's (M1.T2.S4).
 // The discriminator: an object with a value-form key is a value; any other object is the token or entry form.
-import { atomic, choice, def, obj, opt, rec, req, str } from "../schema/builder.js";
+import { atomic, choice, def, num, obj, opt, rec, req, str } from "../schema/builder.js";
+import type { NumOptions, RefineIssue } from "../schema/builder.js";
 import { tokenWhen } from "./conditions.js";
 import type { AnyNode, Case, DefNode, IssueText, ObjNode, Path, Prop } from "../schema/builder.js";
 import type { LiteralResult } from "./literals.js";
 import { META } from "./meta.js";
-import { name, tokenName } from "./names.js";
+import { invalid, name, RESERVED, tokenName } from "./names.js";
 import type { ReservedRow } from "./names.js";
-import { pairOf, valueForms } from "./values.js";
+import { pairOf, valueForms, VALUE_KEYS } from "./values.js";
 import type { Source } from "./values.js";
 
 export type Props = Readonly<Record<string, AnyNode | Prop>>;
@@ -33,6 +34,10 @@ export interface Slot {
    * forms; `typeHint` is the fix for a value no case takes; the light/dark pair is built from them (`LiteralResult`).
    */
   literal?: LiteralResult;
+  /** The slot's values may be steps of a named scale: `{ step }` is a value form, and a number or a step needs the key `needs` in its token (A0002.5). */
+  steps?: StepSpec;
+  /** Extras whose value is the slot's child token (`on`): a value, or `{ base, modes?, when?, at? }`; also written in a mode entry. */
+  asChild?: readonly string[];
   /** The kind's name, for messages. */
   kind?: string;
   /** Set where the kind's values are not strings (a keyword, a number, a structured value): a `join` there is an error. Absent: a join is a value. */
@@ -47,6 +52,14 @@ export interface Slot {
   childReserved?: readonly ReservedRow[];
 }
 
+/** What a slot says of its steps: the token key that names the scale, the message when it is missing, the bounds of a step number. */
+export interface StepSpec {
+  needs: string;
+  problem: string;
+  fix: string;
+  number: NumOptions;
+}
+
 const CORE = ["base", "modes", "when"] as const;
 const VALUE = "a value: a literal, a reference, a derivation, a join, an external or a var";
 
@@ -56,6 +69,22 @@ export interface TokenNodes {
   entry: DefNode;
   childEntry: DefNode;
 }
+
+const WHEN_RANGE: IssueText = { problem: "", fix: 'write when: [{ if: { at: { min: "md" } }, value: … }] (a range is a when entry)', code: "name.invalid" };
+const BASE_KEY = { problem: 'the value below every breakpoint is the token\'s base, not an at key', fix: "write base: … beside at" };
+/** A breakpoint key of an `at` map: a name; a container query, a range or a length is refused with where it goes (A0004.4, Q366). */
+const atKey = str({
+  pattern: /^(?![0-9.]+(?:px|rem|em|vw)?$)[A-Za-z0-9][A-Za-z0-9_-]*$/,
+  what: "a breakpoint name",
+  notIn: ["base", ...RESERVED.everyName.names],
+  notInMsg: (v) => (v === "base" ? { ...BASE_KEY, code: "name.reserved" } : { problem: `${JSON.stringify(v)} is reserved here`, fix: "rename it", code: "name.reserved" }),
+  patternMsg: (v) =>
+    v.startsWith("@")
+      ? { problem: `${JSON.stringify(v)} is a container query, and a token's at map holds breakpoints only`, fix: `a container query lives on a part (at: { ${JSON.stringify(v)}: … } on a part)`, code: "name.invalid" }
+      : /^[<>]/.test(v) || /^[0-9.]+(?:px|rem|em|vw)?$/.test(v)
+        ? { ...WHEN_RANGE, problem: `${JSON.stringify(v)} is a range or a length, and an at key is a breakpoint name` }
+        : invalid(v),
+});
 
 const memo = new WeakMap<Slot, Map<Source, TokenNodes>>();
 
@@ -94,12 +123,53 @@ const fieldHint = (slot: Slot, keys: string[], path: Path): IssueText | undefine
   return undefined;
 };
 
+/** A child holding a key that only a token owns (`hover: { palette: "violet" }`): the reserved-name text, not "one level too deep". */
+const ownKey = (slot: Slot, keys: string[]): IssueText | undefined => {
+  for (const r of [...(slot.reserved ?? []), ...(slot.childReserved ?? [])]) {
+    if (r.field) continue;
+    const k = keys.find((x) => r.messages?.[x]);
+    if (k) return { ...r.messages![k]!, code: "name.reserved" };
+  }
+  return undefined;
+};
+
 /** `{ join }` on a kind whose values are not strings (Q565): an error with the fix. */
 const joinDenied = (kind: string): IssueText => ({
   problem: `a ${kind} value is not a string, so a join does not build it`,
   fix: "write the value, or ref() a token",
   code: "shape.wrong-form",
 });
+
+const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+const isStep = (v: unknown): boolean => typeof v === "number" || (isObj(v) && "step" in v && !VALUE_KEYS.some((k) => k in v));
+
+/**
+ * The places of a colour token that hold a step without the token naming a palette (the token's `base`, a pair, its `modes`
+ * entries, `when` and `at` values, its children and theirs). Resolving a step against the palette is the model's.
+ */
+function stepsNeedingScale(steps: StepSpec, extraKeys: readonly string[]): (v: Record<string, unknown>) => readonly RefineIssue[] {
+  const own = new Set<string>(["base", "modes", "when", "at", "$description", "$extensions", ...extraKeys]);
+  return (token) => {
+    if (token[steps.needs] !== undefined) return [];
+    const text: IssueText = { problem: steps.problem, fix: steps.fix, code: "shape.wrong-form" };
+    const out: RefineIssue[] = [];
+    const value = (v: unknown, path: (string | number)[]): void => {
+      if (Array.isArray(v)) v.forEach((x, i) => value(x, [...path, i]));
+      else if (isStep(v)) out.push({ path, text });
+      else if (isObj(v) && !VALUE_KEYS.some((k) => k in v)) form(v, path);
+    };
+    const form = (f: Record<string, unknown>, path: (string | number)[]): void => {
+      if (f["base"] !== undefined) value(f["base"], [...path, "base"]);
+      if (isObj(f["modes"]))
+        for (const [m, vs] of Object.entries(f["modes"])) if (isObj(vs)) for (const [n, e] of Object.entries(vs)) value(e, [...path, "modes", m, n]);
+      if (Array.isArray(f["when"])) f["when"].forEach((w, i) => isObj(w) && w["value"] !== undefined && value(w["value"], [...path, "when", i, "value"]));
+      if (isObj(f["at"])) for (const [k, x] of Object.entries(f["at"])) value(x, [...path, "at", k]);
+      for (const [k, x] of Object.entries(f)) if (!own.has(k) && x !== undefined) value(x, [...path, k]);
+    };
+    form(token, []);
+    return out;
+  };
+}
 
 /** The token nodes of a slot for a source. Made once per (slot, source): slots that share a resolved `Slot` share its types. */
 export function tokenNodes(slot: Slot, source: Source): TokenNodes {
@@ -111,7 +181,7 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
   const forms = valueForms(source, "token");
   const own = slot.literal;
   // A slot with its own literal check, or one that takes no join, builds its own value def; the others share the one def of the forms.
-  const custom = Boolean(own || slot.structured || slot.noJoin);
+  const custom = Boolean(own || slot.structured || slot.noJoin || slot.steps);
   const fromForms = (c: Case): Case => {
     const t = c[0];
     if ("has" in t && t.has.includes("join") && slot.noJoin) return [t, atomic(obj({}, { what: "a value", retired: { join: joinDenied(slot.kind ?? "this") } }))];
@@ -125,22 +195,53 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
   const ownCases = own?.cases ?? [];
   const lists = ownCases.some(listCase) || own?.pair === false;
   // A light/dark pair: two of the slot's own values (a list kind has its list, and a kind may say a list is no form).
-  const item = def(`${P}PairItem`, () => choice([...ownCases, ...shared.filter((c) => !listCase(c))], { expect: VALUE }), { atomic: true });
+  // A palette step `{ step }` (the colour slot): a value form before the token form; a number is read as a step by the slot's number case.
+  const stepNode = slot.steps
+    ? def(
+        `${P}Step`,
+        () =>
+          obj(
+            {
+              step: req(
+                choice(
+                  [
+                    [{ type: "number" }, num(slot.steps!.number)],
+                    [{ type: "string" }, str({ pattern: /^[\s\S]+$/, what: "a step label", patternMsg: () => ({ problem: "a step label is not empty", fix: 'write the label ({ step: "750a" })' }) })],
+                  ],
+                  { expect: "a step: a number, or a label in a string" },
+                ),
+              ),
+            },
+            { what: "a step", where: "a step (keys: step)" },
+          ),
+        { atomic: true },
+      )
+    : undefined;
+  const stepCases: Case[] = stepNode ? [[{ has: ["step"], only: true }, stepNode]] : [];
+  const item = def(`${P}PairItem`, () => choice([...ownCases, ...shared.filter((c) => !listCase(c)), ...stepCases], { expect: VALUE }), { atomic: true });
   const pair: Case[] = own && !lists ? [[{ type: "array" }, pairOf(item)]] : [];
-  const cases: Case[] = [...ownCases, ...pair, ...shared, ...(slot.structured ?? [])];
+  const cases: Case[] = [...ownCases, ...pair, ...shared, ...stepCases, ...(slot.structured ?? [])];
   const typeHint = own?.typeHint;
   const value = custom ? def(`${P}Value`, () => choice(cases, { expect: VALUE, typeHint }), { atomic: true }) : forms.value;
   // Each value test leads to the one value def, so the types read `Value | { …token form }`.
   const pre: Case[] = cases.map(([t]): Case => [t, value]);
   // A token's `when` holds breakpoint values (Q366, M1.T1.S6). A `when` value is a value (Q357).
   const when = tokenWhen(value, `${P}When`);
-  const entryExtras = slot.entryExtras ?? {};
-  const extras = slot.extras ?? {};
+  // A token's `at` map (A0002.12, Q425): breakpoint → value, the same values `when` holds. A container query lives on a part.
+  const at = def(`${P}At`, () =>
+    rec(atKey, value, { what: "an at map (breakpoint → value)", minProps: empty("an empty at map", 'write a breakpoint and its value (at: { md: 24 }), or remove it') }),
+  );
+  const entryKeys0 = slot.entryExtras ?? {};
+  const asChild = slot.asChild ?? [];
+  const entryExtras: Record<string, AnyNode | Prop> = { ...entryKeys0 };
+  const extras: Record<string, AnyNode | Prop> = { ...(slot.extras ?? {}) };
+  const entryKeys = Object.keys(entryKeys0).map((k) => `, ${k}`).join("") + asChild.map((k) => `, ${k}`).join("");
+  const childKeys = Object.keys(slot.childExtras ?? {}).map((k) => `, ${k}`).join("");
   const childKey = tokenName([...(slot.reserved ?? []), ...(slot.childReserved ?? [])], slot.denied);
 
   const childEntry: DefNode = def(`${P}ChildEntry`, () =>
     choice(
-      [...pre, [{ type: "object" }, obj({ base: opt(value), modes: opt(modesOf(childEntry)), when: opt(when), ...entryExtras }, { what: "a mode entry", where: "a mode entry (keys: base, modes, when)", minProps: EMPTY_ENTRY })]],
+      [...pre, [{ type: "object" }, obj({ base: opt(value), modes: opt(modesOf(childEntry)), when: opt(when), at: opt(at), ...entryKeys0 }, { what: "a mode entry", where: `a mode entry (keys: base, modes, when, at${Object.keys(entryKeys0).map((k) => `, ${k}`).join("")})`, minProps: EMPTY_ENTRY, unknownMsg: (key) => ownKey(slot, [key]) })]],
       { expect: "a value or a mode entry", typeHint },
     ),
   );
@@ -151,13 +252,13 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
         [
           { type: "object" },
           obj(
-            { base: opt(value), modes: opt(modesOf(entry)), when: opt(when), ...entryExtras },
+            { base: opt(value), modes: opt(modesOf(entry)), when: opt(when), at: opt(at), ...entryExtras },
             {
               rest: { key: childKey, value: childEntry, near: [...CORE, ...Object.keys(entryExtras)] },
               kebabUnique: true,
               minProps: EMPTY_ENTRY,
               what: "a mode entry",
-              where: "a mode entry (keys: base, modes, when, or the token's children)",
+              where: `a mode entry (keys: base, modes, when, at${entryKeys}, or the token's children)`,
             },
           ),
         ],
@@ -176,31 +277,49 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
               base: req(value, "a child token in token form has a base (colors.accent.hover: { base: …, modes: … })"),
               modes: opt(modesOf(childEntry)),
               when: opt(when),
+              at: opt(at),
               ...META,
               ...(slot.childExtras ?? {}),
             },
-            { what: "a child token", where: "a child token (keys: base, modes, when, $description, $extensions; a child has no children of its own)", allUnknown: (keys, path) => fieldHint(slot, keys, path) ?? tooDeep(keys, path) },
+            { what: "a child token", where: `a child token (keys: base, modes, when, at, $description, $extensions${childKeys}; a child has no children of its own)`, unknownMsg: (key) => ownKey(slot, [key]), allUnknown: (keys, path) => fieldHint(slot, keys, path) ?? ownKey(slot, keys) ?? tooDeep(keys, path) },
           ),
         ],
       ],
       { expect: "a value or a child token", typeHint },
     ),
   );
-  // A number as the whole token, where the kind takes it only inside a token form (a palette step).
-  const bare: Case[] = own?.bareNumber ? [[{ type: "number" }, str({ what: own.bareNumber.what, typeHint: () => own.bareNumber!.fix })]] : [];
+  // An extra that is a child token (`on`): the child form, in the token and in a mode entry (a role's dark `on`).
+  for (const k of asChild) {
+    extras[k] = opt(child);
+    entryExtras[k] = opt(child);
+  }
+  // A number as the whole token, where the kind takes it only inside a token form (a palette step): the bare forms refuse
+  // a number, a lone `{ step }` and a pair that holds one. A child theme takes them (the merge decides): `partial()` is the full value.
+  const bareNode: AnyNode | undefined = own?.bareNumber ? { ...str({ what: own.bareNumber.what, typeHint: () => own.bareNumber!.fix }), partial: () => value } : undefined;
+  const isStepTest = (t: Case[0]): boolean => "has" in t && t.has.includes("step");
+  const isNumberTest = (t: Case[0]): boolean => "type" in t && t.type === "number";
+  const bare: Case[] = bareNode ? [[{ type: "number" }, bareNode], ...(stepNode ? [[{ has: ["step"], only: true }, bareNode] as Case] : [])] : [];
+  // The same for a pair as the whole token: [600, 300] needs a palette, so its items are colours.
+  const bareItem = bareNode ? def(`${P}BarePairItem`, () => choice([...ownCases.filter(([t]) => !isNumberTest(t)), ...shared.filter((c) => !listCase(c))], { expect: VALUE }), { atomic: true }) : undefined;
+  const barePair: Case[] = bareItem && !lists ? [[{ type: "array" }, ({ ...pairOf(bareItem), partial: () => pair[0]![1] } as AnyNode)]] : [];
+  // What the bare token reads besides those: every colour value but a number, a step and a pair (the types say so too).
+  const bareValue = bareNode ? def(`${P}BareValue`, () => choice(cases.filter(([t]) => !isNumberTest(t) && !isStepTest(t) && !listCase([t, value])), { expect: VALUE, typeHint }), { atomic: true }) : undefined;
+  const preToken: Case[] = bareValue ? cases.filter(([t]) => !isNumberTest(t) && !isStepTest(t) && !("type" in t && t.type === "array")).map(([t]): Case => [t, bareValue]) : pre;
   const token: DefNode = def(`${P}Token`, () =>
     choice(
       [
         ...bare,
-        ...pre,
+        ...barePair,
+        ...preToken,
         [
           { type: "object" },
           obj(
-            { base: opt(value), modes: opt(modesOf(entry)), when: opt(when), ...META, ...extras },
+            { base: opt(value), modes: opt(modesOf(entry)), when: opt(when), at: opt(at), ...META, ...extras },
             {
               rest: { key: childKey, value: child, near: [...CORE, ...Object.keys(extras)] },
               kebabUnique: true,
               what: "a token",
+              ...(stepNode && { refine: stepsNeedingScale(slot.steps!, [...Object.keys(extras), ...Object.keys(slot.childExtras ?? {}), ...Object.keys(entryExtras)].filter((k) => !asChild.includes(k))) }),
               minProps: empty("an empty token", 'write its value (colors.brand: "#0a5"), or remove it'),
             },
           ),

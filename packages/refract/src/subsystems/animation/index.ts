@@ -6,7 +6,7 @@ import { animation as animationKind, keyframes, transition } from "./shapes.js";
 // The easing pattern is core's, shared with the structured fields' `timingFunction`.
 const easing = literalOf({ string: easingString, numberFix: 'write an easing as a string ("ease-out", "cubic-bezier(0.2, 0, 0, 1)")' });
 
-const scaled = { extras: keys({ scale: "other", live: true, at: true }), entryExtras: keys({ scale: "other" }) };
+const scaled = { extras: keys({ scale: "other", live: true }), entryExtras: keys({ scale: "other" }) };
 
 export const animation = defineSubsystem({
   key: "animation",
@@ -20,7 +20,7 @@ export const animation = defineSubsystem({
   schema: {
     duration: token("time", scaled),
     delay: token("time", scaled),
-    easing: token("easing", { extras: keys({ at: true }) }),
+    easing: token("easing"),
     keyframes: token("keyframes"),
     animations: token("animation"),
     transitions: token("transition"),

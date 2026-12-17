@@ -11,7 +11,7 @@ import { META } from "./grammar/meta.js";
 import { name, RESERVED, tokenName } from "./grammar/names.js";
 import type { ReservedRow } from "./grammar/names.js";
 import { tokenNodes } from "./grammar/token.js";
-import type { Props, Slot } from "./grammar/token.js";
+import type { Props, Slot, StepSpec } from "./grammar/token.js";
 import { registerStructured } from "./grammar/values.js";
 import type { Source } from "./grammar/values.js";
 import { bool, nearest, obj, oneOf, opt, unknown } from "./schema/builder.js";
@@ -54,6 +54,10 @@ export interface TokenOptions {
   childExtras?: PropsFn;
   /** Keys of a mode entry beside `base`, `modes`, `when`. */
   entryExtras?: PropsFn;
+  /** The slot's values may be steps of a named scale (`{ step }`, and a number inside a token that names it, A0002.5): what the token needs, and the message when it doesn't. */
+  steps?: StepSpec;
+  /** Extras that are child tokens (`on`): a value, or `{ base, modes?, when?, at? }`, in the token and in a mode entry. */
+  asChild?: readonly string[];
 }
 
 /** A token slot: a token (a value, or the token form) of a kind. */
@@ -94,17 +98,15 @@ export interface KeyOptions {
   unit?: readonly string[];
   live?: boolean;
   fluid?: boolean;
-  at?: boolean;
 }
 
 const keySets = new Map<string, PropsFn>();
 /**
  * The generator and setting keys a kind takes beside `base`, `modes`, `when`, as one function made once per option set,
- * so slots written with equal options share one set of type names. `fluid` and `at` stay loose until M1.T1.S15 and
- * M1.T1.S14 type them.
+ * so slots written with equal options share one set of type names. `fluid` stays loose until M1.T1.S15 types it. `at` is core's (every slot takes it, M1.T1.S14).
  */
 export const keys = (o: KeyOptions): PropsFn => {
-  const id = JSON.stringify([o.scale, o.unit, o.live, o.fluid, o.at]);
+  const id = JSON.stringify([o.scale, o.unit, o.live, o.fluid]);
   let fn = keySets.get(id);
   if (!fn) {
     const byKind = new Map<KindSpec, Record<string, Prop>>();
@@ -116,7 +118,6 @@ export const keys = (o: KeyOptions): PropsFn => {
         if (o.unit) props["unit"] = opt(oneOf([...o.unit]));
         if (o.live) props["live"] = opt(bool());
         if (o.fluid) props["fluid"] = opt(unknown()); // M1.T1.S15 types fluid
-        if (o.at) props["at"] = opt(unknown()); // M1.T1.S14 types the at map
         byKind.set(kind, props);
       }
       return props;
@@ -152,7 +153,7 @@ export function kindOf(sub: Subsystem, kind: string, where: string): KindSpec {
   throw new Error(`${where}: unknown kind ${JSON.stringify(kind)}${near ? ` (did you mean ${JSON.stringify(near)}?)` : ""}; declare it in the subsystem's kinds, or use one of core's: ${Object.keys(BASE_KINDS).join(", ")}`);
 }
 
-const same = (a: TokenSlot, b: TokenSlot): boolean => a.kind === b.kind && a.extras === b.extras && a.childExtras === b.childExtras && a.entryExtras === b.entryExtras;
+const same = (a: TokenSlot, b: TokenSlot): boolean => a.kind === b.kind && a.extras === b.extras && a.childExtras === b.childExtras && a.entryExtras === b.entryExtras && a.steps === b.steps && a.asChild === b.asChild;
 
 interface Variant {
   spec: TokenSlot;
@@ -208,6 +209,8 @@ export class SlotTable {
         ...(spec.extras && { extras: spec.extras(source, kind) }),
         ...(spec.childExtras && { childExtras: spec.childExtras(source, kind) }),
         ...(spec.entryExtras && { entryExtras: spec.entryExtras(source, kind) }),
+        ...(spec.steps && { steps: spec.steps }),
+        ...(spec.asChild && { asChild: spec.asChild }),
         ...(kind.reserved && { reserved: kind.reserved }),
         ...(kind.childReserved && { childReserved: kind.childReserved }),
         ...(kind.structured && { structured: kind.structured(source) }),

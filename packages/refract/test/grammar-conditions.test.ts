@@ -310,6 +310,7 @@ describe("3. a token's when: breakpoints only (Q366)", () => {
       ts(
         colors({
           a: {
+            palette: "p",
             base: 1,
             when: [
               { if: { at: "md" }, value: 2 },
@@ -348,7 +349,7 @@ describe("3. a token's when: breakpoints only (Q366)", () => {
       at(
         ts(
           colors({
-            a: { base: 1, when: [{ if: { at: "md" }, remove: true }] },
+            a: { palette: "p", base: 1, when: [{ if: { at: "md" }, remove: true }] },
           }),
         ),
       ),
@@ -555,6 +556,7 @@ describe("6. emitters and agreement", () => {
     theme({
       colors: {
         a: {
+          palette: "p",
           base: 1,
           when: [{ if: { at: { min: "sm", max: "lg" } }, value: 2 }],
         },
@@ -562,7 +564,7 @@ describe("6. emitters and agreement", () => {
     }),
     theme({
       colors: {
-        a: { base: 1, when: [{ if: { at: { min: "sm" } }, value: 2 }] },
+        a: { palette: "p", base: 1, when: [{ if: { at: { min: "sm" } }, value: 2 }] },
       },
     }),
     theme({

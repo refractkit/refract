@@ -138,8 +138,8 @@ describe("4. on", () => {
     pass(theme({ colors: { white: "#fff", on: "#111" } }));
     expect(json(theme({ colors: { brand: { base: "#0a5", on: "{colors.white}" } } }))).toEqual([]);
   });
-  it("is not a mode-entry key or a child's key", () => {
-    expect(fail(theme({ colors: { brand: { base: "#0a5", modes: { theme: { dark: { on: "#fff" } } } } } }))).toContain('"on"');
+  it("is a mode-entry key (a role's dark on), but not a child's key", () => {
+    pass(theme({ colors: { brand: { base: "#0a5", on: "#fff", modes: { theme: { dark: { on: "#000" } } } } } }));
     expect(fail(theme({ colors: { brand: { base: "#0a5", hover: { base: "#111", on: "#fff" } } } }))).toContain("on");
   });
 });

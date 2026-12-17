@@ -54,10 +54,12 @@ describe("1. the discriminator: a value or the token form", () => {
     expect(ts(colors({ a: t }))).toEqual([]);
   });
   it("a token-form key spelled near a grammar key warns; short names never do", () => {
-    expect(at(ts(colors({ a: { base: 1, mode: 2 } })))).toEqual(["shape.near-key colors.a.mode"]);
-    expect(at(ts(colors({ a: { base: 1, bsae: 2 } })))).toEqual(["shape.near-key colors.a.bsae"]);
-    expect(at(ts(colors({ a: { base: 1, laddr: 2 } })))).toEqual(["shape.near-key colors.a.laddr"]);
-    expect(ts(colors({ a: { base: 1, red: 2, bar: 3, bass: 4, line: 5 } }))).toEqual([]);
+    expect(at(ts(colors({ a: { palette: "p", base: 1, mode: 2 } })))).toEqual(["shape.near-key colors.a.mode"]);
+    expect(at(ts(colors({ a: { palette: "p", base: 1, bsae: 2 } })))).toEqual(["shape.near-key colors.a.bsae"]);
+    expect(at(ts(colors({ a: { palette: "p", base: 1, laddr: 2 } })))).toEqual(["shape.near-key colors.a.laddr"]);
+    // a warning does not switch the palette rule off (76b F1)
+    expect(at(ts(colors({ a: { base: 1, mode: 2 } })))).toEqual(["shape.wrong-form colors.a.base", "shape.near-key colors.a.mode", "shape.wrong-form colors.a.mode"]);
+    expect(ts(colors({ a: { palette: "p", base: 1, red: 2, bar: 3, bass: 4, line: 5 } }))).toEqual([]);
   });
   it("a token's children take the domain's name rules", () => {
     expect(at(ts(colors({ a: { base: 1, default: 2 } })))).toEqual(["name.reserved colors.a.default"]);
@@ -72,7 +74,7 @@ describe("1. the discriminator: a value or the token form", () => {
 
 describe("2. child tokens", () => {
   it("a child in token form: base, modes, when, metadata", () => {
-    expect(ts(colors({ a: { base: 1, hover: { base: 2, modes: { theme: { dark: 3 } }, when: [{ if: { at: "md" }, value: 4 }], $description: "x" } } }))).toEqual([]);
+    expect(ts(colors({ a: { palette: "p", base: 1, hover: { base: 2, modes: { theme: { dark: 3 } }, when: [{ if: { at: "md" }, value: 4 }], $description: "x" } } }))).toEqual([]);
   });
   it("a child has no children of its own, and token form needs its base", () => {
     const ms = ts(colors({ a: { base: 1, hover: { base: 2, soft: 3 } } }));
@@ -97,11 +99,11 @@ describe("3. modes: recursive entries and mode-first tables (Q236)", () => {
     expect(ts(colors({ p: { base: "#a0f", ladder: true, modes: { palette: { pastel: { ladder: { at: { 200: "#e9c8d0" } } } } } } }))).toEqual([]);
   });
   it("a group's entry carries its children, as values or as child entries", () => {
-    const accent = { base: 400, hover: 300, subtle: 100, modes: { theme: { dark: { subtle: 700, hover: { base: 200, modes: { tone: { danger: 1 } } } } } } };
+    const accent = { palette: "violet", base: 400, hover: 300, subtle: 100, modes: { theme: { dark: { subtle: 700, hover: { base: 200, modes: { tone: { danger: 1 } } } } } } };
     expect(ts(colors({ accent }))).toEqual([]);
   });
   it("an entry's keys follow the child name rules and the near rule", () => {
-    expect(at(ts(colors({ a: { base: 1, modes: { theme: { dark: { bsae: 2 } } } } })))).toEqual(["shape.near-key colors.a.modes.theme.dark.bsae"]);
+    expect(at(ts(colors({ a: { palette: "p", base: 1, modes: { theme: { dark: { bsae: 2 } } } } })))).toEqual(["shape.near-key colors.a.modes.theme.dark.bsae"]);
     expect(at(ts(colors({ a: { base: 1, modes: { theme: { dark: { default: 2 } } } } })))).toEqual(["name.reserved colors.a.modes.theme.dark.default"]);
   });
   it("a child's entry has no children", () => {
@@ -213,7 +215,7 @@ describe("7. components have no variants (A0001.10)", () => {
 
 describe("9. review fixes (69b: Q548–Q551, m1–m12)", () => {
   it("Q548: $extensions keys are vendor keys with a dot, typed apart in the .d.ts", () => {
-    expect(ts(colors({ a: { base: 1, $extensions: { "com.figma": { id: "1" } } } }))).toEqual([]);
+    expect(ts(colors({ a: { palette: "p", base: 1, $extensions: { "com.figma": { id: "1" } } } }))).toEqual([]);
     const [m] = ts(colors({ a: { base: 1, $extensions: { figma: {} } } }));
     expect(m).toMatchObject({ code: "shape.pattern", path: 'colors.a["$extensions"].figma' });
     expect(emitTs([RawTheme])).toContain("[k: `${string}.${string}`]: unknown;");
@@ -259,14 +261,14 @@ describe("9. review fixes (69b: Q548–Q551, m1–m12)", () => {
   });
   it("m10: token types reference the one Value type", () => {
     const d = emitTs([RawTheme]);
-    expect(d).toMatch(/export type ColorToken = string \| ColorValue \| \{/); // the colour kind has its own value type (a bare number is no colour)
+    expect(d).toMatch(/export type ColorToken = string \| readonly \[ColorBarePairItem, ColorBarePairItem\] \| ColorBareValue \| \{/); // the colour kind has its own value type (a bare number is no colour)
     expect(d).toMatch(/export type LengthToken = Value \| \{/);
   });
 });
 
 describe("8. emitters and agreement", () => {
   const inputs: unknown[] = [
-    colors({ a: "#fff", b: { base: 1, hover: 2, modes: { theme: { dark: { base: 3, hover: 4 } } } } }),
+    colors({ a: "#fff", b: { palette: "p", base: 1, hover: 2, modes: { theme: { dark: { base: 3, hover: 4 } } } } }),
     colors({ a: "{colors.b}" }),
     colors({ a: "{colors..b}" }),
     colors({ a: { literal: "{x}" } }),

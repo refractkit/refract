@@ -5,7 +5,7 @@ import { defineSubsystem, keys, token } from "../../core/subsystem.js";
 const STYLES = ["none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset"] as const;
 const strokeStyle = literalOf({ string: (s) => keywordString(s, STYLES, "a border style keyword"), numberFix: `write one of: ${STYLES.join(", ")}` });
 
-const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true, at: true }), entryExtras: keys({ scale: "length" }) };
+const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true }), entryExtras: keys({ scale: "length" }) };
 
 export const borders = defineSubsystem({
   key: "borders",
@@ -14,6 +14,6 @@ export const borders = defineSubsystem({
     width: token("length", length),
     radius: token("length", length),
     offset: token("length", length),
-    style: token("strokeStyle", { extras: keys({ at: true }) }),
+    style: token("strokeStyle"),
   },
 });
