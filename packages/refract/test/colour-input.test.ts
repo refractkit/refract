@@ -1,8 +1,8 @@
-// M1.T3.S4 part 2: the colour input parser, normalize (the seed warning), the colour kind's `check` and the format helpers (adapter-kit), against 0.1's printed values
+// M1.T3.S4 part 2: the colour input parser, normalize (the seed warning), the colour kind's `check` and the format helpers (colour/spell), against 0.1's printed values
 // for the worked example's colours.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { formatHex, formatOklch, formatRgb } from "../src/adapter-kit";
+import { formatHex, formatOklch, formatRgb } from "../src/core/colour/spell";
 import { BASE_KINDS, colour } from "../src/core/index";
 import { CODES } from "../src/core/messages/codes";
 import type { KindSpec } from "../src/core/index";

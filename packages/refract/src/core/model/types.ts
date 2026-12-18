@@ -201,6 +201,8 @@ export interface Token {
   cells?: readonly Cell[];
   /** The form each class of output prints (the base value's); filled by the values stage. */
   form?: Form;
+  /** A length slot's print unit (`rem` in `typography.fontSize`, from the slot or the token's `unit`); absent: px. The value is kept in px (a bare number) or as written; a printer converts by `Context.rootSize`. */
+  unit?: string;
   /** A seed marked live: it prints as variables, not as a resolved value (ADR 0003 decision 4). */
   live?: true;
   /** `$description` as written (ADR 0009 goal 7). */

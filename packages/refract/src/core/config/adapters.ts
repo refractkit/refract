@@ -27,7 +27,9 @@ export const isBuiltIn = (use: string): boolean => Object.prototype.hasOwnProper
  * first instance's name (`{ use: "css", name: "css" }`), allowed; a second instance with it is a repeated name, reported as such (ADR 0010 decision 11).
  */
 export const isReservedName = (name: string, use: string): boolean =>
-  RESERVED_INSTANCE_NAMES.includes(name) || (Object.values(ADAPTER_SHORT).includes(name) && shortNameOf(use) !== name);
+  RESERVED_INSTANCE_NAMES.includes(name) || (Object.values(ADAPTER_SHORT).includes(name) && shortNameOf(use) !== name && !INLINE_USE.test(use));
+/** The name `build` gives an adapter object an instance carries as its `use` (`adapter-<n>`): the adapter's own `name` is its short name, not a built-in's subpath (Q749). */
+const INLINE_USE = /^adapter-\d+$/;
 
 /** The keys every adapter instance may carry (ADR 0006 decision 2's `adapters` row, less the options that are a CSS-family printer's). */
 const EVERY = ["use", "name", "theme", "out", "skip", "minify", "banner"] as const;

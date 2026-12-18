@@ -1,0 +1,172 @@
+// The helpers an adapter gets as `core` (docs/output-interface-0.2.md, tier 1), and the checks core runs before `print` (Q727). Core builds one `Core` per print call, so an adapter never
+// reaches a second copy of core (ESM beside CJS, Q725): everything here reads the model the build made and throws on any other.
+import { formatHex, formatOklch, formatRgb } from "../colour/spell.js";
+import type { ColourValue } from "../colour/convert.js";
+import { isColourValue } from "../colour/normalize.js";
+import { anchorName, attributeName, camel, className, componentVarName, identifier, kebab, keyframesName, mixinVarName, modeAttributeName, partVarName, pxSeedName, segments, toggleName, variableName } from "../names/index.js";
+import { widthOf } from "../model/tokens.js";
+import type { Computed, Container, Context, Expr, Override, Range, ThemeModel, Token } from "../model/types.js";
+import type { Capabilities, ColourForm, ConditionDescriptor, Core, EntryValue, ModeValue, OpaqueModel, ValueEntry, Visitor, WhenValue } from "../output/adapter.js";
+import { readerOf } from "./values.js";
+
+type Combo = Readonly<Record<string, string | boolean>>;
+
+/** Visits an expression and everything in it as data, parents first. */
+export function walkExpr(e: Expr, visit: Visitor): void {
+  if (visit(e) === false) return;
+  if (e.kind === "derive") e.args.forEach((a) => walkExpr(a, visit));
+  else if (e.kind === "struct") e.layers.forEach((l) => Object.values(l).forEach((x) => walkExpr(x, visit)));
+  else if (e.kind === "var" && e.fallback) walkExpr(e.fallback, visit);
+}
+
+const hasCss = (v: unknown): boolean => (v !== null && typeof v === "object" ? (v as { kind?: unknown }).kind === "css" || Object.values(v).some(hasCss) : false);
+const EASING = /^(?:ease|ease-in|ease-out|ease-in-out|linear|step-start|step-end|(?:cubic-bezier|steps|linear)\(.*\))$/;
+const round4 = (n: number): number => Math.round(n * 1e4) / 1e4 || n;
+
+/**
+ * What an adapter is given as a token's value (Q748, Q750): the computed value with its unit (a length in its slot's unit, a time in ms), an easing the easing kind parses as an
+ * easing; a `css` literal only when the adapter prints CSS text (`css`), else undefined (it is unknowable to a token adapter, Q593).
+ */
+function shaped(t: Token, c: Computed | undefined, css: boolean, rootSize: number): EntryValue | undefined {
+  if (c === undefined) return undefined;
+  const v = c as { kind: string; value?: unknown; unit?: string; text?: string };
+  if (v.kind === "length" && t.unit === "rem" && v.unit === "px") return { kind: "length", value: round4((v.value as number) / rootSize), unit: "rem" };
+  if (v.kind === "number" && t.kind === "time") return { kind: "time", value: v.value as number, unit: "ms" } as EntryValue;
+  if (t.kind === "easing" && (v.kind === "css" || v.kind === "string") && EASING.test(String(v.text ?? v.value).trim())) return { kind: "easing", value: String(v.text ?? v.value).trim() } as EntryValue;
+  return !css && hasCss(c) ? undefined : c;
+}
+
+const valuesOfMode = (context: Context, m: string): readonly (string | boolean)[] => {
+  const info = context.modes[m];
+  return info === undefined ? [] : info.kind === "values" ? info.values : [false, true];
+};
+/** The product of the modes' values, the last mode varying fastest: one combination when there is no mode. */
+const combosOf = (context: Context, modes: readonly string[]): Combo[] =>
+  modes.reduce<Combo[]>((acc, m) => acc.flatMap((c) => valuesOfMode(context, m).map((v) => ({ ...c, [m]: v }))), [{}]);
+
+const px = (t: { value: number; unit: string }, rootSize: number): number | undefined => (t.unit === "px" ? t.value : t.unit === "rem" || t.unit === "em" ? t.value * rootSize : undefined);
+
+/** A token's width or container condition as a neutral descriptor (no CSS text); undefined when a name is not in the context. */
+function descriptorOf(o: Override, context: Context): ConditionDescriptor | undefined {
+  const at = o.condition.at;
+  if (at !== undefined) {
+    const w = widthOf(at as Range, context);
+    if (w === undefined) return undefined;
+    return { kind: "at", ...(w[0] > 0 && { min: w[0] }), ...(w[1] < Infinity && { max: w[1] }), unit: "px" };
+  }
+  const [name, range] = Object.entries(o.condition.container ?? {})[0] ?? [];
+  const box: Container | undefined = context.containers.find((c) => c.name === name);
+  if (name === undefined || range === undefined || box === undefined) return undefined;
+  const size = (n: string | undefined): number | undefined => (n === undefined || box.sizes[n] === undefined ? undefined : px(box.sizes[n]!, context.rootSize));
+  const min = size(range.min ?? range.only);
+  const max = size(range.max);
+  return { kind: "container", name, ...(min !== undefined && { min }), ...(max !== undefined && { max }), unit: "px" };
+}
+
+function entryOf(model: ThemeModel, t: Token, css: boolean): ValueEntry {
+  const read = readerOf(model);
+  const root = model.context.rootSize;
+  const modes: ModeValue[] = (t.dep ?? []).length === 0 ? [] : combosOf(model.context, t.dep!).map((combo) => ({ combo, ...valueProp(shaped(t, read(t.path, combo), css, root)) }));
+  const when: WhenValue[] = t.overrides.flatMap((o) => {
+    const condition = o.condition.at !== undefined || o.condition.container !== undefined ? descriptorOf(o, model.context) : undefined;
+    if (condition === undefined) return [];
+    const combo = o.condition.mode === undefined ? undefined : (Object.fromEntries(Object.entries(o.condition.mode)) as Combo);
+    return [{ condition, ...(combo && { combo }), ...valueProp(shaped(t, o.computed, css, root)) }];
+  });
+  const form = t.form ?? { css: "resolved" as const, values: "resolved" as const };
+  return {
+    path: t.path,
+    kind: t.kind,
+    ...valueProp(shaped(t, t.computed, css, root)),
+    modes,
+    when,
+    ...(t.value.kind === "ref" && { alias: t.value.path }),
+    ...(t.value.kind !== "literal" && { derivation: t.value }),
+    print: form.css,
+    ...(form.fields !== undefined && { fields: form.fields }),
+    source: t.source ?? t.path,
+    ...(t.description !== undefined && { description: t.description }),
+    ...(t.extensions !== undefined && { extensions: t.extensions }),
+  };
+}
+const valueProp = (v: EntryValue | undefined): { value?: EntryValue } => (v === undefined ? {} : { value: v });
+
+/** `skip` lists kinds the instance accepts as gaps: their tokens are left out of `values()`. */
+export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capabilities["cascade"] = "tokens"): Core {
+  // an adapter that prints CSS text (`layers`, `resolve`) is given a `css` literal as written; a token adapter never sees one (it is reported, not printed)
+  const css = cascade !== "tokens";
+  const spell = (value: ColourValue | EntryValue, form: ColourForm): string => {
+    const c = "kind" in value ? (value.kind === "color" ? value.value : undefined) : value;
+    if (!isColourValue(c)) throw new Error("spell: a colour with a numeric value is needed (a keyword colour such as currentColor has none: core reported it)");
+    return form === "hex" ? formatHex(c) : form === "rgb" ? formatRgb(c) : formatOklch(c);
+  };
+  /** The model the build made, or a throw (Q725). */
+  const own = (model: OpaqueModel): ThemeModel => (readerOf(model as unknown as ThemeModel), model as unknown as ThemeModel);
+  return {
+    values: (model) => own(model).tokens.filter((t) => !skip.has(t.kind)).map((t) => entryOf(own(model), t, css)),
+    valueAt: (model, path, modes = {}) => {
+      const m = own(model);
+      const t = m.tokens.find((x) => x.path === path);
+      return t === undefined ? undefined : shaped(t, readerOf(m)(path, modes), css, m.context.rootSize);
+    },
+    spell,
+    segments,
+    kebab,
+    camel,
+    identifier,
+    variableName,
+    toggleName,
+    pxSeedName,
+    componentVarName,
+    mixinVarName,
+    partVarName,
+    className,
+    anchorName,
+    attributeName,
+    modeAttributeName,
+    keyframesName,
+    walk: walkExpr,
+  };
+}
+
+// ---- the checks before print
+
+export interface Gap {
+  kind: "capability" | "unknowable";
+  /** The token's raw-theme path. */
+  path: string;
+  problem: string;
+  fix: string;
+}
+
+const hasOpenValue = (t: Token): boolean => {
+  const open = (c: Computed | undefined): boolean => shaped(t, c, false, 16) === undefined;
+  return open(t.computed) || t.overrides.some((o) => open(o.computed)) || (t.cells ?? []).some((c) => open(c.computed));
+};
+
+/** Why a token's value can't be known, in the theme author's words. */
+function whyOpen(t: Token): string {
+  const found: string[] = [];
+  for (const e of [t.value, ...t.overrides.map((o) => o.value)])
+    walkExpr(e, (x) => {
+      if (x.kind === "external") found.push("{ external }");
+      else if (x.kind === "var") found.push("{ var }");
+      else if (x.kind === "literal" && x.value.kind === "css") found.push("a css literal");
+      else if (x.kind === "literal" && x.value.kind === "color" && t.computed === undefined) found.push("a keyword colour");
+    });
+  return found[0] ?? "a source the build can't know";
+}
+
+/** What the instance can't print from this model: tokens of a kind outside `kinds` (none when listed in `skip`), and, for `cascade: "tokens"`, tokens whose value can't be known (once per token). */
+export function gapsOf(model: ThemeModel, caps: Capabilities, skip: ReadonlySet<string>, at: (path: string) => string = (p) => p): Gap[] {
+  const out: Gap[] = [];
+  for (const t of model.tokens) {
+    if (skip.has(t.kind)) continue;
+    const path = at(t.source ?? t.path);
+    if (!caps.kinds.includes(t.kind))
+      out.push({ kind: "capability", path, problem: `${t.path} is a ${t.kind} token, and the adapter prints ${caps.kinds.join(", ") || "no kinds"}`, fix: `list ${t.kind} in the instance's skip to leave these tokens out, or use an adapter that prints ${t.kind}` });
+    else if (caps.cascade === "tokens" && hasOpenValue(t))
+      out.push({ kind: "unknowable", path, problem: `${t.path} has a value the build can't know (${whyOpen(t)}), so a token adapter leaves its value out`, fix: "write a literal, a reference or a derivation of known values, or list the kind in skip" });
+  }
+  return out;
+}

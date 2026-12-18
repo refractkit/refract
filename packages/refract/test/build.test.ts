@@ -5,7 +5,9 @@ import vm from "node:vm";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { build } from "../src/build";
-import type { BuildAdapter, BuildResult } from "../src/build";
+import type { BuildResult } from "../src/build";
+import { defineAdapter } from "../src/adapter";
+import type { File } from "../src/adapter";
 import type { RefractConfig } from "../src/config";
 import { ref } from "../src/index";
 import { STAGE_NAMES } from "../src/core/build/build";
@@ -27,7 +29,11 @@ const lines = (r: BuildResult): string[] => r.messages.map(line);
 const COUNT = "note[value.mapped-count] colors";
 const errors = (r: BuildResult): string[] => r.messages.filter((m) => m.level === "error").map(line);
 const RADIX = { name: "radix", version: "1.0.0", library: { "radix-ui": "^1.4.0" }, states: { open: [{ data: { state: "open" } }] }, attributes: { "data-state": ["open", "closed"] } };
-const files: BuildAdapter = { print: ({ instance }) => ({ [`${instance.name}.txt`]: instance.name }) };
+// The instances' adapters (step 117a: `build` runs what `defineAdapter` returns; `print` gets no instance name, so the files are the same for every instance and the outputs are keyed by instance).
+const ALL_KINDS = ["color", "length", "number", "string", "shadow", "transition", "gradient", "animation", "strokeStyle", "ratio", "fontFamily", "duration", "easing", "cubicBezier", "time", "angle", "keyframes", "border"];
+const adapter = (print: (ctx: { theme: string; name: string }) => readonly File[], name = "test"): ReturnType<typeof defineAdapter> =>
+  defineAdapter({ name, capabilities: { kinds: ALL_KINDS, cascade: "layers" }, print: (_model, _core, ctx) => print(ctx) });
+const files = adapter((ctx) => [{ path: `${(ctx as { brand?: string }).brand === undefined ? "" : `brands/${(ctx as { brand?: string }).brand}/`}out.txt`, contents: "out" }], "files");
 
 describe("1. the stages, in order; no Node; the config is optional", () => {
   it("runs the stages in the documented order, the later ones as marked stubs", async () => {
@@ -80,7 +86,7 @@ describe("1. the stages, in order; no Node; the config is optional", () => {
     }
     expect(errors(r)).toEqual([]);
     expect(r.model!.tokens.find((t) => t.path === "colors.ink")).toBeDefined();
-    expect(r.outputs).toEqual({ css: { "css.txt": "css" } });
+    expect(r.outputs).toEqual({ css: { "out.txt": "out" } });
   });
 
   it("the code under core/build names no Node global or module", () => {
@@ -110,19 +116,21 @@ describe("1. the stages, in order; no Node; the config is optional", () => {
 
   it("a written config is read in memory; a named adapter comes from options.adapters", async () => {
     const written = await build(theme(), { prefix: "ds", adapters: [{ use: "css", name: "main" }] }, { adapters: { css: files } });
-    expect(written.outputs).toEqual({ main: { "main.txt": "main" } });
+    expect(written.outputs).toEqual({ main: { "out.txt": "out" } });
     expect(lines(written)).toEqual([COUNT]);
   });
 
   it("an instance's `use` may be an adapter object (ADR 0001 decision 12), alone or with options; the config file keeps names", async () => {
     const seen: string[] = [];
-    const obj: BuildAdapter = { name: "mine", print: ({ instance }) => (seen.push(instance.name), { "x.txt": "x" }) };
+    const obj = adapter(() => (seen.push("called"), [{ path: "x.txt", contents: "x" }]), "mine");
     const a = await build(theme(), { adapters: [obj, { use: obj, name: "second" }, "css"] } as never, { adapters: { css: files } });
     expect(errors(a)).toEqual([]);
     expect(Object.keys(a.outputs)).toEqual(["mine", "second", "css"]);
-    expect(seen).toEqual(["mine", "second"]);
+    expect(seen).toEqual(["called", "called"]);
     const b = await build(theme(), { adapters: [{ print: () => ({ "y.txt": "y" }) }] } as never);
-    expect(Object.keys(b.outputs)).toEqual(["adapter-0"]);
+    expect(Object.keys(b.outputs)).toEqual([]); // an object that defineAdapter did not make is no adapter
+    expect(errors(b)).toEqual(["error[adapter.failed] adapters[0]"]);
+    expect(b.messages.find((m) => m.code === "adapter.failed")!.problem).toContain("not made by defineAdapter");
   });
 
   it("an extends parent is read by the caller's loader, and a missing one is a message", async () => {
@@ -169,7 +177,7 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
 
   it("a meaning error stops before the adapters: none is called", async () => {
     const calls: string[] = [];
-    const spy: BuildAdapter = { print: ({ instance }) => (calls.push(instance.name), {}) };
+    const spy = adapter(() => (calls.push("css"), []));
     const bad = await build(theme({ components: { box: { css: { color: ref("colors.nope") } } } }), { adapters: ["css"] } as never, { adapters: { css: spy } });
     expect(calls).toEqual([]);
     expect(bad.stages.find((s) => s.name === "adapters")!.status).toBe("skipped");
@@ -181,7 +189,7 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
 
   it("a warning never stops anything", async () => {
     const calls: string[] = [];
-    const spy: BuildAdapter = { print: ({ instance }) => (calls.push(instance.name), { "a.txt": "x" }) };
+    const spy = adapter(() => (calls.push("css"), [{ path: "a.txt", contents: "x" }]));
     // utilities: a not-built-yet warning; layout.gutters.scal: a near-key warning
     const r = await build(theme({ utilities: true, layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } }, gutters: { base: 12, scal: 2 } } }), { adapters: ["css"] } as never, { adapters: { css: spy } });
     expect(r.messages.some((m) => m.level === "warning")).toBe(true);
@@ -212,7 +220,7 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
   });
 
   it("an adapter that throws fails alone; its message names the instance", async () => {
-    const boom: BuildAdapter = { print: () => { throw new Error("no room"); } };
+    const boom = adapter(() => { throw new Error("no room"); });
     const r = await build(theme(), { adapters: ["css", { use: "json" }] } as never, { adapters: { css: boom, json: files } });
     expect(Object.keys(r.outputs)).toEqual(["json"]);
     expect(errors(r)).toEqual(["error[adapter.failed] adapters[0]"]);
@@ -249,7 +257,7 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
     expect(lines(r)).toEqual(
       expect.arrayContaining(["warning[build.not-yet] config.root", "warning[build.not-yet] config.budget.classAtoms", "warning[build.not-yet] config.adapters[0].shadow", "warning[build.not-yet] config.adapters[0].sourceMap"]),
     );
-    expect(r.outputs).toEqual({ css: { "css.txt": "css" } });
+    expect(r.outputs).toEqual({ css: { "out.txt": "out" } });
   });
 
   it("a config that fails its check stops everything and reports the config alone", async () => {
@@ -481,12 +489,12 @@ describe("5. the review's fixes (step 96b)", () => {
     const out = (await vm.runInContext(
       `(async () => {
         const theme = JSON.parse(${JSON.stringify(JSON.stringify({ format: 2, colors: { ink: "#111111" }, components: { box: { css: { color: "{colors.ink}" } } }, extends: undefined }))});
-        const r = await __build(theme, { adapters: [{ print: () => ({ "a.txt": "a" }) }] }, { json: true });
-        return JSON.stringify({ errors: r.messages.filter((m) => m.level === "error").map((m) => m.code), tokens: r.model.tokens.map((t) => t.path), outputs: r.outputs, stages: r.stages.map((x) => x.status).join() });
+        const r = await __build(theme, { adapters: [{ [Symbol.for("@refractkit/core/adapter")]: true, name: "a", capabilities: { kinds: ["color", "length", "number", "string"], cascade: "layers" }, print: () => [{ path: "a.txt", contents: "a" }] }] }, { json: true });
+        return JSON.stringify({ errors: r.messages.filter((m) => m.level === "error").map((m) => m.code + m.problem), tokens: r.model.tokens.map((t) => t.path), outputs: r.outputs, stages: r.stages.map((x) => x.status).join() });
       })()`,
       ctx,
     )) as string;
-    expect(JSON.parse(out)).toEqual({ errors: [], tokens: ["colors.ink"], outputs: { "adapter-0": { "a.txt": "a" } }, stages: "ran,ran,ran,ran,ran,ran,stub,ran,ran,ran,ran" });
+    expect(JSON.parse(out)).toEqual({ errors: [], tokens: ["colors.ink"], outputs: { a: { "a.txt": "a" } }, stages: "ran,ran,ran,ran,ran,ran,stub,ran,ran,ran,ran" });
   });
 
   it("shape.near-key warns only when the value fits the near key: a number is not a scale object", async () => {
@@ -544,7 +552,7 @@ describe("5. the review's fixes (step 96b)", () => {
   });
 
   it("an adapter that returns nothing fails alone; a supplied adapter wins over the not-yet table", async () => {
-    const r = await build(theme(), { adapters: ["css", "json"] } as never, { adapters: { css: { print: () => undefined as never }, json: files } });
+    const r = await build(theme(), { adapters: ["css", "json"] } as never, { adapters: { css: adapter(() => undefined as never), json: files } });
     expect(Object.keys(r.outputs)).toEqual(["json"]);
     expect(errors(r)).toEqual(["error[adapter.failed] adapters[0]"]);
     expect(r.messages.find((m) => m.code === "adapter.failed")!.problem).toContain("returned nothing");

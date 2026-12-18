@@ -32,10 +32,10 @@ const TOOL_MSG = "A tool package imports core's public entries and adapter packa
 // Regexes, not globs: gitignore-style groups can't both exclude a package and re-include its `/adapter`.
 const rx = (regex, message) => ({ regex, message });
 const adapterPatterns = (root) => [
-  // The other package of each family, and any deep path; `/adapter` (and, for tests, the core root) is the way in.
-  rx(root ? "^@theme-registry/refract/(?!adapter$)" : "^@theme-registry/refract(/(?!adapter$)|$)", ADAPTER_MSG),
+  // The other package of each family, and any deep path; `/adapter` (and, for tests, the core root and `/build`, which runs the theme to print) is the way in.
+  rx(root ? "^@theme-registry/refract/(?!(adapter|build)$)" : "^@theme-registry/refract(/(?!adapter$)|$)", ADAPTER_MSG),
   rx("^@theme-registry/refract-", ADAPTER_MSG),
-  rx(root ? "^@refractkit/(?!core(/adapter)?$)" : "^@refractkit/(?!core/adapter$)", ADAPTER_MSG),
+  rx(root ? "^@refractkit/(?!core(/adapter|/build)?$)" : "^@refractkit/(?!core/adapter$)", ADAPTER_MSG),
 ];
 const packageBlocks = [
   { files: pkgGlob(ADAPTERS, "src"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(false) }] } },

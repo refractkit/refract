@@ -1,0 +1,25 @@
+{
+  "name": "@theme-registry/toy-adapter",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Private toy token adapter: the output interface's test (tier 1). It prints tokens.json from core.values() and imports the package through its exports only. Not published.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@theme-registry/refract": "workspace:*"
+  },
+  "devDependencies": {
+    "@theme-registry/refract-css": "workspace:*",
+    "@theme-registry/theme-fixtures": "workspace:*",
+    "@types/node": "^24",
+    "colorjs.io": "^0.7.1",
+    "typescript": "^5.4.2",
+    "vitest": "^4.1.10"
+  }
+}

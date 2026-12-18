@@ -5,7 +5,7 @@ import { createBuild } from "./core/build/build.js";
 import { SUBSYSTEMS } from "./subsystems/index.js";
 
 export const build = createBuild(SUBSYSTEMS);
-export type { BuildAdapter, BuildAdapterInput, BuildOptions, BuildResult, Files, StageTrace } from "./core/build/build.js";
+export type { BuildAdapter, BuildOptions, BuildResult, Files, StageTrace } from "./core/build/build.js";
 export type { Message } from "./core/messages/index.js";
 export { parseJson } from "./core/build/json-positions.js";
 export type { Locator, ParsedJson, Range } from "./core/build/json-positions.js";

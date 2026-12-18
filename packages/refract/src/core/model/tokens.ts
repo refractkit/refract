@@ -291,7 +291,7 @@ const fluidOf = (v: unknown, source: string): GeneratorUse[] => (isPlain(v) && "
 // ---- widths and condition text
 
 /** A breakpoint range as the px interval it covers, or undefined when a name is unknown. */
-function widthOf(at: Range, context: Context): [number, number] | undefined {
+export function widthOf(at: Range, context: Context): [number, number] | undefined {
   const px = (n: string): number | undefined => context.breakpoints.find((b) => b.name === n)?.px;
   let lo = 0;
   let hi = Infinity;
@@ -582,6 +582,7 @@ class Builder {
     if (value) {
       sink.value = value;
       const token: Token = { path, kind: t.kind, value, overrides: sink.overrides, source: path };
+      if (t.unit !== undefined && t.kind === "length") token.unit = t.unit;
       if (f["live"] === true) token.live = true;
       if (typeof f["$description"] === "string") token.description = f["$description"];
       if (isPlain(f["$extensions"])) token.extensions = f["$extensions"];

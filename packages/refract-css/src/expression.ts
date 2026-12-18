@@ -1,0 +1,92 @@
+// A neutral expression printed as CSS (ADR 0008 decision 3: the expression form for a CSS-printing output; ADR 0010 decision 1: references are `var(--…)`). Used for a token whose value core can't know
+// (over `{ external }`, `{ var }` or a keyword colour) and for an expression-form field of a structured value. A function with no CSS form here throws, and the printer reports the token.
+import type { Core, Expr, TypedValue } from "@theme-registry/refract/adapter";
+
+export interface Names {
+  core: Core;
+  prefix: string;
+  /** The root font size (px), to write a rem length. */
+  rootSize: number;
+  /** The slot's unit of the token being printed, when it has one (`rem`): a round step and a bare length are written in it. */
+  unit?: string;
+}
+
+/** A function or expression this printer has no CSS form for: the token is reported by name (`css.no-form`), the build goes on. */
+export class NoForm extends Error {}
+
+const digits = (n: number): string => {
+  const s = String(n);
+  if (!/e/i.test(s)) return s === "-0" ? "0" : s;
+  return n.toFixed(20).replace(/\.?0+$/, "");
+};
+
+const rounded = (n: number): string => digits(Math.round(n * 1e4) / 1e4 || n);
+
+/** A literal as CSS text, by the one value printer: a colour as `oklch()`, a length in the slot's unit (a px length in a rem slot converts by the root size), a time in ms, text as written. */
+export function literalText(v: TypedValue, n?: Names): string {
+  const x = v as { kind: string; value?: unknown; unit?: string; text?: string };
+  if (x.kind === "css") return x.text as string;
+  if (x.kind === "color" || x.kind === "colour") {
+    if (n !== undefined && typeof x.value === "object") return n.core.spell(v as never, "oklch");
+    if (typeof x.value === "string") return x.value;
+  }
+  if (x.kind === "length") return n?.unit === "rem" && x.unit === "px" ? `${rounded((x.value as number) / n.rootSize)}rem` : `${digits(x.value as number)}${x.unit ?? "px"}`;
+  if (x.kind === "number") return digits(x.value as number);
+  if (typeof x.value === "string") return x.value;
+  throw new NoForm(`a ${x.kind} literal has no CSS text here`);
+}
+
+/** The expression as CSS. */
+export function exprText(e: Expr, n: Names): string {
+  const go = (x: Expr): string => exprText(x, n);
+  switch (e.kind) {
+    case "literal":
+      return literalText(e.value, n);
+    case "ref":
+      return `var(${n.core.variableName(e.path, { prefix: n.prefix })})`;
+    case "external":
+      return `var(${e.name})`;
+    case "var":
+      return `var(${e.name}${e.fallback ? `, ${go(e.fallback)}` : ""})`;
+    case "derive": {
+      const a = e.args.map(go);
+      switch (e.fn) {
+        case "add":
+          return `calc(${a.join(" + ")})`;
+        case "multiply":
+          return `calc(${a.join(" * ")})`;
+        case "pow":
+          return `pow(${a.join(", ")})`;
+        case "round": {
+          // the step keeps the operand's unit (a bare number would make `round(1.5rem, 0.0625)` invalid): the slot's unit, a px step converted by the root size
+          const step = e.args[1];
+          const lit = step?.kind === "literal" ? (step.value as { kind: string; value?: unknown }) : undefined;
+          const num = lit !== undefined && typeof lit.value === "number" && lit.kind === "number" ? lit.value : undefined;
+          const text = num === undefined ? (a[1] ?? "1") : n.unit === "rem" ? `${rounded(num / n.rootSize)}rem` : n.unit === "px" || n.unit === undefined ? digits(num) + (n.unit === "px" ? "px" : "") : `${digits(num)}${n.unit}`;
+          return `round(${a[0]}, ${text})`;
+        }
+        case "join":
+          return a.join("");
+        case "alpha":
+          return `oklch(from ${a[0]} l c h / ${a[1]})`;
+        case "adjust": {
+          // ADR 0002: l is absolute (0 to 100), c multiplies, h adds
+          const p = (e.params ?? {}) as Record<string, number>;
+          const l = p["l"] === undefined ? "l" : `${digits(p["l"])}%`;
+          const c = p["c"] === undefined ? "c" : `calc(c * ${digits(p["c"])})`;
+          const h = p["h"] === undefined ? "h" : `calc(h + ${digits(p["h"])})`;
+          return `oklch(from ${a[0]} ${l} ${c} ${h})`;
+        }
+        case "shift":
+          if (a[1] === undefined) throw new NoForm("shift() has no amount to print");
+          return `oklch(from ${a[0]} calc(l + ${a[1]} / 100) c h)`;
+        default:
+          throw new NoForm(`the derivation ${e.fn}() has no CSS expression form here yet`);
+      }
+    }
+    case "struct":
+      throw new NoForm(`a ${e.valueKind} value is printed by its kind, not as an expression`);
+    default:
+      throw new NoForm(`a ${e.kind} expression has no CSS text here`);
+  }
+}

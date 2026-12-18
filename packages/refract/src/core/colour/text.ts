@@ -1,5 +1,5 @@
 // The one speller of `oklch()` text (ADR 0008 decision 3) and of alpha: a leaf, importing the maths only, so a printer can take it without the parser. Two users: CSS-printing
-// outputs (through `adapter-kit.ts`: four decimals, lightness 0–1) and the seed warning's paste text. The paste text is raw-theme grammar (a seed an author writes back),
+// outputs (through `spell.ts`: four decimals, lightness 0–1) and the seed warning's paste text. The paste text is raw-theme grammar (a seed an author writes back),
 // which is why the same speller serves both: it is a spelling of the colour, not a CSS-only one.
 import type { ColourValue } from "./convert.js";
 import { mappedChroma } from "./gamut.js";

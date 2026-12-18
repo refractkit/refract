@@ -1,0 +1,108 @@
+// Step 117a (M1.T4.S2 part 1): the tier-1 output interface at the source: `core.values()` entries (modes over `dep` only, `when` descriptors, alias, derivation, source), `valueAt` on a
+// model the build did not make, `core.spell`, `core.walk`, and the `./adapter` entry's one runtime export. The toy adapter (packages/toy-adapter) proves the same through the built exports.
+import { describe, expect, it } from "vitest";
+import * as entry from "../src/adapter";
+import { defineAdapter } from "../src/adapter";
+import type { ColourValue, Core, ValueEntry } from "../src/adapter";
+import { build } from "../src/build";
+import { createCore } from "../src/core/build/adapter-core";
+import { valueAt } from "../src/core/build/values";
+
+type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const theme: R = {
+  format: 2,
+  breakpoints: { sm: 600, md: 900 },
+  modes: { theme: ["light", "dark"], tone: ["calm", "loud"] },
+  colors: {
+    ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } },
+    soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] },
+    alias: { ref: "colors.ink" },
+    plain: "#336699",
+    cur: "currentColor",
+  },
+  layout: { gutters: { base: 16, at: { md: 24 }, modes: { tone: { loud: 20 } } } },
+};
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const model = async (): Promise<any> => (await build(theme, { adapters: [] } as never)).model!;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const byPath = (core: Core, m: any): Record<string, ValueEntry> => Object.fromEntries(core.values(m).map((e) => [e.path, e]));
+
+describe("core.values(): one entry per token, in path order", () => {
+  it("modes are over the modes the value depends on (dep), never the full product", async () => {
+    const m = await model();
+    const core = createCore();
+    const e = byPath(core, m);
+    expect(core.values(m).map((x) => x.path)).toEqual(m.tokens.map((t: { path: string }) => t.path));
+    expect(e["colors.ink"]!.modes.map((x) => x.combo)).toEqual([{ theme: "light" }, { theme: "dark" }]);
+    expect(e["colors.plain"]!.modes).toEqual([]);
+    expect(e["layout.gutters"]!.modes.map((x) => x.combo)).toEqual([{ tone: "calm" }, { tone: "loud" }]);
+    expect(e["layout.gutters"]!.modes.map((x) => x.value)).toEqual([{ kind: "length", value: 16, unit: "px" }, { kind: "length", value: 20, unit: "px" }]);
+  });
+  it("a width entry is a `when` with a neutral window", async () => {
+    const e = byPath(createCore(), await model());
+    expect(e["layout.gutters"]!.when).toEqual([{ condition: { kind: "at", min: 900, unit: "px" }, value: { kind: "length", value: 24, unit: "px" } }]);
+  });
+  it("alias, derivation and source; a keyword colour has no value", async () => {
+    const e = byPath(createCore(), await model());
+    expect(e["colors.alias"]!.alias).toBe("colors.ink");
+    expect(e["colors.soft"]!.alias).toBeUndefined();
+    expect(e["colors.soft"]!.derivation).toMatchObject({ kind: "derive", fn: "alpha" });
+    expect(e["colors.plain"]!.derivation).toBeUndefined();
+    expect(e["colors.plain"]!.source).toBe("colors.plain");
+    expect(e["colors.cur"]!.value).toBeUndefined();
+    expect(e["colors.plain"]!.value).toMatchObject({ kind: "color", value: { alpha: 1 } });
+  });
+  it("a kind in skip is left out", async () => {
+    const e = byPath(createCore(new Set(["color"])), await model());
+    expect(Object.keys(e)).toEqual(["layout.gutters"]);
+  });
+});
+
+describe("helpers come from the build that made the model", () => {
+  it("valueAt answers for a built model and throws for another", async () => {
+    const m = await model();
+    expect(valueAt(m, "colors.ink", { theme: "dark" })).toMatchObject({ kind: "color" });
+    expect(valueAt(m, "colors.nope")).toBeUndefined();
+    expect(() => valueAt({ ...m }, "colors.ink")).toThrow(/was not built by the build/);
+    expect(() => createCore().values({ ...m })).toThrow(/was not built by the build/);
+    expect(() => createCore().valueAt({ ...m }, "colors.ink")).toThrow(/was not built by the build/);
+  });
+  it("spell: hex, rgb and oklch of a computed colour, from the value or the typed value; a keyword is refused", async () => {
+    const m = await model();
+    const core = createCore();
+    const v = core.valueAt(m, "colors.plain")!;
+    expect(core.spell(v, "hex")).toBe("#336699");
+    expect(core.spell((v as { value: ColourValue }).value, "rgb")).toBe("rgb(51 102 153)");
+    expect(core.spell(v, "oklch")).toMatch(/^oklch\(/);
+    expect(() => core.spell({ kind: "color", value: "currentColor" }, "hex")).toThrow(/numeric value/);
+  });
+  it("walk visits parents first, arguments and fallbacks included, and a visitor may skip a node's children", async () => {
+    const e = byPath(createCore(), await model())["colors.soft"]!.derivation!;
+    const seen: string[] = [];
+    createCore().walk(e, (n) => void seen.push(n.kind === "derive" ? n.fn : n.kind === "ref" ? n.path : n.kind));
+    expect(seen).toEqual(["alpha", "colors.ink", "literal"]);
+    const skipped: string[] = [];
+    createCore().walk(e, (n) => (skipped.push(n.kind), n.kind !== "derive"));
+    expect(skipped).toEqual(["derive"]);
+  });
+  it("the names are on core, the same functions", () => {
+    const core = createCore();
+    expect(core.variableName("colors.brand.600", { prefix: "df" })).toBe("--df-colors-brand-600");
+    expect(core.identifier("colors.brand.600")).toBe("colors.brand._600");
+    expect(core.segments("a.b")).toEqual(["a", "b"]);
+  });
+});
+
+describe("the ./adapter entry", () => {
+  it("has defineAdapter as its one runtime function besides the names and the guards (and the list of first-party kinds)", () => {
+    const names = ["anchorName", "attributeName", "camel", "className", "componentVarName", "identifier", "kebab", "keyframesName", "mixinVarName", "modeAttributeName", "partVarName", "pxSeedName", "segments", "toggleName", "variableName"];
+    const rest = ["FIRST_PARTY_KINDS", "isColor", "isLength", "isNumber", "isString"];
+    expect(Object.keys(entry).sort()).toEqual([...names, ...rest, "defineAdapter"].sort());
+    expect(entry.defineAdapter).toBe(defineAdapter);
+  });
+  it("the adapter it returns is frozen and marked, so build() accepts it from another copy of core", () => {
+    const a = defineAdapter({ name: "x", capabilities: { kinds: [], cascade: "tokens" }, print: () => [] });
+    expect(Object.isFrozen(a)).toBe(true);
+    expect((a as unknown as Record<symbol, unknown>)[Symbol.for("@refractkit/core/adapter")]).toBe(true);
+  });
+});

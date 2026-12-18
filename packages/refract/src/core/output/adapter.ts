@@ -1,0 +1,242 @@
+// The output interface, tier 1 (docs/output-interface-0.2.md, Q723-Q732; ADR 0010 decision 10): `defineAdapter` and the types an adapter writes against. Experimental until M2.1.
+// An adapter is `print(model, core, ctx)` returning files; core checks what the adapter says it prints before it is called (`build/adapter-core.ts`). Only `defineAdapter` is runtime
+// here, the rest are types, so the `./adapter` entry stays small. Tier 2 (rules: `compose`, `contexts`, `resolve`, `renderPart`) comes with M1.T5.
+import type { ColourValue } from "../colour/convert.js";
+import type { Message } from "../messages/message.js";
+import type { AnyNode } from "../schema/builder.js";
+import type { Expr, TypedValue } from "../model/types.js";
+
+export type { ColourValue };
+
+// ---- the model, opaque
+
+declare const opaque: unique symbol;
+/** The model the build made, as an adapter sees it: opaque, read only through `core` (Q747). */
+export interface OpaqueModel {
+  readonly [opaque]: true;
+}
+
+// ---- values
+
+/** A colour as the build computed it: lightness 0-1, chroma, hue, alpha. `core.spell` writes it. */
+export interface ColourTyped {
+  kind: "color";
+  value: ColourValue;
+}
+export interface LengthValue {
+  kind: "length";
+  value: number;
+  unit: string;
+}
+export interface NumberValue {
+  kind: "number";
+  value: number;
+}
+export interface StringValue {
+  kind: "string";
+  value: string;
+}
+/** A shadow: its layers, each field a value (`offsetX`, `offsetY`, `blur`, `spread` numbers, `color`, `inset`). Other structured kinds (transition, gradient, ...) hold their fields the same way. */
+export interface ShadowValue {
+  kind: "shadow";
+  value: readonly Readonly<Record<string, EntryValue>>[];
+}
+/** A time in ms. */
+export interface TimeValue {
+  kind: "time";
+  value: number;
+  unit: "ms";
+}
+/** An easing the easing kind parses (`cubic-bezier(…)`, `steps(…)`, `linear(…)`, a keyword): its text. */
+export interface EasingValue {
+  kind: "easing";
+  value: string;
+}
+/**
+ * What a token's value is, with numbers and their units: a colour is its numeric value (`ColourValue`), a length is in its slot's unit (`rem` where the slot says so), a time is ms, a structured kind holds
+ * its fields as values. A `css` literal reaches an adapter only when its `cascade` is not `"tokens"` (a CSS-family adapter prints it as written); a token adapter is told it is unknowable and gets no value.
+ */
+export type EntryValue = TypedValue | ColourTyped | TimeValue | EasingValue;
+
+// ---- conditions (neutral descriptors: no CSS text)
+
+/** A width window in px: `min` inclusive, `max` exclusive; a side that is open is absent. */
+export interface AtCondition {
+  kind: "at";
+  min?: number;
+  max?: number;
+  unit: "px";
+}
+export interface ContainerCondition {
+  kind: "container";
+  name: string;
+  min?: number;
+  max?: number;
+  unit: "px";
+}
+export type ConditionDescriptor = AtCondition | ContainerCondition;
+
+/** One combination of the modes a token depends on, with the value there (absent when it can't be known). */
+export interface ModeValue {
+  combo: Readonly<Record<string, string | boolean>>;
+  value?: EntryValue;
+}
+/** A responsive value: the base under a width (or a container) condition. `combo` is set when the entry also names modes. */
+export interface WhenValue {
+  condition: ConditionDescriptor;
+  combo?: Readonly<Record<string, string | boolean>>;
+  value?: EntryValue;
+}
+
+/** One token as `core.values()` gives it (Q726: the model's raw token fields are core's). */
+export interface ValueEntry {
+  path: string;
+  kind: string;
+  /** The value at the defaults. Absent when it can't be known (core reported it already). */
+  value?: EntryValue;
+  /** One per combination of the modes the value depends on (`dep`), never the full product; `combo` names only those modes. */
+  modes: readonly ModeValue[];
+  when: readonly WhenValue[];
+  /** The referenced path when the token is a plain reference: the adapter prints alias or resolved by its format (Q728). */
+  alias?: string;
+  /** The expression, when the value is not a literal (a reference, a derivation, a structured value over references): for outputs that print it as data (`core.walk` it) or as an expression (CSS). */
+  derivation?: Expr;
+  /** What a CSS-printing output prints, core's choice from ADR 0008 decision 3's table (a printer never decides): the resolved `value`, or the `derivation` as an expression. */
+  print: "resolved" | "expression";
+  /** For a structured value: which of its fields print resolved and which as an expression. */
+  fields?: Readonly<Record<string, "resolved" | "expression">>;
+  /** The raw-theme path of the token. */
+  source: string;
+  description?: string;
+  extensions?: Readonly<Record<string, unknown>>;
+}
+
+// ---- the interface
+
+export type Cascade = "tokens" | "layers" | "resolve";
+/** Tier 1: the kinds an adapter prints and how its target cascades. The tier-2 keys are refused with `cascade: "tokens"` (Q732). */
+export interface Capabilities {
+  kinds: readonly string[];
+  cascade: Cascade;
+  rules?: boolean;
+  conditions?: readonly string[];
+  pseudoElements?: boolean;
+  utilities?: boolean;
+  instanceParts?: boolean;
+  strategies?: readonly string[];
+}
+
+export interface File {
+  /** Under the instance's folder, `/` separated, never absolute and never `..`. */
+  path: string;
+  contents: string;
+}
+
+export interface ReportInput {
+  code: string;
+  path: string;
+  level: "error" | "warning" | "note";
+  problem: string;
+  fix?: string;
+}
+
+export interface PrintContext {
+  /** The folder the instance's files go under (the theme's own plus the instance's `out`). */
+  out: string;
+  /** The instance's options as written in the config. */
+  options: Readonly<Record<string, unknown>>;
+  prefix: string;
+  /** The instance's name (its subpath): two instances of one adapter tell themselves apart by it. */
+  name: string;
+  /** The root font size in px (`rem` is this many px): a printer converts a px literal inside an expression by it. */
+  rootSize: number;
+  /** The `themes` entry's name. */
+  theme: string;
+  /** The brand's name when this call prints a brand; its files go under `brands/<name>/`. */
+  brand?: string;
+  /** Adds a message at a source path; the build prints it like any other (C1). An error fails the instance. */
+  report(message: ReportInput): void;
+}
+
+/** The first-party value kinds (a `capabilities.kinds` entry). */
+export const FIRST_PARTY_KINDS = ["color", "length", "number", "string", "shadow", "transition", "gradient", "animation", "keyframes", "strokeStyle", "ratio", "fontFamily", "fontWeight", "lineHeight", "opacity", "time", "easing"] as const;
+export type FirstPartyKind = (typeof FIRST_PARTY_KINDS)[number];
+
+export type ColourForm = "hex" | "rgb" | "oklch";
+export type Visitor = (node: Expr) => boolean | void;
+
+/** What core gives an adapter (tier 1). Helpers come through here only (Q725): the build passes the copy of core that built the model. */
+export interface Core {
+  values(model: OpaqueModel): ValueEntry[];
+  /** A token's value in any mode combination (the others at their defaults). Throws on a model the build did not make. */
+  valueAt(model: OpaqueModel, path: string, modes?: Readonly<Record<string, string | boolean>>): EntryValue | undefined;
+  spell(value: ColourValue | EntryValue, form: ColourForm): string;
+  segments(path: string): string[];
+  kebab(s: string): string;
+  camel(s: string): string;
+  identifier(path: string): string;
+  variableName(path: string, o?: NameOptionsOf): string;
+  toggleName(mode: string, value: string, o?: NameOptionsOf): string;
+  pxSeedName(scalePath: string, o?: NameOptionsOf): string;
+  componentVarName(component: string, name: string, o?: NameOptionsOf): string;
+  mixinVarName(mixin: string, name: string, o?: NameOptionsOf): string;
+  partVarName(component: string, part: string, property: string, o?: NameOptionsOf): string;
+  className(component: string, o?: NameOptionsOf): string;
+  anchorName(component: string, o?: Pick<NameOptionsOf, "prefix">): string;
+  attributeName(component: string, axis: string, o?: NameOptionsOf): string;
+  modeAttributeName(mode: string, o?: Pick<NameOptionsOf, "prefix">): string;
+  keyframesName(name: string, o?: Pick<NameOptionsOf, "prefix">): string;
+  /** Visits an expression as data, parents first: a literal, a reference, a function node, then its arguments. Return `false` to skip a node's children. */
+  walk(expr: Expr, visitor: Visitor): void;
+}
+export interface NameOptionsOf {
+  prefix?: string;
+  part?: string;
+  condition?: string;
+}
+
+export interface AdapterSpec {
+  /** The adapter's short name (the instance's default subpath). */
+  name: string;
+  capabilities: Capabilities;
+  /** The adapter's own options, checked by the build over the instance's options. */
+  options?: AnyNode;
+  /** Called once per layer: the theme, then each brand (`ctx.brand`). */
+  print(model: OpaqueModel, core: Core, ctx: PrintContext): readonly File[] | Promise<readonly File[]>;
+  /** Subpaths for the generated package.json. */
+  exports?(ctx: PrintContext): Record<string, string>;
+  /** The adapter's markup or type contract, for manifest.json. */
+  contract?(model: OpaqueModel, core: Core): unknown;
+}
+
+/** What `defineAdapter` returns, and what `build()` runs. */
+export interface Adapter extends AdapterSpec {
+  readonly [ADAPTER]: true;
+}
+export type { Message };
+
+/** One mark across copies of core (ESM beside CJS): a registered symbol, not a class. */
+export const ADAPTER: unique symbol = Symbol.for("@refractkit/core/adapter");
+
+const CASCADES = ["tokens", "layers", "resolve"];
+const TIER_2 = ["rules", "conditions", "pseudoElements", "utilities", "instanceParts", "strategies"];
+const bad = (what: string, fix: string): never => {
+  throw new Error(`defineAdapter: ${what}; ${fix}`);
+};
+
+/**
+ * Checks the spec once and returns the adapter `build()` runs (A0010.10). It throws on a spec that can't print: a missing name, kinds or `print`, an unknown cascade, or a tier-2 key
+ * with `cascade: "tokens"` (a token adapter prints no rules).
+ */
+export function defineAdapter(spec: AdapterSpec): Adapter {
+  const c = spec?.capabilities;
+  if (typeof spec?.name !== "string" || spec.name === "") bad("name is missing", 'give it a short name, e.g. name: "toy"');
+  if (typeof spec.print !== "function") bad(`${spec.name} has no print`, "write print(model, core, ctx) returning [{ path, contents }]");
+  if (c === undefined || !Array.isArray(c.kinds) || c.kinds.some((k) => typeof k !== "string")) bad(`${spec.name} lists no capabilities.kinds`, 'list the kinds it prints, e.g. kinds: ["color", "length"]');
+  if (!CASCADES.includes(c.cascade)) bad(`${spec.name}'s cascade is ${JSON.stringify(c.cascade)}`, `use one of ${CASCADES.join(", ")}`);
+  const extra = Object.keys(c).filter((k) => k !== "kinds" && k !== "cascade");
+  const unknown = extra.find((k) => !TIER_2.includes(k));
+  if (unknown !== undefined) bad(`${spec.name}'s capabilities.${unknown} is not a capability`, `the keys are kinds, cascade and, with cascade "layers" or "resolve", ${TIER_2.join(", ")}`);
+  if (c.cascade === "tokens" && extra.length > 0) bad(`${spec.name} is a token adapter (cascade "tokens") and sets capabilities.${extra[0]}`, "remove it: a token adapter prints no rules");
+  return Object.freeze({ ...spec, [ADAPTER]: true as const });
+}

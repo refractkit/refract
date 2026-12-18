@@ -75,8 +75,14 @@ interface Node {
 }
 
 const READERS = new WeakMap<object, At>();
-/** The value of a token of the theme's model under any combination of modes (the others at their defaults), computed on the first ask and kept. Undefined where the value cannot be known. */
-export const valueAt = (model: ThemeModel, path: string, modes: Combo = {}): Computed | undefined => READERS.get(model)?.(path, modes);
+/** The value of a token of the theme's model under any combination of modes (the others at their defaults), computed on the first ask and kept. Undefined where the value cannot be known; throws on a model the build did not make. */
+export const valueAt = (model: ThemeModel, path: string, modes: Combo = {}): Computed | undefined => readerOf(model)(path, modes);
+/** The reader of a model the build made; throws on another (an adapter is handed core's helpers for the model core built, Q725). */
+export function readerOf(model: ThemeModel): At {
+  const read = READERS.get(model);
+  if (read === undefined) throw new Error("valueAt: this model was not built by the build that gave you these helpers; read the model you were handed, not a copy of it");
+  return read;
+}
 /** Ties `valueAt` of a model to the values stage that made it. */
 export const registerValues = (model: ThemeModel, at: At, query?: ValuesQuery): void => {
   READERS.set(model, at);
@@ -125,8 +131,11 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
 
   // ---- the form of an expression (the table of ADR 0008 decision 3)
   /** A derivation prints resolved when its kind folds outside a live tree, or a function on it has no live form. */
+  /** A step a generator made (a scale step, a ladder step, a pin; its `source` is the generator's key, not its own path) prints its computed value outside a live tree (ADR 0008 decision 3, Q744): a bare reference to its seed included. */
+  const stepResolved = (li: number, t: Token, e: Expr): boolean => t.source !== undefined && t.source !== t.path && t.live !== true && !unknown(li, e) && !refsOf(e).some(live[li]!);
   const deriveCss = (li: number, t: Token, e: Derive): Form["css"] => {
     if (unknown(li, e)) return "expression";
+    if (stepResolved(li, t, e)) return "resolved";
     const spec = tables.functions[e.fn];
     const kind = spec === undefined || spec.returns === "same" ? t.kind : spec.returns;
     const expression = tables.kindOf(kind)?.fold ? refsOf(e).some(live[li]!) : fnsOf(e).every((f) => tables.functions[f]?.live !== false);
@@ -135,6 +144,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
   const cssOf = (li: number, t: Token, e: Expr): Form["css"] => {
     if (unknown(li, e)) return "expression";
     if (isFn(e)) return deriveCss(li, t, e);
+    if (stepResolved(li, t, e)) return "resolved";
     if (e.kind === "struct") return e.layers.every((l) => Object.values(l).every((x) => cssOf(li, t, x) === "resolved")) ? "resolved" : "expression";
     return e.kind === "literal" || refsOf(e).length === 0 ? "resolved" : "expression";
   };
@@ -148,7 +158,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
     const add = (p: string, by: "value" | "reference"): void => void (by === "value" || !into.has(p) ? into.set(p, by) : into);
     const go = (x: Expr): void => {
       if (isFn(x) && deriveCss(li, t, x) === "resolved") refsOf(x).forEach((p) => add(p, "value"));
-      else if (x.kind === "ref") add(x.path, "reference");
+      else if (x.kind === "ref") add(x.path, stepResolved(li, t, x) ? "value" : "reference");
       else if (x.kind === "derive") x.args.forEach(go);
       else if (x.kind === "struct") x.layers.forEach((l) => Object.values(l).forEach(go));
       else if (x.kind === "var" && x.fallback) go(x.fallback);

@@ -272,7 +272,7 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
       }
       if (!same(e, value)) overrides.push({ condition: c.override!.condition, value: e, source: c.source });
     }
-    made.push({ path: `${seed}.${s.name}`, kind: token.kind, value, overrides, ...(live && { live: true as const }), source: where });
+    made.push({ path: `${seed}.${s.name}`, kind: token.kind, ...(token.unit !== undefined && token.kind === "length" && { unit: token.unit }), value, overrides, ...(live && { live: true as const }), source: where });
   }
   return made;
 }

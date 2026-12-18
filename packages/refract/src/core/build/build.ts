@@ -44,6 +44,8 @@ import type { Context, Rule, ThemeModel, Token } from "../model/types.js";
 import { validateLiterals } from "../model/validate-literals.js";
 import { validateReferences } from "../model/validate-refs.js";
 import { checkShape, formatPath, isPlain } from "../schema/index.js";
+import { ADAPTER } from "../output/adapter.js";
+import type { Adapter, File } from "../output/adapter.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { checkPrintedNames, tokenNames, toggleNames, runChecks, runStructures, runTokens } from "./hooks.js";
@@ -52,6 +54,7 @@ import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameKinds } from "./kind-check.js";
 import { registerValues, resolveValues } from "./values.js";
+import { createCore, gapsOf } from "./adapter-core.js";
 import { tablesOf } from "../functions/tables.js";
 import type { Subsystem } from "../subsystem.js";
 import { orderByPosition, placeMessage, writerLayer } from "./json-positions.js";
@@ -63,19 +66,8 @@ type Dict = Record<string, unknown>;
 /** An adapter instance's files: path to text. */
 export type Files = Record<string, string>;
 
-/** What an adapter instance is given (ADR 0001 decision 12: `use` takes a name the CLI or the bundler resolves, or an adapter object, which is this). */
-export interface BuildAdapterInput {
-  model: ThemeModel;
-  instance: ResolvedInstance;
-  theme: ResolvedTheme;
-  config: ResolvedConfig;
-}
-/** An adapter as `build` runs it. The adapter contract itself (`defineAdapter`) is core's output interface; this is the part `build` calls. */
-export interface BuildAdapter {
-  /** Names the instance when the config does not (`adapter-<n>` otherwise). */
-  name?: string;
-  print(input: BuildAdapterInput): Files | Promise<Files>;
-}
+/** An adapter as `build` runs it: what `defineAdapter` returned (the output interface, docs/output-interface-0.2.md). */
+export type BuildAdapter = Adapter;
 
 export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "profilePrefix" | "file" | "dir" | "brands"> {
   /** The raw theme is the JSON form (the JSON grammar, `"{path}"` aliases); default the TS form. */
@@ -85,7 +77,7 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
   /** Reads an `extends` parent (a path or a package); core never touches a disk or a module system. */
   load?: (target: ExtendsTarget) => unknown | Promise<unknown>;
   /** The adapters that are installed, by their `use` name (`css`, `@acme/adapter`): the name resolver the CLI or a bundler fills. A named instance that is not here fails alone. An instance may also carry the adapter itself as its `use`. */
-  adapters?: Readonly<Record<string, BuildAdapter>>;
+  adapters?: Readonly<Record<string, unknown>>;
   /**
    * Where the theme's own paths are, when it was read from JSON (`parseJson(text, file).locate`): a message about a path the own file wrote gets `file:line:col`. A parent's positions
    * come with the parent: `load` returns `{ theme, format, locate }` for it (a plain theme object keeps paths only). Which layer wrote a path is always worked out (`theme` and
@@ -143,12 +135,14 @@ interface State {
   /** The brands' full forms (an unscoped theme's own and inherited), each run through the same passes; its faults are reported under `brands.<name>`. */
   brands: BrandRun[];
   /** Adapter objects an instance carried as its `use`, by the generated name the config holds. */
-  inline: Record<string, BuildAdapter>;
+  inline: Record<string, unknown>;
   implied?: ImpliedRegistry;
   context?: Context;
   tokens?: Token[];
   fresh?: ReadonlySet<string>;
   model?: ThemeModel;
+  /** Each brand's own model (its full token set, no rules), registered with the values stage: what a token adapter prints for a brand. */
+  brandModels: { name: string; model: ThemeModel }[];
   outputs: Record<string, Files>;
   trace: StageTrace[];
   /** Set by a shape or merge error (or a config error): the model stages and the adapters do not run. */
@@ -208,6 +202,15 @@ const configStage: StageFn = (s) => {
   if (none && r.config !== undefined) r.config = { ...r.config, adapters: [] };
   // the CLI says where the prefix came from (it reads the package.json beside the config); `build` in memory has none to read, so it stays quiet
   r.messages = r.messages.filter((m) => m.code !== "config.prefix-fallback");
+  // an adapter that gave an options schema has its options checked (by `build`, per instance): the config's "not checked" note is for the ones that gave none, and names the adapter
+  const entries = ((written as { adapters?: unknown[] } | undefined)?.adapters ?? []) as Dict[];
+  r.messages = r.messages.flatMap((m) => {
+    const i = m.code === "config.adapter-unchecked" ? /^adapters\[(\d+)\]$/.exec(m.path)?.[1] : undefined;
+    const use = i === undefined ? undefined : entries[Number(i)]?.["use"];
+    const a = typeof use === "string" ? ((Object.prototype.hasOwnProperty.call(s.inline, use) ? s.inline[use] : undefined) ?? (s.options.adapters !== undefined && Object.prototype.hasOwnProperty.call(s.options.adapters, use) ? s.options.adapters[use] : undefined)) : undefined;
+    if (!isDefined(a)) return [m];
+    return a.options !== undefined ? [] : [{ ...m, problem: `the adapter "${a.name}" gave no options schema, so its options are not checked`, fix: "give defineAdapter an options schema, or check them against the adapter's documentation" }];
+  });
   s.config = r.config;
   if (r.config === undefined) {
     emit(s, r.messages, "config");
@@ -237,7 +240,7 @@ const configStage: StageFn = (s) => {
 };
 
 /** A written adapter entry that is an adapter object, or carries one as its `use`. */
-const isAdapter = (x: unknown): x is BuildAdapter => isPlain(x) && typeof (x as Dict)["print"] === "function";
+const isAdapterLike = (x: unknown): x is Dict => isPlain(x) && typeof (x as Dict)["print"] === "function";
 function prepareAdapters(s: State): { written: RefractConfig | undefined; none: boolean } {
   const w = s.written as (RefractConfig & { adapters?: unknown[] }) | undefined;
   const list = w?.adapters;
@@ -246,13 +249,13 @@ function prepareAdapters(s: State): { written: RefractConfig | undefined; none: 
     return { written: w === undefined ? undefined : (rest as RefractConfig), none: true };
   }
   const entries = list.map((e, i) => {
-    const adapter = isAdapter(e) ? e : isPlain(e) && isAdapter((e as Dict)["use"]) ? ((e as Dict)["use"] as BuildAdapter) : undefined;
+    const adapter = isAdapterLike(e) ? e : isPlain(e) && isAdapterLike((e as Dict)["use"]) ? ((e as Dict)["use"] as Dict) : undefined;
     if (adapter === undefined) return e;
     // a name the config's own check accepts (package-shaped: a hyphen), unique by position
     const id = `adapter-${i}`;
     s.inline[id] = adapter;
-    const own = isPlain(e) && !isAdapter(e) ? (e as Dict) : {};
-    return { ...own, use: id, ...(own["name"] === undefined && adapter.name !== undefined && { name: adapter.name }) };
+    const own = isPlain(e) && !isAdapterLike(e) ? (e as Dict) : {};
+    return { ...own, use: id, ...(own["name"] === undefined && typeof adapter["name"] === "string" && { name: adapter["name"] }) };
   });
   return { written: { ...(w as RefractConfig), adapters: entries } as RefractConfig, none: false };
 }
@@ -424,6 +427,7 @@ const valuesStage: StageFn = (s) => {
   brands.forEach((b, i) => {
     const model: ThemeModel = { context: b.context!, tokens: b.tokens!, rules: [] };
     registerValues(model, r.at[i + 1]!, r.query[i + 1]!);
+    s.brandModels.push({ name: b.name, model });
     emit(s, brandFound(s, b, runChecks(s.grammars.subsystems, model, r.query[i + 1]!, { theme: b.theme, brand: b.name })));
   });
   return "ran";
@@ -471,6 +475,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   const atomic = config.strategy === "atomic";
   if (atomic) found.push(msg("adapter.not-yet", "strategy", `${NOT_YET_ATOMIC.feature} is not supported yet (arrives in ${whenOf(NOT_YET_ATOMIC)}): the class-based adapter instances write nothing`, "remove strategy for now, or keep the instances that print no classes (json, dtcg)"));
   const files: Record<string, Files> = {};
+  const order = new Map<Message, number>(); // a message about a token the instance can't print sorts with its instance, not at the top
   await Promise.all(
     config.adapters.map(async (instance, i) => {
       if (!instance.themes.includes(theme.name)) return;
@@ -490,21 +495,93 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
           msg("adapter.not-installed", at, `the adapter ${quote(use)} is not installed (the package is ${pkg}): the instance ${instance.name} writes nothing`, `install ${pkg} (npm install ${pkg}), or run refract init --adapter ${use} to add it; remove the instance to build without it`),
         );
       }
-      try {
-        const out = await adapter.print({ model: s.model!, instance, theme, config });
-        if (!isPlain(out)) found.push(msg("adapter.failed", at, `the instance ${instance.name} returned ${out === undefined ? "nothing" : "something that is not a map of files"}`, "return an object of file path to text from print()"));
-        else files[instance.name] = out as Files;
-      } catch (e) {
-        found.push(msg("adapter.failed", at, `the instance ${instance.name} failed: ${e instanceof Error ? e.message : String(e)}`, "check the instance's options, or report it to the adapter's author"));
-      }
+      if (!isDefined(adapter)) return void found.push(msg("adapter.failed", at, `the instance ${instance.name} is not made by defineAdapter`, 'wrap the adapter in defineAdapter({ name, capabilities, print }) from "@refractkit/core/adapter"'));
+      const result = await runInstance(s, adapter, instance, theme, config, at);
+      for (const m of result.messages) order.set(m, i);
+      found.push(...result.messages);
+      if (result.files !== undefined) files[instance.name] = result.files;
     }),
   );
   // outputs in the order the instances are written, never in the order they finished
   for (const a of config.adapters) if (files[a.name] !== undefined) s.outputs[a.name] = files[a.name]!;
   // the messages of the instances, in the order the instances are written
-  emit(s, found.sort((a, b) => adapterIndex(a.path) - adapterIndex(b.path)), "adapters");
+  emit(s, found.sort((a, b) => (order.get(a) ?? adapterIndex(a.path)) - (order.get(b) ?? adapterIndex(b.path))), "adapters");
   return "ran";
 };
+const isDefined = (x: unknown): x is Adapter => isPlain(x) && (x as Record<symbol, unknown>)[ADAPTER] === true;
+
+/** The kinds an instance accepts as gaps (`skip: ["gradient"]`): a list of kind names; anything else is ignored here (the config's own check reports it). */
+const skipOf = (options: Readonly<Dict>): Set<string> => new Set(Array.isArray(options["skip"]) ? (options["skip"] as unknown[]).filter((k): k is string => typeof k === "string") : []);
+const joinPath = (base: string, p: string): string => (p === "" ? base : p.startsWith("[") ? `${base}${p}` : `${base}.${p}`);
+const folder = (...parts: (string | undefined)[]): string => parts.filter((p): p is string => p !== undefined && p !== "").map((p) => p.replace(/\/+$/, "")).join("/");
+
+/** The check on a marked object: the mark alone is no proof (a forged or half-made one fails its instance, not the build). */
+const shapeProblem = (a: Adapter): string | undefined => {
+  const c = a.capabilities as Adapter["capabilities"] | undefined;
+  if (typeof a.print !== "function") return "it has no print";
+  if (c === undefined || !Array.isArray(c.kinds) || !["tokens", "layers", "resolve"].includes(c.cascade)) return "its capabilities lack kinds or cascade";
+  return undefined;
+};
+const REPORT_LEVELS = ["error", "warning", "note"];
+
+/**
+ * One adapter instance, end to end: its options against its schema, the capability and unknowable-value checks over the theme and every brand (a gap fails the instance alone, every one
+ * reported with its path; a brand reports only what the theme did not), then `print` once per layer (the theme, then each brand with `ctx.brand`). An error from the checks, from `ctx.report` or from a throw
+ * leaves the instance with no files (C4); a warning does not. A file's path is the adapter's own: core adds no folder for a brand (Q746), and a path printed twice across the calls fails the instance.
+ */
+async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, at: string): Promise<{ messages: Message[]; files?: Files }> {
+  const messages: Message[] = [];
+  const failed = (): boolean => messages.some(isError);
+  const fail = (problem: string, fix: string): { messages: Message[] } => (messages.push(msg("adapter.failed", at, problem, fix)), { messages });
+  try {
+    const bad = shapeProblem(adapter);
+    if (bad !== undefined) return fail(`the instance ${instance.name} holds an adapter that was not made by defineAdapter (${bad})`, 'make it with defineAdapter({ name, capabilities, print }) from "@refractkit/core/adapter"');
+    const caps = adapter.capabilities;
+    if (adapter.options !== undefined) for (const m of checkShape(adapter.options, instance.options)) messages.push({ ...m, path: joinPath(at, m.path) });
+    const skip = skipOf(instance.options);
+    for (const k of skip) if (caps.kinds.includes(k)) messages.push(msg("adapter.skip-supported", at, `the instance ${instance.name} skips ${k}, which the adapter prints: its ${k} tokens are left out and anything that references them dangles`, `remove ${k} from skip, or leave it if the gap is intended`));
+    const layers = [{ model: s.model!, brand: undefined as string | undefined }, ...s.brandModels.map((b) => ({ model: b.model, brand: b.name }))];
+    const themeGaps = new Set<string>();
+    for (const l of layers)
+      for (const g of gapsOf(l.model, caps, skip, (p) => (l.brand === undefined ? p : `brands.${l.brand}.${p}`))) {
+        if (l.brand === undefined) themeGaps.add(`${g.kind}|${g.path}`);
+        else if (themeGaps.has(`${g.kind}|${g.path.replace(`brands.${l.brand}.`, "")}`)) continue; // the brand inherits the theme's token: said once, at the theme
+        const m = msg(g.kind === "capability" ? "adapter.capability" : "adapter.unknowable", g.path, `${g.problem} (the instance ${instance.name})`, g.fix);
+        messages.push(g.kind === "unknowable" && s.rules.strict ? { ...m, level: "error" } : m);
+      }
+    if (failed()) return { messages };
+    const out: Files = {};
+    const prefix = adapter.name + ".";
+    for (const l of layers) {
+      const under = (p: string): string => (l.brand === undefined || p.startsWith(`brands.${l.brand}`) ? p : p === "" ? `brands.${l.brand}` : `brands.${l.brand}.${p}`);
+      const ctx = {
+        out: folder(theme.out ?? config.out, instance.out),
+        options: instance.options,
+        prefix: config.prefix,
+        name: instance.name,
+        rootSize: l.model.context.rootSize,
+        theme: theme.name,
+        ...(l.brand !== undefined && { brand: l.brand }),
+        report: (r: { code: string; path: string; level: string; problem: string; fix?: string }): void => {
+          if (!REPORT_LEVELS.includes(r.level)) throw new Error(`ctx.report was given the level ${JSON.stringify(r.level)}: use error, warning or note`);
+          if (!(r.code in CODES) && !r.code.startsWith(prefix)) throw new Error(`ctx.report was given the code ${JSON.stringify(r.code)}: use a registered code or one in the adapter's namespace (${prefix}<name>)`);
+          messages.push({ code: r.code, level: r.level as Message["level"], path: under(r.path), problem: r.problem, ...(r.fix !== undefined && { fix: r.fix }) });
+        },
+      };
+      const printed: readonly File[] | undefined = await adapter.print(l.model as never, createCore(skip, caps.cascade), ctx);
+      if (!Array.isArray(printed)) return fail(`the instance ${instance.name} returned ${printed === undefined ? "nothing" : "something that is not a list of files"}`, "return [{ path, contents }] from print()");
+      for (const f of printed) {
+        const name = isPlain(f) && typeof f.path === "string" && typeof f.contents === "string" ? f.path : undefined;
+        if (name === undefined || name === "" || name.startsWith("/") || name.split("/").includes("..")) return fail(`the instance ${instance.name} printed a file with no usable path (${JSON.stringify(isPlain(f) ? f.path : f)})`, "give each file a relative path and its text as contents");
+        if (Object.prototype.hasOwnProperty.call(out, name)) return fail(`the instance ${instance.name} printed ${name} twice${l.brand === undefined ? "" : ` (the call for brand ${l.brand} repeats a path)`}`, "give each file its own path: a brand's files go under their own name");
+        out[name] = f.contents;
+      }
+    }
+    return failed() ? { messages } : { messages, files: out };
+  } catch (e) {
+    return fail(`the instance ${instance.name} failed: ${e instanceof Error ? e.message : String(e)}`, "check the instance's options, or report it to the adapter's author");
+  }
+}
 const adapterIndex = (path: string): number => {
   const m = /^adapters\[(\d+)\]/.exec(path);
   return m ? Number(m[1]) : -1;
@@ -585,6 +662,7 @@ export function createBuild(subsystems: readonly Subsystem[]): (raw: unknown, co
       input: raw as Dict,
       brands: [],
       inline: {},
+      brandModels: [],
       options,
       grammar: options.json === true ? grammars.json : grammars.ts,
       grammars,
