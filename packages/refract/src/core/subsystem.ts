@@ -14,7 +14,7 @@ import type { ReservedRow } from "./grammar/names.js";
 import { tokenNodes } from "./grammar/token.js";
 import type { Props, Slot, StepSpec } from "./grammar/token.js";
 import type { Source, StructuredHint } from "./grammar/values.js";
-import type { Context, Rule, ThemeModel, Token } from "./model/types.js";
+import type { Context, Expr, Rule, ThemeModel, Token } from "./model/types.js";
 import type { Message } from "./messages/index.js";
 import { bool, choice, nearest, nil, obj, oneOf, opt } from "./schema/builder.js";
 import type { AnyNode, Case, DefNode, IssueText, Path, Prop } from "./schema/builder.js";
@@ -27,6 +27,16 @@ export interface KindProblem {
 /** What a kind's `check` is given beside the value: the slot's own limits. */
 export interface KindCheckSettings {
   readonly min?: number;
+}
+
+/** A printed structured value (ADR 0008 d3): text and token references, which every printer prints its own way. */
+export type PrintedJoin = Extract<Expr, { kind: "derive" }>;
+/**
+ * A printed at-rule block (ADR 0008 d3, a kind such as keyframes): an optional name and nested declarations, each a model-neutral pair of the property as the theme wrote it (camelCase)
+ * and its value as an expression; how a property is spelled and a number gets its unit is the printer's.
+ */
+export interface PrintedBlock {
+  block: { name?: string; steps: { selector: string; declarations: { property: string; value: Expr }[] }[] };
 }
 
 /**
@@ -48,6 +58,13 @@ export interface KindSpec {
   reserved?: readonly ReservedRow[];
   /** Rows of reserved names for a slot's child and entry names only. */
   childReserved?: readonly ReservedRow[];
+  /**
+   * How a reference to a token of the kind prints (ADR 0008 d3): `"var"` (the default) as `var(--…)`; `"name"` as the token's name (`animation-name: df-spin`),
+   * so a mode or a scope that re-values a token of the kind is a build error naming the token (`build.name-kind-revalued`).
+   */
+  reference?: "var" | "name";
+  /** For a `name` kind: what to write instead of a mode, a table, a width or a scope that re-values a token of it (the message's fix). */
+  revaluedFix?: string;
   /** The kind's values are strings: a `join` builds one. Absent (a keyword, a number, a structured value): a `join` is an error. */
   join?: true;
   /** How a scale of this kind rounds its steps, for the message that denies `precision` (a length scale takes `precision`). */
@@ -59,8 +76,8 @@ export interface KindSpec {
    * value. The build calls it on every literal of the kind's tokens and reports the problem text (`checkLiterals`); `settings.min` is the slot's lower bound.
    */
   check?: (value: unknown, settings?: KindCheckSettings) => KindProblem | undefined;
-  /** Prints a value to a `join` (text and token references). Gets the slice's settings (`unit`). */
-  print?: (value: unknown, settings: Readonly<Record<string, unknown>>) => unknown;
+  /** Prints a value: text, a `join` (text and token references) or, for an at-rule kind, a block. Gets the slice's settings (`unit`). */
+  print?: (value: unknown, settings: Readonly<Record<string, unknown>>) => string | PrintedJoin | PrintedBlock;
   /** The kind's derivations print resolved outside a live tree (colours). */
   fold?: true;
   /** Brings a value into the range every output can print (colours' sRGB map); called on seeds, literals and results, never by a printer. */
@@ -295,7 +312,7 @@ export function printSettingsOf(slot: TokenSlot, token: unknown, context: Pick<C
   return { ...(unit !== undefined && { unit }), rootSize: context.rootSize };
 }
 
-const KIND_KEYS = ["model", "literal", "structured", "reserved", "childReserved", "join", "rounding", "childHint", "check", "print", "fold", "normalize"];
+const KIND_KEYS = ["model", "literal", "structured", "reserved", "childReserved", "join", "rounding", "childHint", "check", "print", "fold", "normalize", "reference", "revaluedFix"];
 const KIND_FUNCTIONS = ["literal", "structured", "childHint", "check", "print", "normalize"];
 const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const isFn = (v: unknown): boolean => typeof v === "function";
@@ -322,6 +339,8 @@ function checkHooks(sub: Record<string, unknown>): void {
         if (KIND_FUNCTIONS.includes(f) && !isFn((e as Record<string, unknown>)[f])) bad(`kinds.${k}.${f}`, "a function");
       }
       if ((e as Record<string, unknown>)["fold"] !== undefined && (e as Record<string, unknown>)["fold"] !== true) bad(`kinds.${k}.fold`, "true, or absent");
+      const ref = (e as Record<string, unknown>)["reference"];
+      if (ref !== undefined && ref !== "var" && ref !== "name") bad(`kinds.${k}.reference`, '"var", "name", or absent');
     }
   }
   for (const h of ["tokens", "structures"] as const) {

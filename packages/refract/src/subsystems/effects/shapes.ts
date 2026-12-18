@@ -2,7 +2,10 @@
 // layer prints, P11's zero-spread rule and the reader checks are T3.S3's and the validation pass's.
 import { blurField, colorField, fieldRow, layerList, lengthField, structuredString } from "../../core/grammar/index.js";
 import type { LiteralResult, Source } from "../../core/grammar/index.js";
-import type { KindSpec } from "../../core/subsystem.js";
+import { isZero, joined, joinOf, layersOf, lengthFieldProblem, lengthPart, literalOfField, problem, textPart } from "../../core/kinds-structured.js";
+import type { JoinExpr, Part } from "../../core/kinds-structured.js";
+import type { PrintSettings } from "../../core/kinds.js";
+import type { KindProblem, KindSpec } from "../../core/subsystem.js";
 import { arr, bool, def, num, obj, oneOf, opt, req } from "../../core/schema/index.js";
 import type { Case, DefNode, IssueText, RefineIssue } from "../../core/schema/index.js";
 
@@ -39,6 +42,64 @@ const shadowLayer = memo(
     ),
 );
 
+const SHADOW_FIELDS = ["offsetX", "offsetY", "blur", "spread", "color", "inset"];
+const COLOR_WORDS = ["transparent", "currentcolor", "inherit"];
+const COLOR_NAMES = "transparent, currentColor, inherit";
+
+/**
+ * Why a value is not a shadow: `"none"`, or a non-empty list of layers (a layer, as the model's `struct` or as written). A layer has `offsetY`, `blur` (from 0) and
+ * a colour (a reference, a derivation or a keyword; any other colour text is an error, A0002.7); `offsetX` and `spread` are lengths; `inset` is true or false.
+ */
+export function shadowProblem(value: unknown): KindProblem | undefined {
+  const layers = layersOf(value);
+  if (layers === "none") return undefined;
+  if (layers === undefined || layers.length === 0)
+    return problem(`${JSON.stringify(value)} is not a shadow`, `write a layer (${SHADOW_EXAMPLE}), a list of layers, or "none"`);
+  for (const [i, layer] of layers.entries()) {
+    const at = layers.length > 1 ? `shadow layer ${i + 1}` : "the shadow layer";
+    for (const k of Object.keys(layer)) if (!SHADOW_FIELDS.includes(k)) return problem(`${at} has no field ${JSON.stringify(k)}`, `a layer's fields are ${SHADOW_FIELDS.join(", ")}`);
+    for (const k of ["offsetY", "blur", "color"]) if (layer[k] === undefined) return problem(`${at} has no ${k}`, `a layer needs offsetY, blur and color (${SHADOW_EXAMPLE})`);
+    for (const k of ["offsetX", "offsetY", "blur", "spread"]) {
+      const e = layer[k];
+      if (e) {
+        const bad = lengthFieldProblem(e, `${at} ${k}`, { percent: false, ...(k === "blur" && { min: 0 }) });
+        if (bad) return bad;
+      }
+    }
+    const c = literalOfField(layer["color"]) as { kind?: string; value?: unknown; text?: string } | undefined;
+    const shown = c?.text ?? c?.value;
+    if (c !== undefined && !(typeof shown === "string" && c.kind !== "css" && COLOR_WORDS.includes(shown.toLowerCase())))
+      return problem(`${at} colour ${JSON.stringify(shown)} is a literal colour`, `give it a token and write ref("colors.ink"), or use ${COLOR_NAMES}`);
+    const inset = layer["inset"];
+    if (inset !== undefined) {
+      const lit = literalOfField(inset) as { value?: unknown } | undefined;
+      if (lit === undefined || typeof lit.value !== "boolean") return problem(`${at} inset is ${lit === undefined ? "a reference" : JSON.stringify(lit.value)}, not true or false`, "write inset: true, or remove it");
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Prints a shadow as a join (ADR 0008 d3, Q559): `inset? offsetX offsetY blur spread? color` per layer, layers joined with `, `. `offsetX` is written 0 when it is left out,
+ * a number is px (a zero is bare), `spread` prints only when it is not a literal 0, `inset` only when true; a reference prints as the printer prints it.
+ */
+export function printShadow(value: unknown, settings: Readonly<Record<string, unknown>> = {}): JoinExpr {
+  const layers = layersOf(value);
+  if (layers === "none") return joinOf(["none"]);
+  if (layers === undefined) throw new Error(`printShadow: ${JSON.stringify(value)} is not a shadow`);
+  const s = settings as PrintSettings;
+  const items: Part[][] = layers.map((l) => {
+    const parts: Part[][] = [];
+    const inset = literalOfField(l["inset"]) as { value?: unknown } | undefined;
+    if (inset?.value === true) parts.push(["inset"]);
+    parts.push([l["offsetX"] ? lengthPart(l["offsetX"], s) : "0"], [lengthPart(l["offsetY"]!, s)], [lengthPart(l["blur"]!, s)]);
+    if (l["spread"] && !isZero(l["spread"])) parts.push([lengthPart(l["spread"], s)]);
+    parts.push([textPart(l["color"]!)]);
+    return joined(parts, " ");
+  });
+  return joinOf(joined(items, ", "));
+}
+
 /** A layer is recognised by its required `offsetY` or `blur`: those two are reserved names, the other fields stay free (`inset`). */
 export const shadow = {
   structured: (s: Source): readonly Case[] => [[{ has: ["offsetY", "blur"] }, shadowLayer(s)]],
@@ -46,6 +107,8 @@ export const shadow = {
     const text = structuredString(s, { kind: "shadow", none: true, write: `the layer object (${SHADOW_EXAMPLE})` });
     return { cases: [[{ type: "string" }, text], [{ type: "array" }, layerList(shadowLayer(s), "shadow layers", 'write "none"')]], text };
   },
+  check: shadowProblem,
+  print: printShadow,
   reserved: [fieldRow("shadow", ["offsetX", "offsetY", "blur", "spread", "color", "inset"], ["offsetY", "blur"], "offsetY, blur and color", SHADOW_EXAMPLE, "shadow layer")],
 } satisfies KindSpec;
 

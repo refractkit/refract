@@ -49,7 +49,7 @@ import { runChecks, runStructures, runTokens } from "./hooks.js";
 import { rawThemeOf } from "../grammar/top.js";
 import { checkRegistry } from "../registry.js";
 import { unitDefaults } from "../subsystem.js";
-import { checkKinds } from "./kind-check.js";
+import { checkKinds, checkNameKinds } from "./kind-check.js";
 import type { Subsystem } from "../subsystem.js";
 import { orderByPosition, placeMessage, writerLayer } from "./json-positions.js";
 import type { Locator } from "./json-positions.js";
@@ -357,7 +357,7 @@ const tokensStage: StageFn = (s) => {
     const t = buildTokens(b.theme as RawThemeInput, b.context!, { grammar: s.grammar, units });
     const bran = runTokens(subs, b.theme, { grammar: s.grammar, context: b.context!, units }, t.tokens, t.messages);
     b.tokens = bran.value;
-    t.messages = [...bran.messages, ...checkKinds(subs, b.theme, bran.value, b.context!)];
+    t.messages = [...bran.messages, ...checkKinds(subs, b.theme, bran.value, b.context!, `brands.${b.name}`), ...checkNameKinds(subs, ran.value, bran.value, `brands.${b.name}`)];
     emit(s, brandFound(s, b, t.messages));
   }
   return "ran";

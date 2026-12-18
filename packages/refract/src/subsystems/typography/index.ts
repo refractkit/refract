@@ -1,10 +1,11 @@
 // typography (ADR 0008 d1; slots from step 72 section 1).
 import { keywordString, lineHeightString, literalOf, nonEmptyString } from "../../core/grammar/index.js";
-import { numberOptions, subKind } from "../../core/kinds.js";
+import { numberOptions, printText, subKind } from "../../core/kinds.js";
 import type { SubKindData } from "../../core/kinds.js";
 import { opt } from "../../core/schema/index.js";
 import { defineSubsystem, keys, setting, token } from "../../core/subsystem.js";
 import { FONT_FACES_ROW, fontFaces } from "./faces.js";
+import { fontStackProblem } from "./fonts.js";
 
 
 const WEIGHTS = ["normal", "bold", "lighter", "bolder"] as const;
@@ -32,7 +33,7 @@ const length = { unit: "rem", min: 0, extras: keys({ scale: "length", unit: ["px
 export const typography = defineSubsystem({
   key: "typography",
   kinds: {
-    fontFamily: { literal: fontFamily, join: true },
+    fontFamily: { literal: fontFamily, join: true, check: (v) => fontStackProblem(v), print: (v) => printText(v) },
     fontWeight: { literal: fontWeight, ...subKind(FONT_WEIGHT) },
     lineHeight: { literal: lineHeight, join: true, ...subKind(LINE_HEIGHT) },
     textTransform: { literal: textTransform },

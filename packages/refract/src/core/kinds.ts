@@ -208,6 +208,51 @@ export function subKind(d: SubKindData): Pick<KindSpec, "check" | "print"> {
   };
 }
 
+/** Why a value is not one of the keywords of a keyword kind (`strokeStyle`), or undefined. Every kind takes `{ literal }`. */
+export function keywordProblem(v: unknown, words: readonly string[], what: string): KindProblem | undefined {
+  if (escaped(v)) return undefined;
+  const p = plain(v);
+  if (p.opaque) return undefined;
+  if (p.s !== undefined && words.includes(p.s)) return undefined;
+  return { problem: `${q(v)} is not ${what}`, fix: `write one of: ${words.join(", ")}` };
+}
+
+const IDENT = /^-?[A-Za-z_][A-Za-z0-9_-]*$/;
+/** Names that are CSS-wide keywords or `default`: no name may be one when nothing prefixes it. */
+const KEYWORD_NAMES = ["none", "inherit", "initial", "unset", "default", "revert", "revert-layer"];
+
+/** Why the name a reference prints (no prefix) is not usable: a CSS keyword or not an identifier. Nothing is escaped: the fix is a rename. */
+function nameProblem(name: string, tokenPath: string): KindProblem | undefined {
+  if (KEYWORD_NAMES.includes(name.toLowerCase())) return { problem: `${tokenPath} would print the name "${name}", a CSS keyword, with no prefix to set it apart`, fix: `rename the token (not ${KEYWORD_NAMES.join(", ")}), or set a prefix` };
+  if (!IDENT.test(name)) return { problem: `${tokenPath} would print the name "${name}", which is not a CSS identifier, with no prefix before it`, fix: "rename the token to start with a letter, or set a prefix" };
+  return undefined;
+}
+
+/** The name a token of a `reference: "name"` kind prints (ADR 0008 d3, ADR 0005: `<prefix>-<name>`): a slot holding one token uses the slot's name (`animation.keyframes` is `keyframes`), else the path after the slot. */
+export function referenceNameProblem(tokenPath: string, prefix = ""): KindProblem | undefined {
+  return prefix === "" ? nameProblem(nameOf(tokenPath), tokenPath) : undefined;
+}
+const nameOf = (tokenPath: string): string => {
+  const segs = tokenPath.split(".");
+  return segs.length <= 2 ? (segs[1] ?? segs[0]!) : segs.slice(2).join("-");
+};
+/**
+ * The name a reference to the token prints: `df-fade-in` for `animation.keyframes.fade-in` with prefix `df`. With `tokens`, an alias (a token whose value is a reference to
+ * another) prints its target's name, so no second block exists. With no prefix a name that is a CSS keyword or no identifier throws, naming the rename (nothing is escaped).
+ */
+export function referenceName(tokenPath: string, prefix = "", tokens?: readonly { path: string; value: { kind: string; path?: string } }[]): string {
+  let at = tokenPath;
+  for (const seen = new Set<string>(); tokens && !seen.has(at); ) {
+    seen.add(at);
+    const t = tokens.find((x) => x.path === at);
+    if (!t || t.value.kind !== "ref" || typeof t.value.path !== "string") break;
+    at = t.value.path;
+  }
+  const bad = referenceNameProblem(at, prefix);
+  if (bad) throw new Error(`${bad.problem}; ${bad.fix}`);
+  return prefix === "" ? nameOf(at) : `${prefix}-${nameOf(at)}`;
+}
+
 // ---- numbers in a rule's `css` (Q560: React's rule; Q629, Q630)
 
 /** Properties whose numbers print bare (React's list, whole). */

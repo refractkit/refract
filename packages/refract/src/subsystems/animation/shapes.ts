@@ -2,7 +2,11 @@
 // Shapes only: the time and easing patterns are M1.T1.S15's and 73d's; defaults and printing are T3.S3's.
 import { ALIAS, cssDeclarations, cssProperty, easingField, fieldRow, layerList, literalText, oneObject, structuredString, timeField, valueForms } from "../../core/grammar/index.js";
 import type { LiteralResult, Source } from "../../core/grammar/index.js";
-import type { KindSpec } from "../../core/subsystem.js";
+import { asExpr, isExpr, literalOfField, problem, unsafeTextProblem } from "../../core/kinds-structured.js";
+import type { Layer } from "../../core/kinds-structured.js";
+import { cssNumberProblem, referenceName } from "../../core/kinds.js";
+import type { Expr } from "../../core/model/types.js";
+import type { KindProblem, KindSpec, PrintedBlock } from "../../core/subsystem.js";
 import { choice, def, num, obj, oneOf, opt, rec, reads, req, str } from "../../core/schema/index.js";
 import type { Case, DefNode, IssueText } from "../../core/schema/index.js";
 
@@ -159,6 +163,92 @@ const keyframesObj = memo(
     ),
 );
 
+const PROPERTY = /^([a-z][A-Za-z0-9]*|(Webkit|Moz|O)[A-Z][A-Za-z0-9]*)$/;
+const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+const textOfField = (e: Expr | undefined): string | undefined => {
+  const v = literalOfField(e) as { value?: unknown; text?: unknown } | undefined;
+  return typeof v?.value === "string" ? v.value : typeof v?.text === "string" ? v.text : undefined;
+};
+
+/** The steps of a keyframes value: the model's `struct` (one layer per offset: `{ selector, declarations }`), or the block as written; undefined when it is neither. */
+function stepsOf(value: unknown): { selector: string; declarations: Layer }[] | undefined {
+  if (isObject(value) && value["kind"] === "struct" && Array.isArray(value["layers"])) {
+    const out: { selector: string; declarations: Layer }[] = [];
+    for (const l of value["layers"] as Layer[]) {
+      const selector = textOfField(l["selector"]);
+      const decl = l["declarations"];
+      const first = decl && decl.kind === "struct" ? decl.layers[0] : undefined;
+      if (selector === undefined || first === undefined) return undefined;
+      out.push({ selector, declarations: first });
+    }
+    return out;
+  }
+  if (!isObject(value) || isExpr(value)) return undefined;
+  const out: { selector: string; declarations: Layer }[] = [];
+  for (const [selector, decl] of Object.entries(value)) {
+    if (!isObject(decl)) return undefined;
+    const fields: Record<string, Expr> = {};
+    for (const [k, x] of Object.entries(decl)) {
+      const e = asExpr(x);
+      if (e === undefined) return undefined;
+      fields[k] = e;
+    }
+    out.push({ selector, declarations: fields });
+  }
+  return out;
+}
+
+/** The text a declaration's value is written as, a reference standing as a placeholder (so a join's parts are read whole); undefined for an expression that is not text. */
+function textOfValue(e: Expr): string | undefined {
+  if (e.kind === "derive" && e.fn === "join") return e.args.map((a) => (a.kind === "literal" ? (textOfField(a) ?? "0") : "0")).join("");
+  return e.kind === "literal" ? textOfField(e) : undefined;
+}
+/** Why a declaration's value does not print: a number a property cannot take (`rotate: 45`), or text that ends or changes the declaration. */
+function valueProblem(property: string, e: Expr): KindProblem | undefined {
+  const v = literalOfField(e) as { kind?: string; value?: unknown } | undefined;
+  if (v?.kind === "number" && typeof v.value === "number") return cssNumberProblem(property);
+  const text = textOfValue(e);
+  return text === undefined ? undefined : unsafeTextProblem(text);
+}
+
+/** Why a value is not a keyframes block: one or more steps, each an offset (`from`, `to`, `N%` up to 100%, or a comma list) over one or more camelCase declarations. */
+export function keyframesProblem(value: unknown): KindProblem | undefined {
+  const steps = stepsOf(value);
+  if (steps === undefined || steps.length === 0)
+    return problem(`${JSON.stringify(value)} is not a keyframes block`, `write the steps by offset (${KEYFRAMES_EXAMPLE})`);
+  for (const { selector, declarations } of steps) {
+    if (!OFFSET_KEY.test(selector)) return problem(offsetMessage(selector).problem, offsetMessage(selector).fix ?? "");
+    const props = Object.keys(declarations);
+    if (props.length === 0) return problem(`the keyframe ${JSON.stringify(selector)} has no declarations`, "write its declarations (from: { opacity: 0 }), or remove it");
+    for (const p of props) {
+      if (!PROPERTY.test(p)) return problem(`${JSON.stringify(p)} in the keyframe ${JSON.stringify(selector)} is not a CSS property name`, "write a camelCase property (minHeight)");
+      const bad = valueProblem(p, declarations[p]!);
+      if (bad) return { problem: `${selector}.${p}: ${bad.problem}`, fix: bad.fix };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Prints a keyframes value as a block (ADR 0008 d3): the steps with their declarations as the theme wrote them (camelCase properties, values as expressions: how a property is
+ * spelled and a number gets its unit is the printer's, `cssPropertyName` and `cssDeclarationValue`). `settings.path` (the token's path) and `settings.prefix` name the block,
+ * the name a reference prints (`name` reference form); an alias token prints no block, its target's.
+ */
+export function printKeyframes(value: unknown, settings: Readonly<Record<string, unknown>> = {}): PrintedBlock {
+  const steps = stepsOf(value);
+  if (steps === undefined) throw new Error(`printKeyframes: ${JSON.stringify(value)} is not a keyframes block (an alias prints its target's block)`);
+  const prefix = typeof settings["prefix"] === "string" ? settings["prefix"] : "";
+  return {
+    block: {
+      ...(typeof settings["path"] === "string" && { name: referenceName(settings["path"], prefix) }),
+      steps: steps.map(({ selector, declarations }) => ({
+        selector: selector.replace(/\s*,\s*/g, ", "),
+        declarations: Object.entries(declarations).map(([property, e]) => ({ property, value: e })),
+      })),
+    },
+  };
+}
+
 /** A block is recognised by a key that starts as an offset (`from`, `to`, `N%`); `from` and `to` are reserved children. */
 export const keyframes = {
   structured: (s: Source): readonly Case[] => [[{ hasKey: LOOKS_LIKE_OFFSET }, keyframesObj(s)]],
@@ -166,6 +256,11 @@ export const keyframes = {
     const text = structuredString(s, { kind: "keyframes block", none: false, write: `the keyframes block (${KEYFRAMES_EXAMPLE})` });
     return { cases: [[{ type: "string" }, text]], text, pair: false, typeHint: oneObject("a keyframes block", "keyframes.fade-in, keyframes.slide") };
   },
+  // A reference prints the token's name, not a variable; a mode or a scope that re-values the token is an error (ADR 0008 d3).
+  reference: "name",
+  revaluedFix: "a keyframes block is the theme's and is read by name; a scope or a mode changes the values the block reads (a layout.spacing token a step refs), not the block",
+  check: keyframesProblem,
+  print: printKeyframes,
   // A child of a keyframes token holding only keys that are no field: an offset gone wrong (`spin: { start: { opacity: 1 } }`), not a group too deep.
   childHint: (keys: string[]): IssueText => offsetMessage(keys[0]!),
   reserved: [

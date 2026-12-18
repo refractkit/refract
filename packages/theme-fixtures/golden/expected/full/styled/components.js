@@ -324,7 +324,7 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
       --df-effects-opacity: 1;
       --df-effects-opacity-disabled: 0.45;
       --df-effects-shadow: 0 4px 8px -2px var(--df-colors-neutral-ink-10);
-      --df-effects-shadow-sm: 0 1px 2px 0 var(--df-colors-neutral-ink-6), 0 1px 3px 0 var(--df-colors-neutral-ink-10);
+      --df-effects-shadow-sm: 0 1px 2px var(--df-colors-neutral-ink-6), 0 1px 3px var(--df-colors-neutral-ink-10);
       --df-effects-shadow-focus: 0 0 0 3px var(--df-colors-focus);
       --df-animation-duration: 200ms;
       --df-animation-duration-fast: 100ms;

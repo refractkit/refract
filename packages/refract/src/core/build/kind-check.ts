@@ -21,7 +21,8 @@ const kindEntry = (sub: Subsystem, kind: string): KindSpec | undefined => {
 const asProblem = (r: unknown): KindProblem | undefined => (isPlain(r) && typeof r["problem"] === "string" ? { problem: r["problem"], fix: typeof r["fix"] === "string" ? r["fix"] : "" } : undefined);
 
 /** The messages of the kinds' `check` over the tokens of a merged theme (or a brand's theme), and the small-number note. */
-export function checkKinds(subsystems: readonly Subsystem[], merged: Readonly<Record<string, unknown>>, tokens: readonly Token[], context: Pick<Context, "rootSize">): Message[] {
+export function checkKinds(subsystems: readonly Subsystem[], merged: Readonly<Record<string, unknown>>, tokens: readonly Token[], context: Pick<Context, "rootSize">, scope = ""): Message[] {
+  const at = (p: string): string => (scope === "" ? p : `${scope}.${p}`);
   const data = slotData(subsystems);
   const out: Message[] = [];
   for (const t of tokens) {
@@ -33,10 +34,15 @@ export function checkKinds(subsystems: readonly Subsystem[], merged: Readonly<Re
     const slot = data[`${domain}.${key}`];
     const cells: [Expr, string][] = [[t.value, t.source ?? t.path], ...t.overrides.map((o): [Expr, string] => [o.value, o.source])];
     for (const [expr, path] of cells) {
-      if (expr.kind !== "literal" || !entry?.check) continue;
-      const bad = asProblem(entry.check(expr.value, { ...(slot?.min !== undefined && { min: slot.min }) }));
+      // a literal is checked by its value, a structured value (the model's `struct`) as the whole expression
+      if ((expr.kind !== "literal" && expr.kind !== "struct") || !entry?.check) continue;
+      const bad = asProblem(entry.check(expr.kind === "literal" ? expr.value : expr, { ...(slot?.min !== undefined && { min: slot.min }) }));
       if (bad) out.push(msg("shape.out-of-range", path, bad.problem, bad.fix));
     }
+    // a token of a `name` kind is read by name, so no mode, table or width re-values it (ADR 0008 d3)
+    if (entry?.reference === "name")
+      for (const o of t.overrides)
+        out.push(msg("build.name-kind-revalued", o.source, `${at(t.path)} is read by its name, and ${at(o.source)} gives it another value under a condition`, `write ${t.path} once, with no modes, theme table or width table; a name cannot follow a mode${entry.revaluedFix ? `. ${entry.revaluedFix}` : ""}`));
     // a slot's own base: a number under 4 where the slot prints rem
     const written = isPlain(merged[domain]) && isPlain((merged[domain] as Record<string, unknown>)[key!]) ? ((merged[domain] as Record<string, Record<string, unknown>>)[key!]!["unit"] as unknown) : undefined;
     const unit = typeof written === "string" ? written : slot?.unit;
@@ -50,6 +56,35 @@ export function checkKinds(subsystems: readonly Subsystem[], merged: Readonly<Re
           `did you mean ${v.value * context.rootSize}? (${v.value * context.rootSize}px prints ${v.value}rem; or write the string "${v.value}rem")`,
         ),
       );
+  }
+  return out;
+}
+
+/** The expression's canonical text: object keys sorted, a struct's layers sorted (an offset's place in a block says nothing), so a restatement in another order is the same value. */
+function canon(v: unknown, key = ""): string {
+  if (Array.isArray(v)) {
+    const items = v.map((x) => canon(x));
+    return `[${(key === "layers" ? items.sort() : items).join(",")}]`;
+  }
+  if (isPlain(v)) return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k], k)}`).join(",")}}`;
+  return JSON.stringify(v) ?? "null";
+}
+
+/**
+ * A scope (a brand) re-values a `name` kind token when its full form holds another value than the theme's for a token the theme has (ADR 0008 d3, ADR 0003 d7): an error naming
+ * the token, at the path the brand wrote. A token the theme lacks is the brand's own, and fine. `base` is the theme's tokens, `brand` the brand's full form, `scope` its name (`brands.snappy`).
+ */
+export function checkNameKinds(subsystems: readonly Subsystem[], base: readonly Token[], brand: readonly Token[], scope = ""): Message[] {
+  const out: Message[] = [];
+  const own = new Map(base.map((t) => [t.path, canon(t.value)]));
+  for (const t of brand) {
+    const [domain, key] = t.path.split(".") as [string, string | undefined];
+    const sub = subsystems.find((s) => s.key === domain);
+    const spec = sub && key !== undefined ? sub.schema[key] ?? sub.schema["*"] : undefined;
+    const entry = sub && spec && spec.tag === "token" ? kindEntry(sub, spec.kind) : undefined;
+    if (entry?.reference !== "name" || !own.has(t.path)) continue;
+    if (own.get(t.path) !== canon(t.value))
+      out.push(msg("build.name-kind-revalued", t.source ?? t.path, `${scope === "" ? "" : `${scope}.`}${t.path} is read by its name, and this scope gives it another value than the theme's`, `remove it from the scope.${entry.revaluedFix ? ` ${entry.revaluedFix}` : ""}`));
   }
   return out;
 }

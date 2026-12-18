@@ -2949,7 +2949,7 @@
         "dep": [],
         "decls": [
           {
-            "text": "0 1px 2px 0 var(--df-colors-neutral-ink-6), 0 1px 3px 0 var(--df-colors-neutral-ink-10)",
+            "text": "0 1px 2px var(--df-colors-neutral-ink-6), 0 1px 3px var(--df-colors-neutral-ink-10)",
             "refs": [
               "colors.neutral.ink-6",
               "colors.neutral.ink-10"

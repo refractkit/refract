@@ -81,6 +81,7 @@ export const CODES = {
   "build.token-pair": code("error", "build", "token-pair"),
   "build.token-width-tie": code("error", "build", "token-width-tie"),
   "build.not-yet": code("warning", "build", "not-yet"),
+  "build.name-kind-revalued": code("error", "build", "name-kind-revalued"),
   "build.unit-small": code("warning", "build", "unit-small"),
   "build.hook-failed": code("error", "build", "hook-failed"),
   "build.no-generator": code("error", "build", "no-generator"),

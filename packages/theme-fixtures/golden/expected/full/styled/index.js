@@ -183,7 +183,7 @@ export const theme = {
     },
     shadow: {
       DEFAULT: "0 4px 8px -2px rgb(11 10 15 / 0.1)",
-      sm: "0 1px 2px 0 rgb(11 10 15 / 0.06), 0 1px 3px 0 rgb(11 10 15 / 0.1)",
+      sm: "0 1px 2px rgb(11 10 15 / 0.06), 0 1px 3px rgb(11 10 15 / 0.1)",
       focus: "0 0 0 3px #8d5bed",
     },
   },
