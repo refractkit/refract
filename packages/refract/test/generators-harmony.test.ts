@@ -12,7 +12,7 @@ import { normalizeColour, parseColour } from "../src/core/colour/index";
 import type { ColourValue } from "../src/core/colour/index";
 import { mappedChroma } from "../src/core/colour/gamut";
 import { oklchText } from "../src/core/colour/text";
-import { checkPrintedNames, runTokens } from "../src/core/build/hooks";
+import { checkPrintedNames, runTokens, tokenNames } from "../src/core/build/hooks";
 import { evaluateChain } from "../src/core/functions/index";
 import type { FunctionTable } from "../src/core/functions/index";
 import type { KindTable } from "../src/core/functions/evaluate";
@@ -42,7 +42,7 @@ function stage(theme: R, fresh: string[] = []) {
   const units = unitDefaults(SUBSYSTEMS);
   const walked = buildTokens(raw, context, { grammar: RawTheme, units });
   const ran = runTokens(SUBSYSTEMS, raw as Record<string, unknown>, { grammar: RawTheme, context, units, fresh: new Set(fresh) }, walked.tokens, walked.messages);
-  return { tokens: Object.fromEntries(ran.value.map((t) => [t.path, t])) as Record<string, Token>, list: ran.value, messages: [...ran.messages, ...checkPrintedNames(ran.value, ran.origins)] };
+  return { tokens: Object.fromEntries(ran.value.map((t) => [t.path, t])) as Record<string, Token>, list: ran.value, messages: [...ran.messages, ...checkPrintedNames(tokenNames(ran.value), ran.origins)] };
 }
 const problems = (messages: readonly { level: string }[]) => messages.filter((m) => m.level === "error" || m.level === "warning");
 const colourOf = (text: string): ColourValue => normalizeColour((parseColour(text) as { colour: ColourValue }).colour).colour;

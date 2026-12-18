@@ -13,7 +13,7 @@ import { isPlain } from "../schema/builder.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { CORE_SUBSYSTEM } from "../registry.js";
-import { variableName } from "../names/index.js";
+import { kebab, toggleName, variableName } from "../names/index.js";
 import type { CheckQuery, GeneratorSeed, HookContext, Slice, Subsystem, ValuesQuery } from "../subsystem.js";
 import { slotData } from "../subsystem.js";
 import { evaluateExpr } from "../functions/expression.js";
@@ -104,26 +104,58 @@ export interface Origin {
   readonly clash?: NonNullable<Subsystem["generators"]>[string]["clash"];
 }
 
+/** What the model defines that prints a name: the spelling, the authored path it comes from and its kind. */
+export interface PrintedName {
+  /** The printed spelling, prefix included (`--df-colors-brand`). */
+  name: string;
+  /** The authored dotted path (or `mode.value`, `component.var`, ...): each segment is compared in its kebab form. */
+  source: string;
+  kind: "token" | "toggle" | "component-var" | "mixin-var" | "sequence-name" | "class";
+  /** The token, when `kind` is `token` (a generator's clash words read it). */
+  token?: Token;
+}
+/** The tokens as printed names. */
+export const tokenNames = (tokens: readonly Token[], prefix = ""): PrintedName[] => tokens.map((token) => ({ name: variableName(token.path, { prefix }), source: token.path, kind: "token" as const, token }));
+/** The toggles of the mode registry as printed names (an on/off mode's `on` and `off`; a values mode's every value). */
+export const toggleNames = (modes: Context["modes"], prefix = ""): PrintedName[] =>
+  Object.entries(modes).flatMap(([mode, info]) => (info.kind === "onOff" ? ["on", "off"] : info.values).map((v) => ({ name: toggleName(mode, v, { prefix }), source: `${mode}.${v}`, kind: "toggle" as const })));
+
 /**
- * One uniqueness pass over the printed names of the finished tokens (C26): two tokens that print one variable (`colors.info.complement` and the member `colors.info-complement`) are an
- * error naming the variable, one per variable. The token a generator that has `clash` words made speaks for the clash (its words); otherwise it is the generic one. The path is the other token.
+ * One uniqueness pass over every printed name the model defines (C26, Q737): a group is two or more names that print one spelling (compared case-folded) or share a per-segment kebab form of the
+ * authored path (`a.iconButton` and `a.icon-button`; dot-joined, so `a.fooBar` and `a.foo.bar` stay distinct). One `name.clash` per group, naming every member in its own spelling. The token a
+ * generator that has `clash` words made speaks for a token-only clash (its words). Per-output clashes (Sass `-`/`_`, camel identifiers) are each adapter's, through `ctx.report`.
+ * Class collisions across components, component and mixin variables and keyframes arrive here when the model holds them (the rules and component stages; this stage has the tokens and the modes).
  */
-export function checkPrintedNames(tokens: readonly Token[], origins: ReadonlyMap<Token, Origin>, prefix = ""): Message[] {
-  const groups = new Map<string, Token[]>();
-  for (const t of tokens) groups.set(variableName(t.path), [...(groups.get(variableName(t.path)) ?? []), t]);
+export function checkPrintedNames(items: readonly PrintedName[], origins: ReadonlyMap<Token, Origin>): Message[] {
+  const kebabPath = (p: string): string => p.split(".").map(kebab).join(".");
+  // union-find over the two keys: a name joins every name sharing either key
+  const parent = new Map<PrintedName, PrintedName>(items.map((i) => [i, i]));
+  const find = (i: PrintedName): PrintedName => (parent.get(i) === i ? i : find(parent.get(i)!));
+  for (const keyOf of [(i: PrintedName) => i.name.toLowerCase(), (i: PrintedName) => kebabPath(i.source)]) {
+    const seen = new Map<string, PrintedName>();
+    for (const i of items) {
+      const first = seen.get(keyOf(i));
+      if (!first) seen.set(keyOf(i), i);
+      else parent.set(find(i), find(first));
+    }
+  }
+  const byRoot = new Map<PrintedName, PrintedName[]>();
+  for (const i of items) byRoot.set(find(i), [...(byRoot.get(find(i)) ?? []), i]);
+  const groups = [...byRoot.values()].filter((g) => g.length > 1);
   const out: Message[] = [];
-  for (const group of groups.values()) {
-    if (group.length < 2) continue;
-    const variable = variableName(group[0]!.path, prefix);
-    const speaker = [...group].reverse().find((t) => origins.get(t)?.clash);
+  for (const group of groups) {
+    const members = group;
+    const speaker = members.length === 2 && members.every((m) => m.token) ? [...members].reverse().find((m) => origins.get(m.token!)?.clash) : undefined;
     if (speaker) {
-      const o = origins.get(speaker)!;
-      const other = group.find((t) => t !== speaker)!;
-      const words = o.clash!({ path: speaker.path, seed: o.seed, data: o.data }, { path: other.path, ...(origins.get(other) && { generatedBy: origins.get(other)!.seed }) }, variable);
-      out.push({ ...msg("name.clash", other.path, words.problem, words.fix), sources: [{ path: `${o.seed}.${o.key}` }] });
+      const o = origins.get(speaker.token!)!;
+      const other = members.find((m) => m !== speaker)!;
+      const words = o.clash!({ path: speaker.source, seed: o.seed, data: o.data }, { path: other.source, ...(origins.get(other.token!) && { generatedBy: origins.get(other.token!)!.seed }) }, members[0]!.name);
+      out.push({ ...msg("name.clash", other.source, words.problem, words.fix), sources: [{ path: `${o.seed}.${o.key}` }] });
     } else {
-      const [a, b] = [group[0]!, group[group.length - 1]!];
-      out.push({ ...msg("name.clash", b.path, `${a.path} and ${b.path} both print ${variable}`, "rename one of them"), sources: [{ path: a.path }] });
+      const spelled = members.map((m) => `${m.source} (${m.name})`);
+      const list = spelled.length === 2 ? spelled.join(" and ") : `${spelled.slice(0, -1).join(", ")} and ${spelled[spelled.length - 1]}`;
+      const last = members[members.length - 1]!;
+      out.push({ ...msg("name.clash", last.source, `${list} print the same name`, "rename one of them"), sources: members.slice(0, -1).map((m) => ({ path: m.source })) });
     }
   }
   return out;

@@ -46,7 +46,7 @@ import { validateReferences } from "../model/validate-refs.js";
 import { checkShape, formatPath, isPlain } from "../schema/index.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
-import { checkPrintedNames, runChecks, runStructures, runTokens } from "./hooks.js";
+import { checkPrintedNames, tokenNames, toggleNames, runChecks, runStructures, runTokens } from "./hooks.js";
 import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { settingsContext, unitDefaults } from "../subsystem.js";
@@ -361,12 +361,12 @@ const tokensStage: StageFn = (s) => {
   const r = buildTokens(s.merged as RawThemeInput, s.context!, { grammar: s.grammar, units });
   const ran = runTokens(subs, s.merged!, { grammar: s.grammar, context: s.context!, units, ...(s.fresh && { fresh: s.fresh }) }, r.tokens, r.messages);
   s.tokens = ran.value;
-  emit(s, [...ran.messages, ...checkPrintedNames(ran.value, ran.origins, s.config?.prefix), ...checkKinds(subs, s.merged!, ran.value, s.context!)]);
+  emit(s, [...ran.messages, ...checkPrintedNames([...tokenNames(ran.value, s.config?.prefix), ...toggleNames(s.context!.modes, s.config?.prefix)], ran.origins), ...checkKinds(subs, s.merged!, ran.value, s.context!)]);
   for (const b of s.brands) {
     const t = buildTokens(b.theme as RawThemeInput, b.context!, { grammar: s.grammar, units });
     const bran = runTokens(subs, b.theme, { grammar: s.grammar, context: b.context!, units, ...(b.fresh && { fresh: b.fresh }) }, t.tokens, t.messages);
     b.tokens = bran.value;
-    t.messages = [...bran.messages, ...checkPrintedNames(bran.value, bran.origins, s.config?.prefix), ...checkKinds(subs, b.theme, bran.value, b.context!, `brands.${b.name}`), ...checkNameKinds(subs, ran.value, bran.value, `brands.${b.name}`)];
+    t.messages = [...bran.messages, ...checkPrintedNames([...tokenNames(bran.value, s.config?.prefix), ...toggleNames(b.context!.modes, s.config?.prefix)], bran.origins), ...checkKinds(subs, b.theme, bran.value, b.context!, `brands.${b.name}`), ...checkNameKinds(subs, ran.value, bran.value, `brands.${b.name}`)];
     emit(s, brandFound(s, b, t.messages));
   }
   return "ran";
