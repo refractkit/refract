@@ -7,6 +7,7 @@ import { LENGTH_UNITS } from "../grammar/literals.js";
 import { parseAlias } from "../grammar/values.js";
 import { nearest } from "../schema/builder.js";
 import type { ArgumentSpec, FnContext, FnValue, FunctionSpec, KindSpec, RangeSpec } from "../subsystem.js";
+import { isObj } from "../is-obj.js";
 
 /** The functions by name: core's and every subsystem's, merged by the registry (a name has one owner). */
 export type FunctionTable = Readonly<Record<string, FunctionSpec>>;
@@ -44,7 +45,6 @@ export interface ChainResult {
   readonly messages: readonly Message[];
 }
 
-const isPlain = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const LENGTH = new RegExp(`^([+-]?(?:\\d+\\.?\\d*|\\.\\d+))(${[...LENGTH_UNITS].sort((a, b) => b.length - a.length).join("|")})$`, "i");
 
 /** A literal operand: a number, a length string (`"8px"`) or any other string (`kind: "string"`; a function that takes colours reads it by the kind's `parse`). */
@@ -59,13 +59,13 @@ export function literalOperand(v: unknown): FnValue | undefined {
 /** The path a `{ ref }` or alias reads, or undefined. */
 export function refPath(v: unknown): string | undefined {
   if (typeof v === "string") return parseAlias(v);
-  return isPlain(v) && typeof v["ref"] === "string" && (v["modifiers"] === undefined || (Array.isArray(v["modifiers"]) && v["modifiers"].length === 0)) && Object.keys(v).every((k) => k === "ref" || k === "modifiers") ? v["ref"] : undefined;
+  return isObj(v) && typeof v["ref"] === "string" && (v["modifiers"] === undefined || (Array.isArray(v["modifiers"]) && v["modifiers"].length === 0)) && Object.keys(v).every((k) => k === "ref" || k === "modifiers") ? v["ref"] : undefined;
 }
 /** A nested derivation: `{ ref, modifiers: [≥ 1] }`. */
-const isDerivation = (v: unknown): v is { ref: string; modifiers: unknown[] } => isPlain(v) && typeof v["ref"] === "string" && Array.isArray(v["modifiers"]) && v["modifiers"].length > 0;
+const isDerivation = (v: unknown): v is { ref: string; modifiers: unknown[] } => isObj(v) && typeof v["ref"] === "string" && Array.isArray(v["modifiers"]) && v["modifiers"].length > 0;
 
 const mk = (code: keyof typeof CODES, path: string, problem: string, fix: string): Message => ({ code, level: CODES[code].level, path, problem, fix });
-const show = (v: unknown): string => (typeof v === "string" ? JSON.stringify(v) : isPlain(v) || Array.isArray(v) ? JSON.stringify(v) : String(v));
+const show = (v: unknown): string => (typeof v === "string" ? JSON.stringify(v) : isObj(v) || Array.isArray(v) ? JSON.stringify(v) : String(v));
 const inRange = (n: number, r: RangeSpec | undefined): boolean => r === undefined || ((r.min === undefined || (r.exclusiveMin ? n > r.min : n >= r.min)) && (r.max === undefined || n <= r.max));
 const rangeText = (r: RangeSpec): string => (r.min !== undefined && r.max !== undefined ? `${r.min} to ${r.max}` : r.min !== undefined ? `${r.exclusiveMin ? "above" : "at least"} ${r.min}` : `at most ${r.max}`);
 const a = (kind: string): string => (/^[aeiou]/.test(kind) ? `an ${kind}` : `a ${kind}`);
@@ -94,7 +94,7 @@ export function evaluateChain(source: FnValue, modifiers: unknown, context: Eval
     const at = `${context.path}.modifiers[${i}]`;
     const entry = modifiers[i];
     const fail = (m: Message): ChainResult => done({ messages: [...messages, m] });
-    if (!isPlain(entry) || Object.keys(entry).length !== 1) {
+    if (!isObj(entry) || Object.keys(entry).length !== 1) {
       return fail(mk("value.function-entry", at, `a modifier is an object with one function, ${show(entry)} is not`, "write one function per entry: { alpha: 0.5 }, then the next entry for the next function"));
     }
     const name = Object.keys(entry)[0]!;
@@ -178,7 +178,7 @@ function argument(spec: FunctionSpec, name: string, arg: unknown, source: { kind
   const bad = (problem: string, fix: string, code: "value.function-argument" | "value.function-kind" = "value.function-argument", path = at) => ({ ok: false as const, message: mk(code, path, problem, fix) });
   if (!schema) return { ok: true, value: arg, messages: [] };
   if (schema.form === "keys") {
-    if (!isPlain(arg) || Object.keys(arg).length === 0) return bad(`${name} takes ${schema.describe}, ${show(arg)} is not`, schema.fix);
+    if (!isObj(arg) || Object.keys(arg).length === 0) return bad(`${name} takes ${schema.describe}, ${show(arg)} is not`, schema.fix);
     const out: Record<string, number> = {};
     for (const [k, v] of Object.entries(arg)) {
       const r = Object.prototype.hasOwnProperty.call(schema.keys, k) ? schema.keys[k] : undefined;
@@ -250,7 +250,7 @@ function candidates(schema: Extract<ArgumentSpec, { form: "candidates" }>, name:
   let list: unknown;
   let method = schema.methods[0]!;
   if (Array.isArray(arg)) list = arg;
-  else if (isPlain(arg)) {
+  else if (isObj(arg)) {
     for (const k of Object.keys(arg)) {
       if (k !== "candidates" && k !== "method") {
         const near = nearest(k, ["candidates", "method"]);

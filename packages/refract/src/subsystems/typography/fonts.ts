@@ -2,11 +2,10 @@
 // unquoted family is identifiers (`Inter`, `Playfair Display`); a name with anything else is written in quotes.
 import { unsafeTextProblem } from "../../core/kinds-structured.js";
 import type { KindProblem } from "../../core/subsystem.js";
+import { isObj, q } from "../../core/is-obj.js";
 
 const IDENT = /^-?[A-Za-z_][A-Za-z0-9_-]*$/;
 const FIX = 'write the stack as one string ("Inter, system-ui, sans-serif"), a family with a space or a digit in quotes ("\'Playfair Display\', serif")';
-const q = (v: unknown): string => (typeof v === "string" ? JSON.stringify(v) : String(v));
-const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 
 /** Why a value is not a font stack, or undefined. Takes the model's value or the written one; `{ literal }` and CSS text are the author's. */
 export function fontStackProblem(v: unknown): KindProblem | undefined {

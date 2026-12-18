@@ -7,12 +7,12 @@ import { arr, bool, choice, def, lit, nearest, num, obj, oneOf, opt, rec, req, s
 import type { IssueText, RefineIssue, RefineRule, StrNode } from "../schema/builder.js";
 import { ADAPTER_OPTIONS, ADAPTER_SHORT, instanceName, isBuiltIn, isReservedName, optionsOf } from "./adapters.js";
 import { LEGACY_CONFIG_DENY, legacyAdapterText, legacyTargetText } from "./legacy.js";
+import { isObj } from "../is-obj.js";
 
 /** A prefix is empty (unprefixed names) or starts a CSS identifier. */
 const PREFIX = str({ pattern: /^(?:[A-Za-z_][A-Za-z0-9_-]*)?$/, what: "a prefix", patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not a prefix`, fix: 'use letters, digits, hyphens and underscores, starting with a letter, or "" for unprefixed names' }) });
 const nonEmpty = (what: string, fix: string): StrNode => str({ pattern: /\S/, what, patternMsg: () => ({ problem: `${what} is empty`, fix }) });
 const list = (xs: readonly string[]): string => xs.join(", ");
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 // ---- messages (Q499): `{ <code>: "off" | "note" | "warning" | "error" }`
 
@@ -126,7 +126,7 @@ const AdapterInstance = def("AdapterInstance", () =>
       skip: opt(arr(str())),
       sourceMap: opt(bool()),
       minify: opt(bool()),
-      banner: opt(str({ what: "the banner text", typeHint: (v) => (v === true || isRecord(v) ? "write the banner text as a string" : undefined) })),
+      banner: opt(str({ what: "the banner text", typeHint: (v) => (v === true || isObj(v) ? "write the banner text as a string" : undefined) })),
       forcedColors: opt(bool()),
       readable: opt(bool()),
       shadow: opt(oneOf(["inherit", "isolated"])),
@@ -139,7 +139,7 @@ const AdapterInstance = def("AdapterInstance", () =>
 
 const instanceNameOf = (item: unknown): string => {
   if (typeof item === "string") return instanceName(item);
-  if (isRecord(item) && typeof item["use"] === "string") return instanceName(item["use"], typeof item["name"] === "string" ? item["name"] : undefined);
+  if (isObj(item) && typeof item["use"] === "string") return instanceName(item["use"], typeof item["name"] === "string" ? item["name"] : undefined);
   return "";
 };
 const Adapters = arr(
@@ -199,7 +199,7 @@ const fileName = (p: string): string => p.replace(/^.*[/\\]/, "").replace(/\.[^.
 /** The name an entry goes by: its `name`, else its file's (ADR 0006 decision 2, Q475). An entry given as a raw theme with no `name` has none. */
 const entryName = (e: unknown): string | undefined => {
   if (typeof e === "string") return fileName(e);
-  if (!isRecord(e)) return undefined;
+  if (!isObj(e)) return undefined;
   if (typeof e["name"] === "string") return e["name"];
   return typeof e["theme"] === "string" ? fileName(e["theme"]) : undefined;
 };
@@ -234,8 +234,8 @@ const configRules: RefineRule[] = [
     rule: (v): RefineIssue[] =>
       Array.isArray(v["themes"])
         ? v["themes"].flatMap((e, i) => {
-            const named = isRecord(e) && typeof e["name"] === "string";
-            const file = typeof e === "string" ? e : isRecord(e) && typeof e["theme"] === "string" ? e["theme"] : undefined;
+            const named = isObj(e) && typeof e["name"] === "string";
+            const file = typeof e === "string" ? e : isObj(e) && typeof e["theme"] === "string" ? e["theme"] : undefined;
             const derived = file === undefined || named ? undefined : fileName(file);
             return derived !== undefined && !THEME_NAME.test(derived)
               ? [{ path: ["themes", i], text: { problem: `the theme name taken from ${JSON.stringify(file)} is ${JSON.stringify(derived)}, which is not a theme name`, fix: "set `name` in the long form: { name: \"…\", theme: " + JSON.stringify(file) + " }", code: "name.invalid" as const } }]
@@ -256,7 +256,7 @@ const configRules: RefineRule[] = [
     rule: (v): RefineIssue[] =>
       Array.isArray(v["adapters"])
         ? v["adapters"].flatMap((a, i) => {
-            const use = isRecord(a) ? a["use"] : undefined;
+            const use = isObj(a) ? a["use"] : undefined;
             return typeof use === "string" && !isBuiltIn(use) && Object.keys(a as object).some((k) => k !== "use")
               ? [{ path: ["adapters", i], text: { problem: `"${use}" is not a built-in adapter, so its options are not checked`, fix: "check them against the adapter's own documentation", code: "config.adapter-unchecked" as const } }]
               : [];
@@ -269,7 +269,7 @@ const configRules: RefineRule[] = [
       v["strategy"] !== "atomic" || !Array.isArray(v["adapters"])
         ? []
         : v["adapters"].flatMap((a, i) =>
-            isRecord(a) && a["files"] !== undefined
+            isObj(a) && a["files"] !== undefined
               ? [{ path: ["adapters", i, "files"], text: { problem: 'files: "components" is not available under strategy "atomic": atoms are shared across components', fix: 'remove files, or use strategy "composed"', code: "config.atomic-files" as const } }]
               : [],
           ),
@@ -280,7 +280,7 @@ const configRules: RefineRule[] = [
       if (!Array.isArray(v["adapters"])) return [];
       const names = themeNames(v["themes"]);
       return v["adapters"].flatMap((a, i) =>
-        isRecord(a) && typeof a["theme"] === "string" && !names.includes(a["theme"])
+        isObj(a) && typeof a["theme"] === "string" && !names.includes(a["theme"])
           ? [{ path: ["adapters", i, "theme"], text: { problem: `"${a["theme"]}" names no themes entry`, fix: `the entries are ${list(names)}`, code: "config.unknown-theme" as const } }]
           : [],
       );

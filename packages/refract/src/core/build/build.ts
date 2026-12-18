@@ -15,7 +15,7 @@
 //   rules       the rules of the components, mixins, globals, utilities                        — STUB (not built yet)
 //   references  every reference, with did-you-mean                                             — model (each brand's full form too)
 //   literals    literals that are paths or hold `var(`, names                                  — model (each brand's full form too)
-//   values      the value of each token per mode combination                                   — STUB (not built yet)
+//   values      the value of each token per mode combination, over the theme and every brand   — core (`values.ts`)
 //   adapters    each configured instance prints; one that can't fails alone                    — instances run when an adapter is supplied
 //
 // The stop rule (ADR 0011 decision 10): a shape error (or a merge error) stops the run before the model stages, so no model message follows a shape error; the model stages
@@ -48,9 +48,11 @@ import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { checkPrintedNames, runChecks, runStructures, runTokens } from "./hooks.js";
 import { rawThemeOf } from "../grammar/top.js";
-import { catalogueOf, checkRegistry } from "../registry.js";
+import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameKinds } from "./kind-check.js";
+import { registerValues, resolveValues } from "./values.js";
+import { tablesOf } from "../functions/tables.js";
 import type { Subsystem } from "../subsystem.js";
 import { orderByPosition, placeMessage, writerLayer } from "./json-positions.js";
 import type { Locator } from "./json-positions.js";
@@ -401,13 +403,26 @@ function fluidPaths(raw: Dict, grammar: AnyNode): string[] {
 const notYetKey = (row: NotYet, path: string): Message =>
   msg("build.not-yet", path, `${row.feature} is not supported yet (arrives in ${whenOf(row)})`, "remove it, or keep it: it is skipped until then");
 
-/** Stub: the value of each token per mode combination (not built yet). It reports the `fluid` keys it would have built. */
+/** The values (ADR 0008 decision 4, step 7): each token's reads, `vary`, `dep`, form and value per mode combination, over the theme and every brand, then the build-report checks on the finished model. */
 const valuesStage: StageFn = (s) => {
   emit(s, fluidPaths(s.merged!, s.grammar).map((p) => notYetKey(NOT_YET_KEYS["fluid"]!, p)));
-  if (s.model !== undefined) emit(s, runChecks(s.grammars.subsystems, s.model, { theme: s.merged!, brands: s.brands.filter((b) => b.tokens).map((b) => ({ name: b.name, tokens: b.tokens! })) }));
+  const subs = [CORE_SUBSYSTEM, ...s.grammars.subsystems];
+  const brands = s.brands.filter((b) => b.context && b.tokens);
+  const r = resolveValues([{ scope: "", tokens: s.tokens!, context: s.context! }, ...brands.map((b) => ({ scope: `brands.${b.name}`, tokens: b.tokens!, context: b.context! }))], tablesOf(subs), s.context!.rootSize);
+  s.tokens = r.tokens[0]!;
+  emit(s, r.messages[0]!);
+  brands.forEach((b, i) => {
+    b.tokens = r.tokens[i + 1]!;
+    emit(s, brandFound(s, b, r.messages[i + 1]!));
+  });
+  if (s.model !== undefined) {
+    s.model = { ...s.model, tokens: s.tokens };
+    registerValues(s.model, r.at[0]!);
+    emit(s, runChecks(s.grammars.subsystems, s.model, { theme: s.merged!, brands: s.brands.filter((b) => b.tokens).map((b) => ({ name: b.name, tokens: b.tokens! })) }));
+  }
   // a brand's build reports run on its own model (it has no `structures`: those make the theme's rules, not a brand's)
   for (const b of s.brands) if (b.context && b.tokens) emit(s, brandFound(s, b, runChecks(s.grammars.subsystems, { context: b.context, tokens: b.tokens, rules: [] }, { theme: b.theme, brand: b.name })));
-  return "stub";
+  return "ran";
 };
 
 /** Stub: the rules of the components, mixins, globals and utilities (not built yet). It reports the keys it would have built. */

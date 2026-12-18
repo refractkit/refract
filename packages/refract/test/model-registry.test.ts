@@ -147,11 +147,13 @@ describe("breakpoints and containers (acceptance 3)", () => {
     expect(notes(r)).toEqual([]);
     expect(errors(implied({ breakpoints: true, layout: { gutters: { base: 16, at: { md: 24, "3xl": 32 } } } })).map((m) => m.path)).toEqual(["layout.gutters.at.3xl"]);
   });
-  const cards = (cond: object) => ({ components: { card: { parts: { root: { container: true, when: [{ if: { container: cond }, css: { padding: "1rem" } }] } } } } });
+  const cards = (cond: object, container = true) => ({ components: { card: { parts: { root: { ...(container && { container: true }), when: [{ if: { container: cond }, css: { padding: "1rem" } }] } } } } });
   it("a container read is checked against the declared containers: never implied", () => {
     const ok = implied({ containers: { $sizes: { sm: 280, md: 440 }, card: {} }, ...cards({ card: "md" }) });
     expect(ok).toEqual({ implied: {}, messages: [] });
-    const e = errors(implied(cards({ card: "md" })));
+    // the component's own `container: true` declares the container named after it (ADR 0004 decision 2), on the shared sizes: the read of a size the theme has none of is the size's error
+    expect(errors(implied(cards({ card: "md" })))[0]!.problem).toContain('has no size "md"');
+    const e = errors(implied(cards({ card: "md" }, false)));
     expect(e.map((m) => [m.code, m.path])).toEqual([["build.container-unknown", "components.card.parts.root.when[0].if.container.card"]]);
     expect(e[0]!.problem).toContain("never implied");
   });
@@ -418,6 +420,9 @@ describe.skipIf(!existsSync(EXAMPLES))("the reference examples build a full regi
   it("containers/01: a container that is not declared errors, naming it", async () => {
     const raw = structuredClone((await import(/* @vite-ignore */ path.join(EXAMPLES, "containers/01-one-container.ts"))).default) as R;
     delete raw["containers"]["card"];
+    // the part's `container: true` still declares it (ADR 0004 decision 2): the read is undeclared only once the part stops establishing one
+    expect(errors(impliedRegistry(structuredClone(raw) as never, { grammar: RawTheme }))).toEqual([]);
+    delete raw["components"]["card"]["parts"]["root"]["container"];
     const e = errors(impliedRegistry(raw as never, { grammar: RawTheme }));
     expect(e.length).toBeGreaterThan(0);
     expect(e.every((m) => m.code === "build.container-unknown" && m.problem.includes('"card"'))).toBe(true);

@@ -19,6 +19,7 @@ import type { Message } from "./messages/index.js";
 import type { Code } from "./messages/codes.js";
 import { bool, choice, nearest, nil, obj, oneOf, opt } from "./schema/builder.js";
 import type { AnyNode, Case, DefNode, IssueText, Path, Prop } from "./schema/builder.js";
+import { isObj } from "./is-obj.js";
 
 /** A problem with a value, in the words of a message: what is wrong and what to write. */
 export interface KindProblem {
@@ -451,7 +452,7 @@ export function unitDefaults(subsystems: readonly Subsystem[]): Record<string, s
 }
 /** What `print` needs of a slot: its unit (the token's written `unit`, else the slot's default) and the theme's `rootSize`. `token` is the slot's raw token as written. */
 export function printSettingsOf(slot: TokenSlot, token: unknown, context: Pick<Context, "rootSize">): { unit?: string; rootSize: number } {
-  const written = isObject(token) && typeof token["unit"] === "string" ? token["unit"] : undefined;
+  const written = isObj(token) && typeof token["unit"] === "string" ? token["unit"] : undefined;
   const unit = written ?? slot.unit;
   return { ...(unit !== undefined && { unit }), rootSize: context.rootSize };
 }
@@ -460,16 +461,15 @@ const KIND_KEYS = ["model", "literal", "structured", "reserved", "childReserved"
 const KIND_FUNCTIONS = ["literal", "structured", "childHint", "check", "print", "normalize", "parse", "readBy"];
 /** A function's `argument`: a known form with its own parts (a kind for an operand or candidates, keys for `keys`, methods and a minimum for candidates). */
 function argumentOk(a: unknown): boolean {
-  if (!isObject(a)) return false;
+  if (!isObj(a)) return false;
   const text = (k: string): boolean => typeof a[k] === "string" && (a[k] as string) !== "";
   if (!text("describe") || !text("fix")) return false;
   if (a["form"] === "operand") return text("kind") && typeof a["ref"] === "boolean" && typeof a["derivation"] === "boolean";
-  if (a["form"] === "keys") return isObject(a["keys"]) && Object.keys(a["keys"]).length > 0;
+  if (a["form"] === "keys") return isObj(a["keys"]) && Object.keys(a["keys"]).length > 0;
   if (a["form"] === "candidates") return text("kind") && Array.isArray(a["methods"]) && a["methods"].length > 0 && a["methods"].every((m) => typeof m === "string" && m !== "") && Number.isInteger(a["min"]) && (a["min"] as number) >= 1;
   return false;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const isFn = (v: unknown): boolean => typeof v === "function";
 
 /** A hook that is wrong is a programming error found at start-up: the message names the subsystem and the hook. */
@@ -484,11 +484,11 @@ function checkHooks(sub: Record<string, unknown>): void {
       bad(h, `unknown hook${near ? ` (did you mean "${near}"?)` : ""}; the hooks are ${HOOKS.join(", ")}`);
     }
   }
-  if (!isObject(sub["schema"])) bad("schema", "required: an object of slots");
+  if (!isObj(sub["schema"])) bad("schema", "required: an object of slots");
   if (sub["kinds"] !== undefined) {
-    if (!isObject(sub["kinds"])) bad("kinds", "an object of kind entries");
+    if (!isObj(sub["kinds"])) bad("kinds", "an object of kind entries");
     for (const [k, e] of Object.entries(sub["kinds"] as Record<string, unknown>)) {
-      if (!isObject(e)) bad(`kinds.${k}`, "a kind entry is an object");
+      if (!isObj(e)) bad(`kinds.${k}`, "a kind entry is an object");
       for (const f of Object.keys(e as object)) {
         if (!KIND_KEYS.includes(f)) bad(`kinds.${k}`, `unknown field "${f}"${nearest(f, KIND_KEYS) ? ` (did you mean "${nearest(f, KIND_KEYS)}"?)` : ""}`);
         if (KIND_FUNCTIONS.includes(f) && !isFn((e as Record<string, unknown>)[f])) bad(`kinds.${k}.${f}`, "a function");
@@ -507,12 +507,12 @@ function checkHooks(sub: Record<string, unknown>): void {
   const table = (h: string, shape: string, ok: (e: Record<string, unknown>) => boolean): void => {
     const t = sub[h];
     if (t === undefined) return;
-    if (!isObject(t)) return bad(h, `an object of name → entry ${shape}`);
-    for (const [n, e] of Object.entries(t)) if (!isObject(e) || !ok(e)) bad(`${h}.${n}`, `an entry is ${shape}`);
+    if (!isObj(t)) return bad(h, `an object of name → entry ${shape}`);
+    for (const [n, e] of Object.entries(t)) if (!isObj(e) || !ok(e)) bad(`${h}.${n}`, `an entry is ${shape}`);
   };
   table("generators", "{ for: string, curveOf: function, expand: function }", (e) => typeof e["for"] === "string" && isFn(e["curveOf"]) && isFn(e["expand"]));
   table("functions", "{ returns: string, js: function }", (e) => typeof e["returns"] === "string" && isFn(e["js"]));
-  if (isObject(sub["functions"])) for (const [n, e] of Object.entries(sub["functions"] as Record<string, Record<string, unknown>>)) if (isObject(e) && e["argument"] !== undefined && !argumentOk(e["argument"])) bad(`functions.${n}.argument`, "a schema of form operand (kind, ref, derivation), keys (keys, at least one) or candidates (kind, min of 1 or more, methods, at least one), each with describe and fix");
+  if (isObj(sub["functions"])) for (const [n, e] of Object.entries(sub["functions"] as Record<string, Record<string, unknown>>)) if (isObj(e) && e["argument"] !== undefined && !argumentOk(e["argument"])) bad(`functions.${n}.argument`, "a schema of form operand (kind, ref, derivation), keys (keys, at least one) or candidates (kind, min of 1 or more, methods, at least one), each with describe and fix");
   table("catalogue", "an object", () => true);
   table("checks", '{ sort: "build" | "audit", run: function }', (e) => (e["sort"] === "build" || e["sort"] === "audit") && isFn(e["run"]));
 }

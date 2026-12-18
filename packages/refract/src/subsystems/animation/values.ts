@@ -1,13 +1,11 @@
 // The time kind (ADR 0008 d3, Q393; step 108a, 108b). A time is a number of milliseconds or a `ms`/`s` string. The token keeps what the theme wrote (Q685); `normalizeTime` turns `"0.2s"` into
 // 200 ms for step 7 (M1.T3.S8), which runs it on seeds, literals and results, and a print converts the literal it reads. A duration is never negative (the grammar cannot see that); a delay may be.
 // The easing kind has no check here: its form, the x range, `steps()` and `linear()` are the grammar's (`easingString`), and a `{ literal }` escape passes unchecked.
-import { printNumber, printText } from "../../core/kinds.js";
+import { escaped, printNumber, printText } from "../../core/kinds.js";
 import { isObj, problem } from "../../core/kinds-structured.js";
 import type { KindProblem, KindCheckSettings } from "../../core/subsystem.js";
 
 const q = (v: unknown): string => (typeof v === "string" ? JSON.stringify(v) : isObj(v) && "value" in v ? q(v["value"]) : isObj(v) && typeof v["text"] === "string" ? JSON.stringify(v["text"]) : String(v));
-/** `{ literal: "…" }`: the escape every kind takes; the text prints as written. */
-const escaped = (v: unknown): boolean => isObj(v) && typeof v["literal"] === "string" && Object.keys(v).length === 1;
 
 // ---- time
 

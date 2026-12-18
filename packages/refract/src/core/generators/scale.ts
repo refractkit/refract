@@ -6,6 +6,7 @@
 import { message } from "../messages/make.js";
 import type { Expr, Override, Token } from "../model/types.js";
 import type { FnValue, GeneratorSeed, HookContext } from "../subsystem.js";
+import { isObj } from "../is-obj.js";
 
 /** The named ratios (0.1's `TYPOGRAPHY_RATIOS` = ADR 0002 decision 9). */
 export const SCALE_RATIOS = {
@@ -26,7 +27,6 @@ export const SCALE_PARAMS = ["curve", "ratio", "steps", "anchor", "factors", "pr
 const DEFAULT_PRECISION = { modular: 0, multiples: 4 } as const;
 
 type Plain = Record<string, unknown>;
-const isPlain = (v: unknown): v is Plain => v !== null && typeof v === "object" && !Array.isArray(v);
 const hasParams = (d: Plain): boolean => SCALE_PARAMS.some((k) => k in d);
 
 /** A scale's full form: what every authored form (and a mode entry merged over its parent's) completes to. */
@@ -53,7 +53,7 @@ function fields(d: Plain, curve: ScaleForm["curve"]): ScaleForm {
     ...(ratio !== undefined && { ratio }),
     ...(Array.isArray(d["steps"]) && { steps: d["steps"].map(String) }),
     ...(typeof d["anchor"] === "string" && { anchor: d["anchor"] }),
-    ...(isPlain(d["factors"]) && { factors: { ...(d["factors"] as Record<string, number>) } }),
+    ...(isObj(d["factors"]) && { factors: { ...(d["factors"] as Record<string, number>) } }),
     ...(typeof d["precision"] === "number" && { precision: d["precision"] }),
   };
 }
@@ -64,7 +64,7 @@ export function scaleForm(data: unknown): ScaleForm | undefined {
     const ratio = ratioOf(data);
     return ratio === undefined ? undefined : { curve: "modular", ratio };
   }
-  if (!isPlain(data)) return undefined;
+  if (!isObj(data)) return undefined;
   if (!hasParams(data)) return { curve: "multiples", factors: { ...(data as Record<string, number>) } };
   return fields(data, data["curve"] === "multiples" || data["curve"] === "modular" ? data["curve"] : "factors" in data ? "multiples" : "modular");
 }
@@ -86,7 +86,7 @@ export const refuseRatioOver = (parent: unknown): typeof RATIO_OVER_FACTORS | un
  * `steps` is replaced whole only when given; a factor map changes the factors. A ratio over a parent's factor map is `RATIO_OVER_FACTORS`.
  */
 export function mergeScale(parent: ScaleForm, data: unknown): ScaleForm | typeof RATIO_OVER_FACTORS {
-  if (!isPlain(data)) return refuseRatioOver(parent) ? RATIO_OVER_FACTORS : { ...parent, ...scaleForm(data) };
+  if (!isObj(data)) return refuseRatioOver(parent) ? RATIO_OVER_FACTORS : { ...parent, ...scaleForm(data) };
   if (!hasParams(data)) {
     // a factor map: step by step over a multiples parent's factors, or the whole of a new multiples scale
     if (parent.curve === "multiples") return { ...parent, factors: { ...parent.factors, ...(data as Record<string, number>) } };

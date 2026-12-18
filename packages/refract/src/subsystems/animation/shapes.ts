@@ -297,7 +297,6 @@ const keyframesObj = memo(
 );
 
 const PROPERTY = /^([a-z][A-Za-z0-9]*|(Webkit|Moz|O)[A-Z][A-Za-z0-9]*)$/;
-const isObject = isObj;
 const textOfField = (e: Expr | undefined): string | undefined => {
   const v = literalOfField(e) as { value?: unknown; text?: unknown } | undefined;
   return typeof v?.value === "string" ? v.value : typeof v?.text === "string" ? v.text : undefined;
@@ -305,7 +304,7 @@ const textOfField = (e: Expr | undefined): string | undefined => {
 
 /** The steps of a keyframes value: the model's `struct` (one layer per offset: `{ selector, declarations }`), or the block as written; undefined when it is neither. */
 function stepsOf(value: unknown): { selector: string; declarations: Layer }[] | undefined {
-  if (isObject(value) && value["kind"] === "struct" && Array.isArray(value["layers"])) {
+  if (isObj(value) && value["kind"] === "struct" && Array.isArray(value["layers"])) {
     const out: { selector: string; declarations: Layer }[] = [];
     for (const l of value["layers"] as Layer[]) {
       const selector = textOfField(l["selector"]);
@@ -316,10 +315,10 @@ function stepsOf(value: unknown): { selector: string; declarations: Layer }[] | 
     }
     return out;
   }
-  if (!isObject(value) || isExpr(value)) return undefined;
+  if (!isObj(value) || isExpr(value)) return undefined;
   const out: { selector: string; declarations: Layer }[] = [];
   for (const [selector, decl] of Object.entries(value)) {
-    if (!isObject(decl)) return undefined;
+    if (!isObj(decl)) return undefined;
     const fields: Record<string, Expr> = {};
     for (const [k, x] of Object.entries(decl)) {
       const e = asExpr(x);

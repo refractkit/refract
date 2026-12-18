@@ -17,6 +17,7 @@ import { invalid, name, RESERVED, tokenName } from "./names.js";
 import type { ReservedRow } from "./names.js";
 import { pairOf, valueForms, VALUE_KEYS } from "./values.js";
 import type { Source } from "./values.js";
+import { isObj } from "../is-obj.js";
 
 export type Props = Readonly<Record<string, AnyNode | Prop>>;
 
@@ -181,7 +182,6 @@ const joinDenied = (kind: string): IssueText => ({
   code: "shape.wrong-form",
 });
 
-const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const isStep = (v: unknown): boolean => typeof v === "number" || (isObj(v) && "step" in v && !VALUE_KEYS.some((k) => k in v));
 
 /**

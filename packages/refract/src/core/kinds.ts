@@ -10,6 +10,7 @@ import { anyString, LENGTH_UNITS, lengthString, literalOf, noString } from "./gr
 import { RESERVED } from "./grammar/names.js";
 import type { NumOptions } from "./schema/builder.js";
 import type { KindProblem, KindSpec } from "./subsystem.js";
+import { isObj, q } from "./is-obj.js";
 
 /** A number in a colour is a palette step: a whole number from 0 to 1000 (the ladder's labels). */
 export const STEP_NUMBER: NumOptions = {
@@ -53,11 +54,9 @@ export interface SubKindData {
 
 export type { KindProblem } from "./subsystem.js";
 
-const q = (v: unknown): string => (typeof v === "string" ? JSON.stringify(v) : String(v));
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 /** `{ literal: "text" }`: the escape every kind takes (Q574); the text prints as written. */
-const escaped = (v: unknown): v is { literal: string } => isObj(v) && typeof v["literal"] === "string" && Object.keys(v).length === 1;
+export const escaped = (v: unknown): v is { literal: string } => isObj(v) && typeof v["literal"] === "string" && Object.keys(v).length === 1;
 /** The model's literal (`{ kind, value, unit?, from? }`). */
 type Typed = { kind: string; value?: unknown; unit?: string; text?: string; from?: "string" };
 const typed = (v: unknown): Typed | undefined => (isObj(v) && typeof v["kind"] === "string" ? (v as unknown as Typed) : undefined);
@@ -310,6 +309,8 @@ export const BASE_KINDS = {
       },
     }),
     join: true,
+    // a colour's derivations print resolved outside a live tree (ADR 0008 decision 3, `fold`)
+    fold: true,
     reserved: [RESERVED.colorToken],
     childReserved: [RESERVED.colorChild],
     check: (v) => kindProblem("colour", v),

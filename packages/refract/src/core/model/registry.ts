@@ -23,7 +23,7 @@ import type { Code } from "../messages/codes.js";
 import { isPlain, nearest } from "../schema/builder.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
-import { buildContext, STANDARD_BREAKPOINTS } from "./context.js";
+import { buildContext, componentContainers, STANDARD_BREAKPOINTS } from "./context.js";
 import type { BuiltContext, ImpliedRegistry } from "./context.js";
 import { referencesOf } from "./refs.js";
 import type { Reference } from "./refs.js";
@@ -256,6 +256,9 @@ export function impliedRegistry(raw: Raw, options: RegistryOptions): ImpliedResu
     const shared = isPlain(cs["$sizes"]) ? Object.keys(cs["$sizes"]) : [];
     for (const [name, c] of Object.entries(cs)) if (name !== "$sizes") declared.set(name, isPlain(c) && isPlain(c["sizes"]) ? Object.keys(c["sizes"]) : shared);
   }
+  // a component's `container: true` declares a container named after it, on the shared sizes
+  const sharedSizes = isPlain(cs?.["$sizes"]) ? Object.keys(cs!["$sizes"] as object) : [];
+  for (const n of componentContainers(raw)) if (!declared.has(n)) declared.set(n, sharedSizes);
   for (const r of refs) {
     if (r.kind !== "container") continue;
     const sizes = declared.get(r.target);

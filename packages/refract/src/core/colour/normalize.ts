@@ -46,7 +46,7 @@ export function normalizeText(text: string, options: NormalizeOptions = {}): { r
   return p.kind === "colour" ? { kind: "colour", result: normalizeColour(p.colour, { text, ...options }) } : p;
 }
 
-const isColourValue = (v: unknown): v is ColourValue => typeof v === "object" && v !== null && ["l", "c", "h", "alpha"].every((k) => typeof (v as Record<string, unknown>)[k] === "number");
+export const isColourValue = (v: unknown): v is ColourValue => typeof v === "object" && v !== null && ["l", "c", "h", "alpha"].every((k) => typeof (v as Record<string, unknown>)[k] === "number");
 
 /** The colour kind's `parse`: a colour text as the model's colour value (`currentColor` has none to read). */
 export function parseColourValue(text: string): { readonly value: unknown } | { readonly problem: KindProblem } {

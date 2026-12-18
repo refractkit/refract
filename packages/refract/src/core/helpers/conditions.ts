@@ -2,6 +2,7 @@
 // The key order is a copy of `CONDITION_KEYS` (grammar/conditions.ts), kept here so the main entry does not bundle the
 // grammar; test/helpers-builders.test.ts compares them.
 import type { Condition } from "../types/raw-theme.generated.js";
+import { isObj } from "../is-obj.js";
 
 type Of<K extends keyof Condition> = NonNullable<Condition[K]>;
 
@@ -44,7 +45,6 @@ const fail = (key: string, problem: string, fix: string): never => {
   throw new Error(`and(): ${problem}; ${fix} (key: ${key})`);
 };
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [v]);
-const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 const union = (values: unknown[]): unknown[] => {
   const out: unknown[] = [];

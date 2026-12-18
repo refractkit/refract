@@ -17,7 +17,7 @@ import { variableName } from "../names/index.js";
 import type { CheckQuery, GeneratorSeed, HookContext, Slice, Subsystem } from "../subsystem.js";
 import { slotData } from "../subsystem.js";
 import { evaluateExpr } from "../functions/expression.js";
-import type { FunctionTable, KindTable } from "../functions/evaluate.js";
+import { tablesOf } from "../functions/tables.js";
 
 /** A deep, frozen copy of plain data (objects, arrays, primitives): what a hook is given. Anything else is returned as it is. */
 export function frozenCopy<T>(v: T): T {
@@ -177,14 +177,11 @@ function expandGenerators(subsystems: readonly Subsystem[], merged: Readonly<Rec
     if (!c) contexts.set(key, (c = contextOf(sub, sliceOf(merged, sub), env, messages)));
     return c;
   };
-  const kinds = new Map<string, NonNullable<Subsystem["kinds"]>[string]>();
-  for (const sub of all) for (const [k, spec] of Object.entries(sub.kinds ?? {})) kinds.set(spec.model ?? k, spec).set(k, spec);
-  const functions = Object.assign({}, ...all.map((s) => s.functions ?? {})) as FunctionTable;
-  const kindTable = Object.assign({}, ...all.map((s) => s.kinds ?? {})) as KindTable;
+  const { functions, kinds: kindTable, kindOf } = tablesOf(all);
   const data = slotData(subsystems);
   const written = new Map(walked.map((t) => [t.path, t] as const));
   const seedOf = (t: Token): GeneratorSeed => {
-    const k = kinds.get(t.kind);
+    const k = kindOf(t.kind);
     const slot = data[t.path.split(".").slice(0, 2).join(".")];
     return {
       token: frozenCopy(t),

@@ -1,0 +1,366 @@
+// Step 7 of ADR 0008 decision 4, the model's values: every token's references and derivations resolve per combination of the modes they depend on (ADR 0003 decision 4), by the one
+// evaluator (`evaluateChain`). Each kind's `normalize` runs on a literal before anything derives from it and on each result; `Token.value` is never rewritten, the normalized value is
+// `computed` (a colour as its numeric value: a printer spells it). The edges (by value or by reference), `vary`, `dep` and the cycle check are over the union of the theme and every
+// brand (one graph); values and forms are each layer's own. Printers read what is here and evaluate nothing: `form` is the table's choice (ADR 0008 decision 3, "Both forms, one
+// choice"), `cells` the values per combination of `dep`, and `valueAt` any other combination, on request and memoised (the product of `vary` is never stored).
+import { isColourValue } from "../colour/normalize.js";
+import { parseColour } from "../colour/parse.js";
+import { chainOf } from "../functions/expression.js";
+import { evaluateChain } from "../functions/evaluate.js";
+import type { Tables } from "../functions/tables.js";
+import type { FnValue } from "../subsystem.js";
+import { message } from "../messages/make.js";
+import type { Message } from "../messages/index.js";
+import type { Cell, Computed, Context, Expr, Form, Override, Read, ThemeModel, Token } from "../model/types.js";
+
+/** One theme or brand: its full token set and its context. `scope` is "" for the theme and `brands.<name>` for a brand. */
+export interface Layer {
+  scope: string;
+  tokens: readonly Token[];
+  context: Context;
+}
+
+type V = FnValue;
+type Mode = string | boolean;
+type Combo = Readonly<Record<string, Mode>>;
+type At = (path: string, modes?: Combo) => Computed | undefined;
+type Derive = Extract<Expr, { kind: "derive" }>;
+const MAX_ALTERNATIVES = 64;
+
+const exprsOf = (t: Token): Expr[] => [t.value, ...t.overrides.map((o) => o.value)];
+/** A `join` is a text of parts, a print form, not a function. */
+const isFn = (e: Expr): e is Derive => e.kind === "derive" && e.fn !== "join";
+/** A colour literal the colour parser gives no colour for (`currentColor`, `inherit`): a source the build cannot know. */
+const keywordColour = (e: Expr): boolean => e.kind === "literal" && e.value.kind === "color" && parseColour(String(e.value.value)).kind !== "colour";
+
+function walk(e: Expr, f: (e: Expr) => void): void {
+  f(e);
+  if (e.kind === "derive") e.args.forEach((a) => walk(a, f));
+  else if (e.kind === "struct") e.layers.forEach((l) => Object.values(l).forEach((x) => walk(x, f)));
+  else if (e.kind === "var" && e.fallback) walk(e.fallback, f);
+}
+const refsOf = (e: Expr): string[] => {
+  const found: string[] = [];
+  walk(e, (x) => void (x.kind === "ref" && found.push(x.path)));
+  return found;
+};
+const isOpen = (e: Expr): boolean => {
+  let open = false;
+  walk(e, (x) => void (open ||= x.kind === "external" || x.kind === "var" || keywordColour(x)));
+  return open;
+};
+const fnsOf = (e: Expr): string[] => {
+  const fns: string[] = [];
+  walk(e, (x) => void (isFn(x) && fns.push(x.fn)));
+  return fns;
+};
+
+/** A value as the model holds a computed one: a colour as its numeric value, a length without how it was written. */
+function computedOf(v: V | undefined): Computed | undefined {
+  if (v === undefined) return undefined;
+  if (v.kind === "colour" || v.kind === "color") return isColourValue(v.value) ? { kind: "color", value: v.value } : undefined;
+  return v.kind === "length" ? { kind: "length", value: v.value as number, unit: v.unit as never } : (v as Computed);
+}
+
+/** The modes of the combinations: the product of each mode's values, the last mode varying fastest. */
+function combosOf(modes: readonly string[], valuesOf: (m: string) => readonly Mode[]): Combo[] {
+  return modes.reduce<Combo[]>((acc, m) => (valuesOf(m).length === 0 ? acc : acc.flatMap((c) => valuesOf(m).map((v) => ({ ...c, [m]: v })))), [{}]);
+}
+
+interface Node {
+  own: Set<string>;
+  edges: Map<string, "value" | "reference">;
+  /** Edge to the scopes that write it (the cycle message names them). */
+  where: Map<string, Set<string>>;
+}
+
+const READERS = new WeakMap<object, At>();
+/** The value of a token of the theme's model under any combination of modes (the others at their defaults), computed on the first ask and kept. Undefined where the value cannot be known. */
+export const valueAt = (model: ThemeModel, path: string, modes: Combo = {}): Computed | undefined => READERS.get(model)?.(path, modes);
+/** Ties `valueAt` of a model to the values stage that made it. */
+export const registerValues = (model: ThemeModel, at: At): void => void READERS.set(model, at);
+
+/**
+ * Resolves the values of every layer. Returns each layer's tokens with `reads`, `vary`, `dep`, `form`, `cells` and `computed` filled (a token with no value to compute has no `computed`),
+ * each layer's messages (the evaluator's errors, `ref.cycle`, `value.alternatives`) and each layer's `valueAt`.
+ */
+export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize: number): { tokens: Token[][]; messages: Message[][]; at: At[] } {
+  const messages: Message[][] = layers.map(() => []);
+  const maps = layers.map((l) => new Map(l.tokens.map((t) => [t.path, t] as const)));
+  const modeInfo = (li: number, m: string) => layers[li]!.context.modes[m] ?? layers.find((l) => l.context.modes[m])?.context.modes[m];
+  const valuesOf = (li: number) => (m: string): readonly Mode[] => {
+    const info = modeInfo(li, m);
+    return info === undefined ? [] : info.kind === "values" ? info.values : [false, true];
+  };
+  const defOf = (li: number, m: string): Mode | undefined => {
+    const info = modeInfo(li, m);
+    return info === undefined ? undefined : info.kind === "values" ? info.default : false;
+  };
+  const order = (m: string): number => modeInfo(0, m)?.order ?? Infinity;
+  const sorted = (s: Iterable<string>): string[] => [...s].sort((a, b) => order(a) - order(b) || (a < b ? -1 : 1));
+
+  // ---- what is open (an `{ external }`, a `{ var }`, a keyword with no colour) or live, per layer, through what a token reads
+  const flag = (li: number, own: (t: Token) => boolean): ((path: string) => boolean) => {
+    const memo = new Map<string, boolean>();
+    const f = (path: string): boolean => {
+      const t = maps[li]!.get(path);
+      if (!t) return false;
+      if (memo.has(path)) return memo.get(path)!;
+      memo.set(path, false); // a cycle reads as false (it is an error of its own)
+      const r = own(t) || exprsOf(t).some((e) => refsOf(e).some(f));
+      memo.set(path, r);
+      return r;
+    };
+    return f;
+  };
+  const open = layers.map((_, li) => flag(li, (t) => exprsOf(t).some(isOpen)));
+  const live = layers.map((_, li) => flag(li, (t) => t.live === true));
+  const unknown = (li: number, e: Expr): boolean => isOpen(e) || refsOf(e).some(open[li]!);
+
+  // ---- the form of an expression (the table of ADR 0008 decision 3)
+  /** A derivation prints resolved when its kind folds outside a live tree, or a function on it has no live form. */
+  const deriveCss = (li: number, t: Token, e: Derive): Form["css"] => {
+    if (unknown(li, e)) return "expression";
+    const spec = tables.functions[e.fn];
+    const kind = spec === undefined || spec.returns === "same" ? t.kind : spec.returns;
+    const expression = tables.kindOf(kind)?.fold ? refsOf(e).some(live[li]!) : fnsOf(e).every((f) => tables.functions[f]?.live !== false);
+    return expression ? "expression" : "resolved";
+  };
+  const cssOf = (li: number, t: Token, e: Expr): Form["css"] => {
+    if (unknown(li, e)) return "expression";
+    if (isFn(e)) return deriveCss(li, t, e);
+    if (e.kind === "struct") return e.layers.every((l) => Object.values(l).every((x) => cssOf(li, t, x) === "resolved")) ? "resolved" : "expression";
+    return e.kind === "literal" || refsOf(e).length === 0 ? "resolved" : "expression";
+  };
+  const formOf = (li: number, t: Token, e: Expr): Form => {
+    const fields: Record<string, Form["css"]> = {};
+    if (e.kind === "struct") for (const l of e.layers) for (const [k, x] of Object.entries(l)) if (fields[k] !== "expression") fields[k] = cssOf(li, t, x);
+    return { css: cssOf(li, t, e), values: unknown(li, e) ? "derivation" : "resolved", ...(e.kind === "struct" && { fields }) };
+  };
+  /** The edges of an expression: by value from any derivation that prints resolved (a shadow's `alpha(...)` field too), by reference from the rest. */
+  const edgesOf = (li: number, t: Token, e: Expr, into: Map<string, "value" | "reference">): void => {
+    const add = (p: string, by: "value" | "reference"): void => void (by === "value" || !into.has(p) ? into.set(p, by) : into);
+    const go = (x: Expr): void => {
+      if (isFn(x) && deriveCss(li, t, x) === "resolved") refsOf(x).forEach((p) => add(p, "value"));
+      else if (x.kind === "ref") add(x.path, "reference");
+      else if (x.kind === "derive") x.args.forEach(go);
+      else if (x.kind === "struct") x.layers.forEach((l) => Object.values(l).forEach(go));
+      else if (x.kind === "var" && x.fallback) go(x.fallback);
+    };
+    go(e);
+  };
+
+  // ---- the union graph
+  const nodes = new Map<string, Node>();
+  layers.forEach((l, li) => {
+    for (const t of l.tokens) {
+      const n = nodes.get(t.path) ?? { own: new Set(), edges: new Map(), where: new Map() };
+      nodes.set(t.path, n);
+      for (const o of t.overrides) for (const m of Object.keys(o.condition.mode ?? {})) n.own.add(m);
+      for (const e of exprsOf(t)) {
+        edgesOf(li, t, e, n.edges);
+        for (const p of refsOf(e)) n.where.set(p, (n.where.get(p) ?? new Set()).add(l.scope === "" ? "the theme" : l.scope));
+      }
+    }
+  });
+  const vary = new Map<string, string[]>();
+  const dep = new Map<string, string[]>();
+  const state = new Map<string, 1 | 2>();
+  const stack: string[] = [];
+  const seen = new Set<string>();
+  const visit = (p: string): void => {
+    state.set(p, 1);
+    stack.push(p);
+    const n = nodes.get(p)!;
+    const v = new Set(n.own);
+    const d = new Set(n.own);
+    for (const [s, by] of n.edges) {
+      if (!nodes.has(s)) continue;
+      if (state.get(s) === 1) {
+        const ring = stack.slice(stack.indexOf(s));
+        const id = [...ring].sort().join("\0");
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const li = Math.max(0, layers.findIndex((l) => l.tokens.some((t) => t.path === ring[0])));
+        const next = (i: number): string => ring[(i + 1) % ring.length]!;
+        const edge = (a: string, b: string): string => `${a} reads ${b} in ${[...nodes.get(a)!.where.get(b)!].join(" and ")}`;
+        const written = new Set(ring.flatMap((a, i) => [...nodes.get(a)!.where.get(next(i))!]));
+        const why = written.size > 1 ? "the theme and its brands together hold a cycle, though each alone may not" : "the graph over all modes holds a cycle, though each mode combination may not";
+        messages[li]!.push(message("ref.cycle", ring[0]!, `${ring.map((a, i) => edge(a, next(i))).join("; ")}: ${why}`, `break it: one of ${ring.join(", ")} must stop reading the next`));
+        continue;
+      }
+      if (!state.has(s)) visit(s);
+      for (const m of vary.get(s) ?? []) {
+        v.add(m);
+        if (by === "value") d.add(m);
+      }
+    }
+    vary.set(p, sorted(v));
+    dep.set(p, sorted(d));
+    stack.pop();
+    state.set(p, 2);
+  };
+  for (const p of nodes.keys()) if (!state.has(p)) visit(p);
+
+  // ---- the values of each layer
+  const ats: At[] = [];
+  const outTokens = layers.map((layer, li): Token[] => {
+    const map = maps[li]!;
+    const found = new Set<string>();
+    const report = (m: Message): void => {
+      const key = `${m.code}|${m.path}|${m.problem}`;
+      if (found.has(key)) return;
+      found.add(key);
+      messages[li]!.push(m);
+    };
+    const modeValues = valuesOf(li);
+    const at = (combo: Combo, m: string): Mode | undefined => combo[m] ?? defOf(li, m);
+    const memo = new Map<string, V | null>();
+    const busy = new Set<string>();
+    const keyOf = (path: string, combo: Combo): string => `${path}|${(vary.get(path) ?? []).map((m) => String(at(combo, m))).join(",")}`;
+
+    /** The entry that applies: the most mode keys among those whose modes all hold (a width or container entry is not a mode value); -1 is the base. */
+    const pick = (t: Token, combo: Combo): { index: number; value: Expr; source: string } => {
+      let best = { index: -1, value: t.value, source: t.source ?? t.path };
+      let width = 0;
+      t.overrides.forEach((o, index) => {
+        const c = o.condition;
+        const keys = Object.entries(c.mode ?? {});
+        if (c.at !== undefined || c.container !== undefined || keys.length <= width || !keys.every(([m, v]) => at(combo, m) === v)) return;
+        width = keys.length;
+        best = { index, value: o.value, source: o.source };
+      });
+      return best;
+    };
+
+    const val = (path: string, combo: Combo): V | undefined => {
+      const t = map.get(path);
+      if (!t) return undefined;
+      const key = keyOf(path, combo);
+      if (memo.has(key)) return memo.get(key) ?? undefined;
+      if (busy.has(key)) return undefined;
+      busy.add(key);
+      const p = pick(t, combo);
+      const r = evaluate(t, p.value, combo, p.source);
+      busy.delete(key);
+      memo.set(key, r ?? null);
+      return r;
+    };
+
+    /** The shape of a token's value under a combination: which entry applies, and that of every source it reads by value; two combinations of one shape print one alternative. */
+    const shapes = new Map<string, string>();
+    const shape = (path: string, combo: Combo): string => {
+      const key = keyOf(path, combo);
+      const known = shapes.get(key);
+      if (known !== undefined) return known;
+      shapes.set(key, "");
+      const by = [...(nodes.get(path)?.edges ?? [])].filter(([s, b]) => b === "value" && map.has(s));
+      const r = `${pick(map.get(path)!, combo).index}(${by.map(([s]) => shape(s, combo)).join(",")})`;
+      shapes.set(key, r);
+      return r;
+    };
+
+    const literal = (t: Token, e: Extract<Expr, { kind: "literal" }>, path: string): V | undefined => {
+      const v = e.value;
+      if (v.kind === "css") return v as unknown as V;
+      if (keywordColour(e)) return undefined;
+      const n = tables.kindOf(t.kind)?.normalize?.(v, { path, seed: false }).value ?? v;
+      return v.kind === "color" && isColourValue(n) ? { kind: "color", value: n } : (n as V);
+    };
+
+    /** A source the build cannot know, named for the message: the first `{ external }`, `{ var }` or keyword found in the expression or in what it reads. */
+    const unknownText = (e: Expr, depth = 0): { what: string; fix: string } | undefined => {
+      let found: { what: string; fix: string } | undefined;
+      const fixed = "write the pick as a literal or a ref() to a fixed colour, or give the source a value the build knows";
+      walk(e, (x) => {
+        if (found !== undefined) return;
+        if (x.kind === "external") found = { what: `the source is { external: ${JSON.stringify(x.name)} }, a variable a parent theme owns`, fix: fixed };
+        else if (x.kind === "var") found = { what: `the source is { var: ${JSON.stringify(x.name)} }, a variable the build does not own`, fix: fixed };
+        else if (keywordColour(x)) found = { what: `the source ${JSON.stringify((x as { value: { value: unknown } }).value.value)} is a keyword with no colour value`, fix: "write a colour literal (hex, rgb(), hsl(), oklch(), a name) as the source" };
+        else if (x.kind === "ref" && open[li]!(x.path) && depth < 16) for (const y of exprsOf(map.get(x.path)!)) found ??= unknownText(y, depth + 1);
+      });
+      return found;
+    };
+
+    function evaluate(t: Token, e: Expr, combo: Combo, path: string): V | undefined {
+      if (e.kind === "literal") return literal(t, e, path);
+      if (e.kind === "ref") return val(e.path, combo);
+      if (e.kind === "struct") {
+        // a structured kind's own normalize first (a transition's times in ms), then each field's value; one that has none leaves the whole value out
+        const s = (tables.kindOf(t.kind)?.normalize?.(e, { path, seed: false }).value as Expr | undefined) ?? e;
+        if (s.kind !== "struct") return undefined;
+        const layersOut: Record<string, Computed>[] = [];
+        for (const l of s.layers) {
+          const one: Record<string, Computed> = {};
+          for (const [f, x] of Object.entries(l)) {
+            const v = computedOf(evaluate(t, x, combo, path));
+            if (v === undefined) return undefined;
+            one[f] = v;
+          }
+          layersOut.push(one);
+        }
+        return { kind: s.valueKind, value: layersOut };
+      }
+      if (!isFn(e)) return undefined;
+      const refs = refsOf(e);
+      if (refs.some((p) => !map.has(p))) return undefined; // an unknown token is `ref.unknown-token`'s, once
+      const context = { path, functions: tables.functions, kinds: tables.kinds, rootSize, resolve: (p: string) => val(p, combo), live: refs.some(live[li]!) };
+      const { root, entries, problem } = chainOf(e, tables.functions, context);
+      if (problem !== undefined) {
+        report(message("value.function-entry", path, problem, "write the operands the function takes: one for an operand, none for keys, a list for candidates"));
+        return undefined;
+      }
+      const source = root.kind === "literal" ? literal(t, root, path) : root.kind === "ref" ? val(root.path, combo) : undefined;
+      if (source === undefined || refs.some((p) => val(p, combo) === undefined)) {
+        // a source the build cannot know: only a function with no live form objects (`contrast` over it is an error); the rest print as expressions. A referent that failed has its own message.
+        const i = entries.findIndex((en) => tables.functions[Object.keys(en)[0]!]?.live === false);
+        if (i >= 0 && unknown(li, e)) {
+          const fn = Object.keys(entries[i]!)[0]!;
+          const u = unknownText(e) ?? { what: "the source is one the build cannot know", fix: "give the source a value the build knows" };
+          report(message("value.function-live", `${path}.modifiers[${i}].${fn}`, `${fn} needs the colour of its source to judge, and ${u.what}`, u.fix));
+        }
+        return undefined;
+      }
+      const r = evaluateChain(source, entries, context);
+      for (const m of r.messages) if (m.level === "error") report(m);
+      return r.value;
+    }
+
+    ats.push((path, modes = {}) => computedOf(val(path, modes)));
+    return layer.tokens.map((t): Token => {
+      const modes = dep.get(t.path) ?? [];
+      const combos = modes.length === 0 ? [] : combosOf(modes, modeValues);
+      const form = formOf(li, t, t.value);
+      const holds = (o: Override) => (c: Combo): boolean => Object.entries(o.condition.mode ?? {}).every(([m, v]) => at(c, m) === v);
+      const cell = (c: Combo, v: Computed | undefined): Cell => ({ modes: c, ...(v && { computed: v }) });
+      const overrides = t.overrides.map((o): Override => {
+        const computed = computedOf(evaluate(t, o.value, { ...o.condition.mode }, o.source));
+        const f = formOf(li, t, o.value);
+        const wide = o.condition.at !== undefined || o.condition.container !== undefined;
+        return {
+          ...o,
+          ...(computed && { computed }),
+          ...(wide && combos.length > 0 && { cells: combos.filter(holds(o)).map((c) => cell(c, computedOf(evaluate(t, o.value, c, o.source)))) }),
+          ...(JSON.stringify(f) !== JSON.stringify(form) && { form: f }),
+        };
+      });
+      // the alternatives it prints: one per distinct shape over the combinations of `dep`
+      const alternatives = new Set(combos.map((c) => shape(t.path, c))).size;
+      if (alternatives > MAX_ALTERNATIVES)
+        messages[li]!.push(message("value.alternatives", t.source ?? t.path, `${t.path} prints ${alternatives} alternatives (it depends on ${modes.join(", ")}), above ${MAX_ALTERNATIVES}`, `make it read fewer moded tokens, or give fewer values of ${modes.join(", ")} their own entry: each of these modes multiplies the alternatives it prints`));
+      const reads: Read[] = [...(nodes.get(t.path)?.edges ?? [])].filter(([p]) => nodes.has(p)).map(([path, by]) => ({ path, by }));
+      const computed = computedOf(val(t.path, {}));
+      return {
+        ...t,
+        overrides,
+        reads,
+        vary: vary.get(t.path) ?? [],
+        dep: modes,
+        form,
+        ...(combos.length > 0 && { cells: combos.map((c) => cell(c, computedOf(val(t.path, c)))) }),
+        ...(computed && { computed }),
+      };
+    });
+  });
+  return { tokens: outTokens, messages, at: ats };
+}

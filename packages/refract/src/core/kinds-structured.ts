@@ -6,14 +6,14 @@ import { kindProblem, printLength } from "./kinds.js";
 import type { PrintSettings } from "./kinds.js";
 import type { Expr, TypedValue } from "./model/types.js";
 import type { KindProblem, PrintedJoin } from "./subsystem.js";
+import { isObj } from "./is-obj.js";
 
 export type Layer = Readonly<Record<string, Expr>>;
 /** A join: the model's `derive` with `fn: "join"` (text parts are opaque CSS, the rest are expressions a printer prints its way). */
 export type JoinExpr = PrintedJoin;
 export type Part = string | Expr;
 
-/** A plain object (not an array, not null). */
-export const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+export { isObj };
 const EXPR_KINDS = ["literal", "ref", "local", "external", "var", "derive", "struct"];
 /** The model's expression, as opposed to a value written in a theme. */
 export const isExpr = (v: unknown): v is Expr => isObj(v) && typeof v["kind"] === "string" && EXPR_KINDS.includes(v["kind"]);

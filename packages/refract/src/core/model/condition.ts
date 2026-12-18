@@ -5,6 +5,7 @@ import { formatMessage } from "../messages/index.js";
 import type { Message } from "../messages/index.js";
 import type { Condition as RawIf, TokenCondition as RawTokenIf } from "../types/raw-theme.generated.js";
 import type { Condition, Env, Range, StateSet, Subject, Within } from "./types.js";
+import { isObj } from "../is-obj.js";
 
 /** The key order of a canonical condition: the grammar's `if` keys (checked against `grammar/conditions.ts` by a test), then `pseudo`. */
 export const MODEL_CONDITION_KEYS = ["state", "aria", "axis", "mode", "at", "container", "data", "env", "has", "within", "pseudo"] as const;
@@ -27,7 +28,6 @@ const fail = (path: string, problem: string, fix: string, code = "shape.wrong-fo
 };
 
 type Dict = Record<string, unknown>;
-const isObj = (v: unknown): v is Dict => v !== null && typeof v === "object" && !Array.isArray(v);
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const sortedUnique = (xs: readonly string[]): string[] => [...new Set(xs)].sort(cmp);
 const entries = <V>(o: Readonly<Record<string, V | undefined>>): [string, V][] =>

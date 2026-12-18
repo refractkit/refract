@@ -4,8 +4,12 @@
 // `{ model, messages }` (a later step), so the model holds no messages. "kind" below is always a value's kind (length, color, shadow, ...).
 /** A raw-theme path (conventions C9) a model entry came from, `components.button.parts.root.when[0]`. */
 export type Source = string;
+import type { ColourValue } from "../colour/convert.js";
 
 // ---- values and expressions
+
+/** A value the build computed: a `TypedValue`, except a colour is its numeric value (lightness 0-1, chroma, hue, alpha; mapped into sRGB), which a printer spells (ADR 0008 decision 3). */
+export type Computed = TypedValue | { kind: "color"; value: ColourValue };
 
 /** Every CSS length unit; viewport and container units have no cascade-free form (ADR 0010 decision 10). */
 export type LengthUnit =
@@ -131,8 +135,32 @@ export interface Override {
   generators?: readonly GeneratorUse[];
   /** The raw-theme path of the entry (`colors.fill.modes.theme.dark`). */
   source: Source;
-  /** The computed value of `value` under this condition; filled by a later pass (ADR 0001 decision 3). */
-  computed?: TypedValue;
+  /** The computed value of `value` under this condition, the other modes at their defaults; filled by the values stage (ADR 0001 decision 3). Absent over `{ external }` and `{ var }`. */
+  computed?: Computed;
+  /** An entry with a width or a container (`at`, `container`): its value under each combination of the token's `vary` modes that holds its own mode keys. */
+  cells?: readonly Cell[];
+  /** Its form where it differs from the token's (a mode that derives where the base aliases). */
+  form?: Form;
+}
+/** One value of a token under one combination of the modes in its `vary`: every mode of `vary` named, in the registry's order (an on/off mode is `true` or `false`). */
+export interface Cell {
+  modes: Readonly<Record<string, string | boolean>>;
+  /** Absent when the value cannot be known here (an `{ external }`, a `{ var }`, a keyword with no colour value, an unresolved read). */
+  computed?: Computed;
+}
+/** What a token reads: `by: "value"` when the printed value is computed from the source (a derivation that prints resolved), else `"reference"` (ADR 0003 decision 4). */
+export interface Read {
+  path: string;
+  by: "value" | "reference";
+}
+/** Which form each class of output prints, fixed here and never decided by a printer (ADR 0008 decision 3, "Both forms, one choice"). */
+export interface Form {
+  /** CSS-printing outputs: the resolved value, or the expression (`var()`, `calc()`, relative colour). */
+  css: "resolved" | "expression";
+  /** A structured value (a shadow, a gradient): which of its fields print resolved (a folded `alpha(...)`) and which as an expression (a reference); `css` is `resolved` only when every field is. */
+  fields?: Readonly<Record<string, "resolved" | "expression">>;
+  /** Value outputs: the resolved value, or the derivation as data (a source the build cannot know). */
+  values: "resolved" | "derivation";
 }
 /**
  * A generator a token writes (`scale`, `ladder`, `harmony`, `fluid`), recorded as written and never expanded here: the model builder
@@ -160,9 +188,19 @@ export interface Token {
   /** The kind: `color`, `length`, `number`, `string` or a registered subsystem kind. */
   kind: string;
   value: Expr;
-  /** The computed value of `value`; filled by a later pass (ADR 0001 decision 3). A literal carries its own unit, so the token has none. */
-  computed?: TypedValue;
+  /** The computed value of `value` with every mode at its default, normalized (a colour mapped into sRGB); filled by the values stage (ADR 0001 decision 3). `value` is never rewritten. Absent over `{ external }` and `{ var }`. */
+  computed?: Computed;
   overrides: readonly Override[];
+  /** What the token reads, over the union of the theme and every brand (ADR 0003 decision 4); filled by the values stage. */
+  reads?: readonly Read[];
+  /** The modes the value depends on, in the registry's order, over the union of the theme and every brand. */
+  vary?: readonly string[];
+  /** The modes the printed declaration depends on (its own and the `vary` of what it reads by value). */
+  dep?: readonly string[];
+  /** The value under each combination of the modes in `vary` (a token that varies with none has one cell); filled by the values stage. */
+  cells?: readonly Cell[];
+  /** The form each class of output prints (the base value's); filled by the values stage. */
+  form?: Form;
   /** A seed marked live: it prints as variables, not as a resolved value (ADR 0003 decision 4). */
   live?: true;
   /** `$description` as written (ADR 0009 goal 7). */

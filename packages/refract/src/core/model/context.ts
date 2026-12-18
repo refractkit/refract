@@ -8,6 +8,7 @@ import { clashText, formatPath } from "../schema/index.js";
 import { BIND_FEATURE_TEXT, CORE_BANDS, CORE_STATES, parseBind, STATE_ARIA } from "../grammar/conditions.js";
 import { PSEUDOS } from "../grammar/component.js";
 import { parseLength, px, sameWidthText } from "../grammar/context.js";
+import { isPlain } from "../schema/builder.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
@@ -70,6 +71,12 @@ function buildBreakpoints(raw: Raw["breakpoints"], messages: Message[]): Breakpo
     if (b.px === 0) messages.push(msg("build.breakpoint-zero", `breakpoints.${b.name}`, `breakpoint ${JSON.stringify(b.name)} is 0: its entries hold at every width`, "give it a width, or write the entries in the base"));
   }
   return out.sort((a, b) => a.px - b.px);
+}
+
+/** The components whose parts say `container: true`: each establishes a container named after the component, on the shared `$sizes` (ADR 0004 decision 2, Q431). */
+export function componentContainers(raw: Raw): string[] {
+  const parts = (c: unknown): unknown[] => (isPlain(c) && isPlain(c["parts"]) ? Object.values(c["parts"]) : []);
+  return Object.entries((raw as { components?: Record<string, unknown> }).components ?? {}).filter(([, c]) => parts(c).some((p) => isPlain(p) && p["container"] === true)).map(([n]) => n);
 }
 
 function buildContainers(raw: Raw["containers"], rootSize: number, messages: Message[]): Container[] {
@@ -337,7 +344,7 @@ function buildStates(written: Raw["states"], messages: Message[]): StateInfo[] {
 export function buildContext(raw: Raw, implied?: ImpliedRegistry, extras: Partial<Context> = {}): BuiltContext {
   const messages: Message[] = [];
   const rootSize = raw.rootSize ?? 16;
-  const containers = { ...(implied?.containers as object), ...(raw.containers as object) } as Raw["containers"];
+  const containers = { ...(implied?.containers as object), ...Object.fromEntries(componentContainers(raw).map((n) => [n, {}])), ...(raw.containers as object) } as Raw["containers"];
   const context: Context = {
     breakpoints: buildBreakpoints(raw.breakpoints ?? implied?.breakpoints, messages),
     containers: buildContainers(Object.keys(containers ?? {}).length > 0 ? containers : undefined, rootSize, messages),

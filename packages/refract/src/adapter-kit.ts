@@ -6,6 +6,7 @@ import type { ColourValue } from "./core/colour/convert.js";
 import { printCssNumber } from "./core/kinds.js";
 import type { PrintSettings } from "./core/kinds.js";
 import type { Expr } from "./core/model/types.js";
+export { valueAt } from "./core/build/values.js";
 
 /** `backgroundColor` → `background-color`; `WebkitMask` → `-webkit-mask`; `msTransform` → `-ms-transform`. */
 export function cssPropertyName(camel: string): string {

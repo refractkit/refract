@@ -34,7 +34,7 @@ describe("1. the stages, in order; no Node; the config is optional", () => {
     // ADR 0008 decision 4: shape, merge, context (the implied registry with it), tokens, owners (rules), validation (references, literals), the model (values), adapters
     expect([...STAGE_NAMES]).toEqual(["config", "shape", "merge", "implied", "context", "tokens", "rules", "references", "literals", "values", "adapters"]);
     expect(Object.fromEntries(r.stages.map((s) => [s.name, s.status]))).toEqual({
-      config: "ran", shape: "ran", merge: "ran", implied: "ran", context: "ran", tokens: "ran", rules: "stub", references: "ran", literals: "ran", values: "stub", adapters: "ran",
+      config: "ran", shape: "ran", merge: "ran", implied: "ran", context: "ran", tokens: "ran", rules: "stub", references: "ran", literals: "ran", values: "ran", adapters: "ran",
     });
     expect(errors(r)).toEqual([]);
     expect(r.model).toBeDefined();
@@ -238,7 +238,7 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
       expect(m.problem).toContain("not supported yet");
       expect(m.fix).toBe("remove it, or keep it: it is skipped until then");
     }
-    expect(r.stages.filter((s) => s.status === "stub").map((s) => s.name)).toEqual(["rules", "values"]);
+    expect(r.stages.filter((s) => s.status === "stub").map((s) => s.name)).toEqual(["rules"]);
     expect(r.model).toBeDefined();
   });
 
@@ -484,7 +484,7 @@ describe("5. the review's fixes (step 96b)", () => {
       })()`,
       ctx,
     )) as string;
-    expect(JSON.parse(out)).toEqual({ errors: [], tokens: ["colors.ink"], outputs: { "adapter-0": { "a.txt": "a" } }, stages: "ran,ran,ran,ran,ran,ran,stub,ran,ran,stub,ran" });
+    expect(JSON.parse(out)).toEqual({ errors: [], tokens: ["colors.ink"], outputs: { "adapter-0": { "a.txt": "a" } }, stages: "ran,ran,ran,ran,ran,ran,stub,ran,ran,ran,ran" });
   });
 
   it("shape.near-key warns only when the value fits the near key: a number is not a scale object", async () => {
