@@ -16,9 +16,9 @@ describe("the main entry's runtime exports", () => {
 });
 
 describe("the ./config entry's runtime exports", () => {
-  it("are the check, the grammar and the defaults", async () => {
+  it("are the check, the grammar, the defaults, the resolver and the 0.1 options", async () => {
     const config = await import("../src/config");
-    expect(Object.keys(config).sort()).toEqual(["CONFIG_DEFAULTS", "RefractConfigSchema", "checkConfig", "noConfigNote"].sort());
+    expect(Object.keys(config).sort()).toEqual(["CONFIG_DEFAULTS", "LEGACY_OPTIONS", "RefractConfigSchema", "checkConfig", "legacyMessage", "legacyOption", "noConfigNote", "resolveConfig"].sort());
   });
   it("are not in the main entry", () => {
     for (const n of ["checkConfig", "noConfig", "CONFIG_DEFAULTS"]) expect(n in api).toBe(false);

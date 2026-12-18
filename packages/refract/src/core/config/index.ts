@@ -4,3 +4,5 @@ export { checkConfig } from "./check.js";
 export { CONFIG_DEFAULTS, noConfigNote } from "./defaults.js";
 export { RefractConfig as RefractConfigSchema, themeNames } from "./schema.js";
 export type { RefractConfig } from "./types.js";
+export { FALLBACK_PREFIX, LINK_NAME, normalizeFolder, prefixFromPackageName, resolveConfig } from "./resolve.js";
+export type { MessageLevel, Resolved, ResolvedConfig, ResolvedInstance, ResolvedTheme, ResolveOptions } from "./resolve.js";

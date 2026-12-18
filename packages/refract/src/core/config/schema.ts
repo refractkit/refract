@@ -6,6 +6,7 @@ import { AREAS, CODES } from "../messages/codes.js";
 import { arr, bool, choice, def, lit, nearest, num, obj, oneOf, opt, rec, req, str, unknown } from "../schema/builder.js";
 import type { IssueText, RefineIssue, RefineRule, StrNode } from "../schema/builder.js";
 import { ADAPTER_OPTIONS, ADAPTER_SHORT, instanceName, isBuiltIn, isReservedName, optionsOf } from "./adapters.js";
+import { LEGACY_CONFIG_DENY, legacyAdapterText, legacyTargetText } from "./legacy.js";
 
 /** A prefix is empty (unprefixed names) or starts a CSS identifier. */
 const PREFIX = str({ pattern: /^(?:[A-Za-z_][A-Za-z0-9_-]*)?$/, what: "a prefix", patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not a prefix`, fix: 'use letters, digits, hyphens and underscores, starting with a letter, or "" for unprefixed names' }) });
@@ -61,9 +62,22 @@ const instanceRules = (v: Record<string, unknown>): RefineIssue[] => {
   const out: RefineIssue[] = [];
   if (typeof v["name"] === "string" && isReservedName(v["name"], use))
     out.push({ path: ["name"], kind: "reserved", text: { problem: `${JSON.stringify(v["name"])} is reserved: it is a subpath of the output already`, fix: "give the adapter instance another name" } });
+  // 0.1's target options are errors on any instance, a package's too: the replacement is named.
+  // On a package adapter only the two keys that were the target's own are 0.1's: any other key is the package's.
+  const targets = Object.keys(v).flatMap((k) => (v[k] !== undefined && (allowed || k === "adapter" || k === "outDir") ? [[k, legacyTargetText(k)] as const] : []));
+  for (const [k, text] of targets) if (text) out.push({ path: [k], text });
   if (!allowed) return out;
   for (const k of Object.keys(v)) {
-    if (v[k] === undefined || allowed.includes(k)) continue;
+    if (v[k] === undefined || allowed.includes(k) || legacyTargetText(k)) continue;
+    if (k === "prefix") {
+      out.push({ path: [k], text: { problem: `${use} takes no option "prefix"`, fix: "set the top-level prefix: it names classes, attributes and variables for every instance", code: "config.adapter-option" } });
+      continue;
+    }
+    const legacy = legacyAdapterText(k, v[k]);
+    if (legacy) {
+      out.push({ path: [k], text: legacy });
+      continue;
+    }
     out.push({
       path: [k],
       text:
@@ -112,7 +126,7 @@ const AdapterInstance = def("AdapterInstance", () =>
       skip: opt(arr(str())),
       sourceMap: opt(bool()),
       minify: opt(bool()),
-      banner: opt(str()),
+      banner: opt(str({ what: "the banner text", typeHint: (v) => (v === true || isRecord(v) ? "write the banner text as a string" : undefined) })),
       forcedColors: opt(bool()),
       readable: opt(bool()),
       shadow: opt(oneOf(["inherit", "isolated"])),
@@ -189,6 +203,7 @@ const entryName = (e: unknown): string | undefined => {
   if (typeof e["name"] === "string") return e["name"];
   return typeof e["theme"] === "string" ? fileName(e["theme"]) : undefined;
 };
+export { entryName as themeEntryName };
 const anonymous = new WeakMap<object, string>();
 let anonymousCount = 0;
 const THEME_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/;
@@ -310,10 +325,12 @@ export const RefractConfig = def("RefractConfig", () =>
     {
       what: "the config",
       deny: {
+        ...LEGACY_CONFIG_DENY,
         forcedColors: NOT_A_CONFIG_KEY("forcedColors", "it is an option of an adapter instance: adapters: [{ use: \"css\", forcedColors: true }]"),
         readable: NOT_A_CONFIG_KEY("readable", "it is an option of an adapter instance: adapters: [{ use: \"css\", readable: true }]"),
         strict: NOT_A_CONFIG_KEY("strict", 'it is additions: "error" (an unscoped child\'s addition not marked $new), or budget.strict'),
       },
+      tsDeny: ["forcedColors", "readable", "strict"],
       refine: configRules,
     },
   ),

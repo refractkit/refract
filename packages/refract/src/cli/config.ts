@@ -5,17 +5,20 @@
 // Rules decided here:
 //  - the folder is the one given (the CLI passes the project's); there is no walk up, so a monorepo app has its own config.
 //  - two config files in the folder are an error naming both: no file wins by its extension. `refract.config.mjs|cjs|mts|cts` is an error too: rename it to .ts or .js.
+//  - 0.1's `theme.config.ts|mjs|js` with no 0.2 config is an error naming what replaces it (R-IN-8).
 //  - no file is not an error: `config` is `{}` and a note says so (the defaults are applied by the build, M1.T2.S12). A present config is returned as written, checked.
 //  - a file that cannot be read, parsed or imported is a message, never a throw; `config` is then absent. An error is reported at the file and line it points to.
 //  - a file the config imports is loaded once: an edit to it is not seen by a reload in the same process (the watch mode, M1.T2.S8 and M2, restarts or busts that).
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { checkConfig, noConfigNote } from "../config.js";
+import { checkConfig, legacyMessage, noConfigNote } from "../config.js";
 import type { Message, RefractConfig } from "../config.js";
 import { importConfigModule } from "./load-module.js";
 
 /** The names a config goes by, in the order the ADR lists them. */
 export const CONFIG_FILES = ["refract.config.ts", "refract.config.js", "refract.config.json"] as const;
+/** 0.1's config file names: not read, and named with what replaces them. */
+const LEGACY_FILES = ["theme.config.ts", "theme.config.mjs", "theme.config.js"] as const;
 /** Names that look like a config and are not read. */
 const OTHER_NAMES = ["refract.config.mjs", "refract.config.cjs", "refract.config.mts", "refract.config.cts"] as const;
 
@@ -50,7 +53,12 @@ export async function loadConfig(dir: string): Promise<LoadedConfig> {
       })),
     };
   }
-  if (found.length === 0) return { config: {}, messages: [noConfigNote()] };
+  if (found.length === 0) {
+    const old = LEGACY_FILES.filter((f) => fileIn(dir, f));
+    if (old.length > 0)
+      return { messages: old.map((f) => legacyMessage("file", f, { file: join(dir, f) })!) };
+    return { config: {}, messages: [noConfigNote()] };
+  }
   if (found.length > 1) return { messages: [{ code: "config.two-files", level: "error", path: "", problem: `two config files: ${found.join(" and ")}`, fix: "keep one of them" }] };
   const name = found[0]!;
   const file = join(dir, name);

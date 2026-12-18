@@ -182,6 +182,42 @@
           "type": "boolean",
           "description": "Type ref() as the generated token paths only, so an unknown path is a TypeScript error. Default: true."
         },
+        "raw": {
+          "not": {},
+          "description": "raw was a key of 0.1's config and is not a key of this one; list the theme file in themes: themes: [\"./theme.ts\"]; the theme is that file's default export"
+        },
+        "parent": {
+          "not": {},
+          "description": "parent was a key of 0.1's config and is not a key of this one; write extends in the theme file"
+        },
+        "scope": {
+          "not": {},
+          "description": "scope was a key of 0.1's config and is not a key of this one; add a themes entry with route: \"island\" (a file of its own) or route: \"mode\" with a selector"
+        },
+        "targets": {
+          "not": {},
+          "description": "targets was a key of 0.1's config and is not a key of this one; write adapters: adapters: [\"css\", \"json\"], or { use: \"css\", … } for options"
+        },
+        "media": {
+          "not": {},
+          "description": "media was a key of 0.1's config and is not a key of this one; set queryUnit (\"px\", \"em\" or \"rem\") in the theme; the em and rem base is 16px, so baseFontSize has no setting"
+        },
+        "units": {
+          "not": {},
+          "description": "units was a key of 0.1's config and is not a key of this one; set the unit on the slot in the theme"
+        },
+        "baseFontSize": {
+          "not": {},
+          "description": "baseFontSize was a key of 0.1's config and is not a key of this one; set rootSize in the theme"
+        },
+        "shadesFollowModes": {
+          "not": {},
+          "description": "shadesFollowModes was a key of 0.1's config and is not a key of this one; give the mode its own seed values in the theme"
+        },
+        "types": {
+          "not": {},
+          "description": "types was a key of 0.1's config and is not a key of this one; remove it: the token types are written beside the theme file as theme.tokens.d.ts, with no setting"
+        },
         "forcedColors": {
           "not": {},
           "description": "forcedColors is not a key of the config; it is an option of an adapter instance: adapters: [{ use: \"css\", forcedColors: true }]"

@@ -1,0 +1,379 @@
+// The resolved config (ADR 0006 decisions 2 and 3, ADR 0010 decisions 11 and 12, ADR 0001 §9): the config as written, with every default filled, the short forms
+// expanded, and each theme's name, folder, alias and package decided. The loader returns the config as written; this is the one place defaults apply. Browser-safe:
+// folders are compared as normalised relative paths, nothing here touches the disk. The build (M1.T2.S8) reads the result; it does not print anything itself.
+//
+// Rules decided here (the `Q` numbers are the records'):
+//  - the prefix: the config's `prefix` (even ""), else the theme's own profile prefix (a Figma export carries one), else the scope of the `package.json` name, else the
+//    part of the name before its first "-" (Q278, Q473); no `package.json` name gives "rf" with a note; a name that gives nothing usable is an error asking for `prefix`.
+//  - the first unscoped theme takes the top-level `out` and `alias`; a further one its own `out`/`alias`, or its `package`, else `./refract-<name>/` and `@refract-<name>`
+//    (Q314). A further one that only adapter instances name through `theme` and that sets none of the three has no folder: it prints into the first theme's, under the
+//    instance's subpath (ADR 0006 decision 3). An island or a mode child has no folder of its own and is an error if it sets `out`, `alias` or `package`.
+//  - `link` applies to the first unscoped theme only, and its alias is the linked package's name; `package` is top-level (the first theme) or per entry. The alias is never taken
+//    from `package`. Under `link` or `package` the first theme's default `out` is `theme/out` and the package is written at `<out>/manifest` (`packageDir`).
+//  - an adapter instance with no `theme` builds every unscoped theme that has a folder (`themes`); a theme with none of out/alias/package that some instance names has no folder.
+//  - `content` and a theme's `include` are accepted and skipped with a warning until their builds exist.
+import { CODES } from "../messages/index.js";
+import type { Level, Message } from "../messages/index.js";
+import { formatPath, nearest } from "../schema/index.js";
+import { instanceName } from "./adapters.js";
+import { checkConfig } from "./check.js";
+import { CONFIG_DEFAULTS } from "./defaults.js";
+import { themeEntryName } from "./schema.js";
+import type { RefractConfig } from "./types.js";
+
+type Path = (string | number)[];
+type Rec = Record<string, unknown>;
+const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The package name `link: true` stands for (ADR 0006 decision 3). */
+export const LINK_NAME = "@refractkit/manifest";
+/** The prefix when there is no `package.json` name (ADR 0006 decision 1: `rf`). */
+export const FALLBACK_PREFIX = "rf";
+const PREFIX_OK = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+
+export interface ResolveOptions {
+  /** The `package.json` beside the config (in `dir`), whatever the packages of the theme files: the prefix rule reads its `name`; none → the fallback prefix. */
+  packageJson?: { name?: string } | undefined;
+  /** The folder the config is in. Carried into the result; every path in a config is relative to it. */
+  dir?: string;
+  /** The prefix a theme carries itself (a Figma export's profile), used when the config sets none. */
+  profilePrefix?: string;
+  /** The theme file the default entry names when no `themes` is written (the build finds `theme.ts` or `theme.json`). */
+  defaultTheme?: string;
+  /** Names for `build --only`: each must name an adapter instance or a theme. */
+  only?: readonly string[];
+  /** The brand names of each theme, by theme name, where the theme files are known: an island may not share a name with one (ADR 0006 decision 3). */
+  brands?: Readonly<Record<string, readonly string[]>>;
+  /** Put on every message. */
+  file?: string;
+}
+
+export type MessageLevel = "off" | "note" | "warning" | "error";
+
+export interface ResolvedTheme {
+  name: string;
+  /** The theme file's path as written, or the raw theme object. */
+  theme: string | Rec;
+  /** `unscoped` builds its own output; `island` and `mode` print into the output of `builtBy` (ADR 0001 §9). */
+  kind: "unscoped" | "island" | "mode";
+  selector?: string;
+  /** The partials, skipped until they are built. */
+  include: readonly string[];
+  /** The output folder (normalised, relative to the config) and the import alias; none for a scoped child, and for an entry only adapter instances name. */
+  out?: string;
+  alias?: string;
+  /** The published package name (`package`, top-level for the first unscoped theme or per entry). */
+  package?: string;
+  /** Under `link` or `package`: the folder the package is written to, `<out>/manifest`. */
+  packageDir?: string;
+  /** The first unscoped theme under `link`: its alias is the linked package's name. */
+  linked: boolean;
+  /** A scoped child: the unscoped theme that builds it. An entry with no folder: the theme whose folder it prints into. */
+  builtBy?: string;
+  additions: "note" | "error";
+  brands: "mode" | "island";
+  /** The config's `messages` with this entry's laid over it. */
+  messages: Readonly<Record<string, MessageLevel>>;
+}
+
+export interface ResolvedInstance {
+  use: string;
+  /** Its subpath: `name`, else the adapter's short name, else the adapter (ADR 0010 decision 11). */
+  name: string;
+  /** The `theme` as written, if it was. */
+  theme?: string;
+  /** The themes it builds: the one it names, else every unscoped theme that has a folder. */
+  themes: readonly string[];
+  /** A folder under the theme's own, normalised; none prints where the adapter prints by default. */
+  out?: string;
+  minify: boolean;
+  banner?: string;
+  /** Every other option as written (files, values, skip, sourceMap, forcedColors, readable, shadow, js, prefix, and a package adapter's own). */
+  options: Readonly<Rec>;
+}
+
+export interface ResolvedConfig {
+  dir?: string;
+  prefix: string;
+  prefixFrom: "config" | "profile" | "package" | "fallback";
+  strategy: "composed" | "atomic";
+  root: string;
+  /** The first unscoped theme's folder and alias before its own entry is read. */
+  out: string;
+  alias: string;
+  link?: string;
+  package?: string;
+  fontsBase?: string;
+  content: readonly string[];
+  additions: "note" | "error";
+  brands: "mode" | "island";
+  themes: readonly ResolvedTheme[];
+  adapters: readonly ResolvedInstance[];
+  budget?: RefractConfig["budget"];
+  messages: Readonly<Record<string, MessageLevel>>;
+  strictTokens: boolean;
+  /** What `build --only` selects: the unscoped themes and the adapter instances it names (a name that is both is in both); absent when `only` was not given or is empty. */
+  only?: { themes: readonly string[]; instances: readonly string[] };
+}
+
+export interface Resolved {
+  /** Absent when there is an error. */
+  config?: ResolvedConfig;
+  /** The config's own check, then what resolving found. */
+  messages: Message[];
+}
+
+/** A relative path as a normal form: forward slashes, no `.` or empty segment, `..` folded; `./a/b`, or `.` for the folder itself. */
+export function normalizeFolder(p: string): string {
+  const abs = /^(?:\/|[A-Za-z]:)/.test(p.replace(/\\/g, "/"));
+  const segs: string[] = [];
+  for (const s of p.replace(/\\/g, "/").split("/")) {
+    if (s === "" || s === ".") continue;
+    if (s === ".." && segs.length > 0 && segs[segs.length - 1] !== "..") segs.pop();
+    else segs.push(s);
+  }
+  if (abs) return (p.startsWith("/") ? "/" : "") + segs.join("/");
+  return segs.length === 0 ? "." : segs[0] === ".." ? segs.join("/") : `./${segs.join("/")}`;
+}
+const inside = (inner: string, outer: string): boolean => outer === "." ? inner !== "." && !inner.startsWith("/") && !inner.startsWith("../") : inner.startsWith(`${outer}/`);
+
+/** The line to write when a name gives no prefix: the name with its invalid characters dropped. */
+export function prefixSuggestion(name: string): string {
+  const base = name.startsWith("@") ? name.slice(1).split("/")[0]! : name.split("-")[0]!;
+  const s = base.replace(/[^A-Za-z0-9_-]/g, "").replace(/^[^A-Za-z_]+/, "");
+  return s === "" ? "app" : s;
+}
+
+/** The prefix a package name gives (Q278, Q473): its scope, else the part before its first `-`. `undefined` for a name that gives nothing usable. */
+export function prefixFromPackageName(name: string): string | undefined {
+  const base = name.startsWith("@") ? name.slice(1).split("/")[0]! : name.split("-")[0]!;
+  return PREFIX_OK.test(base) ? base : undefined;
+}
+
+export function resolveConfig(written: RefractConfig | undefined, options: ResolveOptions = {}): Resolved {
+  const w: Rec = (written ?? {}) as Rec;
+  const messages = checkConfig(w, options.file);
+  if (messages.some((m) => m.level === "error")) return { messages };
+  const add = (code: keyof typeof CODES, path: Path, problem: string, fix: string, extra: Partial<Message> = {}): void => {
+    messages.push({ code, level: CODES[code].level as Level, path: formatPath(path), problem, fix, ...(options.file !== undefined && { file: options.file }), ...extra });
+  };
+  const D = CONFIG_DEFAULTS;
+
+  // ---- prefix
+  let prefix: string;
+  let prefixFrom: ResolvedConfig["prefixFrom"];
+  const pkgName = options.packageJson?.name;
+  if (typeof w["prefix"] === "string") {
+    prefix = w["prefix"];
+    prefixFrom = "config";
+  } else if (options.profilePrefix !== undefined) {
+    prefix = options.profilePrefix;
+    prefixFrom = "profile";
+    if (!/^(?:[A-Za-z_][A-Za-z0-9_-]*)?$/.test(prefix))
+      add("config.prefix-needed", ["prefix"], `the theme's own prefix ${JSON.stringify(prefix)} is not a prefix`, `write prefix: "${prefixSuggestion(prefix)}" in the config`);
+  } else if (typeof pkgName === "string" && pkgName !== "") {
+    const p = prefixFromPackageName(pkgName);
+    if (p === undefined) {
+      add("config.prefix-needed", ["prefix"], `the package name ${JSON.stringify(pkgName)} gives no usable prefix`, `write prefix: "${prefixSuggestion(pkgName)}" in the config (a letter, then letters, digits, hyphens or underscores, or "" for unprefixed names)`);
+      prefix = FALLBACK_PREFIX;
+    } else prefix = p;
+    prefixFrom = "package";
+  } else {
+    prefix = FALLBACK_PREFIX;
+    prefixFrom = "fallback";
+    add("config.prefix-fallback", ["prefix"], `no package name to take a prefix from: using "${FALLBACK_PREFIX}"`, "set prefix in the config to choose one");
+  }
+
+  // ---- themes
+  const entries: unknown[] = Array.isArray(w["themes"]) ? (w["themes"] as unknown[]) : options.defaultTheme !== undefined ? [{ theme: options.defaultTheme }] : (D.themes as unknown[]);
+  const topAdditions = (w["additions"] as "note" | "error" | undefined) ?? D.additions!;
+  const topBrands = (w["brands"] as "mode" | "island" | undefined) ?? D.brands!;
+  const topMessages = (w["messages"] as Record<string, MessageLevel> | undefined) ?? {};
+  // With `link` or `package` the first theme's folder holds the package at `<out>/manifest`, and the default `out` is `theme/out` (ADR 0006 decision 2's `out` row).
+  const topOut = normalizeFolder((w["out"] as string | undefined) ?? (w["link"] !== undefined || w["package"] !== undefined ? "theme/out" : D.out!));
+  const pkgDir = (out: string): string => normalizeFolder(`${out}/manifest`);
+  const topAlias = (w["alias"] as string | undefined) ?? D.alias!;
+  const link = w["link"] === undefined ? undefined : w["link"] === true ? LINK_NAME : (w["link"] as string);
+  const topPackage = w["package"] as string | undefined;
+  const instances: unknown[] = Array.isArray(w["adapters"]) ? (w["adapters"] as unknown[]) : (D.adapters as unknown[]);
+
+  const rows = entries.map((e, i) => {
+    const r: Rec = typeof e === "string" ? { theme: e } : (e as Rec);
+    const name = themeEntryName(e);
+    if (name === undefined) add("config.theme-name-needed", ["themes", i], "a theme given as a raw theme object has no name", "set name in the long form: { name: \"…\", theme: { … } }");
+    const kind: ResolvedTheme["kind"] = r["route"] === "island" ? "island" : r["route"] === "mode" ? "mode" : "unscoped";
+    return { i, r, name: name ?? `theme-${i}`, kind };
+  });
+  const firstUnscoped = rows.find((x) => x.kind === "unscoped");
+  const namedByInstance = new Set(instances.flatMap((a) => (isRec(a) && typeof a["theme"] === "string" ? [a["theme"]] : [])));
+
+  const themes: ResolvedTheme[] = rows.map(({ i, r, name, kind }) => {
+    const base = {
+      name,
+      theme: r["theme"] as string | Rec,
+      kind,
+      include: (r["include"] as string[] | undefined) ?? [],
+      linked: false,
+      additions: (r["additions"] as "note" | "error" | undefined) ?? topAdditions,
+      brands: (r["brands"] as "mode" | "island" | undefined) ?? topBrands,
+      messages: { ...topMessages, ...((r["messages"] as Record<string, MessageLevel> | undefined) ?? {}) },
+      ...(typeof r["selector"] === "string" && { selector: r["selector"] }),
+    };
+    if (kind !== "unscoped") {
+      for (const k of ["out", "alias", "package"] as const)
+        if (r[k] !== undefined)
+          add("config.scoped-output", ["themes", i, k], `${k} is set on ${name}, which is ${kind === "island" ? "an island" : "a brand-mode child"}: it prints into the output of the theme that builds it`, `remove ${k}, or remove route to make ${name} a theme of its own`);
+      if (firstUnscoped === undefined)
+        add("config.scoped-output", ["themes", i], `${name} is a scoped child and no theme builds it`, "add a theme that has no route: it builds the output the child prints into");
+      return { ...base, ...(firstUnscoped && { builtBy: firstUnscoped.name }) };
+    }
+    const own = r["out"] !== undefined || r["alias"] !== undefined || r["package"] !== undefined;
+    if (firstUnscoped?.i === i) {
+      const pkg = (r["package"] as string | undefined) ?? topPackage;
+      if (link !== undefined && r["package"] !== undefined)
+        add("config.link-package", ["themes", i, "package"], "link and package are both set: a linked package has no continuity checks, a published one has them", "keep link, or package");
+      if (link !== undefined && (r["alias"] !== undefined || w["alias"] !== undefined))
+        add("config.alias-with-link", r["alias"] !== undefined ? ["themes", i, "alias"] : ["alias"], `alias is set with link: the import name is the linked package's, ${link}`, "remove alias");
+      const packaged = link !== undefined || pkg !== undefined;
+      // `out` written at the top wins; with a package (or a link) and none written the default is `theme/out`, the package at `<out>/manifest`.
+      const out = normalizeFolder((r["out"] as string | undefined) ?? (w["out"] as string | undefined) ?? (packaged ? "theme/out" : D.out!));
+      return {
+        ...base,
+        out,
+        alias: link ?? (r["alias"] as string | undefined) ?? topAlias,
+        linked: link !== undefined,
+        ...(pkg !== undefined && { package: pkg }),
+        ...(packaged && { packageDir: pkgDir(out) }),
+      };
+    }
+    if (!own && namedByInstance.has(name)) return { ...base, ...(firstUnscoped && { builtBy: firstUnscoped.name }) };
+    // The alias is never taken from `package`: the package is the name it is published under, the alias the name this project imports the folder by.
+    const pkg = r["package"] as string | undefined;
+    const out = normalizeFolder((r["out"] as string | undefined) ?? `./refract-${name}`);
+    return {
+      ...base,
+      out,
+      alias: (r["alias"] as string | undefined) ?? `@refract-${name}`,
+      ...(pkg !== undefined && { package: pkg, packageDir: pkgDir(out) }),
+    };
+  });
+
+  // Folders and aliases: no two themes share one, and none is inside another (Q314, Q468). Names are compared case-folded: two folders that differ in case are one folder on macOS and Windows.
+  const fold = (x: string): string => x.toLowerCase();
+  const built = themes.filter((t) => t.out !== undefined);
+  for (let a = 0; a < built.length; a++)
+    for (let b = a + 1; b < built.length; b++) {
+      const x = built[a]!;
+      const y = built[b]!;
+      const at: Path = ["themes", themes.indexOf(y), "out"];
+      const xo = fold(x.out!);
+      const yo = fold(y.out!);
+      if (xo === yo) add("config.shared-output", at, `${x.name} and ${y.name} both print into ${x.out}`, "give each theme its own out", { sources: [{ path: formatPath(["themes", themes.indexOf(x), "out"]) }] });
+      else if (inside(yo, xo) || inside(xo, yo))
+        add("config.shared-output", at, `the folder of ${inside(yo, xo) ? y.name : x.name} (${inside(yo, xo) ? y.out : x.out}) is inside the folder of ${inside(yo, xo) ? x.name : y.name} (${inside(yo, xo) ? x.out : y.out})`, "use sibling folders: a theme's output holds subpaths of its own, and a folder inside it would meet them");
+    }
+  // Import names: the aliases and the package names are one list; none is used twice.
+  const names: { value: string; theme: ResolvedTheme; key: "alias" | "package" }[] = [];
+  for (const t of themes) {
+    if (t.alias !== undefined) names.push({ value: t.alias, theme: t, key: "alias" });
+    if (t.package !== undefined) names.push({ value: t.package, theme: t, key: "package" });
+  }
+  for (let a = 0; a < names.length; a++)
+    for (let b = a + 1; b < names.length; b++) {
+      const x = names[a]!;
+      const y = names[b]!;
+      if (fold(x.value) !== fold(y.value) || (x.theme === y.theme && x.value === y.value)) continue;
+      add("config.shared-alias", ["themes", themes.indexOf(y.theme), y.key], `${y.theme.name}'s ${y.key} and ${x.theme.name}'s ${x.key} are both ${x.value}`, `give one of them another name`, { sources: [{ path: formatPath(["themes", themes.indexOf(x.theme), x.key]) }] });
+    }
+
+  // An island may not share a name with a brand of the theme that builds it (both are values of data-<prefix>-brand).
+  for (const t of themes)
+    if (t.kind === "island" && t.builtBy !== undefined && options.brands?.[t.builtBy]?.includes(t.name))
+      add("name.clash", ["themes", themes.indexOf(t), "name"], `the island ${t.name} has the name of a brand of ${t.builtBy}: both are values of data-${prefix === "" ? "" : `${prefix}-`}brand`, "rename the island or the brand");
+
+  // ---- content and include: accepted, skipped
+  const content = (w["content"] as string[] | undefined) ?? [];
+  if (content.length > 0) add("config.not-supported-yet", ["content"], "content is not supported yet: the files it lists are not scanned", "remove content for now; the utilities the theme names still print");
+  themes.forEach((t, i) => {
+    if (t.include.length > 0) add("config.not-supported-yet", ["themes", i, "include"], `include is not supported yet: the partials of ${t.name} are not merged`, "remove include for now, or put the partials' components in the theme itself");
+  });
+
+  // ---- adapter instances (short forms expanded)
+  // An instance that names no theme builds every unscoped theme that has a folder; one that names a theme builds that one.
+  const withFolder = themes.filter((t) => t.kind === "unscoped" && t.out !== undefined).map((t) => t.name);
+  const resolvedInstances: ResolvedInstance[] = instances.map((a, i) => {
+    const r: Rec = typeof a === "string" ? { use: a } : (a as Rec);
+    const { use, name, theme, out, minify, banner, ...rest } = r as { use: string; name?: string; theme?: string; out?: string; minify?: boolean; banner?: string } & Rec;
+    const named = theme === undefined ? undefined : themes.find((t) => t.name === theme);
+    if (named && named.kind !== "unscoped")
+      add("config.scoped-output", ["adapters", i, "theme"], `${theme} is ${named.kind === "island" ? "an island" : "a brand-mode child"}: it prints into the output of ${named.builtBy ?? "the theme that builds it"}, so an adapter instance cannot build from it`, `name ${named.builtBy ?? "the theme that builds it"}, or remove theme`);
+    return {
+      use,
+      name: instanceName(use, name),
+      ...(theme !== undefined && { theme }),
+      themes: theme !== undefined ? [theme] : withFolder,
+      ...(out !== undefined && { out: normalizeFolder(out) }),
+      minify: minify ?? false,
+      ...(banner !== undefined && { banner }),
+      options: rest,
+    };
+  });
+  // Two instances of one adapter that build one theme and write into one folder would overwrite each other.
+  for (let a = 0; a < resolvedInstances.length; a++)
+    for (let b = a + 1; b < resolvedInstances.length; b++) {
+      const x = resolvedInstances[a]!;
+      const y = resolvedInstances[b]!;
+      if (x.use !== y.use || x.out === undefined || y.out === undefined || fold(x.out) !== fold(y.out) || !x.themes.some((t) => y.themes.includes(t))) continue;
+      add("config.shared-output", ["adapters", b, "out"], `the ${y.use} instances ${x.name} and ${y.name} both write into ${x.out}`, "give each instance its own out", { sources: [{ path: formatPath(["adapters", a, "out"]) }] });
+    }
+
+  // ---- build --only: the names of unscoped themes and of instances; a name that is both is both; a scoped child names the theme that builds it; [] is not given
+  let only: ResolvedConfig["only"];
+  if (options.only !== undefined && options.only.length > 0) {
+    const known = [...new Set([...resolvedInstances.map((x) => x.name), ...themes.map((t) => t.name)])];
+    const onlyThemes: string[] = [];
+    const onlyInstances: string[] = [];
+    for (const n of options.only) {
+      const t = themes.find((x) => x.name === n);
+      const isInstance = resolvedInstances.some((x) => x.name === n);
+      if (t === undefined && !isInstance) {
+        const near = nearest(n, known);
+        add("config.unknown-only", ["only"], `${JSON.stringify(n)} names no adapter instance or theme`, near ? `did you mean "${near}"? the names are ${known.join(", ")}` : `the names are ${known.join(", ")}`);
+        continue;
+      }
+      if (t !== undefined && t.kind !== "unscoped" && !isInstance) {
+        add("config.unknown-only", ["only"], `${n} is ${t.kind === "island" ? "an island" : "a brand-mode child"}: it is built with ${t.builtBy ?? "the theme that builds it"}`, `write --only ${t.builtBy ?? "<theme>"}`);
+        continue;
+      }
+      if (t !== undefined && t.kind === "unscoped" && !onlyThemes.includes(n)) onlyThemes.push(n);
+      if (isInstance && !onlyInstances.includes(n)) onlyInstances.push(n);
+    }
+    only = { themes: onlyThemes, instances: onlyInstances };
+  }
+
+  if (messages.some((m) => m.level === "error")) return { messages };
+  return {
+    messages,
+    config: {
+      ...(options.dir !== undefined && { dir: options.dir }),
+      prefix,
+      prefixFrom,
+      strategy: (w["strategy"] as "composed" | "atomic" | undefined) ?? D.strategy!,
+      root: (w["root"] as string | undefined) ?? D.root!,
+      out: topOut,
+      alias: topAlias,
+      ...(link !== undefined && { link }),
+      ...(topPackage !== undefined && { package: topPackage }),
+      ...(typeof w["fontsBase"] === "string" && { fontsBase: w["fontsBase"] }),
+      content,
+      additions: topAdditions,
+      brands: topBrands,
+      themes,
+      adapters: resolvedInstances,
+      ...(w["budget"] !== undefined && { budget: w["budget"] as RefractConfig["budget"] }),
+      messages: topMessages,
+      strictTokens: (w["strictTokens"] as boolean | undefined) ?? D.strictTokens!,
+      ...(only !== undefined && { only }),
+    },
+  };
+}

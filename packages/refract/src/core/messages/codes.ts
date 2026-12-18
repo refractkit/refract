@@ -104,6 +104,16 @@ export const CODES = {
   "config.message-code": code("error", "config", "message-code"),
   "config.message-level": code("error", "config", "message-level"),
   "config.message-unknown": code("warning", "config", "message-unknown"),
+  "config.not-supported-yet": code("warning", "config", "not-supported-yet"),
+  "config.prefix-fallback": code("note", "config", "prefix-fallback"),
+  "config.prefix-needed": code("error", "config", "prefix-needed"),
+  "config.theme-name-needed": code("error", "config", "theme-name-needed"),
+  "config.scoped-output": code("error", "config", "scoped-output"),
+  "config.shared-output": code("error", "config", "shared-output"),
+  "config.shared-alias": code("error", "config", "shared-alias"),
+  "config.alias-with-link": code("warning", "config", "alias-with-link"),
+  "config.unknown-only": code("error", "config", "unknown-only"),
+  "config.legacy-option": code("error", "config", "legacy-option"),
 } as const satisfies Record<string, CodeInfo>;
 
 export type Code = keyof typeof CODES;
