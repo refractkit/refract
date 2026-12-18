@@ -46,13 +46,29 @@ export function normalizeText(text: string, options: NormalizeOptions = {}): { r
   return p.kind === "colour" ? { kind: "colour", result: normalizeColour(p.colour, { text, ...options }) } : p;
 }
 
+const isColourValue = (v: unknown): v is ColourValue => typeof v === "object" && v !== null && ["l", "c", "h", "alpha"].every((k) => typeof (v as Record<string, unknown>)[k] === "number");
+
+/** The colour kind's `parse`: a colour text as the model's colour value (`currentColor` has none to read). */
+export function parseColourValue(text: string): { readonly value: unknown } | { readonly problem: KindProblem } {
+  const p = parseColour(text);
+  if (p.kind === "colour") return { value: p.colour };
+  if (p.kind === "problem") return { problem: p.problem };
+  return { problem: { problem: `${p.keyword} has no colour value to read`, fix: "write a colour literal (hex, rgb(), hsl(), oklch(), a name)" } };
+}
+
 /**
- * The colour kind's `normalize`: a colour string (or the model's colour literal) is checked for the map; a seed outside sRGB reports `value.colour-mapped`. The value passes through
- * as written: the build keeps the authored text beside the resolved colour (ADR 0008 decision 3), and printers fit it again (`fitToSrgb`) so no output reads an unmapped colour.
+ * The colour kind's `normalize`. A colour string (or the model's colour literal) that is a seed is checked for the map: one outside sRGB reports `value.colour-mapped`, and the value
+ * passes through as written (the build keeps the authored text beside the resolved colour, ADR 0008 decision 3; printers fit it again with `fitToSrgb`). A resolved colour (the
+ * kind's own form, `ColourValue`, or a string read with `seed: false`) is returned mapped into sRGB, the one map every result goes through (a function's result, once, at the end of its chain).
  */
 export function normalizeColourValue(value: unknown, context: NormalizeContext): NormalizeResult {
+  if (isColourValue(value)) {
+    const n = normalizeColour(value, { seed: context.seed });
+    return context.seed ? (n.warning ? { value, messages: [n.warning] } : { value }) : { value: n.colour };
+  }
   const text = typeof value === "string" ? value : typeof value === "object" && value !== null && (value as { kind?: unknown }).kind === "color" && typeof (value as { value?: unknown }).value === "string" ? (value as { value: string }).value : undefined;
   if (text === undefined) return { value };
   const r = normalizeText(text, { seed: context.seed });
+  if (!context.seed) return r.kind === "colour" ? { value: r.result.colour } : { value };
   return r.kind === "colour" && r.result.warning ? { value, messages: [r.result.warning] } : { value };
 }

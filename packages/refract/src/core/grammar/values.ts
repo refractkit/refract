@@ -7,6 +7,8 @@
 import { arr, choice, def, nearest, num, obj, oneOf, opt, reads, req, str } from "../schema/builder.js";
 import type { AnyNode, Case, CheckSink, DefNode, IssueText, NumOptions, Path, StrNode } from "../schema/builder.js";
 import type { PathSegment } from "../schema/path.js";
+import { CORE_FUNCTIONS } from "../core-registry.js";
+import type { ArgumentSpec, FunctionSpec, RangeSpec } from "../subsystem.js";
 import { name } from "./names.js";
 
 /** Where a theme comes from: only JSON reads `"{path}"` as a reference (Q248). */
@@ -22,17 +24,25 @@ export const ALIAS = new RegExp(`^\\{(${SEG}(?:\\.${SEG})*)\\}$`);
 /** The path of an alias string, or undefined. */
 export const parseAlias = (s: string): string | undefined => ALIAS.exec(s)?.[1];
 
-/** The functions core and the colour subsystem ship (A0002.6, Q239). The `functions` hook adds to them at M2.1. */
-export const FUNCTIONS = ["alpha", "contrast", "adjust", "shift", "multiply", "add", "pow", "round"] as const;
+// ---- the functions the grammar reads (M1.T3.S5, Q623)
+// The modifier case is built from the function table (core's four and every subsystem's, `rawThemeOf` installs them), one `argument` schema per function; the grammar holds no
+// function name and no argument shape of its own. A function with no `argument` has no shape to check and is not a case.
 
-/**
- * How a derivation function's argument becomes the model's `derive`: `operand` is one value (`args: [base, operand]`), `params` an object of
- * numbers (`params`, `args: [base]`), `candidates` a list of values or `{ candidates, method? }` (`args: [base, ...candidates]`,
- * `params.method`). A function a subsystem adds reads as `operand`.
- */
-export const DERIVE_SHAPES: Readonly<Record<(typeof FUNCTIONS)[number], "operand" | "params" | "candidates">> = {
-  alpha: "operand", shift: "operand", multiply: "operand", add: "operand", pow: "operand", round: "operand", adjust: "params", contrast: "candidates",
-};
+/** Every function the grammar has been composed with, by name (the model reads a function's argument form from here). */
+const KNOWN: Record<string, FunctionSpec> = { ...CORE_FUNCTIONS };
+let active: Readonly<Record<string, FunctionSpec>> = CORE_FUNCTIONS;
+
+/** Installs the function table the next compositions read (core's and the subsystems'); called by `rawThemeOf`. */
+export function useFunctions(table: Readonly<Record<string, FunctionSpec>>): void {
+  active = table;
+  Object.assign(KNOWN, table);
+}
+
+/** How a function's argument becomes the model's `derive`: `operand` is one value (`args: [base, operand]`), `params` an object of numbers, `candidates` a list or `{ candidates, method? }`. A function with no schema reads as `operand`. */
+export function deriveShape(fn: string): "operand" | "params" | "candidates" {
+  const form = Object.prototype.hasOwnProperty.call(KNOWN, fn) ? KNOWN[fn]!.argument?.form : undefined;
+  return form === "keys" ? "params" : form === "candidates" ? "candidates" : "operand";
+}
 
 /** The value-form keys: an object with one of them is a value, never the token or entry form (A0002.5). */
 export const VALUE_KEYS = ["ref", "join", "external", "var", "local", "literal"] as const;
@@ -175,7 +185,7 @@ const memo = new Map<string, ValueForms>();
 
 /** The value forms for a source and a place. Each def is made once per (source, place), so an emitter meets one node per name. */
 export function valueForms(source: Source, place: Place): ValueForms {
-  const key = `${source}:${place}`;
+  const key = `${source}:${place}:${Object.entries(active).filter((e) => e[1].argument).map((e) => e[0]).join(",")}`;
   const hit = memo.get(key);
   if (hit) return hit;
   const P = place === "css" ? "Css" : "";
@@ -211,9 +221,7 @@ export function valueForms(source: Source, place: Place): ValueForms {
   }));
   const varRef = atomDef(`${P}Var`, () => obj({ var: req(varName), fallback: opt(value) }, { what: "a foreign variable", where: "a foreign variable (keys: var, fallback)", retired: { modifiers: DERIVATION_OVER } }));
 
-  // The argument shapes of the shipped functions (step 72 section 4). They stay here beside FUNCTIONS until the
-  // `functions` hook (M1.T3.S1, M2.1) moves the colour ones (alpha, shift, adjust, contrast) to the colour subsystem.
-  // Evaluation and kind rules (colour → colour, length × length) are the model's (M1.T3.S5), not here.
+  // The argument shapes come from the function table (`argument.form`): one set of schemas, codes and texts for the grammar and the evaluator.
   const argHint = (what: string, listFix?: string) => (v: unknown): string | undefined => {
     if (Array.isArray(v)) return listFix;
     const k = v !== null && typeof v === "object" ? Object.keys(v as object)[0] : undefined;
@@ -231,56 +239,59 @@ export function valueForms(source: Source, place: Place): ValueForms {
     return source === "json" ? reads("alias", node) : node;
   };
   const refAlone = (n: string, msg: IssueText) => atomDef(n, () => obj({ ref: req(tokenPath("a token path")) }, { what: "a reference", where: "a reference (keys: ref)", retired: { modifiers: msg } }));
-  const OPACITY_OWN: IssueText = { problem: "a derived opacity gets its own token", fix: 'add a token (effects.opacity.soft: …) and ref() it here', code: "value.derivation-place" };
-  const EXPONENT_REF: IssueText = { problem: "an exponent is a number or a reference alone", fix: "give the derived exponent its own token and ref() it", code: "value.derivation-place" };
-  const CANDIDATE_REF: IssueText = { problem: "a contrast candidate is a reference or a colour, not a derivation", fix: "give the derived colour its own token and ref() it", code: "value.derivation-place" };
-  const ONE_PER_FACTOR = "multiply takes one operand: write one entry per factor, [{ multiply: 2 }, { multiply: 3 }]";
-  // A number, or a ref: `refForm` is the node of a `{ ref }` (the nested derivation, or a ref alone).
-  const numOrRef = (n: NumOptions, what: string, refForm: () => AnyNode, string: AnyNode = argAlias(what), listFix?: string) =>
-    choice(
-      [
-        [{ type: "number" }, num(n)],
-        [{ type: "string" }, string],
-        [{ has: ["ref"] }, refForm()],
-      ],
-      { expect: what, typeHint: argHint(what, listFix) },
-    );
-  const alphaArg = atomDef("AlphaArg", () => numOrRef({ min: 0, max: 1 }, "a number from 0 to 1 or a ref to an opacity token", () => refAlone("OpacityReference", OPACITY_OWN)));
-  const shiftArg = atomDef("ShiftArg", () => numOrRef({ min: -100, max: 100 }, "a number from -100 to 100 (lightness points) or a ref", () => derivation));
-  const multiplyArg = atomDef("MultiplyArg", () => numOrRef({}, "one operand: a number or a ref", () => derivation, argAlias("one operand: a number or a ref"), ONE_PER_FACTOR));
-  const addArg = atomDef("AddArg", () => numOrRef({}, "one operand: a number, a length string or a ref", () => derivation, lit));
-  const powArg = atomDef("PowArg", () => numOrRef({}, "an exponent: a number or a ref", () => refAlone("ExponentReference", EXPONENT_REF)));
-  const roundArg = atomDef("RoundArg", () => num({ gt: 0 }));
-  const adjustArg = atomDef("AdjustArg", () =>
-    obj({ l: opt(num({ min: 0, max: 100 })), c: opt(num({ min: 0 })), h: opt(num()) }, { what: "an adjustment: { l?, c?, h? } with numbers", where: "an adjustment (keys: l, c, h)", minProps: { n: 1, msg: { problem: "an empty adjustment", fix: "write at least one of l, c, h", code: "shape.empty" } } }),
-  );
-  const candidate = atomDef("ContrastCandidate", () =>
-    choice(
-      [
-        [{ type: "string" }, lit],
-        [{ has: ["ref"] }, refAlone("CandidateReference", CANDIDATE_REF)],
-      ],
-      { expect: "a candidate: a reference or a colour", typeHint: argHint("a reference or a colour") },
-    ),
-  );
-  const candidates = atomDef("ContrastCandidates", () => arr(candidate, { minItems: { n: 2, msg: { problem: "contrast needs at least two candidates", fix: 'write two or more, such as [ref("colors.white"), "#111"]', code: "shape.empty" } } }));
-  const contrastArg = atomDef("ContrastArg", () =>
-    choice(
-      [
-        [{ type: "array" }, candidates],
-        [{ type: "object" }, obj({ candidates: req(candidates), method: opt(oneOf(["wcag2", "apca"])) }, { what: "contrast options", where: "contrast options (keys: candidates, method)" })],
-      ],
-      { expect: "a list of candidates, or { candidates, method }" },
-    ),
-  );
-  const ARGS: Record<(typeof FUNCTIONS)[number], DefNode> = { alpha: alphaArg, contrast: contrastArg, adjust: adjustArg, shift: shiftArg, multiply: multiplyArg, add: addArg, pow: powArg, round: roundArg };
+  const cap = (f: string): string => f[0]!.toUpperCase() + f.slice(1);
+  const numOf = (r: RangeSpec | undefined): NumOptions => ({ ...(r?.min !== undefined && (r.exclusiveMin ? { gt: r.min } : { min: r.min })), ...(r?.max !== undefined && { max: r.max }) });
+  const functions = Object.entries(active).filter((e): e is [string, FunctionSpec & { argument: ArgumentSpec }] => e[1].argument !== undefined);
+  const argNode = (fn: string, schema: ArgumentSpec): DefNode => {
+    const N = cap(fn);
+    if (schema.form === "keys") {
+      const keys = Object.keys(schema.keys);
+      return atomDef(`${N}Arg`, () =>
+        obj(Object.fromEntries(Object.entries(schema.keys).map(([k, r]) => [k, opt(num(numOf(r)))])), {
+          what: schema.describe,
+          where: `${schema.describe.replace(/:.*/, "")} (keys: ${keys.join(", ")})`,
+          minProps: { n: 1, msg: { problem: `an empty ${fn} argument`, fix: `write at least one of ${keys.join(", ")}`, code: "shape.empty" } },
+        }),
+      );
+    }
+    if (schema.form === "candidates") {
+      const own: IssueText = { problem: `a ${fn} candidate is a reference or a colour, not a derivation`, fix: "give the derived colour its own token and ref() it", code: "value.derivation-place" };
+      const candidate = atomDef(`${N}Candidate`, () =>
+        choice(
+          [
+            [{ type: "string" }, lit],
+            [{ has: ["ref"] }, refAlone(`${N}CandidateReference`, own)],
+          ],
+          { expect: "a candidate: a reference or a colour", typeHint: argHint("a reference or a colour") },
+        ),
+      );
+      const list = atomDef(`${N}Candidates`, () => arr(candidate, { minItems: { n: schema.min, msg: { problem: `${fn} needs at least ${schema.min} candidates`, fix: 'write two or more, such as [ref("colors.white"), "#111"]', code: "shape.empty" } } }));
+      return atomDef(`${N}Arg`, () =>
+        choice(
+          [
+            [{ type: "array" }, list],
+            [{ type: "object" }, obj({ candidates: req(list), method: opt(oneOf([...schema.methods])) }, { what: `${fn} options`, where: `${fn} options (keys: candidates, method)` })],
+          ],
+          { expect: schema.describe },
+        ),
+      );
+    }
+    // operand: a number, an alias string (a length string where the operand takes the source's kind), a reference, a nested derivation where the schema allows one
+    const own: IssueText = { problem: `${schema.derived ?? "a derived value"} gets its own token`, fix: "add a token for it and ref() it here", code: "value.derivation-place" };
+    return atomDef(`${N}Arg`, () => {
+      const cases: Case[] = [[{ type: "number" }, num(numOf(schema.range))]];
+      if (schema.ref || schema.kind === "same") cases.push([{ type: "string" }, schema.kind === "same" ? lit : argAlias(schema.describe)]);
+      if (schema.ref || schema.derivation) cases.push([{ has: ["ref"] }, schema.derivation ? derivation : refAlone(`${N}Reference`, own)]);
+      return cases.length === 1 ? cases[0]![1] : choice(cases, { expect: schema.describe, typeHint: argHint(schema.describe, schema.fix) });
+    });
+  };
   const modifier = def("Modifier", () => choice(
-    FUNCTIONS.map((f): Case => [{ has: [f] }, obj({ [f]: req(ARGS[f]) }, { what: `the ${f} modifier`, where: `the ${f} modifier (one function per entry)` })]),
+    functions.map(([f, spec]): Case => [{ has: [f] }, obj({ [f]: req(argNode(f, spec.argument)) }, { what: `the ${f} modifier`, where: `the ${f} modifier (one function per entry)` })]),
     {
-      expect: `a modifier: one function with its arguments (${FUNCTIONS.join(", ")})`,
+      expect: `a modifier: one function with its arguments (${functions.map(([f]) => f).join(", ")})`,
       typeHint: (v) => {
         const keys = v !== null && typeof v === "object" && !Array.isArray(v) ? Object.keys(v) : [];
-        const near = keys.length === 1 ? nearest(keys[0]!, FUNCTIONS) : undefined;
+        const near = keys.length === 1 ? nearest(keys[0]!, functions.map(([f]) => f)) : undefined;
         return near ? `did you mean "${near}"?` : "write { alpha: 0.5 } (one function per entry)";
       },
     },

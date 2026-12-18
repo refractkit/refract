@@ -345,7 +345,15 @@ describe("10. the build reports the seed warning through the kind's normalize", 
   it("the hook's result shape: the value as written, messages by code", () => {
     const n = (BASE_KINDS.colour as KindSpec).normalize!;
     expect(n("#0a5", { path: "colors.a", seed: true })).toEqual({ value: "#0a5" });
-    expect(n("oklch(62% 0.37 145)", { path: "colors.a", seed: false })).toEqual({ value: "oklch(62% 0.37 145)" });
+    // a non-seed value is returned mapped into sRGB (103b: a function's result goes through it once), a text read as a colour first; a seed keeps its text
+    const m = n("oklch(62% 0.37 145)", { path: "colors.a", seed: false });
+    expect(m.messages).toBeUndefined();
+    expect(m.value).toMatchObject({ l: 0.62, h: 145, alpha: 1 });
+    expect((m.value as { c: number }).c).toBeLessThan(0.37);
+    const r = n({ l: 0.62, c: 0.37, h: 145, alpha: 0.5 }, { path: "colors.a", seed: false });
+    expect(r).toEqual({ value: { ...(m.value as object), alpha: 0.5 } });
+    expect(n({ l: 0.5, c: 0.1, h: 30, alpha: 1 }, { path: "colors.a", seed: false })).toEqual({ value: { l: 0.5, c: 0.1, h: 30, alpha: 1 } });
+    expect(n({ l: 0.62, c: 0.37, h: 145, alpha: 1 }, { path: "colors.a", seed: true }).messages![0]!.code).toBe("value.colour-mapped");
     expect(n(400, { path: "colors.a", seed: true })).toEqual({ value: 400 });
     expect(n({ kind: "color", value: "oklch(62% 0.37 145)" }, { path: "colors.a", seed: true }).messages![0]!.code).toBe("value.colour-mapped");
   });

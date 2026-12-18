@@ -11,7 +11,7 @@ export { SCALE_RATIOS, scale } from "./scale.js";
 export type { Rounding } from "./scale.js";
 export { slotOfToken, tokenNodes } from "./token.js";
 export type { Props, Slot, TokenNodes } from "./token.js";
-export { ALIAS, FUNCTIONS, literalText, parseAlias, PATH, stringLiteral, tokenPath, VALUE_KEYS, valueForms } from "./values.js";
+export { ALIAS, deriveShape, literalText, parseAlias, PATH, stringLiteral, tokenPath, useFunctions, VALUE_KEYS, valueForms } from "./values.js";
 export type { Place, Source, ValueForms } from "./values.js";
 export { BIND_FEATURE_TEXT, BIND_FEATURES, CONDITION_KEYS, condition, CORE_BANDS, CORE_STATES, ENV, MODES, parseBind, STATE_ARIA, STATES, structureWhen, TOKEN_CONDITION, tokenWhen, whenList } from "./conditions.js";
 export type { ConditionPlace, CoreState } from "./conditions.js";

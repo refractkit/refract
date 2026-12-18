@@ -59,6 +59,12 @@ export interface PrintedBlock {
 export interface KindSpec {
   /** The name the model gives this kind's tokens, when it is not the kind's own (`colour` is `color`, as `TypedValue` spells it). */
   model?: string;
+  /** For a sub-kind (a base kind with limits and a unit: opacity, letterSpacing): the base kind a function's kind rules read it as (`opacity` is a `number`). */
+  base?: string;
+  /**
+   * Reads a text of the kind (a candidate's literal in a function's argument): the value the kind carries, or why the text is not one. Absent: the kind has no text form a function reads.
+   */
+  parse?: (text: string) => { readonly value: unknown } | { readonly problem: KindProblem };
   /**
    * The kind's own plain cases for a source (`"none"`, a list of layers, a keyword list, a number range), replacing the
    * string, number and list cases of the shared forms; the light/dark pair is built from them (`LiteralResult`).
@@ -94,7 +100,8 @@ export interface KindSpec {
   fold?: true;
   /**
    * Brings a value into the range every output can print (colours' sRGB map); called by the tokens stage on each literal, with its path and whether it is a seed (an authored
-   * literal). Returns the value and the messages the change deserves (`value.colour-mapped` for a seed outside sRGB), reported at the path. Never called by a printer.
+   * literal), and by the function evaluator on each result (`seed: false`). A seed keeps the value as written and returns the messages the change deserves
+   * (`value.colour-mapped` for a seed outside sRGB), reported at the path; a non-seed value in the kind's own form (a colour's resolved value) is returned mapped. Never called by a printer.
    */
   normalize?: (value: unknown, context: NormalizeContext) => NormalizeResult;
 }
@@ -190,16 +197,78 @@ export interface GeneratorSpec {
   readonly expand: (data: unknown, seed: string, context: HookContext) => readonly Token[];
 }
 
-/** `functions`: a derivation modifier with typed arguments and a JS form. PROVISIONAL: the typed-argument signature of ADR 0008 decision 3 is built with the functions (M1.T3.S8). */
+// ---- functions (ADR 0008 decision 3, spec 72 section 4; M1.T3.S5)
+
+/** A value a function reads or returns, with its kind: `{ kind: "number", value: 2 }`, a length in its unit (`{ kind: "length", value: 8, unit: "px" }`), a colour (`value` is the kind's own form). */
+export interface FnValue {
+  readonly kind: string;
+  readonly value: unknown;
+  /** A length's unit (a bare number is px). */
+  readonly unit?: string;
+}
+/** The limits of a number: `min` and `max` are inclusive unless `exclusiveMin`. */
+export interface RangeSpec {
+  readonly min?: number;
+  readonly max?: number;
+  readonly exclusiveMin?: boolean;
+}
+/**
+ * What a function's argument is, as data (spec 72 section 4). `operand`: one value (`kind`: the kind it must have, `"same"`: the source's); a `{ ref }` and a nested derivation are
+ * forms of it where the flags say so. `keys`: an object of numbers, literals only, at least one key. `candidates`: a list of at least `min` values of `kind` (a ref or a literal, never a
+ * derivation), or `{ candidates, method? }` with a method from `methods` (the first is the default). `describe` and `fix` are the words of the error.
+ */
+export type ArgumentSpec =
+  | {
+      readonly form: "operand";
+      readonly describe: string;
+      readonly fix: string;
+      readonly kind: string;
+      readonly ref: boolean;
+      readonly derivation: boolean;
+      readonly range?: RangeSpec;
+      /** What a derived operand is called where `derivation` is false ("a derived opacity"): the message says it gets its own token. */
+      readonly derived?: string;
+      /** The fix of a length operand where a number is wanted (default: write a plain number). */
+      readonly lengthFix?: string;
+    }
+  | { readonly form: "keys"; readonly describe: string; readonly fix: string; readonly keys: Readonly<Record<string, RangeSpec>> }
+  | { readonly form: "candidates"; readonly describe: string; readonly fix: string; readonly kind: string; readonly min: number; readonly methods: readonly string[] };
+
+/** What a function's JS form is given beside its value and argument. */
+export interface FnContext {
+  /** Px per rem. */
+  readonly rootSize: number;
+  /** Reports a finding of the function (a registered code): the evaluator puts it at the entry's path. */
+  readonly report: (code: string, problem: string, fix?: string) => void;
+  /** Hands the evaluator data of this application (`contrast`: the pick and its margin), returned in the chain's result by token path, for a check to read once per token. */
+  readonly data: (data: unknown) => void;
+}
+/**
+ * `functions`: a derivation modifier with a typed argument, a kind rule, a JS form and a format-neutral expression node. The kind rule is data: the source must be one of `takes`;
+ * an operand's kind is `argument.kind`; the result is `returns` (`"same"`: the source's kind). `js` is self-contained and pure: it gets the value and the resolved argument
+ * as plain data (a number, a record of numbers, `{ candidates, method }`) and returns the value of the declared kind; the evaluator checks, resolves and wraps. The source is what the
+ * function works on: a transform takes it as its input, and `contrast` takes it as the background and picks the candidate most readable on it (Q655).
+ */
 export interface FunctionSpec {
-  /** The kind it returns. */
+  /** The kind it returns (`"same"`: the source's). */
   readonly returns: string;
-  /** The kinds it takes, in order. */
+  /** The kinds it takes as its source, in order of preference; absent: any. */
   readonly takes?: readonly string[];
+  /** The fix of a source of another kind. */
+  readonly sourceFix?: string;
+  /** The typed argument; absent: one operand of any kind. */
+  readonly argument?: ArgumentSpec;
+  /** `false`: the function has no live form: in a live tree (the caller passes the seed's `live`, or an `{ external }` / `{ var }` source) it is an error, `liveFix` the fix. Checked before `js`. */
+  readonly live?: false;
+  readonly liveFix?: string;
+  /** A length operand in px or rem is converted to the source's unit by `rootSize`; any other unit than the source's can only be an expression, not a value. */
+  readonly sameUnit?: true;
+  /** A length source is given to `js` in px (a rem length is converted by `rootSize`, and back). */
+  readonly lengthIn?: "px";
   /** The self-contained JS form. */
-  readonly js: (...args: never[]) => unknown;
-  /** A format-neutral expression form where one exists. */
-  readonly expression?: (...args: never[]) => string;
+  readonly js: (value: never, argument: never, context: FnContext) => unknown;
+  /** The format-neutral node of one application (default: `{ kind: "derive", fn, args: [source, ...operands], params }`); where a CSS-family adapter writes it live. */
+  readonly expression?: (source: Expr, operands: readonly Expr[], params?: Readonly<Record<string, string | number | boolean>>) => Expr;
 }
 
 /** `catalogue`: one CSS property's owner entry. PROVISIONAL: the shape (spec 72 section 5) is built with the utilities (M1.T3.S9); today only the property names are checked. */
@@ -327,8 +396,19 @@ export function printSettingsOf(slot: TokenSlot, token: unknown, context: Pick<C
   return { ...(unit !== undefined && { unit }), rootSize: context.rootSize };
 }
 
-const KIND_KEYS = ["model", "literal", "structured", "reserved", "childReserved", "join", "rounding", "childHint", "check", "print", "fold", "normalize", "reference", "revaluedFix"];
-const KIND_FUNCTIONS = ["literal", "structured", "childHint", "check", "print", "normalize"];
+const KIND_KEYS = ["model", "literal", "structured", "reserved", "childReserved", "join", "rounding", "childHint", "check", "print", "fold", "normalize", "reference", "revaluedFix", "base", "parse"];
+const KIND_FUNCTIONS = ["literal", "structured", "childHint", "check", "print", "normalize", "parse"];
+/** A function's `argument`: a known form with its own parts (a kind for an operand or candidates, keys for `keys`, methods and a minimum for candidates). */
+function argumentOk(a: unknown): boolean {
+  if (!isObject(a)) return false;
+  const text = (k: string): boolean => typeof a[k] === "string" && (a[k] as string) !== "";
+  if (!text("describe") || !text("fix")) return false;
+  if (a["form"] === "operand") return text("kind") && typeof a["ref"] === "boolean" && typeof a["derivation"] === "boolean";
+  if (a["form"] === "keys") return isObject(a["keys"]) && Object.keys(a["keys"]).length > 0;
+  if (a["form"] === "candidates") return text("kind") && Array.isArray(a["methods"]) && a["methods"].length > 0 && a["methods"].every((m) => typeof m === "string" && m !== "") && Number.isInteger(a["min"]) && (a["min"] as number) >= 1;
+  return false;
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const isFn = (v: unknown): boolean => typeof v === "function";
 
@@ -372,6 +452,7 @@ function checkHooks(sub: Record<string, unknown>): void {
   };
   table("generators", "{ for: string, curveOf: function, expand: function }", (e) => typeof e["for"] === "string" && isFn(e["curveOf"]) && isFn(e["expand"]));
   table("functions", "{ returns: string, js: function }", (e) => typeof e["returns"] === "string" && isFn(e["js"]));
+  if (isObject(sub["functions"])) for (const [n, e] of Object.entries(sub["functions"] as Record<string, Record<string, unknown>>)) if (isObject(e) && e["argument"] !== undefined && !argumentOk(e["argument"])) bad(`functions.${n}.argument`, "a schema of form operand (kind, ref, derivation), keys (keys, at least one) or candidates (kind, min of 1 or more, methods, at least one), each with describe and fix");
   table("catalogue", "an object (its shape is M1.T3.S9's)", () => true);
   table("checks", '{ sort: "build" | "audit", run: function }', (e) => (e["sort"] === "build" || e["sort"] === "audit") && isFn(e["run"]));
 }

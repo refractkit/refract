@@ -19,7 +19,7 @@
 //
 // Lists have one shape: a list of objects (shadow layers, gradient stops, transitions) is a `struct` with one layer per item, at the
 // top and in a field alike; a list of scalars in a field is a `list` literal.
-import { DERIVE_SHAPES, parseAlias, VALUE_KEYS } from "../grammar/values.js";
+import { deriveShape, parseAlias, VALUE_KEYS } from "../grammar/values.js";
 import { slotOfToken } from "../grammar/token.js";
 import type { Slot } from "../grammar/token.js";
 import { CODES } from "../messages/codes.js";
@@ -178,7 +178,7 @@ function operand(v: unknown, tk: Tk): Expr {
   return expr(v, tk);
 }
 
-/** `{ ref, modifiers }`: the base reference, then one `derive` per modifier, in order, the previous one first among the arguments (`DERIVE_SHAPES` says how each argument maps). */
+/** `{ ref, modifiers }`: the base reference, then one `derive` per modifier, in order, the previous one first among the arguments (the function's `argument.form` says how each argument maps). */
 function derivation(v: Dict, tk: Tk): Expr {
   let acc: Expr = { kind: "ref", path: String(v["ref"]) };
   const mods = Array.isArray(v["modifiers"]) ? (v["modifiers"] as unknown[]) : [];
@@ -186,7 +186,7 @@ function derivation(v: Dict, tk: Tk): Expr {
     if (!isPlain(m)) continue;
     const [fn, arg] = Object.entries(m)[0] ?? [];
     if (fn === undefined) continue;
-    const shape = (DERIVE_SHAPES as Record<string, string>)[fn] ?? "operand";
+    const shape = deriveShape(fn);
     if (shape === "params" && isPlain(arg)) acc = { kind: "derive", fn, args: [acc], params: Object.fromEntries(Object.entries(arg).filter((e): e is [string, number] => typeof e[1] === "number")) };
     else if (shape === "candidates") {
       const candidates = Array.isArray(arg) ? arg : isPlain(arg) && Array.isArray(arg["candidates"]) ? (arg["candidates"] as unknown[]) : [];

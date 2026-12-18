@@ -3,7 +3,7 @@
 // names, whether a join builds one); a slot adds only its keys. M1.T3.S1 gave the entries `check`, `print`, `fold` and
 // `normalize`; M1.T3.S2 fills `check` and `print` for the four base kinds and holds the sub-kinds (a base kind with limits and a
 // unit: opacity, letterSpacing) and the unit rules as data below.
-import { normalizeColourValue } from "./colour/normalize.js";
+import { normalizeColourValue, parseColourValue } from "./colour/normalize.js";
 import { parseColour } from "./colour/parse.js";
 import { CSS_NO_NUMBER } from "./grammar/css.js";
 import { anyString, LENGTH_UNITS, lengthString, literalOf, noString } from "./grammar/literals.js";
@@ -207,8 +207,9 @@ export function printText(v: unknown): string {
  * The `check` and `print` of a sub-kind's row, to be spread into a subsystem's kind (`{ literal, ...subKind(row) }`). `check` returns the problem (the build
  * reports its text); `print` is not called by the build yet (M1.T3.S8 prints through it).
  */
-export function subKind(d: SubKindData): Pick<KindSpec, "check" | "print"> {
+export function subKind(d: SubKindData): Pick<KindSpec, "base" | "check" | "print"> {
   return {
+    base: d.base,
     check: (v, s) => kindProblem(d.base, v, d, s?.min),
     print: d.base === "length" ? (v, s) => printLength(v, s as PrintSettings) : (v) => printNumber(v),
   };
@@ -314,6 +315,7 @@ export const BASE_KINDS = {
     check: (v) => kindProblem("colour", v),
     print: (v) => printText(v),
     normalize: (v, c) => normalizeColourValue(v, c),
+    parse: parseColourValue,
   },
   // A length string is a number with a CSS unit, 0, a function form or a keyword (M1.T1.S15); a number is px (or the slot's unit).
   length: { literal: literalOf({ string: lengthString, anyText: true, number: {} }), join: true, check: (v, s) => kindProblem("length", v, undefined, s?.min), print: (v, s) => printLength(v, s as PrintSettings) },

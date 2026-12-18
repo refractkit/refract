@@ -239,89 +239,105 @@ export type Derivation = {
   ref: TokenPath;
   modifiers?: readonly Modifier[];
 };
-/** a modifier: one function with its arguments (alpha, contrast, adjust, shift, multiply, add, pow, round) */
+/** a modifier: one function with its arguments (multiply, add, pow, round, alpha, contrast, adjust, shift) */
 export type Modifier = {
-  alpha: AlphaArg;
-  contrast?: never;
-  adjust?: never;
-  shift?: never;
-  multiply?: never;
-  add?: never;
-  pow?: never;
-  round?: never;
-} | {
-  contrast: ContrastArg;
-  alpha?: never;
-  adjust?: never;
-  shift?: never;
-  multiply?: never;
-  add?: never;
-  pow?: never;
-  round?: never;
-} | {
-  adjust: AdjustArg;
-  alpha?: never;
-  contrast?: never;
-  shift?: never;
-  multiply?: never;
-  add?: never;
-  pow?: never;
-  round?: never;
-} | {
-  shift: ShiftArg;
-  alpha?: never;
-  contrast?: never;
-  adjust?: never;
-  multiply?: never;
-  add?: never;
-  pow?: never;
-  round?: never;
-} | {
   multiply: MultiplyArg;
+  add?: never;
+  pow?: never;
+  round?: never;
   alpha?: never;
   contrast?: never;
   adjust?: never;
   shift?: never;
-  add?: never;
-  pow?: never;
-  round?: never;
 } | {
   add: AddArg;
+  multiply?: never;
+  pow?: never;
+  round?: never;
   alpha?: never;
   contrast?: never;
   adjust?: never;
   shift?: never;
-  multiply?: never;
-  pow?: never;
-  round?: never;
 } | {
   pow: PowArg;
-  alpha?: never;
-  contrast?: never;
-  adjust?: never;
-  shift?: never;
   multiply?: never;
   add?: never;
   round?: never;
-} | {
-  round: RoundArg;
   alpha?: never;
   contrast?: never;
   adjust?: never;
   shift?: never;
+} | {
+  round: RoundArg;
   multiply?: never;
   add?: never;
   pow?: never;
+  alpha?: never;
+  contrast?: never;
+  adjust?: never;
+  shift?: never;
+} | {
+  alpha: AlphaArg;
+  multiply?: never;
+  add?: never;
+  pow?: never;
+  round?: never;
+  contrast?: never;
+  adjust?: never;
+  shift?: never;
+} | {
+  contrast: ContrastArg;
+  multiply?: never;
+  add?: never;
+  pow?: never;
+  round?: never;
+  alpha?: never;
+  adjust?: never;
+  shift?: never;
+} | {
+  adjust: AdjustArg;
+  multiply?: never;
+  add?: never;
+  pow?: never;
+  round?: never;
+  alpha?: never;
+  contrast?: never;
+  shift?: never;
+} | {
+  shift: ShiftArg;
+  multiply?: never;
+  add?: never;
+  pow?: never;
+  round?: never;
+  alpha?: never;
+  contrast?: never;
+  adjust?: never;
 };
-/** a number from 0 to 1 or a ref to an opacity token */
-export type AlphaArg = number | OpacityReference;
+/** one operand: a number or a ref */
+export type MultiplyArg = number | Derivation;
+/** one operand: a number, a length string or a ref */
+export type AddArg = number | string | Derivation;
+/** an exponent: a number or a ref */
+export type PowArg = number | PowReference;
 /**
  * a reference
  * a reference (keys: ref)
  */
-export type OpacityReference = {
+export type PowReference = {
   ref: TokenPath;
-  /** a derived opacity gets its own token; add a token (effects.opacity.soft: …) and ref() it here */
+  /** a derived exponent gets its own token; add a token for it and ref() it here */
+  readonly modifiers?: never;
+};
+export type RoundArg = number;
+/** a number from 0 to 1 or a ref to an opacity token */
+export type AlphaArg = number | AlphaReference;
+/**
+ * a reference
+ * a reference (keys: ref)
+ */
+export type AlphaReference = {
+  ref: TokenPath;
+  /** a derived opacity gets its own token; add a token for it and ref() it here */
   readonly modifiers?: never;
 };
 /** a list of candidates, or { candidates, method } */
@@ -331,12 +347,12 @@ export type ContrastArg = ContrastCandidates | {
 };
 export type ContrastCandidates = readonly ContrastCandidate[];
 /** a candidate: a reference or a colour */
-export type ContrastCandidate = string | CandidateReference;
+export type ContrastCandidate = string | ContrastCandidateReference;
 /**
  * a reference
  * a reference (keys: ref)
  */
-export type CandidateReference = {
+export type ContrastCandidateReference = {
   ref: TokenPath;
   /** a contrast candidate is a reference or a colour, not a derivation; give the derived colour its own token and ref() it */
   readonly modifiers?: never;
@@ -352,22 +368,6 @@ export type AdjustArg = {
 };
 /** a number from -100 to 100 (lightness points) or a ref */
 export type ShiftArg = number | Derivation;
-/** one operand: a number or a ref */
-export type MultiplyArg = number | Derivation;
-/** one operand: a number, a length string or a ref */
-export type AddArg = number | string | Derivation;
-/** an exponent: a number or a ref */
-export type PowArg = number | ExponentReference;
-/**
- * a reference
- * a reference (keys: ref)
- */
-export type ExponentReference = {
-  ref: TokenPath;
-  /** an exponent is a number or a reference alone; give the derived exponent its own token and ref() it */
-  readonly modifiers?: never;
-};
-export type RoundArg = number;
 /**
  * a join
  * a join (keys: join)

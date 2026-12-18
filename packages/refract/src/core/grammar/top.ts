@@ -11,7 +11,9 @@ import { globals } from "./globals.js";
 import { utilities } from "./utilities.js";
 import { META } from "./meta.js";
 import { name } from "./names.js";
+import { useFunctions } from "./values.js";
 import type { Source } from "./values.js";
+import { CORE_FUNCTIONS } from "../core-registry.js";
 
 const FORMAT_FIX = "write format: 2 (refract migrate rewrites a 0.1 theme)";
 const unit = oneOf(["px", "em", "rem"], { msg: (v) => ({ problem: `queryUnit ${typeof v === "string" ? JSON.stringify(v) : "value"} is not a unit`, fix: "write px, em or rem" }) });
@@ -35,6 +37,8 @@ export const CORE_KEYS = ["$schema", "format", "extends", "external", "brands", 
 const composed = new WeakMap<readonly Subsystem[], Partial<Record<Source, ReturnType<typeof compose>>>>();
 /** The raw theme for a source, composed once per list (the same list asked twice gets the same grammar). */
 export const rawThemeOf = (source: Source, subsystems: readonly Subsystem[]): ReturnType<typeof compose> => {
+  // the function table the grammar's modifier case is built from: core's, then each subsystem's (the registry check has made the names unique)
+  useFunctions(Object.assign({}, CORE_FUNCTIONS, ...subsystems.map((sub) => sub.functions ?? {})));
   const by = composed.get(subsystems) ?? {};
   composed.set(subsystems, by);
   return (by[source] ??= compose(source, subsystems));
