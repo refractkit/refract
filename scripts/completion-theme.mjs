@@ -12,6 +12,10 @@ const R = (path, modifiers) => (modifiers ? { ref: path, modifiers } : { ref: pa
 const call = (text, data) => ({ __call: text, __data: data });
 const alphaOf = (path, a) => call(`alpha(${JSON.stringify(path)}, ${a})`, { ref: path, modifiers: [{ alpha: a }] });
 const contrastOf = (path, picks) => call(`contrast(${JSON.stringify(path)}, [${picks.map((x) => `ref(${JSON.stringify(x)})`).join(", ")}])`, { ref: path, modifiers: [{ contrast: picks.map((x) => ({ ref: x })) }] });
+/** A builder call over a token path with the modifier it writes, nested as the builders nest: `fn("adjust", "colors.x", '{ c: 0.5 }', { adjust: { c: 0.5 } })`. */
+const fn = (name, path, argText, arg, extra = "") => call(`${name}(${JSON.stringify(path)}, ${argText}${extra})`, { ref: path, modifiers: [{ [name]: arg }] });
+/** A marker inside an array or inside call text: it stays out of the data and out of the file the checker reads. */
+const mark = (name) => Object.assign(call(`/*@${name}*/`, undefined), { __drop: true });
 const joinOf = (parts) =>
   call(
     "tokens`" + parts.map((x) => (typeof x === "string" ? x : x.local ? `\${local(${JSON.stringify(x.local)})}` : `\${ref(${JSON.stringify(x.ref)})}`)).join("") + "`",
@@ -32,7 +36,7 @@ export function generate(n, variant = "satisfies-input") {
   const roles = 24 * n;
   const colors = {};
   for (let i = 0; i < palettes; i++) {
-    colors[`pal${i}`] = { ladder: `oklch(${55 + (i % 5) * 3}% 0.${12 + (i % 9)} ${(i * 47) % 360})` };
+    colors[`pal${i}`] = { ladder: `oklch(${55 + (i % 5) * 3}% 0.0${4 + (i % 5)} ${(i * 47) % 360})` };
     add(`colors.pal${i}`);
     for (const s of STEPS) add(`colors.pal${i}.${s}`);
   }
@@ -50,6 +54,27 @@ export function generate(n, variant = "satisfies-input") {
     add(`colors.${role}`);
     for (const c of ["hover", "pressed", "subtle", "text"]) add(`colors.${role}.${c}`);
   }
+  // T3: a ladder in the table curve with an anchor and an adjust pin (the marker sits where `curve` is not yet written), a reference and a computed seed,
+  // harmony members, a live seed with a derived child
+  colors.tuned = { base: "#0d9488", ladder: { anchor: 500, at: { 50: "#f0fdfa", 100: { l: 95, c: 0.4 }, 750: { l: 41, c: 0.95 } }, __m_ladder: 1 } };
+  colors.tabled = { base: "#2563eb", ladder: { curve: "table", anchor: 600 } };
+  colors.seeded = { base: ref("colors.pal1.500"), ladder: { anchor: 500 } };
+  colors.computed = { base: fn("shift", "colors.pal2.500", "4", 4), ladder: { anchor: 500 } };
+  colors.hued = { ladder: "#0d9488", harmony: "complement" };
+  colors.trio = { ladder: "#f59e0b", harmony: { triadic: ["mint", "coral"] } };
+  colors.__m_harmony = 1;
+  colors.livebrand = { ladder: "#64748b", live: true };
+  colors.liveglow = alphaOf("colors.livebrand", 0.3);
+  for (const p of ["tuned", "tabled", "seeded", "computed", "hued", "trio", "hued-complement", "trio-mint", "trio-coral", "livebrand"]) {
+    add(`colors.${p}`);
+    for (const s of STEPS) add(`colors.${p}.${s}`);
+  }
+  add("colors.liveglow");
+  // the colour functions with their arguments (adjust and shift are written in tokens, like alpha and contrast)
+  colors.warm = { base: fn("adjust", "colors.pal0.500", "{ h: 30, c: 0.9, /*@adjust*/ }", { h: 30, c: 0.9 }) };
+  colors.deep = fn("shift", "colors.pal0.500", "-12", -12);
+  colors.glow = call('alpha(shift("colors.pal0.500", 10), 0.35)', { ref: "colors.pal0.500", modifiers: [{ shift: 10 }, { alpha: 0.35 }] });
+  add("colors.warm"), add("colors.deep"), add("colors.glow");
   colors.blank = { ladder: "oklch(60% 0.1 200)", __m_token: 1 }; // a token with no `base`, so completion offers it
   add("colors.blank");
   colors.white = "#ffffff";
@@ -77,7 +102,7 @@ export function generate(n, variant = "satisfies-input") {
     fontWeight: { base: 400, medium: 500, semibold: 600, bold: 700 },
     lineHeight: { base: 1.5, snug: 1.25, tight: 1.1, loose: 1.75 },
     letterSpacing: { base: 0, tight: -0.02, wide: 0.05 },
-    fontSize: { unit: "rem", base: 16, scale: "major-third", fluid: { to: "xl", base: 20, ratio: "perfect-fourth" }, control: { base: ref("typography.fontSize.md") } },
+    fontSize: { unit: "rem", base: 16, scale: { curve: "modular", ratio: call('/*@ratio*/"major-third"', "major-third"), __m_scale: 1 }, fluid: { to: "xl", base: 20, ratio: "perfect-fourth" }, control: { base: ref("typography.fontSize.md") } },
   };
   for (const s of ["base", "mono"]) add(s === "base" ? "typography.fontFamily" : "typography.fontFamily.mono");
   for (const s of ["medium", "semibold", "bold"]) add(`typography.fontWeight.${s}`);
@@ -88,6 +113,23 @@ export function generate(n, variant = "satisfies-input") {
   add("typography.letterSpacing");
   add("typography.fontSize");
   for (const s of ["xs", "sm", "md", "lg", "xl", "2xl", "control"]) add(`typography.fontSize.${s}`);
+  // fontFaces: two families (one a string, one the long form with a fallback), keyed by the family names the fontFamily tokens write
+  typography.fontFaces = {
+    "JetBrains Mono": "/fonts/jetbrains-mono.woff2",
+    Inter: {
+      faces: [
+        { src: "/fonts/inter-var.woff2", weight: "100 900", preload: true },
+        { src: "/fonts/inter-italic-var.woff2", weight: "100 900", style: "italic" },
+        mark("face"),
+      ],
+      fallback: { local: "Arial", sizeAdjust: "107%", ascentOverride: "90%", descentOverride: "22%", lineGapOverride: "0%" },
+    },
+  };
+  // derived numbers: multiply, add, pow and round over a token
+  typography.lineHeight.double = fn("multiply", "typography.lineHeight.snug", "2", 2);
+  typography.lineHeight.cube = fn("pow", "typography.lineHeight.snug", "3", 3);
+  typography.fontSize.tuned = fn("round", "typography.fontSize.md", "4", 4);
+  add("typography.lineHeight.double"), add("typography.lineHeight.cube"), add("typography.fontSize.tuned");
   typography.mixins = {
     control: {
       css: {
@@ -103,13 +145,33 @@ export function generate(n, variant = "satisfies-input") {
   const layout = {
     spacing: {
       base: 4,
-      scale: { "2xs": 1, xs: 2, sm: 3, md: 4, lg: 6, xl: 8, "2xl": 12 },
+      scale: { curve: "multiples", factors: { "2xs": 1, xs: 2, sm: 3, md: 4, lg: 6, xl: 8, "2xl": 12 } },
       "control-x": { base: ref("layout.spacing.md") },
       "control-y": { base: ref("layout.spacing.xs") },
       page: { base: 16, at: { md: 24, lg: 32 } },
     },
     gutters: { base: 16, at: { md: 24, xl: 32 } },
     sizes: { base: 20, "control-sm": 32, "control-md": 40, "control-lg": 48, control: { base: ref("layout.sizes.control-md") } },
+  };
+  // derived lengths: multiply and add over a spacing token
+  layout.spacing.double = fn("multiply", "layout.spacing.md", "2", 2);
+  layout.spacing.wide = fn("add", "layout.spacing.md", '"2px"', "2px");
+  add("layout.spacing.double"), add("layout.spacing.wide");
+  // structures: the container, columns, a stack and a grid (base is the container's required key; the markers sit where a key is not yet written)
+  layout.container = {
+    base: "fluid",
+    inset: ref("layout.gutters"),
+    maxWidth: 1152,
+    prose: { base: "fluid", maxWidth: 720, __m_container: 1 },
+    stepped: { base: "fixed", maxWidth: "lg" },
+  };
+  layout.columns = { size: 12, __m_columns: 1 };
+  layout.stacks = {
+    page: { direction: "column", gap: ref("layout.spacing.md"), when: [{ if: { at: "md" }, direction: "row" }], __m_stack: 1 },
+    toolbar: { direction: "row", gap: ref("layout.spacing.sm"), align: "center", justify: "space-between", wrap: "wrap" },
+  };
+  layout.grids = {
+    cards: { templateColumns: "repeat(auto-fill, minmax(16rem, 1fr))", alignItems: "start", gap: ref("layout.gutters") },
   };
   add("layout.spacing");
   for (const s of ["2xs", "xs", "sm", "md", "lg", "xl", "2xl", "control-x", "control-y", "page"]) add(`layout.spacing.${s}`);
@@ -134,14 +196,41 @@ export function generate(n, variant = "satisfies-input") {
         { offsetX: 0, offsetY: 1, blur: 3, spread: 0, color: ref("colors.shadow") },
       ],
       focus: { offsetX: 0, offsetY: 0, blur: 0, spread: 3, color: ref("colors.focus") },
+      // two layers, the marker after them (the probe adds a third layer)
+      deep: [{ offsetY: 2, blur: 4, color: ref("colors.shadow") }, { offsetY: 8, blur: 16, spread: -4, color: ref("colors.shadow") }, mark("layer")],
+    },
+    // a gradient: a stop with a position, a radial one with a shape, and a layered one
+    gradient: {
+      brand: { angle: 135, stops: [{ color: ref("colors.pal0.100"), position: 0 }, { color: ref("colors.pal0.700"), position: 1 }, mark("stop")] },
+      fade: { angle: 180, stops: [{ color: ref("colors.surface") }, { color: alphaOf("colors.surface", 0) }] },
+      glow: { type: "radial", shape: "circle", stops: [{ color: alphaOf("colors.pal1.500", 0.4) }, { color: "transparent" }] },
     },
   };
+  add("effects.shadow.deep"), add("effects.gradient"), add("effects.gradient.brand"), add("effects.gradient.fade"), add("effects.gradient.glow");
   add("effects.opacity"), add("effects.opacity.disabled"), add("effects.opacity.muted");
   add("effects.shadow"), add("effects.shadow.sm"), add("effects.shadow.focus");
   const animation = {
     duration: { base: 200, fast: 100, slow: 400 },
     easing: { base: "cubic-bezier(0.2, 0, 0, 1)", out: "cubic-bezier(0, 0, 0.2, 1)" },
+    delay: { short: 50 },
+    keyframes: {
+      "fade-in": { from: { opacity: 0 }, to: { opacity: 1 } },
+      "slide-up": { from: { opacity: 0, transform: joinOf(["translateY(", { ref: "layout.spacing.md" }, ")"]) }, to: { opacity: 1, transform: "translateY(0)" } },
+    },
+    animations: {
+      "fade-in": { keyframes: "fade-in" },
+      "slide-up": { keyframes: "slide-up", duration: ref("animation.duration.slow"), timingFunction: ref("animation.easing.out"), delay: ref("animation.delay.short"), __m_animation: 1 },
+    },
+    transitions: {
+      fade: { property: "opacity", duration: ref("animation.duration"), timingFunction: ref("animation.easing") },
+      rise: [{ property: "opacity", duration: ref("animation.duration"), timingFunction: ref("animation.easing") }, { property: "transform", duration: ref("animation.duration.fast"), timingFunction: ref("animation.easing.out"), delay: ref("animation.delay.short") }],
+      still: "none",
+    },
   };
+  add("animation.delay"), add("animation.delay.short");
+  for (const k of ["fade-in", "slide-up"]) add(`animation.keyframes.${k}`), add(`animation.animations.${k}`);
+  add("animation.keyframes"), add("animation.animations"), add("animation.transitions");
+  for (const k of ["fade", "rise", "still"]) add(`animation.transitions.${k}`);
   add("animation.duration"), add("animation.duration.fast"), add("animation.duration.slow");
   add("animation.easing"), add("animation.easing.out");
 
@@ -218,6 +307,8 @@ export function generate(n, variant = "satisfies-input") {
       ];
     }
     if (k === 0) {
+      // a container part, named after its component (the `containers` setting below declares c0), read by an `at` key on a part inside it
+      parts.root.container = true;
       parts.root.css.__m_css = 1;
       parts.root.use.push(call('"/*@use*/"', undefined));
       parts.root.use[parts.root.use.length - 1].__drop = true;
@@ -231,6 +322,7 @@ export function generate(n, variant = "satisfies-input") {
         at: { md: { css: { fontSize: ref("typography.fontSize.md") } } },
       };
     }
+    if (k === 0 && parts.label) parts.label.at["@c0/md"] = { css: { fontSize: ref("typography.fontSize.lg") } };
     const kindSoft = {
       css: { background: ref(`colors.${role}.subtle`), color: ref(`colors.${role}.text`) },
       states: { hover: { css: { background: ref(`colors.${role}.hover`) } } },
@@ -257,7 +349,7 @@ export function generate(n, variant = "satisfies-input") {
   // ---- brands, utilities, globals, top level
   const brands = {
     b0: { colors: { role0: { palette: "pal1" } }, typography: { fontWeight: { base: 500 }, __m_brand: 1 } },
-    b1: { colors: { role0: { base: ref("colors.pal2.400") }, role1: { palette: "pal3" } } },
+    b1: { colors: { role0: { palette: "pal2" }, role1: { palette: "pal3" } } },
   };
   const utilities = { colors: { at: true, include: ["colors.role0"], __m_utilities: 1 }, spacing: true, mixins: ["typography.mixins.control"] };
   const globals = {
@@ -268,6 +360,7 @@ export function generate(n, variant = "satisfies-input") {
   const data = {
     modes: { theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" }, scheme: { light: "light", dark: "dark" } } },
     breakpoints: { sm: 640, md: 768, lg: 1024, xl: 1280 },
+    containers: { $sizes: { sm: 280, md: 440, lg: 640 }, c0: {} },
     colors, typography, layout, borders, effects, animation, components, brands, utilities, globals,
   };
 
@@ -284,21 +377,21 @@ function defineTheme<E extends RawThemeInput["extends"] = undefined>(raw: (RawTh
 }
 `;
   if (variant === "satisfies-input") {
-    text = `${head}import { alpha, and, at, axis, contrast, local, ref, state, tokens } from "@theme-registry/refract";\nimport type { RawThemeInput } from "@theme-registry/refract";\n\nexport default ${emit(data, 0, markers)} satisfies RawThemeInput;\n`;
+    text = `${head}import { add, adjust, alpha, and, at, axis, contrast, local, multiply, pow, ref, round, shift, state, tokens } from "@theme-registry/refract";\nimport type { RawThemeInput } from "@theme-registry/refract";\n\nexport default ${emit(data, 0, markers)} satisfies RawThemeInput;\n`;
   } else if (variant === "define") {
-    text = `${head}import { alpha, and, at, axis, contrast, local, ref, state, tokens } from "@theme-registry/refract";\n${OLD_DEFINE}\nexport default defineTheme(${emit(data, 0, markers)});\n`;
+    text = `${head}import { add, adjust, alpha, and, at, axis, contrast, local, multiply, pow, ref, round, shift, state, tokens } from "@theme-registry/refract";\n${OLD_DEFINE}\nexport default defineTheme(${emit(data, 0, markers)});\n`;
   } else if (variant === "annotated") {
-    text = `${head}import { alpha, and, at, axis, contrast, local, ref, state, tokens } from "@theme-registry/refract";\nimport type { RawTheme } from "@theme-registry/refract";\n\nconst theme: RawTheme = ${emit({ format: 2, ...data }, 0, markers)};\nexport default theme;\n`;
+    text = `${head}import { add, adjust, alpha, and, at, axis, contrast, local, multiply, pow, ref, round, shift, state, tokens } from "@theme-registry/refract";\nimport type { RawTheme } from "@theme-registry/refract";\n\nconst theme: RawTheme = ${emit({ format: 2, ...data }, 0, markers)};\nexport default theme;\n`;
   } else if (variant === "satisfies") {
-    text = `${head}import { alpha, and, at, axis, contrast, local, ref, state, tokens } from "@theme-registry/refract";\nimport type { RawTheme } from "@theme-registry/refract";\n\nconst theme = ${emit({ format: 2, ...data }, 0, markers)} satisfies RawTheme;\nexport default theme;\n`;
+    text = `${head}import { add, adjust, alpha, and, at, axis, contrast, local, multiply, pow, ref, round, shift, state, tokens } from "@theme-registry/refract";\nimport type { RawTheme } from "@theme-registry/refract";\n\nconst theme = ${emit({ format: 2, ...data }, 0, markers)} satisfies RawTheme;\nexport default theme;\n`;
   } else if (variant === "plain-fn") {
-    text = `${head}import { alpha, and, at, axis, contrast, local, ref, state, tokens } from "@theme-registry/refract";\nimport type { RawTheme, RawThemeInput } from "@theme-registry/refract";\n\nfunction define(raw: RawThemeInput): RawTheme {\n  return raw as RawTheme;\n}\n\nexport default define(${emit(data, 0, markers)});\n`;
+    text = `${head}import { add, adjust, alpha, and, at, axis, contrast, local, multiply, pow, ref, round, shift, state, tokens } from "@theme-registry/refract";\nimport type { RawTheme, RawThemeInput } from "@theme-registry/refract";\n\nfunction define(raw: RawThemeInput): RawTheme {\n  return raw as RawTheme;\n}\n\nexport default define(${emit(data, 0, markers)});\n`;
   } else if (variant === "split") {
     const keys = Object.keys(data).filter((k) => isObj(data[k]) && !["modes", "breakpoints"].includes(k));
     const consts = keys.map((k) => `const ${k}: RawTheme[${JSON.stringify(k)}] = ${emit(data[k], 0, markers)};\n`).join("\n");
     const rest = Object.keys(data).filter((k) => !keys.includes(k));
     const top = [...rest.map((k) => `  ${k}: ${emit(data[k], 1, [])},`), ...keys.map((k) => `  ${k},`)].join("\n");
-    text = `${head}import { alpha, and, at, axis, contrast, local, ref, state, tokens } from "@theme-registry/refract";\nimport type { RawTheme, RawThemeInput, RawThemePartial, RawThemePartialInput } from "@theme-registry/refract";\n${OLD_DEFINE.replace(/^import type.*\n/, "")}\n${consts}\nexport default defineTheme({\n${top}\n});\n`;
+    text = `${head}import { add, adjust, alpha, and, at, axis, contrast, local, multiply, pow, ref, round, shift, state, tokens } from "@theme-registry/refract";\nimport type { RawTheme, RawThemeInput, RawThemePartial, RawThemePartialInput } from "@theme-registry/refract";\n${OLD_DEFINE.replace(/^import type.*\n/, "")}\n${consts}\nexport default defineTheme({\n${top}\n});\n`;
   } else throw new Error(`unknown variant ${variant}`);
   const tokens = `// GENERATED: the token paths of theme.ts (${paths.size}), as a build writes them (strictTokens on).\nexport {};\ndeclare module "@theme-registry/refract" {\n  interface RefractTokens {\n${[...paths].map((p) => `    ${JSON.stringify(p)}: true;`).join("\n")}\n  }\n}\n`;
   return { data: strip(data), text, tokens, markers, components: COMPONENTS, tokenPaths: paths.size };
@@ -319,7 +412,7 @@ function emit(v, ind, markers) {
   if (Array.isArray(v)) {
     const items = v.map((x) => emit(x, ind + 1, markers));
     const flat = `[${items.join(", ")}]`;
-    return flat.length < 100 && !flat.includes("\n") ? flat : `[\n${items.map((s) => pad1 + s).join(",\n")},\n${pad}]`;
+    return flat.length < 100 && !flat.includes("\n") ? flat : `[\n${items.map((s, i) => pad1 + s + (v[i] && v[i].__drop ? "" : ",")).join("\n")}\n${pad}]`;
   }
   if ("__call" in v) return v.__call;
   const keys = Object.keys(v);
