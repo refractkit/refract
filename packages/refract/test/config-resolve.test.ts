@@ -102,12 +102,12 @@ describe("95a. defaults, no config, the prefix rule, strictTokens", () => {
   describe("content and include are accepted and skipped with a warning", () => {
     it("content", () => {
       const r = resolveConfig({ content: ["./src/**/*.tsx"] }, acme);
-      expect(r.messages).toMatchObject([{ code: "config.not-supported-yet", level: "warning", path: "content" }]);
+      expect(r.messages).toMatchObject([{ code: "build.not-yet", level: "warning", path: "config.content" }]);
       expect(r.config!.content).toEqual(["./src/**/*.tsx"]);
     });
     it("include, on the entry it is on", () => {
       const r = resolveConfig({ themes: [{ theme: "./a.ts" }, { name: "b", theme: "./b.ts", include: ["./cards.ts"], out: "./b" }] }, acme);
-      expect(r.messages).toMatchObject([{ code: "config.not-supported-yet", level: "warning", path: "themes[1].include" }]);
+      expect(r.messages).toMatchObject([{ code: "build.not-yet", level: "warning", path: "config.themes[1].include" }]);
       expect(r.config!.themes[1]!.include).toEqual(["./cards.ts"]);
     });
     it("the words are the user's: no plan id, no record number, no ADR", () => {
@@ -320,7 +320,7 @@ describe("95b. short forms and per-instance rows", () => {
 
 describe("the new codes are registered", () => {
   it("every code resolveConfig emits is in the registry", () => {
-    for (const c of ["config.not-supported-yet", "config.prefix-fallback", "config.prefix-needed", "config.theme-name-needed", "config.scoped-output", "config.shared-output", "config.alias-with-link", "config.unknown-only", "config.legacy-option"]) expect(CODES).toHaveProperty([c]);
+    for (const c of ["build.not-yet", "config.prefix-fallback", "config.prefix-needed", "config.theme-name-needed", "config.scoped-output", "config.shared-output", "config.alias-with-link", "config.unknown-only", "config.legacy-option"]) expect(CODES).toHaveProperty([c]);
   });
 });
 
@@ -615,7 +615,7 @@ describe("the examples (build-config, child-themes, brands)", () => {
     it("05: content is accepted with a warning that it is not supported yet", async () => {
       const m = await load(B + "05-utilities-and-content.ts");
       const r = resolveConfig(structuredClone(m["config"]), opts(m));
-      expect(r.messages).toMatchObject([{ code: "config.not-supported-yet", level: "warning", path: "content" }]);
+      expect(r.messages).toMatchObject([{ code: "build.not-yet", level: "warning", path: "config.content" }]);
       expect(r.config!.content).toEqual(["./src/**/*.{ts,tsx,html}", "./index.html"]);
     });
     it("06: main, admin, kit and docs get the folders, aliases and package the comments give", async () => {
@@ -665,7 +665,7 @@ describe("the examples (build-config, child-themes, brands)", () => {
     it("10: the partials are accepted and skipped with a warning", async () => {
       const m = await load(B + "10-figma-first.ts");
       const r = resolveConfig(structuredClone(m["config"]), opts(m, { profilePrefix: "fig" }));
-      expect(r.messages).toMatchObject([{ code: "config.not-supported-yet", path: "themes[0].include" }]);
+      expect(r.messages).toMatchObject([{ code: "build.not-yet", path: "config.themes[0].include" }]);
       expect(r.config).toMatchObject({ prefix: "fig", prefixFrom: "profile" });
       expect(r.config!.themes[0]).toMatchObject({ name: "main", theme: "./foundations.figma.json", include: ["./buttons.figma.json", "./forms.figma.json"] });
     });
@@ -691,7 +691,7 @@ describe("the examples (build-config, child-themes, brands)", () => {
     it("14: the beast config: eight instances, native with no folder, admin a package, docs its own folder, the entry's messages win", async () => {
       const m = await load(B + "14-beast-mode.ts");
       const r = resolveConfig(structuredClone(m["config"]), opts(m));
-      expect(r.messages.map((x) => [x.code, x.path])).toEqual([["config.not-supported-yet", "content"], ["config.not-supported-yet", "themes[0].include"]]);
+      expect(r.messages.map((x) => [x.code, x.path])).toEqual([["build.not-yet", "config.content"], ["build.not-yet", "config.themes[0].include"]]);
       const c = r.config!;
       expect(c.adapters.map((a) => a.name)).toEqual(["css", "css-dark", "shadow", "scss", "styled", "json", "json-native", "dtcg"]);
       expect(c.adapters[0]).toMatchObject({ out: "./css", minify: true, banner: "/* Acme */" });

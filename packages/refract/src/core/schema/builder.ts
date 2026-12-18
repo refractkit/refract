@@ -422,6 +422,8 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
     value: V;
     /** Grammar keys a rest key may be mistaken for (`true`: this object's own props keys). A near one gets a `near-key` issue. */
     near?: readonly string[] | true;
+    /** Whether a value written under a near key's look-alike has the form that key takes: a number is not a scale object. A `false` leaves the warning out (default: true). */
+    nearFits?: (near: string, value: unknown) => boolean;
     /** The near-key warning's problem and fix (`<near>` is the grammar key). Default: a child token named like a grammar key. */
     nearMsg?: { problem: string; fix: string };
   };
@@ -547,7 +549,7 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
             if (earlier === undefined) kebabs.set(kb, k);
             else pushMessage(e, [...p, k], "clash", clashText(k, earlier, kb), "rename one", [[...p, earlier]]);
           }
-          if (near) push(e, [...p, k], "near-key", o.rest.nearMsg?.problem ?? "a child token named like a grammar key", (o.rest.nearMsg?.fix ?? 'did you mean "<near>"?').replace("<near>", near));
+          if (near && (o.rest.nearFits?.(near, x) ?? true)) push(e, [...p, k], "near-key", o.rest.nearMsg?.problem ?? "a child token named like a grammar key", (o.rest.nearMsg?.fix ?? 'did you mean "<near>"?').replace("<near>", near));
           o.rest.value.check(x, [...p, k], e);
         } else if (o.unknownMsg?.(k, x)) {
           pushMessage(e, [...p, k], "unknown-key", o.unknownMsg(k, x)!, "remove it");

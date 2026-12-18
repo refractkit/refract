@@ -293,9 +293,9 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
 
   // ---- content and include: accepted, skipped
   const content = (w["content"] as string[] | undefined) ?? [];
-  if (content.length > 0) add("config.not-supported-yet", ["content"], "content is not supported yet: the files it lists are not scanned", "remove content for now; the utilities the theme names still print");
+  if (content.length > 0) add("build.not-yet", ["config", "content"], "content is not supported yet: the files it lists are not scanned", "remove content for now; the utilities the theme names still print");
   themes.forEach((t, i) => {
-    if (t.include.length > 0) add("config.not-supported-yet", ["themes", i, "include"], `include is not supported yet: the partials of ${t.name} are not merged`, "remove include for now, or put the partials' components in the theme itself");
+    if (t.include.length > 0) add("build.not-yet", ["config", "themes", i, "include"], `include is not supported yet: the partials of ${t.name} are not merged`, "remove include for now, or put the partials' components in the theme itself");
   });
 
   // ---- adapter instances (short forms expanded)

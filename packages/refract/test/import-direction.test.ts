@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const SRC = path.join(root, "packages/refract/src");
 
-type Kind = "core" | "subsystems-barrel" | "subsystem" | "index" | "adapter" | "config" | "cli" | "outside";
+type Kind = "core" | "subsystems-barrel" | "subsystem" | "index" | "adapter" | "config" | "build" | "cli" | "outside";
 interface Place {
   kind: Kind;
   name?: string; // the subsystem's folder name
@@ -30,6 +30,7 @@ function classify(abs: string): Place {
   if (segs.length === 1 && strip(segs[0]) === "index") return { kind: "index" };
   if (segs.length === 1 && strip(segs[0]) === "adapter") return { kind: "adapter" };
   if (segs.length === 1 && strip(segs[0]) === "config") return { kind: "config" };
+  if (segs.length === 1 && strip(segs[0]) === "build") return { kind: "build" };
   if (segs[0] === "subsystems") {
     if (segs.length === 1 || (segs.length === 2 && strip(segs[1]) === "index")) return { kind: "subsystems-barrel" };
     return { kind: "subsystem", name: strip(segs[1]) };
@@ -45,12 +46,13 @@ const ALLOWED: Record<string, Kind[]> = {
   index: ["core", "subsystems-barrel", "subsystem"],
   adapter: ["core"],
   config: ["core"], // the ./config entry: the config check, grammar and defaults
-  cli: ["index", "adapter", "config", "cli"],
+  build: ["core", "subsystems-barrel", "subsystem"], // the ./build entry: core's `build` bound to the subsystems' grammars
+  cli: ["index", "adapter", "config", "build", "cli"],
 };
 function refusal(from: Place, to: Place): string {
   if (to.kind === "outside") return "a file under src/ can't import outside src/";
   if (to.kind === "cli") return "cli/ is the command line: nothing else imports it";
-  if (to.kind === "index" || to.kind === "adapter" || to.kind === "config") return `src/${to.kind}.ts is a public entry: only cli/ imports it, so import core/ directly`;
+  if (to.kind === "index" || to.kind === "adapter" || to.kind === "config" || to.kind === "build") return `src/${to.kind}.ts is a public entry: only cli/ imports it, so import core/ directly`;
   if (from.kind === "core") return "core can't import subsystems/: take it as a hook argument or read it from the model";
   if (from.kind === "subsystem" && to.kind === "subsystem") return "a subsystem can't import another subsystem: read it as a model reference";
   if (from.kind === "subsystem") return "a subsystem imports core/ only";

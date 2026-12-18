@@ -53,6 +53,11 @@
       "import": "./dist/config.esm.js",
       "require": "./dist/config.cjs.js"
     },
+    "./build": {
+      "types": "./dist/build.d.ts",
+      "import": "./dist/build.esm.js",
+      "require": "./dist/build.cjs.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

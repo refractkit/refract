@@ -56,7 +56,9 @@ describe("1. the discriminator: a value or the token form", () => {
   it("a token-form key spelled near a grammar key warns; short names never do", () => {
     expect(at(ts(colors({ a: { palette: "p", base: 1, mode: 2 } })))).toEqual(["shape.near-key colors.a.mode"]);
     expect(at(ts(colors({ a: { palette: "p", base: 1, bsae: 2 } })))).toEqual(["shape.near-key colors.a.bsae"]);
-    expect(at(ts(colors({ a: { palette: "p", base: 1, laddr: 2 } })))).toEqual(["shape.near-key colors.a.laddr"]);
+    // a slot key's look-alike warns when what it holds has the form that key takes (a ladder is a seed colour; a number is not one, so it is a token: step 96b, F7)
+    expect(at(ts(colors({ a: { palette: "p", base: 1, laddr: "#112233" } })))).toEqual(["shape.near-key colors.a.laddr"]);
+    expect(at(ts(colors({ a: { palette: "p", base: 1, laddr: 2 } })))).toEqual([]);
     // a warning does not switch the palette rule off (76b F1)
     expect(at(ts(colors({ a: { base: 1, mode: 2 } })))).toEqual(["shape.wrong-form colors.a.base", "shape.near-key colors.a.mode", "shape.wrong-form colors.a.mode"]);
     expect(ts(colors({ a: { palette: "p", base: 1, red: 2, bar: 3, bass: 4, line: 5 } }))).toEqual([]);

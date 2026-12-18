@@ -24,3 +24,11 @@ describe("the ./config entry's runtime exports", () => {
     for (const n of ["checkConfig", "noConfig", "CONFIG_DEFAULTS"]) expect(n in api).toBe(false);
   });
 });
+
+describe("the ./build entry's runtime exports", () => {
+  it("are `build` alone, and it is not in the main entry (a theme file does not carry the compiler)", async () => {
+    const entry = await import("../src/build");
+    expect(Object.keys(entry)).toEqual(["build"]);
+    expect("build" in api).toBe(false);
+  });
+});

@@ -1,0 +1,509 @@
+// `build(raw, config?, options?)` (ADR 0001 decisions 8, 11 and 12; ADR 0008 decision 4; ADR 0011 decision 10; plan M1.T2.S8): the whole front half of the pipeline in one call, in memory,
+// in Node and in the browser (nothing here touches the disk, `process` or a module system). It wires the pieces the earlier steps made; it does not rewrite them.
+// It is ASYNC (an `extends` parent may be read by the caller's loader), where 0.1's `createTheme` was sync: `const { model, messages } = await build(theme)`.
+// It builds ONE theme per call: `raw`, named by `options.theme` when the config lists several; the CLI loops over the config's `themes` entries.
+// With no adapter (none written, or `adapters: []`) it returns the model and the messages only: the default CSS instance is the CLI's (it adds `{ use: "css" }` and owns
+// the message when that package is missing). An instance's `use` may be an adapter object in memory (the config file keeps names); `options.adapters` resolves names.
+//
+// The stages, in order (`STAGES`; each is `(state) => state`):
+//   config      resolve the config (`resolveConfig`), default when none is given             — not a theme stage; the others read its result
+//   shape       the shape check of the theme as written (a child is checked as a partial)     — shape
+//   merge       `extends`, the child rules, the brands, and the shape of the merged theme     — shape (it can fail on the merged form) and merge
+//   implied     the modes and breakpoints the uses imply                                       — model
+//   context     breakpoints, containers, modes, states                                         — model
+//   tokens      the default walk, flattening, the mode tables (and each brand's full form)     — model
+//   rules       the rules of the components, mixins, globals, utilities                        — STUB (not built yet)
+//   references  every reference, with did-you-mean                                             — model (each brand's full form too)
+//   literals    literals that are paths or hold `var(`, names                                  — model (each brand's full form too)
+//   values      the value of each token per mode combination                                   — STUB (not built yet)
+//   adapters    each configured instance prints; one that can't fails alone                    — instances run when an adapter is supplied
+//
+// The stop rule (ADR 0011 decision 10): a shape error (or a merge error) stops the run before the model stages, so no model message follows a shape error; the model stages
+// report all their faults together; a meaning error stops before the adapters; a warning never stops anything. An adapter instance that fails fails alone
+// (its error, its files missing from `outputs`; the others print and the model is kept, C4).
+//
+// Core never imports a subsystem: the grammars (`RawTheme`, `RawThemeJson`) come in as arguments (`createBuild`), and the public `build` of the package
+// entry is `createBuild` with the six subsystems' grammars bound.
+import { resolveConfig } from "../config/resolve.js";
+import type { ResolvedConfig, ResolvedInstance, ResolvedTheme, ResolveOptions } from "../config/resolve.js";
+import type { RefractConfig } from "../config/types.js";
+import { CODES } from "../messages/codes.js";
+import type { Code } from "../messages/codes.js";
+import type { Message } from "../messages/index.js";
+import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, whenOf } from "../messages/not-yet.js";
+import type { NotYet } from "../messages/not-yet.js";
+import { buildContext } from "../model/context.js";
+import type { ImpliedRegistry } from "../model/context.js";
+import { buildMerged } from "../model/merge.js";
+import type { BrandMerge } from "../model/merge.js";
+import type { ExtendsTarget } from "../model/merge.js";
+import { impliedRegistry } from "../model/registry.js";
+import { buildTokens, tokenSlotsOf } from "../model/tokens.js";
+import type { Context, ThemeModel, Token } from "../model/types.js";
+import { validateLiterals } from "../model/validate-literals.js";
+import { validateReferences } from "../model/validate-refs.js";
+import { checkShape, formatPath, isPlain } from "../schema/index.js";
+import type { AnyNode } from "../schema/index.js";
+import type { RawThemeInput } from "../types/index.js";
+import { dedupe, effectiveLevels, levelMap, messageKey, sortMessages } from "./levels.js";
+import type { MessageLevel } from "./levels.js";
+
+type Dict = Record<string, unknown>;
+/** An adapter instance's files: path to text. */
+export type Files = Record<string, string>;
+
+/** What an adapter instance is given (ADR 0001 decision 12: `use` takes a name the CLI or the bundler resolves, or an adapter object, which is this). */
+export interface BuildAdapterInput {
+  model: ThemeModel;
+  instance: ResolvedInstance;
+  theme: ResolvedTheme;
+  config: ResolvedConfig;
+}
+/** An adapter as `build` runs it. The adapter contract itself (`defineAdapter`) is core's output interface; this is the part `build` calls. */
+export interface BuildAdapter {
+  /** Names the instance when the config does not (`adapter-<n>` otherwise). */
+  name?: string;
+  print(input: BuildAdapterInput): Files | Promise<Files>;
+}
+
+export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "profilePrefix" | "file" | "dir" | "brands"> {
+  /** The raw theme is the JSON form (the JSON grammar, `"{path}"` aliases); default the TS form. */
+  json?: boolean;
+  /** Which `themes` entry `raw` is (default: the first unscoped one). */
+  theme?: string;
+  /** Reads an `extends` parent (a path or a package); core never touches a disk or a module system. */
+  load?: (target: ExtendsTarget) => unknown | Promise<unknown>;
+  /** The adapters that are installed, by their `use` name (`css`, `@acme/adapter`): the name resolver the CLI or a bundler fills. A named instance that is not here fails alone. An instance may also carry the adapter itself as its `use`. */
+  adapters?: Readonly<Record<string, BuildAdapter>>;
+  /** The run's `--strict`: every `build.not-yet` warning is an error, over the `messages` map (conventions C40). */
+  strict?: boolean;
+}
+
+export interface StageTrace {
+  name: string;
+  /** `ran`: it ran; `stub`: not built yet, it reported what it could; `skipped`: the stop rule kept it from running. */
+  status: "ran" | "stub" | "skipped";
+}
+
+export interface BuildResult {
+  /** Absent when any message is an error, except an adapter instance's (C4). */
+  model?: ThemeModel;
+  /** Each adapter instance's files by its name; an instance that failed is missing. */
+  outputs: Record<string, Files>;
+  /** One list: the effective levels, in document order, each with its source path and theme label. */
+  messages: Message[];
+  /** The stages in the order they were reached, each `ran`, `stub` or `skipped`: for tools and tests that want to know what the stop rule kept from running. Beside C4's `{ model, outputs, messages }`. */
+  stages: StageTrace[];
+}
+
+/** The grammars `build` is bound to: the full raw-theme grammar of each source (`RawTheme`, `RawThemeJson`). */
+export interface Grammars {
+  ts: AnyNode;
+  json: AnyNode;
+}
+
+interface State {
+  input: Dict;
+  options: BuildOptions;
+  grammar: AnyNode;
+  written: RefractConfig | undefined;
+  config?: ResolvedConfig;
+  theme?: ResolvedTheme;
+  label: string;
+  /** The messages so far: deduped, at their effective levels. */
+  messages: Message[];
+  /** Keys of the messages that are about the config or an adapter instance, not a place in the theme. */
+  outside: { config: Set<string>; adapters: Set<string> };
+  shape: Message[];
+  merged?: Dict;
+  /** The brands' full forms (an unscoped theme's own and inherited), each run through the same passes; its faults are reported under `brands.<name>`. */
+  brands: BrandRun[];
+  /** Adapter objects an instance carried as its `use`, by the generated name the config holds. */
+  inline: Record<string, BuildAdapter>;
+  implied?: ImpliedRegistry;
+  context?: Context;
+  tokens?: Token[];
+  model?: ThemeModel;
+  outputs: Record<string, Files>;
+  trace: StageTrace[];
+  /** Set by a shape or merge error (or a config error): the model stages and the adapters do not run. */
+  stopped: boolean;
+  rules: { map: Readonly<Record<string, MessageLevel>>; strict: boolean };
+}
+
+interface BrandRun {
+  name: string;
+  theme: Dict;
+  implied?: ImpliedRegistry;
+  context?: Context;
+  tokens?: Token[];
+}
+
+type Place = "config" | "theme" | "adapters";
+type StageFn = (s: State) => Promise<StageTrace["status"]> | StageTrace["status"];
+interface Stage {
+  name: string;
+  /** `shape`: runs unless the config failed; `merge`: runs while nothing failed; `model`: runs when the theme is merged (collect-all among themselves); `adapters`: runs when nothing failed. */
+  gate: "config" | "shape" | "merge" | "model" | "adapters";
+  run: StageFn;
+}
+
+const msg = (code: Code, path: string, problem: string, fix: string, extra: Partial<Message> = {}): Message => ({ code, level: CODES[code].level, path, problem, fix, ...extra });
+const isError = (m: Message): boolean => m.level === "error";
+const quote = (s: string): string => JSON.stringify(s);
+
+/** Add one stage's messages: the label and the file, the level rules, then the one list deduped (the same fault from two stages appears once). */
+function emit(s: State, found: readonly Message[], place: Place = "theme"): Message[] {
+  const tagged = found.map((m) => ({
+    ...m,
+    ...(place === "theme" && m.theme === undefined && { theme: s.label }),
+    ...(s.options.file !== undefined && m.file === undefined && { file: s.options.file }),
+  }));
+  const levelled = effectiveLevels(tagged, s.rules.map, s.rules.strict);
+  if (place !== "theme") for (const m of levelled) s.outside[place].add(messageKey(m));
+  s.messages = dedupe([...s.messages, ...levelled]);
+  return s.messages.filter((m) => levelled.includes(m));
+}
+
+// ---- config
+
+const configStage: StageFn = (s) => {
+  const opts: ResolveOptions = {
+    ...(s.options.packageJson !== undefined && { packageJson: s.options.packageJson }),
+    ...(s.options.profilePrefix !== undefined && { profilePrefix: s.options.profilePrefix }),
+    ...(s.options.file !== undefined && { file: s.options.file }),
+    ...(s.options.dir !== undefined && { dir: s.options.dir }),
+    ...(s.options.brands !== undefined && { brands: s.options.brands }),
+  };
+  // No adapter (none written, or `adapters: []`) is "the model and the messages only" (ADR 0001 decision 12): the default css instance is the CLI's, not `build`'s.
+  // An adapter object an instance carries as its `use` is given the name the config holds, and kept in `s.inline`.
+  const { written, none } = prepareAdapters(s);
+  const r = resolveConfig(written, opts);
+  if (none && r.config !== undefined) r.config = { ...r.config, adapters: [] };
+  // the CLI says where the prefix came from (it reads the package.json beside the config); `build` in memory has none to read, so it stays quiet
+  r.messages = r.messages.filter((m) => m.code !== "config.prefix-fallback");
+  s.config = r.config;
+  if (r.config === undefined) {
+    emit(s, r.messages, "config");
+    s.stopped = true;
+    return "ran";
+  }
+  const theme = s.options.theme === undefined ? r.config.themes.find((t) => t.kind === "unscoped") ?? r.config.themes[0] : r.config.themes.find((t) => t.name === s.options.theme);
+  const found = [...r.messages];
+  if (theme === undefined) {
+    found.push(
+      msg("config.unknown-theme", "theme", `${quote(s.options.theme ?? "")} names no themes entry`, `the entries are ${r.config.themes.map((t) => t.name).join(", ")}`),
+    );
+    emit(s, found, "config");
+    s.stopped = true;
+    return "ran";
+  }
+  s.theme = theme;
+  s.label = theme.name;
+  // the effective levels: the theme's `messages` map with the short forms (`additions: "error"`, `budget.strict`) laid over it (C40)
+  const lm = levelMap({ map: theme.messages, additions: theme.additions, ...(r.config.budget?.strict !== undefined && { budgetStrict: r.config.budget.strict }) });
+  s.rules = { map: lm.map, strict: s.options.strict === true };
+  found.push(...lm.messages, ...configNotYet(r.config));
+  emit(s, found, "config");
+  // a config that failed its check or resolve stops the run (the strict-raised not-yet warnings don't: they are reported with everything else)
+  s.stopped = s.messages.some((m) => isError(m) && m.code !== NOT_YET_CODE);
+  return "ran";
+};
+
+/** A written adapter entry that is an adapter object, or carries one as its `use`. */
+const isAdapter = (x: unknown): x is BuildAdapter => isPlain(x) && typeof (x as Dict)["print"] === "function";
+function prepareAdapters(s: State): { written: RefractConfig | undefined; none: boolean } {
+  const w = s.written as (RefractConfig & { adapters?: unknown[] }) | undefined;
+  const list = w?.adapters;
+  if (!Array.isArray(list) || list.length === 0) {
+    const { adapters: _drop, ...rest } = (w ?? {}) as RefractConfig;
+    return { written: w === undefined ? undefined : (rest as RefractConfig), none: true };
+  }
+  const entries = list.map((e, i) => {
+    const adapter = isAdapter(e) ? e : isPlain(e) && isAdapter((e as Dict)["use"]) ? ((e as Dict)["use"] as BuildAdapter) : undefined;
+    if (adapter === undefined) return e;
+    // a name the config's own check accepts (package-shaped: a hyphen), unique by position
+    const id = `adapter-${i}`;
+    s.inline[id] = adapter;
+    const own = isPlain(e) && !isAdapter(e) ? (e as Dict) : {};
+    return { ...own, use: id, ...(own["name"] === undefined && adapter.name !== undefined && { name: adapter.name }) };
+  });
+  return { written: { ...(w as RefractConfig), adapters: entries } as RefractConfig, none: false };
+}
+
+/** The config keys accepted and skipped until their build exists: a warning each (`build.not-yet`), an error under `strict`. */
+function configNotYet(c: ResolvedConfig): Message[] {
+  const out: Message[] = [];
+  const key = (row: NotYet, path: string): void => {
+    out.push(msg("build.not-yet", path, `${row.feature} is not supported yet (arrives in ${whenOf(row)})`, "remove it, or keep it: it is skipped until then"));
+  };
+  if (c.root === ":host") key(NOT_YET_KEYS["rootHost"]!, "config.root");
+  if (isPlain(c.budget) && (c.budget as Dict)["classAtoms"] !== undefined) key(NOT_YET_KEYS["classAtoms"]!, "config.budget.classAtoms");
+  c.adapters.forEach((a, i) => {
+    if (a.options["shadow"] !== undefined) key(NOT_YET_KEYS["shadow"]!, formatPath(["config", "adapters", i, "shadow"]));
+    if (a.options["sourceMap"] !== undefined && a.options["sourceMap"] !== false) key(NOT_YET_KEYS["sourceMap"]!, formatPath(["config", "adapters", i, "sourceMap"]));
+  });
+  return out;
+}
+
+// ---- the theme stages
+
+const hasExtends = (raw: Dict): boolean => raw["extends"] !== undefined;
+
+function shapeStage(grammarOf: (s: State) => { full: AnyNode; partial: AnyNode }): StageFn {
+  return (s) => {
+    // a TS theme is written without `format`: the compile API adds it (ADR 0002); a JSON theme says it, and a missing one is the shape check's to report
+    const g = grammarOf(s);
+    const own = !isPlain(s.input) || s.options.json === true || s.input["format"] !== undefined ? s.input : { format: 2, ...s.input };
+    // a raw theme that is not an object (undefined, a string, a list) is one shape message, never a throw
+    if (!isPlain(s.input)) {
+      s.shape = checkShape(g.full, s.input);
+      emit(s, s.shape);
+      s.stopped = true;
+      return "ran";
+    }
+    s.shape = checkShape(hasExtends(s.input) ? g.partial : g.full, own);
+    const added = emit(s, s.shape);
+    if (added.some(isError)) s.stopped = true;
+    return "ran";
+  };
+}
+
+const mergeStage: StageFn = async (s): Promise<StageTrace["status"]> => {
+  const theme = s.theme!;
+  const own = s.options.json === true || s.input["format"] !== undefined ? s.input : { format: 2, ...s.input };
+  const r = await buildMerged(own, {
+    grammar: s.grammar,
+    load: s.options.load ?? ((target) => { throw new Error(`no loader was given to read ${target.kind === "file" ? target.path : target.name}`); }),
+    ...(s.options.file !== undefined && { file: s.options.file }),
+    ...(theme.kind !== "unscoped" && { route: theme.kind }),
+    ...(theme.kind !== "unscoped" && { name: theme.name }),
+    additions: theme.additions,
+    brands: theme.brands,
+  });
+  // every message names the layer that wrote the path: the theme's own layer is the config's theme name, a parent's is its file or package
+  const own_ = r.chain[r.chain.length - 1];
+  const added = emit(s, r.messages.map((m) => (m.theme === undefined || m.theme === own_ || m.theme === "(this theme)" ? { ...m, theme: s.label } : m)));
+  s.merged = r.theme;
+  s.brands = r.brands.map((b: BrandMerge) => ({ name: b.name, theme: b.theme }));
+  if (added.some(isError)) s.stopped = true;
+  return "ran";
+};
+
+/** What a brand's full form says that the theme's own pass did not: the same fault at the same path is the theme's (it holds in every brand), a note about the registry is the theme's; the rest is under `brands.<name>`. */
+function brandFound(s: State, b: BrandRun, found: readonly Message[]): Message[] {
+  const known = new Set(s.messages.map((m) => JSON.stringify([m.code, m.path, m.problem])));
+  const placed = new Set(s.messages.map((m) => `${m.code}|${m.path}`)); // the theme's own pass already reads a brand's tables and says what it finds there
+  const under = (p: string): string => (p === "" ? `brands.${b.name}` : `brands.${b.name}.${p}`);
+  return found
+    .filter((m) => m.code !== "build.implied" && !known.has(JSON.stringify([m.code, m.path, m.problem])) && !placed.has(`${m.code}|${under(m.path)}`))
+    .map((m) => ({ ...m, path: under(m.path), ...(m.sources && { sources: m.sources.map((x) => ({ ...x, path: under(x.path) })) }), ...(m.edit && { edit: { ...m.edit, path: ["brands", b.name, ...m.edit.path] } }) }));
+}
+
+const impliedStage: StageFn = (s) => {
+  const r = impliedRegistry(s.merged as RawThemeInput, { grammar: s.grammar });
+  s.implied = r.implied;
+  emit(s, r.messages);
+  return "ran";
+};
+
+const contextStage: StageFn = (s) => {
+  const r = buildContext(s.merged as RawThemeInput, s.implied);
+  s.context = r.context;
+  emit(s, r.messages);
+  for (const b of s.brands) {
+    const implied = impliedRegistry(b.theme as RawThemeInput, { grammar: s.grammar });
+    const c = buildContext(b.theme as RawThemeInput, implied.implied);
+    b.implied = implied.implied;
+    b.context = c.context;
+    emit(s, brandFound(s, b, [...implied.messages, ...c.messages]));
+  }
+  return "ran";
+};
+
+const tokensStage: StageFn = (s) => {
+  const r = buildTokens(s.merged as RawThemeInput, s.context!, { grammar: s.grammar });
+  s.tokens = r.tokens;
+  emit(s, r.messages);
+  for (const b of s.brands) {
+    const t = buildTokens(b.theme as RawThemeInput, b.context!, { grammar: s.grammar });
+    b.tokens = t.tokens;
+    emit(s, brandFound(s, b, t.messages));
+  }
+  return "ran";
+};
+
+const referencesStage: StageFn = (s) => {
+  emit(s, validateReferences(s.merged as RawThemeInput, { context: s.context!, tokens: s.tokens! }, { grammar: s.grammar }));
+  for (const b of s.brands) emit(s, brandFound(s, b, validateReferences(b.theme as RawThemeInput, { context: b.context!, tokens: b.tokens! }, { grammar: s.grammar })));
+  return "ran";
+};
+
+const literalsStage: StageFn = (s) => {
+  const source = s.options.json === true ? "json" : "ts";
+  emit(s, validateLiterals(s.merged as RawThemeInput, { context: s.context!, tokens: s.tokens! }, { grammar: s.grammar, source, shape: s.shape }));
+  for (const b of s.brands) emit(s, brandFound(s, b, validateLiterals(b.theme as RawThemeInput, { context: b.context!, tokens: b.tokens! }, { grammar: s.grammar, source })));
+  return "ran";
+};
+
+/** The `fluid` keys a token writes, wherever (a length slot, a mode cell). */
+function fluidPaths(raw: Dict, grammar: AnyNode): string[] {
+  const out: string[] = [];
+  const visit = (v: unknown, path: (string | number)[]): void => {
+    if (Array.isArray(v)) v.forEach((x, i) => visit(x, [...path, i]));
+    else if (isPlain(v))
+      for (const [k, x] of Object.entries(v)) {
+        if (k === "fluid") out.push(formatPath([...path, k]));
+        else visit(x, [...path, k]);
+      }
+  };
+  for (const f of tokenSlotsOf(raw, grammar)) visit(f.value, [f.domain, f.key]);
+  return out;
+}
+
+const notYetKey = (row: NotYet, path: string): Message =>
+  msg("build.not-yet", path, `${row.feature} is not supported yet (arrives in ${whenOf(row)})`, "remove it, or keep it: it is skipped until then");
+
+/** Stub: the value of each token per mode combination (not built yet). It reports the `fluid` keys it would have built. */
+const valuesStage: StageFn = (s) => {
+  emit(s, fluidPaths(s.merged!, s.grammar).map((p) => notYetKey(NOT_YET_KEYS["fluid"]!, p)));
+  return "stub";
+};
+
+/** Stub: the rules of the components, mixins, globals and utilities (not built yet). It reports the keys it would have built. */
+const rulesStage: StageFn = (s) => {
+  const found: Message[] = [];
+  const t = s.merged!;
+  if (t["utilities"] === true || (isPlain(t["utilities"]) && Object.keys(t["utilities"]).length > 0)) found.push(notYetKey(NOT_YET_KEYS["utilities"]!, "utilities"));
+  if (isPlain(t["presets"]) && Object.keys(t["presets"]).length > 0) found.push(notYetKey(NOT_YET_KEYS["presets"]!, "presets"));
+  emit(s, found);
+  s.model = { context: s.context!, tokens: s.tokens!, rules: [] };
+  return "stub";
+};
+
+// ---- the adapters
+
+const CLASS_BASED = ["css", "scss", "styled-components"];
+
+/** The package an adapter name stands for: `css` is `@refractkit/css`; a package name is itself. */
+const packageOf = (use: string): string => (use.startsWith("@") || use.includes("/") ? use : `@refractkit/${use}`);
+
+const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
+  const config = s.config!;
+  const theme = s.theme!;
+  const found: Message[] = [];
+  const atomic = config.strategy === "atomic";
+  if (atomic) found.push(msg("adapter.not-yet", "strategy", `${NOT_YET_ATOMIC.feature} is not supported yet (arrives in ${whenOf(NOT_YET_ATOMIC)}): the class-based adapter instances write nothing`, "remove strategy for now, or keep the instances that print no classes (json, dtcg)"));
+  const files: Record<string, Files> = {};
+  await Promise.all(
+    config.adapters.map(async (instance, i) => {
+      if (!instance.themes.includes(theme.name)) return;
+      const at = formatPath(["adapters", i]);
+      const use = instance.use;
+      // a supplied adapter wins over the not-yet table: whoever passes a scss adapter has one
+      const supplied = (Object.prototype.hasOwnProperty.call(s.inline, use) ? s.inline[use] : undefined) ?? (s.options.adapters !== undefined && Object.prototype.hasOwnProperty.call(s.options.adapters, use) ? s.options.adapters[use] : undefined);
+      const notYet = Object.prototype.hasOwnProperty.call(NOT_YET_ADAPTERS, use) ? NOT_YET_ADAPTERS[use]! : undefined;
+      if (supplied === undefined && notYet !== undefined) return void found.push(msg("adapter.not-yet", at, `${notYet.feature} is not supported yet (arrives in ${whenOf(notYet)}): the instance ${instance.name} writes nothing`, "remove the instance for now"));
+      const values = instance.options["values"];
+      if (values === "baked" || (isPlain(values) && "baked" in values)) return void found.push(msg("adapter.not-yet", formatPath(["adapters", i, "values"]), `${NOT_YET_BAKED.feature} is not supported yet (arrives in ${whenOf(NOT_YET_BAKED)}): the instance ${instance.name} writes nothing`, "remove values for now"));
+      if (atomic && CLASS_BASED.includes(use)) return; // said once, at `strategy`
+      const adapter = supplied;
+      if (adapter === undefined) {
+        const pkg = packageOf(use);
+        return void found.push(
+          msg("adapter.not-installed", at, `the adapter ${quote(use)} is not installed (the package is ${pkg}): the instance ${instance.name} writes nothing`, `install ${pkg} (npm install ${pkg}), or run refract init --adapter ${use} to add it; remove the instance to build without it`),
+        );
+      }
+      try {
+        const out = await adapter.print({ model: s.model!, instance, theme, config });
+        if (!isPlain(out)) found.push(msg("adapter.failed", at, `the instance ${instance.name} returned ${out === undefined ? "nothing" : "something that is not a map of files"}`, "return an object of file path to text from print()"));
+        else files[instance.name] = out as Files;
+      } catch (e) {
+        found.push(msg("adapter.failed", at, `the instance ${instance.name} failed: ${e instanceof Error ? e.message : String(e)}`, "check the instance's options, or report it to the adapter's author"));
+      }
+    }),
+  );
+  // outputs in the order the instances are written, never in the order they finished
+  for (const a of config.adapters) if (files[a.name] !== undefined) s.outputs[a.name] = files[a.name]!;
+  // the messages of the instances, in the order the instances are written
+  emit(s, found.sort((a, b) => adapterIndex(a.path) - adapterIndex(b.path)), "adapters");
+  return "ran";
+};
+const adapterIndex = (path: string): number => {
+  const m = /^adapters\[(\d+)\]/.exec(path);
+  return m ? Number(m[1]) : -1;
+};
+
+export const STAGE_NAMES = ["config", "shape", "merge", "implied", "context", "tokens", "rules", "references", "literals", "values", "adapters"] as const;
+export type StageName = (typeof STAGE_NAMES)[number];
+
+const stagesFor = (grammarOf: (s: State) => { full: AnyNode; partial: AnyNode }): Stage[] => [
+  { name: "config", gate: "config", run: configStage },
+  { name: "shape", gate: "shape", run: shapeStage(grammarOf) },
+  { name: "merge", gate: "merge", run: mergeStage },
+  { name: "implied", gate: "model", run: impliedStage },
+  { name: "context", gate: "model", run: contextStage },
+  { name: "tokens", gate: "model", run: tokensStage },
+  { name: "rules", gate: "model", run: rulesStage },
+  { name: "references", gate: "model", run: referencesStage },
+  { name: "literals", gate: "model", run: literalsStage },
+  { name: "values", gate: "model", run: valuesStage },
+  { name: "adapters", gate: "adapters", run: adaptersStage },
+];
+
+const isAdapterMessage = (m: Message): boolean => m.code.startsWith("adapter.");
+
+/**
+ * Bind `build` to the grammars of the subsystems. `build(raw, config?, options?)` takes the raw theme, the config as written (optional: the defaults give one theme to
+ * CSS), and options for what only the caller knows (the loader of `extends`, the installed adapters, the file, `strict`).
+ */
+export function createBuild(grammars: Grammars): (raw: unknown, config?: RefractConfig, options?: BuildOptions) => Promise<BuildResult> {
+  const partials = new WeakMap<AnyNode, AnyNode>();
+  const grammarOf = (s: State): { full: AnyNode; partial: AnyNode } => {
+    const full = s.grammar;
+    let partial = partials.get(full);
+    if (partial === undefined) {
+      partial = full.partial ? full.partial() : full;
+      partials.set(full, partial);
+    }
+    return { full, partial };
+  };
+  const STAGES = stagesFor(grammarOf);
+
+  return async function build(raw, config, options = {}) {
+    const s: State = {
+      input: raw as Dict,
+      brands: [],
+      inline: {},
+      options,
+      grammar: options.json === true ? grammars.json : grammars.ts,
+      written: config,
+      label: "theme",
+      messages: [],
+      outside: { config: new Set(), adapters: new Set() },
+      shape: [],
+      outputs: {},
+      trace: [],
+      stopped: false,
+      rules: { map: {}, strict: options.strict === true },
+    };
+    for (const stage of STAGES) {
+      const blocked =
+        stage.gate === "config" ? false
+        : stage.gate === "adapters" ? s.stopped || s.messages.some((m) => isError(m) && !isAdapterMessage(m))
+        : s.stopped; // shape, merge and the model stages: a failed config, shape or merge stops them (the model stages do not stop each other: they report together)
+      if (blocked) {
+        s.trace.push({ name: stage.name, status: "skipped" });
+        continue;
+      }
+      s.trace.push({ name: stage.name, status: await stage.run(s) });
+    }
+    const failed = s.messages.some((m) => isError(m) && !isAdapterMessage(m));
+    return {
+      ...(!failed && s.model !== undefined && { model: s.model }),
+      outputs: failed ? {} : s.outputs,
+      messages: sortMessages(s.merged ?? s.input, s.messages, s.outside),
+      stages: s.trace,
+    };
+  };
+}

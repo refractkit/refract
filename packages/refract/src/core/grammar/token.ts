@@ -5,7 +5,7 @@
 // beside the group's base, and that no value is set in both places, are the model's (M1.T2.S4).
 // The discriminator: an object with a value-form key is a value; any other object is the token or entry form.
 import { atomic, choice, def, num, obj, opt, reads, rec, req, str, testHolds } from "../schema/builder.js";
-import type { NumOptions, RefineIssue } from "../schema/builder.js";
+import type { Issue, NumOptions, RefineIssue } from "../schema/builder.js";
 import { tokenWhen } from "./conditions.js";
 import { fluidReference } from "./fluid.js";
 import type { AnyNode, Case, DefNode, IssueText, ObjNode, Path, Prop, StrNode } from "../schema/builder.js";
@@ -74,6 +74,15 @@ export interface StepSpec {
 }
 
 const CORE = ["base", "modes", "when"] as const;
+/** A child named like one of the slot's own keys (`scale`, `ladder`) gets the near-key warning only when what it holds has the form that key takes (a number is not a `scale` object, so `stale: 0.6` is a token). A misspelt core key (`mode`, `bsae`) warns whatever it holds. */
+const nearFitsOf = (extras: Record<string, AnyNode | Prop>) => (near: string, v: unknown): boolean => {
+  const x = extras[near];
+  const node = x && "node" in x ? (x as Prop).node : (x as AnyNode | undefined);
+  if (node === undefined) return true;
+  const issues: Issue[] = [];
+  node.check(v, [], issues);
+  return issues.length === 0;
+};
 const VALUE = "a value: a literal, a reference, a derivation, a join, an external or a var";
 
 export interface TokenNodes {
@@ -311,7 +320,7 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
           obj(
             { base: opt(value), modes: opt(modesOf(entry)), when: opt(when), at: opt(at), ...entryExtras },
             {
-              rest: { key: childKey, value: childEntry, near: [...CORE, ...Object.keys(entryExtras)] },
+              rest: { key: childKey, value: childEntry, near: [...CORE, ...Object.keys(entryExtras)], nearFits: nearFitsOf(entryExtras) },
               kebabUnique: true,
               minProps: EMPTY_ENTRY,
               what: "a mode entry",
@@ -373,7 +382,7 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
           obj(
             { base: opt(value), modes: opt(modesOf(entry)), when: opt(when), at: opt(at), ...META, ...extras },
             marked({
-              rest: { key: childKey, value: child, near: [...CORE, ...Object.keys(extras)] },
+              rest: { key: childKey, value: child, near: [...CORE, ...Object.keys(extras)], nearFits: nearFitsOf(extras) },
               kebabUnique: true,
               ...(slot.seed !== undefined && { seed: slot.seed }),
               ...(slot.seedKeep !== undefined && { seedKeep: slot.seedKeep }),

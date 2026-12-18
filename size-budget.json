@@ -10,5 +10,9 @@
   "@theme-registry/refract/config": {
     "entry": "packages/refract/dist/config.esm.js",
     "maxGzip": 52224
+  },
+  "@theme-registry/refract/build": {
+    "entry": "packages/refract/dist/build.esm.js",
+    "maxGzip": 98304
   }
 }

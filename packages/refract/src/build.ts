@@ -1,0 +1,9 @@
+// The `./build` entry (`@refractkit/core/build`): `build(raw, config?, options?)` (ADR 0001 decision 12), the whole pipeline in memory, bound to the six subsystems' grammars. Core
+// takes the grammars as an argument (it never imports a subsystem), so the binding lives at the package root, as the main entry does. A separate entry keeps the main entry
+// (the helpers a theme file imports) at its few hundred bytes: a theme file does not carry the compiler.
+import { createBuild } from "./core/build/build.js";
+import { RawTheme, RawThemeJson } from "./subsystems/index.js";
+
+export const build = createBuild({ ts: RawTheme, json: RawThemeJson });
+export type { BuildAdapter, BuildAdapterInput, BuildOptions, BuildResult, Files, StageTrace } from "./core/build/build.js";
+export type { Message } from "./core/messages/index.js";
