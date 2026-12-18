@@ -50,7 +50,7 @@ const memo = <T>(make: (s: Source) => T): ((s: Source) => T) => {
 /** `css`: camelCase property → value; the list and function-valued properties are `css.ts`'s constants until the catalogue (M1.T3.S9). */
 export const declarations = memo((s) => def("Declarations", () => cssDeclarations(s, { what: "css declarations" })));
 
-const varKey = str({
+const varKey = reads("var-def", str({
   pattern: new RegExp(`^(?:${SEG}|components\\.mixins(?:\\.${SEG}){2,})$`),
   what: "a variable name",
   patternMsg: (v) =>
@@ -59,7 +59,7 @@ const varKey = str({
       : v.includes(".")
         ? { problem: `${JSON.stringify(v)} is not a variable of this component or of a used mixin`, fix: 'a used mixin\'s variable is its full path (components.mixins.control-box.line); a local one is a plain name (gap)' }
         : { problem: `${JSON.stringify(v)} is not a variable name`, fix: "write letters, digits, - and _ (gap)" },
-});
+}));
 /** `vars`: a component-local variable, or a used component mixin's variable by its full path. */
 const variables = memo((s) => def("Vars", () => rec(varKey, valueForms(s, "css").value, { what: "variables" })));
 
@@ -462,7 +462,7 @@ const shorthand = memo((s) =>
 );
 /** A component: parts, or the one-part shorthand (the root part's keys beside `axes` and `nests`). */
 export const component = memo((s) =>
-  def("Component", () =>
+  reads("scope", def("Component", () =>
     choice(
       [
         [{ has: ["parts"] }, full(s)],
@@ -470,7 +470,7 @@ export const component = memo((s) =>
       ],
       { expect: "a component: { axes?, nests?, parts } or the one-part shorthand" },
     ),
-  ),
+  )),
 );
 
 // ---- mixins
@@ -512,7 +512,7 @@ const mixin = (s: Source, kind: "foundation" | "component") =>
   });
 
 const mixinBlock = (s: Source, kind: "foundation" | "component"): DefNode => {
-  const m = mixin(s, kind);
+  const m = kind === "component" ? reads("scope", mixin(s, kind)) : mixin(s, kind);
   const D = kind === "foundation" ? "Foundation" : "Component";
   const group: DefNode = def(`${D}MixinGroup`, () =>
     rec(name({ reserved: [MIXIN_KEY_ROW] }), item, { what: "mixins", where: "a mixin group", minProps: { n: 1, msg: EMPTY_MIXIN, inPartial: false } }),

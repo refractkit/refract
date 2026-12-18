@@ -48,7 +48,8 @@ const container = reads("container-size", str({
 const listHint = (v: unknown): string | undefined => (typeof v === "string" ? `write a list: [${JSON.stringify(v)}]` : undefined);
 const list = (item: AnyNode) => arr(item, { typeHint: listHint });
 const properties = cssProperty();
-const path = reads("token", tokenPath("a token path", false));
+// a name inside the family's domain (`ink`, `fontSize: ["sm"]`) or a full path: which domain a family reads is the utilities hook's (M1.T3), so the reference pass resolves only a full path
+const path = reads("family-token", tokenPath("a token path", false));
 
 /** In a child theme a key may be `null`: it removes the parent's (Q420). */
 const orNullProps = (props: Record<string, Prop>): Record<string, Prop> =>

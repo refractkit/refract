@@ -4,9 +4,12 @@
 // An object with any parameter key is the parameter form; any other object is a factor map (Q274). What the curves
 // produce is M1.T3.S7's; that `anchor` is in the default steps, and that a mode entry's partial form completes into a
 // full one (Q356), are the model's.
-import { arr, choice, def, nearest, num, obj, oneOf, opt, rec } from "../schema/builder.js";
-import type { DefNode, IssueText, RefineIssue } from "../schema/builder.js";
+import { arr, choice, def, generates, isPlain, nearest, num, obj, oneOf, opt, rec } from "../schema/builder.js";
+import type { DefNode, GeneratedNames, GeneratorFrom, IssueText, RefineIssue } from "../schema/builder.js";
 import { name, RESERVED } from "./names.js";
+
+/** The steps a scale shorthand (`scale: 1.25`, `scale: "major-third"`, or a modular scale with no `steps`) makes (ADR 0002 decision 9). */
+export const DEFAULT_SCALE_STEPS = ["xs", "sm", "md", "lg", "xl", "2xl"] as const;
 
 /** The named ratios (0.1's `TYPOGRAPHY_RATIOS`), as data for the curve builder (M1.T3.S7). */
 export const SCALE_RATIOS = {
@@ -90,6 +93,20 @@ const params = (length: boolean, r?: Rounding): DefNode =>
     ),
   );
 
+/**
+ * The step names a scale makes: a ratio or named ratio makes the default six; a parameter object its `steps` (modular, default six) or the
+ * `factors` keys (multiples); any other object is the factor map (A0002.9).
+ */
+function scaleNames(d: unknown, from: GeneratorFrom): GeneratedNames {
+  const steps = ((): string[] => {
+    if (!isPlain(d)) return [...DEFAULT_SCALE_STEPS];
+    if (!PARAMS.some((k) => k in d)) return Object.keys(d);
+    if (d["curve"] === "multiples" || (d["curve"] === undefined && isPlain(d["factors"]))) return isPlain(d["factors"]) ? Object.keys(d["factors"]) : [];
+    return Array.isArray(d["steps"]) ? d["steps"].map(String) : [...DEFAULT_SCALE_STEPS];
+  })();
+  return { paths: steps.map((s) => `${from.path}.${s}`) };
+}
+
 const nodes = new Map<string, DefNode>();
 /**
  * The scale node of a slot: one per kind of slot, made once, so slots of a kind share the type names (`LengthScale`,
@@ -101,7 +118,7 @@ export const scale = (length: boolean, rounding?: Rounding): DefNode => {
   let n = nodes.get(id);
   if (!n) {
     const p = params(length, length ? undefined : rounding);
-    n = def(length ? "LengthScale" : `${id}Scale`, () =>
+    n = generates({ names: scaleNames, hint: "scale: 1.25" }, def(length ? "LengthScale" : `${id}Scale`, () =>
       choice(
         [
           [{ type: "number" }, num({ gt: 1 })],
@@ -111,7 +128,7 @@ export const scale = (length: boolean, rounding?: Rounding): DefNode => {
         ],
         { expect: "a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors" },
       ),
-    );
+    ));
     nodes.set(id, n);
   }
   return n;

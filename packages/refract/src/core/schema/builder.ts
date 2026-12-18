@@ -45,6 +45,8 @@ interface NodeBase<T = unknown> {
   readonly atomic?: boolean;
   /** What a value here refers to (a token path, a breakpoint, a state name, ...): a mark like `atomic`. `core/model/refs.ts` walks the grammar by it. */
   readonly reads?: ReadKind;
+  /** What a generator key's data makes (`generates()`): the model's reference pass asks the grammar, so core names no generator. */
+  readonly generates?: Generates;
   check(value: unknown, path: Path, issues: Issue[]): void;
   partial?(): AnyNode;
 }
@@ -53,9 +55,9 @@ interface NodeBase<T = unknown> {
  * What a node's value (or, on a map's key node, the key) names elsewhere in the theme (`reads()`): `token` a token path; `alias` a string that is a
  * reference when it is JSON's `"{path}"`; `mixin` a mixin path; `breakpoint` a breakpoint name; `at-key` a breakpoint name or `@container/size`;
  * `container-size` `"container/size"`; `container` a map of container → size or range; `mode` a map of mode → value (or value → entry);
- * `mode-value` `value` or `mode=value`; `state` a state name (a core state or an alias); `every-breakpoint` the value `true` (utilities `at: true`, a responsive axis) or `"fixed"` (a container's base): every breakpoint of the theme is read, no name; `pair` a light/dark pair (it names the theme mode, which the registry holds); `link:<path>` a name that is a token of `<path>` (`link:animation.keyframes`: "fade-in" is `animation.keyframes.fade-in`).
+ * `mode-value` `value` or `mode=value`; `state` a state name (a core state or an alias); `every-breakpoint` the value `true` (utilities `at: true`, a responsive axis) or `"fixed"` (a container's base): every breakpoint of the theme is read, no name; `pair` a light/dark pair (it names the theme mode, which the registry holds); `family-token` a token name inside a utility family's domain (`ink` for `colors.ink`; a full path is read as written); `local` a component variable read (`{ local: "gap" }`); `var-def` (on a map's key node) a component variable the map sets; `scope` a node that owns variables (a component, a component mixin): the reads and sets inside it belong to it; `link:<path>` a name that is a token of `<path>` (`link:animation.keyframes`: "fade-in" is `animation.keyframes.fade-in`).
  */
-export type ReadKind = `link:${string}` | "token" | "alias" | "mixin" | "breakpoint" | "at-key" | "container-size" | "container" | "mode" | "mode-value" | "state" | "pair" | "every-breakpoint";
+export type ReadKind = `link:${string}` | "token" | "alias" | "mixin" | "breakpoint" | "at-key" | "container-size" | "container" | "mode" | "mode-value" | "state" | "pair" | "every-breakpoint" | "family-token" | "local" | "var-def" | "scope";
 
 /** A key of an object: the node plus whether the key may be absent. Optionality belongs to the key, not the node. */
 export interface Prop<N extends AnyNode = AnyNode, O extends boolean = boolean, TO extends boolean = boolean> {
@@ -644,6 +646,30 @@ export function def<T = unknown>(name: string, make: () => SchemaNode<T>, o: { a
     },
   };
   return d;
+}
+
+/** The token a generator's data sits on: its path and the generators the token writes (a harmony reads its source's ladder). */
+export interface GeneratorFrom {
+  path: string;
+  generators: readonly { key: string; data: unknown }[];
+}
+/** The paths a generator makes (`colors.accent.500`), and the paths under which more may exist that the data alone does not say (a linear ladder with no labels). */
+export interface GeneratedNames {
+  paths: string[];
+  open?: string[];
+}
+/**
+ * A generator key's node says what it makes: `names(data, from)` the paths, and `hint` the shortest way to turn it on in a token (`ladder: true`),
+ * which a reference to a step of a token without it is told. `hint` is absent for a generator whose children are not steps (a harmony's members are palettes).
+ */
+export interface Generates {
+  names(data: unknown, from: GeneratorFrom): GeneratedNames;
+  hint?: string;
+}
+/** Marks a generator key's node with what it makes (`Generates`). Returns a new node. */
+export function generates<T extends AnyNode>(g: Generates, n: T): T {
+  const p = n.partial;
+  return { ...n, generates: g, ...(p && { partial: () => generates(g, p.call(n) as AnyNode) }) } as T;
 }
 
 /** Marks what a node's value names (`ReadKind`). Returns a new node. */

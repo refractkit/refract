@@ -1,8 +1,8 @@
 // The colour slot's generator data (A0002.9, step 72 section 2.1): `ladder` and `harmony`. Shapes only; what a curve
 // produces is M1.T3.S7/S14's, and the cross-key rules (a label not in the table must be in `at`; the anchor is not
 // pinned) are the model's (M1.T3.S14).
-import { arr, choice, def, lit, nearest, num, obj, oneOf, opt, rec, req, str } from "../../core/schema/index.js";
-import type { IssueText, RefineIssue } from "../../core/schema/index.js";
+import { arr, choice, def, generates, isPlain, lit, nearest, num, obj, oneOf, opt, rec, req, str } from "../../core/schema/index.js";
+import type { GeneratedNames, GeneratorFrom, IssueText, RefineIssue } from "../../core/schema/index.js";
 import { name } from "../../core/grammar/index.js";
 
 /** The labels of the default (`table`) ladder, and the labels an `anchor` may name. */
@@ -40,8 +40,24 @@ const outside = (v: number, curve: string, where: readonly (string | number)[]):
   return [{ path: [...where], kind: "range", text }];
 };
 
+/**
+ * The labels a ladder's data makes: the written `labels` (else the default eleven of the `table` curve), and each `at` label (it adds one).
+ * `open`: the `linear` curve with no `labels` makes a default set the grammar does not state (ADR 0002 decision 9 gives it only in examples), so its steps may exist.
+ */
+function ladderLabels(d: unknown): { labels: string[]; open: boolean } {
+  if (!isPlain(d)) return { labels: LADDER_LABELS.map(String), open: false };
+  const at = isPlain(d["at"]) ? Object.keys(d["at"]) : [];
+  const written = Array.isArray(d["labels"]) ? d["labels"].map(String) : undefined;
+  const open = written === undefined && d["curve"] === "linear";
+  return { labels: [...new Set([...(written ?? (open ? [] : LADDER_LABELS.map(String))), ...at])], open };
+}
+const ladderNames = (d: unknown, from: GeneratorFrom): GeneratedNames => {
+  const { labels, open } = ladderLabels(d);
+  return { paths: labels.map((l) => `${from.path}.${l}`), ...(open && { open: [from.path] }) };
+};
+
 /** `ladder: true | "<colour>" | { curve?, labels?, at?, anchor?, lightness? }` (A0006.5 keeps `ladder: false` and `ladder: {}` as errors). */
-export const LADDER = def("Ladder", () =>
+export const LADDER = generates({ names: ladderNames, hint: "ladder: true" }, def("Ladder", () =>
   choice(
     [
       [{ type: "boolean" }, lit(true, { msg: () => ({ problem: "ladder: false is not a setting", fix: "remove ladder (a colour has no ladder until it says so)" }) })],
@@ -86,7 +102,7 @@ export const LADDER = def("Ladder", () =>
     ],
     { expect: "true, a seed colour or a ladder object" },
   ),
-);
+));
 
 /** The harmony schemes and how many colours each takes (0.1's schemes; M1.T3.S13 rotates them). */
 export const HARMONY = { complement: 1, analogous: 2, "split-complement": 2, triadic: 2, tetradic: 3 } as const;
@@ -98,8 +114,30 @@ const takes = (k: keyof typeof HARMONY): IssueText => ({
   fix: `list ${count(HARMONY[k])} (harmony: { ${k}: [${Array.from({ length: HARMONY[k] }, (_, i) => `"name${i + 1}"`).join(", ")}] })`,
 });
 
+/**
+ * The palettes a harmony makes: `<source>-<member>` beside the source (`colors.brand-complement`), the members named by the scheme (`complement`,
+ * `analogous1`, `analogous2`) or by the written list, each with the source's ladder steps (colors/07).
+ */
+function harmonyNames(d: unknown, from: GeneratorFrom): GeneratedNames {
+  const scheme = typeof d === "string" ? d : isPlain(d) ? Object.keys(d)[0] : undefined;
+  if (scheme === undefined || !(scheme in HARMONY)) return { paths: [] };
+  const written = isPlain(d) ? (d[scheme] as unknown) : undefined;
+  const count = HARMONY[scheme as keyof typeof HARMONY];
+  const members = Array.isArray(written) ? written.map(String) : count === 1 ? [scheme] : Array.from({ length: count }, (_, i) => `${scheme}${i + 1}`);
+  const ladder = from.generators.find((g) => g.key === "ladder");
+  const steps = ladder ? ladderLabels(ladder.data) : undefined;
+  const paths: string[] = [];
+  const open: string[] = [];
+  for (const m of members) {
+    const at = `${from.path}-${m}`;
+    paths.push(at, ...(steps?.labels ?? []).map((l) => `${at}.${l}`));
+    if (steps?.open) open.push(at);
+  }
+  return { paths, ...(open.length > 0 && { open }) };
+}
+
 /** `harmony: <scheme> | { <scheme>: string[] }`: the list is as long as the scheme's members. */
-export const HARMONY_NODE = def("Harmony", () =>
+export const HARMONY_NODE = generates({ names: harmonyNames }, def("Harmony", () =>
   choice(
     [
       [
@@ -131,4 +169,4 @@ export const HARMONY_NODE = def("Harmony", () =>
     ],
     { expect: "a scheme or { scheme: [names] }" },
   ),
-);
+));

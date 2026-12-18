@@ -488,6 +488,9 @@ function removedOf(r: Reference, parent: Facts, merged: Facts): { what: string; 
     case "state":
       return { what: "the state", name: JSON.stringify(r.target), path: `states.${r.target}` };
     case "pair": // a pair resolves always (`resolves`), so it is never dangling
+    case "local": // a variable read, set or scope resolves always too: `validateReferences` checks it
+    case "var":
+    case "scope":
       return { what: "the theme mode", name: "theme", path: "modes.theme" };
   }
 }

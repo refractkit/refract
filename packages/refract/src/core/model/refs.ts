@@ -11,8 +11,11 @@ import { STANDARD_BREAKPOINTS } from "./context.js";
 type Seg = string | number;
 type Dict = Record<string, unknown>;
 
-export type ReferenceKind = "token" | "mixin" | "breakpoint" | "container" | "mode" | "state" | "pair";
-/** One place a theme names something: `target` is the name (a token path, a breakpoint, a container, a mode, a state; `*` for every breakpoint, or a mode value that names no mode), `part` a container's size or a mode's value. */
+export type ReferenceKind = "token" | "mixin" | "breakpoint" | "container" | "mode" | "state" | "pair" | "local" | "var" | "scope";
+/**
+ * One place a theme names something: `target` is the name (a token path, a breakpoint, a container, a mode, a state; `*` for every breakpoint, or a mode value that names no mode), `part` a container's size or a mode's value.
+ * Three kinds are about component variables, not names to resolve here (`validateReferences` checks them): `local` a read (`{ local: "gap" }`), `var` a variable a `vars` map sets, `scope` the node that owns them (a component, a component mixin; `target` is its path).
+ */
 export interface Reference {
   kind: ReferenceKind;
   target: string;
@@ -21,6 +24,8 @@ export interface Reference {
   path: Seg[];
   /** A mode named by a token's `modes` table (`part` is the table's value): a use that declares the value, as a condition does not. */
   table?: boolean;
+  /** A token name that may be relative to a utility family's domain (`ink`): resolved by the family, so only a full path is checked here. */
+  scoped?: true;
   /** The name is a map key (a state block's name): dropping the reader is deleting the key, not the entry it sits in. */
   key?: boolean;
 }
@@ -38,6 +43,9 @@ function collect(kind: NonNullable<AnyNode["reads"]>, v: unknown, path: Seg[], k
   switch (kind) {
     case "token":
       if (typeof v === "string" && v !== "") push({ kind: "token", target: v });
+      return;
+    case "family-token":
+      if (typeof v === "string" && v !== "") push({ kind: "token", target: v, scoped: true });
       return;
     case "alias": {
       const m = typeof v === "string" ? ALIAS.exec(v) : null;
@@ -80,6 +88,15 @@ function collect(kind: NonNullable<AnyNode["reads"]>, v: unknown, path: Seg[], k
       return;
     case "pair":
       push({ kind: "pair", target: "*" });
+      return;
+    case "local":
+      if (typeof v === "string") push({ kind: "local", target: v });
+      return;
+    case "var-def":
+      if (typeof v === "string") push({ kind: "var", target: v });
+      return;
+    case "scope":
+      push({ kind: "scope", target: path.join(".") });
       return;
     case "every-breakpoint":
       if (v === true || v === "fixed") push({ kind: "breakpoint", target: "*" });
@@ -148,12 +165,13 @@ function walk(n0: AnyNode, v: unknown, path: Seg[], out: Reference[]): void {
  * Every name a theme reads, in document order: token paths (`{ ref }`, derivation operands and modifiers, contrast candidates, JSON alias
  * strings, utilities' `include`), mixin paths (`use`), breakpoints (`at` conditions and keys, utilities' `at`), containers and their sizes
  * (`if.container`, `@card/md` keys, utilities' `containers`), modes and values (`if.mode`, a token's `modes` table, `sets`, utilities'
- * `modes`) and state names (`if.state`, a state block's key). `grammar` is the full raw-theme grammar.
+ * `modes`) and state names (`if.state`, a state block's key). `grammar` is the full raw-theme grammar. `variables: true` adds the component
+ * variables (`local` reads, `var` sets, `scope` owners): names the owner checks, not names that can dangle.
  */
-export function referencesOf(theme: object, grammar: AnyNode): Reference[] {
+export function referencesOf(theme: object, grammar: AnyNode, options: { variables?: true } = {}): Reference[] {
   const out: Reference[] = [];
   walk(grammar, theme, [], out);
-  return out;
+  return options.variables ? out : out.filter((r) => r.kind !== "local" && r.kind !== "var" && r.kind !== "scope");
 }
 
 // ---- facts
@@ -258,6 +276,9 @@ export function resolves(f: Facts, r: Reference): boolean {
       return vs !== undefined && (r.part === undefined || vs.includes(r.part));
     }
     case "pair":
+    case "local": // a variable read or set belongs to its component: `validateReferences` checks it
+    case "var":
+    case "scope":
       return true;
     case "state":
       return (CORE_STATES as readonly string[]).includes(r.target) || f.states.has(r.target);

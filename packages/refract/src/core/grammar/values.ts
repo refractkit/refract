@@ -180,7 +180,7 @@ export function valueForms(source: Source, place: Place): ValueForms {
   );
   const local =
     place === "css"
-      ? atomDef("CssLocal", () => obj({ local: req(name()) }, { what: "a component variable", where: "a local read (keys: local)" }))
+      ? atomDef("CssLocal", () => obj({ local: req(reads("local", name())) }, { what: "a component variable", where: "a local read (keys: local)" }))
       : atomDef("LocalDenied", () => obj({}, { what: "a value", retired: { local: LOCAL_HERE } }));
 
   // A value and nothing else: the recursion point of `var` fallbacks.
