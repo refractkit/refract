@@ -13,6 +13,7 @@ import { isPlain } from "../schema/builder.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { CORE_SUBSYSTEM } from "../registry.js";
+import { variableName } from "../names/index.js";
 import type { GeneratorSeed, HookContext, Slice, Subsystem } from "../subsystem.js";
 import { slotData } from "../subsystem.js";
 import { evaluateExpr } from "../functions/expression.js";
@@ -55,6 +56,8 @@ export interface HookEnv {
   context: Context;
   /** The default unit of the length slots (`unitDefaults`), for the walk a hook asks for. */
   units: Readonly<Record<string, string>>;
+  /** The paths a later layer of the theme wrote that the layer under it lacked (a child's or a brand's `colors.brand-complement`): over a token a generator makes at that path, the written one wins and takes the generated one's generators it does not write (A0002.11, Q669). */
+  fresh?: ReadonlySet<string>;
 }
 
 const inDomain = (key: string, path: string): boolean => path === key || path.startsWith(`${key}.`);
@@ -93,13 +96,46 @@ export interface Ran<T> {
   value: T;
   messages: Message[];
 }
+/** Where a generated token came from: the seed, the generator key and the generator's words for a clash. */
+export interface Origin {
+  readonly seed: string;
+  readonly key: string;
+  readonly data: unknown;
+  readonly clash?: NonNullable<Subsystem["generators"]>[string]["clash"];
+}
+
+/**
+ * One uniqueness pass over the printed names of the finished tokens (C26): two tokens that print one variable (`colors.info.complement` and the member `colors.info-complement`) are an
+ * error naming the variable, one per variable. The token a generator that has `clash` words made speaks for the clash (its words); otherwise it is the generic one. The path is the other token.
+ */
+export function checkPrintedNames(tokens: readonly Token[], origins: ReadonlyMap<Token, Origin>, prefix = ""): Message[] {
+  const groups = new Map<string, Token[]>();
+  for (const t of tokens) groups.set(variableName(t.path), [...(groups.get(variableName(t.path)) ?? []), t]);
+  const out: Message[] = [];
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const variable = variableName(group[0]!.path, prefix);
+    const speaker = [...group].reverse().find((t) => origins.get(t)?.clash);
+    if (speaker) {
+      const o = origins.get(speaker)!;
+      const other = group.find((t) => t !== speaker)!;
+      const words = o.clash!({ path: speaker.path, seed: o.seed, data: o.data }, { path: other.path, ...(origins.get(other) && { generatedBy: origins.get(other)!.seed }) }, variable);
+      out.push({ ...msg("name.clash", other.path, words.problem, words.fix), sources: [{ path: `${o.seed}.${o.key}` }] });
+    } else {
+      const [a, b] = [group[0]!, group[group.length - 1]!];
+      out.push({ ...msg("name.clash", b.path, `${a.path} and ${b.path} both print ${variable}`, "rename one of them"), sources: [{ path: a.path }] });
+    }
+  }
+  return out;
+}
 
 /**
  * Step 4. The default walk made `walked`; a subsystem with a `tokens` hook replaces its own domain's tokens with the hook's, in place (registry order is kept), and the
  * messages of the replaced walk are dropped. Then each token's generators are expanded by the generator its data selects (`curveOf`); the made tokens sit right after their
  * seed, under the seed's domain. A used generator key or curve with no generator is an error message.
  */
-export function runTokens(subsystems: readonly Subsystem[], merged: Readonly<Record<string, unknown>>, env: HookEnv, walked: readonly Token[], walkMessages: readonly Message[]): Ran<Token[]> {
+export function runTokens(subsystems: readonly Subsystem[], merged: Readonly<Record<string, unknown>>, env: HookEnv, walked: readonly Token[], walkMessages: readonly Message[]): Ran<Token[]> & { origins: Map<Token, Origin> } {
+  const origins = new Map<Token, Origin>();
   const messages: Message[] = [];
   let tokens = [...walked];
   let kept = [...walkMessages];
@@ -119,14 +155,14 @@ export function runTokens(subsystems: readonly Subsystem[], merged: Readonly<Rec
       const insert = at < 0 ? rest.length : at;
       tokens = [...rest.slice(0, insert), ...made, ...rest.slice(insert)];
     }
-    tokens = expandGenerators(subsystems, merged, env, tokens, messages);
+    tokens = expandGenerators(subsystems, merged, env, tokens, messages, origins);
   } catch (e) {
     messages.push(failed(e));
   }
-  return { value: tokens, messages: [...kept, ...messages] };
+  return { value: tokens, messages: [...kept, ...messages], origins };
 }
 
-function expandGenerators(subsystems: readonly Subsystem[], merged: Readonly<Record<string, unknown>>, env: HookEnv, walked: Token[], messages: Message[]): Token[] {
+function expandGenerators(subsystems: readonly Subsystem[], merged: Readonly<Record<string, unknown>>, env: HookEnv, walked: Token[], messages: Message[], origins: Map<Token, Origin>): Token[] {
   const all = [CORE_SUBSYSTEM, ...subsystems];
   const byKey = new Map<string, { sub: Subsystem; name: string; spec: NonNullable<Subsystem["generators"]>[string] }[]>();
   for (const sub of all) for (const [name, spec] of Object.entries(sub.generators ?? {})) byKey.set(spec.for, [...(byKey.get(spec.for) ?? []), { sub, name, spec }]);
@@ -162,11 +198,20 @@ function expandGenerators(subsystems: readonly Subsystem[], merged: Readonly<Rec
     };
   };
   const generated = new Map<string, string>();
-  for (const t of tokens) {
+  /** A seed and what its generators make, right after it; a made token that writes generators is a seed in turn (a harmony's palette and its ladder). */
+  const skip = new Set<Token>();
+  const visit = (t: Token, chain: readonly string[]): void => {
     out.push(t);
     // a seed's generator runs once per key: the token's own data, with the data its mode entries write (`overrides[i].generators`) read by a generator that says it does (`modes`)
     const inModes = t.overrides.flatMap((o) => o.generators ?? []);
-    for (const key of new Set([...(t.generators ?? []), ...inModes].map((u) => u.key))) {
+    const keys = [...new Set([...(t.generators ?? []), ...inModes].map((u) => u.key))];
+    const late = (k: string): boolean => (byKey.get(k) ?? []).some((c) => c.spec.after);
+    for (const key of [...keys.filter((k) => !late(k)), ...keys.filter(late)]) {
+      // a generator that makes a token writing its own key would never end (a made token carries the data of the key that made it)
+      if (chain.includes(key)) {
+        messages.push(msg("build.generator-invalid", t.path, `${t.path} was made by the ${key} generator and writes ${key} itself`, `a generator may not make a token that writes its own key: remove ${key} from what it makes`));
+        continue;
+      }
       const use = (t.generators ?? []).find((g) => g.key === key);
       if (!use) {
         const m = inModes.find((u) => u.key === key)!;
@@ -189,20 +234,45 @@ function expandGenerators(subsystems: readonly Subsystem[], merged: Readonly<Rec
       const ctx = ctxOf(seedDomain);
       // the seed's domain is a subsystem's, or core's own (no hook context: the generator gets the seed's domain key only)
       const made = call(g.sub, `generators.${g.name}`, () => g.spec.expand(frozenCopy(use.data), t.path, ctx ?? (Object.freeze({ key: seedDomain, settings: {}, breakpoints: env.context.breakpoints, containers: env.context.containers, modes: env.context.modes, rootSize: env.context.rootSize, walk: () => [], report: (m: Message) => void messages.push(m) }) as HookContext), seedOf(t)));
-      // a step named like a token the theme writes, or like another generated one, is the theme's fault (a name made twice), not a broken generator
-      for (const m of made.filter((x) => taken.has(x.path))) {
-        const other = generated.get(m.path);
-        messages.push(msg("name.clash", use.source, `${JSON.stringify(m.path)} is made twice: by the ${use.key} of ${t.path}, and ${other === undefined ? "written by hand" : `by the generator of ${other}`}`, other === undefined ? `rename the token you wrote, or leave the name out of the ${use.key}'s steps` : `rename a step of one of the two`));
+      // a token a later layer wrote over one made here wins and keeps the made one's generators it does not write (Q669); the rest of the names are checked below
+      const claimed: Token[] = [];
+      const kept: Token[] = [];
+      for (const m of made) {
+        const mine = env.fresh?.has(m.path) && !generated.has(m.path) ? written.get(m.path) : undefined;
+        if (!mine) {
+          kept.push(m);
+          continue;
+        }
+        const own = mine.generators ?? [];
+        const over: Token = { ...mine, generators: [...own, ...(m.generators ?? []).filter((x) => !own.some((y) => y.key === x.key))] };
+        if (over.generators!.length === 0) delete (over as { generators?: unknown }).generators;
+        const at = out.indexOf(mine);
+        if (at >= 0) out.splice(at, 1);
+        skip.add(mine);
+        written.set(m.path, over);
+        claimed.push(over);
       }
-      const fresh = made.filter((m) => !taken.has(m.path));
-      checkMade(g.sub, `generators.${g.name}`, seedDomain, fresh, taken);
+      // a step named like a token the theme writes, or like another generated one, is the theme's fault (a name made twice), not a broken generator; a generator that has words for a
+      // printed-name clash leaves it to the uniqueness pass, which reports it with them
+      const speaks = g.spec.clash !== undefined;
+      if (!speaks)
+        for (const m of kept.filter((x) => taken.has(x.path))) {
+          const other = generated.get(m.path);
+          messages.push(msg("name.clash", use.source, `${JSON.stringify(m.path)} is made twice: by the ${use.key} of ${t.path}, and ${other === undefined ? "written by hand" : `by the generator of ${other}`}`, other === undefined ? `rename the token you wrote, or leave the name out of the ${use.key}'s steps` : `rename a step of one of the two`));
+        }
+      const fresh = speaks ? kept : kept.filter((m) => !taken.has(m.path));
+      const seen = new Set<string>();
+      checkMade(g.sub, `generators.${g.name}`, seedDomain, fresh, speaks ? seen : taken);
       for (const m of fresh) {
-        generated.set(m.path, t.path);
+        taken.add(m.path);
+        if (!generated.has(m.path)) generated.set(m.path, t.path);
         written.set(m.path, m);
+        origins.set(m, { seed: t.path, key: use.key, data: use.data, ...(g.spec.clash && { clash: g.spec.clash }) });
       }
-      out.push(...fresh);
+      for (const m of [...fresh, ...claimed]) visit(m, [...chain, key]);
     }
-  }
+  };
+  for (const t of tokens) if (!skip.has(t)) visit(t, []);
   return out;
 }
 

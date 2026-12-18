@@ -74,6 +74,8 @@ export interface MergeResult {
   emptied: Record<string, string[]>;
   /** Set for a scoped child. */
   scope?: Scope;
+  /** The token names (`colors.brand-complement`) this layer wrote that the layer under it lacked: over a token a generator makes at that name, this one wins (Q669). */
+  fresh: string[];
 }
 
 function msg(code: Code, path: string, problem: string, fix?: string, sources?: { path: string }[]): Message {
@@ -108,6 +110,7 @@ interface Ctx {
   /** Objects whose own `null`s emptied them. */
   gone: WeakSet<object>;
   emptied: Record<string, string[]>;
+  fresh: string[];
 }
 
 function clone<T>(v: T): T {
@@ -602,7 +605,10 @@ function mergeObj(n: ObjNode, p: Dict, c0: Dict, path: Seg[], ctx: Ctx): Dict {
       continue;
     }
     const sub = n.props[k]?.node ?? n.opts.rest?.value;
-    if (p[k] === undefined) noteAdded(sub, v, here, Object.keys(p), ctx);
+    if (p[k] === undefined) {
+      if (here.length === 2) ctx.fresh.push(at(here));
+      noteAdded(sub, v, here, Object.keys(p), ctx);
+    }
     const merged = p[k] === undefined ? copyNew(v, here, ctx) : sub === undefined ? clone(v) : mergeNode(sub, p[k], v, here, ctx);
     // a map the child's own `null`s emptied: the grammar has no empty form. Gone where absence means nothing; kept (and reported) where it
     // means the implied set. Never deleted past the key the child wrote.
@@ -911,6 +917,7 @@ function mergeWith(parent: object, child: object, options: MergeOptions, route: 
     removed: [],
     gone: new WeakSet(),
     emptied: {},
+    fresh: [],
   };
   const strip = (t: Dict): Dict => {
     const { extends: _e, format: _f, external: _x, ...rest } = t;
@@ -939,7 +946,7 @@ function mergeWith(parent: object, child: object, options: MergeOptions, route: 
   if (route !== undefined && isPlain(C["containers"])) containerSizes(P, C, route, ctx);
   if (route === undefined) reportAdditions(ctx);
   const scope: Scope | undefined = route === "island" || route === "mode" ? { route, brand: options.name, resetsBrand: route === "island" } : undefined;
-  return { theme: merged, messages: ctx.messages, markers: ctx.markers, emptied: ctx.emptied, ...(scope && { scope }) };
+  return { theme: merged, messages: ctx.messages, markers: ctx.markers, emptied: ctx.emptied, fresh: ctx.fresh, ...(scope && { scope }) };
 }
 
 // ---- brands (ADR 0003 decision 7; ADR 0002 decision 11)
@@ -950,6 +957,8 @@ export interface BrandMerge {
   route: "mode" | "island";
   /** The brand's full theme: the theme with the brand's values merged over it, no `brands`. */
   theme: Dict;
+  /** The token names the brand wrote that the theme lacks (see `MergeResult.fresh`). */
+  fresh: string[];
 }
 export interface BrandsOptions {
   grammar: AnyNode;
@@ -973,7 +982,7 @@ export function mergeBrands(theme: object, options: BrandsOptions): { brands: Br
     const { route, ...values } = entry;
     const r = mergeWith(T, values, { grammar: options.grammar, layer: `brands.${name}` }, "brand");
     messages.push(...r.messages.map(under(`brands.${name}`)));
-    brands.push({ name, route: route === "island" ? "island" : (options.brands ?? "mode"), theme: r.theme });
+    brands.push({ name, route: route === "island" ? "island" : (options.brands ?? "mode"), theme: r.theme, fresh: r.fresh });
   }
   return { brands, messages };
 }
@@ -1067,7 +1076,7 @@ export async function resolveExtends(theme: object, options: ResolveOptions): Pr
     theme: {},
     messages: [msg(code, "extends", problem, fix)],
     markers: [],
-    emptied: {},
+    emptied: {}, fresh: [],
     stages: [],
     chain: layers.map((l) => l.label).reverse(),
     layers: [],
@@ -1135,6 +1144,7 @@ export async function resolveExtends(theme: object, options: ResolveOptions): Pr
   const messages: Message[] = [];
   const markers: Marker[] = [];
   const emptied: Record<string, string[]> = {};
+  const fresh: string[] = [];
   const stages: Dict[] = [acc];
   let scope: Scope | undefined;
   const rest = ordered.slice(1);
@@ -1153,13 +1163,14 @@ export async function resolveExtends(theme: object, options: ResolveOptions): Pr
     messages.push(...r.messages.map((m) => ({ ...m, theme: layer.label })));
     markers.push(...r.markers);
     Object.assign(emptied, r.emptied);
+    fresh.push(...r.fresh);
   }
   if (ordered.length === 1) {
     const { extends: _e, ...rest } = acc;
     acc = { format: 2, ...rest };
     stages[0] = acc;
   }
-  return { theme: acc, messages, markers, emptied, ...(scope && { scope }), stages, chain: ordered.map((l) => l.label), layers: ordered, grammar };
+  return { theme: acc, messages, markers, emptied, fresh, ...(scope && { scope }), stages, chain: ordered.map((l) => l.label), layers: ordered, grammar };
 }
 
 /**

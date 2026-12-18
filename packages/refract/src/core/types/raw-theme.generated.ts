@@ -203,9 +203,9 @@ export type ColorTokenPartial = ColorValue | readonly [ColorPairItem, ColorPairI
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  ladder?: LadderPartial;
+  ladder?: null | LadderPartial;
   palette?: string;
-  harmony?: HarmonyPartial;
+  harmony?: null | HarmonyPartial;
   live?: boolean;
   on?: ColorChildPartial;
   $new?: true;

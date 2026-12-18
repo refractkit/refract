@@ -3,7 +3,7 @@
 // decision 10).
 import type { KindProblem, NormalizeContext, NormalizeResult } from "../subsystem.js";
 import type { ColourValue } from "./convert.js";
-import { fitToSrgb } from "./gamut.js";
+import { fitToSrgb, mapToSrgb } from "./gamut.js";
 import { parseColour } from "./parse.js";
 import { oklchPaste, oklchText, round } from "./text.js";
 
@@ -64,7 +64,8 @@ export function parseColourValue(text: string): { readonly value: unknown } | { 
 export function normalizeColourValue(value: unknown, context: NormalizeContext): NormalizeResult {
   if (isColourValue(value)) {
     const n = normalizeColour(value, { seed: context.seed });
-    return context.seed ? (n.warning ? { value, messages: [n.warning] } : { value }) : { value: n.colour };
+    // a derived colour (a function's result, a ladder step, a harmony member) is mapped strictly: the half-8-bit-level tolerance is for literals, which a printer's four decimals can nudge (Q671)
+    return context.seed ? (n.warning ? { value, messages: [n.warning] } : { value }) : { value: mapToSrgb(value) };
   }
   const text = typeof value === "string" ? value : typeof value === "object" && value !== null && (value as { kind?: unknown }).kind === "color" && typeof (value as { value?: unknown }).value === "string" ? (value as { value: string }).value : undefined;
   if (text === undefined) return { value };

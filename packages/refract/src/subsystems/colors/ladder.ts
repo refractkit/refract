@@ -1,6 +1,7 @@
 // The colour slot's generator data (A0002.9, step 72 section 2.1): `ladder` and `harmony`, and the ladder's generators (the `table` and `linear` curves, the anchor, the pins). The shapes
 // are the grammar's; the cross-key rules (a label not in the table must be in `at`; the anchor is not pinned) are checked where the ladder expands.
-import { arr, choice, def, generates, isPlain, lit, nearest, num, obj, oneOf, opt, rec, req, str } from "../../core/schema/index.js";
+import { arr, choice, def, generates, isPlain, lit, nearest, nil, num, obj, oneOf, opt, rec, req, str } from "../../core/schema/index.js";
+import type { AnyNode } from "../../core/schema/index.js";
 import type { GeneratedNames, GeneratorFrom, IssueText, RefineIssue } from "../../core/schema/index.js";
 import { name } from "../../core/grammar/index.js";
 import { normalizeColour, parseColour } from "../../core/colour/index.js";
@@ -115,13 +116,36 @@ const ladderNode = (entry: boolean) => generates({ names: ladderNames, hint: "la
     { expect: "true, a seed colour or a ladder object" },
   ),
 ));
+/**
+ * A generator key a child theme may remove with `null` (Q673: `harmony: null` takes the members away, `ladder: null` the steps; a reader of what goes is the removal rule's error). Only the child
+ * form reads `null`: a merged theme has none, and a brand's walk refuses it with the rest (Q575).
+ */
+function removable<T extends AnyNode>(n: T): T {
+  const p = n.partial;
+  return {
+    ...n,
+    partial: () => {
+      const inner = (p ? p.call(n) : n) as AnyNode;
+      const c = choice([[{ type: "null" }, nil()], [{ else: true }, inner]], { expect: "a value, or null to remove it" });
+      return n.generates ? generates(n.generates, c) : c;
+    },
+  } as T;
+}
 /** `ladder` in a token. */
-export const LADDER = ladderNode(false);
+export const LADDER = removable(ladderNode(false));
 /** `ladder` in a mode entry: the same keys, with the rules that read the curve left to the expansion (the entry's curve is the token's). */
 export const LADDER_ENTRY = ladderNode(true);
 
-/** The harmony schemes and how many colours each takes (0.1's schemes; M1.T3.S13 rotates them). */
+/** The harmony schemes and how many colours each takes. */
 export const HARMONY = { complement: 1, analogous: 2, "split-complement": 2, triadic: 2, tetradic: 3 } as const;
+/** 0.1's members of each scheme, in order, with the hue each turns the source's by (degrees; `HARMONY_SCHEMES` of 0.1's `normalize.ts`). */
+export const ROTATIONS: Readonly<Record<keyof typeof HARMONY, readonly { readonly name: string; readonly deg: number }[]>> = {
+  complement: [{ name: "complement", deg: 180 }],
+  analogous: [{ name: "analogous1", deg: -30 }, { name: "analogous2", deg: 30 }],
+  "split-complement": [{ name: "split1", deg: 150 }, { name: "split2", deg: 210 }],
+  triadic: [{ name: "triadic1", deg: 120 }, { name: "triadic2", deg: 240 }],
+  tetradic: [{ name: "tetradic1", deg: 90 }, { name: "complement", deg: 180 }, { name: "tetradic2", deg: 270 }],
+};
 const SCHEMES = Object.keys(HARMONY) as (keyof typeof HARMONY)[];
 const count = (n: number): string => `${n} colour name${n === 1 ? "" : "s"}`;
 
@@ -138,10 +162,9 @@ function harmonyNames(d: unknown, from: GeneratorFrom): GeneratedNames {
   const scheme = typeof d === "string" ? d : isPlain(d) ? Object.keys(d)[0] : undefined;
   if (scheme === undefined || !(scheme in HARMONY)) return { paths: [] };
   const written = isPlain(d) ? (d[scheme] as unknown) : undefined;
-  const count = HARMONY[scheme as keyof typeof HARMONY];
-  const members = Array.isArray(written) ? written.map(String) : count === 1 ? [scheme] : Array.from({ length: count }, (_, i) => `${scheme}${i + 1}`);
+  const members = Array.isArray(written) ? written.map(String) : ROTATIONS[scheme as keyof typeof HARMONY].map((r) => r.name);
   const ladder = from.generators.find((g) => g.key === "ladder");
-  const steps = ladder ? ladderLabels(ladder.data) : undefined;
+  const steps = ladder ? ladderLabels(carriedLadder(ladder.data)) : undefined;
   const paths: string[] = [];
   const open: string[] = [];
   for (const m of members) {
@@ -152,8 +175,28 @@ function harmonyNames(d: unknown, from: GeneratorFrom): GeneratedNames {
   return { paths, ...(open.length > 0 && { open }) };
 }
 
+/**
+ * The ladder a harmony's member takes from its source (A0002.9): the same data, the plain-colour pins left on the source (Q353; the `{ l, c, h }` ones follow the member's own seed).
+ * A label that only a plain pin gave (not in the table curve) is not the member's: it has no value to take.
+ */
+export function carriedLadder(d: unknown, seed?: ColourValue): unknown {
+  if (!isPlain(d)) return d === undefined ? undefined : true;
+  // the anchor is the source's own, read where the source is defined with its pins (TRACE P3): the member's pins differ (a plain pin stays on the source), and it must not move the anchor
+  let anchor = d["anchor"];
+  if (anchor === undefined && seed !== undefined && curveOf(d) === "table") {
+    const parent = typeof d["anchorFrom"] === "string" ? parseColour(d["anchorFrom"]) : undefined;
+    anchor = anchorOf(d, parent?.kind === "colour" ? normalizeColour(parent.colour, { seed: false }).colour : seed).anchor;
+  }
+  const pins = isPlain(d["at"]) ? d["at"] : {};
+  const plain = Object.keys(pins).filter((k) => typeof pins[k] === "string");
+  const kept = Object.fromEntries(Object.entries(pins).filter(([k]) => !plain.includes(k)));
+  const labels = Array.isArray(d["labels"]) ? (d["labels"] as number[]).filter((l) => !(plain.includes(String(l)) && curveOf(d) === "table" && !(l in TABLE))) : undefined;
+  const { at: _at, labels: _labels, ...rest } = d;
+  return { ...rest, ...(anchor !== undefined && { anchor }), ...(labels && labels.length > 0 && { labels }), ...(Object.keys(kept).length > 0 && { at: kept }) };
+}
+
 /** `harmony: <scheme> | { <scheme>: string[] }`: the list is as long as the scheme's members. */
-export const HARMONY_NODE = generates({ names: harmonyNames }, def("Harmony", () =>
+export const HARMONY_NODE = removable(generates({ names: harmonyNames }, def("Harmony", () =>
   choice(
     [
       [
@@ -185,7 +228,7 @@ export const HARMONY_NODE = generates({ names: harmonyNames }, def("Harmony", ()
     ],
     { expect: "a scheme or { scheme: [names] }" },
   ),
-));
+)));
 
 
 // ---- the ladder generators (M1.T3.S7, S14): the registry, the labels, the pins, the anchor and the two curves
@@ -278,7 +321,7 @@ function operandValue(e: Expr, from: GeneratorSeed, depth: number): FnValue | un
  * The mapped colour a seed expression holds: a colour literal, a reference followed down to one (the token's own value; its mode values are cells, below), or a derivation
  * (`adjust`, `shift`, `alpha` of a seed, a ref to a generated step) evaluated by the one evaluator over the values of the tokens it reads (Q667).
  */
-function seedColour(e: Expr, from: GeneratorSeed, depth = 0): ColourValue | undefined {
+export function seedColour(e: Expr, from: GeneratorSeed, depth = 0): ColourValue | undefined {
   if (depth > 16) return undefined;
   if (e.kind === "ref") {
     const t = from.lookup?.(e.path);
@@ -294,7 +337,17 @@ function seedColour(e: Expr, from: GeneratorSeed, depth = 0): ColourValue | unde
       } else if (x.kind === "derive") x.args.forEach(reads);
     };
     reads(e);
-    const out = from.evaluate(e, values);
+    // a colour written inside the derivation (a harmony member's mode cell: the hue turned of the source's mode value) is a value of its own, read as the colour it is
+    let lits = 0;
+    const named = (x: Expr): Expr => {
+      if (x.kind === "derive") return { ...x, args: x.args.map(named) };
+      const c = x.kind === "literal" && x.value.kind === "color" ? seedColour(x, from, depth + 1) : undefined;
+      if (!c) return x;
+      const path = `#colour${lits++}`;
+      values[path] = { kind: "color", value: c };
+      return { kind: "ref", path };
+    };
+    const out = from.evaluate(named(e), values);
     return out && (out.kind === "color" || out.kind === "colour") && isPlain(out.value) ? normalizeColour(out.value as unknown as ColourValue, { seed: false }).colour : undefined;
   }
   if (e.kind !== "literal" || e.value.kind !== "color") return undefined;
@@ -406,7 +459,9 @@ export const expandLadder =
 
     const own = curve === "table" ? colourAt(from.token.value, where) : undefined;
     const ownPlace = placeOf(base, own, anchor);
-    if (curve === "table" && own) farSeed(own, anchor!, from.token.source ?? where, "warning");
+    // a harmony member's seed is its source's turned: the far-seed finding is the source's, said once there (the member names it as its origin in `extensions`)
+    const member = isPlain(from.token.extensions?.["com.refractkit.profile"]) && "source" in (from.token.extensions["com.refractkit.profile"] as object);
+    if (curve === "table" && own && !member) farSeed(own, anchor!, from.token.source ?? where, "warning");
     // the cells: the token's mode values, then those of the token its seed refers to that the token does not write itself (Q663)
     const inCells: InCell[] = from.token.overrides.map((o) => ({ o, u: o.generators?.find((g) => g.key === "ladder") }));
     const seen = new Set(inCells.map((c) => JSON.stringify(c.o.condition)));
@@ -436,7 +491,7 @@ export const expandLadder =
       if (curve === "table") checkAnchor(explicit, d, `${source}.anchor`, false);
       const colour = curve === "table" ? colourAt(o.value, source) : undefined;
       const k = explicit ?? anchor;
-      if (curve === "table" && colour && k !== undefined) farSeed(colour, k, source, "note");
+      if (curve === "table" && colour && k !== undefined && !member) farSeed(colour, k, source, "note");
       return { o, d, source, place: placeOf(d, colour, k), skip: curve === "table" && !colour };
     });
     const made: Token[] = [];

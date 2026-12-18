@@ -45,7 +45,7 @@ import { validateReferences } from "../model/validate-refs.js";
 import { checkShape, formatPath, isPlain } from "../schema/index.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
-import { runChecks, runStructures, runTokens } from "./hooks.js";
+import { checkPrintedNames, runChecks, runStructures, runTokens } from "./hooks.js";
 import { rawThemeOf } from "../grammar/top.js";
 import { checkRegistry } from "../registry.js";
 import { unitDefaults } from "../subsystem.js";
@@ -142,6 +142,7 @@ interface State {
   implied?: ImpliedRegistry;
   context?: Context;
   tokens?: Token[];
+  fresh?: ReadonlySet<string>;
   model?: ThemeModel;
   outputs: Record<string, Files>;
   trace: StageTrace[];
@@ -153,6 +154,7 @@ interface State {
 interface BrandRun {
   name: string;
   theme: Dict;
+  fresh?: ReadonlySet<string>;
   implied?: ImpliedRegistry;
   context?: Context;
   tokens?: Token[];
@@ -310,7 +312,8 @@ const mergeStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   s.layers = r.layers;
   // a chain with a JSON layer is read with the JSON grammar from here on (a JSON theme and a TS theme build to one model)
   s.grammar = r.grammar;
-  s.brands = r.brands.map((b: BrandMerge) => ({ name: b.name, theme: b.theme }));
+  s.fresh = new Set(r.fresh);
+  s.brands = r.brands.map((b: BrandMerge) => ({ name: b.name, theme: b.theme, fresh: new Set(b.fresh) }));
   if (added.some(isError)) s.stopped = true;
   return "ran";
 };
@@ -350,14 +353,14 @@ const tokensStage: StageFn = (s) => {
   const subs = s.grammars.subsystems;
   const units = unitDefaults(subs);
   const r = buildTokens(s.merged as RawThemeInput, s.context!, { grammar: s.grammar, units });
-  const ran = runTokens(subs, s.merged!, { grammar: s.grammar, context: s.context!, units }, r.tokens, r.messages);
+  const ran = runTokens(subs, s.merged!, { grammar: s.grammar, context: s.context!, units, ...(s.fresh && { fresh: s.fresh }) }, r.tokens, r.messages);
   s.tokens = ran.value;
-  emit(s, [...ran.messages, ...checkKinds(subs, s.merged!, ran.value, s.context!)]);
+  emit(s, [...ran.messages, ...checkPrintedNames(ran.value, ran.origins, s.config?.prefix), ...checkKinds(subs, s.merged!, ran.value, s.context!)]);
   for (const b of s.brands) {
     const t = buildTokens(b.theme as RawThemeInput, b.context!, { grammar: s.grammar, units });
-    const bran = runTokens(subs, b.theme, { grammar: s.grammar, context: b.context!, units }, t.tokens, t.messages);
+    const bran = runTokens(subs, b.theme, { grammar: s.grammar, context: b.context!, units, ...(b.fresh && { fresh: b.fresh }) }, t.tokens, t.messages);
     b.tokens = bran.value;
-    t.messages = [...bran.messages, ...checkKinds(subs, b.theme, bran.value, b.context!, `brands.${b.name}`), ...checkNameKinds(subs, ran.value, bran.value, `brands.${b.name}`)];
+    t.messages = [...bran.messages, ...checkPrintedNames(bran.value, bran.origins, s.config?.prefix), ...checkKinds(subs, b.theme, bran.value, b.context!, `brands.${b.name}`), ...checkNameKinds(subs, ran.value, bran.value, `brands.${b.name}`)];
     emit(s, brandFound(s, b, t.messages));
   }
   return "ran";

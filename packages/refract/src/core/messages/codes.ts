@@ -58,6 +58,7 @@ export const CODES = {
   "value.function-argument": code("error", "value", "function-argument"),
   "value.function-kind": code("error", "value", "function-kind"),
   "value.function-live": code("error", "value", "function-live"),
+  "value.mapped-srgb": code("note", "value", "mapped-srgb"),
   "value.far-seed": code("warning", "value", "far-seed"),
   "value.contrast-near-tie": code("note", "value", "contrast-near-tie"),
   "value.contrast-alpha": code("note", "value", "contrast-alpha"),

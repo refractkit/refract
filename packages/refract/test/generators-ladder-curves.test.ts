@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { build } from "../src/build";
 import type { BuildResult } from "../src/build";
 import type { RefractConfig } from "../src/config";
-import { fitToSrgb, normalizeColour, parseColour } from "../src/core/colour/index";
+import { mapToSrgb, normalizeColour, parseColour } from "../src/core/colour/index";
 import type { ColourValue } from "../src/core/colour/index";
 import { runTokens } from "../src/core/build/hooks";
 import { evaluateChain } from "../src/core/functions/index";
@@ -49,9 +49,9 @@ function valueOf(e: Expr, seed: ColourValue): ColourValue {
   expect(res.messages).toEqual([]);
   return res.value!.value as ColourValue;
 }
-/** The library's own map is the standard (step 102: `fitToSrgb`, a clip under half an 8-bit level counts as inside): the expected targets are mapped by it and compared to 1e-6. */
+/** The library's own map is the standard (Q671: derived colours map strictly, `mapToSrgb`): the expected targets are mapped by it and compared to 1e-6. */
 const near = (got: ColourValue, want: number[], what: string): void => {
-  const w = fitToSrgb({ l: want[0]!, c: want[1]!, h: want[2]!, alpha: 1 });
+  const w = mapToSrgb({ l: want[0]!, c: want[1]!, h: want[2]!, alpha: 1 });
   expect(Math.abs(got.l - w.l), `${what} L`).toBeLessThan(1e-6);
   expect(Math.abs(got.c - w.c), `${what} C`).toBeLessThan(1e-6);
   if (w.c > 1e-4) expect(Math.abs(got.h - w.h), `${what} h`).toBeLessThan(1e-4);

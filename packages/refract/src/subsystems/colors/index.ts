@@ -4,10 +4,8 @@ import { STEP_NUMBER } from "../../core/kinds.js";
 import { bool, opt } from "../../core/schema/index.js";
 import { defineSubsystem, token } from "../../core/subsystem.js";
 import { COLOUR_FUNCTIONS } from "./functions.js";
+import { expandHarmony, harmonyClash } from "./harmony.js";
 import { expandLadder, HARMONY_NODE, LADDER, LADDER_ENTRY, ladderAnchorFor, ladderCurve } from "./ladder.js";
-
-// The ladder's registry, labels, pins and explicit anchor are built (M1.T3.S7); PROVISIONAL: the `table` and `linear` curves' own maths (`LADDER_CURVES`) is M1.T3.S14's, and `harmony` is M1.T3.S13's.
-const expand = (): never[] => [];
 
 export const colors = defineSubsystem({
   key: "colors",
@@ -15,7 +13,8 @@ export const colors = defineSubsystem({
   generators: {
     table: { for: "ladder", curveOf: ladderCurve, modes: true, expand: expandLadder("table") },
     linear: { for: "ladder", curveOf: ladderCurve, modes: true, expand: expandLadder("linear") },
-    harmony: { for: "harmony", curveOf: () => "harmony", expand },
+    // a harmony's palettes are seeds of their own (each takes the source's ladder): they come after the source's own steps
+    harmony: { for: "harmony", curveOf: () => "harmony", after: true, clash: harmonyClash, expand: expandHarmony },
   },
   schema: {
     "*": token("colour", {

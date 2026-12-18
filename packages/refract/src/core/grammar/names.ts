@@ -50,7 +50,7 @@ export const RESERVED = {
   colorToken: {
     names: ["palette", "step", "harmony"],
     why: "a grammar key at that position",
-    messages: { palette: own("palette", "a colour token's own key", COLOR), step: own("step", "a colour token's own key", COLOR), harmony: own("harmony", "a colour token's own key", COLOR) },
+    messages: { palette: own("palette", "a colour token's own key", COLOR), step: own("step", "a colour token's own key", COLOR), harmony: { problem: '"harmony" is a colour token\'s own key', fix: 'write it on the token, beside its base (colors.brand: { base: "#0a5", harmony: "complement" }); the members follow the token\'s modes, so a mode entry has none of its own' } },
   },
   /** In every domain: a value-form key would make its parent a value (Q518, Q528). */
   valueForm: {

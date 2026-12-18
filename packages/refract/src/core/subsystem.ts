@@ -196,6 +196,10 @@ export interface GeneratorSpec {
   readonly for: string;
   /** The curve a token's data for this key selects, in every form the theme may write it (`ladder: true`, `scale: 1.25`, `harmony: "triadic"`); the generator named so expands it. Generators of one key share one rule. */
   readonly curveOf: (data: unknown) => string | undefined;
+  /** The tokens it makes are seeds of their own (each writes generators too, a harmony's palettes with their ladders): they come after the tokens the seed's other generators make, each right before its own. */
+  readonly after?: true;
+  /** The words of a printed-name clash (C26) a token this generator made is part of: core finds the clash (two tokens print one variable) and names the variable; the generator says what it is about and how to fix it. Without it the clash is the generic one. */
+  readonly clash?: (made: { readonly path: string; readonly seed: string; readonly data: unknown }, other: { readonly path: string; readonly generatedBy?: string }, variable: string) => { readonly problem: string; readonly fix: string };
   /** The generator reads the data a mode entry writes for its key (`from.token.overrides[i].generators`) and makes the steps of that cell. Without it, data a mode entry writes for the key is an error naming the generator. */
   readonly modes?: true;
   /** `from` is the seed token itself (its value, overrides and the generator data a mode entry writes) and what its kind says about rounding and limits. */
