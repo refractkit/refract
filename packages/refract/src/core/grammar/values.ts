@@ -5,7 +5,7 @@
 // Shape only: whether a path names a token, `var(` in a literal and a literal equal to a path are the model's
 // (M1.T2.S5, M1.T2.S6). Argument shapes per function: step 72 section 4.
 import { arr, choice, def, nearest, num, obj, oneOf, opt, reads, req, str } from "../schema/builder.js";
-import type { AnyNode, Case, DefNode, IssueText, NumOptions, Path, StrNode } from "../schema/builder.js";
+import type { AnyNode, Case, CheckSink, DefNode, IssueText, NumOptions, Path, StrNode } from "../schema/builder.js";
 import type { PathSegment } from "../schema/path.js";
 import { name } from "./names.js";
 
@@ -136,12 +136,12 @@ export interface StructuredHint {
   names: readonly string[];
   fields: readonly string[];
 }
-const structured: StructuredHint[] = [];
-/** Registered by the composition (`domainOf`) for each slot of a structured kind, so a `css` declaration can say where such a value goes. Hints only; the check never reads it. */
-export const registerStructured = (h: StructuredHint): void => {
-  if (!structured.some((x) => x.where === h.where)) structured.push(h);
-};
-const structuredFix = (v: unknown): string | undefined => {
+/**
+ * What a `css` declaration says of a structured value where a value is expected: the hints are data of the composed slices (`SlotTable.structured`), carried on the
+ * grammar's root (`hints`) and read from the check's sink. No hints (a node checked on its own): no hint text. Hints only; the check never reads them.
+ */
+const structuredFix = (v: unknown, sink: CheckSink | undefined): string | undefined => {
+  const structured = (sink?.hints as readonly StructuredHint[] | undefined) ?? [];
   if (!isPlainObject(v)) return undefined;
   const keys = Object.keys(v);
   const hit = structured.find((h) => keys.some((k) => h.names.includes(k))) ?? structured.find((h) => keys.some((k) => h.fields.includes(k)));
@@ -195,10 +195,10 @@ export function valueForms(source: Source, place: Place): ValueForms {
 
   // A value and nothing else: the recursion point of `var` fallbacks.
   // In a declaration a list is not a value form: only the list properties take one (`css.ts`), so any other says the string form.
-  const listHint = (v: unknown, path: Path): string | undefined => {
+  const listHint = (v: unknown, path: Path, sink?: CheckSink): string | undefined => {
     if (place !== "css") return undefined;
     if (Array.isArray(v)) return listFix(v, path[path.length - 1]);
-    return structuredFix(v);
+    return structuredFix(v, sink);
   };
   const value: DefNode = def(`${P}Value`, () => choice(cases, { expect: VALUE, typeHint: listHint }), { atomic: true });
   const varName = reads("var-name", str({

@@ -13,8 +13,9 @@ import { name, RESERVED, tokenName } from "./grammar/names.js";
 import type { ReservedRow } from "./grammar/names.js";
 import { tokenNodes } from "./grammar/token.js";
 import type { Props, Slot, StepSpec } from "./grammar/token.js";
-import { registerStructured } from "./grammar/values.js";
-import type { Source } from "./grammar/values.js";
+import type { Source, StructuredHint } from "./grammar/values.js";
+import type { Context, Rule, ThemeModel, Token } from "./model/types.js";
+import type { Message } from "./messages/index.js";
 import { bool, choice, nearest, nil, obj, oneOf, opt } from "./schema/builder.js";
 import type { AnyNode, Case, DefNode, IssueText, Path, Prop } from "./schema/builder.js";
 
@@ -43,6 +44,14 @@ export interface KindSpec {
   rounding?: Rounding;
   /** The message for a child holding only keys that are the kind's own fields or offsets, instead of "one level too deep". */
   childHint?: (keys: string[], path: Path) => IssueText | undefined;
+  /** Whether a value is of the kind (a pure predicate; the kind's own check when its `literal` is not enough). */
+  check?: (value: unknown) => boolean;
+  /** Prints a value to a `join` (text and token references). Gets the slice's settings (`unit`). */
+  print?: (value: unknown, settings: Readonly<Record<string, unknown>>) => unknown;
+  /** The kind's derivations print resolved outside a live tree (colours). */
+  fold?: true;
+  /** Brings a value into the range every output can print (colours' sRGB map); called on seeds, literals and results, never by a printer. */
+  normalize?: (value: unknown) => unknown;
 }
 
 /** The props of a slot's token form for a source and its kind (value forms differ between a TS and a JSON theme). */
@@ -90,12 +99,97 @@ export type Schema = Readonly<Record<string, SlotSpec>>;
 /** Kind name → its entry. */
 export type Kinds = Readonly<Record<string, KindSpec>>;
 
+// ---- the hooks (ADR 0008 decision 3)
+
+/** A slice as a hook sees it: its own key of the merged theme, deep-frozen. Never another subsystem's. */
+export type Slice = Readonly<Record<string, unknown>>;
+
+/**
+ * What core hands a hook beside its slice: a deep-frozen copy (a hook cannot change what the next one sees). The freezing rule: plain data (objects, arrays and
+ * primitives) is copied and frozen; functions (`walk`, `report`) are left as they are. Purity is the hook's own: core enforces it for data only.
+ */
+export interface HookContext {
+  /** The subsystem's key. */
+  readonly key: string;
+  /** The slice's keys that are settings (`typography.fontFaces`), by the schema. */
+  readonly settings: Readonly<Record<string, unknown>>;
+  readonly breakpoints: Context["breakpoints"];
+  readonly containers: Context["containers"];
+  readonly modes: Context["modes"];
+  readonly rootSize: number;
+  /** The default walk of this domain for a slice (what core would have made): a `tokens` hook that only changes some tokens starts from it. Its messages are reported. */
+  readonly walk: (slice: Slice) => readonly Token[];
+  /** Reports a message from the hook (an error stops the build before the adapters); a hook that finds a fault in the theme reports it, a hook that is itself broken throws. */
+  readonly report: (message: Message) => void;
+}
+
+/**
+ * `tokens`: the slice's tokens, with source paths, when the schema's default walk is not enough. Replaces the walk's tokens of this domain in place (registry order is
+ * kept); `context.walk(slice)` is the default walk. Every path starts with the key, is unique, and every value is a literal, reference, derivation or structured value.
+ */
+export type TokensHook = (slice: Slice, context: HookContext) => readonly Token[];
+
+/**
+ * `generators`: a named generator for a generator key (`ladder`, `harmony`, `scale`): its derivations of the seed, as tokens, put right after the seed and under the
+ * seed's domain. The generator's name in the table is the curve it serves.
+ */
+export interface GeneratorSpec {
+  /** The generator key of the token it serves (`ladder`, `scale`, `harmony`). */
+  readonly for: string;
+  /** The curve a token's data for this key selects, in every form the theme may write it (`ladder: true`, `scale: 1.25`, `harmony: "triadic"`); the generator named so expands it. Generators of one key share one rule. */
+  readonly curveOf: (data: unknown) => string | undefined;
+  readonly expand: (data: unknown, seed: string, context: HookContext) => readonly Token[];
+}
+
+/** `functions`: a derivation modifier with typed arguments and a JS form. PROVISIONAL: the typed-argument signature of ADR 0008 decision 3 is built with the functions (M1.T3.S8). */
+export interface FunctionSpec {
+  /** The kind it returns. */
+  readonly returns: string;
+  /** The kinds it takes, in order. */
+  readonly takes?: readonly string[];
+  /** The self-contained JS form. */
+  readonly js: (...args: never[]) => unknown;
+  /** A format-neutral expression form where one exists. */
+  readonly expression?: (...args: never[]) => string;
+}
+
+/** `catalogue`: one CSS property's owner entry. PROVISIONAL: the shape (spec 72 section 5) is built with the utilities (M1.T3.S9); today only the property names are checked. */
+export interface CatalogueEntry {
+  readonly short?: string;
+  readonly domains?: readonly string[];
+  readonly keywords?: Readonly<Record<string, string>>;
+  readonly family?: string;
+}
+
+/** `structures`: owner data from the slice's settings (rules in core's shape). PROVISIONAL: ADR 0008 also gives it the token paths (M1.T3.S10). Brands do not run it. */
+export type StructuresHook = (slice: Slice, context: HookContext) => readonly Rule[];
+
+/** What `checks` read: the finished model, frozen. */
+export interface CheckQuery {
+  readonly model: ThemeModel;
+}
+/** `checks`: findings on the finished model. PROVISIONAL: the query is `{ model }` until core's query lands. A brand's build reports run on its own model. A build report joins every build's messages; an audit runs only on demand. */
+export interface CheckSpec {
+  readonly sort: "build" | "audit";
+  readonly run: (query: CheckQuery) => readonly Message[];
+}
+
 export interface Subsystem<K extends string = string, S extends Schema = Schema> {
   readonly key: K;
   readonly schema: S;
   /** The kinds this subsystem declares; a slot's kind is looked up here, then in core's base kinds. */
   readonly kinds?: Kinds;
+  readonly tokens?: TokensHook;
+  readonly generators?: Readonly<Record<string, GeneratorSpec>>;
+  readonly functions?: Readonly<Record<string, FunctionSpec>>;
+  readonly catalogue?: Readonly<Record<string, CatalogueEntry>>;
+  readonly structures?: StructuresHook;
+  readonly checks?: Readonly<Record<string, CheckSpec>>;
 }
+
+/** The eight hooks, in the order ADR 0008 decision 3 lists them. */
+export const HOOKS = ["schema", "kinds", "tokens", "generators", "functions", "catalogue", "structures", "checks"] as const satisfies readonly (keyof Subsystem)[];
+export type HookName = (typeof HOOKS)[number];
 
 /** `token("shadow")` names the slot's kind (ADR 0008 d2). */
 export const token = (kind: string, options: TokenOptions = {}): TokenSlot => ({ tag: "token", kind, ...options });
@@ -151,9 +245,57 @@ const slotName = (k: string, nameNode = name({ reserved: [RESERVED.mixins] })): 
   if (issues.length > 0) throw new Error(`defineSubsystem: "${k}" is not a valid slot name`);
 };
 
-/** Declares a subsystem. Returns its argument, typed with its literal key and slots. A bad schema is a programming error, so it throws. */
-export function defineSubsystem<const K extends string, const S extends Schema>(subsystem: { key: K; kinds?: Kinds; schema: S }): Subsystem<K, S> {
+const KIND_KEYS = ["model", "literal", "structured", "reserved", "childReserved", "join", "rounding", "childHint", "check", "print", "fold", "normalize"];
+const KIND_FUNCTIONS = ["literal", "structured", "childHint", "check", "print", "normalize"];
+const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+const isFn = (v: unknown): boolean => typeof v === "function";
+
+/** A hook that is wrong is a programming error found at start-up: the message names the subsystem and the hook. */
+function checkHooks(sub: Record<string, unknown>): void {
+  const key = String(sub["key"]);
+  const bad = (hook: string, why: string): never => {
+    throw new Error(`defineSubsystem: ${key}.${hook}: ${why}`);
+  };
+  for (const h of Object.keys(sub)) {
+    if (!(HOOKS as readonly string[]).includes(h) && h !== "key") {
+      const near = nearest(h, [...HOOKS]);
+      bad(h, `unknown hook${near ? ` (did you mean "${near}"?)` : ""}; the hooks are ${HOOKS.join(", ")}`);
+    }
+  }
+  if (!isObject(sub["schema"])) bad("schema", "required: an object of slots");
+  if (sub["kinds"] !== undefined) {
+    if (!isObject(sub["kinds"])) bad("kinds", "an object of kind entries");
+    for (const [k, e] of Object.entries(sub["kinds"] as Record<string, unknown>)) {
+      if (!isObject(e)) bad(`kinds.${k}`, "a kind entry is an object");
+      for (const f of Object.keys(e as object)) {
+        if (!KIND_KEYS.includes(f)) bad(`kinds.${k}`, `unknown field "${f}"${nearest(f, KIND_KEYS) ? ` (did you mean "${nearest(f, KIND_KEYS)}"?)` : ""}`);
+        if (KIND_FUNCTIONS.includes(f) && !isFn((e as Record<string, unknown>)[f])) bad(`kinds.${k}.${f}`, "a function");
+      }
+      if ((e as Record<string, unknown>)["fold"] !== undefined && (e as Record<string, unknown>)["fold"] !== true) bad(`kinds.${k}.fold`, "true, or absent");
+    }
+  }
+  for (const h of ["tokens", "structures"] as const) {
+    const fn = sub[h];
+    if (fn === undefined) continue;
+    if (!isFn(fn)) bad(h, "a function (slice, context)");
+    if ((fn as (...a: unknown[]) => unknown).length > 2) bad(h, `takes the slice and the context only, not ${(fn as (...a: unknown[]) => unknown).length} arguments`);
+  }
+  const table = (h: string, shape: string, ok: (e: Record<string, unknown>) => boolean): void => {
+    const t = sub[h];
+    if (t === undefined) return;
+    if (!isObject(t)) return bad(h, `an object of name → entry ${shape}`);
+    for (const [n, e] of Object.entries(t)) if (!isObject(e) || !ok(e)) bad(`${h}.${n}`, `an entry is ${shape}`);
+  };
+  table("generators", "{ for: string, curveOf: function, expand: function }", (e) => typeof e["for"] === "string" && isFn(e["curveOf"]) && isFn(e["expand"]));
+  table("functions", "{ returns: string, js: function }", (e) => typeof e["returns"] === "string" && isFn(e["js"]));
+  table("catalogue", "an object (its shape is M1.T3.S9's)", () => true);
+  table("checks", '{ sort: "build" | "audit", run: function }', (e) => (e["sort"] === "build" || e["sort"] === "audit") && isFn(e["run"]));
+}
+
+/** Declares a subsystem. Returns its argument, typed with its literal key and slots. A bad schema or hook is a programming error, so it throws, naming the subsystem and the hook. */
+export function defineSubsystem<const K extends string, const S extends Schema>(subsystem: Subsystem<K, S>): Subsystem<K, S> {
   slotName(subsystem.key);
+  checkHooks(subsystem as unknown as Record<string, unknown>);
   for (const k of Object.keys(subsystem.schema)) if (k !== "*") slotName(k);
   return subsystem;
 }
@@ -182,6 +324,8 @@ export class SlotTable {
   private readonly takers = new Map<string, string[]>();
   /** The domains whose `"*"` slot holds their tokens (`colors`). */
   private readonly stars = new Set<string>();
+  /** The structured kinds the composed slots hold, for the hint a `css` declaration gives (data from the slices; nothing is registered anywhere else). */
+  readonly structured: StructuredHint[] = [];
 
   /** The message for a generator or setting key written on a slot that doesn't take it (`typography.fontWeight.scale`); undefined elsewhere. */
   private readonly denied = (v: string, path: Path): IssueText | undefined => {
@@ -271,7 +415,7 @@ export function domainOf(source: Source, sub: Subsystem, table: SlotTable): ObjN
     else {
       const slot = table.slot(spec, kindOf(sub, spec.kind, where), source, where, k, sub.key, lengths);
       props[k] = opt(tokenNodes(slot, source).token as DefNode);
-      for (const r of slot.reserved ?? []) if (r.field) registerStructured({ where, noun: r.noun ?? slot.kind ?? k, names: r.names, fields: Object.keys(r.messages ?? {}) });
+      for (const r of slot.reserved ?? []) if (r.field && !table.structured.some((x) => x.where === where)) table.structured.push({ where, noun: r.noun ?? slot.kind ?? k, names: r.names, fields: Object.keys(r.messages ?? {}) });
     }
   }
   const listed = ["mixins", ...Object.keys(sub.schema).filter((k) => k !== "*")];

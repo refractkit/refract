@@ -1,18 +1,22 @@
 {
   "@theme-registry/refract (runtime core)": {
     "entry": "packages/refract/dist/index.esm.js",
-    "maxGzip": 52224
+    "maxGzip": 2048,
+    "measuredGzip": 1287
   },
   "@theme-registry/refract/adapter": {
     "entry": "packages/refract/dist/adapter.esm.js",
-    "maxGzip": 52224
+    "maxGzip": 5120,
+    "measuredGzip": 4363
   },
   "@theme-registry/refract/config": {
     "entry": "packages/refract/dist/config.esm.js",
-    "maxGzip": 52224
+    "maxGzip": 18432,
+    "measuredGzip": 15946
   },
   "@theme-registry/refract/build": {
     "entry": "packages/refract/dist/build.esm.js",
-    "maxGzip": 98304
+    "maxGzip": 113664,
+    "measuredGzip": 98456
   }
 }

@@ -3,14 +3,19 @@
 // so the number is reproducible by anyone. Exits non-zero when a budget is exceeded.
 //
 //   node scripts/size.mjs           # measure + enforce budgets
-//   node scripts/size.mjs --report  # measure only (never fails) — use to (re)set budgets
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+//   node scripts/size.mjs --report  # measure only (never fails)
+//   node scripts/size.mjs --record  # measure, then write each entry's `measuredGzip` and a budget of measured + 15%, rounded up to 1 KB (do this when a step is accepted)
+//
+// What is measured is what a browser loads: the rollup bundle is minified (terser) and gzipped (level 9). Each entry records the gzip size measured on the base branch
+// (`measuredGzip`); the gate prints this build's delta against it, so a step's cost is visible before the budget is.
+import { readFileSync, readdirSync, existsSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const reportOnly = process.argv.includes("--report");
+const record = process.argv.includes("--record");
+const reportOnly = process.argv.includes("--report") || record;
 
 const budgetPath = join(root, "size-budget.json");
 const budgets = existsSync(budgetPath) ? JSON.parse(readFileSync(budgetPath, "utf8")) : {};
@@ -65,16 +70,26 @@ for (const [label, entry] of Object.entries(budgets)) {
   const gzip = gzipSync(buf, { level: 9 }).length;
   const over = !reportOnly && entry.maxGzip != null && gzip > entry.maxGzip;
   if (over) failures++;
-  rows.push({ label, raw, gzip, max: entry.maxGzip, over });
+  rows.push({ label, raw, gzip, max: entry.maxGzip, over, base: entry.measuredGzip });
 }
 
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 const pad = (s, n) => s.padEnd(n);
-console.log(`\n  ${pad("Surface", 40)}${pad("raw", 12)}${pad("gzip", 12)}budget`);
+console.log(`\n  ${pad("Surface", 40)}${pad("raw", 12)}${pad("gzip", 12)}${pad("vs base", 12)}budget`);
 for (const r of rows) {
   const flag = r.over ? "✗" : "✓";
   const budget = r.max != null ? `${kb(r.max)}${r.over ? " — OVER" : ""}` : "(report)";
-  console.log(`  ${flag} ${pad(r.label, 38)}${pad(kb(r.raw), 12)}${pad(kb(r.gzip), 12)}${budget}`);
+  const delta = r.base == null ? "(none)" : `${r.gzip >= r.base ? "+" : "-"}${kb(Math.abs(r.gzip - r.base))}`;
+  console.log(`  ${flag} ${pad(r.label, 38)}${pad(kb(r.raw), 12)}${pad(kb(r.gzip), 12)}${pad(delta, 12)}${budget}`);
+}
+
+if (record && failures === 0) {
+  for (const r of rows) {
+    budgets[r.label].measuredGzip = r.gzip;
+    budgets[r.label].maxGzip = Math.ceil((r.gzip * 1.15) / 1024) * 1024;
+  }
+  writeFileSync(budgetPath, `${JSON.stringify(budgets, null, 2)}\n`);
+  console.log("\nrecorded measuredGzip and budgets (measured + 15%, rounded up to 1 KB) in size-budget.json");
 }
 
 if (failures > 0) {

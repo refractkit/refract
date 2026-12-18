@@ -4,6 +4,7 @@
 // An object with any parameter key is the parameter form; any other object is a factor map (Q274). What the curves
 // produce is M1.T3.S7's; that `anchor` is in the default steps, and that a mode entry's partial form completes into a
 // full one (Q356), are the model's.
+import { CORE_GENERATORS } from "../core-registry.js";
 import { arr, choice, def, generates, isPlain, nearest, num, obj, oneOf, opt, rec } from "../schema/builder.js";
 import type { DefNode, GeneratedNames, GeneratorFrom, IssueText, RefineIssue } from "../schema/builder.js";
 import { name, RESERVED } from "./names.js";
@@ -64,7 +65,7 @@ const params = (length: boolean, r?: Rounding): DefNode =>
   def(length ? "LengthScaleParams" : `${r?.id ?? ""}ScaleParams`, () =>
     obj(
       {
-        curve: opt(oneOf(["modular", "multiples"] as const)),
+        curve: opt(oneOf(Object.keys(CORE_GENERATORS).filter((k) => CORE_GENERATORS[k as keyof typeof CORE_GENERATORS].for === "scale") as ["modular", "multiples"])),
         ratio: opt(ratio),
         steps: opt(steps),
         anchor: opt(step),

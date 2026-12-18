@@ -1,5 +1,6 @@
 // The raw theme's closed top level (A0002.3).
 import { choice, def, lit, num, obj, oneOf, opt, req, str, unknown } from "../schema/builder.js";
+import type { AnyNode } from "../schema/builder.js";
 import { brandDomainOf, domainOf, fluidSlotsOf, SlotTable } from "../subsystem.js";
 import type { Subsystem } from "../subsystem.js";
 import { componentsBlock } from "./component.js";
@@ -31,7 +32,15 @@ const Parent = obj(
 export const CORE_KEYS = ["$schema", "format", "extends", "external", "brands", "modes", "states", "presets", "breakpoints", "containers", "rootSize", "queryUnit", "components", "globals", "utilities", "$description", "$extensions"];
 
 /** The raw theme for a source: a TS theme and a JSON theme differ only in JSON's alias string (Q248). */
-export const rawThemeOf = (source: Source, subsystems: readonly Subsystem[]) => {
+const composed = new WeakMap<readonly Subsystem[], Partial<Record<Source, ReturnType<typeof compose>>>>();
+/** The raw theme for a source, composed once per list (the same list asked twice gets the same grammar). */
+export const rawThemeOf = (source: Source, subsystems: readonly Subsystem[]): ReturnType<typeof compose> => {
+  const by = composed.get(subsystems) ?? {};
+  composed.set(subsystems, by);
+  return (by[source] ??= compose(source, subsystems));
+};
+
+const compose = (source: Source, subsystems: readonly Subsystem[]) => {
   const seen = new Set<string>();
   for (const { key } of subsystems) {
     if (seen.has(key)) throw new Error(`rawThemeOf: two subsystems share the key "${key}"`);
@@ -46,7 +55,7 @@ export const rawThemeOf = (source: Source, subsystems: readonly Subsystem[]) => 
   for (const d of Object.values(domainDefs)) d.get(); // eager, as before
   const brandDefs = Object.fromEntries(subsystems.map((sub) => [sub.key, def(`${sub.key[0]!.toUpperCase()}${sub.key.slice(1)}BrandDomain${sfx}`, () => brandDomainOf(source, sub, table))]));
   const domains = Object.fromEntries(Object.entries(domainDefs).map(([k, d]) => [k, opt(d)]));
-  return def("RawTheme", () =>
+  const root = def("RawTheme", () =>
   obj(
     {
       $schema: opt(str()),
@@ -70,4 +79,14 @@ export const rawThemeOf = (source: Source, subsystems: readonly Subsystem[]) => 
     { where: "the top level", what: "a raw theme", keep: ["format"], tsKeep: ["extends"] },
   ),
   );
+  return withHints(root, table.structured);
 };
+
+/** A root that carries the composed slices' hint data (`hints`, read by the shape check); its child-theme form carries it too. */
+function withHints<T extends AnyNode>(root: T, hints: readonly unknown[]): T {
+  const carried = { ...root, hints } as T;
+  const p = root.partial;
+  if (p) (carried as { partial?: () => AnyNode }).partial = () => withHints(p.call(root) as AnyNode, hints);
+  return carried;
+}
+

@@ -2,7 +2,7 @@
 // ordered by the document position of its path (C8).
 import { CODES } from "../messages/index.js";
 import type { Code, Message } from "../messages/index.js";
-import { isPlain, show } from "./builder.js";
+import { checkSink, isPlain, show } from "./builder.js";
 import type { AnyNode, Issue, IssueKind } from "./builder.js";
 import { formatPath } from "./path.js";
 import type { PathSegment } from "./path.js";
@@ -95,7 +95,7 @@ const under = (path: PathSegment[], root: PathSegment[]): boolean => root.length
 
 export function checkShape(schema: AnyNode, data: unknown): Message[] {
   const { pos, found, clean } = walk(data);
-  const issues: Issue[] = [];
+  const issues = checkSink(schema.hints);
   schema.check(clean, [], issues);
   const rows: { m: Message; key: [number, number]; order: number }[] = [];
   const add = (path: PathSegment[], code: Code, problem: string, fix: string | undefined, order: number, extra?: Pick<Issue, "edit" | "sources">): void => {

@@ -3,10 +3,18 @@ import { name } from "../../core/grammar/index.js";
 import { STEP_NUMBER } from "../../core/kinds.js";
 import { bool, opt } from "../../core/schema/index.js";
 import { defineSubsystem, token } from "../../core/subsystem.js";
-import { HARMONY_NODE, LADDER } from "./ladder.js";
+import { HARMONY_NODE, LADDER, ladderCurve } from "./ladder.js";
+
+// PROVISIONAL stubs: the generators' names and the curve each authored form selects are real; the expansion (steps as derivations of the seed) is M1.T3.S13, S14.
+const expand = (): never[] => [];
 
 export const colors = defineSubsystem({
   key: "colors",
+  generators: {
+    table: { for: "ladder", curveOf: ladderCurve, expand },
+    linear: { for: "ladder", curveOf: ladderCurve, expand },
+    harmony: { for: "harmony", curveOf: () => "harmony", expand },
+  },
   schema: {
     "*": token("colour", {
       name: "Color",

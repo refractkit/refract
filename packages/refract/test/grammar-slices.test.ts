@@ -9,6 +9,14 @@ import { defineSubsystem, grammar, keys, rawThemeOf, token } from "../src/core/i
 import { checkShape, emitJsonSchema, emitTs } from "../src/core/schema/index";
 import { RawTheme, RawThemeJson, SUBSYSTEMS } from "../src/subsystems/index";
 
+/** Source files the no-branch rule reads: `.ts` and `.tsx`, not declaration files. */
+const SOURCE = /(?<!\.d)\.tsx?$/;
+const DOMAINS = "colors|layout|typography|borders|effects|animation";
+/** A line (code only: a `//` comment does not count) that compares against, switches on or indexes by a domain name, in any quoting. */
+const domainBranch = (line: string): boolean => {
+  const code = line.replace(/\/\/.*$/, "");
+  return new RegExp(`(===|!==|case|\\[|\\bin\\b)\\s*["'\`](${DOMAINS})["'\`]`).test(code) || new RegExp(`["'\`](${DOMAINS})["'\`]\\s*(===|!==|\\]|:|\\bin\\b)`).test(code);
+};
 const theme = (o: object) => ({ format: 2, ...o });
 const ts = (d: unknown) => checkShape(RawTheme, d);
 const json = (d: unknown) => checkShape(RawThemeJson, d);
@@ -154,18 +162,41 @@ describe("4. the hook", () => {
     // step 78b: `utilities.motion` is a family key now, so the domain is told apart by its type.
     expect(emitTs([RawTheme])).not.toMatch(/motion\?: (\{|MotionDomain\b)/);
   });
-  it("core code holds no domain branch", () => {
-    const root = fileURLToPath(new URL("../src/core", import.meta.url));
-    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(path.join(d, f)).isDirectory() ? walk(path.join(d, f)) : f.endsWith(".ts") ? [path.join(d, f)] : []));
-    const hits: string[] = [];
-    for (const f of walk(root)) {
-      readFileSync(f, "utf8").split("\n").forEach((line, i) => {
-        // Code only: a line comment or a line inside a string of prose does not count; a branch compares against or indexes by a domain name.
-        const code = line.replace(/\/\/.*$/, "");
-        if (/(===|!==|case|\[|\bin\b)\s*"(colors|layout|typography|borders|effects|animation)"/.test(code) || /"(colors|layout|typography|borders|effects|animation)"\s*(===|!==|\]|:)/.test(code))
-          hits.push(`${path.relative(root, f)}:${i + 1}: ${line.trim()}`);
-      });
+  it("the branch rule fires on every quoting and file kind it claims to cover", () => {
+    const fires = (line: string): boolean => domainBranch(line);
+    for (const q of ['"', "'", "`"]) {
+      expect(fires(`if (x === ${q}colors${q}) {}`)).toBe(true);
+      expect(fires(`case ${q}layout${q}:`)).toBe(true);
+      expect(fires(`const m = { ${q}borders${q}: 1 }`)).toBe(true);
+      expect(fires(`table[${q}effects${q}]`)).toBe(true);
+      expect(fires(`${q}typography${q} in theme`)).toBe(true);
     }
+    expect(fires('const label = "colors are nice"')).toBe(false);
+    expect(fires("// if (x === 'colors') {}")).toBe(false);
+    expect(SOURCE.test("a.ts")).toBe(true);
+    expect(SOURCE.test("a.tsx")).toBe(true);
+    expect(SOURCE.test("a.d.ts")).toBe(false);
+  });
+  it("core code and every adapter package hold no domain branch", () => {
+    // core, and the `src` of every other package under packages/ (the adapters and tools; a package with no `src` yet has nothing to branch in)
+    const packages = fileURLToPath(new URL("../..", import.meta.url));
+    const roots = [fileURLToPath(new URL("../src/core", import.meta.url)), ...readdirSync(packages).filter((p) => p !== "refract" && p !== "theme-fixtures").map((p) => path.join(packages, p, "src"))].filter((d) => {
+      try {
+        return statSync(d).isDirectory();
+      } catch {
+        return false;
+      }
+    });
+    expect(roots[0]).toMatch(/core$/);
+    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(path.join(d, f)).isDirectory() ? walk(path.join(d, f)) : SOURCE.test(f) ? [path.join(d, f)] : []));
+    const hits: string[] = [];
+    for (const root of roots)
+      for (const f of walk(root)) {
+        readFileSync(f, "utf8").split("\n").forEach((line, i) => {
+          // Code only: a line comment does not count; a branch compares against or indexes by a domain name.
+          if (domainBranch(line)) hits.push(`${path.relative(packages, f)}:${i + 1}: ${line.trim()}`);
+        });
+      }
     expect(hits).toEqual([]);
   });
 });

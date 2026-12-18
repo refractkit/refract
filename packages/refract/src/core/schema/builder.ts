@@ -29,6 +29,13 @@ export interface Issue {
 
 export type Path = readonly PathSegment[];
 /** An issue a `refine` rule finds: its path is relative to the object; the kind defaults to `type` (a wrong form: `shape.wrong-form`). */
+/** The list a check pushes its issues to, with the composed grammar's data a hint may use (`hints`: set by `checkSink`, read by a `typeHint`). */
+export interface CheckSink extends Array<Issue> {
+  readonly hints?: unknown;
+}
+/** A sink for one check run over a grammar whose root carries `hints`. */
+export const checkSink = (hints?: unknown): CheckSink => Object.assign([] as Issue[], hints === undefined ? {} : { hints });
+
 export interface RefineIssue {
   path?: PathSegment[];
   kind?: IssueKind;
@@ -57,6 +64,8 @@ interface NodeBase<T = unknown> {
   readonly reads?: ReadKind;
   /** What a generator key's data makes (`generates()`): the model's reference pass asks the grammar, so core names no generator. */
   readonly generates?: Generates;
+  /** Data of the composed grammar a hint may use (set on a root by its composition; `checkShape` puts it on the check's sink). */
+  readonly hints?: unknown;
   check(value: unknown, path: Path, issues: Issue[]): void;
   partial?(): AnyNode;
 }
@@ -605,7 +614,8 @@ export interface ChoiceOptions {
   /** What is expected, for "expected <expect>, got …" when no test holds. */
   expect?: string;
   /** The fix for a value no test holds; `path` is where it was written (a property's name, for a hint that names it). */
-  typeHint?: (v: unknown, path: Path) => string | undefined;
+  /** `sink` is the check's issue list; the root's `hints` ride on it (`checkShape`), so a hint can use data of the composed grammar. */
+  typeHint?: (v: unknown, path: Path, sink?: CheckSink) => string | undefined;
 }
 
 /** Whether a branch test holds for a value: the one rule `choice` and a merge both pick a branch by. */
@@ -640,7 +650,7 @@ function choiceImpl(cases: readonly Case[], o: ChoiceOptions): ChoiceNode<unknow
     check(v, p, e) {
       if (fnIssue(v, p, e)) return;
       for (const [t, n] of cases) if (testHolds(t, v)) return n.check(v, p, e);
-      push(e, p, "no-branch", `expected ${o.expect ?? "a valid value"}, got ${show(v)}`, o.typeHint?.(v, p) ?? `write ${o.expect ?? "a valid value"}`);
+      push(e, p, "no-branch", `expected ${o.expect ?? "a valid value"}, got ${show(v)}`, o.typeHint?.(v, p, e) ?? `write ${o.expect ?? "a valid value"}`);
     },
     partial: () => choiceImpl(cases.map(([t, n]): Case => [t, n.partial?.() ?? n]), o) as ChoiceNode<PartialOf<unknown>>,
   };

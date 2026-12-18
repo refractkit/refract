@@ -45,6 +45,10 @@ import { validateReferences } from "../model/validate-refs.js";
 import { checkShape, formatPath, isPlain } from "../schema/index.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
+import { runChecks, runStructures, runTokens } from "./hooks.js";
+import { rawThemeOf } from "../grammar/top.js";
+import { checkRegistry } from "../registry.js";
+import type { Subsystem } from "../subsystem.js";
 import { orderByPosition, placeMessage, writerLayer } from "./json-positions.js";
 import type { Locator } from "./json-positions.js";
 import { dedupe, effectiveLevels, levelMap, messageKey, sortMessages } from "./levels.js";
@@ -108,6 +112,8 @@ export interface BuildResult {
 export interface Grammars {
   ts: AnyNode;
   json: AnyNode;
+  /** The subsystems the grammars were composed from, in registry order: the hooks core calls (ADR 0008 decision 4). One list makes both (`createBuild`). */
+  subsystems: readonly Subsystem[];
 }
 
 interface State {
@@ -339,12 +345,16 @@ const contextStage: StageFn = (s) => {
 };
 
 const tokensStage: StageFn = (s) => {
+  const subs = s.grammars.subsystems;
   const r = buildTokens(s.merged as RawThemeInput, s.context!, { grammar: s.grammar });
-  s.tokens = r.tokens;
-  emit(s, r.messages);
+  const ran = runTokens(subs, s.merged!, { grammar: s.grammar, context: s.context! }, r.tokens, r.messages);
+  s.tokens = ran.value;
+  emit(s, ran.messages);
   for (const b of s.brands) {
     const t = buildTokens(b.theme as RawThemeInput, b.context!, { grammar: s.grammar });
-    b.tokens = t.tokens;
+    const bran = runTokens(subs, b.theme, { grammar: s.grammar, context: b.context! }, t.tokens, t.messages);
+    b.tokens = bran.value;
+    t.messages = bran.messages;
     emit(s, brandFound(s, b, t.messages));
   }
   return "ran";
@@ -384,6 +394,9 @@ const notYetKey = (row: NotYet, path: string): Message =>
 /** Stub: the value of each token per mode combination (not built yet). It reports the `fluid` keys it would have built. */
 const valuesStage: StageFn = (s) => {
   emit(s, fluidPaths(s.merged!, s.grammar).map((p) => notYetKey(NOT_YET_KEYS["fluid"]!, p)));
+  if (s.model !== undefined) emit(s, runChecks(s.grammars.subsystems, s.model));
+  // a brand's build reports run on its own model (it has no `structures`: those make the theme's rules, not a brand's)
+  for (const b of s.brands) if (b.context && b.tokens) emit(s, brandFound(s, b, runChecks(s.grammars.subsystems, { context: b.context, tokens: b.tokens, rules: [] })));
   return "stub";
 };
 
@@ -394,7 +407,9 @@ const rulesStage: StageFn = (s) => {
   if (t["utilities"] === true || (isPlain(t["utilities"]) && Object.keys(t["utilities"]).length > 0)) found.push(notYetKey(NOT_YET_KEYS["utilities"]!, "utilities"));
   if (isPlain(t["presets"]) && Object.keys(t["presets"]).length > 0) found.push(notYetKey(NOT_YET_KEYS["presets"]!, "presets"));
   emit(s, found);
-  s.model = { context: s.context!, tokens: s.tokens!, rules: [] };
+  const structures = runStructures(s.grammars.subsystems, t, { grammar: s.grammar, context: s.context! });
+  emit(s, structures.messages);
+  s.model = { context: s.context!, tokens: s.tokens!, rules: structures.value };
   return "stub";
 };
 
@@ -506,7 +521,9 @@ const isAdapterMessage = (m: Message): boolean => m.code.startsWith("adapter.");
  * Bind `build` to the grammars of the subsystems. `build(raw, config?, options?)` takes the raw theme, the config as written (optional: the defaults give one theme to
  * CSS), and options for what only the caller knows (the loader of `extends`, the installed adapters, the file, `strict`).
  */
-export function createBuild(grammars: Grammars): (raw: unknown, config?: RefractConfig, options?: BuildOptions) => Promise<BuildResult> {
+export function createBuild(subsystems: readonly Subsystem[]): (raw: unknown, config?: RefractConfig, options?: BuildOptions) => Promise<BuildResult> {
+  checkRegistry(subsystems); // start-up, once (ADR 0008 decision 5)
+  const grammars: Grammars = { ts: rawThemeOf("ts", subsystems), json: rawThemeOf("json", subsystems), subsystems };
   const partials = new WeakMap<AnyNode, AnyNode>();
   const grammarOf = (s: State): { full: AnyNode; partial: AnyNode } => {
     const full = s.grammar;

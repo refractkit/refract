@@ -30,6 +30,8 @@ const colorAt = def("LadderPin", () =>
 
 const LIGHTNESS_TWO: IssueText = { problem: "lightness is [hi, lo]: two numbers", fix: "write both: lightness: [96, 10]" };
 const curveOf = (v: Record<string, unknown>): string => (v["curve"] as string | undefined) ?? "table";
+/** The curve a token's `ladder` selects, in every authored form: `true` and a seed colour use the default `table`; an object names its `curve`. */
+export const ladderCurve = (data: unknown): string => (data !== null && typeof data === "object" && !Array.isArray(data) ? curveOf(data as Record<string, unknown>) : "table");
 const word = (v: number): string => (v === 0 ? "label 0 is white: use colors.white" : v === 1000 ? "label 1000 is black: use colors.black" : `the label ${v} is outside 1–999`);
 const outside = (v: number, curve: string, where: readonly (string | number)[]): RefineIssue[] => {
   if (curve === "table" ? v >= 1 && v <= 999 : v >= 0 && v <= 1000) return [];
