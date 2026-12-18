@@ -32,8 +32,8 @@ describe("1. the builder carries counts", () => {
   it("a list of exactly two: ladder lightness and gradient at", () => {
     pass(ladder({ curve: "linear", lightness: [96, 10] }));
     for (const v of [[96, 10, 5], [96], []]) fail(ladder({ curve: "linear", lightness: v }));
-    pass(gradient({ type: "radial", at: [50, 50], stops }));
-    for (const v of [[1, 2, 3], [1]]) fail(gradient({ type: "radial", at: v, stops }));
+    pass(gradient({ type: "radial", position: [50, 50], stops }));
+    for (const v of [[1, 2, 3], [1]]) fail(gradient({ type: "radial", position: v, stops }));
   });
   it("a harmony with two schemes, or too many names", () => {
     const harmony = (h: object) => theme({ colors: { brand: { base: "#0a5", harmony: h } } });
@@ -64,7 +64,7 @@ const ok4: RawTheme = { format: 2, colors: { brand: { base: "#0a5", ladder: { cu
 // @ts-expect-error lightness is exactly two numbers
 const bad1: RawTheme = { format: 2, colors: { brand: { base: "#0a5", ladder: { curve: "linear", lightness: [96, 10, 5] } } } };
 // @ts-expect-error a gradient centre is exactly two numbers
-const bad2: RawTheme = { format: 2, effects: { gradient: { g: { type: "radial", at: [1, 2, 3], stops: [{ color: { ref: "a" } }, { color: { ref: "b" } }] } } } };
+const bad2: RawTheme = { format: 2, effects: { gradient: { g: { type: "radial", position: [1, 2, 3], stops: [{ color: { ref: "a" } }, { color: { ref: "b" } }] } } } };
 // @ts-expect-error a light/dark pair is exactly two values
 const bad3: RawTheme = { format: 2, typography: { fontWeight: { base: [400, 500, 600] } } };
 export { ok1, ok2, ok3, ok4, bad1, bad2, bad3 };

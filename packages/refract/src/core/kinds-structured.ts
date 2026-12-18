@@ -12,7 +12,8 @@ export type Layer = Readonly<Record<string, Expr>>;
 export type JoinExpr = PrintedJoin;
 export type Part = string | Expr;
 
-const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+/** A plain object (not an array, not null). */
+export const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const EXPR_KINDS = ["literal", "ref", "local", "external", "var", "derive", "struct"];
 /** The model's expression, as opposed to a value written in a theme. */
 export const isExpr = (v: unknown): v is Expr => isObj(v) && typeof v["kind"] === "string" && EXPR_KINDS.includes(v["kind"]);
@@ -42,8 +43,31 @@ export function asExpr(x: unknown): Expr | undefined {
 const isNoneText = (v: unknown): boolean =>
   v === "none" || (isObj(v) && (v["kind"] === "string" || v["kind"] === "css") && (v["value"] === "none" || v["text"] === "none")) || (isObj(v) && v["literal"] === "none");
 
-/** The layers of a structured value: the model's `struct`, or the layers as written (a layer, a list of layers); `"none"` for the keyword; undefined when it is none of them. */
-export function layersOf(value: unknown): readonly Layer[] | "none" | undefined {
+/**
+ * A list a field holds, as the model holds it: `"list"` for scalars (a `list` literal of strings and numbers), else the `valueKind` of a `struct` of the items (each an object of fields).
+ * Undefined when an item is neither.
+ */
+function listExpr(items: readonly unknown[], valueKind: string): Expr | undefined {
+  if (valueKind === "list") return items.every((i) => typeof i === "string" || typeof i === "number") ? literalExpr({ kind: "list", value: items } as TypedValue) : undefined;
+  const layers: Record<string, Expr>[] = [];
+  for (const item of items) {
+    if (!isObj(item) || isExpr(item)) return undefined;
+    const fields: Record<string, Expr> = {};
+    for (const [k, x] of Object.entries(item)) {
+      const e = asExpr(x);
+      if (e === undefined) return undefined;
+      fields[k] = e;
+    }
+    layers.push(fields);
+  }
+  return layers.length === 0 ? undefined : { kind: "struct", valueKind, layers };
+}
+
+/**
+ * The layers of a structured value: the model's `struct`, or the layers as written (a layer, a list of layers); `"none"` for the keyword; undefined when it is none of them.
+ * `lists` names the fields that hold a list when written (`property: ["opacity", "color"]`, `stops: [{ … }]`), each as `"list"` (scalars) or the `valueKind` of its items, so a written value reads as the model's.
+ */
+export function layersOf(value: unknown, lists: Readonly<Record<string, string>> = {}): readonly Layer[] | "none" | undefined {
   if (isNoneText(value)) return "none";
   if (isObj(value) && value["kind"] === "struct" && Array.isArray(value["layers"])) return value["layers"] as readonly Layer[];
   const written = Array.isArray(value) ? value : isObj(value) && !isExpr(value) ? [value] : undefined;
@@ -53,7 +77,7 @@ export function layersOf(value: unknown): readonly Layer[] | "none" | undefined 
     if (!isObj(l)) return undefined;
     const fields: Record<string, Expr> = {};
     for (const [k, x] of Object.entries(l)) {
-      const e = asExpr(x);
+      const e = Array.isArray(x) && lists[k] !== undefined ? listExpr(x, lists[k]!) : asExpr(x);
       if (e === undefined) return undefined;
       fields[k] = e;
     }

@@ -64,13 +64,20 @@ export const nonEmptyString = (source: Source, what: string, write: string) =>
 // ---- easing
 
 const N = "-?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)";
+/** A number from 0 to 1 (the x of a cubic-bezier). */
+const X = "(?:0(?:\\.[0-9]*)?|1(?:\\.0*)?|\\.[0-9]+)";
+const PCT = `${N}%`;
 const EASING_WORDS = ["linear", "ease", "ease-in", "ease-out", "ease-in-out", "step-start", "step-end"] as const;
 const STEP_POSITIONS = ["jump-start", "jump-end", "jump-none", "jump-both", "start", "end"] as const;
+// a linear() stop: a number with up to two percentages, the number first or last
+const LINEAR_STOP = `(?:${N}(?:\\s+${PCT}){0,2}|${PCT}(?:\\s+${PCT})?\\s+${N})`;
 const EASING_BODY = [
   alt(EASING_WORDS),
-  `cubic-bezier\\(\\s*${N}\\s*,\\s*${N}\\s*,\\s*${N}\\s*,\\s*${N}\\s*\\)`,
-  `steps\\(\\s*[1-9][0-9]*\\s*(?:,\\s*(?:${alt(STEP_POSITIONS)})\\s*)?\\)`,
-  "linear\\([^()]*\\S[^()]*\\)",
+  `cubic-bezier\\(\\s*${X}\\s*,\\s*${N}\\s*,\\s*${X}\\s*,\\s*${N}\\s*\\)`,
+  // jump-none needs two steps or more: one step has nothing between its ends
+  `steps\\(\\s*[1-9][0-9]*\\s*(?:,\\s*(?:${alt(STEP_POSITIONS.filter((p) => p !== "jump-none"))})\\s*)?\\)`,
+  "steps\\(\\s*(?:[2-9]|[1-9][0-9]+)\\s*,\\s*jump-none\\s*\\)",
+  `linear\\(\\s*${LINEAR_STOP}(?:\\s*,\\s*${LINEAR_STOP})+\\s*\\)`,
 ].join("|");
 
 /** An easing: a keyword, `cubic-bezier(x1, y1, x2, y2)`, `steps(n[, position])` or `linear(…)`. The `animation.easing` slot and the structured fields read this one. */
@@ -80,9 +87,13 @@ export const easingString = memo((source) =>
     what: "an easing",
     tsType: `${quoted(EASING_WORDS)} | (string & {})`, // Q574: `string` in TS; the pattern stays in the check and the JSON Schema
     msg: (v) => {
+      const args = /^cubic-bezier\(([^()]*)\)$/.exec(v)?.[1]?.split(",").map((a) => a.trim());
+      if (args && args.length === 4 && args.every((a) => /^-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/.test(a)) && [0, 2].some((i) => Number(args[i]) < 0 || Number(args[i]) > 1))
+        return { problem: `${JSON.stringify(v)} has an x outside 0–1: the x of a cubic-bezier is from 0 to 1`, fix: "write x1 and x2 from 0 to 1 (only the y values may go beyond, for an overshoot)" };
       if (/^cubic-bezier\(/.test(v)) return { problem: `${JSON.stringify(v)} is not a cubic-bezier`, fix: 'cubic-bezier takes four numbers ("cubic-bezier(0.2, 0, 0, 1)")' };
+      if (/^steps\([^,)]*,\s*jump-none\s*\)$/.test(v)) return { problem: `${JSON.stringify(v)} has one step with jump-none`, fix: "jump-none needs 2 steps or more: write steps(2, jump-none), or another position" };
       if (/^steps\(/.test(v)) return { problem: `${JSON.stringify(v)} is not a steps easing`, fix: `write steps(n) or steps(n, <position>) with n a whole number from 1 (positions: ${list(STEP_POSITIONS)})` };
-      if (/^linear\(/.test(v)) return { problem: `${JSON.stringify(v)} is not a linear() easing`, fix: 'write the stops inside the parentheses ("linear(0, 0.25, 1)")' };
+      if (/^linear\(/.test(v)) return { problem: `${JSON.stringify(v)} is not a linear() easing`, fix: 'write two stops or more, each a number and up to two percentages ("linear(0, 0.25 40%, 1)")' };
       const near = nearest(v, EASING_WORDS);
       return {
         problem: `${JSON.stringify(v)} is not an easing`,

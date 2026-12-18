@@ -2103,13 +2103,13 @@ export type GradientValue = "none" | readonly Gradient[] | Derivation & { join?:
 } | External & { ref?: never; join?: never; var?: never; local?: never; literal?: never; stops?: never } | Var & { ref?: never; join?: never; external?: never; local?: never; literal?: never; stops?: never } | LocalDenied & { ref?: never; join?: never; external?: never; var?: never; literal?: never; stops?: never } | GradientLiteral & { ref?: never; join?: never; external?: never; var?: never; local?: never; stops?: never } | Gradient & { ref?: never; join?: never; external?: never; var?: never; local?: never; literal?: never };
 /**
  * a gradient
- * a gradient (keys: type, angle, shape, at, stops)
+ * a gradient (keys: type, angle, shape, position, stops)
  */
 export type Gradient = {
   type?: "linear" | "radial" | "conic";
   angle?: number;
   shape?: "circle" | "ellipse";
-  at?: readonly [number, number];
+  position?: readonly [number, number];
   /** a gradient has stops (at least two) */
   stops: readonly {
     /** a stop has a colour: color: ref("colors.a") */

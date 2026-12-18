@@ -18,7 +18,8 @@ const kindEntry = (sub: Subsystem, kind: string): KindSpec | undefined => {
   return own ?? (Object.prototype.hasOwnProperty.call(BASE_KINDS, kind) ? (BASE_KINDS as Record<string, KindSpec>)[kind] : undefined);
 };
 /** A hook that returns anything but a problem object (a toy `() => true`) says nothing. */
-const asProblem = (r: unknown): KindProblem | undefined => (isPlain(r) && typeof r["problem"] === "string" ? { problem: r["problem"], fix: typeof r["fix"] === "string" ? r["fix"] : "" } : undefined);
+const asProblem = (r: unknown): KindProblem | undefined =>
+  isPlain(r) && typeof r["problem"] === "string" ? { problem: r["problem"], fix: typeof r["fix"] === "string" ? r["fix"] : "", ...(typeof r["code"] === "string" && r["code"] in CODES && { code: r["code"] as Code }) } : undefined;
 
 /** The messages of the kinds' `check` over the tokens of a merged theme (or a brand's theme), and the small-number note. */
 export function checkKinds(subsystems: readonly Subsystem[], merged: Readonly<Record<string, unknown>>, tokens: readonly Token[], context: Pick<Context, "rootSize">, scope = ""): Message[] {
@@ -37,7 +38,7 @@ export function checkKinds(subsystems: readonly Subsystem[], merged: Readonly<Re
       // a literal is checked by its value, a structured value (the model's `struct`) as the whole expression
       if ((expr.kind !== "literal" && expr.kind !== "struct") || !entry?.check) continue;
       const bad = asProblem(entry.check(expr.kind === "literal" ? expr.value : expr, { ...(slot?.min !== undefined && { min: slot.min }) }));
-      if (bad) out.push(msg("shape.out-of-range", path, bad.problem, bad.fix));
+      if (bad) out.push(msg(bad.code ?? "shape.out-of-range", path, bad.problem, bad.fix));
       // a literal that passed brings itself into range: the colour kind maps (a seed outside sRGB is a warning at the token's path; every literal is an authored one here)
       else if (expr.kind === "literal" && entry.normalize)
         for (const m of entry.normalize(expr.value, { path, seed: true }).messages ?? []) if (m.code in CODES) out.push(msg(m.code as Code, path, m.problem, m.fix));

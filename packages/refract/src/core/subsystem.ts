@@ -24,6 +24,8 @@ import type { AnyNode, Case, DefNode, IssueText, Path, Prop } from "./schema/bui
 export interface KindProblem {
   problem: string;
   fix: string;
+  /** The message code, when it is not `shape.out-of-range` (a warning a `check` gives: the shadow's pair, `value.shadow-pair`). */
+  code?: Code;
 }
 /** What a kind's `normalize` is given beside the value. */
 export interface NormalizeContext {

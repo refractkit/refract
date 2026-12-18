@@ -60,6 +60,8 @@ export const CODES = {
   "value.function-live": code("error", "value", "function-live"),
   "value.mapped-srgb": code("note", "value", "mapped-srgb"),
   "value.far-seed": code("warning", "value", "far-seed"),
+  "value.shadow-pair": code("warning", "value", "shadow-pair"),
+  "value.animation-default-missing": code("error", "value", "animation-default-missing"),
   "value.contrast-near-tie": code("note", "value", "contrast-near-tie"),
   "value.contrast-alpha": code("note", "value", "contrast-alpha"),
   "value.face-unnamed": code("warning", "value", "face-unnamed"),

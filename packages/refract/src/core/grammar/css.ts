@@ -28,8 +28,8 @@ const message = (v: string): IssueText => {
 };
 
 /** Lower-case first, or a vendor prefix `Webkit`, `Moz`, `O` followed by a capital. */
-export const cssProperty = (o: { notIn?: readonly string[]; notInMsg?: (v: string) => IssueText } = {}): StrNode =>
-  str({ pattern: /^([a-z][A-Za-z0-9]*|(Webkit|Moz|O)[A-Z][A-Za-z0-9]*)$/, what: "a CSS property name", patternMsg: message, ...(o.notIn && { notIn: o.notIn, notInMsg: o.notInMsg }) });
+export const cssProperty = (o: { notIn?: readonly string[]; notInMsg?: (v: string) => IssueText; custom?: true } = {}): StrNode =>
+  str({ pattern: o.custom ? /^([a-z][A-Za-z0-9]*|(Webkit|Moz|O)[A-Z][A-Za-z0-9]*|--[A-Za-z0-9_-]+)$/ : /^([a-z][A-Za-z0-9]*|(Webkit|Moz|O)[A-Z][A-Za-z0-9]*)$/, what: "a CSS property name", patternMsg: message, ...(o.notIn && { notIn: o.notIn, notInMsg: o.notInMsg }) });
 
 // Until the catalogue hook replaces them (M1.T3.S9), two constant property sets from step 72 section 5.
 /** Properties that also take a non-empty list of `css` values (P15), printed joined with `, `. */

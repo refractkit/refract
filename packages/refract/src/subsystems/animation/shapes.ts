@@ -2,11 +2,14 @@
 // Shapes only: the time and easing patterns are M1.T1.S15's and 73d's; defaults and printing are T3.S3's.
 import { ALIAS, cssDeclarations, cssProperty, easingField, fieldRow, layerList, literalText, oneObject, structuredString, timeField, valueForms } from "../../core/grammar/index.js";
 import type { LiteralResult, Source } from "../../core/grammar/index.js";
-import { asExpr, isExpr, literalOfField, problem, unsafeTextProblem } from "../../core/kinds-structured.js";
-import type { Layer } from "../../core/kinds-structured.js";
+import { asExpr, isExpr, isObj, joined, joinOf, layersOf, literalOfField, problem, textPart, unsafeTextProblem } from "../../core/kinds-structured.js";
+import type { JoinExpr, Layer, Part } from "../../core/kinds-structured.js";
 import { cssNumberProblem, referenceName } from "../../core/kinds.js";
-import type { Expr } from "../../core/model/types.js";
-import type { KindProblem, KindSpec, PrintedBlock } from "../../core/subsystem.js";
+import { printNumber } from "../../core/kinds.js";
+import type { Expr, TypedValue } from "../../core/model/types.js";
+import type { KindProblem, KindSpec, NormalizeResult, PrintedBlock } from "../../core/subsystem.js";
+import { normalizeTime, printTime, timeProblem } from "./values.js";
+import { kebab } from "../../core/names/kebab.js";
 import { choice, def, num, obj, oneOf, opt, rec, reads, req, str } from "../../core/schema/index.js";
 import type { Case, DefNode, IssueText } from "../../core/schema/index.js";
 
@@ -23,6 +26,130 @@ const TRANSITION_EXAMPLE = '{ property: "opacity", duration: 200 }';
 const ANIMATION_EXAMPLE = '{ keyframes: "fade-in", duration: 200 }';
 const KEYFRAMES_EXAMPLE = "{ from: { opacity: 0 }, to: { opacity: 1 } }";
 
+
+// ---- the model's behaviour of the two kinds (steps 108, 108b): check, normalize, print. The grammar checks the shapes (fields, keywords, lists, the easing); a kind checks what it cannot see.
+
+const LISTS = { property: "list" } as const;
+
+/** The value a literal field holds, as a plain value (`{ kind, value|text }` unwrapped to its number or text), or undefined for a reference or another expression. */
+const plainOf = (e: Expr | undefined): unknown => {
+  const v = literalOfField(e) as { kind?: string; value?: unknown; text?: string } | undefined;
+  return v === undefined ? undefined : v.kind === "css" ? v.text : v.value;
+};
+/** A duration field below 0: the grammar reads a time's form, not its sign. */
+const durationProblem = (e: Expr | undefined, label: string): KindProblem | undefined => {
+  const v = literalOfField(e);
+  const bad = v === undefined ? undefined : timeProblem(v, { min: 0 });
+  return bad && { problem: `${label}: ${bad.problem}`, fix: bad.fix };
+};
+
+/** Why a transition is not readable or has a duration below 0 (`"none"` and a reference pass; a delay may be negative). */
+export function transitionProblem(value: unknown): KindProblem | undefined {
+  const layers = layersOf(value, LISTS);
+  if (layers === "none") return undefined;
+  if (layers === undefined || layers.length === 0) return problem(`${JSON.stringify(value)} is not a transition`, `write a transition (${TRANSITION_EXAMPLE}), a list of them, or "none"`);
+  for (const [i, layer] of layers.entries()) {
+    const bad = durationProblem(layer["duration"], layers.length > 1 ? `transition ${i + 1} duration` : "the transition duration");
+    if (bad) return bad;
+  }
+  return undefined;
+}
+
+/** A property in CSS's own spelling: `boxShadow` is `box-shadow`, `msTransform` is `-ms-transform`, `WebkitMask` is `-webkit-mask`; a `--custom` property as written. */
+const cssName = (name: string): string => (name.startsWith("--") ? name : /^(Webkit|Moz|O|ms)[A-Z]/.test(name) ? `-${kebab(name)}` : kebab(name));
+/** A time field as a part: a number is ms (`200` prints `200ms`, `"0.2s"` the same), CSS text as written, a reference as itself. */
+const timePart = (e: Expr): Part => {
+  const v = literalOfField(e);
+  return v === undefined ? e : printTime(v);
+};
+/** A time field in ms (what step 7 writes; the token itself keeps what the theme wrote). */
+const normalizeTimeField = (e: Expr): Expr => {
+  if (e.kind !== "literal") return e;
+  const v = normalizeTime(e.value);
+  return v === e.value ? e : { kind: "literal", value: v as TypedValue };
+};
+/** The model's `struct` with `fn` applied to each layer; any other value as it is. */
+function mapLayers(value: unknown, fn: (l: Layer) => Layer): unknown {
+  if (!isObj(value) || value["kind"] !== "struct" || !Array.isArray(value["layers"])) return value;
+  const layers = (value["layers"] as Layer[]).map(fn);
+  return layers.every((l, i) => l === (value["layers"] as Layer[])[i]) ? value : { ...value, layers };
+}
+const withTimes = (l: Layer): Layer => {
+  const out: Record<string, Expr> = { ...l };
+  let changed = false;
+  for (const k of ["duration", "delay"]) {
+    const e = l[k];
+    if (!e) continue;
+    const n = normalizeTimeField(e);
+    if (n !== e) {
+      out[k] = n;
+      changed = true;
+    }
+  }
+  return changed ? out : l;
+};
+
+/** A transition's times in ms. Not run by the tokens stage (the token keeps what was written): step 7 (M1.T3.S8) runs it. */
+export const normalizeTransition = (value: unknown): NormalizeResult => ({ value: mapLayers(value, withTimes) });
+
+/**
+ * Prints a transition as a join (ADR 0008 d3): `property duration timing-function delay` per transition, transitions joined with `, `. A layer that lists several properties is one transition
+ * per property with the same times; a layer with no `property` prints none (CSS: all). A number is ms, a property is CSS's spelling (`box-shadow`), a reference prints as the printer prints it.
+ */
+export function printTransition(value: unknown): JoinExpr {
+  const layers = layersOf(value, LISTS);
+  if (layers === "none") return joinOf(["none"]);
+  if (layers === undefined) throw new Error(`printTransition: ${JSON.stringify(value)} is not a transition`);
+  const items: Part[][] = layers.flatMap((l) => {
+    const prop = l["property"];
+    const v = literalOfField(prop) as { kind?: string; value?: unknown } | undefined;
+    const names: Part[] = !prop ? [] : v === undefined ? [prop] : (v.kind === "list" ? (v.value as string[]) : [v.value as string]).map(cssName);
+    return (names.length > 0 ? names : [undefined]).map((name) => {
+      const parts: Part[][] = [];
+      if (name !== undefined) parts.push([name]);
+      parts.push([timePart(l["duration"]!)]);
+      if (l["timingFunction"]) parts.push([textPart(l["timingFunction"])]);
+      if (l["delay"]) parts.push([timePart(l["delay"])]);
+      return joined(parts, " ");
+    });
+  });
+  return joinOf(joined(items, ", "));
+}
+
+/** Why an animation is not readable (one, never a list) or has a duration below 0. */
+export function animationProblem(value: unknown): KindProblem | undefined {
+  const layers = layersOf(value);
+  if (layers === "none") return undefined;
+  if (layers === undefined || layers.length !== 1) return problem(`${JSON.stringify(value)} is not an animation`, `write one animation (${ANIMATION_EXAMPLE}) or "none"`);
+  return durationProblem(layers[0]!["duration"], "the animation duration");
+}
+
+/** An animation's times in ms (step 7's, as the transition's). */
+export const normalizeAnimation = (value: unknown): NormalizeResult => ({ value: mapLayers(value, withTimes) });
+
+/**
+ * Prints an animation as the `animation` shorthand, a join: `name duration timing-function delay iteration-count direction fill-mode play-state`. The name is the keyframes reference, which
+ * every printer prints as the token's name (`name` reference form). A delay with no duration prints `0ms` first, so the shorthand reads it as the delay. No timing function prints when
+ * there is none (CSS's `ease`).
+ */
+export function printAnimation(value: unknown): JoinExpr {
+  const layers = layersOf(value);
+  if (layers === "none") return joinOf(["none"]);
+  if (layers === undefined || layers.length !== 1) throw new Error(`printAnimation: ${JSON.stringify(value)} is not an animation`);
+  const l = layers[0]!;
+  const parts: Part[][] = [[textPart(l["keyframes"]!)]];
+  if (l["duration"]) parts.push([timePart(l["duration"])]);
+  else if (l["delay"]) parts.push(["0ms"]);
+  if (l["timingFunction"]) parts.push([textPart(l["timingFunction"])]);
+  if (l["delay"]) parts.push([timePart(l["delay"])]);
+  if (l["iterationCount"]) {
+    const n = plainOf(l["iterationCount"]);
+    parts.push([typeof n === "number" ? printNumber(n) : textPart(l["iterationCount"])]);
+  }
+  for (const k of ["direction", "fillMode", "playState"]) if (l[k]) parts.push([textPart(l[k]!)]);
+  return joinOf(joined(parts, " "));
+}
+
 // ---- transition
 
 const transitionObj = memo(
@@ -36,11 +163,11 @@ const transitionObj = memo(
             property: opt(
               choice(
                 [
-                  [{ type: "string" }, cssProperty()],
+                  [{ type: "string" }, cssProperty({ custom: true })],
                   // "all" is the whole set: a list of properties never holds it, and none twice
                   [
                     { type: "array" },
-                    layerList(cssProperty({ notIn: ["all"], notInMsg: () => ({ problem: '"all" is every property, so it does not sit in a list', fix: 'write property: "all", or list the properties', code: "shape.wrong-form" }) }), "properties", 'write "all"', {
+                    layerList(cssProperty({ custom: true, notIn: ["all"], notInMsg: () => ({ problem: '"all" is every property, so it does not sit in a list', fix: 'write property: "all", or list the properties', code: "shape.wrong-form" }) }), "properties", 'write "all"', {
                       unique: (v) => ({ problem: `the property ${JSON.stringify(v)} is listed twice`, fix: "list each property once" }),
                     }),
                   ],
@@ -65,6 +192,9 @@ export const transition = {
     const text = structuredString(s, { kind: "transition", none: true, write: `the transition object (${TRANSITION_EXAMPLE})` });
     return { cases: [[{ type: "string" }, text], [{ type: "array" }, layerList(transitionObj(s), "transitions", 'write "none"')]], text };
   },
+  check: transitionProblem,
+  normalize: normalizeTransition,
+  print: printTransition,
   reserved: [fieldRow("transition", ["property", "duration", "timingFunction", "delay"], ["duration"], "duration", TRANSITION_EXAMPLE)],
 } satisfies KindSpec;
 
@@ -129,6 +259,9 @@ export const animation = {
     const text = structuredString(s, { kind: "animation", none: true, write: `the animation object (${ANIMATION_EXAMPLE})` });
     return { cases: [[{ type: "string" }, text]], text, pair: false, typeHint: oneObject("an animation", "animations.fade, animations.slide") };
   },
+  check: animationProblem,
+  normalize: normalizeAnimation,
+  print: printAnimation,
   reserved: [fieldRow("animation", ["keyframes", "duration", "delay", "timingFunction", "iterationCount", "direction", "fillMode", "playState"], ["keyframes"], "keyframes", ANIMATION_EXAMPLE)],
 } satisfies KindSpec;
 
@@ -164,7 +297,7 @@ const keyframesObj = memo(
 );
 
 const PROPERTY = /^([a-z][A-Za-z0-9]*|(Webkit|Moz|O)[A-Z][A-Za-z0-9]*)$/;
-const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+const isObject = isObj;
 const textOfField = (e: Expr | undefined): string | undefined => {
   const v = literalOfField(e) as { value?: unknown; text?: unknown } | undefined;
   return typeof v?.value === "string" ? v.value : typeof v?.text === "string" ? v.text : undefined;

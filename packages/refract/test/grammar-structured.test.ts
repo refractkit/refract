@@ -57,9 +57,9 @@ describe("1. goldens", () => {
 describe("2. shadow and gradient", () => {
   it("passes layers, lists, none and references", () => {
     for (const v of [layer, [layer, { ...layer, inset: true, spread: -2, offsetX: "2px" }], "none", { ref: "effects.shadow.base" }, { external: "effects.shadow.base" }, { var: "--s" }, { ...layer, color: { ref: "colors.ink", modifiers: [{ alpha: 0.1 }] } }, { ...layer, color: "transparent" }, { ...layer, blur: { ref: "layout.spacing.sm" } }]) pass(shadow(v));
-    pass(gradient({ type: "radial", stops, at: [50, 50] }));
-    expect(fail(gradient({ stops, at: [50, 50] }), true)).toContain("no centre");
-    pass(gradient([{ type: "radial", shape: "circle", at: [50, 50], stops }, { type: "conic", angle: 90, stops }, "none"].slice(0, 2)));
+    pass(gradient({ type: "radial", stops, position: [50, 50] }));
+    expect(fail(gradient({ stops, position: [50, 50] }), true)).toContain("no centre");
+    pass(gradient([{ type: "radial", shape: "circle", position: [50, 50], stops }, { type: "conic", angle: 90, stops }, "none"].slice(0, 2)));
     pass(gradient("none"));
   });
   it("a literal colour is an error with the fix", () => {
@@ -83,7 +83,7 @@ describe("2. shadow and gradient", () => {
     expect(fail(gradient({ type: "radial", angle: 90, stops }), true)).toContain("radial");
     expect(fail(gradient({ type: "linear", shape: "circle", stops }), true)).toContain("shape");
     expect(fail(gradient({ shape: "circle", stops }), true)).toContain("shape");
-    expect(fail(gradient({ type: "conic", stops, at: [50] }), true)).toContain("two numbers");
+    expect(fail(gradient({ type: "conic", stops, position: [50] }), true)).toContain("two numbers");
     expect(fail(gradient({ type: "diagonal", stops }))).toContain("linear");
   });
 });
