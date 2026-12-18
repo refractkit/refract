@@ -880,6 +880,37 @@ function containerSizes(parent: Dict, child: Dict, route: Exclude<Walk, undefine
     );
   }
 }
+/** The maps of page-wide entries the grammar marks (`pageWide()`), by path: found through the objects of the grammar. */
+function pageWideNodes(n: AnyNode, path: Seg[], found: { node: AnyNode; path: Seg[] }[], depth = 0): void {
+  const x = unwrap(n);
+  if (x.pageWide !== undefined) found.push({ node: x, path });
+  if (x.tag === "obj" && depth < 4) for (const [k, p] of Object.entries(x.props)) pageWideNodes(p.node, [...path, k], found, depth + 1);
+}
+/**
+ * An island or a `route: "mode"` child shares the page with its parent, and `@font-face` and the like are page-wide: it may add an entry but
+ * not replace one it inherits (C59, Q488, Q502). Checked on the merged theme, so a whole-map `null` or `$replace` is read like any other
+ * write. A removal changes nothing on the page (the parent still prints it): its own text (Q681). A white-label child may replace.
+ */
+function pageWideEntries(root: AnyNode, parent: Dict, merged: Dict, ctx: Ctx): void {
+  const found: { node: AnyNode; path: Seg[] }[] = [];
+  pageWideNodes(root, [], found);
+  const mapAt = (t: Dict, path: Seg[]): Dict => {
+    const v = path.reduce<unknown>((o, k) => (isPlain(o) ? o[k as string] : undefined), t);
+    return isPlain(v) ? v : {};
+  };
+  for (const { node, path } of found) {
+    const w = node.pageWide!;
+    const was = mapAt(parent, path);
+    const now = mapAt(merged, path);
+    for (const [k, v] of Object.entries(was)) {
+      if (k.startsWith("$")) continue;
+      const gone = !(k in now);
+      if (!gone && (w.same ?? same)(v, now[k])) continue;
+      const verb = gone ? "removes" : "replaces";
+      ctx.messages.push(msg(w.code, at([...path, k]), w.problem(verb, k), w.fix(verb, k)));
+    }
+  }
+}
 /** The additions of an unscoped child: one summary note, a note per path with a near name; under `additions: "error"` an error per path (Q463, Q500). */
 function reportAdditions(ctx: Ctx): void {
   const norm = (x: string): string => x.toLowerCase().replace(/[-_]/g, "");
@@ -943,6 +974,7 @@ function mergeWith(parent: object, child: object, options: MergeOptions, route: 
     delete merged["brands"];
   }
   checkRemoved(P, merged, options.grammar, ctx.messages);
+  if (route === "island" || route === "mode") pageWideEntries(root, P, merged, ctx);
   if (route !== undefined && isPlain(C["containers"])) containerSizes(P, C, route, ctx);
   if (route === undefined) reportAdditions(ctx);
   const scope: Scope | undefined = route === "island" || route === "mode" ? { route, brand: options.name, resetsBrand: route === "island" } : undefined;

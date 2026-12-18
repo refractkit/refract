@@ -48,7 +48,7 @@ import type { RawThemeInput } from "../types/index.js";
 import { checkPrintedNames, runChecks, runStructures, runTokens } from "./hooks.js";
 import { rawThemeOf } from "../grammar/top.js";
 import { checkRegistry } from "../registry.js";
-import { unitDefaults } from "../subsystem.js";
+import { settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameKinds } from "./kind-check.js";
 import type { Subsystem } from "../subsystem.js";
 import { orderByPosition, placeMessage, writerLayer } from "./json-positions.js";
@@ -336,12 +336,12 @@ const impliedStage: StageFn = (s) => {
 };
 
 const contextStage: StageFn = (s) => {
-  const r = buildContext(s.merged as RawThemeInput, s.implied);
+  const r = buildContext(s.merged as RawThemeInput, s.implied, settingsContext(s.grammars.subsystems, s.merged!));
   s.context = r.context;
   emit(s, r.messages);
   for (const b of s.brands) {
     const implied = impliedRegistry(b.theme as RawThemeInput, { grammar: s.grammar });
-    const c = buildContext(b.theme as RawThemeInput, implied.implied);
+    const c = buildContext(b.theme as RawThemeInput, implied.implied, settingsContext(s.grammars.subsystems, b.theme));
     b.implied = implied.implied;
     b.context = c.context;
     emit(s, brandFound(s, b, [...implied.messages, ...c.messages]));
@@ -400,9 +400,9 @@ const notYetKey = (row: NotYet, path: string): Message =>
 /** Stub: the value of each token per mode combination (not built yet). It reports the `fluid` keys it would have built. */
 const valuesStage: StageFn = (s) => {
   emit(s, fluidPaths(s.merged!, s.grammar).map((p) => notYetKey(NOT_YET_KEYS["fluid"]!, p)));
-  if (s.model !== undefined) emit(s, runChecks(s.grammars.subsystems, s.model));
+  if (s.model !== undefined) emit(s, runChecks(s.grammars.subsystems, s.model, { theme: s.merged!, brands: s.brands.filter((b) => b.tokens).map((b) => ({ name: b.name, tokens: b.tokens! })) }));
   // a brand's build reports run on its own model (it has no `structures`: those make the theme's rules, not a brand's)
-  for (const b of s.brands) if (b.context && b.tokens) emit(s, brandFound(s, b, runChecks(s.grammars.subsystems, { context: b.context, tokens: b.tokens, rules: [] })));
+  for (const b of s.brands) if (b.context && b.tokens) emit(s, brandFound(s, b, runChecks(s.grammars.subsystems, { context: b.context, tokens: b.tokens, rules: [] }, { theme: b.theme, brand: b.name })));
   return "stub";
 };
 

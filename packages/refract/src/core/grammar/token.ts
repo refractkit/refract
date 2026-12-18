@@ -118,7 +118,7 @@ const atKeyOf = (rows: readonly ReservedRow[]): StrNode => {
     notIn: [...(atKey.opts.notIn ?? []), ...names],
     notInMsg: (v, path) => {
       const hit = reserved.find(([n]) => kebab(n) === kebab(v))?.[1];
-      return hit ? { ...hit, code: "name.reserved" } : atKey.opts.notInMsg!(v, path);
+      return hit ? { ...hit, code: hit.code ?? "name.reserved" } : atKey.opts.notInMsg!(v, path);
     },
   });
 };
@@ -169,7 +169,7 @@ const ownKey = (slot: Slot, keys: string[]): IssueText | undefined => {
   for (const r of [...(slot.reserved ?? []), ...(slot.childReserved ?? [])]) {
     if (r.field) continue;
     const k = keys.find((x) => r.messages?.[x]);
-    if (k) return { ...r.messages![k]!, code: "name.reserved" };
+    if (k) return { ...r.messages![k]!, code: r.messages![k]!.code ?? "name.reserved" };
   }
   return undefined;
 };

@@ -64,6 +64,8 @@ interface NodeBase<T = unknown> {
   readonly reads?: ReadKind;
   /** What a generator key's data makes (`generates()`): the model's reference pass asks the grammar, so core names no generator. */
   readonly generates?: Generates;
+  /** The entries of this map are page-wide: a scoped child (an island, a `route: "mode"` child) may add one but not replace or remove an inherited one (`pageWide()`). */
+  readonly pageWide?: PageWide;
   /** Data of the composed grammar a hint may use (set on a root by its composition; `checkShape` puts it on the check's sink). */
   readonly hints?: unknown;
   check(value: unknown, path: Path, issues: Issue[]): void;
@@ -705,6 +707,23 @@ export interface Generates {
 export function generates<T extends AnyNode>(g: Generates, n: T): T {
   const p = n.partial;
   return { ...n, generates: g, ...(p && { partial: () => generates(g, p.call(n) as AnyNode) }) } as T;
+}
+
+/**
+ * What a map of page-wide entries says when a child that shares the page with its parent replaces or removes one it inherits (the merge reports it;
+ * the entry's name is the map key). `code` is a registered merge code.
+ */
+export interface PageWide {
+  readonly code: Code;
+  readonly problem: (verb: "replaces" | "removes", name: string) => string;
+  readonly fix: (verb: "replaces" | "removes", name: string) => string;
+  /** Whether two written entries are the same (default: the same data): a restatement in another written form is no change. */
+  readonly same?: (a: unknown, b: unknown) => boolean;
+}
+/** Marks a map's entries as page-wide (`PageWide`). Returns a new node. */
+export function pageWide<T extends AnyNode>(w: PageWide, n: T): T {
+  const p = n.partial;
+  return { ...n, pageWide: w, ...(p && { partial: () => pageWide(w, p.call(n) as AnyNode) }) } as T;
 }
 
 /** Marks what a node's value names (`ReadKind`). Returns a new node. */

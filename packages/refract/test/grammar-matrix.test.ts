@@ -235,7 +235,7 @@ const TS_LOOSER: Rule[] = [
   { name: "pair-count", codes: ["shape.wrong-form"], problem: /light\/dark pair/, reason: "a pair's length is a runtime rule where the index signature admits a list" },
   { name: "markers", codes: ["name.clash", "shape.missing-key", "name.invalid", "shape.unknown-key", "shape.wrong-form"], problem: /\$new|\$replace|a brand changes token values only/, reason: "a marker's place, a lone marker, both markers, and a brand's null and markers: runtime rules over the child form's types (Q575)" },
   { name: "fluid-union", codes: ["shape.wrong-form"], problem: /no large end/, reason: "a fluid range needs base or ratio: the type keeps both optional (the union is not written yet)" },
-  { name: "font-src", codes: ["shape.wrong-form"], problem: /the src .* is relative/, reason: "a font src must be absolute: `string` in the types" },
+  { name: "font-src", codes: ["value.relative-src"], problem: /the src .* is relative/, reason: "a font src must be absolute: `string` in the types" },
   { name: "index-signature", codes: ["shape.too-deep", "shape.unknown-key", "shape.missing-key", "shape.no-branch"], reason: "an index signature admits sibling key types: a token's or child's children, a mode entry's and a part's open keys; it must absorb $description and the metadata keys (Q568, Q525)" },
   { name: "local", codes: ["value.local-place"], reason: "local() is allowed only in a component's declarations: the types have `local` everywhere" },
 ];

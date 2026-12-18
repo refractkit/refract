@@ -14,7 +14,7 @@ import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { CORE_SUBSYSTEM } from "../registry.js";
 import { variableName } from "../names/index.js";
-import type { GeneratorSeed, HookContext, Slice, Subsystem } from "../subsystem.js";
+import type { CheckQuery, GeneratorSeed, HookContext, Slice, Subsystem } from "../subsystem.js";
 import { slotData } from "../subsystem.js";
 import { evaluateExpr } from "../functions/expression.js";
 import type { FunctionTable, KindTable } from "../functions/evaluate.js";
@@ -63,13 +63,13 @@ export interface HookEnv {
 const inDomain = (key: string, path: string): boolean => path === key || path.startsWith(`${key}.`);
 const domainOf = (path: string): string => path.split(".")[0]!;
 
-/** The kinds of value a `tokens` hook or a generator may make: literals, references, derivations and structured values (ADR 0008 decision 3). */
-const VALUE_KINDS: ReadonlySet<string> = new Set(["literal", "ref", "derive", "struct"]);
+/** The kinds of value a `tokens` hook or a generator may make: literals, references, `var()` and external values (the default walk makes them), derivations and structured values (ADR 0008 decision 3). */
+const VALUE_KINDS: ReadonlySet<string> = new Set(["literal", "ref", "var", "external", "derive", "struct"]);
 
 /** The context a hook gets. `walk` and `report` are the only functions on it. */
 function contextOf(sub: Subsystem, slice: Slice, env: HookEnv, out: Message[]): HookContext {
   const settings = Object.fromEntries(Object.entries(sub.schema).filter(([k, sp]) => sp.tag === "setting" && slice[k] !== undefined).map(([k]) => [k, slice[k]]));
-  const data = frozenCopy({ key: sub.key, settings, breakpoints: env.context.breakpoints, containers: env.context.containers, modes: env.context.modes, rootSize: env.context.rootSize });
+  const data = frozenCopy({ key: sub.key, settings, breakpoints: env.context.breakpoints, containers: env.context.containers, modes: env.context.modes, fontFaces: env.context.fontFaces, rootSize: env.context.rootSize });
   return Object.freeze({
     ...data,
     walk: (s: Slice): readonly Token[] => {
@@ -87,7 +87,7 @@ function checkMade(sub: Subsystem, hook: string, key: string, made: readonly Tok
   for (const t of made) {
     if (!inDomain(key, t.path)) throw new HookFailure(sub.key, hook, new Error(`the token "${t.path}" is not under ${key}; it may make tokens of that domain only`));
     if (taken.has(t.path)) throw new HookFailure(sub.key, hook, new Error(`the token "${t.path}" already exists`));
-    if (!t.value || !VALUE_KINDS.has(t.value.kind)) throw new HookFailure(sub.key, hook, new Error(`the token "${t.path}" holds a "${t.value?.kind}" value; a token holds a literal, a reference, a derivation or a structured value`));
+    if (!t.value || !VALUE_KINDS.has(t.value.kind)) throw new HookFailure(sub.key, hook, new Error(`the token "${t.path}" holds a "${t.value?.kind}" value; a token holds a literal, a reference, a var() or external value, a derivation or a structured value`));
     taken.add(t.path);
   }
 }
@@ -233,7 +233,7 @@ function expandGenerators(subsystems: readonly Subsystem[], merged: Readonly<Rec
       const seedDomain = domainOf(t.path);
       const ctx = ctxOf(seedDomain);
       // the seed's domain is a subsystem's, or core's own (no hook context: the generator gets the seed's domain key only)
-      const made = call(g.sub, `generators.${g.name}`, () => g.spec.expand(frozenCopy(use.data), t.path, ctx ?? (Object.freeze({ key: seedDomain, settings: {}, breakpoints: env.context.breakpoints, containers: env.context.containers, modes: env.context.modes, rootSize: env.context.rootSize, walk: () => [], report: (m: Message) => void messages.push(m) }) as HookContext), seedOf(t)));
+      const made = call(g.sub, `generators.${g.name}`, () => g.spec.expand(frozenCopy(use.data), t.path, ctx ?? (Object.freeze({ key: seedDomain, settings: {}, breakpoints: env.context.breakpoints, containers: env.context.containers, modes: env.context.modes, fontFaces: env.context.fontFaces, rootSize: env.context.rootSize, walk: () => [], report: (m: Message) => void messages.push(m) }) as HookContext), seedOf(t)));
       // a token a later layer wrote over one made here wins and keeps the made one's generators it does not write (Q669); the rest of the names are checked below
       const claimed: Token[] = [];
       const kept: Token[] = [];
@@ -293,9 +293,10 @@ export function runStructures(subsystems: readonly Subsystem[], merged: Readonly
 }
 
 /** Step 7: the build-report `checks` (audits run on demand, never here), each on the one frozen model of the theme or of a brand. */
-export function runChecks(subsystems: readonly Subsystem[], model: ThemeModel): Message[] {
+export function runChecks(subsystems: readonly Subsystem[], model: ThemeModel, extra: { theme?: Readonly<Record<string, unknown>>; brand?: string; brands?: readonly { name: string; tokens: readonly Token[] }[] } = {}): Message[] {
   const out: Message[] = [];
-  const query = { model: frozenCopy(model) }; // frozen once, shared by every check
+  // frozen once, shared by every check
+  const query: CheckQuery = { model: frozenCopy(model), theme: frozenCopy(extra.theme ?? {}), ...(extra.brand !== undefined && { brand: extra.brand }), ...(extra.brands && { brands: frozenCopy(extra.brands) }) };
   try {
     for (const sub of subsystems)
       for (const [name, check] of Object.entries(sub.checks ?? {})) {

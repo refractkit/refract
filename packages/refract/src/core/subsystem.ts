@@ -16,6 +16,7 @@ import type { Props, Slot, StepSpec } from "./grammar/token.js";
 import type { Source, StructuredHint } from "./grammar/values.js";
 import type { Context, Expr, Rule, ThemeModel, Token } from "./model/types.js";
 import type { Message } from "./messages/index.js";
+import type { Code } from "./messages/codes.js";
 import { bool, choice, nearest, nil, obj, oneOf, opt } from "./schema/builder.js";
 import type { AnyNode, Case, DefNode, IssueText, Path, Prop } from "./schema/builder.js";
 
@@ -148,6 +149,10 @@ export interface Setting {
   readonly make: (source: Source) => AnyNode | Prop;
   /** A setting of the theme root (typography's `fontFaces`): a brand may not write it (Q462). */
   readonly root?: true;
+  /** The code a brand's refusal of a `root` setting carries (default `shape.wrong-form`): typography's `fontFaces` is `shape.face-placement` (C58). */
+  readonly placement?: Code;
+  /** The setting's written value, normalised, goes into the model's context under `key` (typography's font faces). */
+  readonly context?: { readonly key: keyof Context; readonly build: (written: unknown) => unknown };
 }
 
 export type SlotSpec = TokenSlot | Setting;
@@ -174,6 +179,8 @@ export interface HookContext {
   readonly breakpoints: Context["breakpoints"];
   readonly containers: Context["containers"];
   readonly modes: Context["modes"];
+  /** The font faces, normalised (the `fontFaces` setting's context entry). */
+  readonly fontFaces: Context["fontFaces"];
   readonly rootSize: number;
   /** The default walk of this domain for a slice (what core would have made): a `tokens` hook that only changes some tokens starts from it. Its messages are reported. */
   readonly walk: (slice: Slice) => readonly Token[];
@@ -307,6 +314,12 @@ export type StructuresHook = (slice: Slice, context: HookContext) => readonly Ru
 /** What `checks` read: the finished model, frozen. */
 export interface CheckQuery {
   readonly model: ThemeModel;
+  /** PROVISIONAL (removed in M1.T4, when component rules join the model and C56 reads the rules): the merged raw theme (of the brand, in a brand's run), frozen, for a check about what the model does not hold yet (a component's `css`). */
+  readonly theme: Readonly<Record<string, unknown>>;
+  /** Set in a brand's own run: the brand's name. A check about the theme as a whole (a face no token names) skips it. */
+  readonly brand?: string;
+  /** In the theme's run: each brand's tokens, for a check that must count a brand's use (a family only a brand names). */
+  readonly brands?: readonly { readonly name: string; readonly tokens: readonly Token[] }[];
 }
 /** `checks`: findings on the finished model. PROVISIONAL: the query is `{ model }` until core's query lands. A brand's build reports run on its own model. A build report joins every build's messages; an audit runs only on demand. */
 export interface CheckSpec {
@@ -335,7 +348,7 @@ export type HookName = (typeof HOOKS)[number];
 export const token = (kind: string, options: TokenOptions = {}): TokenSlot => ({ tag: "token", kind, ...options });
 
 /** A non-token key of the slice. */
-export const setting = (make: (source: Source) => AnyNode | Prop, o: { root?: true } = {}): Setting => ({ tag: "setting", make, ...(o.root && { root: true as const }) });
+export const setting = (make: (source: Source) => AnyNode | Prop, o: { root?: true; placement?: Code; context?: Setting["context"] } = {}): Setting => ({ tag: "setting", make, ...(o.root && { root: true as const }), ...(o.placement && { placement: o.placement }), ...(o.context && { context: o.context }) });
 
 export interface KeyOptions {
   /** The scale key: `"length"` slots take `precision`, the others round by their kind (`KindSpec.rounding`). */
@@ -626,7 +639,8 @@ export function fluidSlotsOf(source: Source, sub: Subsystem): string[] {
 
 /** What a brand says of a key it may not write (Q575): `root` settings are the theme root's, the rest are rules. */
 const BRAND_TOKENS_ONLY: IssueText = { problem: "a brand changes token values only", fix: "make it a child file with a themes entry" };
-const brandRoot = (domain: string, key: string): IssueText => ({
+const brandRoot = (domain: string, key: string, code?: Code): IssueText => ({
+  ...(code && { code }),
   problem: `"${key}" is set once, at the theme root (${domain}.${key})`,
   fix: `move it to ${domain}.${key} in the theme; a brand changes which values tokens take, not what the root declares`,
 });
@@ -644,7 +658,7 @@ export function brandDomainOf(source: Source, sub: Subsystem, table: SlotTable):
   const lengths = Object.entries(sub.schema).some(([k, sp]) => sp.tag === "token" && "fluid" in (sp.extras?.(source, kindOf(sub, sp.kind, `${sub.key}.${k}`)) ?? {}));
   for (const [k, spec] of Object.entries(sub.schema)) {
     const where = `${sub.key}.${k}`;
-    if (spec.tag === "setting") deny[k] = spec.root ? brandRoot(sub.key, k) : BRAND_TOKENS_ONLY;
+    if (spec.tag === "setting") deny[k] = spec.root ? brandRoot(sub.key, k, spec.placement) : BRAND_TOKENS_ONLY;
     else if (k === "*") rest = table.slot(spec, kindOf(sub, spec.kind, where), source, where, "*", sub.key, lengths);
     else props[k] = opt(child(table.slot(spec, kindOf(sub, spec.kind, where), source, where, k, sub.key, lengths)));
   }
@@ -655,4 +669,18 @@ export function brandDomainOf(source: Source, sub: Subsystem, table: SlotTable):
       ? { ...common, rest: { key: tokenName(rest.reserved), value: child(rest) }, kebabUnique: true, where: sub.key, what: `the ${sub.key} domain of a brand` }
       : { ...common, where: `${sub.key} of a brand (keys: ${Object.keys(props).join(", ")})`, what: `the ${sub.key} domain of a brand` },
   );
+}
+
+/** The context keys core builds itself: a setting's `context` may not use one. */
+export const CORE_CONTEXT_KEYS: readonly string[] = ["breakpoints", "containers", "modes", "vocabulary", "kinds", "axes", "rootSize", "queryUnit"];
+
+/** What the settings of the subsystems put in the context (`Setting.context`), from the merged raw theme: the keys the settings name, each from its written value. */
+export function settingsContext(subsystems: readonly Subsystem[], merged: Readonly<Record<string, unknown>>): Partial<Context> {
+  const out: Record<string, unknown> = {};
+  for (const sub of subsystems) {
+    const slice = merged[sub.key];
+    for (const [k, spec] of Object.entries(sub.schema))
+      if (spec.tag === "setting" && spec.context) out[spec.context.key] = spec.context.build(typeof slice === "object" && slice !== null ? (slice as Record<string, unknown>)[k] : undefined);
+  }
+  return out as Partial<Context>;
 }

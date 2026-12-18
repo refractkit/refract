@@ -308,6 +308,7 @@ describe("types", () => {
         vocabulary: { states: [{ name: "hover", core: true, band: "interactive", position: 0 }, { name: "disabled", core: true, band: "invalid-disabled", position: 3 }], pseudoElements: ["before"] },
         kinds: ["color", "length", "number", "string"],
         axes: { "components.button": { kind: { values: ["solid", "soft"], default: "solid", order: 0 } } },
+        fontFaces: [],
         rootSize: 16,
         queryUnit: "px",
       },

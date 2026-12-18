@@ -4,6 +4,7 @@
 // utilities' per-name rule (M1.T3.S9), not a registration error.
 import { CORE_CATALOGUE, CORE_FUNCTIONS, CORE_GENERATORS } from "./core-registry.js";
 import { BASE_KINDS } from "./kinds.js";
+import { CORE_CONTEXT_KEYS } from "./subsystem.js";
 import type { Subsystem } from "./subsystem.js";
 
 export const CORE_OWNER = "core";
@@ -36,7 +37,16 @@ function registrations(sub: Subsystem): [Namespace, string][] {
 export function checkRegistry(subsystems: readonly Subsystem[]): void {
   const owners = new Map<string, string>();
   const keys = new Set<string>();
+  const contextKeys = new Map<string, string>();
   for (const sub of [CORE_SUBSYSTEM, ...subsystems]) {
+    for (const [k, spec] of Object.entries(sub.schema)) {
+      if (spec.tag !== "setting" || !spec.context) continue;
+      const key = spec.context.key as string;
+      if (CORE_CONTEXT_KEYS.includes(key)) throw new Error(`registry: ${sub.key}.${k} puts "${key}" in the context, which is core's own key`);
+      const other = contextKeys.get(key);
+      if (other !== undefined) throw new Error(`registry: the context key "${key}" is claimed by both ${other} and ${sub.key}.${k}`);
+      contextKeys.set(key, `${sub.key}.${k}`);
+    }
     if (keys.has(sub.key)) throw new Error(`registry: two subsystems share the key "${sub.key}"`);
     keys.add(sub.key);
     const own = new Set<string>();

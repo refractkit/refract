@@ -299,6 +299,41 @@ export interface AxisInfo {
   order: number;
 }
 
+/** A font file's format as `@font-face` `format()` spells it, from the file extension (`woff2`, `woff`, `ttf` is `truetype`, `otf` is `opentype`). */
+export type FontFormat = "woff2" | "woff" | "truetype" | "opentype";
+/** One `@font-face` face of a family (ADR 0002 decision 9, Q674): the descriptors as written, with the defaults filled. */
+export interface FontFace {
+  /** The font files, as written (root-absolute paths or full URLs; `fontsBase` is the print's), each with its format: from the extension (a `data:` URL: from its MIME type); `null` for one the build does not know (the file is still listed, with no `format()`). */
+  src: readonly { url: string; format: FontFormat | null }[];
+  /** The weight as text: `"400"` (the default when none is written) or a range `"100 900"`. */
+  weight: string;
+  style?: string;
+  stretch?: string;
+  /** `swap` unless written. */
+  display: string;
+  unicodeRange?: string;
+  /** Present when the face says `preload: true`: what the manifest lists (the first `src`, its MIME type from the extension, no type for an unknown extension). Never on a `data:` URL: there is nothing to fetch. */
+  preload?: { href: string; type?: string; crossorigin: "anonymous" };
+}
+/** A family's fallback metrics: an `"<Family> Fallback"` face over `local()` (ADR 0002 decision 9). */
+export interface FontFallback {
+  /** The fallback face's own family name, `"<Family> Fallback"`: what the stacks name and the print declares. */
+  family: string;
+  local: string;
+  sizeAdjust?: string;
+  ascentOverride?: string;
+  descentOverride?: string;
+  lineGapOverride?: string;
+}
+/** The faces of one family: document-wide definitions that `fontFamily` tokens refer to by name, merged across child themes by family. */
+export interface FontFamilyFaces {
+  family: string;
+  faces: readonly FontFace[];
+  fallback?: FontFallback;
+  /** `typography.fontFaces.Inter`. */
+  source: Source;
+}
+
 /** The shared definitions tokens and rules refer to (ADR 0001 decision 1). */
 export interface Context {
   breakpoints: readonly Breakpoint[];
@@ -311,6 +346,8 @@ export interface Context {
   kinds: readonly string[];
   /** The component axes registry: owner path (`components.button`) to axis name to its info. Beside ADR 0001 decision 1, which puts axes on the component: the order pass and `resolve()` read them here (the ADR needs this amendment). */
   axes: Readonly<Record<string, Readonly<Record<string, AxisInfo>>>>;
+  /** The font faces, one entry per family in written order (`typography.fontFaces`, normalised; the print is M1.T6.S21's). */
+  fontFaces: readonly FontFamilyFaces[];
   /** Pixels per `rem`, for targets without it. */
   rootSize: number;
   /** The unit media thresholds print in (ADR 0002 decision 13); container thresholds always print px. */

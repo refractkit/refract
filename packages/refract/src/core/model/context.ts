@@ -332,9 +332,9 @@ function buildStates(written: Raw["states"], messages: Message[]): StateInfo[] {
 /**
  * Builds the context from what the raw theme writes, with `implied` (M1.T2.S10) under it. The one merge rule: a written `breakpoints`
  * replaces the implied set; a written container replaces the implied one of its name; a mode's implied `values` are overridden key by key
- * (see `buildModes`). States are never implied. `kinds` and `axes` are later steps'; `rootSize` is 16 and `queryUnit` px unless written.
+ * (see `buildModes`). `extras` is what the subsystems' settings put in the context (`settingsContext`: the font faces). States are never implied. `kinds` and `axes` are later steps'; `rootSize` is 16 and `queryUnit` px unless written.
  */
-export function buildContext(raw: Raw, implied?: ImpliedRegistry): BuiltContext {
+export function buildContext(raw: Raw, implied?: ImpliedRegistry, extras: Partial<Context> = {}): BuiltContext {
   const messages: Message[] = [];
   const rootSize = raw.rootSize ?? 16;
   const containers = { ...(implied?.containers as object), ...(raw.containers as object) } as Raw["containers"];
@@ -345,8 +345,10 @@ export function buildContext(raw: Raw, implied?: ImpliedRegistry): BuiltContext 
     vocabulary: { states: buildStates(raw.states, messages), pseudoElements: [...PSEUDOS] },
     kinds: [],
     axes: {},
+    fontFaces: [],
     rootSize,
     queryUnit: raw.queryUnit ?? "px",
+    ...extras,
   };
   return { context, messages };
 }

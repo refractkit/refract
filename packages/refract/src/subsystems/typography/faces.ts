@@ -5,9 +5,10 @@
 //   Inter: { faces: <src | face | list>, fallback: { local, … } }  faces with fallback metrics
 // Shape only: that a face names a family some token uses, and that a weight sits in a range, are the model's. A face is
 // atomic: a child theme replaces a family's faces whole, or removes the family with `null`.
-import { arr, bool, choice, def, num, obj, oneOf, opt, req, str } from "../../core/schema/index.js";
+import { arr, bool, choice, def, num, obj, oneOf, opt, pageWide, req, str } from "../../core/schema/index.js";
 import type { IssueText, ObjNode, RefineIssue } from "../../core/schema/index.js";
 import { META } from "../../core/grammar/index.js";
+import { buildFontFaces } from "./face-data.js";
 import type { ReservedRow } from "../../core/grammar/index.js";
 
 const WRONG = (problem: string, fix: string): IssueText => ({ problem, fix, code: "shape.wrong-form" });
@@ -20,7 +21,7 @@ const srcMessage = (v: string): IssueText => {
   return {
     problem: `the src ${JSON.stringify(v)} is relative, and a face is printed after fontsBase`,
     fix: `write a path from the root (${JSON.stringify(`/${path}`)}), which fontsBase is put in front of, or a full URL (https://…)`,
-    code: "shape.wrong-form",
+    code: "value.relative-src",
   };
 };
 const src = def("FaceSrc", () => str({ pattern: /^(?:\/|https?:\/\/|data:)/, what: "a font file URL", patternMsg: srcMessage }));
@@ -143,20 +144,32 @@ const family = def(
   { atomic: true },
 );
 const familyName = str({
-  pattern: /\S/,
+  pattern: /^(?=.*\S)[^"']*$/,
   notIn: ["__proto__", "constructor", "prototype"],
   what: "a family name",
-  patternMsg: () => WRONG("a family name is not empty", 'key each family by its name ("Inter")'),
+  patternMsg: (v) => (/["']/.test(v) ? WRONG(`the family name ${JSON.stringify(v)} has a quote`, 'write the name without quotes (Inter, Playfair Display); the stacks quote it where CSS needs it') : WRONG("a family name is not empty", 'key each family by its name ("Inter")')),
   notInMsg: (v) => ({ problem: `${JSON.stringify(v)} is reserved here`, fix: "rename the family", code: "name.reserved" }),
 });
 
 /** `typography.fontFaces`: family name → faces. A child theme removes a family with `null`. */
-export const fontFaces = obj(META, { rest: { key: familyName, value: family }, what: "the font faces (family → faces)", minProps: { n: 1, msg: { problem: "an empty fontFaces map", fix: 'add a family (fontFaces: { Inter: "/fonts/inter.woff2" }), or remove fontFaces', code: "shape.empty" }, inPartial: false } });
+export const fontFaces = pageWide(
+  {
+    code: "merge.face-replaced",
+    problem: (verb, name) =>
+      verb === "replaces"
+        ? `replaces the inherited family ${JSON.stringify(name)}: this theme shares the page with its parent and @font-face is page-wide, so the parent's ${JSON.stringify(name)} would change too`
+        : `removes the inherited family ${JSON.stringify(name)}, which has no effect: this theme shares the page with its parent and the parent's faces stay on the page`,
+    fix: (verb, name) => (verb === "replaces" ? `rename the family (${JSON.stringify(`${name} Nova`)}) and name it in this theme's fontFamily tokens` : "drop the line"),
+    // a restatement in another written form (one line against a face object) is the same faces
+    same: (a, b) => JSON.stringify(buildFontFaces({ x: a })[0]?.faces) === JSON.stringify(buildFontFaces({ x: b })[0]?.faces) && JSON.stringify(buildFontFaces({ x: a })[0]?.fallback) === JSON.stringify(buildFontFaces({ x: b })[0]?.fallback),
+  },
+  obj(META, { rest: { key: familyName, value: family }, what: "the font faces (family → faces)", minProps: { n: 1, msg: { problem: "an empty fontFaces map", fix: 'add a family (fontFaces: { Inter: "/fonts/inter.woff2" }), or remove fontFaces', code: "shape.empty" }, inPartial: false } }),
+);
 
 /** `fontFaces` is the theme root's: a token's mode entry, `at` entry or child may not be named so (faces are document-wide). */
 export const FONT_FACES_ROW: ReservedRow = {
   names: ["fontFaces"],
   why: "the font faces are the theme root's",
   root: true,
-  messages: { fontFaces: { problem: '"fontFaces" is set once, at the theme root (typography.fontFaces)', fix: "move the faces to typography.fontFaces; a brand, a mode or a breakpoint changes which family a token names (fontFamily), not which faces exist" } },
+  messages: { fontFaces: { problem: '"fontFaces" is set once, at the theme root (typography.fontFaces)', fix: "move the faces to typography.fontFaces; a brand, a mode or a breakpoint changes which family a token names (fontFamily), not which faces exist", code: "shape.face-placement" } },
 };

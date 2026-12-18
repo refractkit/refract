@@ -5,6 +5,8 @@ import type { SubKindData } from "../../core/kinds.js";
 import { opt } from "../../core/schema/index.js";
 import { defineSubsystem, keys, setting, token } from "../../core/subsystem.js";
 import { FONT_FACES_ROW, fontFaces } from "./faces.js";
+import { buildFontFaces } from "./face-data.js";
+import { fontFamilyTokens, typographyChecks } from "./face-model.js";
 import { fontStackProblem } from "./fonts.js";
 
 
@@ -38,6 +40,9 @@ export const typography = defineSubsystem({
     lineHeight: { literal: lineHeight, join: true, ...subKind(LINE_HEIGHT) },
     textTransform: { literal: textTransform },
   },
+  // the fallback face joins the stacks that name its family (Q675); C55 and C56 read the faces against the tokens and the declarations that use them
+  tokens: fontFamilyTokens,
+  checks: typographyChecks,
   schema: {
     fontFamily: token("fontFamily", { reserved }),
     fontSize: token("length", length),
@@ -45,6 +50,6 @@ export const typography = defineSubsystem({
     lineHeight: token("lineHeight", { reserved }),
     letterSpacing: token("length", { unit: "em", extras: keys({ unit: ["em", "px"] }), reserved }), // em by default, negatives allowed
     textTransform: token("textTransform", { reserved }),
-    fontFaces: setting(() => opt(fontFaces), { root: true }),
+    fontFaces: setting(() => opt(fontFaces), { root: true, placement: "shape.face-placement", context: { key: "fontFaces", build: buildFontFaces } }),
   },
 });

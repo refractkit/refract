@@ -144,7 +144,7 @@ describe("2. rejected, with a fix", () => {
   });
   it("fontFaces: a mode entry, a relative src", () => {
     const [m] = fail(theme({ typography: { fontFamily: { base: "Inter", modes: { theme: { dark: { fontFaces: "/a.woff2" } } } } } }));
-    expect(m).toMatchObject({ code: "name.reserved", path: "typography.fontFamily.modes.theme.dark.fontFaces" });
+    expect(m).toMatchObject({ code: "shape.face-placement", path: "typography.fontFamily.modes.theme.dark.fontFaces" });
     expect(m!.fix).toContain("typography.fontFaces");
     fail(theme({ typography: { fontSize: { base: 16, modes: { density: { compact: { fontFaces: "/a.woff2" } } } } } }));
     const rel = fail(font({ Inter: "fonts/inter.woff2" }));
@@ -357,7 +357,7 @@ describe("77b. review fixes (Q573, Q574, F3-F11)", () => {
 
   it("F9: fontFaces in an at entry gets the root-only message", () => {
     const [m] = fail(theme({ typography: { fontSize: { base: 16, at: { fontFaces: 18 } } } }));
-    expect(m).toMatchObject({ code: "name.reserved", path: "typography.fontSize.at.fontFaces" });
+    expect(m).toMatchObject({ code: "shape.face-placement", path: "typography.fontSize.at.fontFaces" });
     expect(m!.fix).toContain("typography.fontFaces");
     pass(theme({ typography: { fontSize: { base: 16, at: { md: 18 } } }, colors: { a: { palette: "p", at: { md: 1 } } } }));
   });

@@ -2,12 +2,13 @@
 import { kebab } from "../names/index.js";
 import { str } from "../schema/builder.js";
 import type { IssueText, Path, StrNode } from "../schema/builder.js";
+import type { Code } from "../messages/codes.js";
 
 export interface ReservedRow {
   names: readonly string[];
   why: string;
   /** Per-name text (Q545): what to write instead, with the intended form. The problem is a statement, the fix an instruction. */
-  messages?: Readonly<Record<string, { problem: string; fix: string }>>;
+  messages?: Readonly<Record<string, { problem: string; fix: string; code?: Code }>>;
   /** The row names the fields of a structured kind: a child holding one of them but not the kind's required key gets that field's message (`messages` may name more fields than `names` reserves). */
   field?: true;
   /** What a value of the structured kind is called in a message ("shadow layer"); default: the kind. */
@@ -117,7 +118,7 @@ export const invalid = (v: string): IssueText => {
 /** A name node: letters, digits, `-`, `_`, starting with a letter or digit; not reserved at its position (kebab forms compared). */
 export function name(o: NameOptions = {}): StrNode {
   const rows = [RESERVED.everyName, ...(o.reserved ?? [])] as readonly ReservedRow[];
-  const why = new Map<string, { name: string; why: string; msg?: { problem: string; fix: string } }>();
+  const why = new Map<string, { name: string; why: string; msg?: { problem: string; fix: string; code?: Code } }>();
   for (const r of rows) for (const n of r.names) if (!why.has(kebab(n))) why.set(kebab(n), { name: n, why: r.why, msg: r.messages?.[n] });
   return str({
     pattern: /^[A-Za-z0-9][A-Za-z0-9_-]*$/,
@@ -133,7 +134,7 @@ export function name(o: NameOptions = {}): StrNode {
       const canon = JSON.stringify(hit.name);
       if (!hit.msg) return { problem: v === hit.name ? `${written} is reserved here: ${hit.why}` : `${written} prints as ${canon}, which is reserved here: ${hit.why}`, fix: "rename it", code: "name.reserved" };
       const problem = v === hit.name ? hit.msg.problem : hit.msg.problem.replace(canon, `${written} (the name ${canon})`);
-      return { problem, fix: hit.msg.fix, code: "name.reserved" };
+      return { problem, fix: hit.msg.fix, code: hit.msg.code ?? "name.reserved" };
     },
   });
 }

@@ -148,7 +148,7 @@ describe("3. core calls the hooks in decision 4's order, each with its slice and
     for (const h of ["tokens", "structures"]) {
       expect(seen[`${h} alpha`]!.slice).toEqual({ a: 1 });
       expect(seen[`${h} beta`]!.slice).toEqual({ a: 2 });
-      expect(Object.keys(seen[`${h} alpha`]!.ctx).sort()).toEqual(["breakpoints", "containers", "key", "modes", "report", "rootSize", "settings", "walk"]);
+      expect(Object.keys(seen[`${h} alpha`]!.ctx).sort()).toEqual(["breakpoints", "containers", "fontFaces", "key", "modes", "report", "rootSize", "settings", "walk"]);
       expect(seen[`${h} alpha`]!.ctx.key).toBe("alpha");
     }
   });
@@ -191,7 +191,7 @@ describe("3. core calls the hooks in decision 4's order, each with its slice and
     expect(errs(await bad([tk("elsewhere.x", "number", "1")]))[0]).toMatchObject({ code: "build.hook-failed", path: "wrong" });
     expect(errs(await bad([tk("elsewhere.x", "number", "1")]))[0]!.problem).toMatch(/wrong\.tokens: the token "elsewhere\.x" is not under wrong/);
     expect(errs(await bad([tk("wrong.x", "number", "1"), tk("wrong.x", "number", "2")]))[0]!.problem).toMatch(/already exists/);
-    expect(errs(await bad([{ ...tk("wrong.x", "number", "1"), value: { kind: "local", path: "x" } }]))[0]!.problem).toMatch(/a literal, a reference, a derivation or a structured value/);
+    expect(errs(await bad([{ ...tk("wrong.x", "number", "1"), value: { kind: "local", path: "x" } }]))[0]!.problem).toMatch(/a literal, a reference, a var\(\) or external value, a derivation or a structured value/);
   });
   it("a throwing hook is an error message naming the hook and the cause; build() resolves and the adapters do not run", async () => {
     const boom = toy("boom", { structures: () => { throw new Error("kaboom"); } });
