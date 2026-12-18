@@ -26,9 +26,9 @@ describe("the ./config entry's runtime exports", () => {
 });
 
 describe("the ./build entry's runtime exports", () => {
-  it("are `build` alone, and it is not in the main entry (a theme file does not carry the compiler)", async () => {
+  it("are `build` and the JSON reader that feeds its `positions` (`parseJson`; M1.T2.S9), and `build` is not in the main entry (a theme file does not carry the compiler)", async () => {
     const entry = await import("../src/build");
-    expect(Object.keys(entry)).toEqual(["build"]);
+    expect(Object.keys(entry).sort()).toEqual(["build", "parseJson"]);
     expect("build" in api).toBe(false);
   });
 });

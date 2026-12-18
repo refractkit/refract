@@ -7,3 +7,6 @@ import { RawTheme, RawThemeJson } from "./subsystems/index.js";
 export const build = createBuild({ ts: RawTheme, json: RawThemeJson });
 export type { BuildAdapter, BuildAdapterInput, BuildOptions, BuildResult, Files, StageTrace } from "./core/build/build.js";
 export type { Message } from "./core/messages/index.js";
+export { parseJson } from "./core/build/json-positions.js";
+export type { Locator, ParsedJson, Range } from "./core/build/json-positions.js";
+export type { LoadedLayer } from "./core/model/merge.js";

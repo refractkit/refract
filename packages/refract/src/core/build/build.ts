@@ -35,7 +35,7 @@ import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
 import type { ImpliedRegistry } from "../model/context.js";
 import { buildMerged } from "../model/merge.js";
-import type { BrandMerge } from "../model/merge.js";
+import type { BrandMerge, Layer } from "../model/merge.js";
 import type { ExtendsTarget } from "../model/merge.js";
 import { impliedRegistry } from "../model/registry.js";
 import { buildTokens, tokenSlotsOf } from "../model/tokens.js";
@@ -45,6 +45,8 @@ import { validateReferences } from "../model/validate-refs.js";
 import { checkShape, formatPath, isPlain } from "../schema/index.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
+import { orderByPosition, placeMessage, writerLayer } from "./json-positions.js";
+import type { Locator } from "./json-positions.js";
 import { dedupe, effectiveLevels, levelMap, messageKey, sortMessages } from "./levels.js";
 import type { MessageLevel } from "./levels.js";
 
@@ -75,6 +77,12 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
   load?: (target: ExtendsTarget) => unknown | Promise<unknown>;
   /** The adapters that are installed, by their `use` name (`css`, `@acme/adapter`): the name resolver the CLI or a bundler fills. A named instance that is not here fails alone. An instance may also carry the adapter itself as its `use`. */
   adapters?: Readonly<Record<string, BuildAdapter>>;
+  /**
+   * Where the theme's own paths are, when it was read from JSON (`parseJson(text, file).locate`): a message about a path the own file wrote gets `file:line:col`. A parent's positions
+   * come with the parent: `load` returns `{ theme, format, locate }` for it (a plain theme object keeps paths only). Which layer wrote a path is always worked out (`theme` and
+   * `file` name it, the last layer that wrote the path, Q618); the positions only add line and column.
+   */
+  locate?: Locator;
   /** The run's `--strict`: every `build.not-yet` warning is an error, over the `messages` map (conventions C40). */
   strict?: boolean;
 }
@@ -106,6 +114,7 @@ interface State {
   input: Dict;
   options: BuildOptions;
   grammar: AnyNode;
+  grammars: Grammars;
   written: RefractConfig | undefined;
   config?: ResolvedConfig;
   theme?: ResolvedTheme;
@@ -116,6 +125,8 @@ interface State {
   outside: { config: Set<string>; adapters: Set<string> };
   shape: Message[];
   merged?: Dict;
+  /** The `extends` chain, root first: each layer's label, kind, format, positions and what it wrote. */
+  layers?: Layer[];
   /** The brands' full forms (an unscoped theme's own and inherited), each run through the same passes; its faults are reported under `brands.<name>`. */
   brands: BrandRun[];
   /** Adapter objects an instance carried as its `use`, by the generated name the config holds. */
@@ -274,6 +285,9 @@ const mergeStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   const own = s.options.json === true || s.input["format"] !== undefined ? s.input : { format: 2, ...s.input };
   const r = await buildMerged(own, {
     grammar: s.grammar,
+    jsonGrammar: s.grammars.json,
+    ...(s.options.json === true && { json: true }),
+    ...(s.options.locate !== undefined && { locate: s.options.locate }),
     load: s.options.load ?? ((target) => { throw new Error(`no loader was given to read ${target.kind === "file" ? target.path : target.name}`); }),
     ...(s.options.file !== undefined && { file: s.options.file }),
     ...(theme.kind !== "unscoped" && { route: theme.kind }),
@@ -285,6 +299,9 @@ const mergeStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   const own_ = r.chain[r.chain.length - 1];
   const added = emit(s, r.messages.map((m) => (m.theme === undefined || m.theme === own_ || m.theme === "(this theme)" ? { ...m, theme: s.label } : m)));
   s.merged = r.theme;
+  s.layers = r.layers;
+  // a chain with a JSON layer is read with the JSON grammar from here on (a JSON theme and a TS theme build to one model)
+  s.grammar = r.grammar;
   s.brands = r.brands.map((b: BrandMerge) => ({ name: b.name, theme: b.theme }));
   if (added.some(isError)) s.stopped = true;
   return "ran";
@@ -340,7 +357,7 @@ const referencesStage: StageFn = (s) => {
 };
 
 const literalsStage: StageFn = (s) => {
-  const source = s.options.json === true ? "json" : "ts";
+  const source = s.grammar === s.grammars.json ? "json" : "ts";
   emit(s, validateLiterals(s.merged as RawThemeInput, { context: s.context!, tokens: s.tokens! }, { grammar: s.grammar, source, shape: s.shape }));
   for (const b of s.brands) emit(s, brandFound(s, b, validateLiterals(b.theme as RawThemeInput, { context: b.context!, tokens: b.tokens! }, { grammar: s.grammar, source })));
   return "ran";
@@ -451,6 +468,38 @@ const stagesFor = (grammarOf: (s: State) => { full: AnyNode; partial: AnyNode })
   { name: "adapters", gate: "adapters", run: adaptersStage },
 ];
 
+/**
+ * Each theme message names the layer that wrote its path (the last layer that holds it, Q618; a merge message already names its layer) and gets the line and column that layer's
+ * positions give it. The own layer's file is the run's `file`; a parent's is its path when it is a file, and none when it is a package or an inline object.
+ */
+function positioned(s: State, messages: Message[]): Message[] {
+  const layers = s.layers;
+  // the run stopped before the merge (a shape error, a config error): every message is the theme's own
+  if (layers === undefined || layers.length === 0) {
+    const locate = s.options.locate;
+    if (locate === undefined) return messages;
+    return orderByPosition(messages.map((m) => (s.outside.config.has(messageKey(m)) || s.outside.adapters.has(messageKey(m)) ? m : placeMessage(m, locate, s.options.file))));
+  }
+  const top = layers.length - 1;
+  const out = messages.map((m0) => {
+    if (s.outside.config.has(messageKey(m0)) || s.outside.adapters.has(messageKey(m0))) return m0;
+    let w = top;
+    if (layers.length > 1) {
+      const named = m0.theme === undefined || m0.theme === s.label ? -1 : layers.findIndex((l, i) => i < top && l.label === m0.theme);
+      w = named >= 0 ? named : writerLayer(layers.map((l) => l.theme), m0.path);
+    }
+    const layer = layers[w]!;
+    let m: Message = w === top ? m0 : { ...m0, theme: layer.label };
+    if (w !== top) {
+      const { file: _drop, ...rest } = m;
+      m = layer.kind === "file" ? { ...rest, file: layer.label } : rest;
+    }
+    const file = w === top ? s.options.file : layer.kind === "file" ? layer.label : undefined;
+    return layer.locate === undefined ? m : placeMessage(m, layer.locate, file);
+  });
+  return orderByPosition(out);
+}
+
 const isAdapterMessage = (m: Message): boolean => m.code.startsWith("adapter.");
 
 /**
@@ -477,6 +526,7 @@ export function createBuild(grammars: Grammars): (raw: unknown, config?: Refract
       inline: {},
       options,
       grammar: options.json === true ? grammars.json : grammars.ts,
+      grammars,
       written: config,
       label: "theme",
       messages: [],
@@ -502,7 +552,7 @@ export function createBuild(grammars: Grammars): (raw: unknown, config?: Refract
     return {
       ...(!failed && s.model !== undefined && { model: s.model }),
       outputs: failed ? {} : s.outputs,
-      messages: sortMessages(s.merged ?? s.input, s.messages, s.outside),
+      messages: positioned(s, sortMessages(s.merged ?? s.input, s.messages, s.outside)),
       stages: s.trace,
     };
   };

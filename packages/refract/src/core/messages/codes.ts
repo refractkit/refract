@@ -27,6 +27,8 @@ export const CODES = {
   "shape.function-value": code("error", "shape", "function-value"),
   "shape.no-branch": code("error", "shape", "no-branch"),
   "shape.not-json": code("error", "shape", "not-json"),
+  "shape.json-syntax": code("error", "shape", "json-syntax"),
+  "shape.duplicate-key": code("warning", "shape", "duplicate-key"),
   "name.reserved": code("error", "name", "reserved"),
   "name.invalid": code("error", "name", "invalid"),
   "name.clash": code("error", "name", "clash"),

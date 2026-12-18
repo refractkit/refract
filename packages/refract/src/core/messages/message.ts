@@ -41,13 +41,14 @@ export interface Message {
 }
 
 /**
- * Text form: `[<file>:<line>:<col> ]<level>[<code>] <path>[ in <theme>]: <problem>[; <fix>][ (also: <source>[ in <theme>], …)]`
+ * Text form: `[<file>:<line>:<col>: ]<level>[<code>] <path>[ in <theme>]: <problem>[; <fix>][ (also: <source>[ in <theme>], …)]`
  * (C1 with the level and code before the path, Q523). The ` (<condition>)` part after the path is left out until
  * conditions exist. The theme root path "" prints as `(root)`.
  */
 export function formatMessage(m: Message): string {
   let out = "";
-  if (m.file !== undefined) out += `${m.file}${m.line !== undefined ? `:${m.line}${m.col !== undefined ? `:${m.col}` : ""}` : ""} `;
+  // C1: `file:line:col: ` with the colon at the end, as gcc and eslint print it, so editor problem matchers read it
+  if (m.file !== undefined) out += `${m.file}${m.line !== undefined ? `:${m.line}${m.col !== undefined ? `:${m.col}` : ""}` : ""}: `;
   out += `${m.level}[${m.code}] ${m.path === "" ? "(root)" : m.path}`;
   if (m.theme) out += ` in ${m.theme}`;
   out += `: ${m.problem}`;

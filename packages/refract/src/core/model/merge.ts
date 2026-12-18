@@ -22,6 +22,7 @@ import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import { checkShape, formatPath, isPlain, testHolds } from "../schema/index.js";
 import type { AnyNode, ArrNode, ChoiceNode, ObjNode, PathSegment } from "../schema/index.js";
+import type { Locator } from "../build/json-positions.js";
 import { conditionKey, parseIf } from "./condition.js";
 import { STANDARD_BREAKPOINTS } from "./context.js";
 import { factsOf, hasPath, referencesOf, resolves } from "./refs.js";
@@ -989,14 +990,43 @@ export function checkMerged(theme: object, grammar: AnyNode, from?: { child: str
  */
 export type ExtendsTarget = { kind: "file"; path: string; spec: string } | { kind: "package"; name: string };
 export interface ResolveOptions extends MergeOptions {
-  /** Reads a parent. Injected, so core never touches the disk or a module system; may be async; may return a module (`{ default }`). */
+  /**
+   * Reads a parent. Injected, so core never touches the disk or a module system; may be async; may return a module (`{ default }`). It may return the theme as it is, or
+   * `{ theme, format?, locate? }` (a `LoadedLayer`) to say which grammar the file is written in and where its paths are (`parseJson(text).locate`).
+   */
   load: (target: ExtendsTarget) => unknown | Promise<unknown>;
   /** The file the theme was read from: a relative `extends` path is resolved against its folder, so it is required for one. */
   file?: string;
+  /** The grammar of a JSON layer: given, a chain with a JSON layer is merged, checked and built with it (`grammar` is the TS one). A JSON theme and a TS theme build to one model (ADR 0001 decision 11). */
+  jsonGrammar?: AnyNode;
+  /** The own theme is written as JSON (the JSON grammar, `"{path}"` aliases). */
+  json?: boolean;
+  /** Where the own theme's paths are, when it was read from JSON. */
+  locate?: Locator;
+}
+/** What a loader may return for a parent: the theme, with the format it is written in and where its paths are. A raw theme has no key `theme`, so this is told by its `theme` key. */
+export interface LoadedLayer {
+  theme: object;
+  format?: "json" | "ts";
+  locate?: Locator;
+}
+/** One layer of the chain, root first. */
+export interface Layer {
+  label: string;
+  /** `file`: a path; `package`: a name the caller resolves; `inline`: an object written in the `extends` key, or the theme itself with no file. */
+  kind: "file" | "package" | "inline";
+  format: "json" | "ts";
+  locate?: Locator;
+  /** What this layer wrote (the raw theme as its file holds it, with its `extends` key). */
+  theme: Dict;
 }
 export interface ResolveResult extends MergeResult {
-  /** The layers, root first: a file path, a package name, or `(imported theme)`; the last is the theme itself. */
+  /** The layers' labels, root first: a file path, a package name, or `(imported theme)`; the last is the theme itself. */
   chain: string[];
+  /** The same layers with what the build needs to place a message: kind, format, positions, what each wrote. Empty on a failed resolve. */
+  layers: Layer[];
+  /** The grammar the chain is merged with: the JSON one when any layer is JSON, else `grammar`. */
+  grammar: AnyNode;
   /** The theme after each layer, root first: the last is `theme`. */
   stages: Dict[];
 }
@@ -1023,7 +1053,7 @@ const FILE_SPEC = /^(\.{1,2}\/|\/)/;
  * relative path with no `file` is an error and stops the walk.
  */
 export async function resolveExtends(theme: object, options: ResolveOptions): Promise<ResolveResult> {
-  const layers: { theme: Dict; label: string }[] = [];
+  const layers: Layer[] = [];
   const seen = new Set<object>();
   const keys = new Set<string>();
   const fail = (code: "merge.extends-cycle" | "merge.extends-unresolved", problem: string, fix: string): ResolveResult => ({
@@ -1033,20 +1063,28 @@ export async function resolveExtends(theme: object, options: ResolveOptions): Pr
     emptied: {},
     stages: [],
     chain: layers.map((l) => l.label).reverse(),
+    layers: [],
+    grammar: options.grammar,
   });
   let cur: Dict = theme as Dict;
   let file = options.file === undefined ? undefined : normalizePath(options.file);
   let label = file ?? "(this theme)";
+  let kind: Layer["kind"] = file !== undefined ? "file" : "inline";
+  let format: Layer["format"] = options.json === true ? "json" : "ts";
+  let locate: Locator | undefined = options.locate;
   if (file !== undefined) keys.add(`file:${file}`);
   for (;;) {
     if (seen.has(cur)) return fail("merge.extends-cycle", `extends loops: ${[...layers.map((l) => l.label), label].join(" -> ")}`, "a theme cannot extend itself, directly or through a chain: remove one extends");
     seen.add(cur);
-    layers.push({ theme: cur, label });
+    layers.push({ theme: cur, label, kind, format, ...(locate && { locate }) });
     const ext = cur["extends"];
     if (ext === undefined) break;
     if (isPlain(ext)) {
+      // an object written in `extends` is read as the layer that holds it is
       cur = ext;
       label = "(imported theme)";
+      kind = "inline";
+      locate = undefined;
       continue;
     }
     if (typeof ext !== "string" || ext === "") return fail("merge.extends-unresolved", "extends is not a path, a package name or a raw theme", 'write a path ("./base.json"), a package ("@acme/ds/raw") or import the parent theme');
@@ -1068,12 +1106,24 @@ export async function resolveExtends(theme: object, options: ResolveOptions): Pr
     }
     // a module: its default export is the theme (a raw theme has no key named default)
     if (isPlain(loaded) && "default" in loaded) loaded = loaded["default"];
+    // `{ theme, format?, locate? }`: the loader says what the file is written in and where its paths are (a raw theme has no key `theme`)
+    let told: Partial<LoadedLayer> = {};
+    if (isPlain(loaded) && isPlain(loaded["theme"]) && Object.keys(loaded).every((k) => k === "theme" || k === "format" || k === "locate")) {
+      told = loaded as unknown as LoadedLayer;
+      loaded = told.theme;
+    }
     if (!isPlain(loaded)) return fail("merge.extends-unresolved", `extends ${JSON.stringify(ext)} is not a raw theme`, "name a file or a package whose export is a raw theme object");
     cur = loaded;
+    // with no word from the loader a file ending in .json is JSON and anything else is TS
+    format = told.format ?? (target.kind === "file" && target.path.endsWith(".json") ? "json" : "ts");
+    kind = target.kind;
+    locate = told.locate;
     if (target.kind === "file") file = target.path;
     label = name;
   }
   const ordered = layers.reverse();
+  // a chain with a JSON layer is read with the JSON grammar: it takes `"{path}"` aliases, and a TS layer's `ref()` objects are the same data in it (ADR 0001 decision 11)
+  const grammar = options.jsonGrammar !== undefined && ordered.some((l) => l.format === "json") ? options.jsonGrammar : options.grammar;
   let acc: Dict = ordered[0]!.theme;
   const messages: Message[] = [];
   const markers: Marker[] = [];
@@ -1085,7 +1135,7 @@ export async function resolveExtends(theme: object, options: ResolveOptions): Pr
     // the route, the name and the `additions` setting are the theme's own (its config entry): its parents are other themes
     const own = i === rest.length - 1;
     const r = mergeTheme(acc, layer.theme, {
-      grammar: options.grammar,
+      grammar,
       layer: layer.label,
       ...(own && { ...(options.route && { route: options.route }), ...(options.name && { name: options.name }), ...(options.additions && { additions: options.additions }) }),
     });
@@ -1102,7 +1152,7 @@ export async function resolveExtends(theme: object, options: ResolveOptions): Pr
     acc = { format: 2, ...rest };
     stages[0] = acc;
   }
-  return { theme: acc, messages, markers, emptied, ...(scope && { scope }), stages, chain: ordered.map((l) => l.label) };
+  return { theme: acc, messages, markers, emptied, ...(scope && { scope }), stages, chain: ordered.map((l) => l.label), layers: ordered, grammar };
 }
 
 /**
@@ -1115,14 +1165,14 @@ export async function buildMerged(theme: object, options: ResolveOptions): Promi
   const r: BuiltResult = { ...r0, brands: [] };
   if (r.messages.some((m) => m.code === "merge.extends-cycle" || m.code === "merge.extends-unresolved")) return r;
   const n = r.chain.length;
-  const found = checkMerged(r.theme, options.grammar, n > 1 ? { child: r.chain[n - 1]!, parent: r.chain[n - 2]! } : undefined).map((m) =>
+  const found = [...checkMerged(r.theme, r.grammar, n > 1 ? { child: r.chain[n - 1]!, parent: r.chain[n - 2]! } : undefined).map((m) =>
     m.code === "shape.empty" && r.emptied[m.path] !== undefined ? { ...m, problem: `${m.problem}: the child's nulls removed every entry`, sources: r.emptied[m.path]!.map((path) => ({ path })) } : m,
-  );
+  )];
   // the brands of an unscoped theme (its own and its parents', Q461) merged over its full form; a scoped child has none
-  const b = r.scope === undefined && !found.some((m) => m.level === "error") ? mergeBrands(r.theme, { grammar: options.grammar, ...(options.brands && { brands: options.brands }) }) : undefined;
+  const b = r.scope === undefined && !found.some((m) => m.level === "error") ? mergeBrands(r.theme, { grammar: r.grammar, ...(options.brands && { brands: options.brands }) }) : undefined;
   // a brand's message belongs to the layer that wrote what it is about: the first layer from which it holds through to the theme's own, named by `theme`
   const key = (m: Message): string => `${m.code}|${m.path}|${m.problem}`;
-  const held = r.stages.slice(0, -1).map((st) => new Set(mergeBrands(st, { grammar: options.grammar }).messages.map(key)));
+  const held = r.stages.slice(0, -1).map((st) => new Set(mergeBrands(st, { grammar: r.grammar }).messages.map(key)));
   const origin = (m: Message): string => {
     let i = held.length;
     while (i > 0 && held[i - 1]!.has(key(m))) i--;

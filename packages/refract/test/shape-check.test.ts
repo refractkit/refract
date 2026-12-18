@@ -161,7 +161,7 @@ describe("4. text form and near-key", () => {
     expect(formatMessage(m)).toBe(head + tail);
     expect(formatMessage({ ...m, theme: "diffract" })).toBe(head + tail.replace(": ", " in diffract: "));
     expect(formatMessage({ ...m, sources: [{ path: "a.b", theme: "t" }] })).toBe(`${head}${tail} (also: a.b in t)`);
-    expect(formatMessage({ ...m, file: "x.json", line: 3, col: 5 })).toBe(`x.json:3:5 ${head}${tail}`);
+    expect(formatMessage({ ...m, file: "x.json", line: 3, col: 5 })).toBe(`x.json:3:5: ${head}${tail}`);
     expect(formatMessage({ code: "shape.near-key", level: "note", path: "a", problem: "p" })).toBe("note[shape.near-key] a: p");
     expect(formatMessage({ ...m, path: "" })).toBe(`${head}(root): kebab-case property; write "minHeight"`);
     expect(formatMessage({ code: "shape.unknown-key", level: "error", path: "colors.neutral.variant", problem: "unknown key in a token", fix: 'did you mean "variants"?' })).toBe(

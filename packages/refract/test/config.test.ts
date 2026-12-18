@@ -484,7 +484,7 @@ describe("7. the loader", () => {
   it("invalid JSON is a message", async () => {
     const r = await loadConfig(dir({ "refract.config.json": "{ prefix: 'x' }" }));
     expect(r.config).toBeUndefined();
-    expect(r.messages).toMatchObject([{ code: "config.load-failed" }]);
+    expect(r.messages).toMatchObject([{ code: "shape.json-syntax", file: "refract.config.json", line: 1, col: 3 }]); // 97b: the syntax error keeps its code and says where
     expect(r.messages[0]!.problem).toContain("not valid JSON");
   });
   it("what the file holds is checked: every fault at once, each with its file", async () => {
@@ -492,7 +492,8 @@ describe("7. the loader", () => {
     const r = await loadConfig(d);
     expect(r.config).toBeUndefined();
     expect(codes(r.messages).sort()).toEqual(["config.adapter-option", "shape.unknown-key", "shape.wrong-form"]);
-    expect(r.messages.every((m) => m.file === join(d, "refract.config.json"))).toBe(true);
+    // C1: the file is named relative to the project folder, with a line and column in a JSON config (97b)
+    expect(r.messages.every((m) => m.file === "refract.config.json" && m.line !== undefined)).toBe(true);
   });
   it("a note keeps the config", async () => {
     const r = await loadConfig(dir({ "refract.config.json": JSON.stringify({ adapters: [{ use: "acme-less", x: 1 }] }) }));
