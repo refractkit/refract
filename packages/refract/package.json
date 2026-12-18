@@ -73,6 +73,7 @@
     "@theme-registry/theme-fixtures": "workspace:*",
     "@types/node": "^24",
     "ajv": "^8.20.0",
+    "colorjs.io": "^0.7.1",
     "eslint": "^9.39.5",
     "rimraf": "^5.0.5",
     "rollup": "^3.29.4",

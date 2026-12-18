@@ -3,6 +3,8 @@
 // names, whether a join builds one); a slot adds only its keys. M1.T3.S1 gave the entries `check`, `print`, `fold` and
 // `normalize`; M1.T3.S2 fills `check` and `print` for the four base kinds and holds the sub-kinds (a base kind with limits and a
 // unit: opacity, letterSpacing) and the unit rules as data below.
+import { normalizeColourValue } from "./colour/normalize.js";
+import { parseColour } from "./colour/parse.js";
 import { CSS_NO_NUMBER } from "./grammar/css.js";
 import { anyString, LENGTH_UNITS, lengthString, literalOf, noString } from "./grammar/literals.js";
 import { RESERVED } from "./grammar/names.js";
@@ -126,7 +128,11 @@ export function kindProblem(kind: "colour" | "length" | "number" | "string", v: 
   if (escaped(v)) return undefined;
   const p = plain(v);
   if (kind === "colour") {
-    if (p.opaque || (p.s !== undefined && p.s.trim() !== "")) return undefined; // the colour forms and the maths are T3.S4's: here a colour is a non-empty string
+    if (p.opaque) return undefined;
+    if (p.s !== undefined) {
+      const r = parseColour(p.s);
+      return r.kind === "problem" ? r.problem : undefined;
+    }
     return { problem: `${q(v)} is not a colour`, fix: 'write a colour string ("#0a5", "oklch(51% 0.1 295)"), a reference or a derivation' };
   }
   if (kind === "string") return p.opaque || p.s !== undefined ? undefined : { problem: `${q(v)} is not a string`, fix: "write a string" };
@@ -307,6 +313,7 @@ export const BASE_KINDS = {
     childReserved: [RESERVED.colorChild],
     check: (v) => kindProblem("colour", v),
     print: (v) => printText(v),
+    normalize: (v, c) => normalizeColourValue(v, c),
   },
   // A length string is a number with a CSS unit, 0, a function form or a keyword (M1.T1.S15); a number is px (or the slot's unit).
   length: { literal: literalOf({ string: lengthString, anyText: true, number: {} }), join: true, check: (v, s) => kindProblem("length", v, undefined, s?.min), print: (v, s) => printLength(v, s as PrintSettings) },

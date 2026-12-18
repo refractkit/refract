@@ -14,3 +14,4 @@ export type { JoinExpr, Layer, Part } from "./kinds-structured.js";
 export type { KindProblem, PrintSettings, SubKindData } from "./kinds.js";
 export { createBuild, STAGE_NAMES } from "./build/build.js";
 export type { BuildAdapter, BuildAdapterInput, BuildOptions, BuildResult, Files, Grammars, StageName, StageTrace } from "./build/build.js";
+export * as colour from "./colour/index.js";

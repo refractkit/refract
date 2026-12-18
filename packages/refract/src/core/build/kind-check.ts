@@ -38,6 +38,9 @@ export function checkKinds(subsystems: readonly Subsystem[], merged: Readonly<Re
       if ((expr.kind !== "literal" && expr.kind !== "struct") || !entry?.check) continue;
       const bad = asProblem(entry.check(expr.kind === "literal" ? expr.value : expr, { ...(slot?.min !== undefined && { min: slot.min }) }));
       if (bad) out.push(msg("shape.out-of-range", path, bad.problem, bad.fix));
+      // a literal that passed brings itself into range: the colour kind maps (a seed outside sRGB is a warning at the token's path; every literal is an authored one here)
+      else if (expr.kind === "literal" && entry.normalize)
+        for (const m of entry.normalize(expr.value, { path, seed: true }).messages ?? []) if (m.code in CODES) out.push(msg(m.code as Code, path, m.problem, m.fix));
     }
     // a token of a `name` kind is read by name, so no mode, table or width re-values it (ADR 0008 d3)
     if (entry?.reference === "name")

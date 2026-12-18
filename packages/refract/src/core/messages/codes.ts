@@ -52,6 +52,7 @@ export const CODES = {
   "ref.unknown-variable": code("error", "ref", "unknown-variable"),
   "value.kind-mismatch": code("error", "value", "kind-mismatch"),
   "value.derivation-place": code("error", "value", "derivation-place"),
+  "value.colour-mapped": code("warning", "value", "colour-mapped"),
   "value.local-place": code("error", "value", "local-place"),
   "condition.one-spelling": code("error", "condition", "one-spelling"),
   "condition.place": code("error", "condition", "place"),

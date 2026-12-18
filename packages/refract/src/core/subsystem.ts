@@ -24,6 +24,18 @@ export interface KindProblem {
   problem: string;
   fix: string;
 }
+/** What a kind's `normalize` is given beside the value. */
+export interface NormalizeContext {
+  /** The raw-theme path of the value. */
+  readonly path: string;
+  /** The value is an authored literal (a seed): its warnings are reported. */
+  readonly seed: boolean;
+}
+/** What a kind's `normalize` returns: the value (as written or brought in range) and messages by registered code. */
+export interface NormalizeResult {
+  readonly value: unknown;
+  readonly messages?: readonly { readonly code: string; readonly problem: string; readonly fix: string }[];
+}
 /** What a kind's `check` is given beside the value: the slot's own limits. */
 export interface KindCheckSettings {
   readonly min?: number;
@@ -80,8 +92,11 @@ export interface KindSpec {
   print?: (value: unknown, settings: Readonly<Record<string, unknown>>) => string | PrintedJoin | PrintedBlock;
   /** The kind's derivations print resolved outside a live tree (colours). */
   fold?: true;
-  /** Brings a value into the range every output can print (colours' sRGB map); called on seeds, literals and results, never by a printer. */
-  normalize?: (value: unknown) => unknown;
+  /**
+   * Brings a value into the range every output can print (colours' sRGB map); called by the tokens stage on each literal, with its path and whether it is a seed (an authored
+   * literal). Returns the value and the messages the change deserves (`value.colour-mapped` for a seed outside sRGB), reported at the path. Never called by a printer.
+   */
+  normalize?: (value: unknown, context: NormalizeContext) => NormalizeResult;
 }
 
 /** The props of a slot's token form for a source and its kind (value forms differ between a TS and a JSON theme). */
