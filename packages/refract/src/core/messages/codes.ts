@@ -84,7 +84,12 @@ export const CODES = {
   "merge.extends-unresolved": code("error", "merge", "extends-unresolved"),
   "merge.removed-read": code("error", "merge", "removed-read"),
   "merge.removed-condition": code("note", "merge", "removed-condition"),
-  "merge.replace-pending": code("note", "merge", "replace-pending"),
+  "merge.additions": code("note", "merge", "additions"),
+  "merge.addition": code("note", "merge", "addition"),
+  "merge.hidden-base": code("warning", "merge", "hidden-base"),
+  "merge.container-size": code("error", "merge", "container-size"),
+  "merge.replace-nothing": code("note", "merge", "replace-nothing"),
+  "merge.scoped-brands": code("error", "merge", "scoped-brands"),
   "merge.null-missing": code("warning", "merge", "null-missing"),
   "merge.remove-missing": code("warning", "merge", "remove-missing"),
 } as const satisfies Record<string, CodeInfo>;

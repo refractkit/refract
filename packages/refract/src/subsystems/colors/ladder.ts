@@ -70,11 +70,13 @@ export const LADDER = generates({ names: ladderNames, hint: "ladder: true" }, de
             labels: opt(arr(label, { minItems: { n: 1, msg: { problem: "an empty labels list", fix: "list the labels (labels: [100, 500, 900]), or remove labels for the default eleven", code: "shape.empty" } }, unique: (v) => ({ problem: `the label ${String(v)} is listed twice`, fix: "list each label once" }) })),
             at: opt(rec(labelKey, colorAt, { what: "a map of labels to pins" })),
             anchor: opt(oneOf(LADDER_LABELS)),
+            // set by a child merge, not written by hand: the seed the parent's palette had before the child re-seeded it, so the anchor is read from that seed (Q317)
+            anchorFrom: opt(str({ what: "the parent's seed colour" })),
             lightness: opt(arr(num({ min: 0, max: 100 }), { minItems: { n: 2, msg: LIGHTNESS_TWO }, maxItems: { n: 2, msg: LIGHTNESS_TWO } })),
           },
           {
             what: "a ladder",
-            where: "a ladder (keys: curve, labels, at, anchor, lightness)",
+            where: "a ladder (keys: curve, labels, at, anchor, anchorFrom, lightness)",
             minProps: { n: 1, msg: { problem: "an empty ladder", fix: "write ladder: true for the default ladder (50–950)", code: "shape.empty" } },
             // Each rule reads only its own keys, so a bad pin and a bad label are reported in one run.
             refine: [

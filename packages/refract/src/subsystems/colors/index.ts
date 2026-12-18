@@ -18,6 +18,7 @@ export const colors = defineSubsystem({
       },
       asChild: ["on"],
       seed: "ladder",
+      seedKeep: "anchorFrom",
       extras: () => ({
         ladder: opt(LADDER),
         palette: opt(

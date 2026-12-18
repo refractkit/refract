@@ -519,6 +519,7 @@ export type LadderPartial = true | string | {
     [k: string]: null | LadderPinPartial;
   };
   anchor?: 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
+  anchorFrom?: string;
   lightness?: readonly [number, number];
 };
 /** a colour or { l, c?, h? } */
@@ -3865,6 +3866,7 @@ export type Ladder = true | string | {
     [k: string]: LadderPin;
   };
   anchor?: 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
+  anchorFrom?: string;
   lightness?: readonly [number, number];
 };
 /** a colour or { l, c?, h? } */

@@ -427,6 +427,10 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   };
   /** The key of this token node's colour-like seed (`ladder`): a bare value over it re-seeds instead of setting `base` (ADR 0002 d9, Q351). Set by the slot. */
   seed?: string;
+  /** The key of the seed's settings object that holds the parent's first seed when a child or a brand re-seeds the token: data for the kind's generator, which reads where the seed sat. Set by the slot with `seed`. */
+  seedKeep?: string;
+  /** A bare value written over this object in a child theme is the value of this key, so the rest of the parent's object stays (a scale: `scale: 1.25` sets `ratio`, ADR 0002 decision 9, Q356). */
+  shorthand?: string;
   /** A map whose absence means something else than an empty map (`breakpoints`, `modes`, `containers`: the implied set returns): a merge keeps it empty and reports, never deletes it. */
   absenceMeans?: true;
   /** "unknown key in <where>". */

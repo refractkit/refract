@@ -20,6 +20,7 @@ export interface Suggestion {
 export interface Message {
   /** Stable id `<area>.<name>`, registered in codes.ts (C5–C7). */
   code: string;
+  /** The effective level: the code's registered level, or the one a rule sets for this message (`additions: "error"` makes `merge.addition` an error). The config's `messages` map is applied over it by M1.T2.S12, which settles the order. */
   level: Level;
   /** Raw-theme path (C9); "" for the theme root. */
   path: string;

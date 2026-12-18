@@ -59,6 +59,8 @@ export interface Slot {
   fluid?: true;
   /** The key of the token's seed (`ladder`): a bare value over a token written with it re-seeds (ADR 0002 d9, Q351). */
   seed?: string;
+  /** The key of the seed's settings object where a merge keeps the parent's first seed over a re-seed (see `ObjOptions.seedKeep`). */
+  seedKeep?: string;
   /** Extra reserved-name rows for a child's and an entry's names only (the colour extra `on`: `colors.on` stays an ordinary token). */
   childReserved?: readonly ReservedRow[];
 }
@@ -374,6 +376,7 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
               rest: { key: childKey, value: child, near: [...CORE, ...Object.keys(extras)] },
               kebabUnique: true,
               ...(slot.seed !== undefined && { seed: slot.seed }),
+              ...(slot.seedKeep !== undefined && { seedKeep: slot.seedKeep }),
               what: "a token",
               refine: ((first, second) => (v: Record<string, unknown>) => [...first(v), ...(second ? second(v) : [])])(
                 modeFirstNeedsBase(slot, [...CORE, "at", ...Object.keys(entryKeys0)]),

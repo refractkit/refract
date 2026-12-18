@@ -8,9 +8,12 @@
 // whose items are partial (`partialItems`: `when` entries, state members) is merged by identity, any other list is replaced, a token
 // node's `seed` key says where a bare colour re-seeds. Core takes the grammar as an argument because it never imports a subsystem.
 //
-// Left to M1.T2.S11: the `additions` note and check, `$replace` acting (until then a note says so), re-seeding warnings, the hidden brand
-// base, scoped-child limits, brand and island rules. `$new` and `$replace` are stripped from the merged theme (a full theme refuses them)
-// and listed in `markers`. Left to M1.T2.S5: "every reference resolves" with did-you-mean, over the same walk (`refs.ts`).
+// The child and brand rules (M1.T2.S11) live here too: `$replace` replaces a node whole, an unscoped child's additions are listed (the
+// `additions` note and check; `$new` marks one), a base written over a token the parent holds more under (a width, a mode cell, a pair's
+// dark value, a literal child) warns, a re-seed keeps the parent's first seed for the kind's generator, a scale merges into the parent's full form, container
+// sizes change only in a white-label child, and a brand (`brands.<name>`, `mergeBrands`) merges into the theme's full form like a child.
+// Not here: a scoped child's structure limits (adding a token, a part, a mode: M1.T4.S7/S8). `$new` and `$replace` are stripped from
+// the merged theme (a full theme refuses them) and listed in `markers`. "Every reference resolves" with did-you-mean is `validate-refs.ts`.
 import { MARKS } from "../grammar/marks.js";
 import { CORE_KEYS } from "../grammar/top.js";
 import { and } from "../helpers/conditions.js";
@@ -23,6 +26,7 @@ import { conditionKey, parseIf } from "./condition.js";
 import { STANDARD_BREAKPOINTS } from "./context.js";
 import { factsOf, hasPath, referencesOf, resolves } from "./refs.js";
 import type { Reference } from "./refs.js";
+import { near } from "./validate-refs.js";
 
 type Dict = Record<string, unknown>;
 type Seg = PathSegment;
@@ -36,11 +40,29 @@ export interface Marker {
   /** For `$new` on a node the parent lacks: the paths of what the node holds, so S11 can count what was added. */
   added?: string[];
 }
+/** A scoped child's route (ADR 0001 decision 9): an island, or a brand-mode child file. */
+export type Route = "island" | "mode";
 export interface MergeOptions {
   /** The full raw-theme grammar (`RawTheme` or `RawThemeJson`): it says what is atomic, a map, a seed or a keyed list. */
   grammar: AnyNode;
   /** The name of the child layer, put on its markers. */
   layer?: string;
+  /** The child's `route` (a `themes` entry's). None is an unscoped child: a white-label theme of its own, which may add and may change container sizes. */
+  route?: Route;
+  /** A scoped child's name, the value of its `data-<prefix>-brand` (the `themes` entry's `name`). */
+  name?: string;
+  /** What an unscoped child's addition not marked `$new: true` is: a note (default) or an error (the config's `additions`, ADR 0006 decision 2; also per `themes` entry). */
+  additions?: "note" | "error";
+  /** How the theme's `brands` entries print by default (the config's `brands`, also per `themes` entry): `"mode"` (default) or `"island"`; a brand's own `route` wins. */
+  brands?: "mode" | "island";
+}
+/** What a scoped child leaves of the theme's brands: none (an island resets the brand, ADR 0003 decision 7; a brand-mode child is a value of the brand mode itself). */
+export interface Scope {
+  route: Route;
+  /** The scoped child's own brand: its name. */
+  brand: string | undefined;
+  /** An island's scope element also carries the brand mode's `default` value, so no brand of the page reaches it (Q457). */
+  resetsBrand: boolean;
 }
 export interface MergeResult {
   /** The merged raw theme: `format` set, `extends` and the markers gone. Not shape-checked. */
@@ -49,6 +71,8 @@ export interface MergeResult {
   markers: Marker[];
   /** Maps the child's `null`s emptied and the merge kept as `{}` (their absence means something else): path to the paths of the nulls. */
   emptied: Record<string, string[]>;
+  /** Set for a scoped child. */
+  scope?: Scope;
 }
 
 function msg(code: Code, path: string, problem: string, fix?: string, sources?: { path: string }[]): Message {
@@ -64,7 +88,17 @@ function stable(v: unknown): string {
 const same = (a: unknown, b: unknown): boolean => stable(a) === stable(b);
 const names = (xs: readonly string[], max = 3): string => `${xs.slice(0, max).join(", ")}${xs.length > max ? `, and ${xs.length - max} more` : ""}`;
 
+type Walk = Route | "brand" | undefined;
 interface Ctx {
+  /** `"brand"` is a `brands` entry merged over its theme; none is an unscoped child. */
+  route: Walk;
+  additions: "note" | "error";
+  /** The paths an unscoped child adds without `$new`, with the parent's names beside each. */
+  added: { path: string; siblings: string[] }[];
+  /** A message once per code and path: a token reaches the checks by more than one way. */
+  reported: Set<string>;
+  /** The name of the theme mode: where a light/dark pair's second value goes. */
+  themeMode: string;
   messages: Message[];
   markers: Marker[];
   layer: string | undefined;
@@ -87,15 +121,15 @@ const nullMissing = (path: readonly Seg[]): Message =>
 const isMark = (k: string, v: unknown): boolean => v === true && (MARKS as readonly string[]).includes(k);
 function mark(ctx: Ctx, path: Seg[], k: string, added?: string[]): void {
   ctx.markers.push({ path: at(path), mark: k as Marker["mark"], ...(ctx.layer !== undefined && { layer: ctx.layer }), ...(added !== undefined && { added }) });
-  if (k === "$replace")
-    ctx.messages.push(
-      msg("merge.replace-pending", at(path), `$replace on ${at(path)} is not acted on yet: the node is merged into the parent's, not replaced`, "write null for what the parent has and this node drops, until replacing a node whole is supported"),
-    );
 }
 
-/** A node the parent lacks, copied whole: the markers stripped and recorded, a `null` (nothing to remove) warned and dropped. */
-function copyNew(v: unknown, path: Seg[], ctx: Ctx): unknown {
-  if (Array.isArray(v)) return v.map((x, i) => copyNew(x, [...path, i], ctx));
+/**
+ * A node the parent lacks, copied whole: the markers stripped and recorded, a `null` (nothing to remove) warned and dropped. `replacing` is
+ * the node a `$replace` replaces (the parent has it): inside it a `null` has nothing to say, and the node's own `$replace` is no surprise; a
+ * `$replace` anywhere else replaces nothing, and a note says it adds.
+ */
+function copyNew(v: unknown, path: Seg[], ctx: Ctx, replacing = false): unknown {
+  if (Array.isArray(v)) return v.map((x, i) => copyNew(x, [...path, i], ctx, replacing));
   if (!isPlain(v)) return v;
   const out: Dict = {};
   for (const [k, x] of Object.entries(v)) {
@@ -103,13 +137,14 @@ function copyNew(v: unknown, path: Seg[], ctx: Ctx): unknown {
     if (isMark(k, x)) {
       const added = k === "$new" ? Object.keys(v).filter((y) => v[y] !== undefined && !y.startsWith("$")).map((y) => at([...path, y])) : undefined;
       mark(ctx, path, k, added);
+      if (k === "$replace" && !replacing) ctx.messages.push(msg("merge.replace-nothing", at(path), `$replace on ${at(path)}, which the parent does not have: there is nothing to replace, so this adds it`, "remove $replace, or mark the addition $new: true"));
       continue;
     }
     if (x === null) {
-      ctx.messages.push(nullMissing([...path, k]));
+      if (!replacing) ctx.messages.push(nullMissing([...path, k]));
       continue;
     }
-    out[k] = copyNew(x, [...path, k], ctx);
+    out[k] = copyNew(x, [...path, k], ctx, replacing);
   }
   return out;
 }
@@ -338,6 +373,175 @@ function relocateTwins(p: Dict, c0: Dict, component: string | undefined): Dict {
   return c;
 }
 
+// ---- additions, hidden bases and re-seeds (ADR 0002 decision 11: Q378, Q463, Q465, Q500)
+
+/** Every def looked through, atomic ones too. */
+const thru = (n: AnyNode): AnyNode => {
+  let x = n;
+  while (x.tag === "def") x = x.get();
+  return x;
+};
+const formOf = (n: AnyNode): ObjNode | undefined => {
+  const t = thru(n);
+  return t.tag === "obj" && hasBase(t) ? t : undefined;
+};
+/** The token form a node holds (the object with `base`), whether the node is a choice of value forms and that form, or the form itself. */
+function tokenNode(n: AnyNode): ObjNode | undefined {
+  const t = thru(n);
+  if (t.tag === "obj") return hasBase(t) ? t : undefined;
+  if (t.tag === "choice") for (const [, b] of t.cases) { const f = formOf(b); if (f) return f; }
+  return undefined;
+}
+type Written = { kind: "form" } | { kind: "pair" } | { kind: "bare" };
+/** How a value sits in a token: in the token form, as a light/dark pair, or as a bare value; undefined where the node is not a token. */
+function writtenAs(n: AnyNode, v: unknown): Written | undefined {
+  const t = thru(n);
+  if (t.tag === "obj") return hasBase(t) && isPlain(v) ? { kind: "form" } : undefined;
+  if (t.tag !== "choice" || tokenNode(t) === undefined) return undefined;
+  const b = branchOf(t, v);
+  if (b === undefined) return undefined;
+  const bt = thru(b);
+  if (bt.tag === "obj" && hasBase(bt)) return { kind: "form" };
+  return isPair(bt) && Array.isArray(v) ? { kind: "pair" } : { kind: "bare" };
+}
+/** Whether a node can carry `$new` (a token, a child token, a component, a part, an axis value: the grammar's `marked`). */
+function markable(n: AnyNode): boolean {
+  const t = thru(n);
+  if (t.tag === "obj") return t.opts.partialProps !== undefined && "$new" in t.opts.partialProps;
+  return t.tag === "choice" && t.cases.some(([, b]) => markable(b));
+}
+/** Record what an unscoped child adds: the highest nodes the grammar lets carry `$new`, each unless it is marked (Q463, Q500). */
+function noteAdded(sub: AnyNode | undefined, v: unknown, path: Seg[], siblings: string[], ctx: Ctx): void {
+  if (ctx.route !== undefined || sub === undefined || v === null || v === undefined) return;
+  if (markable(sub)) {
+    if (!(isPlain(v) && v["$new"] === true)) ctx.added.push({ path: at(path), siblings });
+    return;
+  }
+  const n = nodeOf(sub, v);
+  if (n?.tag !== "obj" || !isPlain(v)) return;
+  for (const [k, x] of Object.entries(v)) if (!k.startsWith("$")) noteAdded(n.props[k]?.node ?? n.opts.rest?.value, x, [...path, k], [], ctx);
+}
+
+/** The additions inside a node a child replaces: the sub-paths the parent's node did not have (what it had is a change, not an addition). */
+function noteAddedIn(n0: AnyNode, c: unknown, p: unknown, path: Seg[], ctx: Ctx): void {
+  if (ctx.route !== undefined || !isPlain(c)) return;
+  const n = nodeOf(n0, c);
+  if (n?.tag !== "obj") return;
+  for (const [k, x] of Object.entries(c)) {
+    if (k.startsWith("$") || x === null || x === undefined) continue;
+    const sub = n.props[k]?.node ?? n.opts.rest?.value;
+    if (!isPlain(p) || p[k] === undefined) noteAdded(sub, x, [...path, k], isPlain(p) ? Object.keys(p) : [], ctx);
+    else if (sub !== undefined) noteAddedIn(sub, x, p[k], [...path, k], ctx);
+  }
+}
+
+/** What a parent's token holds besides its base: a width, a condition, a mode cell, each with where it is written. */
+interface Cell {
+  name: string;
+  src: string;
+}
+function cellsOf(form: Dict, path: string): Cell[] {
+  const out: Cell[] = [];
+  const add = (name: string, src: string): void => void (out.some((c) => c.name === name) || out.push({ name, src }));
+  if (isPlain(form["at"])) for (const k of Object.keys(form["at"])) add(k, `${path}.at.${k}`);
+  if (Array.isArray(form["when"]))
+    form["when"].forEach((e, i) => {
+      if (!isPlain(e) || !isPlain(e["if"])) return;
+      const only = Object.keys(e["if"]);
+      add(only.length === 1 && only[0] === "at" && typeof e["if"]["at"] === "string" ? e["if"]["at"] : (condKey(e["if"], undefined) ?? stable(e["if"])), `${path}.when[${i}]`);
+    });
+  const modes = (m: unknown, prefix: string, src: string): void => {
+    if (!isPlain(m)) return;
+    for (const [mode, values] of Object.entries(m))
+      if (isPlain(values))
+        for (const [value, entry] of Object.entries(values)) {
+          const name = `${prefix}${mode}.${value}`;
+          add(name, `${src}.${mode}.${value}`);
+          if (isPlain(entry)) modes(entry["modes"], `${name}/`, `${src}.${mode}.${value}.modes`);
+        }
+  };
+  modes(form["modes"], "", `${path}.modes`);
+  return out;
+}
+/** A kept child counts as literal when it is a plain value; a token form is read by its base; a reference or a derivation follows the new base on its own. */
+function literalChild(v: unknown): boolean {
+  if (isPlain(v)) return "base" in v ? literalChild(v["base"]) : false;
+  return v !== null && v !== undefined;
+}
+
+/** A base written over a token the parent holds more under; a re-seed far from the palette's anchor (ADR 0002 decision 11, Q378, Q465, Q323). */
+function checkBase(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): void {
+  const tn = tokenNode(n0);
+  const sc = writtenAs(n0, c);
+  const sp = writtenAs(n0, p);
+  if (tn === undefined || sc === undefined || sp === undefined) return;
+  const cForm = sc.kind === "form" && isPlain(c) ? c : undefined;
+  const pForm = sp.kind === "form" && isPlain(p) ? p : undefined;
+  const seedKey = tn.opts.seed;
+  const seedWritten = seedKey !== undefined && cForm !== undefined && typeof cForm[seedKey] === "string";
+  if (cForm !== undefined && cForm["base"] === undefined && !seedWritten) return; // the child writes no base: nothing is hidden by it
+  const here = at(path);
+  const who = ctx.route === "brand" ? "brand" : "child";
+  const key = `merge.hidden-base|${here}`;
+  // what the parent writes besides its base, and what the child writes of it
+  const dark = `${ctx.themeMode}.dark`;
+  const pBasePair = pForm !== undefined && basePair(tn, pForm);
+  const childDark = sc.kind === "pair" || (cForm !== undefined && Array.isArray(cForm["base"]) && cForm["base"].length === 2);
+  const written = new Set((cForm === undefined ? [] : cellsOf(cForm, here)).map((x) => x.name));
+  const hidden: Cell[] = pForm === undefined ? [] : cellsOf(pForm, here).filter((x) => !written.has(x.name));
+  if ((sp.kind === "pair" || pBasePair) && !childDark && !written.has(dark)) hidden.push({ name: dark, src: sp.kind === "pair" ? here : `${here}.base` });
+  const kept: Cell[] =
+    // only a re-seeded token keeps children a new base does not move (Q465): a slot with no seed (a radius, a font size) names none
+    pForm === undefined || tn.opts.seed === undefined
+      ? []
+      : Object.keys(pForm)
+          .filter((k) => !(k in tn.props) && !k.startsWith("$") && (cForm === undefined || cForm[k] === undefined) && literalChild(pForm[k]))
+          .map((k) => ({ name: k, src: `${here}.${k}` }));
+  if ((hidden.length > 0 || kept.length > 0) && !ctx.reported.has(key)) {
+    ctx.reported.add(key);
+    const hides = hidden.length > 0 ? `${here} writes a base the parent hides at ${names(hidden.map((x) => x.name), 6)}` : undefined;
+    const keeps = kept.length > 0 ? `keeps the parent's ${names(kept.map((x) => x.name), 6)}, a literal the new base does not move` : undefined;
+    const problem = hides !== undefined && keeps !== undefined ? `${hides}, and ${keeps}` : (hides ?? `${here} writes a base and ${keeps}`);
+    const darkOnly = hidden.length > 0 && hidden.every((x) => x.name === dark);
+    const fixes = [
+      ...(hidden.some((x) => x.name !== dark) ? [`write the entry in the ${who} too, or move the steps the token reads`] : []),
+      ...(darkOnly || (hidden.length > 0 && hidden.some((x) => x.name === dark)) ? [`write the pair [light, dark] in the ${who}`] : []),
+      ...(kept.length > 0 ? [`write ${names(kept.map((x) => x.name), 6)} in the ${who} as well`] : []),
+    ];
+    ctx.messages.push(msg("merge.hidden-base", here, problem, fixes.join("; "), [...hidden, ...kept].map((x) => ({ path: x.src }))));
+  }
+}
+
+/** Whether a child writes a new seed for a token: a bare value, or the token form with a base or a seed of its own. */
+function writesSeed(c: unknown, seedKey: string): boolean {
+  if (!isPlain(c)) return typeof c === "string";
+  return typeof c["base"] === "string" || typeof c[seedKey] === "string";
+}
+/**
+ * A palette re-seeded over its parent's keeps where the parent's seed sat (Q317, Q601): the merge writes the parent's first seed into the
+ * seed's settings object under the slot's `seedKeep` key, once (a chain keeps the root's), unless the parent or the child sets it
+ * already. It is data for the kind's generator; the merge reads no colour. `$replace` makes a new palette, so it keeps nothing.
+ */
+function keepSeed(n0: AnyNode, p: unknown, c: unknown, merged: unknown): unknown {
+  const tn = tokenNode(n0);
+  const sk = tn?.opts.seed;
+  const kk = tn?.opts.seedKeep;
+  if (sk === undefined || kk === undefined || !isPlain(p) || !isPlain(merged) || p[sk] === undefined || !writesSeed(c, sk)) return merged;
+  const had = p[sk];
+  const prev = typeof had === "string" ? had : typeof p["base"] === "string" ? p["base"] : undefined;
+  const set = (o: unknown): boolean => isPlain(o) && (o["anchor"] !== undefined || o[kk] !== undefined);
+  if (prev === undefined || set(had) || set(merged[sk])) return merged;
+  const now = merged[sk];
+  const seedNow = typeof now === "string" ? now : merged["base"];
+  if (seedNow === undefined || seedNow === prev) return merged;
+  const out: Dict = { ...merged };
+  if (typeof now === "string") {
+    out["base"] = now;
+    out[sk] = { [kk]: prev };
+  } else out[sk] = { ...(isPlain(now) ? now : {}), [kk]: prev };
+  return out;
+}
+
 // ---- tokens: a bare value, a seed
 
 /**
@@ -396,6 +600,7 @@ function mergeObj(n: ObjNode, p: Dict, c0: Dict, path: Seg[], ctx: Ctx): Dict {
       continue;
     }
     const sub = n.props[k]?.node ?? n.opts.rest?.value;
+    if (p[k] === undefined) noteAdded(sub, v, here, Object.keys(p), ctx);
     const merged = p[k] === undefined ? copyNew(v, here, ctx) : sub === undefined ? clone(v) : mergeNode(sub, p[k], v, here, ctx);
     // a map the child's own `null`s emptied: the grammar has no empty form. Gone where absence means nothing; kept (and reported) where it
     // means the implied set. Never deleted past the key the child wrote.
@@ -421,8 +626,18 @@ function mergeObj(n: ObjNode, p: Dict, c0: Dict, path: Seg[], ctx: Ctx): Dict {
 }
 
 function mergeNode(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): unknown {
+  const merged = mergeNodeIn(n0, p, c, path, ctx);
+  return isPlain(c) && c["$replace"] === true ? merged : keepSeed(n0, p, c, merged);
+}
+function mergeNodeIn(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): unknown {
   if (c === undefined) return p;
   if (p === undefined) return copyNew(c, path, ctx);
+  // a node marked `$replace: true` replaces the parent's whole (Q464): what the parent had and it drops is read like any removal (`checkRemoved`)
+  if (isPlain(c) && c["$replace"] === true) {
+    noteAddedIn(n0, c, p, path, ctx);
+    return copyNew(c, path, ctx, true);
+  }
+  checkBase(n0, p, c, path, ctx);
   if (isAtomic(n0)) return clone(c);
   const n = unwrap(n0);
   switch (n.tag) {
@@ -430,6 +645,17 @@ function mergeNode(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): 
       const bc = branchOf(n, c);
       const bp = branchOf(n, p);
       if (bc === undefined || bp === undefined) return copyNew(c, path, ctx);
+      // a bare value over a parent's object (or the object over a bare value) merges in the full form: a scale's `1.25` is its `ratio` (Q356)
+      if (bc !== bp) {
+        const pt = thru(bp);
+        const ct = thru(bc);
+        const into = (o: AnyNode): string | undefined => (o.tag === "obj" ? o.opts.shorthand : undefined);
+        const scalar = (v: unknown): boolean => !isPlain(v) && !Array.isArray(v);
+        const ps = into(pt);
+        const cs = into(ct);
+        if (ps !== undefined && isPlain(p) && scalar(c)) return mergeObj(pt as ObjNode, p, { [ps]: c }, path, ctx);
+        if (cs !== undefined && isPlain(c) && scalar(p)) return mergeObj(ct as ObjNode, { [cs]: p }, c, path, ctx);
+      }
       const ac = isAtomic(bc);
       const ap = isAtomic(bp);
       if (ac && ap) return clone(c);
@@ -593,9 +819,91 @@ function checkRemoved(parent: Dict, merged: Dict, grammar: AnyNode, messages: Me
  * naming the readers; a removed state alias or preset drops its readers with a note. **The result is not shape-checked**: use `buildMerged`.
  */
 export function mergeTheme(parent: object, child: object, options: MergeOptions): MergeResult {
-  const ctx: Ctx = { messages: [], markers: [], layer: options.layer, removed: [], gone: new WeakSet(), emptied: {} };
+  return mergeWith(parent, child, options, options.route);
+}
+
+/** The theme mode's name: the one with a `scheme`, else `theme` (ADR 0003 decision 1). */
+function themeModeOf(t: Dict): string {
+  if (isPlain(t["modes"])) for (const [k, e] of Object.entries(t["modes"])) if (isPlain(e) && e["scheme"] !== undefined) return k;
+  return "theme";
+}
+const CONTAINER_WHO: Record<Exclude<Walk, undefined>, string> = {
+  brand: "a brand",
+  island: "an island",
+  mode: "a brand-mode child",
+};
+/** A container size as a length: `"440px"` is `440`; any other form is compared as written. */
+function lengthOf(v: unknown): unknown {
+  if (typeof v === "string") {
+    const m = /^(\d+(?:\.\d+)?)px$/.exec(v.trim());
+    if (m) return Number(m[1]);
+  }
+  return v;
+}
+/**
+ * A scoped child, a brand or an island may not add, remove or change a container or a size: a `@container` threshold can't read a variable,
+ * and the parent's rule would still apply between the two widths (Q456, Q466). A white-label child may (Q602): the readers of what it removes
+ * are the removal rule's.
+ */
+function containerSizes(parent: Dict, child: Dict, route: Exclude<Walk, undefined>, ctx: Ctx): void {
+  const leaves = (v: unknown, path: Seg[], out: { path: Seg[]; value: unknown }[]): void => {
+    if (isPlain(v) && Object.keys(v).length > 0) for (const [k, x] of Object.entries(v)) leaves(x, [...path, k], out);
+    else out.push({ path, value: v });
+  };
+  const found: { path: Seg[]; value: unknown }[] = [];
+  leaves(child["containers"], ["containers"], found);
+  for (const { path, value } of found) {
+    const was = get(parent, path);
+    if (value === undefined || same(lengthOf(was), lengthOf(value))) continue;
+    const verb = value === null ? "remove" : was === undefined ? "add" : "change";
+    ctx.messages.push(
+      msg(
+        "merge.container-size",
+        at(path),
+        `${CONTAINER_WHO[route]} can't ${verb} container sizes: a @container threshold can't read a variable, and the parent's rule would still apply between the two widths`,
+        "move the change to a white-label child (an unscoped extends with its own sheet)",
+      ),
+    );
+  }
+}
+/** The additions of an unscoped child: one summary note, a note per path with a near name; under `additions: "error"` an error per path (Q463, Q500). */
+function reportAdditions(ctx: Ctx): void {
+  const norm = (x: string): string => x.toLowerCase().replace(/[-_]/g, "");
+  const nearTo = (a: { path: string; siblings: string[] }): string | undefined => {
+    const last = a.path.slice(a.path.lastIndexOf(".") + 1);
+    const found = a.siblings.find((s) => norm(s) === norm(last)) ?? near(last, a.siblings)[0];
+    return found === undefined ? undefined : `${a.path.slice(0, a.path.length - last.length)}${found}`;
+  };
+  const fix = (x: string | undefined): string => (x !== undefined ? `fix the name (did you mean ${x}?), or mark it $new: true` : "mark it $new: true if it is meant, or check the name");
+  const error = ctx.additions === "error";
+  for (const a of ctx.added) {
+    const like = nearTo(a);
+    if (!error && like === undefined) continue;
+    const m = msg("merge.addition", a.path, like === undefined ? `adds ${a.path}, which the parent does not have` : `adds ${a.path}; the parent has ${like}`, fix(like));
+    ctx.messages.push(error ? { ...m, level: "error" } : m);
+  }
+  if (!error && ctx.added.length > 0) {
+    const shown = ctx.added.slice(0, 3).map((a) => a.path);
+    ctx.messages.push(msg("merge.additions", "", `adds ${ctx.added.length} path${ctx.added.length === 1 ? "" : "s"} over its parent (${shown.join(", ")}${ctx.added.length > 3 ? ", …" : ""})`, undefined, ctx.added.map((a) => ({ path: a.path }))));
+  }
+}
+
+function mergeWith(parent: object, child: object, options: MergeOptions, route: Walk): MergeResult {
   const P = parent as Dict;
   const C = child as Dict;
+  const ctx: Ctx = {
+    route,
+    additions: options.additions ?? "note",
+    added: [],
+    reported: new Set(),
+    themeMode: themeModeOf(P),
+    messages: [],
+    markers: [],
+    layer: options.layer,
+    removed: [],
+    gone: new WeakSet(),
+    emptied: {},
+  };
   const strip = (t: Dict): Dict => {
     const { extends: _e, format: _f, external: _x, ...rest } = t;
     return rest;
@@ -606,13 +914,60 @@ export function mergeTheme(parent: object, child: object, options: MergeOptions)
     ctx.messages.push(msg("merge.external-changed", "external", "the child changes the external settings its parent sets", "remove external from the child: it keeps the parent's (a child may add external only when its parent has none)"));
   // `breakpoints: true` is the standard set: a child's map changes only the names it writes over it (ADR 0001 decision 9)
   const base = strip(P);
+  // a brand merges over the theme without the brands (it is one of them); the brands a scoped child would inherit are not its own (below)
+  if (route === "brand") delete base["brands"];
   if (base["breakpoints"] === true && isPlain(C["breakpoints"])) base["breakpoints"] = { ...STANDARD_BREAKPOINTS };
   const root = unwrap(options.grammar);
   const body = root.tag === "obj" ? mergeObj(root, base, strip(C), [], ctx) : clone(strip(C));
   const external = C["external"] ?? P["external"];
   const merged = clone<Dict>({ format: P["format"] ?? C["format"] ?? 2, ...(external !== undefined && { external }), ...body });
+  if (route !== undefined && route !== "brand") {
+    // a scoped child holds no brand: only an unscoped child adds or removes one (Q461), and the page's brands do not reach an island (Q457)
+    if (C["brands"] !== undefined)
+      ctx.messages.push(msg("merge.scoped-brands", "brands", `${route === "island" ? "an island" : "a brand-mode child"} can't write brands: only an unscoped child adds or removes a brand`, "move the brands to the unscoped theme, or remove route to make this child unscoped"));
+    delete merged["brands"];
+  }
   checkRemoved(P, merged, options.grammar, ctx.messages);
-  return { theme: merged, messages: ctx.messages, markers: ctx.markers, emptied: ctx.emptied };
+  if (route !== undefined && isPlain(C["containers"])) containerSizes(P, C, route, ctx);
+  if (route === undefined) reportAdditions(ctx);
+  const scope: Scope | undefined = route === "island" || route === "mode" ? { route, brand: options.name, resetsBrand: route === "island" } : undefined;
+  return { theme: merged, messages: ctx.messages, markers: ctx.markers, emptied: ctx.emptied, ...(scope && { scope }) };
+}
+
+// ---- brands (ADR 0003 decision 7; ADR 0002 decision 11)
+
+export interface BrandMerge {
+  name: string;
+  /** `island` when the entry says `route: "island"` or the `brands` option does; else `mode`. */
+  route: "mode" | "island";
+  /** The brand's full theme: the theme with the brand's values merged over it, no `brands`. */
+  theme: Dict;
+}
+export interface BrandsOptions {
+  grammar: AnyNode;
+  brands?: "mode" | "island";
+}
+/** A brand's message is named by the brand; its `sources` stay paths of the theme (the parent's entries it reads or hides). */
+const under = (prefix: string) => (m: Message): Message => ({ ...m, path: m.path === "" ? prefix : `${prefix}.${m.path}` });
+/**
+ * Every `brands` entry merged over its theme into that brand's full form, by the rules of a child: a value merges by path, a scale
+ * into its full form, a mode entry cell by cell; a base the theme holds more under warns (`merge.hidden-base`), a seed nearest another
+ * label than the palette's anchor warns, and a container size is an error (a brand may not change one, Q456). The messages are named
+ * `brands.<name>.…`. An unscoped child inherits its parent's `brands` and they are merged here over the child's own values (Q461).
+ */
+export function mergeBrands(theme: object, options: BrandsOptions): { brands: BrandMerge[]; messages: Message[] } {
+  const T = theme as Dict;
+  const brands: BrandMerge[] = [];
+  const messages: Message[] = [];
+  if (!isPlain(T["brands"])) return { brands, messages };
+  for (const [name, entry] of Object.entries(T["brands"])) {
+    if (!isPlain(entry)) continue;
+    const { route, ...values } = entry;
+    const r = mergeWith(T, values, { grammar: options.grammar, layer: `brands.${name}` }, "brand");
+    messages.push(...r.messages.map(under(`brands.${name}`)));
+    brands.push({ name, route: route === "island" ? "island" : (options.brands ?? "mode"), theme: r.theme });
+  }
+  return { brands, messages };
 }
 
 /**
@@ -642,6 +997,12 @@ export interface ResolveOptions extends MergeOptions {
 export interface ResolveResult extends MergeResult {
   /** The layers, root first: a file path, a package name, or `(imported theme)`; the last is the theme itself. */
   chain: string[];
+  /** The theme after each layer, root first: the last is `theme`. */
+  stages: Dict[];
+}
+export interface BuiltResult extends ResolveResult {
+  /** The theme's brands merged over its full form, inherited ones included (none for a scoped child). */
+  brands: BrandMerge[];
 }
 
 function normalizePath(p: string): string {
@@ -670,6 +1031,7 @@ export async function resolveExtends(theme: object, options: ResolveOptions): Pr
     messages: [msg(code, "extends", problem, fix)],
     markers: [],
     emptied: {},
+    stages: [],
     chain: layers.map((l) => l.label).reverse(),
   });
   let cur: Dict = theme as Dict;
@@ -716,9 +1078,21 @@ export async function resolveExtends(theme: object, options: ResolveOptions): Pr
   const messages: Message[] = [];
   const markers: Marker[] = [];
   const emptied: Record<string, string[]> = {};
-  for (const layer of ordered.slice(1)) {
-    const r = mergeTheme(acc, layer.theme, { grammar: options.grammar, layer: layer.label });
+  const stages: Dict[] = [acc];
+  let scope: Scope | undefined;
+  const rest = ordered.slice(1);
+  for (const [i, layer] of rest.entries()) {
+    // the route, the name and the `additions` setting are the theme's own (its config entry): its parents are other themes
+    const own = i === rest.length - 1;
+    const r = mergeTheme(acc, layer.theme, {
+      grammar: options.grammar,
+      layer: layer.label,
+      ...(own && { ...(options.route && { route: options.route }), ...(options.name && { name: options.name }), ...(options.additions && { additions: options.additions }) }),
+    });
+    if (!own) r.messages = r.messages.filter((m) => m.code !== "merge.additions" && m.code !== "merge.addition");
+    scope = r.scope;
     acc = r.theme;
+    stages.push(acc);
     messages.push(...r.messages.map((m) => ({ ...m, theme: layer.label })));
     markers.push(...r.markers);
     Object.assign(emptied, r.emptied);
@@ -726,8 +1100,9 @@ export async function resolveExtends(theme: object, options: ResolveOptions): Pr
   if (ordered.length === 1) {
     const { extends: _e, ...rest } = acc;
     acc = { format: 2, ...rest };
+    stages[0] = acc;
   }
-  return { theme: acc, messages, markers, emptied, chain: ordered.map((l) => l.label) };
+  return { theme: acc, messages, markers, emptied, ...(scope && { scope }), stages, chain: ordered.map((l) => l.label) };
 }
 
 /**
@@ -735,12 +1110,24 @@ export async function resolveExtends(theme: object, options: ResolveOptions): Pr
  * error names the layer and says it was found after the merge; a map the child's `null`s emptied (whose absence means the implied set)
  * gets the paths of those nulls as `sources`. (A public wrapper that binds `grammar` comes with the build entry point.)
  */
-export async function buildMerged(theme: object, options: ResolveOptions): Promise<ResolveResult> {
-  const r = await resolveExtends(theme, options);
+export async function buildMerged(theme: object, options: ResolveOptions): Promise<BuiltResult> {
+  const r0 = await resolveExtends(theme, options);
+  const r: BuiltResult = { ...r0, brands: [] };
   if (r.messages.some((m) => m.code === "merge.extends-cycle" || m.code === "merge.extends-unresolved")) return r;
   const n = r.chain.length;
   const found = checkMerged(r.theme, options.grammar, n > 1 ? { child: r.chain[n - 1]!, parent: r.chain[n - 2]! } : undefined).map((m) =>
     m.code === "shape.empty" && r.emptied[m.path] !== undefined ? { ...m, problem: `${m.problem}: the child's nulls removed every entry`, sources: r.emptied[m.path]!.map((path) => ({ path })) } : m,
   );
-  return { ...r, messages: [...r.messages, ...found] };
+  // the brands of an unscoped theme (its own and its parents', Q461) merged over its full form; a scoped child has none
+  const b = r.scope === undefined && !found.some((m) => m.level === "error") ? mergeBrands(r.theme, { grammar: options.grammar, ...(options.brands && { brands: options.brands }) }) : undefined;
+  // a brand's message belongs to the layer that wrote what it is about: the first layer from which it holds through to the theme's own, named by `theme`
+  const key = (m: Message): string => `${m.code}|${m.path}|${m.problem}`;
+  const held = r.stages.slice(0, -1).map((st) => new Set(mergeBrands(st, { grammar: options.grammar }).messages.map(key)));
+  const origin = (m: Message): string => {
+    let i = held.length;
+    while (i > 0 && held[i - 1]!.has(key(m))) i--;
+    return r.chain[i] ?? r.chain[r.chain.length - 1]!;
+  };
+  const brandMessages = (b?.messages ?? []).map((m) => ({ ...m, theme: origin(m) }));
+  return { ...r, messages: [...r.messages, ...found, ...brandMessages], brands: b?.brands ?? [] };
 }

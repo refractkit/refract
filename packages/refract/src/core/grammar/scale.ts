@@ -73,6 +73,7 @@ const params = (length: boolean, r?: Rounding): DefNode =>
       },
       {
         what: "a scale",
+        shorthand: "ratio",
         where: length ? `a scale (keys: ${PARAMS.join(", ")})` : `a scale (keys: ${PARAMS.filter((k) => k !== "precision").join(", ")})`,
         ...(!length && { deny: { precision: precisionDenied(r) } }),
         refine: {

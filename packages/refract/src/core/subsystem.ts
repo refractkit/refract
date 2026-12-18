@@ -59,6 +59,8 @@ export interface TokenOptions {
   entryExtras?: PropsFn;
   /** The token key that holds the slot's seed (`ladder` for a colour): a bare value over it re-seeds in a child theme instead of setting `base`. */
   seed?: string;
+  /** The key of the seed's settings object that holds the parent's first seed when a child re-seeds (the merge writes it; the kind's generator reads it). */
+  seedKeep?: string;
   /** The slot's values may be steps of a named scale (`{ step }`, and a number inside a token that names it, A0002.5): what the token needs, and the message when it doesn't. */
   steps?: StepSpec;
   /** Extras that are child tokens (`on`): a value, or `{ base, modes?, when?, at? }`, in the token and in a mode entry. */
@@ -165,7 +167,7 @@ export function kindOf(sub: Subsystem, kind: string, where: string): KindSpec {
   throw new Error(`${where}: unknown kind ${JSON.stringify(kind)}${near ? ` (did you mean ${JSON.stringify(near)}?)` : ""}; declare it in the subsystem's kinds, or use one of core's: ${Object.keys(BASE_KINDS).join(", ")}`);
 }
 
-const same = (a: TokenSlot, b: TokenSlot): boolean => a.kind === b.kind && a.extras === b.extras && a.childExtras === b.childExtras && a.entryExtras === b.entryExtras && a.steps === b.steps && a.asChild === b.asChild && a.reserved === b.reserved && a.seed === b.seed;
+const same = (a: TokenSlot, b: TokenSlot): boolean => a.kind === b.kind && a.extras === b.extras && a.childExtras === b.childExtras && a.entryExtras === b.entryExtras && a.steps === b.steps && a.asChild === b.asChild && a.reserved === b.reserved && a.seed === b.seed && a.seedKeep === b.seedKeep;
 
 interface Variant {
   spec: TokenSlot;
@@ -230,6 +232,7 @@ export class SlotTable {
         ...(spec.entryExtras && { entryExtras: spec.entryExtras(source, kind) }),
         ...(spec.steps && { steps: spec.steps }),
         ...(spec.seed && { seed: spec.seed }),
+        ...(spec.seedKeep && { seedKeep: spec.seedKeep }),
         ...(spec.asChild && { asChild: spec.asChild }),
         // In a domain with a fluid slot, a slot with no `fluid` key reserves the name (`colors.fluid` stays a name; ADR 0002 d4), so `fluid` there says where it goes (`denied`) instead of being a child.
         reserved: [...(kind.reserved ?? []), ...(spec.reserved ?? []), ...(lengths && !(extras && "fluid" in extras) ? [NO_FLUID] : [])],

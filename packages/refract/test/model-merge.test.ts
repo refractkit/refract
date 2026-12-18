@@ -46,9 +46,9 @@ describe("merge: maps, values, shorthand", () => {
   it("a bare colour over a seed in `ladder` is the new seed, and the ladder's other keys stay", () => {
     const parent = theme({ colors: { brand: { ladder: "#6d28d9" } } });
     const r = merge(parent, theme({ colors: { brand: "#166534" } }));
-    expect((r.theme["colors"] as Record<string, unknown>)["brand"]).toEqual({ ladder: "#166534" });
+    expect((r.theme["colors"] as Record<string, unknown>)["brand"]).toEqual({ base: "#166534", ladder: { anchorFrom: "#6d28d9" } }); // the parent's seed is kept for the generator (step 93b, Q601)
     const withCurve = merge(theme({ colors: { brand: { base: "#6d28d9", ladder: { curve: "linear" } } } }), theme({ colors: { brand: { ladder: "#166534" } } }));
-    expect((withCurve.theme["colors"] as Record<string, unknown>)["brand"]).toEqual({ base: "#166534", ladder: { curve: "linear" } });
+    expect((withCurve.theme["colors"] as Record<string, unknown>)["brand"]).toEqual({ base: "#166534", ladder: { curve: "linear", anchorFrom: "#6d28d9" } });
   });
   it("a shorthand over a light/dark pair sets the light value and keeps the dark one", () => {
     const r = merge(theme({ colors: { surface: ["#ffffff", "#0e1117"] } }), theme({ colors: { surface: "#f8fafc" } }));
@@ -155,7 +155,7 @@ describe("merge: generators, lists without identity, null", () => {
   it("a null inside a node the parent lacks warns too", () => {
     const r = merge(theme({ colors: { ink: "#111111" } }), theme({ colors: { sky: { base: "#0ea5e9", hover: null } } }));
     expect(r.theme["colors"]).toEqual({ ink: "#111111", sky: { base: "#0ea5e9" } });
-    expect(codes(r)).toEqual(["merge.null-missing"]);
+    expect(codes(r)).toEqual(["merge.null-missing", "merge.additions"]); // the new `sky` is an unmarked addition (step 93)
   });
   it("breakpoints merge by name and null removes one", () => {
     const r = merge(theme({ breakpoints: { sm: 640, md: 768, lg: 1024 } }), theme({ breakpoints: { sm: null, md: 800, xl: 1280 } }));
@@ -164,7 +164,7 @@ describe("merge: generators, lists without identity, null", () => {
   it("the markers pass through: stripped from the merged theme, listed for S11, never an error", () => {
     const r = merge(theme({ colors: { ink: "#111111" }, components: { tag: { css: { color: "red" } } } }), theme({ colors: { sky: { base: "#0ea5e9", $new: true } }, components: { tag: { $replace: true, css: { color: "blue" } } } }));
     expect(r.markers).toEqual([{ path: "colors.sky", mark: "$new", added: ["colors.sky.base"] }, { path: "components.tag", mark: "$replace" }]);
-    expect(r.messages.map((m) => [m.code, m.level, m.path])).toEqual([["merge.replace-pending", "note", "components.tag"]]);
+    expect(r.messages).toEqual([]); // `$replace` acts (step 93): no pending note
     expect(JSON.stringify(r.theme)).not.toMatch(/\$new|\$replace/);
     expect(MARKS).toEqual(["$new", "$replace"]);
     expect(errors(r)).toEqual([]);
@@ -479,10 +479,10 @@ describe("one condition, three spellings", () => {
 });
 
 describe("review fixes: $replace, pairs, breakpoints, emptied maps", () => {
-  it("$replace is not silent: a note names the path until S11 acts on it", () => {
+  it("$replace replaces the node whole (step 93): the parent's other children are gone", () => {
     const r = merge(theme({ colors: { danger: { base: "#dc2626", hover: "#b91c1c" } } }), theme({ colors: { danger: { $replace: true, base: "#be123c" } } }));
-    expect(r.messages.map((m) => [m.code, m.level, m.path])).toEqual([["merge.replace-pending", "note", "colors.danger"]]);
-    expect(r.messages[0]!.problem).toMatch(/not acted on yet/);
+    expect(r.messages).toEqual([]);
+    expect((r.theme["colors"] as Record<string, unknown>)["danger"]).toEqual({ base: "#be123c" });
   });
   it("a bare value over `{ base: [light, dark] }` keeps the dark value", () => {
     const r = merge(theme({ colors: { surface: { base: ["#ffffff", "#0e1117"], hover: "#eeeeee" } } }), theme({ colors: { surface: "#f8fafc" } }));
@@ -607,7 +607,7 @@ describe("review fixes: tests the review asked for", () => {
 // The reference examples, imported read-only like model-context.test.ts does (the folder is a fixed path outside the repo; the block
 // is skipped where it does not exist). Each child export (an object with `extends`) is merged over its parent with `resolveExtends`
 // and re-validated with the full grammar; one merged fact per file. None of the examples shows a merge error on purpose: the limits
-// of a scoped child and the `$new` / `$replace` / re-seeding rules are M1.T2.S11's, so those files merge, strip their markers and pass.
+// of a scoped child are M1.T4's; the messages of the child and brand rules (step 93) are listed per file, and asserted in model-child-rules.test.ts.
 const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
 const FILES = [
   ...readdirOf("child-themes").filter((f) => /^\d\d-/.test(f)).map((f) => `child-themes/${f}`),
@@ -622,17 +622,17 @@ function readdirOf(dir: string): string[] {
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 /** One merged fact per file: a function over the merged themes by export name, the messages and the markers. */
 const FACTS: Record<string, { children: string[]; fact: (t: Record<string, R>) => unknown; expected: unknown; markers?: number; messages?: string[] }> = {
-  "child-themes/01-one-changed-seed.ts": { children: ["child"], fact: (t) => t["child"]!.colors.brand, expected: { ladder: "#166534", on: { ref: "colors.brand.700", modifiers: [{ contrast: [{ ref: "colors.white" }, { ref: "colors.ink" }] }] } } },
+  "child-themes/01-one-changed-seed.ts": { children: ["child"], fact: (t) => t["child"]!.colors.brand, expected: { base: "#166534", ladder: { anchorFrom: "#6d28d9" }, on: { ref: "colors.brand.700", modifiers: [{ contrast: [{ ref: "colors.white" }, { ref: "colors.ink" }] }] } } },
   "child-themes/02-an-app-over-a-published-system.ts": { children: ["default", "withBadge"], fact: (t) => [t["default"]!.components.button.css.borderRadius, t["default"]!.components.button.css.background], expected: [{ ref: "borders.radius.pill" }, { ref: "colors.brand.700" }], markers: 1 },
   "child-themes/03-removing-things.ts": { children: ["child", "stale"], fact: (t) => [Object.keys(t["child"]!.colors), Object.keys(t["child"]!.components.button.css), t["child"]!.components.button.when, t["child"]!.states.busy], expected: [["brand", "neutral", "white"], ["background", "color", "borderColor"], undefined, [{ aria: "busy" }]], messages: ["merge.null-missing"] },
   "child-themes/04-lists-and-identity.ts": { children: ["child"], fact: (t) => [t["child"]!.components.link.when.map((w: R) => w.css), t["child"]!.effects.shadow.md.length, t["child"]!.typography.fontSize.scale.steps.length, t["child"]!.states.busy], expected: [[{ fontWeight: 600, color: { ref: "colors.brand.800" }, textDecoration: "underline" }, { paddingInline: { ref: "layout.spacing.lg" }, fontSize: { ref: "typography.fontSize.lg" } }, { outlineOffset: 2 }], 1, 6, [{ aria: "busy" }, { data: "working" }]] },
-  "child-themes/05-merge-traps.ts": { children: ["trap", "fixed"], fact: (t) => [t["trap"]!.colors.surface, t["trap"]!.colors.danger, t["trap"]!.layout.gutters, t["trap"]!.colors.veil.ref], expected: [["#f8fafc", "#0e1117"], { base: "#be123c", hover: "#b91c1c" }, { base: 12, at: { md: 24 } }, "colors.white"] },
-  "child-themes/06-replacing-a-component-whole.ts": { children: ["replaced"], fact: (t) => t["replaced"]!.components.button.parts.root.css.borderRadius, expected: 999, markers: 2, messages: ["merge.replace-pending", "merge.replace-pending"] /* S11 acts on $replace: the merge only notes it */ },
+  "child-themes/05-merge-traps.ts": { children: ["trap", "fixed"], fact: (t) => [t["trap"]!.colors.surface, t["trap"]!.colors.danger, t["trap"]!.layout.gutters, t["trap"]!.colors.veil.ref], expected: [["#f8fafc", "#0e1117"], { base: "#be123c", hover: "#b91c1c" }, { base: 12, at: { md: 24 } }, "colors.white"], messages: ["merge.hidden-base", "merge.hidden-base", "merge.hidden-base"] /* the three traps the file's comments name (step 93) */ },
+  "child-themes/06-replacing-a-component-whole.ts": { children: ["replaced"], fact: (t) => t["replaced"]!.components.button.parts.root.css.borderRadius, expected: 999, markers: 2 },
   "child-themes/07-scoped-and-unscoped.ts": { children: ["quiet", "acme", "rebuilt"], fact: (t) => [t["quiet"]!.components.card.parts.root.css, t["rebuilt"]!.presets, t["rebuilt"]!.brands, t["rebuilt"]!.breakpoints], expected: [{ background: { ref: "colors.surface" }, borderWidth: 1 }, undefined, undefined, { md: 800 }], markers: 3 },
   "child-themes/08-external-tokens.ts": { children: ["child", "host"], fact: (t) => [t["child"]!.external, t["child"]!.layout.spacing.base, t["host"]!.external], expected: [{ prefix: "ds" }, 5, { prefix: "mat" }] },
-  "child-themes/09-chains.ts": { children: ["app", "store", "sale", "clearance"], fact: (t) => [Object.keys(t["clearance"]!.presets), t["clearance"]!.layout.spacing.base, t["clearance"]!.colors.brand.ladder], expected: [["radix"], 5, "#0369a1"] },
-  "child-themes/10-several-themes.ts": { children: ["admin", "kit", "docs", "blue"], fact: (t) => [Object.keys(t["admin"]!.brands), t["blue"]!.colors.ink, t["kit"]!.colors.brand.ladder], expected: [["ocean"], "#0b1d4a", "#0369a1"] },
-  "child-themes/11-beast-mode.ts": { children: ["default", "store", "sale", "clearance", "wide"], fact: (t) => [Object.keys(t["clearance"]!.brands), t["clearance"]!.colors.brand.ladder, t["wide"]!.containers.$sizes.md, t["default"]!.typography.fontSize.scale], expected: [["ocean", "forest"], "#0369a1", 480, "perfect-fourth"], markers: 10 /* the app's two, once for each of the five chains */, messages: ["merge.replace-pending", "merge.replace-pending", "merge.replace-pending", "merge.replace-pending", "merge.replace-pending"] },
+  "child-themes/09-chains.ts": { children: ["app", "store", "sale", "clearance"], fact: (t) => [Object.keys(t["clearance"]!.presets), t["clearance"]!.layout.spacing.base, t["clearance"]!.colors.brand.base], expected: [["radix"], 5, "#0369a1"] },
+  "child-themes/10-several-themes.ts": { children: ["admin", "kit", "docs", "blue"], fact: (t) => [Object.keys(t["admin"]!.brands), t["blue"]!.colors.ink, t["kit"]!.colors.brand.base], expected: [["ocean"], "#0b1d4a", "#0369a1"] },
+  "child-themes/11-beast-mode.ts": { children: ["default", "store", "sale", "clearance", "wide"], fact: (t) => [Object.keys(t["clearance"]!.brands), t["clearance"]!.colors.brand.base, t["wide"]!.containers.$sizes.md, t["default"]!.typography.fontSize.scale], expected: [["ocean", "forest"], "#0369a1", 480, "perfect-fourth"], markers: 10 /* the app's two, once for each of the five chains */ },
   "brands/09-a-child-theme-over-brands.ts": { children: ["child"], fact: (t) => [Object.keys(t["child"]!.brands), t["child"]!.layout.spacing.base], expected: [["ocean", "forest", "lake"], 5] },
   "breakpoints/13-child-themes.ts": { children: ["child"], fact: (t) => t["child"]!.breakpoints, expected: { md: 800, lg: 1024, xl: 1280 } },
   "containers/10-islands-and-child-themes.ts": { children: ["roomy", "snug", "child"], fact: (t) => [t["roomy"]!.containers.$sizes, t["roomy"]!.containers.tile.sizes, t["child"]!.containers.$sizes], expected: [{ sm: 280, md: 480, lg: 640 }, { sm: 200, md: 400 }, { md: 480, lg: 640, xl: 800 }] },
