@@ -2,4 +2,4 @@
 export { CORE_FUNCTION_SPECS } from "./core-functions.js";
 export { evaluateChain, literalOperand, refPath } from "./evaluate.js";
 export type { ChainResult, EvalContext, FunctionTable } from "./evaluate.js";
-export { chainExpression, operandExpr } from "./expression.js";
+export { chainExpression, evaluateExpr, operandExpr } from "./expression.js";

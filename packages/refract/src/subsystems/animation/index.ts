@@ -11,7 +11,7 @@ const scaled = { extras: keys({ scale: "other", live: true }), entryExtras: keys
 export const animation = defineSubsystem({
   key: "animation",
   kinds: {
-    time: { literal: literalOf({ string: timeString, anyText: true, number: {} }), join: true, rounding: { id: "Time", text: "time steps round to whole ms" } },
+    time: { literal: literalOf({ string: timeString, anyText: true, number: {} }), base: "number", join: true, rounding: { id: "Time", text: "time steps round to whole ms", step: 1 } },
     easing: { literal: easing, join: true },
     keyframes,
     animation: animationKind,

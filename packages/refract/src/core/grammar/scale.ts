@@ -5,26 +5,14 @@
 // produce is M1.T3.S7's; that `anchor` is in the default steps, and that a mode entry's partial form completes into a
 // full one (Q356), are the model's.
 import { CORE_GENERATORS } from "../core-registry.js";
+import { DEFAULT_SCALE_STEPS, refuseRatioOver, SCALE_PARAMS, SCALE_RATIOS } from "../generators/scale.js";
 import { arr, choice, def, generates, isPlain, nearest, num, obj, oneOf, opt, rec } from "../schema/builder.js";
 import type { DefNode, GeneratedNames, GeneratorFrom, IssueText, RefineIssue } from "../schema/builder.js";
 import { name, RESERVED } from "./names.js";
 
-/** The steps a scale shorthand (`scale: 1.25`, `scale: "major-third"`, or a modular scale with no `steps`) makes (ADR 0002 decision 9). */
-export const DEFAULT_SCALE_STEPS = ["xs", "sm", "md", "lg", "xl", "2xl"] as const;
-
-/** The named ratios (0.1's `TYPOGRAPHY_RATIOS`), as data for the curve builder (M1.T3.S7). */
-export const SCALE_RATIOS = {
-  "minor-second": 1.067,
-  "major-second": 1.125,
-  "minor-third": 1.2,
-  "major-third": 1.25,
-  "perfect-fourth": 1.333,
-  "augmented-fourth": 1.414,
-  "perfect-fifth": 1.5,
-  golden: 1.618,
-} as const;
+export { DEFAULT_SCALE_STEPS, SCALE_RATIOS };
 const RATIO_NAMES = Object.keys(SCALE_RATIOS) as (keyof typeof SCALE_RATIOS)[];
-const PARAMS = ["curve", "ratio", "steps", "anchor", "factors", "precision"] as const;
+const PARAMS = SCALE_PARAMS;
 
 const ratioName = oneOf(RATIO_NAMES, {
   msg: (v): IssueText => {
@@ -45,6 +33,7 @@ const factors = def("ScaleFactors", () =>
   rec(step, num({ min: 0 }), {
     kebabUnique: true,
     what: "a map of steps to factors",
+    refuseShorthand: refuseRatioOver,
     minProps: { n: 1, msg: { problem: "an empty factor map", fix: "write at least one step (scale: { sm: 2, md: 4 })", code: "shape.empty" } },
   }),
 );
@@ -54,6 +43,8 @@ const other = (curve: string, keys: string): IssueText => ({ problem: `curve ${J
 export interface Rounding {
   id: string;
   text: string;
+  /** The step the kind's scale steps round to (a whole ms: 1; an opacity: 0.01; an integer: 1), read by core's scale generators. */
+  step: number;
 }
 
 const precisionDenied = (r?: Rounding): IssueText => ({
@@ -75,6 +66,7 @@ const params = (length: boolean, r?: Rounding): DefNode =>
       {
         what: "a scale",
         shorthand: "ratio",
+        refuseShorthand: refuseRatioOver,
         where: length ? `a scale (keys: ${PARAMS.join(", ")})` : `a scale (keys: ${PARAMS.filter((k) => k !== "precision").join(", ")})`,
         ...(!length && { deny: { precision: precisionDenied(r) } }),
         refine: {

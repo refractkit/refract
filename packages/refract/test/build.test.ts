@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
-import { build } from "../src/build";
+import { build as buildAll } from "../src/build";
 import type { BuildAdapter, BuildResult } from "../src/build";
 import type { RefractConfig } from "../src/config";
 import { ref } from "../src/index";
@@ -15,6 +15,15 @@ import type { Message } from "../src/core/messages/index";
 
 // The reference examples import their helpers from the package's published name: here that is this package's source.
 vi.mock("@refractkit/core", async () => await import("../src/index"));
+
+/**
+ * `build` with the ladder stub's warning left out: until M1.T3.S14 every ladder says `build.not-yet` at `<seed>.ladder` (a guard test in generators-ladder.test.ts holds that
+ * warning), and these tests are about the stages, the lists and the layers, not about the ladder; S14 deletes this filter with the stub.
+ */
+const build: typeof buildAll = async (...args) => {
+  const r = await buildAll(...args);
+  return { ...r, messages: r.messages.filter((m) => !(m.code === "build.not-yet" && m.path.endsWith(".ladder"))) };
+};
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 /** A config with no adapter: the model and the messages only (the config file may not hold an empty list; a caller says it this way). */

@@ -73,7 +73,14 @@ export const RESERVED = {
   /** A token name in a domain (the domain's mixins key; a prop of the domain, so the clash rule covers it). */
   mixins: { names: ["mixins"], why: "the domain's mixins key" },
   /** A child of a scale seed. */
-  scaleSeedChild: { names: ["ratio", "px"], why: "a generated child token of a live scale" },
+  scaleSeedChild: {
+    names: ["ratio", "px"],
+    why: "a generated child token of a live scale",
+    messages: {
+      ratio: { problem: '"ratio" is generated: a live scale makes the child token ratio from the scale, and no token of that name is written', fix: 'write the ratio in the scale (scale: { ratio: 1.5 }, or scale: "perfect-fifth"): the scale.ratio key is the input, the token is generated' },
+      px: { problem: '"px" is generated: a live scale that rounds makes the child token px from the base, and no token of that name is written', fix: "write the base (base: 16): the px token holds it as unitless px" },
+    },
+  },
   /** An axis name. */
   axis: { names: ["theme", "as", "className", "style", "children", "ref", "key", "overrides", "instance"], why: "a helper or component prop" },
   /** A mode name. */

@@ -4,17 +4,17 @@ import { STEP_NUMBER } from "../../core/kinds.js";
 import { bool, opt } from "../../core/schema/index.js";
 import { defineSubsystem, token } from "../../core/subsystem.js";
 import { COLOUR_FUNCTIONS } from "./functions.js";
-import { HARMONY_NODE, LADDER, ladderCurve } from "./ladder.js";
+import { expandLadder, HARMONY_NODE, LADDER, ladderCurve } from "./ladder.js";
 
-// PROVISIONAL stubs: the generators' names and the curve each authored form selects are real; the expansion (steps as derivations of the seed) is M1.T3.S13, S14.
+// The ladder's registry, labels, pins and explicit anchor are built (M1.T3.S7); PROVISIONAL: the `table` and `linear` curves' own maths (`LADDER_CURVES`) is M1.T3.S14's, and `harmony` is M1.T3.S13's.
 const expand = (): never[] => [];
 
 export const colors = defineSubsystem({
   key: "colors",
   functions: COLOUR_FUNCTIONS,
   generators: {
-    table: { for: "ladder", curveOf: ladderCurve, expand },
-    linear: { for: "ladder", curveOf: ladderCurve, expand },
+    table: { for: "ladder", curveOf: ladderCurve, modes: true, expand: expandLadder("table") },
+    linear: { for: "ladder", curveOf: ladderCurve, modes: true, expand: expandLadder("linear") },
     harmony: { for: "harmony", curveOf: () => "harmony", expand },
   },
   schema: {

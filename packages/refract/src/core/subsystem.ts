@@ -194,7 +194,21 @@ export interface GeneratorSpec {
   readonly for: string;
   /** The curve a token's data for this key selects, in every form the theme may write it (`ladder: true`, `scale: 1.25`, `harmony: "triadic"`); the generator named so expands it. Generators of one key share one rule. */
   readonly curveOf: (data: unknown) => string | undefined;
-  readonly expand: (data: unknown, seed: string, context: HookContext) => readonly Token[];
+  /** The generator reads the data a mode entry writes for its key (`from.token.overrides[i].generators`) and makes the steps of that cell. Without it, data a mode entry writes for the key is an error naming the generator. */
+  readonly modes?: true;
+  /** `from` is the seed token itself (its value, overrides and the generator data a mode entry writes) and what its kind says about rounding and limits. */
+  readonly expand: (data: unknown, seed: string, context: HookContext, from: GeneratorSeed) => readonly Token[];
+}
+
+/** What a generator is given beside the seed's path: the seed as the model holds it, and what its kind says about the steps (`KindSpec.rounding`, `KindSpec.check`). */
+export interface GeneratorSeed {
+  readonly token: Token;
+  /** The step a scale of a number-like kind rounds to (opacity 0.01, a whole ms, an integer); absent for a length (its `precision` decides). */
+  readonly roundTo?: number;
+  /** The kind's own check of a value of it (an opacity in 0 to 1), with the slot's own limits: the problem, or undefined. */
+  readonly check?: (value: unknown) => KindProblem | undefined;
+  /** The value of an expression of one-operand derivations (a step) given the values of the tokens it reads, by the one evaluator; undefined where it has none. */
+  readonly evaluate: (expr: Expr, values: Readonly<Record<string, FnValue>>) => FnValue | undefined;
 }
 
 // ---- functions (ADR 0008 decision 3, spec 72 section 4; M1.T3.S5)
@@ -545,7 +559,7 @@ export class SlotTable {
         ...(spec.seedKeep && { seedKeep: spec.seedKeep }),
         ...(spec.asChild && { asChild: spec.asChild }),
         // In a domain with a fluid slot, a slot with no `fluid` key reserves the name (`colors.fluid` stays a name; ADR 0002 d4), so `fluid` there says where it goes (`denied`) instead of being a child.
-        reserved: [...(kind.reserved ?? []), ...(spec.reserved ?? []), ...(lengths && !(extras && "fluid" in extras) ? [NO_FLUID] : [])],
+        reserved: [...(kind.reserved ?? []), ...(spec.reserved ?? []), ...(extras && "scale" in extras ? [RESERVED.scaleSeedChild] : []), ...(lengths && !(extras && "fluid" in extras) ? [NO_FLUID] : [])],
         ...(kind.childReserved && { childReserved: kind.childReserved }),
         ...(kind.structured && { structured: kind.structured(source) }),
         ...(kind.literal && { literal: kind.literal(source) }),

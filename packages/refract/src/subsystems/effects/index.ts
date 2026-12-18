@@ -19,8 +19,8 @@ export const effects = defineSubsystem({
   kinds: {
     shadow,
     gradient,
-    opacity: { literal: opacity, ...subKind(OPACITY), rounding: { id: "Opacity", text: "opacity steps round to 2 places" } },
-    integer: { literal: zIndex, ...subKind(Z_INDEX), rounding: { id: "Integer", text: "whole-number steps, such as zIndex, round to an integer" } },
+    opacity: { literal: opacity, ...subKind(OPACITY), rounding: { id: "Opacity", text: "opacity steps round to 2 places", step: 0.01 } },
+    integer: { literal: zIndex, ...subKind(Z_INDEX), rounding: { id: "Integer", text: "whole-number steps, such as zIndex, round to an integer", step: 1 } },
   },
   schema: {
     shadow: token("shadow"),

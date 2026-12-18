@@ -4,6 +4,13 @@
 import { arr, choice, def, generates, isPlain, lit, nearest, num, obj, oneOf, opt, rec, req, str } from "../../core/schema/index.js";
 import type { GeneratedNames, GeneratorFrom, IssueText, RefineIssue } from "../../core/schema/index.js";
 import { name } from "../../core/grammar/index.js";
+import { parseColour } from "../../core/colour/index.js";
+import type { ColourValue } from "../../core/colour/index.js";
+import { oklchText } from "../../core/colour/text.js";
+import { BASE_KINDS } from "../../core/kinds.js";
+import { message } from "../../core/messages/index.js";
+import type { Expr, Override, Token } from "../../core/model/types.js";
+import type { GeneratorSeed, HookContext } from "../../core/subsystem.js";
 
 /** The labels of the default (`table`) ladder, and the labels an `anchor` may name. */
 export const LADDER_LABELS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
@@ -174,3 +181,80 @@ export const HARMONY_NODE = generates({ names: harmonyNames }, def("Harmony", ()
     { expect: "a scheme or { scheme: [names] }" },
   ),
 ));
+
+
+// ---- the ladder generators (M1.T3.S7): the registry, the labels, the pins, an explicit anchor; the curves' maths is M1.T3.S14's
+
+/**
+ * A ladder curve: the derivation of the step `label` from the seed. PROVISIONAL (M1.T3.S14 fills both curves: the `table` rows and the `linear` lightness): until then every
+ * unpinned step is `shift: 0` of the seed, a derivation that holds the seed's colour, and every ladder warns `build.not-yet` (a guard test of S14's deletes the warning with the stub).
+ */
+export interface LadderCurve {
+  readonly step: (label: number, seed: string) => Expr;
+}
+const stub = (_label: number, seed: string): Expr => ({ kind: "derive", fn: "shift", args: [{ kind: "ref", path: seed }, { kind: "literal", value: { kind: "number", value: 0 } }] });
+/** One entry per curve name the colours register (`generators.table`, `generators.linear`). */
+export const LADDER_CURVES: Readonly<Record<"table" | "linear", LadderCurve>> = { table: { step: stub }, linear: { step: stub } };
+
+/** A pin (`at: { 750: pin }`): a colour, kept as written and mapped silently into sRGB (`seed: false`, ADR 0008 decision 3), or `{ l, c?, h? }`: `adjust` of the seed (ADR 0002: `l` absolute, `c` multiplies, `h` adds), so the pin follows its seed. */
+function pinExpr(pin: unknown, seed: string, at: string, report: (path: string, problem: string, fix: string) => void): Expr | undefined {
+  if (typeof pin !== "string") return { kind: "derive", fn: "adjust", args: [{ kind: "ref", path: seed }], params: Object.fromEntries(Object.entries(pin as Record<string, number>).filter(([, v]) => typeof v === "number")) };
+  const p = parseColour(pin);
+  if (p.kind !== "colour") {
+    report(at, `the pin ${JSON.stringify(pin)} ${p.kind === "problem" ? `is not a colour: ${p.problem.problem}` : "has no colour value"}`, p.kind === "problem" ? p.problem.fix : "write a colour literal");
+    return undefined;
+  }
+  const out = BASE_KINDS.colour.normalize!(p.colour, { path: at, seed: false }).value as ColourValue;
+  return { kind: "literal", value: { kind: "color", value: out.c === p.colour.c ? pin : oklchText(out) } };
+}
+
+/** A ladder's data as a plain object: `true` and a seed colour are the empty ladder. */
+const ladderData = (d: unknown): Record<string, unknown> => (isPlain(d) ? d : {});
+/** A mode entry's ladder over the token's: the fields it names, its `at` pins added to the token's. */
+const overLadder = (base: Record<string, unknown>, over: Record<string, unknown>): Record<string, unknown> => ({ ...base, ...over, ...(isPlain(base["at"]) || isPlain(over["at"]) ? { at: { ...(base["at"] as object), ...(over["at"] as object) } } : {}) });
+const labelsOf = (d: Record<string, unknown>): number[] =>
+  [...new Set([...(Array.isArray(d["labels"]) ? (d["labels"] as number[]) : LADDER_LABELS), ...(isPlain(d["at"]) ? Object.keys(d["at"]).map(Number) : [])])].sort((a, b) => a - b);
+
+/**
+ * The generator of one curve (`table`, `linear`): a token `<seed>.<label>` for each label (the written `labels`, else the default eleven, and every `at` label), in ascending order, right
+ * after the seed. A pinned label is its pin; an explicit `anchor` (table) is the seed itself (a pinned label is never the anchor, spec 72); any other is the curve's derivation of the seed.
+ * A mode entry's `ladder` (`overrides[i].generators`) is merged over the token's and gives a label a value for that condition when it differs.
+ */
+export const expandLadder =
+  (curve: "table" | "linear") =>
+  (data: unknown, seed: string, context: HookContext, from: GeneratorSeed): readonly Token[] => {
+    const where = from.token.generators?.find((g) => g.key === "ladder")?.source ?? `${seed}.ladder`;
+    const report = (path: string, problem: string, fix: string, code: "build.generator-invalid" | "build.token-mode-adds" | "build.not-yet" = "build.generator-invalid"): void => context.report(message(code, path, problem, fix));
+    report(where, `the ladder of ${seed} has stub values: the ${curve} curve arrives in M1.T3.S14, and until then each step that is not pinned holds the seed's colour`, "pin the steps you need in at, or wait for the curve", "build.not-yet");
+    const base = ladderData(data);
+    const labels = labelsOf(base);
+    const stepOf = (label: number, d: Record<string, unknown>, source: string): Expr | undefined => {
+      const pins = isPlain(d["at"]) ? d["at"] : {};
+      const pin = pins[String(label)];
+      if (pin !== undefined) return pinExpr(pin, seed, `${source}.at.${label}`, report);
+      if (curve === "table" && d["anchor"] === label) return { kind: "ref", path: seed };
+      return LADDER_CURVES[curve].step(label, seed);
+    };
+    if (typeof base["anchor"] === "number" && isPlain(base["at"]) && String(base["anchor"]) in base["at"]) report(`${where}.anchor`, `the anchor ${base["anchor"]} is a pinned label, and a pinned label is never the anchor`, "anchor a label that is not in at, or remove the pin");
+    const cells = from.token.overrides.flatMap((o) => {
+      const u = o.generators?.find((g) => g.key === "ladder");
+      if (!u) return [];
+      if ("curve" in ladderData(u.data) && ladderCurve(u.data) !== curve) report(u.source, `a mode entry cannot change the ladder's curve (${curve})`, "write the curve on the token");
+      const d = overLadder(base, ladderData(u.data));
+      for (const l of labelsOf(d)) if (!labels.includes(l)) report(u.source, `${l} is a label the entry adds, and a mode never adds a token`, `write ${seed}.ladder with ${l} first, then its pin for this mode`, "build.token-mode-adds");
+      return [{ o, d, source: u.source }];
+    });
+    const made: Token[] = [];
+    for (const label of labels) {
+      const value = stepOf(label, base, where);
+      if (!value) continue;
+      const overrides: Override[] = [];
+      for (const c of cells) {
+        if (!labelsOf(c.d).includes(label)) continue;
+        const e = stepOf(label, c.d, c.source);
+        if (e && JSON.stringify(e) !== JSON.stringify(value)) overrides.push({ condition: c.o.condition, value: e, source: c.source });
+      }
+      made.push({ path: `${seed}.${label}`, kind: from.token.kind, value, overrides, source: where });
+    }
+    return made;
+  };

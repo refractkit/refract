@@ -654,6 +654,12 @@ function mergeNodeIn(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx)
         const scalar = (v: unknown): boolean => !isPlain(v) && !Array.isArray(v);
         const ps = into(pt);
         const cs = into(ct);
+        const refused = pt.tag === "obj" && isPlain(p) && scalar(c) ? pt.opts.refuseShorthand?.(p) : undefined;
+        if (refused !== undefined) {
+          // a bare value over an object with no key for it (a ratio over a factor map): the parent's value stays, and the merge says why
+          ctx.messages.push(msg((refused.code ?? "merge.ratio-over-factors") as Code, at(path), refused.problem, refused.fix));
+          return clone(p);
+        }
         if (ps !== undefined && isPlain(p) && scalar(c)) return mergeObj(pt as ObjNode, p, { [ps]: c }, path, ctx);
         if (cs !== undefined && isPlain(c) && scalar(p)) return mergeObj(ct as ObjNode, { [cs]: p }, c, path, ctx);
       }

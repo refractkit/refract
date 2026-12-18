@@ -442,6 +442,8 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   seedKeep?: string;
   /** A bare value written over this object in a child theme is the value of this key, so the rest of the parent's object stays (a scale: `scale: 1.25` sets `ratio`, ADR 0002 decision 9, Q356). */
   shorthand?: string;
+  /** A bare value written over this object (the parent's data is given) in a child theme or a brand is an error with the text returned (its `code` names the merge code): a factor map has no key a bare ratio could set, and replacing the map would drop its steps. */
+  refuseShorthand?: (parent: unknown) => IssueText | undefined;
   /** A map whose absence means something else than an empty map (`breakpoints`, `modes`, `containers`: the implied set returns): a merge keeps it empty and reports, never deletes it. */
   absenceMeans?: true;
   /** "unknown key in <where>". */
