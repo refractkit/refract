@@ -1,0 +1,79 @@
+// Imports a config file (`.ts` or `.js`) and says what went wrong in the config author's terms. No relative imports, so Node itself can run this file
+// (type stripping), which is how its test runs it: a real `node` child process, not Vite.
+// A `.ts` config loads natively, with no dependency: Node strips the types, so the file may use erasable syntax only, and an import names its file with the extension.
+import { existsSync, realpathSync } from "node:fs";
+import { basename, dirname, extname, isAbsolute, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+export interface ImportFailure {
+  problem: string;
+  fix: string;
+  /** Where the error points: the config, or a file it imports. */
+  file?: string;
+  line?: number;
+  col?: number;
+}
+export type Imported = { data: unknown } | { failure: ImportFailure };
+
+const first = (e: unknown): string => (e instanceof Error ? e.message.split("\n")[0]! : String(e));
+
+/** The first `file:line:col` of an error's stack that is a config-like file (not Node's own). */
+function locate(e: unknown): { file: string; line: number; col?: number } | undefined {
+  if (!(e instanceof Error) || !e.stack) return undefined;
+  const m = /((?:file:\/\/)?\/[^\s:()?]+\.[cm]?[jt]s)(?:\?[^\s:]*)?:(\d+)(?::(\d+))?/.exec(e.stack);
+  if (!m) return undefined;
+  const file = m[1]!.startsWith("file://") ? fileURLToPath(m[1]!) : m[1]!;
+  return { file, line: Number(m[2]), ...(m[3] !== undefined && { col: Number(m[3]) }) };
+}
+
+const ALIAS = /^(?:@\/|~|#|\$)/;
+
+/** What to do about a failure that comes from Node's type stripping or its resolution; undefined when the error is the author's own. */
+function hint(e: unknown, file: string): string | undefined {
+  const msg = e instanceof Error ? e.message : String(e);
+  const code = (e as { code?: unknown }).code;
+  if (code === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX" || /strip-only|not supported in strip/i.test(msg)) {
+    if (/\benum\b/i.test(msg)) return "write a union of strings, not an enum: a config loads with Node's type stripping, which takes erasable syntax only";
+    if (/parameter propert/i.test(msg)) return "write the property and assign it in the constructor body: a parameter property is not erasable syntax";
+    if (/namespace|module/i.test(msg)) return "use an exported object or module instead of a namespace: a namespace is not erasable syntax";
+    return "use erasable TypeScript syntax only (types, interfaces, `satisfies`): a config loads with Node's type stripping";
+  }
+  if (code === "ERR_MODULE_NOT_FOUND") {
+    const mod = /Cannot find module '([^']+)'/.exec(msg)?.[1];
+    if (mod !== undefined && (isAbsolute(mod) || mod.startsWith("."))) {
+      const ext = extname(mod);
+      const name = basename(mod, ext);
+      const dir = dirname(mod);
+      if (ext === "" && existsSync(`${mod}.ts`)) return `import "./${name}.ts" with its extension: Node does not add one`;
+      if ((ext === ".js" || ext === ".mjs") && existsSync(join(dir, `${name}.ts`))) return `import "./${name}.ts", the file's real name: a .js import of a .ts file is not resolved`;
+      if (ext === "") return `import the file with its extension ("./${name}.ts" or "./${name}.js"): Node does not add one`;
+      return `the imported file ${mod} does not exist`;
+    }
+    const pkg = /Cannot find package '([^']+)'/.exec(msg)?.[1];
+    if (pkg !== undefined && ALIAS.test(pkg)) return `"${pkg}" is a tsconfig path alias, which a config does not read: import by a relative path with its extension, or by a package name`;
+    if (pkg !== undefined) return `install the package "${pkg}"`;
+  }
+  void file;
+  return undefined;
+}
+
+/** Imports the config module at `file` afresh (`nonce` busts Node's module cache) and returns its default export. Never throws. */
+export async function importConfigModule(file: string, nonce: number): Promise<Imported> {
+  const name = basename(file);
+  let mod: { default?: unknown };
+  try {
+    mod = (await import(/* @vite-ignore */ `${pathToFileURL(file).href}?refract-load=${nonce}`)) as { default?: unknown };
+  } catch (e) {
+    const at = locate(e);
+    const elsewhere = at !== undefined && realpathSync(at.file) !== realpathSync(file);
+    return {
+      failure: {
+        problem: `${name} could not be loaded: ${first(e)}${elsewhere ? ` (in ${at.file}:${at.line})` : ""}`,
+        fix: hint(e, file) ?? "fix the error in the file (a TS config needs Node 22.18 or later)",
+        ...(at && { file: at.file, line: at.line, ...(at.col !== undefined && { col: at.col }) }),
+      },
+    };
+  }
+  if (!("default" in mod) || mod.default === undefined) return { failure: { problem: `${name} has no default export`, fix: "write export default { … } satisfies RefractConfig" } };
+  return { data: mod.default };
+}

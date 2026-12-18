@@ -14,3 +14,13 @@ describe("the main entry's runtime exports", () => {
     for (const n of ["STATE_NAMES", "KEY_ORDER", "statesMatch", "domainsAreKeys", "when", "hover", "open", "first"]) expect(n in api).toBe(false);
   });
 });
+
+describe("the ./config entry's runtime exports", () => {
+  it("are the check, the grammar and the defaults", async () => {
+    const config = await import("../src/config");
+    expect(Object.keys(config).sort()).toEqual(["CONFIG_DEFAULTS", "RefractConfigSchema", "checkConfig", "noConfigNote"].sort());
+  });
+  it("are not in the main entry", () => {
+    for (const n of ["checkConfig", "noConfig", "CONFIG_DEFAULTS"]) expect(n in api).toBe(false);
+  });
+});

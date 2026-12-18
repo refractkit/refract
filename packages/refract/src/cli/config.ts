@@ -1,0 +1,74 @@
+// The config loader (ADR 0006 decision 2): finds `refract.config.ts|js|json` in a folder, reads it, checks it, and returns the typed config with its messages.
+// Node-only (fs, import()): it sits under `cli/`, which the main, adapter and config entries never import. A `.ts` config loads natively (Node's type stripping, no
+// dependency), so it uses erasable syntax only and imports files with their extension; a failure that comes from those limits says which rule and the fix.
+//
+// Rules decided here:
+//  - the folder is the one given (the CLI passes the project's); there is no walk up, so a monorepo app has its own config.
+//  - two config files in the folder are an error naming both: no file wins by its extension. `refract.config.mjs|cjs|mts|cts` is an error too: rename it to .ts or .js.
+//  - no file is not an error: `config` is `{}` and a note says so (the defaults are applied by the build, M1.T2.S12). A present config is returned as written, checked.
+//  - a file that cannot be read, parsed or imported is a message, never a throw; `config` is then absent. An error is reported at the file and line it points to.
+//  - a file the config imports is loaded once: an edit to it is not seen by a reload in the same process (the watch mode, M1.T2.S8 and M2, restarts or busts that).
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { checkConfig, noConfigNote } from "../config.js";
+import type { Message, RefractConfig } from "../config.js";
+import { importConfigModule } from "./load-module.js";
+
+/** The names a config goes by, in the order the ADR lists them. */
+export const CONFIG_FILES = ["refract.config.ts", "refract.config.js", "refract.config.json"] as const;
+/** Names that look like a config and are not read. */
+const OTHER_NAMES = ["refract.config.mjs", "refract.config.cjs", "refract.config.mts", "refract.config.cts"] as const;
+
+export interface LoadedConfig {
+  /** The config as written (`{}` when there is no file); absent when the file could not be loaded or has an error. */
+  config?: RefractConfig;
+  /** The file read, absolute; absent when there is none. */
+  file?: string;
+  messages: Message[];
+}
+
+let loads = 0;
+const fileIn = (dir: string, f: string): boolean => {
+  const p = join(dir, f);
+  return existsSync(p) && statSync(p).isFile();
+};
+const failed = (file: string, problem: string, fix: string, at: Partial<Message> = {}): LoadedConfig => ({ file, messages: [{ code: "config.load-failed", level: "error", path: "", problem, fix, file, ...at }] });
+
+/** Finds, reads and checks the config in `dir`. Never throws for a fault in the file. */
+export async function loadConfig(dir: string): Promise<LoadedConfig> {
+  const found = CONFIG_FILES.filter((f) => fileIn(dir, f));
+  const other = OTHER_NAMES.filter((f) => fileIn(dir, f));
+  if (other.length > 0) {
+    return {
+      messages: other.map((f) => ({
+        code: "config.load-failed" as const,
+        level: "error" as const,
+        path: "",
+        problem: `${f} is not read: a config is refract.config.ts, refract.config.js or refract.config.json`,
+        fix: `rename it to ${f.replace(/\.[cm]ts$/, ".ts").replace(/\.[cm]js$/, ".js")}`,
+        file: join(dir, f),
+      })),
+    };
+  }
+  if (found.length === 0) return { config: {}, messages: [noConfigNote()] };
+  if (found.length > 1) return { messages: [{ code: "config.two-files", level: "error", path: "", problem: `two config files: ${found.join(" and ")}`, fix: "keep one of them" }] };
+  const name = found[0]!;
+  const file = join(dir, name);
+  let data: unknown;
+  if (name.endsWith(".json")) {
+    try {
+      data = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+    } catch (e) {
+      return failed(file, `${name} is not valid JSON: ${e instanceof Error ? e.message.split("\n")[0]! : String(e)}`, "fix the JSON syntax");
+    }
+  } else {
+    const r = await importConfigModule(file, ++loads);
+    if ("failure" in r) {
+      const f = r.failure;
+      return failed(file, f.problem, f.fix, { ...(f.file !== undefined && { file: f.file }), ...(f.line !== undefined && { line: f.line }), ...(f.col !== undefined && { col: f.col }) });
+    }
+    data = r.data;
+  }
+  const messages = checkConfig(data, file);
+  return { file, messages, ...(!messages.some((m) => m.level === "error") && { config: data as RefractConfig }) };
+}

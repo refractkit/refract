@@ -1,0 +1,497 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://refractkit.dev/schema/config.json",
+  "$ref": "#/$defs/RefractConfig",
+  "$defs": {
+    "RefractConfig": {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "description": "The JSON Schema's URL, for editor completion."
+        },
+        "prefix": {
+          "type": "string",
+          "pattern": "^(?:[A-Za-z_][A-Za-z0-9_-]*)?$",
+          "description": "The prefix of every class, attribute and variable. Empty for unprefixed names. Default: derived from the package name nearest the theme file."
+        },
+        "strategy": {
+          "enum": [
+            "composed",
+            "atomic"
+          ],
+          "description": "How components print in every class-based adapter: one class per part (composed, the default) or shared single-declaration classes (atomic)."
+        },
+        "root": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The theme root selector: :root, or :host for shadow DOM."
+        },
+        "out": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The first unscoped theme's output folder. Default: refract."
+        },
+        "alias": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The import alias of the first unscoped theme's output. Default: @refract-theme."
+        },
+        "link": {
+          "if": {
+            "type": "boolean"
+          },
+          "then": {
+            "const": true
+          },
+          "else": {
+            "if": {
+              "type": "string"
+            },
+            "then": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "a package name"
+            },
+            "else": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "description": "Write the output as a linked package: true for @refractkit/manifest, or the package's name. No continuity checks. Not with package."
+        },
+        "package": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Write the output as a published, versioned package under this name, with continuity checks. Not with link."
+        },
+        "fontsBase": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "A base put before every font file's URL (a CDN or a deploy path)."
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "a file glob"
+          },
+          "minItems": 1,
+          "description": "Source file globs the utility scan reads for stacked prefixes, relative to the config."
+        },
+        "additions": {
+          "enum": [
+            "note",
+            "error"
+          ],
+          "description": "What an unscoped child's addition not marked $new: true is: a note (default) or an error."
+        },
+        "brands": {
+          "enum": [
+            "mode",
+            "island"
+          ],
+          "description": "How a theme's brands print: as a mode in the main sheet (default) or as islands."
+        },
+        "themes": {
+          "type": "array",
+          "items": {
+            "if": {
+              "type": "string"
+            },
+            "then": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "a theme file path"
+            },
+            "else": {
+              "if": {
+                "type": "object"
+              },
+              "then": {
+                "$ref": "#/$defs/ThemeEntry"
+              },
+              "else": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object"
+                  }
+                ]
+              }
+            },
+            "description": "a theme file path or a themes entry"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "The themes to build: theme file paths, or entries. The first unscoped entry takes out and alias."
+        },
+        "adapters": {
+          "type": "array",
+          "items": {
+            "if": {
+              "type": "string"
+            },
+            "then": {
+              "type": "string",
+              "pattern": "^(?:css|scss|styled-components|json|dtcg|react-native|swift|kotlin|(?:@[^\\s/]+\\/[^\\s/]+|[^\\s/@.][^\\s/]*-[^\\s/]*|\\.{0,2}\\/\\S*))$",
+              "description": "an adapter name"
+            },
+            "else": {
+              "if": {
+                "type": "object"
+              },
+              "then": {
+                "$ref": "#/$defs/AdapterInstance"
+              },
+              "else": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object"
+                  }
+                ]
+              }
+            },
+            "description": "an adapter name or { use: \"<adapter>\", …options }"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "The adapter instances to print with: names, or { use, ...options }. Default: css."
+        },
+        "budget": {
+          "$ref": "#/$defs/Budget",
+          "description": "Size budgets for the output. They warn unless strict is true."
+        },
+        "messages": {
+          "$ref": "#/$defs/MessageLevels",
+          "description": "Changes a message code's level: off, note, warning or error. A code that is an error can't be lowered."
+        },
+        "strictTokens": {
+          "type": "boolean",
+          "description": "Type ref() as the generated token paths only, so an unknown path is a TypeScript error. Default: true."
+        },
+        "forcedColors": {
+          "not": {},
+          "description": "forcedColors is not a key of the config; it is an option of an adapter instance: adapters: [{ use: \"css\", forcedColors: true }]"
+        },
+        "readable": {
+          "not": {},
+          "description": "readable is not a key of the config; it is an option of an adapter instance: adapters: [{ use: \"css\", readable: true }]"
+        },
+        "strict": {
+          "not": {},
+          "description": "strict is not a key of the config; it is additions: \"error\" (an unscoped child's addition not marked $new), or budget.strict"
+        }
+      },
+      "additionalProperties": false,
+      "description": "the config"
+    },
+    "ThemeEntry": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "description": "The theme's name: its brand value, its folder name and what an adapter's theme names. Default: the file name."
+        },
+        "theme": {
+          "if": {
+            "type": "string"
+          },
+          "then": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "a theme file path"
+          },
+          "else": {
+            "if": {
+              "type": "object"
+            },
+            "then": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "description": "a raw theme"
+            },
+            "else": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object"
+                }
+              ]
+            }
+          },
+          "description": "The path of the theme file, or the raw theme itself."
+        },
+        "route": {
+          "enum": [
+            "island",
+            "mode"
+          ],
+          "description": "Makes the entry a scoped child: island (a file of its own) or mode (inside the main sheet)."
+        },
+        "selector": {
+          "type": "string",
+          "pattern": "^(?:\\.[A-Za-z_][\\w-]*|\\[[A-Za-z_][\\w-]*(?:=(?:\"[^\"]*\"|'[^']*'|[\\w-]+))?\\])$",
+          "description": "One class or attribute selector that also applies a mode-routed brand. Only with route: mode."
+        },
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "a partial's path"
+          },
+          "description": "Partial files merged into the theme before the build."
+        },
+        "out": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "This theme's output folder (a further unscoped theme)."
+        },
+        "alias": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "This theme's import alias (a further unscoped theme)."
+        },
+        "package": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Publish this theme's output as a package under this name."
+        },
+        "additions": {
+          "enum": [
+            "note",
+            "error"
+          ],
+          "description": "As the top-level additions, for this theme."
+        },
+        "brands": {
+          "enum": [
+            "mode",
+            "island"
+          ],
+          "description": "As the top-level brands, for this theme."
+        },
+        "messages": {
+          "$ref": "#/$defs/MessageLevels",
+          "description": "As the top-level messages, for this theme (this entry's wins)."
+        }
+      },
+      "required": [
+        "theme"
+      ],
+      "additionalProperties": false,
+      "description": "a themes entry"
+    },
+    "MessageLevels": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "enum": [
+          "off",
+          "note",
+          "warning",
+          "error"
+        ]
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z]+\\.[a-z][a-z0-9-]*$",
+        "description": "a message code"
+      },
+      "description": "a map of message codes to levels"
+    },
+    "AdapterInstance": {
+      "type": "object",
+      "properties": {
+        "use": {
+          "type": "string",
+          "pattern": "^(?:css|scss|styled-components|json|dtcg|react-native|swift|kotlin|(?:@[^\\s/]+\\/[^\\s/]+|[^\\s/@.][^\\s/]*-[^\\s/]*|\\.{0,2}\\/\\S*))$",
+          "description": "The adapter: css, scss, styled-components, json, dtcg, react-native, or a package."
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "The instance's name and its subpath ./<name>/*. Needed for a second instance of one adapter."
+        },
+        "theme": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The name of the themes entry this instance builds from. Default: the first."
+        },
+        "out": {
+          "type": "string",
+          "pattern": "^(?![/\\\\])(?![A-Za-z]:)(?!(?:.*[/\\\\])?\\.\\.(?:[/\\\\]|$)).+$",
+          "description": "A folder under the theme's output this instance prints into."
+        },
+        "files": {
+          "enum": [
+            "components"
+          ],
+          "description": "components: also print a file per component."
+        },
+        "values": {
+          "if": {
+            "type": "string"
+          },
+          "then": {
+            "enum": [
+              "baked"
+            ]
+          },
+          "else": {
+            "if": {
+              "type": "object"
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "baked": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "description": "a mode combination"
+                }
+              },
+              "required": [
+                "baked"
+              ],
+              "additionalProperties": false,
+              "description": "a baked combination"
+            },
+            "else": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object"
+                }
+              ]
+            }
+          },
+          "description": "baked: print literal values resolved at the defaults, or { baked: { <mode>: <value> } } for one combination."
+        },
+        "skip": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Features, conditions and token kinds this instance accepts not printing."
+        },
+        "sourceMap": {
+          "type": "boolean",
+          "description": "Write a source map back to the raw theme's paths."
+        },
+        "minify": {
+          "type": "boolean",
+          "description": "Minify the printed output."
+        },
+        "banner": {
+          "type": "string",
+          "description": "A comment put at the top of every printed file."
+        },
+        "forcedColors": {
+          "type": "boolean",
+          "description": "Print the forced-colors fix derived from each part's rules. Default: false."
+        },
+        "readable": {
+          "type": "boolean",
+          "description": "Print a resolved-value comment after each expression. Default: on in dev and watch."
+        },
+        "shadow": {
+          "enum": [
+            "inherit",
+            "isolated"
+          ],
+          "description": "Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host)."
+        },
+        "js": {
+          "type": "boolean",
+          "description": "styled-components: print JavaScript with .d.ts files (default) or TypeScript sources (false)."
+        },
+        "prefix": {
+          "type": "string",
+          "pattern": "^(?:[A-Za-z_][A-Za-z0-9_-]*)?$",
+          "description": "A prefix for this instance's output (a shadow: isolated sheet needs its own)."
+        }
+      },
+      "required": [
+        "use"
+      ],
+      "additionalProperties": {},
+      "propertyNames": {
+        "anyOf": [
+          {
+            "enum": [
+              "use",
+              "name",
+              "theme",
+              "out",
+              "files",
+              "values",
+              "skip",
+              "sourceMap",
+              "minify",
+              "banner",
+              "forcedColors",
+              "readable",
+              "shadow",
+              "js",
+              "prefix"
+            ]
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "description": "an adapter instance"
+    },
+    "Budget": {
+      "type": "object",
+      "properties": {
+        "css": {
+          "type": "string",
+          "pattern": "^\\d+(?:\\.\\d+)?kB$",
+          "description": "The largest size of the main CSS output, in kB (\"120kB\")."
+        },
+        "classAtoms": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "The most atoms a part may have under atomic."
+        },
+        "strict": {
+          "type": "boolean",
+          "description": "Make every budget a build failure."
+        }
+      },
+      "additionalProperties": false,
+      "description": "a budget"
+    }
+  }
+}

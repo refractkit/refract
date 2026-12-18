@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const SRC = path.join(root, "packages/refract/src");
 
-type Kind = "core" | "subsystems-barrel" | "subsystem" | "index" | "adapter" | "cli" | "outside";
+type Kind = "core" | "subsystems-barrel" | "subsystem" | "index" | "adapter" | "config" | "cli" | "outside";
 interface Place {
   kind: Kind;
   name?: string; // the subsystem's folder name
@@ -29,6 +29,7 @@ function classify(abs: string): Place {
   if (segs[0] === "cli") return { kind: "cli" };
   if (segs.length === 1 && strip(segs[0]) === "index") return { kind: "index" };
   if (segs.length === 1 && strip(segs[0]) === "adapter") return { kind: "adapter" };
+  if (segs.length === 1 && strip(segs[0]) === "config") return { kind: "config" };
   if (segs[0] === "subsystems") {
     if (segs.length === 1 || (segs.length === 2 && strip(segs[1]) === "index")) return { kind: "subsystems-barrel" };
     return { kind: "subsystem", name: strip(segs[1]) };
@@ -43,12 +44,13 @@ const ALLOWED: Record<string, Kind[]> = {
   "subsystems-barrel": ["subsystem", "core"],
   index: ["core", "subsystems-barrel", "subsystem"],
   adapter: ["core"],
-  cli: ["index", "adapter", "cli"],
+  config: ["core"], // the ./config entry: the config check, grammar and defaults
+  cli: ["index", "adapter", "config", "cli"],
 };
 function refusal(from: Place, to: Place): string {
   if (to.kind === "outside") return "a file under src/ can't import outside src/";
   if (to.kind === "cli") return "cli/ is the command line: nothing else imports it";
-  if (to.kind === "index" || to.kind === "adapter") return `src/${to.kind}.ts is a public entry: only cli/ imports it, so import core/ directly`;
+  if (to.kind === "index" || to.kind === "adapter" || to.kind === "config") return `src/${to.kind}.ts is a public entry: only cli/ imports it, so import core/ directly`;
   if (from.kind === "core") return "core can't import subsystems/: take it as a hook argument or read it from the model";
   if (from.kind === "subsystem" && to.kind === "subsystem") return "a subsystem can't import another subsystem: read it as a model reference";
   if (from.kind === "subsystem") return "a subsystem imports core/ only";
@@ -181,6 +183,20 @@ describe("import direction, part B: the checker on synthetic files", () => {
     ["adapter.ts", ".", true],
     ["adapter.ts", "node:os", true],
     ["adapter.ts", "./core/index.js", false],
+    // the ./config entry
+    ["config.ts", "./core/config/index.js", false],
+    ["config.ts", "./core/config/check.js", false],
+    ["config.ts", "./index.js", true],
+    ["config.ts", "./adapter.js", true],
+    ["config.ts", "./subsystems/index.js", true],
+    ["config.ts", "./cli/config.js", true],
+    ["config.ts", "node:fs", true],
+    ["index.ts", "./config.js", true],
+    ["adapter.ts", "./config.js", true],
+    ["core/a.ts", "../config.js", true, "public entry"],
+    ["subsystems/colors/a.ts", "../../config.js", true],
+    ["cli/a.ts", "../config.js", false],
+    ["cli/a.ts", "../adapter.js", false],
     // cli
     ["cli/a.ts", "../core/index.js", true],
     ["cli/a.ts", "./../core/index.js", true],

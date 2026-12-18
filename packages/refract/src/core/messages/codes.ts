@@ -92,6 +92,18 @@ export const CODES = {
   "merge.scoped-brands": code("error", "merge", "scoped-brands"),
   "merge.null-missing": code("warning", "merge", "null-missing"),
   "merge.remove-missing": code("warning", "merge", "remove-missing"),
+  "config.no-config": code("note", "config", "no-config"),
+  "config.two-files": code("error", "config", "two-files"),
+  "config.load-failed": code("error", "config", "load-failed"),
+  "config.adapter-option": code("error", "config", "adapter-option"),
+  "config.adapter-unchecked": code("note", "config", "adapter-unchecked"),
+  "config.selector": code("error", "config", "selector"),
+  "config.link-package": code("error", "config", "link-package"),
+  "config.atomic-files": code("error", "config", "atomic-files"),
+  "config.unknown-theme": code("error", "config", "unknown-theme"),
+  "config.message-code": code("error", "config", "message-code"),
+  "config.message-level": code("error", "config", "message-level"),
+  "config.message-unknown": code("warning", "config", "message-unknown"),
 } as const satisfies Record<string, CodeInfo>;
 
 export type Code = keyof typeof CODES;

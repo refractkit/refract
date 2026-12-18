@@ -1,0 +1,72 @@
+// What each config key means, one line each (not fix text): put into the published JSON Schema as the key's `description`, so an editor shows it on hover.
+// Used by the schema emitter only (the generator test), never by the check.
+import type { JsonSchema } from "../schema/index.js";
+
+const TOP: Record<string, string> = {
+  $schema: "The JSON Schema's URL, for editor completion.",
+  prefix: "The prefix of every class, attribute and variable. Empty for unprefixed names. Default: derived from the package name nearest the theme file.",
+  strategy: "How components print in every class-based adapter: one class per part (composed, the default) or shared single-declaration classes (atomic).",
+  root: "The theme root selector: :root, or :host for shadow DOM.",
+  out: "The first unscoped theme's output folder. Default: refract.",
+  alias: "The import alias of the first unscoped theme's output. Default: @refract-theme.",
+  link: "Write the output as a linked package: true for @refractkit/manifest, or the package's name. No continuity checks. Not with package.",
+  package: "Write the output as a published, versioned package under this name, with continuity checks. Not with link.",
+  fontsBase: "A base put before every font file's URL (a CDN or a deploy path).",
+  content: "Source file globs the utility scan reads for stacked prefixes, relative to the config.",
+  additions: "What an unscoped child's addition not marked $new: true is: a note (default) or an error.",
+  brands: "How a theme's brands print: as a mode in the main sheet (default) or as islands.",
+  themes: "The themes to build: theme file paths, or entries. The first unscoped entry takes out and alias.",
+  adapters: "The adapter instances to print with: names, or { use, ...options }. Default: css.",
+  budget: "Size budgets for the output. They warn unless strict is true.",
+  messages: "Changes a message code's level: off, note, warning or error. A code that is an error can't be lowered.",
+  strictTokens: "Type ref() as the generated token paths only, so an unknown path is a TypeScript error. Default: true.",
+};
+const ENTRY: Record<string, string> = {
+  name: "The theme's name: its brand value, its folder name and what an adapter's theme names. Default: the file name.",
+  theme: "The path of the theme file, or the raw theme itself.",
+  route: "Makes the entry a scoped child: island (a file of its own) or mode (inside the main sheet).",
+  selector: "One class or attribute selector that also applies a mode-routed brand. Only with route: mode.",
+  include: "Partial files merged into the theme before the build.",
+  out: "This theme's output folder (a further unscoped theme).",
+  alias: "This theme's import alias (a further unscoped theme).",
+  package: "Publish this theme's output as a package under this name.",
+  additions: "As the top-level additions, for this theme.",
+  brands: "As the top-level brands, for this theme.",
+  messages: "As the top-level messages, for this theme (this entry's wins).",
+};
+const ADAPTER: Record<string, string> = {
+  use: "The adapter: css, scss, styled-components, json, dtcg, react-native, or a package.",
+  name: "The instance's name and its subpath ./<name>/*. Needed for a second instance of one adapter.",
+  theme: "The name of the themes entry this instance builds from. Default: the first.",
+  out: "A folder under the theme's output this instance prints into.",
+  files: "components: also print a file per component.",
+  values: "baked: print literal values resolved at the defaults, or { baked: { <mode>: <value> } } for one combination.",
+  skip: "Features, conditions and token kinds this instance accepts not printing.",
+  sourceMap: "Write a source map back to the raw theme's paths.",
+  minify: "Minify the printed output.",
+  banner: "A comment put at the top of every printed file.",
+  forcedColors: "Print the forced-colors fix derived from each part's rules. Default: false.",
+  readable: "Print a resolved-value comment after each expression. Default: on in dev and watch.",
+  shadow: "Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host).",
+  js: "styled-components: print JavaScript with .d.ts files (default) or TypeScript sources (false).",
+  prefix: "A prefix for this instance's output (a shadow: isolated sheet needs its own).",
+};
+const BUDGET: Record<string, string> = {
+  css: "The largest size of the main CSS output, in kB (\"120kB\").",
+  classAtoms: "The most atoms a part may have under atomic.",
+  strict: "Make every budget a build failure.",
+};
+
+/** Puts the key descriptions into an emitted config schema. */
+export function describeConfigSchema(schema: JsonSchema): JsonSchema {
+  const defs = (schema["$defs"] ?? {}) as Record<string, { properties?: Record<string, Record<string, unknown>> }>;
+  for (const [name, docs] of [["RefractConfig", TOP], ["ThemeEntry", ENTRY], ["AdapterInstance", ADAPTER], ["Budget", BUDGET]] as const) {
+    const props = defs[name]?.properties;
+    if (!props) throw new Error(`describeConfigSchema: no ${name}`);
+    for (const [k, text] of Object.entries(docs)) {
+      if (!props[k]) throw new Error(`describeConfigSchema: ${name} has no key ${k}`);
+      props[k] = { ...props[k], description: text };
+    }
+  }
+  return schema;
+}
