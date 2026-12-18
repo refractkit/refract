@@ -301,6 +301,7 @@ describe("types", () => {
       overrides: [{ condition: { mode: { theme: "dark" } }, source: "colors.x.dark", value: { kind: "ref", path: "colors.other" }, computed: { kind: "color", value: "#003366" } }],
     };
     const model: ThemeModel = {
+      version: "test",
       context: {
         breakpoints: [{ name: "md", min: { kind: "length", value: 768, unit: "px" }, px: 768 }],
         containers: [{ name: "card", type: "inline-size", sizes: { md: { kind: "length", value: 28, unit: "rem" } } }],
@@ -315,7 +316,7 @@ describe("types", () => {
       tokens: [token],
       rules: [],
     };
-    expect(keysOf(model)).toEqual(["context", "tokens", "rules"]);
+    expect(keysOf(model)).toEqual(["version", "context", "tokens", "rules"]);
     expect(c.state?.not).toEqual(["disabled"]);
     // @ts-expect-error the build returns messages beside the model; the model has none
     const withMessages: ThemeModel = { ...model, messages: [] };

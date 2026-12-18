@@ -192,8 +192,8 @@
               "padding-inline": { "conditions": ["base"], "axes": [], "reads": ["--ex-layout-spacing-md"] },
               "background": { "conditions": ["base", "tone=accent", "hover", "tone=accent:hover"], "axes": ["tone"], "reads": ["--ex-colors-brand", "--ex-colors-brand-soft"] },
               "color": { "conditions": ["base"], "axes": [], "reads": ["--ex-colors-white"] },
-              "font-family": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-fontFamily"] },
-              "font-weight": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-fontWeight-bold"] },
+              "font-family": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-font-family"] },
+              "font-weight": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-font-weight-bold"] },
               "transition": { "conditions": ["base"], "axes": [], "reads": ["--ex-animation-transitions-fade"] },
               "outline-offset": { "conditions": ["focus-visible"], "axes": [], "reads": [] },
               "opacity": { "conditions": ["disabled"], "axes": [], "reads": [] }
@@ -287,7 +287,7 @@
             "aria": [],
             "data": [],
             "properties": {
-              "font-family": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-fontFamily-display"] },
+              "font-family": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-font-family-display"] },
               "padding-inline": { "conditions": ["@sheet/md"], "axes": [], "reads": ["--ex-layout-spacing-md"] }
             }
           },
@@ -316,7 +316,7 @@
             "properties": {
               "display": { "conditions": ["base"], "axes": [], "reads": [] },
               "padding-inline": { "conditions": ["base", "lg", "size=cozy", "md:size=compact", "md:size=cozy", "md:size=roomy", "lg:size=compact", "lg:size=cozy", "lg:size=roomy"], "axes": ["size"], "reads": ["--ex-layout-spacing-sm", "--ex-layout-spacing-lg", "--ex-layout-spacing-md"] },
-              "font-weight": { "conditions": ["size=roomy", "md:size=compact", "md:size=cozy", "md:size=roomy", "lg:size=compact", "lg:size=cozy", "lg:size=roomy", "size=roomy:hover", "md:size=compact:hover", "md:size=cozy:hover", "md:size=roomy:hover", "lg:size=compact:hover", "lg:size=cozy:hover", "lg:size=roomy:hover"], "axes": ["size"], "reads": ["--ex-typography-fontWeight-bold", "--ex-typography-fontWeight"] }
+              "font-weight": { "conditions": ["size=roomy", "md:size=compact", "md:size=cozy", "md:size=roomy", "lg:size=compact", "lg:size=cozy", "lg:size=roomy", "size=roomy:hover", "md:size=compact:hover", "md:size=cozy:hover", "md:size=roomy:hover", "lg:size=compact:hover", "lg:size=cozy:hover", "lg:size=roomy:hover"], "axes": ["size"], "reads": ["--ex-typography-font-weight-bold", "--ex-typography-font-weight"] }
             }
           },
           "attributes": ["data-ex-badge-size", "data-ex-badge-size-md", "data-ex-badge-size-lg"],
@@ -388,10 +388,10 @@
     "colors.ink": { "variable": "--ex-colors-ink", "kind": "color" },
     "colors.page": { "variable": "--ex-colors-page", "kind": "color" },
     "colors.veil": { "variable": "--ex-colors-veil", "kind": "color" },
-    "typography.fontFamily": { "variable": "--ex-typography-fontFamily", "kind": "fontFamily" },
-    "typography.fontFamily.display": { "variable": "--ex-typography-fontFamily-display", "kind": "fontFamily" },
-    "typography.fontWeight": { "variable": "--ex-typography-fontWeight", "kind": "fontWeight" },
-    "typography.fontWeight.bold": { "variable": "--ex-typography-fontWeight-bold", "kind": "fontWeight" },
+    "typography.fontFamily": { "variable": "--ex-typography-font-family", "kind": "fontFamily" },
+    "typography.fontFamily.display": { "variable": "--ex-typography-font-family-display", "kind": "fontFamily" },
+    "typography.fontWeight": { "variable": "--ex-typography-font-weight", "kind": "fontWeight" },
+    "typography.fontWeight.bold": { "variable": "--ex-typography-font-weight-bold", "kind": "fontWeight" },
     "layout.spacing": { "variable": "--ex-layout-spacing", "kind": "length" },
     "layout.spacing.xs": { "variable": "--ex-layout-spacing-xs", "kind": "length" },
     "layout.spacing.sm": { "variable": "--ex-layout-spacing-sm", "kind": "length" },

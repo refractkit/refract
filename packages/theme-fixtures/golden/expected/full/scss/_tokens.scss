@@ -88,21 +88,21 @@ $df-colors-tone-tint-hover: var(--df-colors-tone-tint-hover);
 $df-colors-tone-tint-pressed: var(--df-colors-tone-tint-pressed);
 $df-colors-tone-text: var(--df-colors-tone-text);
 $df-colors-tone-line: var(--df-colors-tone-line);
-$df-typography-fontFamily: var(--df-typography-fontFamily);
-$df-typography-fontFamily-mono: var(--df-typography-fontFamily-mono);
-$df-typography-fontWeight: var(--df-typography-fontWeight);
-$df-typography-fontWeight-medium: var(--df-typography-fontWeight-medium);
-$df-typography-fontWeight-semibold: var(--df-typography-fontWeight-semibold);
-$df-typography-lineHeight: var(--df-typography-lineHeight);
-$df-typography-lineHeight-snug: var(--df-typography-lineHeight-snug);
-$df-typography-fontSize: var(--df-typography-fontSize);
-$df-typography-fontSize-xs: var(--df-typography-fontSize-xs);
-$df-typography-fontSize-sm: var(--df-typography-fontSize-sm);
-$df-typography-fontSize-md: var(--df-typography-fontSize-md);
-$df-typography-fontSize-lg: var(--df-typography-fontSize-lg);
-$df-typography-fontSize-xl: var(--df-typography-fontSize-xl);
-$df-typography-fontSize-2xl: var(--df-typography-fontSize-2xl);
-$df-typography-fontSize-control: var(--df-typography-fontSize-control);
+$df-typography-font-family: var(--df-typography-font-family);
+$df-typography-font-family-mono: var(--df-typography-font-family-mono);
+$df-typography-font-weight: var(--df-typography-font-weight);
+$df-typography-font-weight-medium: var(--df-typography-font-weight-medium);
+$df-typography-font-weight-semibold: var(--df-typography-font-weight-semibold);
+$df-typography-line-height: var(--df-typography-line-height);
+$df-typography-line-height-snug: var(--df-typography-line-height-snug);
+$df-typography-font-size: var(--df-typography-font-size);
+$df-typography-font-size-xs: var(--df-typography-font-size-xs);
+$df-typography-font-size-sm: var(--df-typography-font-size-sm);
+$df-typography-font-size-md: var(--df-typography-font-size-md);
+$df-typography-font-size-lg: var(--df-typography-font-size-lg);
+$df-typography-font-size-xl: var(--df-typography-font-size-xl);
+$df-typography-font-size-2xl: var(--df-typography-font-size-2xl);
+$df-typography-font-size-control: var(--df-typography-font-size-control);
 $df-layout-spacing: var(--df-layout-spacing);
 $df-layout-spacing-2xs: var(--df-layout-spacing-2xs);
 $df-layout-spacing-xs: var(--df-layout-spacing-xs);
@@ -245,27 +245,27 @@ $df-tokens: (
   ),
   "typography": (
     "fontFamily": (
-      "DEFAULT": var(--df-typography-fontFamily),
-      "mono": var(--df-typography-fontFamily-mono)
+      "DEFAULT": var(--df-typography-font-family),
+      "mono": var(--df-typography-font-family-mono)
     ),
     "fontWeight": (
-      "DEFAULT": var(--df-typography-fontWeight),
-      "medium": var(--df-typography-fontWeight-medium),
-      "semibold": var(--df-typography-fontWeight-semibold)
+      "DEFAULT": var(--df-typography-font-weight),
+      "medium": var(--df-typography-font-weight-medium),
+      "semibold": var(--df-typography-font-weight-semibold)
     ),
     "lineHeight": (
-      "DEFAULT": var(--df-typography-lineHeight),
-      "snug": var(--df-typography-lineHeight-snug)
+      "DEFAULT": var(--df-typography-line-height),
+      "snug": var(--df-typography-line-height-snug)
     ),
     "fontSize": (
-      "DEFAULT": var(--df-typography-fontSize),
-      "xs": var(--df-typography-fontSize-xs),
-      "sm": var(--df-typography-fontSize-sm),
-      "md": var(--df-typography-fontSize-md),
-      "lg": var(--df-typography-fontSize-lg),
-      "xl": var(--df-typography-fontSize-xl),
-      "2xl": var(--df-typography-fontSize-2xl),
-      "control": var(--df-typography-fontSize-control)
+      "DEFAULT": var(--df-typography-font-size),
+      "xs": var(--df-typography-font-size-xs),
+      "sm": var(--df-typography-font-size-sm),
+      "md": var(--df-typography-font-size-md),
+      "lg": var(--df-typography-font-size-lg),
+      "xl": var(--df-typography-font-size-xl),
+      "2xl": var(--df-typography-font-size-2xl),
+      "control": var(--df-typography-font-size-control)
     )
   ),
   "layout": (

@@ -28,26 +28,26 @@
   }
 
   :where(h1) {
-    font-size: var(--df-typography-fontSize-2xl);
+    font-size: var(--df-typography-font-size-2xl);
   }
 
   :where(h2) {
-    font-size: var(--df-typography-fontSize-xl);
+    font-size: var(--df-typography-font-size-xl);
   }
 
   :where(h3) {
-    font-size: var(--df-typography-fontSize-lg);
+    font-size: var(--df-typography-font-size-lg);
   }
 
   :where(h4) {
-    font-size: var(--df-typography-fontSize-md);
+    font-size: var(--df-typography-font-size-md);
   }
 
   :where(h5) {
-    font-size: var(--df-typography-fontSize-md);
+    font-size: var(--df-typography-font-size-md);
   }
 
   :where(h6) {
-    font-size: var(--df-typography-fontSize-md);
+    font-size: var(--df-typography-font-size-md);
   }
 }

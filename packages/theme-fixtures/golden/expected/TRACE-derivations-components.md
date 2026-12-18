@@ -134,7 +134,7 @@ tokens, `colors.text`, `colors.text.secondary`, `colors.border`, `colors.focus`;
 - **F6** Decls are listed in sheet order, so the dark `@media` block (`bind`) comes before the `light` and `dark`
   attribute blocks, then the size and tone blocks, then the island's rules.
 - **F7** `scales.<key>.base` and `.ratio` name seeds by their raw path (`typography.fontSize.base`), not tokens; the
-  ratio has `token: null` because `live` is not set, so no `--df-typography-fontSize-scale-ratio` is printed.
+  ratio has `token: null` because `live` is not set, so no `--df-typography-font-size-scale-ratio` is printed.
 - **F8** `colors.accent.on` has two cells (root, blue) with equal values: the chain differs
   (`violet.400` against `blue.400`), the result does not, which is why `blue.css` prints no `accent-on`.
 - **F9** (62c) ADR 0005 decision 2 lists an output's `subpath`, `options` and, for an adapter with its own markup

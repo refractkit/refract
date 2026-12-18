@@ -2327,7 +2327,7 @@
         ]
       },
       "typography.fontFamily": {
-        "variable": "--df-typography-fontFamily",
+        "variable": "--df-typography-font-family",
         "form": "seed",
         "seed": "typography.fontFamily.base",
         "dep": [],
@@ -2338,7 +2338,7 @@
         ]
       },
       "typography.fontFamily.mono": {
-        "variable": "--df-typography-fontFamily-mono",
+        "variable": "--df-typography-font-family-mono",
         "form": "seed",
         "seed": "typography.fontFamily.mono",
         "dep": [],
@@ -2349,7 +2349,7 @@
         ]
       },
       "typography.fontWeight": {
-        "variable": "--df-typography-fontWeight",
+        "variable": "--df-typography-font-weight",
         "form": "seed",
         "seed": "typography.fontWeight.base",
         "dep": [],
@@ -2360,7 +2360,7 @@
         ]
       },
       "typography.fontWeight.medium": {
-        "variable": "--df-typography-fontWeight-medium",
+        "variable": "--df-typography-font-weight-medium",
         "form": "seed",
         "seed": "typography.fontWeight.medium",
         "dep": [],
@@ -2371,7 +2371,7 @@
         ]
       },
       "typography.fontWeight.semibold": {
-        "variable": "--df-typography-fontWeight-semibold",
+        "variable": "--df-typography-font-weight-semibold",
         "form": "seed",
         "seed": "typography.fontWeight.semibold",
         "dep": [],
@@ -2382,7 +2382,7 @@
         ]
       },
       "typography.lineHeight": {
-        "variable": "--df-typography-lineHeight",
+        "variable": "--df-typography-line-height",
         "form": "seed",
         "seed": "typography.lineHeight.base",
         "dep": [],
@@ -2393,7 +2393,7 @@
         ]
       },
       "typography.lineHeight.snug": {
-        "variable": "--df-typography-lineHeight-snug",
+        "variable": "--df-typography-line-height-snug",
         "form": "seed",
         "seed": "typography.lineHeight.snug",
         "dep": [],
@@ -2404,7 +2404,7 @@
         ]
       },
       "typography.fontSize": {
-        "variable": "--df-typography-fontSize",
+        "variable": "--df-typography-font-size",
         "form": "seed",
         "seed": "typography.fontSize.base",
         "dep": [],
@@ -2415,7 +2415,7 @@
         ]
       },
       "typography.fontSize.xs": {
-        "variable": "--df-typography-fontSize-xs",
+        "variable": "--df-typography-font-size-xs",
         "form": "value",
         "dep": [],
         "scale": "typography.fontSize",
@@ -2426,7 +2426,7 @@
         ]
       },
       "typography.fontSize.sm": {
-        "variable": "--df-typography-fontSize-sm",
+        "variable": "--df-typography-font-size-sm",
         "form": "value",
         "dep": [],
         "scale": "typography.fontSize",
@@ -2437,7 +2437,7 @@
         ]
       },
       "typography.fontSize.md": {
-        "variable": "--df-typography-fontSize-md",
+        "variable": "--df-typography-font-size-md",
         "form": "value",
         "dep": [],
         "scale": "typography.fontSize",
@@ -2448,7 +2448,7 @@
         ]
       },
       "typography.fontSize.lg": {
-        "variable": "--df-typography-fontSize-lg",
+        "variable": "--df-typography-font-size-lg",
         "form": "value",
         "dep": [],
         "scale": "typography.fontSize",
@@ -2459,7 +2459,7 @@
         ]
       },
       "typography.fontSize.xl": {
-        "variable": "--df-typography-fontSize-xl",
+        "variable": "--df-typography-font-size-xl",
         "form": "value",
         "dep": [],
         "scale": "typography.fontSize",
@@ -2470,7 +2470,7 @@
         ]
       },
       "typography.fontSize.2xl": {
-        "variable": "--df-typography-fontSize-2xl",
+        "variable": "--df-typography-font-size-2xl",
         "form": "value",
         "dep": [],
         "scale": "typography.fontSize",
@@ -2481,20 +2481,20 @@
         ]
       },
       "typography.fontSize.control": {
-        "variable": "--df-typography-fontSize-control",
+        "variable": "--df-typography-font-size-control",
         "form": "expression",
         "dep": [
           "size"
         ],
         "decls": [
           {
-            "text": "var(--df-typography-fontSize-md)",
+            "text": "var(--df-typography-font-size-md)",
             "refs": [
               "typography.fontSize.md"
             ]
           },
           {
-            "text": "var(--df-typography-fontSize-md)",
+            "text": "var(--df-typography-font-size-md)",
             "refs": [
               "typography.fontSize.md"
             ],
@@ -2502,7 +2502,7 @@
             "modeValue": "md"
           },
           {
-            "text": "var(--df-typography-fontSize-sm)",
+            "text": "var(--df-typography-font-size-sm)",
             "refs": [
               "typography.fontSize.sm"
             ],
@@ -2510,7 +2510,7 @@
             "modeValue": "sm"
           },
           {
-            "text": "var(--df-typography-fontSize-md)",
+            "text": "var(--df-typography-font-size-md)",
             "refs": [
               "typography.fontSize.md"
             ],

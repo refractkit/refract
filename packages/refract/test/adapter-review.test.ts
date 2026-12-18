@@ -95,7 +95,7 @@ describe("F7, F10, F12: the instance checks", () => {
     expect(errs(await build(theme(), { adapters: [{ use: say("say.thing", "loud") }] } as never))).toEqual(["adapter.failed adapters[0]"]);
     expect(errs(await build(theme(), { adapters: [{ use: say("other.thing", "warning") }] } as never))).toEqual(["adapter.failed adapters[0]"]);
     const ok = await build(theme({ brands: { ocean: { colors: { ink: "#0369a1" } } } }), { adapters: [{ use: say("say.thing", "warning") }] } as never);
-    expect(ok.messages.filter((m) => m.code === "say.thing").map((m) => m.path)).toEqual(["colors.ink", "brands.ocean.colors.ink"]);
+    expect(ok.messages.filter((m) => m.code === "say.thing").map((m) => m.path)).toEqual(["brands.ocean.colors.ink", "colors.ink"]); // the brands print first, the theme last (Q758)
   });
   it("an unknowable token a brand inherits is reported once, at the theme", async () => {
     const tok = make(() => [], "tok", "tokens");

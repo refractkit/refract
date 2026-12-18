@@ -35,14 +35,14 @@ describe("the toy and the CSS adapter agree on every default of the worked examp
     const worked = (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
     const r = await build(worked, { prefix: "df", adapters: ["css", { use: toy }] } as never, { adapters: { css } });
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
-    const tokens = JSON.parse(r.outputs["toy"]!["tokens.json"]!) as R;
-    const decl = new Map([...r.outputs["css"]!["theme.css"]!.matchAll(/^ {4}(--df-[\w-]+): (.+);$/gm)].map((m) => [m[1]!, m[2]!]));
+    const tokens = JSON.parse(r.outputs["toy"]!["tokens.json"] as string) as R;
+    const decl = new Map([...(r.outputs["css"]!["theme.css"] as string).matchAll(/^ {4}(--df-[\w-]+): (.+);$/gm)].map((m) => [m[1]!, m[2]!]));
     // a var() anywhere in the text (a shadow's colour field reads its token) is followed to the value
     const valueOf = (name: string): string => decl.get(name)!.replace(/var\((--[\w-]+)\)/g, (_m, n: string) => valueOf(n));
     const seen = { colours: 0, lengths: 0, numbers: 0, text: 0, shadows: 0 };
     const missing: string[] = [];
     for (const [path, t] of Object.entries(tokens)) {
-      const name = `--df-${path.replace(/\./g, "-")}`;
+      const name = `--df-${path.split(".").map((x) => x.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)).join("-")}`; // kebab per segment (Q753)
       if (!decl.has(name)) {
         missing.push(path);
         continue;

@@ -1,12 +1,18 @@
-// The `./adapter` entry: core's output interface, tier 1 (docs/output-interface-0.2.md): `defineAdapter`, the types an adapter writes against, the naming helpers and the value guards. Named
-// re-exports only (C36). Experimental until M2.1. The helpers an adapter calls (`values`, `valueAt`, `spell`, `walk`) come through the `core` argument of `print`, never from here (Q725); the model is
-// opaque (`ThemeModel`), read only through `core`. The model's own types, `Rule`, `BANDS`, `canonicalize` and `conditionKey` are tier 2 and come back with it (Q747).
+// The `./adapter` entry: core's output interface (docs/output-interface-0.2.md): `defineAdapter`, the model's own types, the types an adapter writes against, the naming helpers and the value guards.
+// Named re-exports only (C36). Experimental until M2.1. `print` receives the finished model (Q752): read-only types, frozen objects in development builds, every field documented and `@experimental`.
+// The helpers an adapter may call (`values`, `valueAt`, `spell`, `walk`) come through the `core` argument of `print`, never from here (Q725); they are conveniences over the same model. The tier-2 helpers
+// (`compose`, `contexts`, `resolve`) and `canonicalize` and `conditionKey` come with tier 2 (Q747).
 export { defineAdapter, FIRST_PARTY_KINDS } from "./core/output/index.js";
+export { BANDS } from "./core/output/index.js";
 export type {
   Adapter, AdapterSpec, AtCondition, Capabilities, Cascade, ColourForm, ColourTyped, ColourValue, ConditionDescriptor, ContainerCondition, Core, EasingValue, EntryValue, File, FirstPartyKind, LengthValue,
-  Message, ModeValue, NumberValue, OpaqueModel as ThemeModel, PrintContext, ReportInput, ShadowValue, StringValue, TimeValue, ValueEntry, Visitor, WhenValue,
+  Message, ModeValue, NumberValue, PrintContext, ReportInput, ShadowValue, StringValue, TimeValue, ValueEntry, Visitor, WhenValue,
 } from "./core/output/index.js";
-export type { CoreDeriveFn, DeriveFn, Expr, LengthUnit, TypedValue } from "./core/output/index.js";
+// The model and everything reachable from it, read-only (Q752, Q756, Q762): the source interfaces themselves are `readonly`.
+export type {
+  AxisInfo, BindInfo, Band, Breakpoint, Cell, Computed, Condition, Container, Context, CoreDeriveFn, Declaration, DeriveFn, Env, Expr, FontFace, FontFallback, FontFamilyFaces, Form, GeneratorUse, LengthUnit,
+  ModeInfo, Override, Owner, Range, Read, Rule, SetsRef, Source, StateInfo, StateMember, StateSet, Subject, ThemeModel, Token, TypedValue, Within,
+} from "./core/model/types.js";
 export { isColor, isLength, isNumber, isString } from "./core/output/index.js";
 // The naming helpers (ADR 0010 decision 6); also on `core` for an adapter that is handed it.
 /** @experimental */

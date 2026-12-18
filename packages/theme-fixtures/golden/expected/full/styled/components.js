@@ -16,10 +16,10 @@ export const buttonStyles = {
   root: css`
   ${LAYERS}
   @layer refract.base.parts {
-    font-family: var(--df-typography-fontFamily);
-    font-size: var(--df-typography-fontSize-control);
-    font-weight: var(--df-typography-fontWeight-medium);
-    line-height: var(--df-typography-lineHeight-snug);
+    font-family: var(--df-typography-font-family);
+    font-size: var(--df-typography-font-size-control);
+    font-weight: var(--df-typography-font-weight-medium);
+    line-height: var(--df-typography-line-height-snug);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -281,21 +281,21 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
       --df-colors-tone-tint-pressed: var(--df-colors-accent-subtle-pressed);
       --df-colors-tone-text: var(--df-colors-accent-text);
       --df-colors-tone-line: var(--df-colors-accent);
-      --df-typography-fontFamily: Inter, ui-sans-serif, system-ui, sans-serif;
-      --df-typography-fontFamily-mono: 'JetBrains Mono', ui-monospace, monospace;
-      --df-typography-fontWeight: 400;
-      --df-typography-fontWeight-medium: 500;
-      --df-typography-fontWeight-semibold: 600;
-      --df-typography-lineHeight: 1.5;
-      --df-typography-lineHeight-snug: 1.25;
-      --df-typography-fontSize: 1rem;
-      --df-typography-fontSize-xs: 0.625rem;
-      --df-typography-fontSize-sm: 0.8125rem;
-      --df-typography-fontSize-md: 1rem;
-      --df-typography-fontSize-lg: 1.25rem;
-      --df-typography-fontSize-xl: 1.5625rem;
-      --df-typography-fontSize-2xl: 1.9375rem;
-      --df-typography-fontSize-control: var(--df-typography-fontSize-md);
+      --df-typography-font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      --df-typography-font-family-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --df-typography-font-weight: 400;
+      --df-typography-font-weight-medium: 500;
+      --df-typography-font-weight-semibold: 600;
+      --df-typography-line-height: 1.5;
+      --df-typography-line-height-snug: 1.25;
+      --df-typography-font-size: 1rem;
+      --df-typography-font-size-xs: 0.625rem;
+      --df-typography-font-size-sm: 0.8125rem;
+      --df-typography-font-size-md: 1rem;
+      --df-typography-font-size-lg: 1.25rem;
+      --df-typography-font-size-xl: 1.5625rem;
+      --df-typography-font-size-2xl: 1.9375rem;
+      --df-typography-font-size-control: var(--df-typography-font-size-md);
       --df-layout-spacing: 4px;
       --df-layout-spacing-2xs: 4px;
       --df-layout-spacing-xs: 8px;
@@ -484,7 +484,7 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
     }
 
     [data-df-size="md"] {
-      --df-typography-fontSize-control: var(--df-typography-fontSize-md);
+      --df-typography-font-size-control: var(--df-typography-font-size-md);
       --df-layout-spacing-control-x: var(--df-layout-spacing-md);
       --df-layout-spacing-control-y: var(--df-layout-spacing-xs);
       --df-layout-sizes-control: var(--df-layout-sizes-control-md);
@@ -492,7 +492,7 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
     }
 
     [data-df-size="sm"] {
-      --df-typography-fontSize-control: var(--df-typography-fontSize-sm);
+      --df-typography-font-size-control: var(--df-typography-font-size-sm);
       --df-layout-spacing-control-x: var(--df-layout-spacing-sm);
       --df-layout-spacing-control-y: var(--df-layout-spacing-xs);
       --df-layout-sizes-control: var(--df-layout-sizes-control-sm);
@@ -502,7 +502,7 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
     }
 
     [data-df-size="lg"] {
-      --df-typography-fontSize-control: var(--df-typography-fontSize-md);
+      --df-typography-font-size-control: var(--df-typography-font-size-md);
       --df-layout-spacing-control-x: var(--df-layout-spacing-lg);
       --df-layout-spacing-control-y: var(--df-layout-spacing-sm);
       --df-layout-sizes-control: var(--df-layout-sizes-control-lg);
@@ -541,27 +541,27 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
     }
 
     :where(h1) {
-      font-size: var(--df-typography-fontSize-2xl);
+      font-size: var(--df-typography-font-size-2xl);
     }
 
     :where(h2) {
-      font-size: var(--df-typography-fontSize-xl);
+      font-size: var(--df-typography-font-size-xl);
     }
 
     :where(h3) {
-      font-size: var(--df-typography-fontSize-lg);
+      font-size: var(--df-typography-font-size-lg);
     }
 
     :where(h4) {
-      font-size: var(--df-typography-fontSize-md);
+      font-size: var(--df-typography-font-size-md);
     }
 
     :where(h5) {
-      font-size: var(--df-typography-fontSize-md);
+      font-size: var(--df-typography-font-size-md);
     }
 
     :where(h6) {
-      font-size: var(--df-typography-fontSize-md);
+      font-size: var(--df-typography-font-size-md);
     }
   }
 
@@ -574,8 +574,8 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
 
     body {
       margin: 0;
-      font-family: var(--df-typography-fontFamily);
-      line-height: var(--df-typography-lineHeight);
+      font-family: var(--df-typography-font-family);
+      line-height: var(--df-typography-line-height);
     }
   }
 `;

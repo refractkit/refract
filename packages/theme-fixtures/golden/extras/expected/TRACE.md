@@ -180,7 +180,7 @@ Nothing new is moded and nothing folds per mode; `fluid` is skipped, so the spac
 |---|---|
 | layer statement (1-7) unchanged | C38 (Q498): every name in every build, so `refract.globals.rules` and `refract.env.floor`, now printed into, change nothing |
 | `--ex-colors-ink` (14) | A0008.3 "One rule per output class": a plain colour prints its resolved `oklch()` |
-| `--ex-typography-fontFamily…`, `-fontWeight…` (17-20) | A0002.9 "`fontFamily` tokens name the families as before": the stack as written (the worked-example golden prints `'JetBrains Mono', …` as written); A0010.6 names |
+| `--ex-typography-font-family…`, `-fontWeight…` (17-20) | A0002.9 "`fontFamily` tokens name the families as before": the stack as written (the worked-example golden prints `'JetBrains Mono', …` as written); A0010.6 names |
 | no `@font-face` in `theme.css` | A0010.2 "the theme's `@font-face` rules print to the document-level `fonts.css` subpath"; A0002.9 "Outputs" (Q482, Q488) |
 | spacing steps unchanged (21-26) | C33 / C60: `fluid` on a length slot is a theme-level key not built yet, skipped with a warning (`messages.json`); "the rest builds" |
 | `--ex-animation-duration: 200ms`, `-fast: 120ms` (27-28) | A0008.3 the time kind: "a number in ms"; catalogue rows "a number prints `ms`" |
@@ -361,12 +361,12 @@ Source: `components.badge` in `theme/extras.ts` (after `sheet`) and `json/extras
 | in each block three rules, `size-<bp>="sm"`, `"md"`, `"lg"`, each declaring both properties | Q534: "for each property any value of the axis sets, every value's breakpoint rule declares it: the value's own, else the base's at that state, else `revert-layer`" |
 | `sm`: `padding-inline: spacing.sm` (the base's), `font-weight: revert-layer` | the empty value sets neither: base for `padding-inline`, nothing in the base for `font-weight` |
 | `md`: `padding-inline: spacing.md` (own), `font-weight: revert-layer` | |
-| `lg`: `padding-inline: spacing.sm` (the base's), `font-weight: var(--ex-typography-fontWeight-bold)` (own) | |
+| `lg`: `padding-inline: spacing.sm` (the base's), `font-weight: var(--ex-typography-font-weight-bold)` (own) | |
 | `components.badge.axes.size` | A0005.2 `axes.<axis>`: `attribute`, `values` in source order, `default` `"sm"`, `parts` `["root"]`, and `attributes` breakpoint name → attribute, only `md` and `lg` (as `structures`' `col`, but limited by the list) |
 | `badge.parts.root.attributes` | the axis attribute, then its breakpoint attributes in breakpoint order (`structures` `col`: base then `sm`, `md`, `lg`) |
 | `padding-inline` conditions: `base`, `size=md`, `md:size=sm`, `md:size=md`, `md:size=lg`, `lg:size=sm`, `lg:size=md`, `lg:size=lg` | C13 and A0005.2 (`<bp>:<axis>=<value>`, Q506): print order; every breakpoint rule is a condition of each property it declares; `size=lg` is not one (it sets no `padding-inline`) |
 | `font-weight` conditions: `size=lg` then the six breakpoint rules; no `base` | only `lg` sets it plainly; the base has none |
-| `reads`: `padding-inline` `--ex-layout-spacing-sm`, `--ex-layout-spacing-md`; `font-weight` `--ex-typography-fontWeight-bold`; `axes` `["size"]` | first-read order, as P24 |
+| `reads`: `padding-inline` `--ex-layout-spacing-sm`, `--ex-layout-spacing-md`; `font-weight` `--ex-typography-font-weight-bold`; `axes` `["size"]` | first-read order, as P24 |
 
 ### Picks (run 5, for skim or veto)
 

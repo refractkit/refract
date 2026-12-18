@@ -54,7 +54,8 @@ const EXCLUDED = /^--df-(theme|tone)-|^--df-_pad-/;
 const rootRule = tokensLayer.nodes!.find((n): n is postcss.Rule => n.type === "rule" && n.selector === ":root")!;
 const rootVars = rootRule.nodes.filter((d): d is postcss.Declaration => d.type === "decl" && d.prop.startsWith("--") && !EXCLUDED.test(d.prop));
 
-const variableOf = (path: string) => `--${data.prefix}-${path.replaceAll(".", "-")}`;
+const kebabOf = (segment: string) => segment.replace(/[A-Z]/g, (c, i: number) => (i === 0 ? "" : "-") + c.toLowerCase());
+const variableOf = (path: string) => `--${data.prefix}-${path.split(".").map(kebabOf).join("-")}`;
 const attr = (mode: string) => data.modes[mode]!.attribute;
 /** The selector a decl is printed under, rebuilt from P5's keys (the bind block carries its @media). */
 const selectorOf = (d: Decl): string => {
@@ -103,7 +104,7 @@ describe("derivations golden: tokens", () => {
   it("lists exactly the token variables of the :root rule (P3), in order", () => {
     expect(Object.values(data.tokens).map((t) => t.variable)).toEqual(rootVars.map((d) => d.prop));
   });
-  it("names each variable `--df-` plus the path with `.` as `-`", () => {
+  it("names each variable `--df-` plus the path with `.` as `-`, each segment kebab (Q753)", () => {
     for (const [path, t] of Object.entries(data.tokens)) expect(t.variable, path).toBe(variableOf(path));
   });
   it("holds every printed token declaration, under the same selector and text, and no other", () => {

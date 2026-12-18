@@ -17,10 +17,10 @@
 
 @mixin df-button($unlayered: false) {
   @include _in("refract.base.parts", $unlayered) {
-    font-family: var(--df-typography-fontFamily);
-    font-size: var(--df-typography-fontSize-control);
-    font-weight: var(--df-typography-fontWeight-medium);
-    line-height: var(--df-typography-lineHeight-snug);
+    font-family: var(--df-typography-font-family);
+    font-size: var(--df-typography-font-size-control);
+    font-weight: var(--df-typography-font-weight-medium);
+    line-height: var(--df-typography-line-height-snug);
     display: inline-flex;
     align-items: center;
     justify-content: center;

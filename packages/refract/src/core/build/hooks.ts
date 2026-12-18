@@ -121,17 +121,19 @@ export const toggleNames = (modes: Context["modes"], prefix = ""): PrintedName[]
   Object.entries(modes).flatMap(([mode, info]) => (info.kind === "onOff" ? ["on", "off"] : info.values).map((v) => ({ name: toggleName(mode, v, { prefix }), source: `${mode}.${v}`, kind: "toggle" as const })));
 
 /**
- * One uniqueness pass over every printed name the model defines (C26, Q737): a group is two or more names that print one spelling (compared case-folded) or share a per-segment kebab form of the
- * authored path (`a.iconButton` and `a.icon-button`; dot-joined, so `a.fooBar` and `a.foo.bar` stay distinct). One `name.clash` per group, naming every member in its own spelling. The token a
- * generator that has `clash` words made speaks for a token-only clash (its words). Per-output clashes (Sass `-`/`_`, camel identifiers) are each adapter's, through `ctx.report`.
- * Class collisions across components, component and mixin variables and keyframes arrive here when the model holds them (the rules and component stages; this stage has the tokens and the modes).
+ * One uniqueness pass over every printed name the model defines (C26, Q737, Q763): a group is two or more names that print one spelling (compared case-folded, `_` read as `-`, as Sass does) or share a
+ * per-segment kebab form of the authored path (`a.iconButton` and `a.icon-button`; dot-joined, so a path of two segments never meets one segment). One `name.clash` per group, naming every member in
+ * its own spelling. The token a generator that has `clash` words made speaks for a token-only clash (its words). Per-output clashes of an adapter's own spelling (camel identifiers) are that
+ * adapter's, through `ctx.report`. Class collisions across components, component and mixin variables and keyframes arrive here when the model holds them (the rules and component stages; this stage
+ * has the tokens and the modes).
  */
 export function checkPrintedNames(items: readonly PrintedName[], origins: ReadonlyMap<Token, Origin>): Message[] {
   const kebabPath = (p: string): string => p.split(".").map(kebab).join(".");
-  // union-find over the two keys: a name joins every name sharing either key
+  // the first key reads `_` as `-` in the printed name (a Sass identifier reads both alike; Q754, Q763), so adding a first-party adapter cannot turn a built theme into a clash
+  // union-find over the two keys: a name joins every name sharing either
   const parent = new Map<PrintedName, PrintedName>(items.map((i) => [i, i]));
   const find = (i: PrintedName): PrintedName => (parent.get(i) === i ? i : find(parent.get(i)!));
-  for (const keyOf of [(i: PrintedName) => i.name.toLowerCase(), (i: PrintedName) => kebabPath(i.source)]) {
+  for (const keyOf of [(i: PrintedName) => i.name.toLowerCase().replace(/_/g, "-"), (i: PrintedName) => kebabPath(i.source)]) {
     const seen = new Map<string, PrintedName>();
     for (const i of items) {
       const first = seen.get(keyOf(i));
@@ -155,7 +157,7 @@ export function checkPrintedNames(items: readonly PrintedName[], origins: Readon
       const spelled = members.map((m) => `${m.source} (${m.name})`);
       const list = spelled.length === 2 ? spelled.join(" and ") : `${spelled.slice(0, -1).join(", ")} and ${spelled[spelled.length - 1]}`;
       const last = members[members.length - 1]!;
-      out.push({ ...msg("name.clash", last.source, `${list} print the same name`, "rename one of them"), sources: members.slice(0, -1).map((m) => ({ path: m.source })) });
+      out.push({ ...msg("name.clash", last.source, `${list} print the same name`, "rename one of them: CSS names are kebab-case, so `brandDark` prints as `brand-dark`"), sources: members.slice(0, -1).map((m) => ({ path: m.source })) });
     }
   }
   return out;

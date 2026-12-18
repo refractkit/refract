@@ -124,7 +124,7 @@ describe("114. the audit runner", () => {
     const r = await createBuild([toy])({ format: 2, toy: { a: 1 } } as never, NONE);
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     expect(log).toEqual(["build"]); // the build report ran in the build; the audit did not
-    const model = { context: {} as never, tokens: [], rules: [] };
+    const model = { version: "test", context: {} as never, tokens: [], rules: [] };
     log.length = 0;
     expect(runChecks([toy], model, undefined)).toEqual([]);
     expect(log).toEqual(["build"]);

@@ -10,6 +10,6 @@ export { canonicalize, conditionKey, ConditionError, parseIf } from "../model/co
 export type { CanonicalOptions } from "../model/condition.js";
 export { ADAPTER, defineAdapter, FIRST_PARTY_KINDS } from "./adapter.js";
 export type {
-  Adapter, AdapterSpec, AtCondition, Capabilities, Cascade, ColourForm, ColourTyped, ColourValue, ConditionDescriptor, ContainerCondition, Core, EasingValue, EntryValue, File, FirstPartyKind, OpaqueModel, TimeValue, LengthValue, Message, ModeValue, NameOptionsOf,
+  Adapter, AdapterSpec, AtCondition, Capabilities, Cascade, ColourForm, ColourTyped, ColourValue, ConditionDescriptor, ContainerCondition, Core, EasingValue, EntryValue, File, FirstPartyKind, TimeValue, LengthValue, Message, ModeValue, NameOptionsOf,
   NumberValue, PrintContext, ReportInput, ShadowValue, StringValue, ValueEntry, Visitor, WhenValue,
 } from "./adapter.js";

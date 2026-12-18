@@ -14,10 +14,10 @@
     --ex-colors-ink: oklch(0.2178 0 0);
     --ex-colors-page: var(--host-colors-surface);
     --ex-colors-veil: oklch(from var(--ex-colors-page) l c h / 0.5);
-    --ex-typography-fontFamily: Inter, system-ui, sans-serif;
-    --ex-typography-fontFamily-display: 'Inter Display', Inter, system-ui, sans-serif;
-    --ex-typography-fontWeight: 400;
-    --ex-typography-fontWeight-bold: 700;
+    --ex-typography-font-family: Inter, system-ui, sans-serif;
+    --ex-typography-font-family-display: 'Inter Display', Inter, system-ui, sans-serif;
+    --ex-typography-font-weight: 400;
+    --ex-typography-font-weight-bold: 700;
     --ex-layout-spacing: 4px;
     --ex-layout-spacing-xs: 4px;
     --ex-layout-spacing-sm: 8px;
@@ -157,8 +157,8 @@
     padding-inline: var(--ex-layout-spacing-md);
     background: var(--ex-colors-brand);
     color: var(--ex-colors-white);
-    font-family: var(--ex-typography-fontFamily);
-    font-weight: var(--ex-typography-fontWeight-bold);
+    font-family: var(--ex-typography-font-family);
+    font-weight: var(--ex-typography-font-weight-bold);
     transition: var(--ex-animation-transitions-fade);
   }
 
@@ -177,7 +177,7 @@
   }
 
   .ex-sheet-title {
-    font-family: var(--ex-typography-fontFamily-display);
+    font-family: var(--ex-typography-font-family-display);
   }
 
   @container ex-sheet (width >= 448px) {
@@ -202,7 +202,7 @@
   }
 
   .ex-badge:where([data-ex-badge-size="roomy"]) {
-    font-weight: var(--ex-typography-fontWeight-bold);
+    font-weight: var(--ex-typography-font-weight-bold);
   }
 
   @media (width >= 768px) {
@@ -218,7 +218,7 @@
 
     .ex-badge:where([data-ex-badge-size-md="roomy"]) {
       padding-inline: var(--ex-layout-spacing-sm);
-      font-weight: var(--ex-typography-fontWeight-bold);
+      font-weight: var(--ex-typography-font-weight-bold);
     }
   }
 
@@ -243,7 +243,7 @@
 
     .ex-badge:where([data-ex-badge-size-lg="roomy"]) {
       padding-inline: var(--ex-layout-spacing-lg);
-      font-weight: var(--ex-typography-fontWeight-bold);
+      font-weight: var(--ex-typography-font-weight-bold);
     }
   }
 
@@ -325,7 +325,7 @@
 
   @media (hover: hover) {
     .ex-badge:where([data-ex-badge-size="roomy"]:hover) {
-      font-weight: var(--ex-typography-fontWeight);
+      font-weight: var(--ex-typography-font-weight);
     }
   }
 
@@ -348,7 +348,7 @@
   @media (hover: hover) {
     @media (width >= 768px) {
       .ex-badge:where([data-ex-badge-size-md="roomy"]:hover) {
-        font-weight: var(--ex-typography-fontWeight);
+        font-weight: var(--ex-typography-font-weight);
       }
     }
   }
@@ -372,7 +372,7 @@
   @media (hover: hover) {
     @media (width >= 1024px) {
       .ex-badge:where([data-ex-badge-size-lg="roomy"]:hover) {
-        font-weight: var(--ex-typography-fontWeight);
+        font-weight: var(--ex-typography-font-weight);
       }
     }
   }

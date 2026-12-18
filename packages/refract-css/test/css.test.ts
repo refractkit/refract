@@ -15,7 +15,7 @@ const expected = readFileSync(golden("expected", "css-only", "theme.css"), "utf8
 const worked = async (): Promise<R> => (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
 const run = async (theme: R, options: R = {}) => {
   const r = await build(theme, { prefix: "df", adapters: ["css"] } as never, { adapters: { css }, ...options });
-  return { r, file: r.outputs["css"]?.["theme.css"] ?? "" };
+  return { r, file: (r.outputs["css"]?.["theme.css"] ?? "") as string };
 };
 
 // C38 written out: the fixed skeleton, so a missing or reordered name fails here and not only against the golden.
@@ -94,7 +94,7 @@ describe("what a token prints as", () => {
       "    --df-colors-ink: oklch(0.1776 0 0);",
       "    --df-colors-alias: var(--df-colors-ink);",
       "    --df-layout-spacing: 4px;",
-      "    --df-typography-fontSize: 1rem;",
+      "    --df-typography-font-size: 1rem;",
       "    --df-effects-shadow-card: 0 2px 4px var(--df-colors-ink);",
     ]);
   });
@@ -107,7 +107,7 @@ describe("what a token prints as", () => {
     expect(m[0]!.problem).toContain("effects.gradient.fade");
     expect(r.outputs["css"]).toBeUndefined();
     const skipped = await build(t, { prefix: "df", adapters: [{ use: "css", skip: ["gradient"] }] } as never, { adapters: { css } });
-    expect(skipped.outputs["css"]?.["theme.css"]).not.toContain("gradient");
+    expect(String(skipped.outputs["css"]?.["theme.css"])).not.toContain("gradient");
     expect(skipped.messages.filter((x) => x.level === "error")).toEqual([]);
   });
   it("a value core can't know prints as its expression: a css literal as written, a var() with its fallback", async () => {
@@ -178,8 +178,8 @@ describe("live trees print expressions (Q745, F2)", () => {
   });
   it("a rem scale's round keeps the unit; a live colour tree prints adjust and shift as relative colours", async () => {
     const t = await lines(base({ typography: { fontSize: { unit: "rem", base: 16, live: true, scale: { sm: 0.875 } } }, colors: { page: { base: "#999999", live: true }, kid: { ref: "colors.page", modifiers: [{ adjust: { c: 0.5 } }] }, up: { ref: "colors.page", modifiers: [{ shift: 10 }] } } }));
-    const sm = t.get("--df-typography-fontSize-sm")!;
-    expect(sm).toBe("calc(var(--df-typography-fontSize) * 0.875)");
+    const sm = t.get("--df-typography-font-size-sm")!;
+    expect(sm).toBe("calc(var(--df-typography-font-size) * 0.875)");
     expect(t.get("--df-colors-kid")).toBe("oklch(from var(--df-colors-page) l calc(c * 0.5) h)");
     expect(t.get("--df-colors-up")).toBe("oklch(from var(--df-colors-page) calc(l + 10 / 100) c h)");
   });

@@ -4,17 +4,9 @@
 import type { ColourValue } from "../colour/convert.js";
 import type { Message } from "../messages/message.js";
 import type { AnyNode } from "../schema/builder.js";
-import type { Expr, TypedValue } from "../model/types.js";
+import type { Expr, ThemeModel, TypedValue } from "../model/types.js";
 
 export type { ColourValue };
-
-// ---- the model, opaque
-
-declare const opaque: unique symbol;
-/** The model the build made, as an adapter sees it: opaque, read only through `core` (Q747). */
-export interface OpaqueModel {
-  readonly [opaque]: true;
-}
 
 // ---- values
 
@@ -129,7 +121,11 @@ export interface Capabilities {
 export interface File {
   /** Under the instance's folder, `/` separated, never absolute and never `..`. */
   path: string;
-  contents: string;
+  /**
+   * Text, or bytes for a binary file (Q758).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  contents: string | Uint8Array;
 }
 
 export interface ReportInput {
@@ -138,6 +134,11 @@ export interface ReportInput {
   level: "error" | "warning" | "note";
   problem: string;
   fix?: string;
+  /**
+   * The other places the message is about, as source paths (a clash names every member, Q757).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  sources?: readonly { path: string }[];
 }
 
 export interface PrintContext {
@@ -152,8 +153,13 @@ export interface PrintContext {
   rootSize: number;
   /** The `themes` entry's name. */
   theme: string;
-  /** The brand's name when this call prints a brand; its files go under `brands/<name>/`. */
+  /** The brand's name when this call prints a brand; the adapter names its files from it (Q746). */
   brand?: string;
+  /**
+   * On the theme's call, which comes last: the names of the brands, for a file that spans them (Q758). A brand call's `model` is the whole model too (the theme's rules, the brand's tokens); `brand` names the layer.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  brands?: readonly string[];
   /** Adds a message at a source path; the build prints it like any other (C1). An error fails the instance. */
   report(message: ReportInput): void;
 }
@@ -167,9 +173,9 @@ export type Visitor = (node: Expr) => boolean | void;
 
 /** What core gives an adapter (tier 1). Helpers come through here only (Q725): the build passes the copy of core that built the model. */
 export interface Core {
-  values(model: OpaqueModel): ValueEntry[];
+  values(model: ThemeModel): ValueEntry[];
   /** A token's value in any mode combination (the others at their defaults). Throws on a model the build did not make. */
-  valueAt(model: OpaqueModel, path: string, modes?: Readonly<Record<string, string | boolean>>): EntryValue | undefined;
+  valueAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>): EntryValue | undefined;
   spell(value: ColourValue | EntryValue, form: ColourForm): string;
   segments(path: string): string[];
   kebab(s: string): string;
@@ -201,12 +207,12 @@ export interface AdapterSpec {
   capabilities: Capabilities;
   /** The adapter's own options, checked by the build over the instance's options. */
   options?: AnyNode;
-  /** Called once per layer: the theme, then each brand (`ctx.brand`). */
-  print(model: OpaqueModel, core: Core, ctx: PrintContext): readonly File[] | Promise<readonly File[]>;
+  /** Called once per layer: each brand (`ctx.brand`), then the theme last (Q758). */
+  print(model: ThemeModel, core: Core, ctx: PrintContext): readonly File[] | Promise<readonly File[]>;
   /** Subpaths for the generated package.json. */
   exports?(ctx: PrintContext): Record<string, string>;
   /** The adapter's markup or type contract, for manifest.json. */
-  contract?(model: OpaqueModel, core: Core): unknown;
+  contract?(model: ThemeModel, core: Core): unknown;
 }
 
 /** What `defineAdapter` returns, and what `build()` runs. */

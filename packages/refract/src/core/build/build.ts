@@ -53,7 +53,7 @@ import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameKinds } from "./kind-check.js";
-import { registerValues, resolveValues } from "./values.js";
+import { readerOf, registerValues, resolveValues, valuesOf } from "./values.js";
 import { createCore, gapsOf } from "./adapter-core.js";
 import { tablesOf } from "../functions/tables.js";
 import type { Subsystem } from "../subsystem.js";
@@ -61,10 +61,11 @@ import { orderByPosition, placeMessage, writerLayer } from "./json-positions.js"
 import type { Locator } from "./json-positions.js";
 import { dedupe, effectiveLevels, levelMap, messageKey, sortMessages } from "./levels.js";
 import type { MessageLevel } from "./levels.js";
+import { VERSION } from "../version.js";
 
 type Dict = Record<string, unknown>;
 /** An adapter instance's files: path to text. */
-export type Files = Record<string, string>;
+export type Files = Record<string, string | Uint8Array>;
 
 /** An adapter as `build` runs it: what `defineAdapter` returned (the output interface, docs/output-interface-0.2.md). */
 export type BuildAdapter = Adapter;
@@ -425,7 +426,7 @@ const valuesStage: StageFn = (s) => {
   }
   // a brand's build reports run on its own model (it has no `structures`: those make the theme's rules, not a brand's)
   brands.forEach((b, i) => {
-    const model: ThemeModel = { context: b.context!, tokens: b.tokens!, rules: [] };
+    const model: ThemeModel = { version: VERSION, context: b.context!, tokens: b.tokens!, rules: [] };
     registerValues(model, r.at[i + 1]!, r.query[i + 1]!);
     s.brandModels.push({ name: b.name, model });
     emit(s, brandFound(s, b, runChecks(s.grammars.subsystems, model, r.query[i + 1]!, { theme: b.theme, brand: b.name })));
@@ -457,7 +458,7 @@ const rulesStage: StageFn = (s) => {
     const was = runStructures(s.grammars.subsystems, parent, { ...env, context: pc }).value;
     emit(s, [...side(structures.value, was, "adds"), ...side(was, structures.value, "removes")]);
   }
-  s.model = { context: s.context!, tokens: s.tokens!, rules: structures.value };
+  s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: structures.value };
   return "stub";
 };
 
@@ -468,7 +469,37 @@ const CLASS_BASED = ["css", "scss", "styled-components"];
 /** The package an adapter name stands for: `css` is `@refractkit/css`; a package name is itself. */
 const packageOf = (use: string): string => (use.startsWith("@") || use.includes("/") ? use : `@refractkit/${use}`);
 
+/**
+ * Copies a finished model deeply (sharing kept: what was one object stays one object across the models given the same `seen`) and freezes the copy (Q761, Q765). The model never holds the
+ * caller's objects, so freezing it can't reach the raw theme; an adapter that writes to it throws where it did. Always on: no environment is read.
+ */
+export function frozenCopy<T>(value: T, seen: Map<object, unknown> = new Map()): T {
+  if (value === null || typeof value !== "object") return value;
+  const known = seen.get(value);
+  if (known !== undefined) return known as T;
+  const out: Record<string, unknown> | unknown[] = Array.isArray(value) ? [] : {};
+  seen.set(value, out);
+  if (Array.isArray(value)) for (const v of value) (out as unknown[]).push(frozenCopy(v, seen));
+  else for (const [k, v] of Object.entries(value)) (out as Record<string, unknown>)[k] = frozenCopy(v, seen);
+  return Object.freeze(out) as T;
+}
+
 const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
+  if (s.model !== undefined) {
+    // the models an adapter is given are copies, frozen; a brand's holds the theme's rules (as resolved for the theme) and its own tokens (Q764)
+    const seen = new Map<object, unknown>();
+    const theme = s.model;
+    const same = (m: ThemeModel, from: ThemeModel): ThemeModel => {
+      registerValues(m, readerOf(from), valuesOf(from));
+      return m;
+    };
+    const frozenTheme = same(frozenCopy(theme, seen), theme);
+    s.brandModels = s.brandModels.map((b) => {
+      const whole: ThemeModel = { ...b.model, rules: theme.rules };
+      return { ...b, model: same(frozenCopy(whole, seen), b.model) };
+    });
+    s.model = frozenTheme;
+  }
   const config = s.config!;
   const theme = s.theme!;
   const found: Message[] = [];
@@ -515,6 +546,13 @@ const skipOf = (options: Readonly<Dict>): Set<string> => new Set(Array.isArray(o
 const joinPath = (base: string, p: string): string => (p === "" ? base : p.startsWith("[") ? `${base}${p}` : `${base}.${p}`);
 const folder = (...parts: (string | undefined)[]): string => parts.filter((p): p is string => p !== undefined && p !== "").map((p) => p.replace(/\/+$/, "")).join("/");
 
+/** A file path as the build keeps it: `/` separators with repeated ones collapsed; undefined when it is empty, absolute, holds `\\`, a drive letter, a `.` or `..` segment or ends in `/`. */
+export function normalPath(path: string): string | undefined {
+  if (path === "" || path.includes("\\") || path.startsWith("/") || /^[A-Za-z]:/.test(path) || path.endsWith("/")) return undefined;
+  const parts = path.split("/").filter((p) => p !== "");
+  return parts.some((p) => p === "." || p === "..") ? undefined : parts.join("/");
+}
+
 /** The check on a marked object: the mark alone is no proof (a forged or half-made one fails its instance, not the build). */
 const shapeProblem = (a: Adapter): string | undefined => {
   const c = a.capabilities as Adapter["capabilities"] | undefined;
@@ -552,7 +590,8 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     if (failed()) return { messages };
     const out: Files = {};
     const prefix = adapter.name + ".";
-    for (const l of layers) {
+    // the brands print first and the theme last, with `ctx.brands` (Q758); the gap checks above went theme first
+    for (const l of [...layers.slice(1), layers[0]!]) {
       const under = (p: string): string => (l.brand === undefined || p.startsWith(`brands.${l.brand}`) ? p : p === "" ? `brands.${l.brand}` : `brands.${l.brand}.${p}`);
       const ctx = {
         out: folder(theme.out ?? config.out, instance.out),
@@ -562,19 +601,24 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         rootSize: l.model.context.rootSize,
         theme: theme.name,
         ...(l.brand !== undefined && { brand: l.brand }),
-        report: (r: { code: string; path: string; level: string; problem: string; fix?: string }): void => {
+        ...(l.brand === undefined && s.brandModels.length > 0 && { brands: s.brandModels.map((b) => b.name) }),
+        report: (r: { code: string; path: string; level: string; problem: string; fix?: string; sources?: readonly { path: string }[] }): void => {
           if (!REPORT_LEVELS.includes(r.level)) throw new Error(`ctx.report was given the level ${JSON.stringify(r.level)}: use error, warning or note`);
           if (!(r.code in CODES) && !r.code.startsWith(prefix)) throw new Error(`ctx.report was given the code ${JSON.stringify(r.code)}: use a registered code or one in the adapter's namespace (${prefix}<name>)`);
-          messages.push({ code: r.code, level: r.level as Message["level"], path: under(r.path), problem: r.problem, ...(r.fix !== undefined && { fix: r.fix }) });
+          // a name clash in the adapter's own spelling fails the instance whatever level it was given (Q757)
+          const level = (r.code === "name.clash" ? "error" : r.level) as Message["level"];
+          messages.push({ code: r.code, level, path: under(r.path), problem: r.problem, ...(r.fix !== undefined && { fix: r.fix }), ...(r.sources !== undefined && { sources: r.sources.map((x) => ({ path: under(x.path) })) }) });
         },
       };
       const printed: readonly File[] | undefined = await adapter.print(l.model as never, createCore(skip, caps.cascade), ctx);
       if (!Array.isArray(printed)) return fail(`the instance ${instance.name} returned ${printed === undefined ? "nothing" : "something that is not a list of files"}`, "return [{ path, contents }] from print()");
       for (const f of printed) {
-        const name = isPlain(f) && typeof f.path === "string" && typeof f.contents === "string" ? f.path : undefined;
-        if (name === undefined || name === "" || name.startsWith("/") || name.split("/").includes("..")) return fail(`the instance ${instance.name} printed a file with no usable path (${JSON.stringify(isPlain(f) ? f.path : f)})`, "give each file a relative path and its text as contents");
+        const shown = isPlain(f) ? f.path : f;
+        const name = isPlain(f) && typeof f.path === "string" ? normalPath(f.path) : undefined;
+        if (name === undefined) return fail(`the instance ${instance.name} printed a file with no usable path (${JSON.stringify(shown)})`, "give each file a relative path of `/`-separated names, with no `..`, `.`, `\\` or drive letter");
+        if (typeof f.contents !== "string" && !(f.contents instanceof Uint8Array)) return fail(`the instance ${instance.name} printed ${name} with contents that are not text or bytes`, "contents must be a string or Uint8Array");
         if (Object.prototype.hasOwnProperty.call(out, name)) return fail(`the instance ${instance.name} printed ${name} twice${l.brand === undefined ? "" : ` (the call for brand ${l.brand} repeats a path)`}`, "give each file its own path: a brand's files go under their own name");
-        out[name] = f.contents;
+        out[name] = f.contents as string | Uint8Array;
       }
     }
     return failed() ? { messages } : { messages, files: out };
@@ -636,11 +680,12 @@ function positioned(s: State, messages: Message[]): Message[] {
   return orderByPosition(out);
 }
 
-const isAdapterMessage = (m: Message): boolean => m.code.startsWith("adapter.");
+const isAdapterMessage = (s: State, m: Message): boolean => m.code.startsWith("adapter.") || s.outside.adapters.has(messageKey(m));
 
 /**
  * Bind `build` to the grammars of the subsystems. `build(raw, config?, options?)` takes the raw theme, the config as written (optional: the defaults give one theme to
  * CSS), and options for what only the caller knows (the loader of `extends`, the installed adapters, the file, `strict`).
+ * `result.model` is a frozen copy of the finished model (Q765): the caller's theme is never frozen or changed (Q761).
  */
 export function createBuild(subsystems: readonly Subsystem[]): (raw: unknown, config?: RefractConfig, options?: BuildOptions) => Promise<BuildResult> {
   checkRegistry(subsystems); // start-up, once (ADR 0008 decision 5)
@@ -679,7 +724,7 @@ export function createBuild(subsystems: readonly Subsystem[]): (raw: unknown, co
     for (const stage of STAGES) {
       const blocked =
         stage.gate === "config" ? false
-        : stage.gate === "adapters" ? s.stopped || s.messages.some((m) => isError(m) && !isAdapterMessage(m))
+        : stage.gate === "adapters" ? s.stopped || s.messages.some((m) => isError(m) && !isAdapterMessage(s, m))
         : s.stopped; // shape, merge and the model stages: a failed config, shape or merge stops them (the model stages do not stop each other: they report together)
       if (blocked) {
         s.trace.push({ name: stage.name, status: "skipped" });
@@ -687,7 +732,7 @@ export function createBuild(subsystems: readonly Subsystem[]): (raw: unknown, co
       }
       s.trace.push({ name: stage.name, status: await stage.run(s) });
     }
-    const failed = s.messages.some((m) => isError(m) && !isAdapterMessage(m));
+    const failed = s.messages.some((m) => isError(m) && !isAdapterMessage(s, m));
     return {
       ...(!failed && s.model !== undefined && { model: s.model }),
       outputs: failed ? {} : s.outputs,

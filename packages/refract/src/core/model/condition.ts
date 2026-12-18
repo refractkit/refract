@@ -4,7 +4,7 @@
 import { formatMessage } from "../messages/index.js";
 import type { Message } from "../messages/index.js";
 import type { Condition as RawIf, TokenCondition as RawTokenIf } from "../types/raw-theme.generated.js";
-import type { Condition, Env, Range, StateSet, Subject, Within } from "./types.js";
+import type { Condition, Env, Range, StateSet, Subject, Within, Mut } from "./types.js";
 import { isObj } from "../is-obj.js";
 
 /** The key order of a canonical condition: the grammar's `if` keys (checked against `grammar/conditions.ts` by a test), then `pseudo`. */
@@ -48,7 +48,7 @@ function checkKeys(path: string, v: object, allowed: readonly string[]): void {
 
 function canonRange(path: string, r: Range): Range {
   checkKeys(path, r, ["only", "min", "max"]);
-  const out: Range = {};
+  const out: Mut<Range> = {};
   if (r.only !== undefined) out.only = r.only;
   if (r.min !== undefined) out.min = r.min;
   if (r.max !== undefined) out.max = r.max;
@@ -75,7 +75,7 @@ function canonState(path: string, s: StateSet): StateSet | undefined {
   if (any.some((x) => all.includes(x))) any = [];
   const both = all.find((x) => not.includes(x));
   if (both !== undefined) fail(path, `state ${both} is both required and negated, so the condition can never hold`, `drop ${both} from all or from not`);
-  const out: StateSet = {};
+  const out: Mut<StateSet> = {};
   if (all.length) out.all = all;
   if (any.length) out.any = any;
   if (not.length) out.not = not;
@@ -85,7 +85,7 @@ function canonState(path: string, s: StateSet): StateSet | undefined {
 /** The one subject form for `has`, `within` and `within.has`. */
 function canonSubject(path: string, s: Subject, o: CanonicalOptions, extra: readonly string[] = []): Subject {
   checkKeys(path, s, [...SUBJECT_KEYS, ...extra]);
-  const out: Subject = {};
+  const out: Mut<Subject> = {};
   if (s.part !== undefined) out.part = qualify(s.part, o);
   const state = s.state && canonState(`${path}.state`, s.state);
   if (state) out.state = state;
@@ -101,7 +101,7 @@ function canonSubject(path: string, s: Subject, o: CanonicalOptions, extra: read
 }
 function canonWithin(path: string, w: Within, o: CanonicalOptions): Within {
   const base = canonSubject(path, { ...w, part: w.part }, o, ["has", "depth", "disabled"]);
-  const out: Within = { ...base, part: base.part ?? qualify(w.part, o) };
+  const out: Mut<Within> = { ...base, part: base.part ?? qualify(w.part, o) };
   if (w.has) {
     const h = canonSubject(`${path}.has`, w.has, o);
     if (nonEmpty(h)) out.has = h;
@@ -184,7 +184,7 @@ function parseRange(path: string, v: unknown, what: string): Range {
   const has = (k: string): boolean => v[k] !== undefined;
   const ok = (has("only") && !has("min") && !has("max")) || (has("min") && has("max") && !has("only")) || (has("max") && !has("min") && !has("only"));
   if (!ok) return fail(path, "is not one of the range forms", `write { max }, { only } or { min, max }; a lone min is written as the name itself`, has("only") || has("min") || has("max") ? "shape.wrong-form" : "shape.empty");
-  const out: Range = {};
+  const out: Mut<Range> = {};
   for (const k of ["only", "min", "max"] as const) if (has(k)) out[k] = name(`${path}.${k}`, v[k], what);
   return out;
 }

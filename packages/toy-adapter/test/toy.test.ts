@@ -19,7 +19,7 @@ const theme = (extra: R = {}): R => ({
 const run = async (t: R, instance: R = {}, options: R = {}) => {
   const r = await build(t, { adapters: [{ use: toy, ...instance }] } as never, options);
   const files = r.outputs["toy"] ?? {};
-  const tokens = (path = "tokens.json"): R => JSON.parse(files[path] ?? "{}");
+  const tokens = (path = "tokens.json"): R => JSON.parse((files[path] as string | undefined) ?? "{}");
   return { r, files, tokens, lines: r.messages.map((m) => `${m.level}[${m.code}] ${m.path}`) };
 };
 const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/;

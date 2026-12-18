@@ -118,18 +118,23 @@ export const invalid = (v: string): IssueText => {
 /** A name node: letters, digits, `-`, `_`, starting with a letter or digit; not reserved at its position (kebab forms compared). */
 export function name(o: NameOptions = {}): StrNode {
   const rows = [RESERVED.everyName, ...(o.reserved ?? [])] as readonly ReservedRow[];
+  // `DEFAULT` is its own key (the child row's), not `default` (the domain row's): it is the key a token that is also a parent keeps its value under (ADR 0010 decision 4)
+  const key = (n: string): string => (n === "DEFAULT" ? n : kebab(n));
   const why = new Map<string, { name: string; why: string; msg?: { problem: string; fix: string; code?: Code } }>();
-  for (const r of rows) for (const n of r.names) if (!why.has(kebab(n))) why.set(kebab(n), { name: n, why: r.why, msg: r.messages?.[n] });
+  for (const r of rows) for (const n of r.names) if (!why.has(key(n))) why.set(key(n), { name: n, why: r.why, msg: r.messages?.[n] });
+  // a name written exactly as a reserved one is answered with that row (`DEFAULT` beside `default`: the kebab form is one, the wording is per spelling)
+  const exact = new Map<string, { name: string; why: string; msg?: { problem: string; fix: string; code?: Code } }>();
+  for (const r of rows) for (const n of r.names) if (!exact.has(n)) exact.set(n, { name: n, why: r.why, msg: r.messages?.[n] });
   return str({
     pattern: /^[A-Za-z0-9][A-Za-z0-9_-]*$/,
     what: "a name",
     patternMsg: (v) => o.invalid?.(v) ?? invalid(v),
     notIn: rows.flatMap((r) => r.names),
-    notInBy: kebab,
+    notInBy: key,
     notInMsg(v: string, path: Path): IssueText {
       const own = o.denied?.(v, path);
       if (own) return own;
-      const hit = why.get(kebab(v))!;
+      const hit = exact.get(v) ?? why.get(key(v))!;
       const written = JSON.stringify(v);
       const canon = JSON.stringify(hit.name);
       if (!hit.msg) return { problem: v === hit.name ? `${written} is reserved here: ${hit.why}` : `${written} prints as ${canon}, which is reserved here: ${hit.why}`, fix: "rename it", code: "name.reserved" };

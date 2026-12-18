@@ -26,7 +26,7 @@
     "completion:check": "node scripts/completion.mjs",
     "bench": "node -e \"console.error('bench: not on next/0.2 until the CSS printer returns (M1.T4.S2)');process.exit(1)\"",
     "changeset": "changeset",
-    "version-packages": "node scripts/guard-changesets.mjs && changeset version",
+    "version-packages": "node scripts/guard-changesets.mjs && changeset version && node packages/refract/scripts/gen-version.mjs",
     "release": "node -e \"console.error('release: not from next/0.2 before M1.T9');process.exit(1)\"",
     "guard-changesets": "node scripts/guard-changesets.mjs"
   },

@@ -7,30 +7,32 @@ import * as adapter from "../src/adapter.js";
 const df = { prefix: "df" };
 
 describe("names (ADR 0010 decision 6)", () => {
-  it("variableName keeps each segment's case", () => {
+  it("variableName spells each segment kebab (Q753)", () => {
     for (const [path, prefix, out] of [
       ["colors.brand.600", "df", "--df-colors-brand-600"],
-      ["typography.fontSize", "df", "--df-typography-fontSize"],
+      ["typography.fontSize", "df", "--df-typography-font-size"],
+      ["colors.brand_600", "df", "--df-colors-brand_600"],
       ["colors.brand-complement.50", "hm", "--hm-colors-brand-complement-50"],
-      ["typography.fontSize", "", "--typography-fontSize"],
+      ["typography.fontSize", "", "--typography-font-size"],
     ] as const) expect(n.variableName(path, { prefix })).toBe(out);
     expect(n.variableName("a.b")).toBe("--a-b");
   });
-  it("toggleName keeps mode and value as written (Q742); the attribute is kebab", () => {
+  it("toggleName spells mode and value kebab (Q753, Q760), like the attribute", () => {
     expect(n.toggleName("theme", "dark", df)).toBe("--df-theme-dark");
     expect(n.toggleName("contrast", "on", df)).toBe("--df-contrast-on");
     expect(n.toggleName("contrast", "off", df)).toBe("--df-contrast-off");
-    expect(n.toggleName("highContrast", "on", df)).toBe("--df-highContrast-on");
+    expect(n.toggleName("highContrast", "on", df)).toBe("--df-high-contrast-on");
+    expect(n.toggleName("theme", "highContrast", df)).toBe("--df-theme-high-contrast");
     expect(n.toggleName("theme", "dark")).toBe("--theme-dark");
     expect(n.modeAttributeName("highContrast", df)).toBe("data-df-high-contrast");
   });
   it("pxSeedName", () => {
-    expect(n.pxSeedName("typography.fontSize", df)).toBe("--df-typography-fontSize-px");
-    expect(n.pxSeedName("typography.fontSize")).toBe("--typography-fontSize-px");
+    expect(n.pxSeedName("typography.fontSize", df)).toBe("--df-typography-font-size-px");
+    expect(n.pxSeedName("typography.fontSize")).toBe("--typography-font-size-px");
   });
-  it("component and mixin variables (Q740: the mixin prints kebab)", () => {
-    expect(n.componentVarName("iconButton", "gapX", df)).toBe("--df-icon-button-gapX");
-    expect(n.componentVarName("iconButton", "gapX")).toBe("--icon-button-gapX");
+  it("component and mixin variables print kebab (Q740, Q753)", () => {
+    expect(n.componentVarName("iconButton", "gapX", df)).toBe("--df-icon-button-gap-x");
+    expect(n.componentVarName("iconButton", "gapX")).toBe("--icon-button-gap-x");
     expect(n.mixinVarName("focusRing", "ring", df)).toBe("--df-components-mixins-focus-ring-ring");
     expect(n.mixinVarName("focus", "ring")).toBe("--components-mixins-focus-ring");
   });
@@ -42,7 +44,7 @@ describe("names (ADR 0010 decision 6)", () => {
     expect(n.partVarName("card", "root", "padding", { condition: "md" })).toBe("--_card-root-padding-md");
     expect(() => n.partVarName("card", "root", "padding", { condition: "..." })).toThrow();
   });
-  it("className, anchorName (Q743), attributeName, keyframesName (Q741)", () => {
+  it("className, anchorName (Q743), attributeName, keyframesName (kebab, Q753)", () => {
     expect(n.className("iconButton", df)).toBe("df-icon-button");
     expect(n.className("iconButton", { ...df, part: "root" })).toBe("df-icon-button");
     expect(n.className("iconButton", { ...df, part: "headerCell" })).toBe("df-icon-button-header-cell");
@@ -56,8 +58,11 @@ describe("names (ADR 0010 decision 6)", () => {
     expect(n.modeAttributeName("theme", df)).toBe("data-df-theme");
     expect(n.modeAttributeName("theme")).toBe("data-theme");
     expect(n.keyframesName("spin", df)).toBe("df-spin");
-    expect(n.keyframesName("fadeIn", df)).toBe("df-fadeIn");
+    expect(n.keyframesName("fadeIn", df)).toBe("df-fade-in");
     expect(n.keyframesName("spin")).toBe("spin");
+  });
+  it("kebab splits words like change-case (Q767): an acronym is one word, a digit stays, any script is lowered", () => {
+    for (const [a, b] of [["URLBar", "url-bar"], ["HTMLParser", "html-parser"], ["size2Xl", "size2-xl"], ["fontSize", "font-size"], ["iconButton", "icon-button"], ["Icon-Button", "icon-button"], ["foo_Bar", "foo_bar"], ["h1", "h1"], ["Ünïcode", "ünïcode"], ["ÀBc", "à-bc"], ["éCole", "é-cole"], ["2xl", "2xl"], ["a11yFocus", "a11y-focus"]] as const) expect(n.kebab(a), a).toBe(b);
   });
   it("segments, kebab, camel, identifier (Q738)", () => {
     expect(n.segments("colors.brand.600")).toEqual(["colors", "brand", "600"]);
@@ -82,26 +87,33 @@ describe("the uniqueness pass (Q737)", () => {
     expect(a[0]!.problem).toContain("a.b.c");
     const b = run(tokenNames(tok("colors.Brand", "colors.brand"), "df"));
     expect(b.map((m) => m.code)).toEqual(["name.clash"]);
-    expect(b[0]!.problem).toContain("--df-colors-Brand");
+    expect(b[0]!.problem).toContain("--df-colors-brand");
     expect(b[0]!.problem).toContain("--df-colors-brand");
   });
-  it("catches iconButton beside icon-button (generated tokens too), not fooBar beside foo.bar", () => {
+  it("catches iconButton beside icon-button (generated tokens too), and fooBar beside foo.bar (both print --df-a-foo-bar since Q753)", () => {
     expect(run(tokenNames(tok("a.iconButton", "a.icon-button"), "df")).map((m) => m.code)).toEqual(["name.clash"]);
-    expect(run(tokenNames(tok("a.fooBar", "a.foo.bar"), "df"))).toEqual([]);
+    expect(run(tokenNames(tok("a.fooBar", "a.foo.bar"), "df")).map((m) => m.code)).toEqual(["name.clash"]);
+    expect(run(tokenNames(tok("a.fooBar", "a.foo-bar.baz"), "df"))).toEqual([]);
     expect(run(tokenNames(tok("typography.fontSize"), "df"))).toEqual([]);
+  });
+  it("reads `_` as `-` in the printed name (Q754, Q763): brand_600 beside brand-600 and beside brand.600 clash", () => {
+    expect(run(tokenNames(tok("colors.brand_600", "colors.brand-600"), "df")).map((x) => x.code)).toEqual(["name.clash"]);
+    const m = run(tokenNames(tok("colors.brand_600", "colors.brand.600"), "df"));
+    expect(m.map((x) => x.code)).toEqual(["name.clash"]);
+    expect(m[0]!.fix).toContain("kebab-case");
   });
   it("token against toggle, and against a component variable", () => {
     const modes = { colors: { order: 0, kind: "values", values: ["brand", "alt"], default: "brand" } } as never;
     const m = run([...tokenNames(tok("colors.brand"), "df"), ...toggleNames(modes, "df")]);
     expect(m.map((x) => x.code)).toEqual(["name.clash"]);
     expect(m[0]!.problem).toContain("--df-colors-brand");
-    const v = run([item("--df-icon-button-gapX", "icon-button.gapX"), ...tokenNames(tok("icon.button.gapX"), "df")]);
+    const v = run([item("--df-icon-button-gap-x", "icon-button.gapX"), ...tokenNames(tok("icon.button.gapX"), "df")]);
     expect(v.map((x) => x.code)).toEqual(["name.clash"]);
     expect(run([item("--df-a-b", "mixin", "mixin-var"), item("df-a", "x", "sequence-name")])).toEqual([]);
   });
   it("a group of three is named fully, each in its own spelling", () => {
-    const m = run(tokenNames(tok("a.iconButton", "a.icon-button", "a.Icon-Button"), "df"));
+    const m = run(tokenNames(tok("a.iconButton", "a.icon-button", "a.IconButton"), "df"));
     expect(m).toHaveLength(1);
-    for (const s of ["a.iconButton", "a.icon-button", "a.Icon-Button", "--df-a-iconButton", "--df-a-icon-button", "--df-a-Icon-Button"]) expect(m[0]!.problem).toContain(s);
+    for (const s of ["a.iconButton", "a.icon-button", "a.IconButton", "--df-a-icon-button"]) expect(m[0]!.problem).toContain(s);
   });
 });

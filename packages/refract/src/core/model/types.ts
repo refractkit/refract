@@ -6,10 +6,13 @@
 export type Source = string;
 import type { ColourValue } from "../colour/convert.js";
 
+/** `T` with its fields writable: core builds a value field by field, then hands it out read-only. */
+export type Mut<T> = { -readonly [K in keyof T]: T[K] };
+
 // ---- values and expressions
 
 /** A value the build computed: a `TypedValue`, except a colour is its numeric value (lightness 0-1, chroma, hue, alpha; mapped into sRGB), which a printer spells (ADR 0008 decision 3). */
-export type Computed = TypedValue | { kind: "color"; value: ColourValue };
+export type Computed = TypedValue | { readonly kind: "color"; readonly value: ColourValue };
 
 /** Every CSS length unit; viewport and container units have no cascade-free form (ADR 0010 decision 10). */
 export type LengthUnit =
@@ -20,19 +23,19 @@ export type LengthUnit =
 /** A value with its kind (ADR 0008 decision 3; ADR 0010 decision 10). The last member is a subsystem kind registered through the `kinds` hook. */
 export type TypedValue =
   /** `from: "string"`: the length was written as a string (`"9999px"`, `"1.5rem"`): it prints as written, where only a bare number converts to the slot's unit (ADR 0002 d6, Q361, Q632). A scale step derived from it keeps the flag. */
-  | { kind: "length"; value: number; unit: LengthUnit; from?: "string" }
-  | { kind: "number"; value: number }
+  | { readonly kind: "length"; readonly value: number; readonly unit: LengthUnit; readonly from?: "string" }
+  | { readonly kind: "number"; readonly value: number }
   /** `"#rrggbb"` or `"rgb(r g b / a)"`, resolved and mapped by the build. */
-  | { kind: "color"; value: string }
+  | { readonly kind: "color"; readonly value: string }
   /** Keywords, angles and other strings. */
-  | { kind: "string"; value: string }
+  | { readonly kind: "string"; readonly value: string }
   /**
    * Opaque CSS text the build never parses (`clamp(...)`, `min(...)`, `calc(...)`, `cubic-bezier(...)`, `linear(...)`, `steps(...)`, a
    * keyframe's `rotate(...)`, a join's text parts): CSS-family adapters print it as written, the others report it (Q593). It is
    * the one place CSS text enters the model; a `length` token may hold it, so a token's `kind` is not always its literal's.
    */
-  | { kind: "css"; text: string }
-  | { kind: string; value: unknown };
+  | { readonly kind: "css"; readonly text: string }
+  | { readonly kind: string; readonly value: unknown };
 
 /** The derivation functions core ships (the raw theme's helpers). */
 export type CoreDeriveFn = "add" | "adjust" | "alpha" | "contrast" | "multiply" | "pow" | "round" | "shift";
@@ -41,51 +44,71 @@ export type DeriveFn = CoreDeriveFn | (string & {});
 
 /** What a value is, as data, never a CSS string (ADR 0001 decision 3, ADR 0010 decision 10). A derivation's named arguments are `params`. */
 export type Expr =
-  | { kind: "literal"; value: TypedValue }
-  | { kind: "ref"; path: string }
+  | { readonly kind: "literal"; readonly value: TypedValue }
+  | { readonly kind: "ref"; readonly path: string }
   /** A component-local variable (`vars`), by its path (`components.button.pad`). */
-  | { kind: "local"; path: string }
+  | { readonly kind: "local"; readonly path: string }
   /** A variable a parent theme owns. */
-  | { kind: "external"; name: string }
+  | { readonly kind: "external"; readonly name: string }
   /** Any CSS variable, by name, with an optional fallback. */
-  | { kind: "var"; name: string; fallback?: Expr }
-  | { kind: "derive"; fn: DeriveFn; args: readonly Expr[]; params?: Readonly<Record<string, string | number | boolean>> }
+  | { readonly kind: "var"; readonly name: string; readonly fallback?: Expr }
+  | { readonly kind: "derive"; readonly fn: DeriveFn; readonly args: readonly Expr[]; readonly params?: Readonly<Record<string, string | number | boolean>> }
   /** A structured value of a registered kind (shadow, transition, ...): layers of named fields, each an expression. */
-  | { kind: "struct"; valueKind: string; layers: readonly Readonly<Record<string, Expr>>[] };
+  | { readonly kind: "struct"; readonly valueKind: string; readonly layers: readonly Readonly<Record<string, Expr>>[] };
 
 // ---- conditions
 
 /** A breakpoint or container range; `"md"` is `{ min: "md" }` (ADR 0002 decision 13). Names are the theme's, not resolved here. */
 export interface Range {
-  min?: string;
-  max?: string;
-  only?: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly min?: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly max?: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly only?: string;
 }
 /** An environment condition: a name (`reduced-motion`, `forced-colors`, ...) or a text direction. */
 export type Env = string | { dir: "rtl" | "ltr" };
 
 /** A set of states: all of `all`, one of `any`, none of `not`. Lists are sorted and unique in the canonical form. */
 export interface StateSet {
-  all?: readonly string[];
-  any?: readonly string[];
-  not?: readonly string[];
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly all?: readonly string[];
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly any?: readonly string[];
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly not?: readonly string[];
 }
 /** What `has` and `within.has` read of a descendant, and the base of a `within` (ADR 0004 decision 4): state, aria and axis. `part` is qualified (`button.input`). */
 export interface Subject {
-  part?: string;
-  state?: StateSet;
-  aria?: Readonly<Record<string, string>>;
-  axis?: Readonly<Record<string, string>>;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly part?: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly state?: StateSet;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly aria?: Readonly<Record<string, string>>;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly axis?: Readonly<Record<string, string>>;
 }
 /** An ancestor part's state (ADR 0004 decision 4). */
 export interface Within extends Subject {
-  /** Qualified with its component (`button.root`), so `"root"` and `"button.root"` are one identity. */
-  part: string;
-  /** A descendant of the ancestor part. */
-  has?: Subject;
-  /** An integer >= 1: a print setting of the read, not part of the identity (ADR 0004 decision 6). */
-  depth?: number;
-  disabled?: true;
+  /**
+   * Qualified with its component (`button.root`), so `"root"` and `"button.root"` are one identity.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly part: string;
+  /**
+   * A descendant of the ancestor part.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly has?: Subject;
+  /**
+   * An integer >= 1: a print setting of the read, not part of the identity (ADR 0004 decision 6).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly depth?: number;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly disabled?: true;
 }
 
 /**
@@ -94,24 +117,49 @@ export interface Within extends Subject {
  * A token's override holds `mode` combinations and `at` (ADR 0001 decision 3); a token's `when` entry holds `at` only.
  */
 export interface Condition {
-  /** Core states and aliases, names as written. `not` is the disabled negation (Q238): set by the model builder, never authored. */
-  state?: StateSet;
-  /** Attribute name to value; a bare name in the raw theme is `"true"` (ADR 0004 decision 4). */
-  aria?: Readonly<Record<string, string>>;
-  /** The component's own axes (ADR 0004); never shadows `mode`. Values are strings: `2` is `"2"`, `true` is `"true"`. */
-  axis?: Readonly<Record<string, string>>;
-  /** Theme-wide modes (ADR 0003); never shadows `axis`. `true` is an on/off mode that is on. */
-  mode?: Readonly<Record<string, string | true>>;
-  at?: Range;
-  /** Container name to range; the names are sorted (the order of `containers` is a context fact, not identity). */
-  container?: Readonly<Record<string, Range>>;
-  /** Attribute name to value; a bare name in the raw theme is `""` (the attribute is present). */
-  data?: Readonly<Record<string, string>>;
-  env?: readonly Env[];
-  has?: Subject;
-  within?: Within;
-  /** A pseudo-element of the part (`before`, `placeholder`, ...), recorded so the condition serialises with the rest. */
-  pseudo?: string;
+  /**
+   * Core states and aliases, names as written. `not` is the disabled negation (Q238): set by the model builder, never authored.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly state?: StateSet;
+  /**
+   * Attribute name to value; a bare name in the raw theme is `"true"` (ADR 0004 decision 4).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly aria?: Readonly<Record<string, string>>;
+  /**
+   * The component's own axes (ADR 0004); never shadows `mode`. Values are strings: `2` is `"2"`, `true` is `"true"`.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly axis?: Readonly<Record<string, string>>;
+  /**
+   * Theme-wide modes (ADR 0003); never shadows `axis`. `true` is an on/off mode that is on.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly mode?: Readonly<Record<string, string | true>>;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly at?: Range;
+  /**
+   * Container name to range; the names are sorted (the order of `containers` is a context fact, not identity).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly container?: Readonly<Record<string, Range>>;
+  /**
+   * Attribute name to value; a bare name in the raw theme is `""` (the attribute is present).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly data?: Readonly<Record<string, string>>;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly env?: readonly Env[];
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly has?: Subject;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly within?: Within;
+  /**
+   * A pseudo-element of the part (`before`, `placeholder`, ...), recorded so the condition serialises with the rest.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly pseudo?: string;
 }
 
 // ---- tokens
@@ -129,38 +177,70 @@ export interface Condition {
  * that varies by width writes its own `at`.
  */
 export interface Override {
-  condition: Condition;
-  value: Expr;
-  /** The generator data written in this entry (a mode's own `ladder` or `scale`), recorded as written; see `GeneratorUse` for what an override without it uses. */
-  generators?: readonly GeneratorUse[];
-  /** The raw-theme path of the entry (`colors.fill.modes.theme.dark`). */
-  source: Source;
-  /** The computed value of `value` under this condition, the other modes at their defaults; filled by the values stage (ADR 0001 decision 3). Absent over `{ external }` and `{ var }`. */
-  computed?: Computed;
-  /** An entry with a width or a container (`at`, `container`): its value under each combination of the token's `vary` modes that holds its own mode keys. */
-  cells?: readonly Cell[];
-  /** Its form where it differs from the token's (a mode that derives where the base aliases). */
-  form?: Form;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly condition: Condition;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly value: Expr;
+  /**
+   * The generator data written in this entry (a mode's own `ladder` or `scale`), recorded as written; see `GeneratorUse` for what an override without it uses.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly generators?: readonly GeneratorUse[];
+  /**
+   * The raw-theme path of the entry (`colors.fill.modes.theme.dark`).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly source: Source;
+  /**
+   * The computed value of `value` under this condition, the other modes at their defaults; filled by the values stage (ADR 0001 decision 3). Absent over `{ external }` and `{ var }`.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly computed?: Computed;
+  /**
+   * An entry with a width or a container (`at`, `container`): its value under each combination of the token's `vary` modes that holds its own mode keys.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly cells?: readonly Cell[];
+  /**
+   * Its form where it differs from the token's (a mode that derives where the base aliases).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly form?: Form;
 }
 /** One value of a token under one combination of the modes in its `vary`: every mode of `vary` named, in the registry's order (an on/off mode is `true` or `false`). */
 export interface Cell {
-  modes: Readonly<Record<string, string | boolean>>;
-  /** Absent when the value cannot be known here (an `{ external }`, a `{ var }`, a keyword with no colour value, an unresolved read). */
-  computed?: Computed;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly modes: Readonly<Record<string, string | boolean>>;
+  /**
+   * Absent when the value cannot be known here (an `{ external }`, a `{ var }`, a keyword with no colour value, an unresolved read).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly computed?: Computed;
 }
 /** What a token reads: `by: "value"` when the printed value is computed from the source (a derivation that prints resolved), else `"reference"` (ADR 0003 decision 4). */
 export interface Read {
-  path: string;
-  by: "value" | "reference";
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly path: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly by: "value" | "reference";
 }
 /** Which form each class of output prints, fixed here and never decided by a printer (ADR 0008 decision 3, "Both forms, one choice"). */
 export interface Form {
-  /** CSS-printing outputs: the resolved value, or the expression (`var()`, `calc()`, relative colour). */
-  css: "resolved" | "expression";
-  /** A structured value (a shadow, a gradient): which of its fields print resolved (a folded `alpha(...)`) and which as an expression (a reference); `css` is `resolved` only when every field is. */
-  fields?: Readonly<Record<string, "resolved" | "expression">>;
-  /** Value outputs: the resolved value, or the derivation as data (a source the build cannot know). */
-  values: "resolved" | "derivation";
+  /**
+   * CSS-printing outputs: the resolved value, or the expression (`var()`, `calc()`, relative colour).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly css: "resolved" | "expression";
+  /**
+   * A structured value (a shadow, a gradient): which of its fields print resolved (a folded `alpha(...)`) and which as an expression (a reference); `css` is `resolved` only when every field is.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly fields?: Readonly<Record<string, "resolved" | "expression">>;
+  /**
+   * Value outputs: the resolved value, or the derivation as data (a source the build cannot know).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly values: "resolved" | "derivation";
 }
 /**
  * A generator a token writes (`scale`, `ladder`, `harmony`, `fluid`), recorded as written and never expanded here: the model builder
@@ -174,9 +254,12 @@ export interface Form {
  * M1.T3.S7): S5 asks the generator for its step names from this data; that seam is left to S7.
  */
 export interface GeneratorUse {
-  key: string;
-  data: unknown;
-  source: Source;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly key: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly data: unknown;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly source: Source;
 }
 /**
  * A token: what a value is and how it was made (ADR 0001 decision 3). `kind` is the slot's kind and is not always the literal's:
@@ -184,45 +267,92 @@ export interface GeneratorUse {
  * literal carries its own unit, and a `css` or keyword literal has none to carry.
  */
 export interface Token {
-  path: string;
-  /** The kind: `color`, `length`, `number`, `string` or a registered subsystem kind. */
-  kind: string;
-  value: Expr;
-  /** The computed value of `value` with every mode at its default, normalized (a colour mapped into sRGB); filled by the values stage (ADR 0001 decision 3). `value` is never rewritten. Absent over `{ external }` and `{ var }`. */
-  computed?: Computed;
-  overrides: readonly Override[];
-  /** What the token reads, over the union of the theme and every brand (ADR 0003 decision 4); filled by the values stage. */
-  reads?: readonly Read[];
-  /** The modes the value depends on, in the registry's order, over the union of the theme and every brand. */
-  vary?: readonly string[];
-  /** The modes the printed declaration depends on (its own and the `vary` of what it reads by value). */
-  dep?: readonly string[];
-  /** The value under each combination of the modes in `vary` (a token that varies with none has one cell); filled by the values stage. */
-  cells?: readonly Cell[];
-  /** The form each class of output prints (the base value's); filled by the values stage. */
-  form?: Form;
-  /** A length slot's print unit (`rem` in `typography.fontSize`, from the slot or the token's `unit`); absent: px. The value is kept in px (a bare number) or as written; a printer converts by `Context.rootSize`. */
-  unit?: string;
-  /** A seed marked live: it prints as variables, not as a resolved value (ADR 0003 decision 4). */
-  live?: true;
-  /** `$description` as written (ADR 0009 goal 7). */
-  description?: string;
-  /** `$extensions` as written, kept for round trips (ADR 0009 goal 7). */
-  extensions?: Readonly<Record<string, unknown>>;
-  /** The generators the token writes, as written (see `GeneratorUse`); absent when it writes none. */
-  generators?: readonly GeneratorUse[];
-  source?: Source;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly path: string;
+  /**
+   * The kind: `color`, `length`, `number`, `string` or a registered subsystem kind.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly kind: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly value: Expr;
+  /**
+   * The computed value of `value` with every mode at its default, normalized (a colour mapped into sRGB); filled by the values stage (ADR 0001 decision 3). `value` is never rewritten. Absent over `{ external }` and `{ var }`.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly computed?: Computed;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly overrides: readonly Override[];
+  /**
+   * What the token reads, over the union of the theme and every brand (ADR 0003 decision 4); filled by the values stage.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly reads?: readonly Read[];
+  /**
+   * The modes the value depends on, in the registry's order, over the union of the theme and every brand.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly vary?: readonly string[];
+  /**
+   * The modes the printed declaration depends on (its own and the `vary` of what it reads by value).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly dep?: readonly string[];
+  /**
+   * The value under each combination of the modes in `vary` (a token that varies with none has one cell); filled by the values stage.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly cells?: readonly Cell[];
+  /**
+   * The form each class of output prints (the base value's); filled by the values stage.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly form?: Form;
+  /**
+   * A length slot's print unit (`rem` in `typography.fontSize`, from the slot or the token's `unit`); absent: px. The value is kept in px (a bare number) or as written; a printer converts by `Context.rootSize`.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly unit?: string;
+  /**
+   * A seed marked live: it prints as variables, not as a resolved value (ADR 0003 decision 4).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly live?: true;
+  /**
+   * `$description` as written (ADR 0009 goal 7).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly description?: string;
+  /**
+   * `$extensions` as written, kept for round trips (ADR 0009 goal 7).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly extensions?: Readonly<Record<string, unknown>>;
+  /**
+   * The generators the token writes, as written (see `GeneratorUse`); absent when it writes none.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly generators?: readonly GeneratorUse[];
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly source?: Source;
 }
 
 // ---- rules
 
 /** What a rule styles, as data (ADR 0001 decision 4). The subsystem's name appears only inside `path`. */
 export interface Owner {
-  kind: "part" | "mixin" | "global" | "structural";
-  /** `components.button` (part), `colors.mixins.solid` (mixin), `globals.elements.a` (global). */
-  path: string;
-  /** The axes of this owner a breakpoint value selects by its own attribute (`span`: `data-<p>-col-span-md`, inside that breakpoint's rule); the manifest's `axes.<axis>.responsive`. Absent: none. */
-  responsive?: readonly string[];
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly kind: "part" | "mixin" | "global" | "structural";
+  /**
+   * `components.button` (part), `colors.mixins.solid` (mixin), `globals.elements.a` (global).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly path: string;
+  /**
+   * The axes of this owner a breakpoint value selects by its own attribute (`span`: `data-<p>-col-span-md`, inside that breakpoint's rule); the manifest's `axes.<axis>.responsive`. Absent: none.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly responsive?: readonly string[];
 }
 /** The four state bands of ADR 0004 decision 7, in cascade order. */
 export const BANDS = ["base", "interactive", "selected", "invalid-disabled"] as const;
@@ -233,57 +363,94 @@ export type Band = (typeof BANDS)[number];
  * `rule.condition.mode`.
  */
 export interface Declaration {
-  property: string;
-  value: Expr;
-  source: Source;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly property: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly value: Expr;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly source: Source;
 }
 /** The mode values a rule fixes for its owner's subtree (`{ tone: "neutral", size: "sm" }`; ADR 0001 decision 4). */
 export type SetsRef = Readonly<Record<string, string | true>>;
 
 /** A rule: which declarations apply to an owner under a condition (ADR 0001 decision 4; ADR 0010 decision 10's `Rule`). */
 export interface Rule {
-  owner: Owner;
-  /** The local name of the part a `part`-owned rule styles (`root`); `owner.path` is its component. */
-  part?: string;
-  /** Mixins this rule pulls in, by owner path, in order; the rule's own declarations win. Kept as data, not applied. */
-  use?: readonly string[];
-  condition: Condition;
-  /** The state band of `condition`, computed by core. */
-  band: Band;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly owner: Owner;
+  /**
+   * The local name of the part a `part`-owned rule styles (`root`); `owner.path` is its component.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly part?: string;
+  /**
+   * Mixins this rule pulls in, by owner path, in order; the rule's own declarations win. Kept as data, not applied.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly use?: readonly string[];
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly condition: Condition;
+  /**
+   * The state band of `condition`, computed by core.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly band: Band;
   /**
    * The rank among the rules of one owner path and part (a component part, a mixin, a global element, a structural rule: every owner
    * kind has one), computed once by core's order pass (ADR 0004 decision 7); later wins.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
-  order: number;
-  /** Rules of one tier (within the same owner path and part) are tied: if they disagree on a property it is the overlap error. */
-  tier: number;
-  declarations: readonly Declaration[];
-  sets?: SetsRef;
-  /** The raw-theme path of the entry that made the rule. */
-  source: Source;
+  readonly order: number;
+  /**
+   * Rules of one tier (within the same owner path and part) are tied: if they disagree on a property it is the overlap error.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly tier: number;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly declarations: readonly Declaration[];
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly sets?: SetsRef;
+  /**
+   * The raw-theme path of the entry that made the rule.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly source: Source;
 }
 
 // ---- context and model
 
 /** A breakpoint, in ascending order of `min` (ADR 0002 decision 13). */
 export interface Breakpoint {
-  name: string;
-  /** The width as written (`48em` stays em): the print unit is `Context.queryUnit`'s. */
-  min: Extract<TypedValue, { kind: "length" }>;
-  /** The width in px (rem and em at 16 per unit, whatever `rootSize` says: a media query reads the browser's initial size), for ordering and derived steps. */
-  px: number;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly name: string;
+  /**
+   * The width as written (`48em` stays em): the print unit is `Context.queryUnit`'s.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly min: Extract<TypedValue, { kind: "length" }>;
+  /**
+   * The width in px (rem and em at 16 per unit, whatever `rootSize` says: a media query reads the browser's initial size), for ordering and derived steps.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly px: number;
 }
 /** A named container and its sizes (px; a rem size is converted by `rootSize`, ADR 0002 decision 13). */
 export interface Container {
-  name: string;
-  /** `inline-size` unless the theme says `size`. */
-  type: "inline-size" | "size";
-  sizes: Readonly<Record<string, Extract<TypedValue, { kind: "length" }>>>;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly name: string;
+  /**
+   * `inline-size` unless the theme says `size`.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly type: "inline-size" | "size";
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly sizes: Readonly<Record<string, Extract<TypedValue, { kind: "length" }>>>;
 }
 /** What a `bind` stores for one value: the feature and its value, no CSS text (`{ feature: "prefers-color-scheme", value: "dark" }`; ADR 0003 decision 1). */
 export interface BindInfo {
-  feature: string;
-  value: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly feature: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly value: string;
 }
 /**
  * A theme-wide mode (ADR 0003 decision 1). A mode and a component axis may share a name: they never shadow each other (a `mode`
@@ -319,86 +486,169 @@ export type StateMember = Readonly<{
 }>;
 /** A state the theme may use: a core state (with the members a theme or preset added) or an alias (ADR 0004 decision 5, additive only). */
 export interface StateInfo {
-  name: string;
-  core: boolean;
-  /** The state band (ADR 0004 decision 7): a core state's own; an alias's from `as`, else the latest of its members in band order. */
-  band: Band;
-  /** The place within the band (ADR 0004 decision 7, key 2): a core state's index in its band; an alias takes `as`'s, else its latest member's; -1 is before the band's core states (a member no core state owns). */
-  position: number;
-  /** An alias: the core state whose band and position it takes. */
-  as?: string;
-  /** A member that marks a headless library's own elements (a core state's `guard`, ADR 0012 decision 1). */
-  guard?: StateMember;
-  native?: "outside";
-  /** What a theme or preset added; absent on an untouched core state. */
-  members?: readonly StateMember[];
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly name: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly core: boolean;
+  /**
+   * The state band (ADR 0004 decision 7): a core state's own; an alias's from `as`, else the latest of its members in band order.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly band: Band;
+  /**
+   * The place within the band (ADR 0004 decision 7, key 2): a core state's index in its band; an alias takes `as`'s, else its latest member's; -1 is before the band's core states (a member no core state owns).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly position: number;
+  /**
+   * An alias: the core state whose band and position it takes.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly as?: string;
+  /**
+   * A member that marks a headless library's own elements (a core state's `guard`, ADR 0012 decision 1).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly guard?: StateMember;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly native?: "outside";
+  /**
+   * What a theme or preset added; absent on an untouched core state.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly members?: readonly StateMember[];
 }
 /** A component axis: its values, default and place in the component's axis order (a later axis wins a tie, ADR 0004 decision 7). */
 export interface AxisInfo {
-  values: readonly (string | number | boolean)[];
-  /** Absent: the attribute is absent by default. */
-  default?: string | number | boolean;
-  order: number;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly values: readonly (string | number | boolean)[];
+  /**
+   * Absent: the attribute is absent by default.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly default?: string | number | boolean;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly order: number;
 }
 
 /** A font file's format as `@font-face` `format()` spells it, from the file extension (`woff2`, `woff`, `ttf` is `truetype`, `otf` is `opentype`). */
 export type FontFormat = "woff2" | "woff" | "truetype" | "opentype";
 /** One `@font-face` face of a family (ADR 0002 decision 9, Q674): the descriptors as written, with the defaults filled. */
 export interface FontFace {
-  /** The font files, as written (root-absolute paths or full URLs; `fontsBase` is the print's), each with its format: from the extension (a `data:` URL: from its MIME type); `null` for one the build does not know (the file is still listed, with no `format()`). */
-  src: readonly { url: string; format: FontFormat | null }[];
-  /** The weight as text: `"400"` (the default when none is written) or a range `"100 900"`. */
-  weight: string;
-  style?: string;
-  stretch?: string;
-  /** `swap` unless written. */
-  display: string;
-  unicodeRange?: string;
-  /** Present when the face says `preload: true`: what the manifest lists (the first `src`, its MIME type from the extension, no type for an unknown extension). Never on a `data:` URL: there is nothing to fetch. */
-  preload?: { href: string; type?: string; crossorigin: "anonymous" };
+  /**
+   * The font files, as written (root-absolute paths or full URLs; `fontsBase` is the print's), each with its format: from the extension (a `data:` URL: from its MIME type); `null` for one the build does not know (the file is still listed, with no `format()`).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly src: readonly { url: string; format: FontFormat | null }[];
+  /**
+   * The weight as text: `"400"` (the default when none is written) or a range `"100 900"`.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly weight: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly style?: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly stretch?: string;
+  /**
+   * `swap` unless written.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly display: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly unicodeRange?: string;
+  /**
+   * Present when the face says `preload: true`: what the manifest lists (the first `src`, its MIME type from the extension, no type for an unknown extension). Never on a `data:` URL: there is nothing to fetch.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly preload?: { href: string; type?: string; crossorigin: "anonymous" };
 }
 /** A family's fallback metrics: an `"<Family> Fallback"` face over `local()` (ADR 0002 decision 9). */
 export interface FontFallback {
-  /** The fallback face's own family name, `"<Family> Fallback"`: what the stacks name and the print declares. */
-  family: string;
-  local: string;
-  sizeAdjust?: string;
-  ascentOverride?: string;
-  descentOverride?: string;
-  lineGapOverride?: string;
+  /**
+   * The fallback face's own family name, `"<Family> Fallback"`: what the stacks name and the print declares.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly family: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly local: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly sizeAdjust?: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly ascentOverride?: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly descentOverride?: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly lineGapOverride?: string;
 }
 /** The faces of one family: document-wide definitions that `fontFamily` tokens refer to by name, merged across child themes by family. */
 export interface FontFamilyFaces {
-  family: string;
-  faces: readonly FontFace[];
-  fallback?: FontFallback;
-  /** `typography.fontFaces.Inter`. */
-  source: Source;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly family: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly faces: readonly FontFace[];
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly fallback?: FontFallback;
+  /**
+   * `typography.fontFaces.Inter`.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly source: Source;
 }
 
 /** The shared definitions tokens and rules refer to (ADR 0001 decision 1). */
 export interface Context {
-  breakpoints: readonly Breakpoint[];
-  containers: readonly Container[];
-  /** The mode registry: mode name to its values and default. */
-  modes: Readonly<Record<string, ModeInfo>>;
-  /** The states and pseudo-elements a theme may use; core defines it, not the adapter. */
-  vocabulary: { states: readonly StateInfo[]; pseudoElements: readonly string[] };
-  /** The registered value kinds (ADR 0001 decision 3). */
-  kinds: readonly string[];
-  /** The component axes registry: owner path (`components.button`) to axis name to its info. Beside ADR 0001 decision 1, which puts axes on the component: the order pass and `resolve()` read them here (the ADR needs this amendment). */
-  axes: Readonly<Record<string, Readonly<Record<string, AxisInfo>>>>;
-  /** The font faces, one entry per family in written order (`typography.fontFaces`, normalised; the print is M1.T6.S21's). */
-  fontFaces: readonly FontFamilyFaces[];
-  /** Pixels per `rem`, for targets without it. */
-  rootSize: number;
-  /** The unit media thresholds print in (ADR 0002 decision 13); container thresholds always print px. */
-  queryUnit: "px" | "em" | "rem";
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly breakpoints: readonly Breakpoint[];
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly containers: readonly Container[];
+  /**
+   * The mode registry: mode name to its values and default.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly modes: Readonly<Record<string, ModeInfo>>;
+  /**
+   * The states and pseudo-elements a theme may use; core defines it, not the adapter.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly vocabulary: { states: readonly StateInfo[]; pseudoElements: readonly string[] };
+  /**
+   * The registered value kinds (ADR 0001 decision 3).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly kinds: readonly string[];
+  /**
+   * The component axes registry: owner path (`components.button`) to axis name to its info. Beside ADR 0001 decision 1, which puts axes on the component: the order pass and `resolve()` read them here (the ADR needs this amendment).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly axes: Readonly<Record<string, Readonly<Record<string, AxisInfo>>>>;
+  /**
+   * The font faces, one entry per family in written order (`typography.fontFaces`, normalised; the print is M1.T6.S21's).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly fontFaces: readonly FontFamilyFaces[];
+  /**
+   * Pixels per `rem`, for targets without it.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly rootSize: number;
+  /**
+   * The unit media thresholds print in (ADR 0002 decision 13); container thresholds always print px.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly queryUnit: "px" | "em" | "rem";
 }
 
 /** The whole contract between core and adapters (ADR 0001 decision 1): three parts and nothing else. */
 export interface ThemeModel {
-  context: Context;
-  tokens: readonly Token[];
-  rules: readonly Rule[];
+  /**
+   * The core version that built the model (Q756).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly version: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly context: Context;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly tokens: readonly Token[];
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly rules: readonly Rule[];
 }

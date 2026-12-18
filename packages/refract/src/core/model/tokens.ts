@@ -29,7 +29,7 @@ import { isPlain, nearest, testHolds } from "../schema/builder.js";
 import type { AnyNode, ObjNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { canonicalize, conditionKey, ConditionError, parseIf } from "./condition.js";
-import type { Condition, Context, Expr, GeneratorUse, LengthUnit, Override, Range, Token, TypedValue } from "./types.js";
+import type { Condition, Context, Expr, GeneratorUse, LengthUnit, Override, Range, Token, TypedValue, Mut } from "./types.js";
 
 type Raw = RawThemeInput;
 type Dict = Record<string, unknown>;
@@ -581,7 +581,7 @@ class Builder {
     const value = !isNone(base) ? this.val(t, base, written) : seed !== undefined ? typedString(t, seed) : undefined;
     if (value) {
       sink.value = value;
-      const token: Token = { path, kind: t.kind, value, overrides: sink.overrides, source: path };
+      const token: Mut<Token> = { path, kind: t.kind, value, overrides: sink.overrides, source: path };
       if (t.unit !== undefined && t.kind === "length") token.unit = t.unit;
       if (f["live"] === true) token.live = true;
       if (typeof f["$description"] === "string") token.description = f["$description"];

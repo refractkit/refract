@@ -6,7 +6,7 @@ import { isColourValue } from "../colour/normalize.js";
 import { anchorName, attributeName, camel, className, componentVarName, identifier, kebab, keyframesName, mixinVarName, modeAttributeName, partVarName, pxSeedName, segments, toggleName, variableName } from "../names/index.js";
 import { widthOf } from "../model/tokens.js";
 import type { Computed, Container, Context, Expr, Override, Range, ThemeModel, Token } from "../model/types.js";
-import type { Capabilities, ColourForm, ConditionDescriptor, Core, EntryValue, ModeValue, OpaqueModel, ValueEntry, Visitor, WhenValue } from "../output/adapter.js";
+import type { Capabilities, ColourForm, ConditionDescriptor, Core, EntryValue, ModeValue, ValueEntry, Visitor, WhenValue } from "../output/adapter.js";
 import { readerOf } from "./values.js";
 
 type Combo = Readonly<Record<string, string | boolean>>;
@@ -101,7 +101,7 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     return form === "hex" ? formatHex(c) : form === "rgb" ? formatRgb(c) : formatOklch(c);
   };
   /** The model the build made, or a throw (Q725). */
-  const own = (model: OpaqueModel): ThemeModel => (readerOf(model as unknown as ThemeModel), model as unknown as ThemeModel);
+  const own = (model: ThemeModel): ThemeModel => (readerOf(model), model);
   return {
     values: (model) => own(model).tokens.filter((t) => !skip.has(t.kind)).map((t) => entryOf(own(model), t, css)),
     valueAt: (model, path, modes = {}) => {

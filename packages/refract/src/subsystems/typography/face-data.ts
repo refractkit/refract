@@ -4,7 +4,7 @@
 // What a family is checked against (the tokens that name it, the weights that use it) is the typography check's; the fallback face
 // appended to the stacks is typography's tokens hook.
 import { formatPath, isPlain } from "../../core/schema/index.js";
-import type { FontFace, FontFallback, FontFamilyFaces, FontFormat } from "../../core/model/types.js";
+import type { FontFace, FontFallback, FontFamilyFaces, FontFormat, Mut } from "../../core/model/types.js";
 
 type Dict = Record<string, unknown>;
 
@@ -30,7 +30,7 @@ const isData = (src: string): boolean => /^data:/i.test(src);
 const METRICS = ["sizeAdjust", "ascentOverride", "descentOverride", "lineGapOverride"] as const;
 function fallbackOf(v: unknown, family: string): FontFallback | undefined {
   if (!isPlain(v) || typeof v["local"] !== "string") return undefined;
-  const out: FontFallback = { family: `${family} Fallback`, local: v["local"] };
+  const out: Mut<FontFallback> = { family: `${family} Fallback`, local: v["local"] };
   for (const k of METRICS) if (typeof v[k] === "string") out[k] = v[k] as string;
   return out;
 }
@@ -42,7 +42,7 @@ function faceOf(v: unknown): FontFace | undefined {
   if (src.length === 0) return undefined;
   const info = src.map((s) => (isData(s) ? undefined : fontFileInfo(s)));
   const first = info[0];
-  const face: FontFace = {
+  const face: Mut<FontFace> = {
     src: src.map((url, i) => ({ url, format: info[i]?.format ?? dataFormat(url) ?? null })),
     weight: o["weight"] === undefined ? "400" : String(o["weight"]),
     display: typeof o["display"] === "string" ? o["display"] : "swap",

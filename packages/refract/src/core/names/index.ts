@@ -1,5 +1,7 @@
-// core's naming helper: case and prefix (ADR 0001 §5, ADR 0010 decision 6). Format-neutral: only the `--` and `data-` the grammar itself names.
-// Every function takes the prefix last-but-optional; an empty prefix drops its segment. Exported from `./adapter` as `@experimental` named exports; S2 (M1.T4.S2) moves them onto `core`.
+// core's naming helper (ADR 0001 §5, ADR 0010 decision 6, Q753, Q755). Two families, the smaller API: the neutral one (`segments`, `kebab`, `camel`, `identifier`) gives the segments of a path and the
+// case functions, and an adapter of any language composes its own names from them; the CSS-family grammar (`variableName`, `toggleName`, ... `keyframesName`) stays here as exported conveniences, and spells every
+// name kebab-case (`--df-typography-font-size`), as CSS, SCSS and HTML do. A camelCase adapter (Swift, Kotlin) spells from `segments` and `camel`, and checks its own clashes. An empty prefix drops its segment.
+// Exported from `./adapter` as `@experimental` named exports and on `core`.
 import { kebab } from "./kebab.js";
 
 export { kebab };
@@ -29,24 +31,24 @@ export const camel = (name: string): string => {
 export const identifier = (path: string): string => segments(path).map(camel).join(".");
 
 /**
- * "A token: `--<prefix>-<path>`, path segments joined by `-` and kept as written (`--df-colors-brand-600`, `--df-typography-fontSize`)" (A0010.6).
+ * "A token: `--<prefix>-<path>`, path segments joined by `-`, each kebab-case (`--df-colors-brand-600`, `--df-typography-font-size`)" (A0010.6, Q753).
  * The one speller: the uniqueness pass reads it, and a printer reuses it.
  */
-export const variableName = (path: string, o: NameOptions = {}): string => `--${join(o.prefix, ...segments(path))}`;
+export const variableName = (path: string, o: NameOptions = {}): string => `--${join(o.prefix, ...segments(path).map(kebab))}`;
 
 /**
- * "A toggle: `--<prefix>-<mode>-<value>`" (A0010.6): mode and value as written (`--df-highContrast-on`); an on/off mode's two are `-on` and `-off` (pass `on`/`off` as the value). `--df-theme-dark`.
+ * "A toggle: `--<prefix>-<mode>-<value>`" (A0010.6): mode and value kebab (`--df-high-contrast-on`, Q753, Q760); an on/off mode's two are `-on` and `-off` (pass `on`/`off` as the value). `--df-theme-dark`.
  */
-export const toggleName = (mode: string, value: string, o: NameOptions = {}): string => `--${join(o.prefix, mode, value)}`;
+export const toggleName = (mode: string, value: string, o: NameOptions = {}): string => `--${join(o.prefix, kebab(mode), kebab(value))}`;
 
-/** "A rounded scale's unitless seed is a token like any other (`--<prefix>-typography-fontSize-px`)" (A0010.6): the token name of the scale's `px` step. */
+/** "A rounded scale's unitless seed is a token like any other (`--<prefix>-typography-font-size-px`)" (A0010.6): the token name of the scale's `px` step. */
 export const pxSeedName = (scalePath: string, o: NameOptions = {}): string => variableName(`${scalePath}.px`, o);
 
-/** "A component-local variable: `--<prefix>-<component>-<name>` (`iconButton`'s `gapX`: `--df-icon-button-gapX`)" (A0010.6): component kebab, name as written. */
-export const componentVarName = (component: string, name: string, o: NameOptions = {}): string => `--${join(o.prefix, kebab(component), name)}`;
+/** "A component-local variable: `--<prefix>-<component>-<name>` (`iconButton`'s `gapX`: `--df-icon-button-gap-x`)" (A0010.6, Q753): component and name kebab. */
+export const componentVarName = (component: string, name: string, o: NameOptions = {}): string => `--${join(o.prefix, kebab(component), kebab(name))}`;
 
-/** "A component mixin's: `--<prefix>-components-mixins-<mixin>-<name>`" (A0010.6, A0004.3): the mixin segment kebab like a component (Q740), the name as written. */
-export const mixinVarName = (mixin: string, name: string, o: NameOptions = {}): string => `--${join(o.prefix, "components", "mixins", kebab(mixin), name)}`;
+/** "A component mixin's: `--<prefix>-components-mixins-<mixin>-<name>`" (A0010.6, A0004.3): the mixin segment and the name kebab (Q740, Q753). */
+export const mixinVarName = (mixin: string, name: string, o: NameOptions = {}): string => `--${join(o.prefix, "components", "mixins", kebab(mixin), kebab(name))}`;
 
 /** A condition's short string as a name part: component and part names kebab, non-name characters as `-` (`within sidebar.iconRoot` -> `within-sidebar-icon-root`). Throws when nothing is left. */
 const conditionPart = (condition: string): string => {
@@ -76,5 +78,5 @@ export const attributeName = (component: string, axis: string, o: NameOptions = 
 /** "`data-<prefix>-<mode>`" (A0010.6): `data-df-theme`, kebab (`data-df-high-contrast`). */
 export const modeAttributeName = (mode: string, o: NameOptions = {}): string => `data-${join(o.prefix, kebab(mode))}`;
 
-/** "A keyframes name: `<prefix>-<name>` ... `df-spin`; with an empty prefix, the plain name" (A0010.6, Q504): the name as written (Q741, `df-fadeIn`). */
-export const keyframesName = (name: string, o: NameOptions = {}): string => join(o.prefix, name);
+/** "A keyframes name: `<prefix>-<name>` ... `df-spin`; with an empty prefix, the plain name" (A0010.6, Q504): the name kebab (Q753, `df-fade-in`). */
+export const keyframesName = (name: string, o: NameOptions = {}): string => join(o.prefix, kebab(name));
