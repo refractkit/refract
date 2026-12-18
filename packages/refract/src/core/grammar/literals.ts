@@ -1,9 +1,9 @@
 // The literal forms of the simple kinds (step 72 section 1, 73d): a keyword list, a number range, an easing, a free
 // string. A kind's slot passes `literalOf(…)` to `token(kind, { literal })`; it replaces the string, number and list
 // cases of the shared value forms, and every reference form stays as it was. Built once per source. Shape only.
-import { nearest, num, str } from "../schema/builder.js";
+import { nearest, num, reads, str } from "../schema/builder.js";
 import type { AnyNode, Case, ChoiceOptions, IssueText, NumOptions } from "../schema/builder.js";
-import { ALIAS, literalText, stringLiteral } from "./values.js";
+import { ALIAS, literalPathText, literalText, PATH_LIKE, stringLiteral } from "./values.js";
 import type { Source } from "./values.js";
 
 const ALIAS_BODY = ALIAS.source.slice(1, -1);
@@ -26,12 +26,12 @@ const list = (words: readonly string[]): string => words.join(", ");
  * in TS a braced string is an error naming `ref()`. `msg` is the error for any other string.
  */
 export const literalString = (source: Source, o: { body: string; what: string; msg: (v: string) => IssueText; tsType: string }) =>
-  str({
+  reads("literal", str({
     pattern: new RegExp(`^(?:${o.body}${source === "json" ? `|${ALIAS_BODY}` : ""})$`),
     what: o.what,
-    patternMsg: (v) => (BRACED.test(v) ? literalText(v, source) : o.msg(v)),
+    patternMsg: (v) => (BRACED.test(v) ? literalText(v, source) : PATH_LIKE.test(v) ? literalPathText(v, source) : o.msg(v)),
     tsType: source === "json" ? `${o.tsType} | ${ALIAS_TS}` : o.tsType,
-  });
+  }));
 
 const alt = (words: readonly string[]): string => words.map((w) => w.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")).join("|");
 const quoted = (words: readonly string[]): string => words.map((w) => JSON.stringify(w)).join(" | ");

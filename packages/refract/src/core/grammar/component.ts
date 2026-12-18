@@ -5,7 +5,7 @@
 // exists, `[true]` stands alone, `nests` depth and cycles are M1.T2's; `states`, `at`, `container`, value-map axes, per-part
 // content and `responsive` are step 75b's (read loosely here); the `states` and `at` groups, `container` and the closed pseudo list are checked.
 import { kebab } from "../names/index.js";
-import { arr, bool, choice, def, lit, num, obj, opt, reads, rec, req, str } from "../schema/builder.js";
+import { arr, bool, choice, clashText, def, lit, num, obj, opt, reads, rec, req, str } from "../schema/builder.js";
 import type { DefNode, IssueText, Prop, RefineIssue } from "../schema/builder.js";
 import { CORE_STATES, groups, SETS_PLACES, whenList, whenRules } from "./conditions.js";
 import type { ConditionPlace, Groups, Props } from "./conditions.js";
@@ -61,7 +61,7 @@ const varKey = reads("var-def", str({
         : { problem: `${JSON.stringify(v)} is not a variable name`, fix: "write letters, digits, - and _ (gap)" },
 }));
 /** `vars`: a component-local variable, or a used component mixin's variable by its full path. */
-const variables = memo((s) => def("Vars", () => rec(varKey, valueForms(s, "css").value, { what: "variables" })));
+const variables = memo((s) => def("Vars", () => rec(varKey, valueForms(s, "css").value, { what: "variables", kebabUnique: true })));
 
 const usePath = reads("mixin", str({
   pattern: new RegExp(`^${SEG}\\.mixins(?:\\.${SEG})+$`),
@@ -222,7 +222,10 @@ const valueName = choice(
   { expect: "an axis value: a name, a whole number or true" },
 );
 const EMPTY_VALUES: IssueText = { problem: "an axis with no values", fix: 'write its values (["solid", "soft"], or [true] for an on/off axis)', code: "shape.empty" };
-const valuesList = def("AxisValues", () => arr(valueName, { minItems: { n: 1, msg: EMPTY_VALUES } }));
+const axisKey = (x: unknown): string => (typeof x === "string" ? kebab(x) : String(x));
+const valuesList = def("AxisValues", () =>
+  arr(valueName, { minItems: { n: 1, msg: EMPTY_VALUES }, uniqueBy: axisKey, unique: (v, _i, _first, earlier) => clashText(String(v), String(earlier), axisKey(v)) }),
+);
 const valuesOnly = def("AxisValuesList", () =>
   choice([[{ type: "array" }, valuesList]], {
     expect: "a list of values",
@@ -515,7 +518,7 @@ const mixinBlock = (s: Source, kind: "foundation" | "component"): DefNode => {
   const m = kind === "component" ? reads("scope", mixin(s, kind)) : mixin(s, kind);
   const D = kind === "foundation" ? "Foundation" : "Component";
   const group: DefNode = def(`${D}MixinGroup`, () =>
-    rec(name({ reserved: [MIXIN_KEY_ROW] }), item, { what: "mixins", where: "a mixin group", minProps: { n: 1, msg: EMPTY_MIXIN, inPartial: false } }),
+    rec(name({ reserved: [MIXIN_KEY_ROW] }), item, { what: "mixins", where: "a mixin group", kebabUnique: true, minProps: { n: 1, msg: EMPTY_MIXIN, inPartial: false } }),
   );
   // A mixin holds one of its own keys; anything else is a group of mixins, to any depth.
   const item: DefNode = def(`${D}MixinOrGroup`, () =>

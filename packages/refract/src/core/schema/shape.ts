@@ -98,15 +98,17 @@ export function checkShape(schema: AnyNode, data: unknown): Message[] {
   const issues: Issue[] = [];
   schema.check(clean, [], issues);
   const rows: { m: Message; key: [number, number]; order: number }[] = [];
-  const add = (path: PathSegment[], code: Code, problem: string, fix: string | undefined, order: number): void => {
+  const add = (path: PathSegment[], code: Code, problem: string, fix: string | undefined, order: number, extra?: Pick<Issue, "edit" | "sources">): void => {
     const m: Message = { code, level: CODES[code].level, path: formatPath(path), problem };
     if (fix) m.fix = fix;
+    if (extra?.edit) m.edit = extra.edit;
+    if (extra?.sources) m.sources = extra.sources.map((s) => ({ path: formatPath(s) }));
     rows.push({ m, key: sortKey(path, pos), order });
   };
   found.forEach((f, i) => add(f.path, f.code, f.problem, f.fix, i - found.length));
   issues.forEach((issue, i) => {
     if (found.some((f) => under(issue.path, f.path))) return;
-    add(issue.path, issue.code ?? KIND_CODE[issue.kind], issue.problem, issue.fix, i);
+    add(issue.path, issue.code ?? KIND_CODE[issue.kind], issue.problem, issue.fix, i, issue);
   });
   rows.sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || (a.m.code < b.m.code ? -1 : a.m.code > b.m.code ? 1 : 0) || a.order - b.order);
   return rows.map((r) => r.m);

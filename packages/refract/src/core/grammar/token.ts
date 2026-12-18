@@ -240,7 +240,7 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
     const t = c[0];
     if ("has" in t && t.has.includes("join") && slot.noJoin) return [t, atomic(obj({}, { what: "a value", retired: { join: joinDenied(slot.kind ?? "this") } }))];
     // `{ literal }` goes through the slot's own string check (Q565), unless that check takes any text.
-    if ("has" in t && t.has.includes("literal") && own?.text) return [t, def(`${P}Literal`, () => obj({ literal: req(own.text!) }, { what: "a literal", where: "a literal (keys: literal)" }), { atomic: true })];
+    if ("has" in t && t.has.includes("literal") && own?.text) return [t, def(`${P}Literal`, () => obj({ literal: req(reads("literal-escaped", own.text!)) }, { what: "a literal", where: "a literal (keys: literal)" }), { atomic: true })];
     if ("has" in t && t.has.includes("ref") && slot.fluid) return [t, fluidReference(forms, source)];
     return c;
   };
@@ -292,7 +292,7 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
   const extras: Record<string, AnyNode | Prop> = { ...(slot.extras ?? {}) };
   const entryKeys = Object.keys(entryKeys0).map((k) => `, ${k}`).join("") + asChild.map((k) => `, ${k}`).join("");
   const childKeys = Object.keys(slot.childExtras ?? {}).map((k) => `, ${k}`).join("");
-  const childKey = tokenName([...(slot.reserved ?? []), ...(slot.childReserved ?? [])], slot.denied);
+  const childKey = tokenName([RESERVED.tokenChild, ...(slot.reserved ?? []), ...(slot.childReserved ?? [])], slot.denied);
 
   const childEntry: DefNode = def(`${P}ChildEntry`, () =>
     choice(

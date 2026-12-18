@@ -21,6 +21,10 @@ export interface Issue {
   fix?: string;
   /** A code that replaces the kind's own (a node's message sets it). */
   code?: Code;
+  /** A safe fix: replace the value at `path` with `value` (the text's `edit`, placed). */
+  edit?: { path: PathSegment[]; value: unknown };
+  /** The other entries the fault is about (the first of two names that print the same). */
+  sources?: PathSegment[][];
 }
 
 export type Path = readonly PathSegment[];
@@ -36,7 +40,13 @@ export interface IssueText {
   fix?: string;
   /** Replaces the code of the kind (e.g. a name node codes its pattern issue `name.invalid`). */
   code?: Code;
+  /** A safe fix at the place the issue is reported: replace its value with `value`. */
+  edit?: { value: unknown };
 }
+
+/** The one wording of two names that print the same (A0002.4): the later one first, the earlier one is the issue's source. */
+export const clashText = (later: string, earlier: string, kb: string): IssueText =>
+  later === earlier ? { problem: `${show(later)} is written twice`, fix: "remove one" } : { problem: `${show(later)} and ${show(earlier)} print the same name (${kb})`, fix: "rename one" };
 
 interface NodeBase<T = unknown> {
   /** Type-only: the type of the data this node accepts. Never set at runtime. */
@@ -55,9 +65,9 @@ interface NodeBase<T = unknown> {
  * What a node's value (or, on a map's key node, the key) names elsewhere in the theme (`reads()`): `token` a token path; `alias` a string that is a
  * reference when it is JSON's `"{path}"`; `mixin` a mixin path; `breakpoint` a breakpoint name; `at-key` a breakpoint name or `@container/size`;
  * `container-size` `"container/size"`; `container` a map of container → size or range; `mode` a map of mode → value (or value → entry);
- * `mode-value` `value` or `mode=value`; `state` a state name (a core state or an alias); `every-breakpoint` the value `true` (utilities `at: true`, a responsive axis) or `"fixed"` (a container's base): every breakpoint of the theme is read, no name; `pair` a light/dark pair (it names the theme mode, which the registry holds); `family-token` a token name inside a utility family's domain (`ink` for `colors.ink`; a full path is read as written); `local` a component variable read (`{ local: "gap" }`); `var-def` (on a map's key node) a component variable the map sets; `scope` a node that owns variables (a component, a component mixin): the reads and sets inside it belong to it; `link:<path>` a name that is a token of `<path>` (`link:animation.keyframes`: "fade-in" is `animation.keyframes.fade-in`).
+ * `mode-value` `value` or `mode=value`; `state` a state name (a core state or an alias); `every-breakpoint` the value `true` (utilities `at: true`, a responsive axis) or `"fixed"` (a container's base): every breakpoint of the theme is read, no name; `pair` a light/dark pair (it names the theme mode, which the registry holds); `family-token` a token name inside a utility family's domain (`ink` for `colors.ink`; a full path is read as written); `local` a component variable read (`{ local: "gap" }`); `var-def` (on a map's key node) a component variable the map sets; `scope` a node that owns variables (a component, a component mixin): the reads and sets inside it belong to it; `literal` a string a value holds (the model's literal check reads these); `literal-escaped` the text of `{ literal }`, the author's escape; `var-name` the name of a `{ var }`; `link:<path>` a name that is a token of `<path>` (`link:animation.keyframes`: "fade-in" is `animation.keyframes.fade-in`).
  */
-export type ReadKind = `link:${string}` | "token" | "alias" | "mixin" | "breakpoint" | "at-key" | "container-size" | "container" | "mode" | "mode-value" | "state" | "pair" | "every-breakpoint" | "family-token" | "local" | "var-def" | "scope";
+export type ReadKind = `link:${string}` | "token" | "alias" | "mixin" | "breakpoint" | "at-key" | "container-size" | "container" | "mode" | "mode-value" | "state" | "pair" | "every-breakpoint" | "family-token" | "local" | "var-def" | "scope" | "literal" | "literal-escaped" | "var-name";
 
 /** A key of an object: the node plus whether the key may be absent. Optionality belongs to the key, not the node. */
 export interface Prop<N extends AnyNode = AnyNode, O extends boolean = boolean, TO extends boolean = boolean> {
@@ -168,13 +178,15 @@ export const show = (v: unknown): string => {
   return String(v);
 };
 
-function push(issues: Issue[], path: Path, kind: IssueKind, problem: string, fix?: string, code?: Code): void {
+function push(issues: Issue[], path: Path, kind: IssueKind, problem: string, fix?: string, code?: Code, extra?: { edit?: { value: unknown }; sources?: PathSegment[][] }): void {
   const issue: Issue = { path: [...path], kind, problem };
   if (fix) issue.fix = fix;
   if (code) issue.code = code;
+  if (extra?.edit) issue.edit = { path: [...path], value: extra.edit.value };
+  if (extra?.sources) issue.sources = extra.sources;
   issues.push(issue);
 }
-const pushMessage = (issues: Issue[], path: Path, kind: IssueKind, m: IssueText, fix: string): void => push(issues, path, kind, m.problem, m.fix ?? fix, m.code);
+const pushMessage = (issues: Issue[], path: Path, kind: IssueKind, m: IssueText, fix: string, sources?: PathSegment[][]): void => push(issues, path, kind, m.problem, m.fix ?? fix, m.code, { ...(m.edit && { edit: m.edit }), ...(sources && { sources }) });
 /** A function is never theme data (A0002.1): one issue, whatever the node. True when it pushed. */
 function fnIssue(v: unknown, p: Path, e: Issue[]): boolean {
   if (typeof v !== "function") return false;
@@ -338,7 +350,9 @@ export interface ArrOptions {
   /** More items than `n` is one issue at the list's path with `msg` (a light/dark pair has two). JSON Schema `maxItems`. */
   maxItems?: { n: number; msg: IssueText | ((length: number) => IssueText) };
   /** Two equal items (strings or numbers) are an issue at the later item, with this text (JSON Schema `uniqueItems`). */
-  unique?: (item: unknown, index: number, first: number) => IssueText;
+  unique?: (item: unknown, index: number, first: number, earlier: unknown) => IssueText;
+  /** The key two items are equal by (default: the item itself): `kebab` makes `aB` and `a-b` one, and `unique` is told which. */
+  uniqueBy?: (item: unknown) => string;
   /** The fix for a value that is not a list (a string written for a one-item list). */
   typeHint?: (v: unknown) => string | undefined;
 }
@@ -357,8 +371,9 @@ export function arr<N extends AnyNode>(item: N, o: ArrOptions = {}): ArrNode<Inf
         else {
           const before = e.length;
           item.check(v[i], [...p, i], e);
-          const first = o.unique && e.length === before ? v.indexOf(v[i]) : i;
-          if (o.unique && first < i) pushMessage(e, [...p, i], "clash", o.unique(v[i], i, first), "remove it");
+          const by = o.uniqueBy ?? ((x: unknown) => x);
+          const first = o.unique && e.length === before ? v.findIndex((x) => by(x) === by(v[i])) : i;
+          if (o.unique && first < i) pushMessage(e, [...p, i], "clash", o.unique(v[i], i, first, v[first]), "remove it", [[...p, first]]);
         }
       }
     },
@@ -526,7 +541,7 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
             const kb = kebab(k);
             const earlier = kebabs.get(kb);
             if (earlier === undefined) kebabs.set(kb, k);
-            else push(e, [...p, k], "clash", `${show(k)} and ${show(earlier)} print the same name (${kb})`, "rename one");
+            else pushMessage(e, [...p, k], "clash", clashText(k, earlier, kb), "rename one", [[...p, earlier]]);
           }
           if (near) push(e, [...p, k], "near-key", o.rest.nearMsg?.problem ?? "a child token named like a grammar key", (o.rest.nearMsg?.fix ?? 'did you mean "<near>"?').replace("<near>", near));
           o.rest.value.check(x, [...p, k], e);

@@ -2,6 +2,21 @@
 
 export type Level = "error" | "warning" | "note";
 
+/**
+ * A safe fix: replace the value at `path` (raw-theme segments) with `value`. "Safe" is the contract `--fix` relies on: applying it gives a theme
+ * that passes every check this fault belonged to, and applying it again changes nothing (ADR 0011 decision 10). One edit per message; a fault
+ * with several places is one message each.
+ */
+export interface Edit {
+  path: readonly (string | number)[];
+  value: unknown;
+}
+/** A change the author may want, never applied by `--fix` (ADR 0011: a did-you-mean is a suggestion, not a fix). */
+export interface Suggestion {
+  text: string;
+  edit?: Edit;
+}
+
 export interface Message {
   /** Stable id `<area>.<name>`, registered in codes.ts (C5–C7). */
   code: string;
@@ -13,6 +28,10 @@ export interface Message {
   /** Required for error and warning; optional for a note. */
   fix?: string;
   theme?: string;
+  /** A safe fix `--fix` may apply: only on a code registered `fixable`. */
+  edit?: Edit;
+  /** Changes that are not safe to apply on their own. */
+  suggestions?: Suggestion[];
   /** The other entries a message is about (C3). */
   sources?: { path: string; theme?: string }[];
   file?: string;

@@ -34,6 +34,7 @@ const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const STATE_NAME = /^[a-z][A-Za-z0-9]*$/;
 
 function collect(kind: NonNullable<AnyNode["reads"]>, v: unknown, path: Seg[], key: boolean, out: Reference[]): void {
+  if (kind === "literal" || kind === "literal-escaped" || kind === "var-name") return; // a string a value holds, a foreign variable's name: `valuesOf` reads them, they name nothing to resolve
   const push = (r: Omit<Reference, "path" | "key">, at = path): void => void out.push({ ...r, path: at, ...(key && { key }) });
   const rangeSizes = (r: unknown): string[] => (typeof r === "string" ? [r] : isPlain(r) ? Object.values(r).filter((x): x is string => typeof x === "string") : []);
   if (kind.startsWith("link:")) {
@@ -126,22 +127,24 @@ function readsOf(n: AnyNode | undefined): NonNullable<AnyNode["reads"]> | undefi
   return undefined;
 }
 
-function walk(n0: AnyNode, v: unknown, path: Seg[], out: Reference[]): void {
+type Visit = (kind: NonNullable<AnyNode["reads"]>, v: unknown, path: Seg[], key: boolean) => void;
+
+function walk(n0: AnyNode, v: unknown, path: Seg[], on: Visit): void {
   if (v === undefined || v === null) return;
   let n = n0;
   for (;;) {
-    if (n.reads) collect(n.reads, v, path, false, out);
+    if (n.reads) on(n.reads, v, path, false);
     if (n.tag === "def") n = n.get();
     else break;
   }
   switch (n.tag) {
     case "choice": {
       const branch = n.cases.find(([t]) => testHolds(t, v))?.[1];
-      if (branch) walk(branch, v, path, out);
+      if (branch) walk(branch, v, path, on);
       return;
     }
     case "arr":
-      if (Array.isArray(v)) v.forEach((x, i) => walk(n.item, x, [...path, i], out));
+      if (Array.isArray(v)) v.forEach((x, i) => walk(n.item, x, [...path, i], on));
       return;
     case "obj": {
       if (!isPlain(v)) return;
@@ -149,10 +152,10 @@ function walk(n0: AnyNode, v: unknown, path: Seg[], out: Reference[]): void {
       const keyReads = readsOf(o.opts.rest?.key);
       for (const [k, x] of Object.entries(v)) {
         const prop = o.props[k]?.node;
-        if (prop) walk(prop, x, [...path, k], out);
+        if (prop) walk(prop, x, [...path, k], on);
         else if (o.opts.rest) {
-          if (keyReads) collect(keyReads, k, [...path, k], true, out);
-          walk(o.opts.rest.value, x, [...path, k], out);
+          if (keyReads) on(keyReads, k, [...path, k], true);
+          walk(o.opts.rest.value, x, [...path, k], on);
         }
       }
       return;
@@ -170,8 +173,33 @@ function walk(n0: AnyNode, v: unknown, path: Seg[], out: Reference[]): void {
  */
 export function referencesOf(theme: object, grammar: AnyNode, options: { variables?: true } = {}): Reference[] {
   const out: Reference[] = [];
-  walk(grammar, theme, [], out);
+  walk(grammar, theme, [], (kind, v, path, key) => collect(kind, v, path, key, out));
   return options.variables ? out : out.filter((r) => r.kind !== "local" && r.kind !== "var" && r.kind !== "scope");
+}
+
+/**
+ * One string the theme writes as a value, found by the grammar's marks: `literal` a string a value holds (a token's value, a `css`
+ * declaration, a join part, `{ literal }`'s text: `text` says that one, the author's escape), `var-name` the name of a `{ var }`. A JSON
+ * alias string (`"{colors.accent}"`) is a reference, so it is not here.
+ */
+export interface ValuePlace {
+  kind: "literal" | "var-name";
+  text: string;
+  /** The string is the text of `{ literal }`: the author's escape. */
+  escaped: boolean;
+  /** The node reads JSON's alias string (so the theme is JSON's grammar). */
+  alias: boolean;
+  path: Seg[];
+}
+export function valuesOf(theme: object, grammar: AnyNode): ValuePlace[] {
+  const out: ValuePlace[] = [];
+  walk(grammar, theme, [], (kind, v, path, key) => {
+    if (key || typeof v !== "string") return;
+    if (kind === "var-name") out.push({ kind, text: v, escaped: false, alias: false, path });
+    else if (kind === "literal-escaped") out.push({ kind: "literal", text: v, escaped: true, alias: false, path });
+    else if ((kind === "literal" || kind === "alias") && !ALIAS.test(v)) out.push({ kind: "literal", text: v, escaped: false, alias: kind === "alias", path });
+  });
+  return out;
 }
 
 // ---- facts

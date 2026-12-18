@@ -50,7 +50,7 @@ export const BREAKPOINTS = def("Breakpoints", () =>
   choice(
     [
       [{ type: "boolean" }, lit(true, { msg: () => ({ problem: "breakpoints: false is not a form", fix: "write true (Tailwind's set), the widths (breakpoints: { md: 768 }), or remove it" }) })],
-      [{ type: "object" }, rec(name(), width, { what: "breakpoints (name → min-width)", absenceMeans: true, minProps: EMPTY("breakpoints", "write the widths (breakpoints: { md: 768 }), or remove it"), refine: sameWidth })],
+      [{ type: "object" }, rec(name(), width, { what: "breakpoints (name → min-width)", kebabUnique: true, absenceMeans: true, minProps: EMPTY("breakpoints", "write the widths (breakpoints: { md: 768 }), or remove it"), refine: sameWidth })],
     ],
     { expect: "true (Tailwind's set) or the widths (name → min-width)" },
   ),
@@ -73,7 +73,7 @@ const size = choice(
   ],
   { expect: 'a size: a number (px) or a px or rem string ("30rem")' },
 );
-const sizes = rec(name(), size, { what: "sizes (name → width)", minProps: EMPTY("sizes", "write the sizes (sizes: { md: 448 }), or remove it") });
+const sizes = rec(name(), size, { what: "sizes (name → width)", kebabUnique: true, minProps: EMPTY("sizes", "write the sizes (sizes: { md: 448 }), or remove it") });
 const containerEntry = def("ContainerEntry", () =>
   obj(
     {

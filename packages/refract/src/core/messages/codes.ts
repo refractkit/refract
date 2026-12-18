@@ -11,9 +11,11 @@ export interface CodeInfo {
   area: Area;
   /** The site's rule anchor (A0011.3); `#<code>` until the site exists. */
   doc: string;
+  /** A message with this code may carry an `edit` (`--fix`, ADR 0011 decision 10). */
+  fixable?: true;
 }
 
-const code = (level: Level, area: Area, name: string): CodeInfo => ({ level, area, doc: `#${area}.${name}` });
+const code = (level: Level, area: Area, name: string, fixable?: true): CodeInfo => ({ level, area, doc: `#${area}.${name}`, ...(fixable && { fixable }) });
 
 export const CODES = {
   "shape.wrong-form": code("error", "shape", "wrong-form"),
@@ -37,6 +39,9 @@ export const CODES = {
   "ref.alias-in-ts": code("error", "ref", "alias-in-ts"),
   "ref.alias-form": code("error", "ref", "alias-form"),
   "ref.unknown-token": code("error", "ref", "unknown-token"),
+  "ref.literal-path": code("error", "ref", "literal-path", true),
+  "ref.literal-var": code("error", "ref", "literal-var", true),
+  "ref.literal-braced": code("warning", "ref", "literal-braced", true),
   "ref.relative": code("error", "ref", "relative"),
   "ref.group": code("error", "ref", "group"),
   "ref.unknown-mixin": code("error", "ref", "unknown-mixin"),

@@ -64,6 +64,27 @@ const unwrap = (n: AnyNode): AnyNode => {
   return x;
 };
 
+/** The messages in the document order of the raw theme (ADR 0002 decision 2); a message at a path the theme lacks sorts by its nearest parent. Shared by the passes that report from the raw theme. */
+export function inDocumentOrder<M extends { path: string }>(theme: unknown, messages: readonly M[]): M[] {
+  const rank = new Map<string, number>();
+  const visit = (v: unknown, path: Seg[]): void => {
+    rank.set(formatPath(path), rank.size);
+    if (Array.isArray(v)) v.forEach((x, i) => visit(x, [...path, i]));
+    else if (isPlain(v)) for (const [k, x] of Object.entries(v)) visit(x, [...path, k]);
+  };
+  visit(theme, []);
+  const rankOf = (p: string): number => {
+    for (let s = p; ; ) {
+      const r = rank.get(s);
+      if (r !== undefined) return r;
+      const cut = Math.max(s.lastIndexOf("."), s.lastIndexOf("["));
+      if (cut <= 0) return Number.MAX_SAFE_INTEGER;
+      s = s.slice(0, cut);
+    }
+  };
+  return messages.map((m, i) => ({ m, i, r: rankOf(m.path) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.m);
+}
+
 /** Names near `name`, all of them: TypeScript's bound (see the header), case-insensitive. An exact match is not near (it exists). */
 export function near(name: string, candidates: readonly string[]): string[] {
   const n = name.toLowerCase();
@@ -394,22 +415,5 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
     for (const [brand, b] of Object.entries(theme["brands"])) if (isPlain(b)) for (const [domain, dv] of Object.entries(b)) if (isPlain(dv)) for (const [key, x] of Object.entries(dv)) scan(x, ["brands", brand, domain, key], [domain, key], false, brand);
   }
 
-  // ---- document order of the raw theme (ADR 0002 decision 2)
-  const rank = new Map<string, number>();
-  const visit = (v: unknown, path: Seg[]): void => {
-    rank.set(formatPath(path), rank.size);
-    if (Array.isArray(v)) v.forEach((x, i) => visit(x, [...path, i]));
-    else if (isPlain(v)) for (const [k, x] of Object.entries(v)) visit(x, [...path, k]);
-  };
-  visit(theme, []);
-  const rankOf = (p: string): number => {
-    for (let s = p; ; ) {
-      const r = rank.get(s);
-      if (r !== undefined) return r;
-      const cut = Math.max(s.lastIndexOf("."), s.lastIndexOf("["));
-      if (cut <= 0) return Number.MAX_SAFE_INTEGER;
-      s = s.slice(0, cut);
-    }
-  };
-  return out.map((m, i) => ({ m, i, r: rankOf(m.path) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.m);
+  return inDocumentOrder(theme, out);
 }

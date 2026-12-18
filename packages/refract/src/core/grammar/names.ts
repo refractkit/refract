@@ -40,6 +40,12 @@ export const RESERVED = {
       default: { problem: '"default" is reserved inside a domain', fix: "pick a name for what it is (colors.text, layout.spacing.md)" },
     },
   },
+  /** A child name of a token (not a domain's own key: `colors.DEFAULT` is no child). `DEFAULT` is the key a token that is also a parent keeps its own value under in the printed trees (ADR 0010 decision 4); `default` is the domain row's. */
+  tokenChild: {
+    names: ["DEFAULT"],
+    why: "the key a parent token keeps its own value under in the printed trees",
+    messages: { DEFAULT: { problem: '"DEFAULT" is reserved: the printed trees keep a parent token\'s own value under that key', fix: "name the child for what it is (colors.accent.hover, layout.spacing.md)" } },
+  },
   /** On colour tokens only. */
   colorToken: {
     names: ["palette", "step", "harmony"],

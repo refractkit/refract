@@ -47,6 +47,16 @@ export const literalText = (v: string, source: Source): IssueText => {
   };
 };
 
+/** A string that is the path of a token written where a value goes (`colors.ink`, not `ink`): path-shaped, whether or not the theme has the token. */
+export const PATH_LIKE = /^[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9][A-Za-z0-9_-]*)+$/;
+/** The one message for a token path written as a string, in the spelling of the source; its `edit` is the reference. Shared by the shape check of a typed slot and the model's literal pass. */
+export const literalPathText = (v: string, source: Source): IssueText => ({
+  problem: `${JSON.stringify(v)} is a token path written as a string, and a string is a literal`,
+  fix: `write ${source === "ts" ? `ref(${JSON.stringify(v)})` : `{ "ref": ${JSON.stringify(v)} } or ${JSON.stringify(`{${v}}`)}`} to read the token; for the text itself write { literal: ${JSON.stringify(v)} }`,
+  code: "ref.literal-path",
+  edit: { value: { ref: v } },
+});
+
 /** A string literal. In JSON an alias string is a reference; in TS it is an error naming `ref()`. A wholly braced non-path is an error in both. */
 export const stringLiteral = (source: Source, also?: { not: RegExp; msg: (v: string) => IssueText; what: string }): StrNode => {
   const base = source === "json" ? `(?:\\{${SEG}(?:\\.${SEG})*\\}$|(?!\\{[^{}]*\\}$))` : "(?!\\{[^{}]*\\}$)";
@@ -56,7 +66,7 @@ export const stringLiteral = (source: Source, also?: { not: RegExp; msg: (v: str
     what: also?.what ?? "a string",
     patternMsg: (v) => (also && new RegExp(`^(?:${also.not.source})$`).test(v) ? also.msg(v) : literalText(v, source)),
   });
-  return source === "json" ? reads("alias", node) : node;
+  return source === "json" ? reads("alias", node) : reads("literal", node);
 };
 
 /** A token path; `ts` marks the `ref` of a value object, typed by the generated `TokenPath` (an `external` path is the parent's: `ts` false). */
@@ -174,7 +184,7 @@ export function valueForms(source: Source, place: Place): ValueForms {
   // Each shared form is a named def, so the emitted types write it once and every slot refers to it (Q567).
   const atomDef = (n: string, make: () => AnyNode) => def(n, make as () => never, { atomic: true });
   const refOnly = (n: string, msg: IssueText) => atomDef(n, () => obj({ ref: req(tokenPath("a token path")) }, { what: "a reference", where: "a reference", retired: { modifiers: msg } }));
-  const literalObj = atomDef("Literal", () => obj({ literal: req(str()) }, { what: "a literal", where: "a literal (keys: literal)" }));
+  const literalObj = atomDef("Literal", () => obj({ literal: req(reads("literal-escaped", str())) }, { what: "a literal", where: "a literal (keys: literal)" }));
   const external = atomDef("External", () =>
     obj({ external: req(tokenPath("a token path of the parent theme", false)) }, { what: "an external reference", where: "an external reference (keys: external)", retired: { modifiers: DERIVATION_OVER } }),
   );
@@ -191,12 +201,14 @@ export function valueForms(source: Source, place: Place): ValueForms {
     return structuredFix(v);
   };
   const value: DefNode = def(`${P}Value`, () => choice(cases, { expect: VALUE, typeHint: listHint }), { atomic: true });
-  const varName = str({
-    pattern: /^--[A-Za-z0-9_-]+$/,
+  const varName = reads("var-name", str({
+    pattern: /^--(?!_)[A-Za-z0-9_-]+$/,
     tsType: "`--${string}`",
     what: "a custom property name",
-    patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not a custom property name`, fix: `write it with its dashes (${JSON.stringify(`--${v.replace(/^-*/, "")}`)})` }),
-  });
+    patternMsg: (v) => v.startsWith("--_")
+      ? { problem: `${JSON.stringify(v)} starts with "--_", which the build reserves for the variables it generates`, fix: `read a component variable with local(${JSON.stringify(v.slice(3))}), or a theme token with ref(); a foreign variable is named without the underscore`, code: "name.reserved" }
+      : ({ problem: `${JSON.stringify(v)} is not a custom property name`, fix: `write it with its dashes (${JSON.stringify(`--${v.replace(/^-*/, "")}`)})` }),
+  }));
   const varRef = atomDef(`${P}Var`, () => obj({ var: req(varName), fallback: opt(value) }, { what: "a foreign variable", where: "a foreign variable (keys: var, fallback)", retired: { modifiers: DERIVATION_OVER } }));
 
   // The argument shapes of the shipped functions (step 72 section 4). They stay here beside FUNCTIONS until the

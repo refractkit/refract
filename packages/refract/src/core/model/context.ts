@@ -4,6 +4,7 @@
 // that passed the grammar, so the shape rules are not repeated; the rules the shape can't hold are here (plan M1.T2.S2). Axes and
 // kinds are filled by later steps.
 import { kebab } from "../names/index.js";
+import { clashText, formatPath } from "../schema/index.js";
 import { BIND_FEATURE_TEXT, CORE_BANDS, CORE_STATES, parseBind, STATE_ARIA } from "../grammar/conditions.js";
 import { PSEUDOS } from "../grammar/component.js";
 import { parseLength, px, sameWidthText } from "../grammar/context.js";
@@ -147,6 +148,7 @@ function buildModes(written: Raw["modes"], implied: ImpliedRegistry["modes"], me
   let order = 0;
   for (const name of modeNames) {
     const path = `modes.${name}`;
+    const pathSegs = ["modes", name];
     const we = w[name];
     const values = valuesOf[name]!;
     const extra = { ...(we?.pad !== undefined && { pad: we.pad }), ...(we?.flip !== undefined && { flip: we.flip }) };
@@ -168,7 +170,7 @@ function buildModes(written: Raw["modes"], implied: ImpliedRegistry["modes"], me
       const k = kebab(v);
       const first = seen.get(k);
       if (first !== undefined) {
-        if (we?.values !== undefined) messages.push(msg("name.clash", `${path}.values[${idx}]`, `values ${JSON.stringify(names_[first])} and ${JSON.stringify(v)} are one name (${JSON.stringify(k)})`, "remove one, or name them apart", [{ path: `${path}.values[${first}]` }]));
+        if (we?.values !== undefined) { const t = clashText(v, names_[first]!, k); messages.push(msg("name.clash", formatPath([...pathSegs, "values", idx]), t.problem, t.fix, [{ path: formatPath([...pathSegs, "values", first]) }])); }
       } else {
         seen.set(k, idx);
         unique.push(v);
