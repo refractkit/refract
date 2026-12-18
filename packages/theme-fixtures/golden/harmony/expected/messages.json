@@ -22,5 +22,32 @@
     "problem": "chroma lowered 0.1 → 0.0935 to fit sRGB: the member is duller than its source",
     "fix": "fine if intended; for a member that keeps its chroma, lower the source's chroma or set the member by hand",
     "sources": [{ "path": "colors.quad.harmony" }]
+  },
+  {
+    "code": "value.mapped-count",
+    "level": "note",
+    "path": "colors",
+    "problem": "22 of 37 colours had their chroma lowered to fit sRGB (colors.brand.50, colors.brand.100, colors.brand.200 and 16 more); expected for a ladder's lightest and darkest steps",
+    "sources": [
+      { "path": "colors.brand.50" },
+      { "path": "colors.brand.100" },
+      { "path": "colors.brand.200" },
+      { "path": "colors.brand.300" },
+      { "path": "colors.brand.400" },
+      { "path": "colors.brand.700" },
+      { "path": "colors.brand.800" },
+      { "path": "colors.brand.950" },
+      { "path": "colors.brand-complement" },
+      { "path": "colors.brand-complement.50" },
+      { "path": "colors.brand-complement.100" },
+      { "path": "colors.brand-complement.200" },
+      { "path": "colors.brand-complement.600" },
+      { "path": "colors.brand-complement.700" },
+      { "path": "colors.brand-complement.800" },
+      { "path": "colors.brand-complement.900" },
+      { "path": "colors.brand-complement.950" },
+      { "path": "colors.tri-coral" },
+      { "path": "colors.quad-complement" }
+    ]
   }
 ]

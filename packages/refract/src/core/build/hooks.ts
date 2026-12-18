@@ -14,7 +14,7 @@ import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { CORE_SUBSYSTEM } from "../registry.js";
 import { variableName } from "../names/index.js";
-import type { CheckQuery, GeneratorSeed, HookContext, Slice, Subsystem } from "../subsystem.js";
+import type { CheckQuery, GeneratorSeed, HookContext, Slice, Subsystem, ValuesQuery } from "../subsystem.js";
 import { slotData } from "../subsystem.js";
 import { evaluateExpr } from "../functions/expression.js";
 import { tablesOf } from "../functions/tables.js";
@@ -289,15 +289,18 @@ export function runStructures(subsystems: readonly Subsystem[], merged: Readonly
   return { value: rules, messages };
 }
 
-/** Step 7: the build-report `checks` (audits run on demand, never here), each on the one frozen model of the theme or of a brand. */
-export function runChecks(subsystems: readonly Subsystem[], model: ThemeModel, extra: { theme?: Readonly<Record<string, unknown>>; brand?: string; brands?: readonly { name: string; tokens: readonly Token[] }[] } = {}): Message[] {
+type CheckExtra = { theme?: Readonly<Record<string, unknown>>; brand?: string; brands?: readonly { name: string; tokens: readonly Token[] }[] };
+
+/** The one query every check of one run is given: the model frozen once, shared. */
+const queryOf = (model: ThemeModel, values: ValuesQuery | undefined, extra: CheckExtra): CheckQuery => ({ model: frozenCopy(model), theme: frozenCopy(extra.theme ?? {}), ...(extra.brand !== undefined && { brand: extra.brand }), ...(extra.brands && { brands: frozenCopy(extra.brands) }), ...(values && { values }) });
+
+function runSort(sort: "build" | "audit", subsystems: readonly Subsystem[], model: ThemeModel, values: ValuesQuery | undefined, extra: CheckExtra): Message[] {
   const out: Message[] = [];
-  // frozen once, shared by every check
-  const query: CheckQuery = { model: frozenCopy(model), theme: frozenCopy(extra.theme ?? {}), ...(extra.brand !== undefined && { brand: extra.brand }), ...(extra.brands && { brands: frozenCopy(extra.brands) }) };
+  const query = queryOf(model, values, extra);
   try {
     for (const sub of subsystems)
       for (const [name, check] of Object.entries(sub.checks ?? {})) {
-        if (check.sort !== "build") continue;
+        if (check.sort !== sort) continue;
         out.push(...call(sub, `checks.${name}`, () => check.run(query)));
       }
   } catch (e) {
@@ -305,3 +308,9 @@ export function runChecks(subsystems: readonly Subsystem[], model: ThemeModel, e
   }
   return out;
 }
+
+/** Step 7: the build-report `checks` (audits run on demand, never here), each on the one frozen model of the theme or of a brand. */
+export const runChecks = (subsystems: readonly Subsystem[], model: ThemeModel, values: ValuesQuery | undefined, extra: CheckExtra = {}): Message[] => runSort("build", subsystems, model, values, extra);
+
+/** The audits: the same query as `runChecks`, the checks of sort `"audit"`. Never called by `build()`; `refract audit`, `audit(theme)` and the MCP `checks` tool call it (M1.T5.S10), with the `ValuesQuery` of the finished model (`valuesOf(result.model)`). */
+export const runAudits = (subsystems: readonly Subsystem[], model: ThemeModel, values: ValuesQuery | undefined, extra: CheckExtra = {}): Message[] => runSort("audit", subsystems, model, values, extra);

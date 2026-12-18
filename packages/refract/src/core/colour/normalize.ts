@@ -65,11 +65,13 @@ export function normalizeColourValue(value: unknown, context: NormalizeContext):
   if (isColourValue(value)) {
     const n = normalizeColour(value, { seed: context.seed });
     // a derived colour (a function's result, a ladder step, a harmony member) is mapped strictly: the half-8-bit-level tolerance is for literals, which a printer's four decimals can nudge (Q671)
-    return context.seed ? (n.warning ? { value, messages: [n.warning] } : { value }) : { value: mapToSrgb(value) };
+    if (context.seed) return n.warning ? { value, messages: [n.warning] } : { value };
+    const m = mapToSrgb(value);
+    return m.c !== value.c ? { value: m, mapped: true } : { value: m };
   }
   const text = typeof value === "string" ? value : typeof value === "object" && value !== null && (value as { kind?: unknown }).kind === "color" && typeof (value as { value?: unknown }).value === "string" ? (value as { value: string }).value : undefined;
   if (text === undefined) return { value };
   const r = normalizeText(text, { seed: context.seed });
-  if (!context.seed) return r.kind === "colour" ? { value: r.result.colour } : { value };
+  if (!context.seed) return r.kind === "colour" ? { value: r.result.colour, ...(r.result.mapped && { mapped: true as const }) } : { value };
   return r.kind === "colour" && r.result.warning ? { value, messages: [r.result.warning] } : { value };
 }

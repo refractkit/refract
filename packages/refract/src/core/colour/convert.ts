@@ -60,3 +60,11 @@ export function oklchToSrgb(l: number, c: number, h: number): [number, number, n
   const [r, g, b] = oklchToLinear(l, c, h);
   return [linearToSrgb(r), linearToSrgb(g), linearToSrgb(b)];
 }
+
+/** The distance of two colours in OKLab, on the ×100 scale the colour module uses (lightness 0–100): alpha is not part of it. */
+export function oklabDistance(a: ColourValue, b: ColourValue): number {
+  const ab = (c: ColourValue): [number, number] => [c.c * Math.cos(c.h / DEG), c.c * Math.sin(c.h / DEG)];
+  const [a1, b1] = ab(a);
+  const [a2, b2] = ab(b);
+  return 100 * Math.sqrt((a.l - b.l) ** 2 + (a1 - a2) ** 2 + (b1 - b2) ** 2);
+}

@@ -144,9 +144,10 @@ describe("harmony golden: messages.json", () => {
   const messages = JSON.parse(read("expected", "messages.json")) as {
     code: string; level: string; path: string; problem: string; sources: { path: string }[];
   }[];
-  it("is three value.mapped-srgb notes, each at a member token of the manifest, sourced at its source's harmony", () => {
-    expect(messages).toHaveLength(3);
-    for (const m of messages) {
+  it("is three value.mapped-srgb notes, each at a member token of the manifest, sourced at its source's harmony, then the model's one value.mapped-count", () => {
+    expect(messages).toHaveLength(4);
+    expect(messages[3]).toMatchObject({ code: "value.mapped-count", level: "note", path: "colors" });
+    for (const m of messages.slice(0, 3)) {
       expect(m.code).toBe("value.mapped-srgb");
       expect(m.level).toBe("note");
       expect(manifest.tokens[m.path], m.path).toBeDefined();

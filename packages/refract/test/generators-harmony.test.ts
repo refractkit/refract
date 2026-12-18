@@ -275,7 +275,8 @@ describe("106b. a printed name clash is an error per clashing variable (Q507)", 
     const want = JSON.parse(readFileSync(golden("harmony", "expected", "clash-messages.json"), "utf8")) as R[];
     // the errors are exactly the golden's, in the theme's order; a member the map lowers is still its note beside them
     expect(r.messages.filter((m) => m.level === "error").map(messageFields)).toEqual(want.map(messageFields));
-    expect(r.messages.filter((m) => m.level !== "error").map((m) => m.code)).toEqual(["value.mapped-srgb", "value.mapped-srgb"]);
+    // the two member notes and the model's one mapped count (M1.T3.S11), in C8's order (by path)
+    expect(r.messages.filter((m) => m.level !== "error").map((m) => m.code)).toEqual(["value.mapped-srgb", "value.mapped-count", "value.mapped-srgb"]);
   });
   it("the same case from clash.json", async () => {
     const theme = JSON.parse(readFileSync(golden("harmony", "json", "clash.json"), "utf8")) as object;

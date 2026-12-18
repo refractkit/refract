@@ -14,7 +14,7 @@ import type { ReservedRow } from "./grammar/names.js";
 import { tokenNodes } from "./grammar/token.js";
 import type { Props, Slot, StepSpec } from "./grammar/token.js";
 import type { Source, StructuredHint } from "./grammar/values.js";
-import type { Context, Expr, Rule, ThemeModel, Token } from "./model/types.js";
+import type { Computed, Context, Expr, Rule, ThemeModel, Token } from "./model/types.js";
 import type { Message } from "./messages/index.js";
 import type { Code } from "./messages/codes.js";
 import { bool, choice, nearest, nil, obj, oneOf, opt } from "./schema/builder.js";
@@ -39,6 +39,8 @@ export interface NormalizeContext {
 export interface NormalizeResult {
   readonly value: unknown;
   readonly messages?: readonly { readonly code: string; readonly problem: string; readonly fix: string }[];
+  /** The value was brought into range (a colour whose chroma was lowered into sRGB): the build reports the count. Set by a kind that lowers; a seed (`seed: true`) is passed as written and says it in its message. */
+  readonly mapped?: true;
 }
 /** What a kind's `check` is given beside the value: the slot's own limits. */
 export interface KindCheckSettings {
@@ -337,9 +339,25 @@ export interface CatalogueEntry {
 /** `structures`: owner data from the slice's settings (rules in core's shape, in generation order: core's order pass assigns `order` and `tier` later, M1.T4; until then each rule has its own). Brands do not run it. */
 export type StructuresHook = (slice: Slice, context: HookContext) => readonly Rule[];
 
+/** What the values stage knows beyond the model's `computed` and `cells`: what its evaluator saw. Read by a check; it recomputes nothing. */
+export interface ValuesQuery {
+  /** The tokens where the map happened: a literal, or the end of a chain, lowered into the kind's range (a colour mapped into sRGB), in any cell. A token that only reads one is not here. */
+  readonly mapped: ReadonlySet<string>;
+  /** Each chain end the map moved, once per token and value: the value as the build holds it (mapped) and the end value before the map. A live expression is read over the printed seed, and the browser clips its end per channel (ADR 0008). */
+  readonly ends: readonly { readonly token: string; readonly mapped: Computed; readonly unmapped: Computed }[];
+  /** In a brand's query: the theme's, to report only what the brand changes. */
+  readonly theme?: ValuesQuery;
+  /** What the functions handed back (`context.data`), by the token whose chain ran it, once per cell. */
+  readonly data: readonly { readonly token: string; readonly path: string; readonly data: unknown }[];
+  /** The token is a live seed, or reads one (it is in a live seed's tree). */
+  readonly live: (path: string) => boolean;
+}
+
 /** What `checks` read: the finished model, frozen. */
 export interface CheckQuery {
   readonly model: ThemeModel;
+  /** What the values stage saw (see `ValuesQuery`); absent where a run has no values stage. */
+  readonly values?: ValuesQuery;
   /** PROVISIONAL (removed in M1.T4, when component rules join the model and C56 reads the rules): the merged raw theme (of the brand, in a brand's run), frozen, for a check about what the model does not hold yet (a component's `css`). */
   readonly theme: Readonly<Record<string, unknown>>;
   /** Set in a brand's own run: the brand's name. A check about the theme as a whole (a face no token names) skips it. */

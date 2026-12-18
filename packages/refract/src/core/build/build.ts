@@ -417,11 +417,15 @@ const valuesStage: StageFn = (s) => {
   });
   if (s.model !== undefined) {
     s.model = { ...s.model, tokens: s.tokens };
-    registerValues(s.model, r.at[0]!);
-    emit(s, runChecks(s.grammars.subsystems, s.model, { theme: s.merged!, brands: s.brands.filter((b) => b.tokens).map((b) => ({ name: b.name, tokens: b.tokens! })) }));
+    registerValues(s.model, r.at[0]!, r.query[0]!);
+    emit(s, runChecks(s.grammars.subsystems, s.model, r.query[0]!, { theme: s.merged!, brands: s.brands.filter((b) => b.tokens).map((b) => ({ name: b.name, tokens: b.tokens! })) }));
   }
   // a brand's build reports run on its own model (it has no `structures`: those make the theme's rules, not a brand's)
-  for (const b of s.brands) if (b.context && b.tokens) emit(s, brandFound(s, b, runChecks(s.grammars.subsystems, { context: b.context, tokens: b.tokens, rules: [] }, { theme: b.theme, brand: b.name })));
+  brands.forEach((b, i) => {
+    const model: ThemeModel = { context: b.context!, tokens: b.tokens!, rules: [] };
+    registerValues(model, r.at[i + 1]!, r.query[i + 1]!);
+    emit(s, brandFound(s, b, runChecks(s.grammars.subsystems, model, r.query[i + 1]!, { theme: b.theme, brand: b.name })));
+  });
   return "ran";
 };
 

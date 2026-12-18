@@ -38,6 +38,9 @@ export interface ChainResult {
   readonly kind?: string;
   /** The value cannot be resolved here: only the expression prints it. A value output that receives one is an adapter build error (S8, T4). */
   readonly expressionOnly?: true;
+  /** The kind's `normalize` lowered the result at the end of the chain (a colour into sRGB): the build reports the count; `unmapped` is the end value before it. */
+  readonly mapped?: true;
+  readonly unmapped?: FnValue;
   /** Why the chain is expression-only. */
   readonly reason?: string;
   /** What the functions handed back through `context.data`, with the path of the entry: a check reads it once per token. */
@@ -144,11 +147,16 @@ export function evaluateChain(source: FnValue, modifiers: unknown, context: Eval
     kind = returns;
   }
   // the chain's result is brought into the kind's range once, at the end (the steps between run unmapped)
+  let unmapped: FnValue | undefined;
   if (cur !== undefined && modifiers.length > 0) {
     const k = Object.prototype.hasOwnProperty.call(kinds, kind) ? kinds[kind] : undefined;
-    if (k?.normalize) cur = { ...cur, value: k.normalize(cur.value, { path: context.path, seed: false }).value };
+    if (k?.normalize) {
+      const n = k.normalize(cur.value, { path: context.path, seed: false });
+      if (n.mapped) unmapped = cur;
+      cur = { ...cur, value: n.value };
+    }
   }
-  return done({ ...(cur !== undefined && { value: cur }), kind, ...(cur === undefined && { expressionOnly: true as const, reason: reason ?? "the value has no resolved form here" }) });
+  return done({ ...(unmapped && { mapped: true as const, unmapped }), ...(cur !== undefined && { value: cur }), kind, ...(cur === undefined && { expressionOnly: true as const, reason: reason ?? "the value has no resolved form here" }) });
 }
 
 const jsContext = (at: string, context: EvalContext, messages: Message[], data: { path: string; fn: string; data: unknown }[]): FnContext => ({

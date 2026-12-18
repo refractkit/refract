@@ -4,6 +4,7 @@ import { colourRow, rows } from "../../core/catalogue.js";
 import { STEP_NUMBER } from "../../core/kinds.js";
 import { bool, opt } from "../../core/schema/index.js";
 import { defineSubsystem, token } from "../../core/subsystem.js";
+import { COLOUR_CHECKS } from "./checks.js";
 import { COLOUR_FUNCTIONS } from "./functions.js";
 import { expandHarmony, harmonyClash } from "./harmony.js";
 import { expandLadder, HARMONY_NODE, LADDER, LADDER_ENTRY, ladderAnchorFor, ladderCurve } from "./ladder.js";
@@ -11,6 +12,7 @@ import { expandLadder, HARMONY_NODE, LADDER, LADDER_ENTRY, ladderAnchorFor, ladd
 export const colors = defineSubsystem({
   key: "colors",
   functions: COLOUR_FUNCTIONS,
+  checks: COLOUR_CHECKS,
   catalogue: rows("color:text backgroundColor:bg fill:fill stroke:stroke accentColor:accent caretColor:caret", colourRow(["colors"])),
   generators: {
     table: { for: "ladder", curveOf: ladderCurve, modes: true, expand: expandLadder("table") },

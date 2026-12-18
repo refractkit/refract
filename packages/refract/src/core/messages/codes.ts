@@ -60,6 +60,8 @@ export const CODES = {
   "value.function-kind": code("error", "value", "function-kind"),
   "value.function-live": code("error", "value", "function-live"),
   "value.mapped-srgb": code("note", "value", "mapped-srgb"),
+  "value.mapped-count": code("note", "value", "mapped-count"),
+  "value.live-drift": code("warning", "value", "live-drift"),
   "value.alternatives": code("warning", "value", "alternatives"),
   "value.far-seed": code("warning", "value", "far-seed"),
   "value.shadow-pair": code("warning", "value", "shadow-pair"),

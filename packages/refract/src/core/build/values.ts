@@ -8,7 +8,7 @@ import { parseColour } from "../colour/parse.js";
 import { chainOf } from "../functions/expression.js";
 import { evaluateChain } from "../functions/evaluate.js";
 import type { Tables } from "../functions/tables.js";
-import type { FnValue } from "../subsystem.js";
+import type { FnValue, ValuesQuery } from "../subsystem.js";
 import { message } from "../messages/make.js";
 import type { Message } from "../messages/index.js";
 import type { Cell, Computed, Context, Expr, Form, Override, Read, ThemeModel, Token } from "../model/types.js";
@@ -78,13 +78,19 @@ const READERS = new WeakMap<object, At>();
 /** The value of a token of the theme's model under any combination of modes (the others at their defaults), computed on the first ask and kept. Undefined where the value cannot be known. */
 export const valueAt = (model: ThemeModel, path: string, modes: Combo = {}): Computed | undefined => READERS.get(model)?.(path, modes);
 /** Ties `valueAt` of a model to the values stage that made it. */
-export const registerValues = (model: ThemeModel, at: At): void => void READERS.set(model, at);
+export const registerValues = (model: ThemeModel, at: At, query?: ValuesQuery): void => {
+  READERS.set(model, at);
+  if (query) QUERIES.set(model, query);
+};
+const QUERIES = new WeakMap<object, ValuesQuery>();
+/** What the values stage saw for a finished model of a build (the theme's, or a brand's): the second argument of `runChecks` and `runAudits`, so an audit run on the result of `build()` reads the same values the build reports do. */
+export const valuesOf = (model: ThemeModel): ValuesQuery | undefined => QUERIES.get(model);
 
 /**
  * Resolves the values of every layer. Returns each layer's tokens with `reads`, `vary`, `dep`, `form`, `cells` and `computed` filled (a token with no value to compute has no `computed`),
  * each layer's messages (the evaluator's errors, `ref.cycle`, `value.alternatives`) and each layer's `valueAt`.
  */
-export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize: number): { tokens: Token[][]; messages: Message[][]; at: At[] } {
+export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize: number): { tokens: Token[][]; messages: Message[][]; at: At[]; query: ValuesQuery[] } {
   const messages: Message[][] = layers.map(() => []);
   const maps = layers.map((l) => new Map(l.tokens.map((t) => [t.path, t] as const)));
   const modeInfo = (li: number, m: string) => layers[li]!.context.modes[m] ?? layers.find((l) => l.context.modes[m])?.context.modes[m];
@@ -204,6 +210,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
 
   // ---- the values of each layer
   const ats: At[] = [];
+  const queries: ValuesQuery[] = [];
   const outTokens = layers.map((layer, li): Token[] => {
     const map = maps[li]!;
     const found = new Set<string>();
@@ -214,6 +221,11 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       messages[li]!.push(m);
     };
     const modeValues = valuesOf(li);
+    // what the evaluator saw, for the build reports: the tokens it lowered into range, and the functions' data (once per token, path and data)
+    const mapped = new Set<string>();
+    const data: { token: string; path: string; data: unknown }[] = [];
+    const dataSeen = new Set<string>();
+    const ends: { token: string; mapped: Computed; unmapped: Computed }[] = [];
     const at = (combo: Combo, m: string): Mode | undefined => combo[m] ?? defOf(li, m);
     const memo = new Map<string, V | null>();
     const busy = new Set<string>();
@@ -264,7 +276,9 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       const v = e.value;
       if (v.kind === "css") return v as unknown as V;
       if (keywordColour(e)) return undefined;
-      const n = tables.kindOf(t.kind)?.normalize?.(v, { path, seed: false }).value ?? v;
+      const fitted = tables.kindOf(t.kind)?.normalize?.(v, { path, seed: false });
+      if (fitted?.mapped) mapped.add(t.path);
+      const n = fitted?.value ?? v;
       return v.kind === "color" && isColourValue(n) ? { kind: "color", value: n } : (n as V);
     };
 
@@ -323,10 +337,27 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       }
       const r = evaluateChain(source, entries, context);
       for (const m of r.messages) if (m.level === "error") report(m);
+      for (const d of r.data) {
+        const key = `${t.path}|${d.path}|${JSON.stringify(d.data)}`;
+        if (!dataSeen.has(key)) {
+          dataSeen.add(key);
+          data.push({ token: t.path, path: d.path, data: d.data });
+        }
+      }
+      if (r.mapped) {
+        mapped.add(t.path);
+        const [was, now] = [computedOf(r.unmapped), computedOf(r.value)];
+        const key = `${t.path}|${JSON.stringify(was)}|${JSON.stringify(now)}`;
+        if (was && now && !dataSeen.has(key)) {
+          dataSeen.add(key);
+          ends.push({ token: t.path, mapped: now, unmapped: was });
+        }
+      }
       return r.value;
     }
 
     ats.push((path, modes = {}) => computedOf(val(path, modes)));
+    queries.push({ mapped, data, ends, live: live[li]!, ...(li > 0 && { theme: queries[0]! }) });
     return layer.tokens.map((t): Token => {
       const modes = dep.get(t.path) ?? [];
       const combos = modes.length === 0 ? [] : combosOf(modes, modeValues);
@@ -350,6 +381,8 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
         messages[li]!.push(message("value.alternatives", t.source ?? t.path, `${t.path} prints ${alternatives} alternatives (it depends on ${modes.join(", ")}), above ${MAX_ALTERNATIVES}`, `make it read fewer moded tokens, or give fewer values of ${modes.join(", ")} their own entry: each of these modes multiplies the alternatives it prints`));
       const reads: Read[] = [...(nodes.get(t.path)?.edges ?? [])].filter(([p]) => nodes.has(p)).map(([path, by]) => ({ path, by }));
       const computed = computedOf(val(t.path, {}));
+      // a live tree prints expressions (`dep` holds no mode of its seed), but the browser computes one value per mode of it: the drift report reads each (`ends`)
+      if (live[li]!(t.path)) for (const c of combosOf(vary.get(t.path) ?? [], modeValues)) val(t.path, c);
       return {
         ...t,
         overrides,
@@ -362,5 +395,5 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       };
     });
   });
-  return { tokens: outTokens, messages, at: ats };
+  return { tokens: outTokens, messages, at: ats, query: queries };
 }

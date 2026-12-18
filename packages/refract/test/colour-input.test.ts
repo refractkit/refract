@@ -351,7 +351,7 @@ describe("10. the build reports the seed warning through the kind's normalize", 
     expect(m.value).toMatchObject({ l: 0.62, h: 145, alpha: 1 });
     expect((m.value as { c: number }).c).toBeLessThan(0.37);
     const r = n({ l: 0.62, c: 0.37, h: 145, alpha: 0.5 }, { path: "colors.a", seed: false });
-    expect(r).toEqual({ value: { ...(m.value as object), alpha: 0.5 } });
+    expect(r).toEqual({ value: { ...(m.value as object), alpha: 0.5 }, mapped: true });
     expect(n({ l: 0.5, c: 0.1, h: 30, alpha: 1 }, { path: "colors.a", seed: false })).toEqual({ value: { l: 0.5, c: 0.1, h: 30, alpha: 1 } });
     expect(n({ l: 0.62, c: 0.37, h: 145, alpha: 1 }, { path: "colors.a", seed: true }).messages![0]!.code).toBe("value.colour-mapped");
     expect(n(400, { path: "colors.a", seed: true })).toEqual({ value: 400 });

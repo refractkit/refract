@@ -76,8 +76,8 @@ export const NEAR_TIE = { wcag2: 0.5, apca: 5 } as const;
 
 /**
  * The `value.contrast-near-tie` notes of a build (ADR 0008 `checks` row), one per token: `items` are the `data` of the chain results of every mode combination of every token, keyed by
- * the token's path; a token whose pick is a near tie in any combination is reported once, at its own path, with the nearest margin. Until the `checks` query reads chain data
- * (S8), the caller of the evaluator collects `ChainResult.data` and calls this.
+ * the token's path; a token whose pick is a near tie in any combination is reported once, at its own path, with the nearest margin. The colours' build report `contrastNearTie`
+ * (checks.ts) calls it on the values stage's `data`.
  */
 export function nearTieMessages(items: readonly { readonly token: string; readonly path: string; readonly data: unknown }[]): Message[] {
   const worst = new Map<string, { path: string; pick: ContrastPick }>();

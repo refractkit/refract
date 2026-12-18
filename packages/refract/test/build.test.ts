@@ -23,6 +23,8 @@ const L = { colors: { ink: "#111111", brand: { ladder: "#6d28d9" } }, layout: { 
 const theme = (extra: R = {}): R => ({ ...L, components: { box: { css: { color: ref("colors.ink"), paddingInline: ref("layout.spacing.md") } } }, ...extra });
 const line = (m: Message): string => `${m.level}[${m.code}] ${m.path}`;
 const lines = (r: BuildResult): string[] => r.messages.map(line);
+/** The count of mapped colours (M1.T3.S11): the ladder in the fixture maps most of its steps, so every build of it says it once. */
+const COUNT = "note[value.mapped-count] colors";
 const errors = (r: BuildResult): string[] => r.messages.filter((m) => m.level === "error").map(line);
 const RADIX = { name: "radix", version: "1.0.0", library: { "radix-ui": "^1.4.0" }, states: { open: [{ data: { state: "open" } }] }, attributes: { "data-state": ["open", "closed"] } };
 const files: BuildAdapter = { print: ({ instance }) => ({ [`${instance.name}.txt`]: instance.name }) };
@@ -99,7 +101,7 @@ describe("1. the stages, in order; no Node; the config is optional", () => {
   it("the config is optional, and no adapter is the model and the messages only: no default css instance, no prefix note (the CLI owns both)", async () => {
     for (const config of [undefined, {}, { adapters: [] }] as (RefractConfig | undefined)[]) {
       const r = await build(theme(), config);
-      expect(r.messages, JSON.stringify(config)).toEqual([]);
+      expect(lines(r), JSON.stringify(config)).toEqual([COUNT]);
       expect(r.model).toBeDefined();
       expect(r.outputs).toEqual({});
       expect(r.stages.find((x) => x.name === "adapters")!.status).toBe("ran");
@@ -109,7 +111,7 @@ describe("1. the stages, in order; no Node; the config is optional", () => {
   it("a written config is read in memory; a named adapter comes from options.adapters", async () => {
     const written = await build(theme(), { prefix: "ds", adapters: [{ use: "css", name: "main" }] }, { adapters: { css: files } });
     expect(written.outputs).toEqual({ main: { "main.txt": "main" } });
-    expect(written.messages).toEqual([]);
+    expect(lines(written)).toEqual([COUNT]);
   });
 
   it("an instance's `use` may be an adapter object (ADR 0001 decision 12), alone or with options; the config file keeps names", async () => {
@@ -281,13 +283,13 @@ describe("3. one list: dedupe, effective levels, order", () => {
   });
 
   it("a literal that is a token path is one message, not a shape message and a literal message", async () => {
-    for (const t of [
-      theme({ components: { box: { css: { color: "colors.ink" } } } }), // the literal pass: a free-text place
-      theme({ layout: { spacing: { base: 4, scale: { sm: 2, md: 4 }, wide: "layout.spacing.md" } } }), // the shape check: a typed slot
-    ]) {
+    for (const [t, want] of [
+      [theme({ components: { box: { css: { color: "colors.ink" } } } }), ["value.mapped-count", "ref.literal-path"]], // the literal pass: a free-text place; the build goes on to the values
+      [theme({ layout: { spacing: { base: 4, scale: { sm: 2, md: 4 }, wide: "layout.spacing.md" } } }), ["ref.literal-path"]], // the shape check: a typed slot; an error stops the build before the values
+    ] as const) {
       const r = await build(t, NONE);
       const hits = r.messages.filter((x) => x.code !== "config.prefix-fallback");
-      expect(hits.map((x) => x.code)).toEqual(["ref.literal-path"]);
+      expect(hits.map((x) => x.code)).toEqual(want);
     }
   });
 
@@ -523,11 +525,11 @@ describe("5. the review's fixes (step 96b)", () => {
   it("strict raises build.not-yet and nothing else: config keys are build.not-yet at a config. path; there is no config.not-supported-yet", async () => {
     expect("config.not-supported-yet" in CODES).toBe(false);
     const warn = await build(theme(), { ...NONE, content: ["./x"] });
-    expect(lines(warn)).toEqual(["warning[build.not-yet] config.content"]);
+    expect(lines(warn)).toEqual(["warning[build.not-yet] config.content", COUNT]);
     const strict = await build(theme(), { ...NONE, content: ["./x"] }, { strict: true });
     expect(errors(strict)).toEqual(["error[build.not-yet] config.content"]);
     const other = await build(theme({ layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } }, gutters: { base: 12, scal: 2 } } }), NONE, { strict: true });
-    expect(lines(other)).toEqual(["warning[shape.near-key] layout.gutters.scal"]);
+    expect(lines(other)).toEqual([COUNT, "warning[shape.near-key] layout.gutters.scal"]);
   });
 
   it("the not-yet table has the shape { feature, milestone, release? }, and the text prints a release when one is cut, never the milestone", async () => {
@@ -589,23 +591,23 @@ describe("the examples (build-config, child-themes, brands, states)", () => {
 
   /** What each file promises, as `[export, [level, code, path][]]`; every text in `says` is in the file's own comments. */
   const PROMISES: Record<string, { says: string[]; cases: [string, string[]][] }> = {
-    "child-themes/03-removing-things.ts": { says: ["`null`"], cases: [["child", []], ["stale", ["warning[merge.null-missing] colors.legacy"]]] },
+    "child-themes/03-removing-things.ts": { says: ["`null`"], cases: [["child", [COUNT]], ["stale", ["warning[merge.null-missing] colors.legacy", COUNT]]] },
     "child-themes/05-merge-traps.ts": {
       says: ["`theme.dark`", "The warning names `hover`", "the warning names md"],
       cases: [["trap", ["note[build.implied] ", "warning[merge.hidden-base] colors.surface", "warning[merge.hidden-base] colors.danger", "warning[merge.hidden-base] layout.gutters"]], ["fixed", ["note[build.implied] "]]],
     },
-    "brands/04-dark-values-in-a-brand.ts": { says: ["brands.mist: colors.surface writes a base the parent hides at theme.dark"], cases: [["default", ["note[build.implied] ", "warning[merge.hidden-base] brands.mist.colors.surface"]]] },
-    "brands/05-which-route.ts": { says: ["It adds a token and a component here"], cases: [["default", []], ["blue", []], ["client", ["note[merge.additions] "]]] },
+    "brands/04-dark-values-in-a-brand.ts": { says: ["brands.mist: colors.surface writes a base the parent hides at theme.dark"], cases: [["default", ["note[build.implied] ", COUNT, "warning[merge.hidden-base] brands.mist.colors.surface"]]] },
+    "brands/05-which-route.ts": { says: ["It adds a token and a component here"], cases: [["default", [COUNT]], ["blue", [COUNT, "note[value.mapped-count] brands.ocean.colors", "note[value.mapped-count] brands.lake.colors"]], ["client", ["note[merge.additions] ", COUNT]]] },
     "brands/07-what-a-brand-may-hold.ts": {
       says: ["brands.tight: layout.gutters writes a base the parent hides at md: write the entry in the brand too, or move the steps the token reads"],
-      cases: [["default", ["warning[merge.hidden-base] brands.tight.layout.gutters"]], ["wide", ["warning[merge.hidden-base] brands.tight.layout.gutters"]]],
+      cases: [["default", [COUNT, "warning[merge.hidden-base] brands.tight.layout.gutters"]], ["wide", [COUNT, "warning[merge.hidden-base] brands.tight.layout.gutters"]]],
     },
-    "build-config/05-utilities-and-content.ts": { says: ["`content` is a config key"], cases: [["default", ["warning[build.not-yet] utilities"]]] },
-    "states/05-data-aria-and-class-forms.ts": { says: ["stale"], cases: [["default", []]] }, // `stale: 0.6` is a token, not a misspelt `scale`
-    "states/11-beast-mode.ts": { says: ["stale"], cases: [["default", ["warning[build.not-yet] utilities"]]] },
-    "states/09-utilities-and-globals.ts": { says: ["utilities"], cases: [["default", ["warning[build.not-yet] utilities"]]] },
-    "states/10-brands-and-child-themes.ts": { says: ["highlighted"], cases: [["default", []], ["child", ["note[merge.removed-condition] components.option.states.highlighted"]]] },
-    "child-themes/07-scoped-and-unscoped.ts": { says: ["`presets`"], cases: [["default", ["warning[build.not-yet] presets"]], ["rebuilt", []]] },
+    "build-config/05-utilities-and-content.ts": { says: ["`content` is a config key"], cases: [["default", [COUNT, "warning[build.not-yet] utilities"]]] },
+    "states/05-data-aria-and-class-forms.ts": { says: ["stale"], cases: [["default", [COUNT]]] }, // `stale: 0.6` is a token, not a misspelt `scale`
+    "states/11-beast-mode.ts": { says: ["stale"], cases: [["default", [COUNT, "warning[build.not-yet] utilities"]]] },
+    "states/09-utilities-and-globals.ts": { says: ["utilities"], cases: [["default", [COUNT, "warning[build.not-yet] utilities"]]] },
+    "states/10-brands-and-child-themes.ts": { says: ["highlighted"], cases: [["default", [COUNT]], ["child", [COUNT, "note[merge.removed-condition] components.option.states.highlighted"]]] },
+    "child-themes/07-scoped-and-unscoped.ts": { says: ["`presets`"], cases: [["default", ["warning[build.not-yet] presets", COUNT]], ["rebuilt", [COUNT]]] },
   };
 
   suite("every example theme builds with no error where its comments promise none", () => {
@@ -641,6 +643,18 @@ describe("the examples (build-config, child-themes, brands, states)", () => {
       expect(errors(await build(structuredClone(m["foundations"]), NONE))).toEqual([]);
       // a fragment alone names tokens its theme holds: the build says so, collect-all
       expect(errors(await build(structuredClone(m["buttons"]), NONE)).every((l) => l.startsWith("error[ref.unknown-token]"))).toBe(true);
+    });
+
+    it("the count of mapped colours on a real brand theme (brands/05, blue): the theme's number and places, and each brand's own difference with its prefix (M1.T3.S11)", async () => {
+      const r = await build(structuredClone((await load("brands/05-which-route.ts"))["blue"]), NONE);
+      const notes = r.messages.filter((m) => m.code === "value.mapped-count");
+      expect(notes.map((m) => m.path)).toEqual(["colors", "brands.ocean.colors", "brands.lake.colors"]);
+      expect(notes[0]!.problem).toBe("7 of 15 colours had their chroma lowered to fit sRGB (colors.brand.50, colors.brand.100, colors.brand.200 and 4 more); expected for a ladder's lightest and darkest steps");
+      expect(notes[0]!.sources!.map((x) => x.path)).toEqual(["colors.brand.50", "colors.brand.100", "colors.brand.200", "colors.brand.300", "colors.brand.400", "colors.brand.500", "colors.brand.950"]);
+      // a brand reports the tokens it maps that the theme does not: two steps here
+      expect(notes[1]!.problem).toBe("2 of 15 colours had their chroma lowered to fit sRGB (brands.ocean.colors.brand.800, brands.ocean.colors.brand.900); expected for a ladder's lightest and darkest steps");
+      expect(notes[1]!.sources!.map((x) => x.path)).toEqual(["brands.ocean.colors.brand.800", "brands.ocean.colors.brand.900"]);
+      expect(notes[2]!.problem).toContain("brands.lake.colors.brand.800");
     });
 
     it("each promised message appears, with its code and path, and nothing else is said", async () => {
