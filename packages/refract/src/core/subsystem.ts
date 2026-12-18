@@ -97,6 +97,11 @@ export interface KindSpec {
    * value. The build calls it on every literal of the kind's tokens and reports the problem text (`checkLiterals`); `settings.min` is the slot's lower bound.
    */
   check?: (value: unknown, settings?: KindCheckSettings) => KindProblem | undefined;
+  /**
+   * Why a token of the kind cannot be read by a `css` property as that property prints it, one problem per fault and each naming the part of the value (a layer): the validation pass calls it on the token's value and on
+   * each mode's, with the value as the model holds it, after the kind of the reference has been checked against the property's (`textShadow` prints no spread).
+   */
+  readBy?: (value: unknown, property: string) => readonly KindProblem[];
   /** Prints a value: text, a `join` (text and token references) or, for an at-rule kind, a block. Gets the slice's settings (`unit`). */
   print?: (value: unknown, settings: Readonly<Record<string, unknown>>) => string | PrintedJoin | PrintedBlock;
   /** The kind's derivations print resolved outside a live tree (colours). */
@@ -302,11 +307,29 @@ export interface FunctionSpec {
   readonly expression?: (source: Expr, operands: readonly Expr[], params?: Readonly<Record<string, string | number | boolean>>) => Expr;
 }
 
-/** `catalogue`: one CSS property's owner entry. PROVISIONAL: the shape (spec 72 section 5) is built with the utilities (M1.T3.S9); today only the property names are checked. */
-export interface CatalogueEntry {
-  readonly short?: string;
+/** One short name of a property (spec 72 section 5): `p` for `padding`, `rounded-t` for two corners (`properties`), `blur` around a token's value (`wrap`). A string is the short alone; the rest default to the entry's. */
+export interface CatalogueShort {
+  readonly short: string;
+  /** The properties a short sets when it sets more than this entry's own (`size`: width and height). */
+  readonly properties?: readonly string[];
+  /** A CSS function written around the token's value. */
+  readonly wrap?: string;
   readonly domains?: readonly string[];
+  readonly family?: string;
+  /** The keywords of this short, instead of the entry's (`size` has no `screen`). */
   readonly keywords?: Readonly<Record<string, string>>;
+}
+
+/**
+ * `catalogue`: one CSS property's entry, keyed by its camelCase name (the subsystem that lists it is its owner). `kind` types a `css` value of the property (a reference to a token of another kind is an error);
+ * `list` marks the properties that take a list of values; `domains` are the default token domains, ordered; `keywords` map a class name (or, with a short, the keyword after it) to the CSS value.
+ */
+export interface CatalogueEntry {
+  readonly kind?: string;
+  readonly list?: true;
+  readonly shorts?: readonly (string | CatalogueShort)[];
+  readonly keywords?: Readonly<Record<string, string>>;
+  readonly domains?: readonly string[];
   readonly family?: string;
 }
 
@@ -433,8 +456,8 @@ export function printSettingsOf(slot: TokenSlot, token: unknown, context: Pick<C
   return { ...(unit !== undefined && { unit }), rootSize: context.rootSize };
 }
 
-const KIND_KEYS = ["model", "literal", "structured", "reserved", "childReserved", "join", "rounding", "childHint", "check", "print", "fold", "normalize", "reference", "revaluedFix", "base", "parse"];
-const KIND_FUNCTIONS = ["literal", "structured", "childHint", "check", "print", "normalize", "parse"];
+const KIND_KEYS = ["model", "literal", "structured", "reserved", "childReserved", "join", "rounding", "childHint", "check", "print", "fold", "normalize", "reference", "revaluedFix", "base", "parse", "readBy"];
+const KIND_FUNCTIONS = ["literal", "structured", "childHint", "check", "print", "normalize", "parse", "readBy"];
 /** A function's `argument`: a known form with its own parts (a kind for an operand or candidates, keys for `keys`, methods and a minimum for candidates). */
 function argumentOk(a: unknown): boolean {
   if (!isObject(a)) return false;
@@ -490,7 +513,7 @@ function checkHooks(sub: Record<string, unknown>): void {
   table("generators", "{ for: string, curveOf: function, expand: function }", (e) => typeof e["for"] === "string" && isFn(e["curveOf"]) && isFn(e["expand"]));
   table("functions", "{ returns: string, js: function }", (e) => typeof e["returns"] === "string" && isFn(e["js"]));
   if (isObject(sub["functions"])) for (const [n, e] of Object.entries(sub["functions"] as Record<string, Record<string, unknown>>)) if (isObject(e) && e["argument"] !== undefined && !argumentOk(e["argument"])) bad(`functions.${n}.argument`, "a schema of form operand (kind, ref, derivation), keys (keys, at least one) or candidates (kind, min of 1 or more, methods, at least one), each with describe and fix");
-  table("catalogue", "an object (its shape is M1.T3.S9's)", () => true);
+  table("catalogue", "an object", () => true);
   table("checks", '{ sort: "build" | "audit", run: function }', (e) => (e["sort"] === "build" || e["sort"] === "audit") && isFn(e["run"]));
 }
 

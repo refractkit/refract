@@ -322,7 +322,7 @@ describe("4. numbers in css take the property's kind unit", () => {
     expect(printCssNumber("zIndex", 10)).toBe("10");
   });
   it("an angle property with a bare number is an error whose fix is the unit; so is a function-valued one", () => {
-    for (const p of ["rotate", "offsetRotate", "hueRotate"]) {
+    for (const p of ["rotate", "offsetRotate"]) {
       expect(cssNumberProblem(p)).toEqual({ problem: `${p} takes an angle with its unit, not a number`, fix: `write ${p}: "45deg"` });
       expect(() => printCssNumber(p, 45)).toThrow(/takes an angle with its unit/);
     }

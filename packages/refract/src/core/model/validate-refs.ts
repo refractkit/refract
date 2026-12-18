@@ -7,8 +7,10 @@
 // Added here: token paths (also a palette's step, a struct field's reference, a brand's write), mixin paths, state names in conditions, component
 // variables, kinds.
 //
+// Added with the catalogue (M1.T3.S9, `options.catalogue`): a token read in a `css` declaration has the kind of the property (`color: ref("layout.spacing.lg")` is an
+// error), and a token whose kind says its property cannot print it (`KindSpec.readBy`; the shadow's layers under `textShadow` and `filter`, P18, Q559) is an error, by value and per mode.
+//
 // Not here, with the step that owns it:
-//   - a reference's kind against the CSS property it is written in: M1.T3.S9 (the catalogue hook; `css.ts` holds no property-to-kind table);
 //   - reference cycles (`colors.a` reads `colors.b` reads `colors.a`): M1.T4.S3 (the mode graph, "union graph ... with the cycle error");
 //   - the kind of a literal (a string in a length slot) and of a struct field: M1.T3.S2 (kind conversion).
 //
@@ -23,6 +25,8 @@
 //   is not told to add a generator;  5. (added, Q598) per segment, from the deepest existing ancestor, every name within the bound of
 //   TypeScript's spelling suggestions (case-insensitive edit distance <= floor(0.4 * length), length difference <= max(2, floor(0.34 * length)),
 //   a name under 3 characters only by case), all listed;  then the parent when it is a token, or "<group> holds a, b, c" when it is a group.
+import { kindAccepts } from "../catalogue.js";
+import type { Catalogue } from "../catalogue.js";
 import { slotOfToken } from "../grammar/token.js";
 import type { Slot } from "../grammar/token.js";
 import { CODES } from "../messages/codes.js";
@@ -32,7 +36,7 @@ import { editDistance, formatPath, isPlain } from "../schema/index.js";
 import type { AnyNode, ObjNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { generatedNames, generatorNode, stepHint } from "./generated.js";
-import { factsOf, hasPath, referencesOf } from "./refs.js";
+import { cssOf, cssReads, factsOf, hasPath, referencesOf } from "./refs.js";
 import type { Reference } from "./refs.js";
 import { tokenSlotsOf } from "./tokens.js";
 import type { Context, Expr, Token } from "./types.js";
@@ -43,6 +47,8 @@ type Seg = string | number;
 export interface ValidateRefsOptions {
   /** The full raw-theme grammar the references are found in (`RawTheme` or `RawThemeJson`). */
   grammar: AnyNode;
+  /** The published catalogue (`catalogueOf`): when given, a `css` value is read against its property's kind. */
+  catalogue?: Catalogue;
 }
 /** What the earlier passes built: `buildRegistry`'s context and `buildTokens`' tokens. */
 export interface RefsBuilt {
@@ -50,6 +56,7 @@ export interface RefsBuilt {
   tokens: readonly Token[];
 }
 
+const modeLabel = (c: Record<string, unknown> | undefined): string => (c ? `mode ${Object.entries(c).map(([k, v]) => `${k}=${String(v)}`).join(", ")}` : "a mode entry");
 const msg = (code: Code, path: string, problem: string, fix: string): Message => ({ code, level: CODES[code].level, path, problem, fix });
 const q = (s: string): string => JSON.stringify(s);
 const list = (xs: readonly string[]): string => xs.map(q).join(", ");
@@ -63,6 +70,24 @@ const unwrap = (n: AnyNode): AnyNode => {
   while (x.tag === "def") x = x.get();
   return x;
 };
+
+/**
+ * What the kind says of a token read by a `css` property (`KindSpec.readBy`), for the token's value and each mode's: the problems, each with the mode it is under. A reference value is followed to its token, its
+ * own mode cells too (the labels join); a chain of more than 8 hops is told, not cut silently.
+ */
+function readProblems(t: Token, property: string, byPath: ReadonlyMap<string, Token>, readBy: (value: unknown, property: string) => readonly { problem: string; fix: string }[]): { problem: string; fix: string }[] {
+  const out: { problem: string; fix: string }[] = [];
+  const visit = (tok: Token, label: string, depth: number): void => {
+    const cells: [Expr, string][] = [[tok.value, label], ...tok.overrides.map((o): [Expr, string] => [o.value, `${label} under ${modeLabel(o.condition.mode as Record<string, unknown> | undefined)}`])];
+    for (const [cell, at] of cells) {
+      if (cell.kind !== "ref") out.push(...readBy(cell, property).map((p) => ({ problem: `${p.problem}${at}`, fix: p.fix })));
+      else if (depth >= 8) out.push({ problem: `it reads through more than 8 references${at}, so its layers are not read`, fix: "shorten the chain of references" });
+      else if (byPath.has(cell.path)) visit(byPath.get(cell.path)!, at, depth + 1);
+    }
+  };
+  visit(t, "", 0);
+  return out;
+}
 
 /** The messages in the document order of the raw theme (ADR 0002 decision 2); a message at a path the theme lacks sorts by its nearest parent. Shared by the passes that report from the raw theme. */
 export function inDocumentOrder<M extends { path: string }>(theme: unknown, messages: readonly M[]): M[] {
@@ -148,7 +173,7 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
   for (const t of built.tokens)
     for (const o of t.overrides) {
       const c = o.condition.mode;
-      const label = c ? `mode ${Object.entries(c).map(([k, v]) => `${k}=${String(v)}`).join(", ")}` : "a mode entry";
+      const label = modeLabel(c);
       const extra = new Map<string, string>();
       addNames(t, o.generators ?? [], extra, false);
       for (const p of extra.keys()) if (!kindOf.has(p) && !only.has(p)) only.set(p, label);
@@ -394,6 +419,23 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
   for (const t of built.tokens) {
     walk(t.value, t, t.source ?? t.path, false, false);
     for (const o of t.overrides) walk(o.value, t, o.source, false, false);
+  }
+
+  // ---- a token read in `css`: its kind against the property's, and the layers of a shadow a property cannot print
+  if (options.catalogue) {
+    const byPath = new Map(built.tokens.map((t) => [t.path, t]));
+    for (const c of cssReads(refs, cssOf(theme, options.grammar))) {
+      const e = options.catalogue.entries[c.property];
+      const target = kindOf.get(c.target);
+      if (e === undefined || target === undefined) continue;
+      const at = formatPath(c.path);
+      const shown = (k: string): string => (k === "color" ? "colour" : k);
+      if (c.direct && e.tokenKind !== undefined && !kindAccepts(e.tokenKind, target))
+        out.push(msg("value.kind-mismatch", at, `${c.property} takes a ${shown(e.kind!)} value and reads ${c.target}, a ${shown(target)} token`, `read a ${shown(e.kind!)} token here${e.domains?.[0] ? ` (${e.domains[0]}.…)` : ""}, or write the value`));
+      const token = byPath.get(c.target);
+      const readBy = options.catalogue.readBy[target];
+      if (token !== undefined && readBy !== undefined) for (const p of readProblems(token, c.property, byPath, readBy)) out.push(msg("value.unprintable", at, `${c.property} reads ${c.target}, and ${p.problem}`, p.fix));
+    }
   }
 
   // ---- a brand's write of a token: its references against the theme's token kinds

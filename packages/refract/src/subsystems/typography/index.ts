@@ -1,4 +1,5 @@
 // typography (ADR 0008 d1; slots from step 72 section 1).
+import { colourRow, kw } from "../../core/catalogue.js";
 import { keywordString, lineHeightString, literalOf, nonEmptyString } from "../../core/grammar/index.js";
 import { numberOptions, printText, subKind } from "../../core/kinds.js";
 import type { SubKindData } from "../../core/kinds.js";
@@ -32,8 +33,22 @@ const reserved = [FONT_FACES_ROW];
 // fontSize prints rem by default (Q362) and is never negative (Q631)
 const length = { unit: "rem", min: 0, extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true }), entryExtras: keys({ scale: "length", fluid: "entry" }), reserved };
 
+const font = { family: "typography" } as const;
 export const typography = defineSubsystem({
   key: "typography",
+  catalogue: {
+    fontSize: { ...font, kind: "length", shorts: ["text"], domains: ["typography.fontSize"] },
+    fontFamily: { ...font, kind: "fontFamily", shorts: ["font"], domains: ["typography.fontFamily"] },
+    fontWeight: { ...font, kind: "fontWeight", shorts: ["font"], domains: ["typography.fontWeight"] },
+    lineHeight: { ...font, kind: "lineHeight", shorts: ["leading"], domains: ["typography.lineHeight"] },
+    letterSpacing: { ...font, kind: "length", shorts: ["tracking"], domains: ["typography.letterSpacing"] },
+    textTransform: { ...font, kind: "textTransform", domains: ["typography.textTransform"], keywords: kw("uppercase lowercase capitalize normal-case=none") },
+    textAlign: { ...font, keywords: kw("text-left=left text-center=center text-right=right text-start=start text-end=end text-justify=justify") },
+    fontStyle: { ...font, keywords: kw("italic not-italic=normal") },
+    textDecorationLine: { ...font, keywords: kw("underline overline line-through no-underline=none") },
+    whiteSpace: { ...font, keywords: kw("whitespace-normal=normal whitespace-nowrap=nowrap whitespace-pre=pre whitespace-pre-line=pre-line whitespace-pre-wrap=pre-wrap whitespace-break-spaces=break-spaces") },
+    textDecorationColor: { ...colourRow(["colors"]), shorts: ["decoration"] },
+  },
   kinds: {
     fontFamily: { literal: fontFamily, join: true, check: (v) => fontStackProblem(v), print: (v) => printText(v) },
     fontWeight: { literal: fontWeight, ...subKind(FONT_WEIGHT) },

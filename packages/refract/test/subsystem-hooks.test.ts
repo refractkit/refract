@@ -49,7 +49,7 @@ describe("1. the hook table is checked at defineSubsystem", () => {
       tokens: () => [],
       generators: gen("table"),
       functions: { double: { returns: "number", js: (n: number) => n * 2 } },
-      catalogue: { gap: { short: "gap", domains: ["x.a"] }, inset: {} },
+      catalogue: { gap: { shorts: ["gap"], domains: ["x.a"] }, inset: {} },
       structures: () => [],
       checks: { c: { sort: "build", run: () => [] } },
     });
@@ -73,11 +73,11 @@ describe("2. the registry: one ordered list, unique at start-up", () => {
     expect(() => checkRegistry([fn("a"), fn("b")])).toThrow(/function "double" is registered by both a and b/);
     const g = (k: string) => toy(k, { generators: gen("table") });
     expect(() => checkRegistry([g("a"), g("b")])).toThrow(/generator "table" is registered by both a and b/);
-    const prop = (k: string, p: string, short: string) => toy(k, { catalogue: { [p]: { short, domains: [`${k}.a`] } } });
+    const prop = (k: string, p: string, short: string) => toy(k, { catalogue: { [p]: { shorts: [short], domains: [`${k}.a`] } } });
     expect(() => checkRegistry([prop("a", "borderRadius", "r1"), prop("b", "border-radius", "r2")])).toThrow(/property "border-radius" is registered by both a and b/);
   });
   it("short names are shared on purpose (spec 72, Q421): two owners may use one", () => {
-    const prop = (k: string, p: string) => toy(k, { catalogue: { [p]: { short: "text", domains: [`${k}.a`] } } });
+    const prop = (k: string, p: string) => toy(k, { catalogue: { [p]: { shorts: ["text"], domains: [`${k}.a`] } } });
     expect(() => checkRegistry([prop("a", "color"), prop("b", "fontSize")])).not.toThrow();
   });
   it("two spellings of one property in one catalogue are one owner's, not a clash between two", () => {

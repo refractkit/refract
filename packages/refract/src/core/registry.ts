@@ -1,7 +1,9 @@
 // The registry check (ADR 0008 decision 5): one ordered list of subsystems, checked once in `createBuild`. If two subsystems, or a subsystem and core, register the same kind,
 // function, generator or CSS property, that is an error naming both. Core is a pseudo-subsystem (`key: "core"`) in the same owners map, built from its own hook-shaped
 // record (`core-registry.ts`). Short names are NOT checked here: they are shared on purpose (spec 72, Q421; `text-` serves colour, size and alignment), so a clash is the
-// utilities' per-name rule (M1.T3.S9), not a registration error.
+// catalogue's (`mergeCatalogue`, M1.T3.S9, pure), which the conformance suite checks.
+import { mergeCatalogue } from "./catalogue.js";
+import type { Catalogue } from "./catalogue.js";
 import { CORE_CATALOGUE, CORE_FUNCTIONS, CORE_GENERATORS } from "./core-registry.js";
 import { BASE_KINDS } from "./kinds.js";
 import { CORE_CONTEXT_KEYS } from "./subsystem.js";
@@ -16,7 +18,7 @@ export const CORE_SUBSYSTEM: Subsystem = {
   kinds: BASE_KINDS,
   functions: CORE_FUNCTIONS,
   generators: CORE_GENERATORS,
-  catalogue: CORE_CATALOGUE as Subsystem["catalogue"],
+  catalogue: CORE_CATALOGUE,
 };
 
 /** `borderRadius` and `border-radius` are one CSS property. */
@@ -59,4 +61,12 @@ export function checkRegistry(subsystems: readonly Subsystem[]): void {
       owners.set(id, sub.key);
     }
   }
+}
+
+const merged = new WeakMap<readonly Subsystem[], Catalogue>();
+/** The published catalogue of core and these subsystems (merged and checked once per list). */
+export function catalogueOf(subsystems: readonly Subsystem[]): Catalogue {
+  let c = merged.get(subsystems);
+  if (c === undefined) merged.set(subsystems, (c = mergeCatalogue([CORE_SUBSYSTEM, ...subsystems])));
+  return c;
 }

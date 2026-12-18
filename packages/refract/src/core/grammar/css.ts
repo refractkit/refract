@@ -1,5 +1,5 @@
 // A key of a `css` object (A0002.4): a camelCase CSS property. Kebab-case, a leading capital and custom properties are errors with a fix.
-import { arr, choice, def, obj, opt, str } from "../schema/builder.js";
+import { arr, choice, def, obj, opt, reads, str } from "../schema/builder.js";
 import type { AnyNode, Case, DefNode, IssueText, ObjNode, ObjOptions, Prop, StrNode } from "../schema/builder.js";
 import { valueForms } from "./values.js";
 import type { Source } from "./values.js";
@@ -31,7 +31,7 @@ const message = (v: string): IssueText => {
 export const cssProperty = (o: { notIn?: readonly string[]; notInMsg?: (v: string) => IssueText; custom?: true } = {}): StrNode =>
   str({ pattern: o.custom ? /^([a-z][A-Za-z0-9]*|(Webkit|Moz|O)[A-Z][A-Za-z0-9]*|--[A-Za-z0-9_-]+)$/ : /^([a-z][A-Za-z0-9]*|(Webkit|Moz|O)[A-Z][A-Za-z0-9]*)$/, what: "a CSS property name", patternMsg: message, ...(o.notIn && { notIn: o.notIn, notInMsg: o.notInMsg }) });
 
-// Until the catalogue hook replaces them (M1.T3.S9), two constant property sets from step 72 section 5.
+// Two constant property sets from step 72 section 5 that the grammar needs before any subsystem is composed; the catalogue's rows must agree with them (a test says so).
 /** Properties that also take a non-empty list of `css` values (P15), printed joined with `, `. */
 export const CSS_LIST = ["boxShadow", "textShadow", "backgroundImage", "animation", "transition"] as const;
 /** Function-valued properties: a number there is an error naming the function form (Q560). */
@@ -82,5 +82,5 @@ export const cssDeclarations = (s: Source, o: Omit<ObjOptions, "rest"> = {}): Ob
   for (const k of CSS_LIST) props[k] = opt(listValue(s));
   const plain = noNumberValue(s);
   for (const k of Object.keys(CSS_NO_NUMBER)) props[k] = opt(plain[k] as AnyNode);
-  return obj(props, { ...o, rest: { key: cssProperty(), value: valueForms(s, "css").value } }) as ObjNode<Record<string, unknown>>;
+  return reads("css", obj(props, { ...o, rest: { key: cssProperty(), value: valueForms(s, "css").value } }) as ObjNode<Record<string, unknown>>);
 };

@@ -47,7 +47,7 @@ import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { checkPrintedNames, runChecks, runStructures, runTokens } from "./hooks.js";
 import { rawThemeOf } from "../grammar/top.js";
-import { checkRegistry } from "../registry.js";
+import { catalogueOf, checkRegistry } from "../registry.js";
 import { settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameKinds } from "./kind-check.js";
 import type { Subsystem } from "../subsystem.js";
@@ -367,15 +367,15 @@ const tokensStage: StageFn = (s) => {
 };
 
 const referencesStage: StageFn = (s) => {
-  emit(s, validateReferences(s.merged as RawThemeInput, { context: s.context!, tokens: s.tokens! }, { grammar: s.grammar }));
-  for (const b of s.brands) emit(s, brandFound(s, b, validateReferences(b.theme as RawThemeInput, { context: b.context!, tokens: b.tokens! }, { grammar: s.grammar })));
+  emit(s, validateReferences(s.merged as RawThemeInput, { context: s.context!, tokens: s.tokens! }, { grammar: s.grammar, catalogue: catalogueOf(s.grammars.subsystems) }));
+  for (const b of s.brands) emit(s, brandFound(s, b, validateReferences(b.theme as RawThemeInput, { context: b.context!, tokens: b.tokens! }, { grammar: s.grammar, catalogue: catalogueOf(s.grammars.subsystems) })));
   return "ran";
 };
 
 const literalsStage: StageFn = (s) => {
   const source = s.grammar === s.grammars.json ? "json" : "ts";
-  emit(s, validateLiterals(s.merged as RawThemeInput, { context: s.context!, tokens: s.tokens! }, { grammar: s.grammar, source, shape: s.shape }));
-  for (const b of s.brands) emit(s, brandFound(s, b, validateLiterals(b.theme as RawThemeInput, { context: b.context!, tokens: b.tokens! }, { grammar: s.grammar, source })));
+  emit(s, validateLiterals(s.merged as RawThemeInput, { context: s.context!, tokens: s.tokens! }, { grammar: s.grammar, source, shape: s.shape, catalogue: catalogueOf(s.grammars.subsystems) }));
+  for (const b of s.brands) emit(s, brandFound(s, b, validateLiterals(b.theme as RawThemeInput, { context: b.context!, tokens: b.tokens! }, { grammar: s.grammar, source, catalogue: catalogueOf(s.grammars.subsystems) })));
   return "ran";
 };
 

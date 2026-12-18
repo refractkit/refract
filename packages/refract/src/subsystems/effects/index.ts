@@ -1,4 +1,5 @@
 // effects (ADR 0008 d1): shadows, gradients, blur, opacity and stacking.
+import { kw } from "../../core/catalogue.js";
 import { literalOf, noString } from "../../core/grammar/index.js";
 import { numberOptions, subKind } from "../../core/kinds.js";
 import type { SubKindData } from "../../core/kinds.js";
@@ -14,8 +15,21 @@ const zIndex = literalOf({ string: (s) => noString(s, "a whole number", "write a
 const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true }), entryExtras: keys({ scale: "length", fluid: "entry" }) };
 const scaled = { extras: keys({ scale: "other", live: true }), entryExtras: keys({ scale: "other" }) };
 
+const SHADOW = { domains: ["effects.shadow"], family: "shadows" } as const;
+const BLUR = { domains: ["effects.blur"], family: "filters" } as const;
+
 export const effects = defineSubsystem({
   key: "effects",
+  catalogue: {
+    // textShadow and filter read the same tokens as boxShadow (Q385); the validation pass checks the layers they cannot print (P18)
+    boxShadow: { ...SHADOW, kind: "shadow", list: true, shorts: ["shadow"], keywords: kw("none") },
+    textShadow: { ...SHADOW, kind: "shadow", list: true, shorts: ["text-shadow"], keywords: kw("none") },
+    filter: { shorts: [{ short: "drop-shadow", wrap: "drop-shadow", ...SHADOW }, { short: "blur", wrap: "blur", ...BLUR }] },
+    backdropFilter: { shorts: [{ short: "backdrop-blur", wrap: "blur", ...BLUR }] },
+    opacity: { kind: "opacity", shorts: ["opacity"], domains: ["effects.opacity"], family: "opacity" },
+    zIndex: { kind: "integer", shorts: ["z"], domains: ["effects.zIndex"], family: "layout", keywords: kw("auto") },
+    backgroundImage: { kind: "gradient", list: true, domains: ["effects.gradient"] },
+  },
   kinds: {
     shadow,
     gradient,

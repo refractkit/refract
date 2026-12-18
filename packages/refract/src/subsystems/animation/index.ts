@@ -1,4 +1,5 @@
 // animation (ADR 0008 d1): durations, delays, easings, keyframes, animations and transitions.
+import { kw } from "../../core/catalogue.js";
 import { easingString, literalOf, timeString } from "../../core/grammar/index.js";
 import { defineSubsystem, keys, token } from "../../core/subsystem.js";
 import { animationTokens } from "./model.js";
@@ -11,8 +12,24 @@ const easing = literalOf({ string: easingString, anyText: true, numberFix: 'writ
 
 const scaled = { extras: keys({ scale: "other", live: true }), entryExtras: keys({ scale: "other" }) };
 
+const TIME = { kind: "time", family: "motion" } as const;
+const NONE = kw("none");
+
 export const animation = defineSubsystem({
   key: "animation",
+  catalogue: {
+    transitionDuration: { ...TIME, shorts: ["duration"], domains: ["animation.duration"] },
+    transitionDelay: { ...TIME, shorts: ["delay"], domains: ["animation.delay"] },
+    transitionTimingFunction: { kind: "easing", family: "motion", shorts: ["ease"], domains: ["animation.easing"] },
+    animation: { kind: "animation", list: true, family: "motion", shorts: ["animate"], domains: ["animation.animations"], keywords: NONE },
+    transition: { kind: "transition", list: true, family: "motion", shorts: ["transition"], domains: ["animation.transitions"], keywords: NONE },
+    // no short: atoms by full path (ADR 0007 d4)
+    animationDuration: { kind: "time", domains: ["animation.duration"] },
+    animationDelay: { kind: "time", domains: ["animation.delay"] },
+    animationTimingFunction: { kind: "easing", domains: ["animation.easing"] },
+    animationName: { kind: "keyframes", domains: ["animation.keyframes"] },
+    transitionProperty: { kind: "string" },
+  },
   kinds: {
     // a time is read in ms (Q677; `normalize` is step 7's, a print converts); a duration is never negative (the slot's `min`), a delay may be
     time: {

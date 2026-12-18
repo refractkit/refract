@@ -9,6 +9,9 @@
 //      kebab clashes of every name, are the grammar's: `RESERVED.tokenChild`, `varName`, `kebabUnique`).
 //   4. a literal holding `{<existing path>}`                                         -> `ref.literal-braced` (warning), with the join as the edit in a `css` declaration.
 //
+//   5. a number in a `css` declaration (with `options.catalogue`, M1.T3.S9)          -> an angle property takes the unit (`rotate: 45` -> "45deg"), and a property whose kind is not
+//      a number's (a colour, a shadow, an easing) takes none: one code, `value.kind-mismatch`. A block inside a token's value (a keyframe step) is its kind's check. What a number prints as (px, unitless bare, time ms, `letterSpacing` em, `fontSize` rem) is the printer's (`printCssNumber`).
+//
 // Q599: `{ literal: "..." }` escapes the path rule AND the `var(` rule: the author said the text is text. The escape is found by the grammar's own mark
 // (`literal-escaped`), never by a key name.
 //
@@ -21,8 +24,11 @@
 //
 // A safe fix is the message's `edit` (`core/messages`): one per message, applying it passes the checks and applying it twice changes nothing. A fix that
 // might change meaning is a `suggestion`: `var(--_x)` suggests `local("x")` and has no edit.
+import { NUMBER_KINDS } from "../catalogue.js";
+import type { Catalogue } from "../catalogue.js";
 import { literalPathText } from "../grammar/values.js";
 import type { Source } from "../grammar/values.js";
+import { CSS_ANGLE, cssNumberProblem } from "../kinds.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Edit, Message, Suggestion } from "../messages/index.js";
@@ -30,7 +36,7 @@ import { formatPath } from "../schema/index.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { generatedNames } from "./generated.js";
-import { valuesOf } from "./refs.js";
+import { cssOf, valuesOf } from "./refs.js";
 import { tokenSlotsOf } from "./tokens.js";
 import type { Context, Token } from "./types.js";
 import { inDocumentOrder } from "./validate-refs.js";
@@ -42,6 +48,8 @@ export interface ValidateLiteralsOptions {
   source?: Source;
   /** The shape check's messages, when it ran: a path it already reported (`ref.literal-path`) is not told twice. */
   shape?: readonly Message[];
+  /** The published catalogue (`catalogueOf`): when given, a number in a `css` declaration is read against its property. */
+  catalogue?: Catalogue;
 }
 /** What the earlier passes built: `buildRegistry`'s context and `buildTokens`' tokens. */
 export interface LiteralsBuilt {
@@ -151,6 +159,24 @@ export function validateLiterals(raw: RawThemeInput, built: LiteralsBuilt, optio
         msg("ref.literal-braced", at, `${q(v.text)} holds ${inside.map((p) => q(`{${p}}`)).join(", ")}, which a literal prints with its braces`, `write ${shown}`, inCss ? { edit: { path: v.path, value: { join: parts } } } : {}),
       );
     }
+  }
+
+  // ---- a number in `css`: an angle needs its unit, and a property that is not a number's takes none
+  if (options.catalogue) {
+    const told = new Set((options.shape ?? []).map((m) => m.path));
+    const sources = built.tokens.map((t) => `${t.source ?? t.path}.`);
+    const inToken = (at: string): boolean => sources.some((p) => at.startsWith(p));
+    for (const d of cssOf(theme, options.grammar))
+      for (const [property, v] of Object.entries(d.value))
+        for (const [x, path] of Array.isArray(v) ? v.map((y, i): [unknown, (string | number)[]] => [y, [...d.path, property, i]]) : [[v, [...d.path, property]] as [unknown, (string | number)[]]]) {
+          const at = formatPath(path);
+          if (typeof x !== "number" || told.has(at)) continue;
+          if (inToken(at)) continue; // a block inside a token's value (a keyframe step) is checked by the token's kind
+          const kind = options.catalogue.entries[property]?.kind;
+          if (property in CSS_ANGLE) out.push(msg("value.kind-mismatch", at, `${property} takes an angle with its unit, not a number`, `write ${property}: ${JSON.stringify(`${x}deg`)}`));
+          else if (cssNumberProblem(property)) out.push(msg("value.kind-mismatch", at, cssNumberProblem(property)!.problem, cssNumberProblem(property)!.fix));
+          else if (kind !== undefined && !NUMBER_KINDS.includes(kind)) out.push(msg("value.kind-mismatch", at, `${property} takes a ${kind}, not a number`, `write ${property} as a string, or read a ${kind} token with ref()`));
+        }
   }
 
   // ---- DEFAULT as a generated name (a ladder's label, a scale's step): the written ones are the grammar's (`RESERVED.tokenChild`)

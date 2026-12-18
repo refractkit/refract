@@ -134,6 +134,23 @@ function pairProblem(layers: readonly Layer[]): KindProblem | undefined {
   return { problem: "this shadow is two layers that differ only in colour: a list draws both, it is not a light and dark pair", fix: "a pair? use a colour pair or a `theme` table", code: "value.shadow-pair" };
 }
 
+/**
+ * What `textShadow` and `filter` cannot print of a shadow (P18, Q559 A): they have no spread and no inset, so a layer with a spread that is not a literal 0 (a reference counts) or `inset: true` is a fault, and
+ * `filter` takes one layer. Read from the layers as the model holds them, per layer.
+ */
+function shadowReadBy(value: unknown, property: string): readonly KindProblem[] {
+  if (property !== "textShadow" && property !== "filter") return [];
+  const layers = layersOf(value);
+  if (layers === undefined || layers === "none") return [];
+  const out: KindProblem[] = [];
+  if (property === "filter" && layers.length > 1) out.push({ problem: `it is a list of ${layers.length} layers, and filter takes one drop-shadow()`, fix: "read a shadow of one layer, or write each drop-shadow() as its own value" });
+  for (const [i, layer] of layers.entries()) {
+    const has = [layer["spread"] !== undefined && !isZero(layer["spread"]) ? "a spread" : "", (literalOfField(layer["inset"]) as { value?: unknown } | undefined)?.value === true ? "inset: true" : ""].filter(Boolean);
+    if (has.length > 0) out.push({ problem: `${layers.length > 1 ? `layer ${i + 1}` : "its layer"} has ${has.join(" and ")}, which ${property} does not print`, fix: `read a shadow with no spread and no inset in ${property}, or read it with boxShadow` });
+  }
+  return out;
+}
+
 /** A layer is recognised by its required `offsetY` or `blur`: those two are reserved names, the other fields stay free (`inset`). */
 export const shadow = {
   structured: (s: Source): readonly Case[] => [[{ has: ["offsetY", "blur"] }, shadowLayer(s)]],
@@ -142,6 +159,7 @@ export const shadow = {
     return { cases: [[{ type: "string" }, text], [{ type: "array" }, layerList(shadowLayer(s), "shadow layers", 'write "none"')]], text };
   },
   check: shadowProblem,
+  readBy: shadowReadBy,
   print: printShadow,
   reserved: [fieldRow("shadow", ["offsetX", "offsetY", "blur", "spread", "color", "inset"], ["offsetY", "blur"], "offsetY, blur and color", SHADOW_EXAMPLE, "shadow layer")],
 } satisfies KindSpec;

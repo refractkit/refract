@@ -270,8 +270,8 @@ export const UNITLESS: ReadonlySet<string> = new Set([
   "scale", "tabSize", "widows", "zIndex", "zoom", "WebkitLineClamp", "fillOpacity", "floodOpacity", "stopOpacity", "strokeDasharray", "strokeDashoffset", "strokeMiterlimit",
   "strokeOpacity", "strokeWidth", "fontSizeAdjust",
 ]);
-/** Angle properties: a bare number is an error (`rotate: 45` is not px); write the unit. */
-export const CSS_ANGLE = { rotate: "45deg", offsetRotate: "45deg", hueRotate: "45deg" } as const;
+/** Angle properties: a bare number is an error (`rotate: 45` is not px); `hue-rotate()` is a function inside `filter`, not a property; write the unit. */
+export const CSS_ANGLE = { rotate: "45deg", offsetRotate: "45deg" } as const;
 /** Properties whose kind gives their numbers a unit other than px, before the slot's own unit: time is ms; `letterSpacing` em and `fontSize` rem unless their slot says px (Q630). */
 export const CSS_NUMBER_UNIT: Readonly<Record<string, string>> = {
   animationDuration: "ms", animationDelay: "ms", transitionDuration: "ms", transitionDelay: "ms", letterSpacing: "em", fontSize: "rem",

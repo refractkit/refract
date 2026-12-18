@@ -202,6 +202,39 @@ export function valuesOf(theme: object, grammar: AnyNode): ValuePlace[] {
   return out;
 }
 
+/** A block of `css` declarations the grammar marks (`reads: "css"`): where it is written, and its property → value map. */
+export function cssOf(theme: object, grammar: AnyNode): { path: Seg[]; value: Dict }[] {
+  const out: { path: Seg[]; value: Dict }[] = [];
+  walk(grammar, theme, [], (kind, v, path, key) => {
+    if (kind === "css" && !key && isPlain(v)) out.push({ path, value: v });
+  });
+  return out;
+}
+
+/** A token read in a `css` value: the property, how it sits there (`direct`: the value, a list item or a derivation's head; else inside a join or a fallback), and where the reference is written. */
+export interface CssRead {
+  property: string;
+  target: string;
+  direct: boolean;
+  path: Seg[];
+}
+/** The token references (`refs`, from `referencesOf`) that sit in a `css` declaration, by the property they are written for. A derivation's operands and modifiers are not read as the value. */
+export function cssReads(refs: readonly Reference[], decls: readonly { path: Seg[] }[]): CssRead[] {
+  const at = new Set(decls.map((d) => d.path.join("\0")));
+  const out: CssRead[] = [];
+  for (const r of refs) {
+    if (r.kind !== "token") continue;
+    for (let k = 1; k < r.path.length; k++) {
+      if (!at.has(r.path.slice(0, k).join("\0"))) continue;
+      const rest = r.path.slice(k + 1);
+      if (rest.includes("modifiers")) break;
+      out.push({ property: String(r.path[k]), target: r.target, direct: rest.every((x) => typeof x === "number" || x === "ref"), path: r.path });
+      break;
+    }
+  }
+  return out;
+}
+
 // ---- facts
 
 /** What a theme holds that a reference can resolve to. */

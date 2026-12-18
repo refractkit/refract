@@ -1,5 +1,6 @@
 // colors (ADR 0008 d1): any name is a colour token (a palette or a role). Its keys beside the core token form (A0002.5).
 import { name } from "../../core/grammar/index.js";
+import { colourRow, rows } from "../../core/catalogue.js";
 import { STEP_NUMBER } from "../../core/kinds.js";
 import { bool, opt } from "../../core/schema/index.js";
 import { defineSubsystem, token } from "../../core/subsystem.js";
@@ -10,6 +11,7 @@ import { expandLadder, HARMONY_NODE, LADDER, LADDER_ENTRY, ladderAnchorFor, ladd
 export const colors = defineSubsystem({
   key: "colors",
   functions: COLOUR_FUNCTIONS,
+  catalogue: rows("color:text backgroundColor:bg fill:fill stroke:stroke accentColor:accent caretColor:caret", colourRow(["colors"])),
   generators: {
     table: { for: "ladder", curveOf: ladderCurve, modes: true, expand: expandLadder("table") },
     linear: { for: "ladder", curveOf: ladderCurve, modes: true, expand: expandLadder("linear") },
