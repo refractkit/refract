@@ -48,6 +48,8 @@ import type { RawThemeInput } from "../types/index.js";
 import { runChecks, runStructures, runTokens } from "./hooks.js";
 import { rawThemeOf } from "../grammar/top.js";
 import { checkRegistry } from "../registry.js";
+import { unitDefaults } from "../subsystem.js";
+import { checkKinds } from "./kind-check.js";
 import type { Subsystem } from "../subsystem.js";
 import { orderByPosition, placeMessage, writerLayer } from "./json-positions.js";
 import type { Locator } from "./json-positions.js";
@@ -346,15 +348,16 @@ const contextStage: StageFn = (s) => {
 
 const tokensStage: StageFn = (s) => {
   const subs = s.grammars.subsystems;
-  const r = buildTokens(s.merged as RawThemeInput, s.context!, { grammar: s.grammar });
-  const ran = runTokens(subs, s.merged!, { grammar: s.grammar, context: s.context! }, r.tokens, r.messages);
+  const units = unitDefaults(subs);
+  const r = buildTokens(s.merged as RawThemeInput, s.context!, { grammar: s.grammar, units });
+  const ran = runTokens(subs, s.merged!, { grammar: s.grammar, context: s.context!, units }, r.tokens, r.messages);
   s.tokens = ran.value;
-  emit(s, ran.messages);
+  emit(s, [...ran.messages, ...checkKinds(subs, s.merged!, ran.value, s.context!)]);
   for (const b of s.brands) {
-    const t = buildTokens(b.theme as RawThemeInput, b.context!, { grammar: s.grammar });
-    const bran = runTokens(subs, b.theme, { grammar: s.grammar, context: b.context! }, t.tokens, t.messages);
+    const t = buildTokens(b.theme as RawThemeInput, b.context!, { grammar: s.grammar, units });
+    const bran = runTokens(subs, b.theme, { grammar: s.grammar, context: b.context!, units }, t.tokens, t.messages);
     b.tokens = bran.value;
-    t.messages = bran.messages;
+    t.messages = [...bran.messages, ...checkKinds(subs, b.theme, bran.value, b.context!)];
     emit(s, brandFound(s, b, t.messages));
   }
   return "ran";
@@ -407,7 +410,7 @@ const rulesStage: StageFn = (s) => {
   if (t["utilities"] === true || (isPlain(t["utilities"]) && Object.keys(t["utilities"]).length > 0)) found.push(notYetKey(NOT_YET_KEYS["utilities"]!, "utilities"));
   if (isPlain(t["presets"]) && Object.keys(t["presets"]).length > 0) found.push(notYetKey(NOT_YET_KEYS["presets"]!, "presets"));
   emit(s, found);
-  const structures = runStructures(s.grammars.subsystems, t, { grammar: s.grammar, context: s.context! });
+  const structures = runStructures(s.grammars.subsystems, t, { grammar: s.grammar, context: s.context!, units: unitDefaults(s.grammars.subsystems) });
   emit(s, structures.messages);
   s.model = { context: s.context!, tokens: s.tokens!, rules: structures.value };
   return "stub";

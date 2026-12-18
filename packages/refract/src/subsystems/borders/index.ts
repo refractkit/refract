@@ -11,8 +11,8 @@ export const borders = defineSubsystem({
   key: "borders",
   kinds: { strokeStyle: { literal: strokeStyle } },
   schema: {
-    width: token("length", length),
-    radius: token("length", length),
+    width: token("length", { ...length, min: 0 }),
+    radius: token("length", { ...length, min: 0 }),
     offset: token("length", length),
     style: token("strokeStyle"),
   },

@@ -7,8 +7,9 @@
 // value and `overrides` per mode combination, breakpoint and container. CSS text enters only as the opaque `css` literal kind
 // (Q593: a text with a function in it that the build never parses, `clamp(...)`, `cubic-bezier(...)`, a join's text parts).
 // What it leaves:
-//   - kind conversion (M1.T3.S2): a literal keeps the unit it was written in (a bare number in a length slot is `px`, or the token's
-//     `unit`; a number in any other kind stays a `number`, so a `time` of 200 is not yet `200ms`); a keyword is a `string`.
+//   - kind conversion: a literal keeps the unit it was written in (a bare number in a length slot is `px`, or `em` in an `em` slot; the slot's
+//     `unit` (`rem`) is how it prints, `kinds.ts`); a number in any other kind stays a `number`, so a `time` of 200 is not yet `200ms`
+//     (M1.T3.S16); a keyword is a `string`.
 //   - the fields of a structured value (M1.T3.S2, S3): a colour or length inside a shadow layer stays a `string`/`number`; the grammar
 //     does not mark field kinds yet.
 //   - generators (`scale`, `ladder`, `harmony`, `fluid`): recorded unexpanded as `Token.generators` / `Override.generators`
@@ -37,6 +38,8 @@ type ModeMap = Record<string, string | true>;
 export interface BuildTokensOptions {
   /** The full raw-theme grammar (`RawTheme` or `RawThemeJson`): the walk finds the token slots in it. */
   grammar: AnyNode;
+  /** The default unit of a length slot, by `<domain>.<slot>` (`typography.letterSpacing` → `em`): the unit of a number the token writes no `unit` for (`unitDefaults`; `{}` for none). */
+  units: Readonly<Record<string, string>>;
 }
 export interface TokensResult {
   tokens: Token[];
@@ -152,12 +155,14 @@ function typedString(tk: Tk, v: string): Expr {
   if (tk.kind === "color") return literal({ kind: "color", value: v });
   if (tk.kind === "length") {
     const m = /^([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))([A-Za-z%]*)$/.exec(v.trim());
-    if (m && (m[2] === "" ? Number(m[1]) === 0 : LENGTH_UNITS.has(m[2]!))) return literal({ kind: "length", value: Number(m[1]), unit: (m[2] === "" ? "px" : m[2]) as LengthUnit });
+    if (m && (m[2] === "" ? Number(m[1]) === 0 : LENGTH_UNITS.has(m[2]!)))
+      return literal({ kind: "length", value: Number(m[1]), unit: (m[2] === "" ? "px" : m[2]) as LengthUnit, from: "string" as const });
   }
   return v.includes("(") ? css(v) : literal({ kind: "string", value: v });
 }
+/** A number in a length slot is px (F15: `base: 16` under `unit: "rem"` is 16px, printed `1rem` by `rootSize`), except in an `em` slot, where it is em. */
 function typedNumber(tk: Tk, v: number): Expr {
-  return literal(tk.kind === "length" ? { kind: "length", value: v, unit: (tk.unit && LENGTH_UNITS.has(tk.unit) ? tk.unit : "px") as LengthUnit } : { kind: "number", value: v });
+  return literal(tk.kind === "length" ? { kind: "length", value: v, unit: tk.unit === "em" ? "em" : "px" } : { kind: "number", value: v });
 }
 /** A scalar of a structured field: no kind is known for it yet (M1.T3.S2, S3). */
 const scalar = (v: unknown): Expr =>
@@ -348,7 +353,7 @@ class Builder {
   private readonly byPath = new Map<string, Origin>();
   private readonly sinks = new Map<string, Sink>();
 
-  constructor(private readonly context: Context) {}
+  constructor(private readonly context: Context, private readonly units: Readonly<Record<string, string>>) {}
 
   private err(code: Code, path: string, problem: string, fix: string, sources?: { path: string }[]): void {
     this.messages.push(msg(code, path, problem, fix, sources));
@@ -544,7 +549,7 @@ class Builder {
     const paletteKey = slot.steps?.needs;
     const t: Tk = {
       ...tk,
-      ...(role === "token" && typeof f["unit"] === "string" && { unit: f["unit"] }),
+      ...(role === "token" && (typeof f["unit"] === "string" || this.units[tk.path] !== undefined) && { unit: typeof f["unit"] === "string" ? f["unit"] : this.units[tk.path]! }),
       ...(role === "token" && paletteKey !== undefined && typeof f[paletteKey] === "string" && { palette: f[paletteKey] as string }),
     };
 
@@ -671,7 +676,7 @@ class Builder {
  * returned, with the tokens it could still make. Names, ranges and kinds are the checker's and the kind pass's (M1.T2.S5, M1.T3.S2).
  */
 export function buildTokens(raw: Raw, context: Context, options: BuildTokensOptions): TokensResult {
-  const b = new Builder(context);
+  const b = new Builder(context, options.units);
   for (const { domain, key, slot, value } of tokenSlotsOf(raw, options.grammar)) {
     // a key spelt with a dot would meet a child of that path: say how it was written
     const path = `${domain}.${key}`;

@@ -22,7 +22,7 @@ function run(theme: R, o: { json?: boolean } = {}): { upstream: string[]; out: M
   const grammar = grammarOf(o.json === true);
   const raw = { format: 2, ...theme } as never;
   const reg = buildRegistry(raw, { grammar });
-  const tk = buildTokens(raw, reg.context, { grammar });
+  const tk = buildTokens(raw, reg.context, { grammar, units: {} });
   const upstream = [...reg.messages, ...tk.messages].filter((m) => m.level === "error").map((m) => `${m.code} ${m.path}`);
   return { upstream, out: validateLiterals(raw, { context: reg.context, tokens: tk.tokens }, { grammar }) };
 }
@@ -117,7 +117,7 @@ describe("1. a literal that is a token path", () => {
     expect(shape(base({ layout: { spacing: { base: "1.5x" } } }))).toEqual(["shape.pattern layout.spacing.base"]); // not path-shaped: the slot's own text
     const raw = { format: 2, ...css({ color: "colors.ink" }) } as never;
     const reg = buildRegistry(raw, { grammar: RawTheme });
-    const tk = buildTokens(raw, reg.context, { grammar: RawTheme });
+    const tk = buildTokens(raw, reg.context, { grammar: RawTheme, units: {} });
     const told = [{ code: "ref.literal-path", level: "error", path: "components.box.css.color", problem: "x" }] as Message[];
     expect(validateLiterals(raw, { context: reg.context, tokens: tk.tokens }, { grammar: RawTheme, shape: told })).toEqual([]);
   });
@@ -272,7 +272,7 @@ describe.skipIf(!existsSync(EXAMPLES))("the reference examples (acceptance 4)", 
         expect(baseline.upstream, `${file} [${name}] builds clean`).toEqual([]);
         expect(baseline.out, `${file} [${name}]: ${JSON.stringify(baseline.out)}`).toEqual([]);
         const reg = buildRegistry({ format: 2, ...raw } as never, { grammar: RawTheme });
-        const tokens = buildTokens({ format: 2, ...raw } as never, reg.context, { grammar: RawTheme }).tokens;
+        const tokens = buildTokens({ format: 2, ...raw } as never, reg.context, { grammar: RawTheme, units: {} }).tokens;
         const target = tokens[tokens.length - 1]?.path;
         const places = valuesOf(raw, RawTheme).filter((v) => v.kind === "literal" && !v.escaped);
         if (places.length === 0 || target === undefined) {

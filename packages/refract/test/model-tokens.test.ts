@@ -23,11 +23,11 @@ function build(theme: R, o: { modes?: R | false; implied?: ImpliedRegistry; gram
   const raw = { format: 2, ...(o.modes === false ? {} : { modes: o.modes ?? MODES }), ...theme } as never;
   const { context, messages } = buildContext(raw, o.implied);
   expect(messages, "the context builds clean").toEqual([]);
-  return buildTokens(raw, context, { grammar: o.grammar ?? RawTheme });
+  return buildTokens(raw, context, { grammar: o.grammar ?? RawTheme, units: {} });
 }
 const byPath = (tokens: readonly Token[]): Record<string, Token> => Object.fromEntries(tokens.map((t) => [t.path, t]));
 const codes = (r: { messages: { code: string }[] }) => r.messages.map((m) => m.code);
-const lit = (kind: string, value: unknown, unit?: string): Expr => ({ kind: "literal", value: { kind, value, ...(unit && { unit }) } as never });
+const lit = (kind: string, value: unknown, unit?: string, from?: "string"): Expr => ({ kind: "literal", value: { kind, value, ...(unit && { unit }), ...(from && { from }) } as never });
 const cellText = (o: Override): string => {
   const c = o.condition;
   const parts = Object.entries(c.mode ?? {}).map(([k, v]) => `${k}=${v}`);
@@ -119,17 +119,17 @@ describe("child paths and extras", () => {
 
 describe("each Expr kind comes from its value form", () => {
   const colour = (v: unknown) => byPath(build({ colors: { x: v } }).tokens)["colors.x"]!.value;
-  it("a literal: a colour string, a length string, a number in the slot's unit", () => {
+  it("a literal: a colour string, a length string, a number is px whatever the rem slot's unit (F15; the unit is how it prints)", () => {
     expect(colour("#0a5")).toEqual(lit("color", "#0a5"));
     const l = (v: unknown, unit?: string) => byPath(build({ layout: { spacing: { m: v, ...(unit && { unit }) } } }).tokens)["layout.spacing.m"]!.value;
-    expect(l("1.5rem")).toEqual(lit("length", 1.5, "rem"));
+    expect(l("1.5rem")).toEqual(lit("length", 1.5, "rem", "string")); // Q632: a length from a string prints as written
     expect(l(16)).toEqual(lit("length", 16, "px"));
-    expect(l("0")).toEqual(lit("length", 0, "px"));
+    expect(l("0")).toEqual(lit("length", 0, "px", "string"));
     expect(l("auto")).toEqual(lit("string", "auto"));
     expect(l("min(100%, 72rem)")).toEqual({ kind: "literal", value: { kind: "css", text: "min(100%, 72rem)" } }); // opaque CSS text (Q593)
     const withUnit = byPath(build({ layout: { spacing: { unit: "rem", base: 1, md: 2 } } }).tokens);
-    expect(withUnit["layout.spacing"]!.value).toEqual(lit("length", 1, "rem"));
-    expect(withUnit["layout.spacing.md"]!.value).toEqual(lit("length", 2, "rem"));
+    expect(withUnit["layout.spacing"]!.value).toEqual(lit("length", 1, "px"));
+    expect(withUnit["layout.spacing.md"]!.value).toEqual(lit("length", 2, "px"));
   });
   it("{ ref } and the JSON alias are a ref; { literal } is a literal", () => {
     expect(colour({ ref: "colors.brand" })).toEqual({ kind: "ref", path: "colors.brand" });
@@ -481,7 +481,7 @@ const FACTS: Record<string, [path: string, kind: string, value: string, cells: s
   "layout/01-plain-values.ts": ["layout.spacing.md", "length", "length:16px", "", ""],
   "layout/02-one-spacing-scale.ts": ["layout.spacing", "length", "length:4px", "", "scale:{\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12}"],
   "layout/03-layout-tokens.ts": ["layout.spacing", "length", "length:4px", "", "scale:{\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12}"],
-  "layout/04-units.ts": ["layout.spacing", "length", "length:4rem", "", "scale:{\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12}"],
+  "layout/04-units.ts": ["layout.spacing", "length", "length:4px", "", "scale:{\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12}"],
   "layout/05-roles.ts": ["layout.spacing", "length", "length:4px", "", "scale:{\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12}"],
   "layout/06-scale-forms.ts": ["layout.spacing", "length", "length:4px", "", "scale:{\"curve\":\"multiples\",\"factors\":{\"2xs\":0.5,\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12,\"3xl\":16}}"],
   "layout/07-mode-tables.ts": ["layout.spacing", "length", "length:4px", "density=compact=length:3px", "scale:{\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12}"],
@@ -491,7 +491,7 @@ const FACTS: Record<string, [path: string, kind: string, value: string, cells: s
   "layout/11-columns.ts": ["layout.gutters.lg", "length", "length:24px", "", ""],
   "layout/12-stacks-and-grids.ts": ["layout.spacing", "length", "length:4px", "", "scale:{\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12}"],
   "layout/13-brands.ts": ["layout.spacing", "length", "length:4px", "", "scale:{\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12}"],
-  "layout/14-beast-mode.ts": ["layout.spacing", "length", "length:4rem", "density=compact=length:3rem", "scale:{\"curve\":\"multiples\",\"factors\":{\"2xs\":0.5,\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12,\"3xl\":16}} fluid:{\"to\":\"lg\",\"base\":5}"],
+  "layout/14-beast-mode.ts": ["layout.spacing", "length", "length:4px", "density=compact=length:3px", "scale:{\"curve\":\"multiples\",\"factors\":{\"2xs\":0.5,\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12,\"3xl\":16}} fluid:{\"to\":\"lg\",\"base\":5}"],
   "borders/01-plain-values.ts": ["borders.radius.xl", "length", "length:1.5rem", "", ""],
   "borders/02-border-tokens.ts": ["borders.radius.circle", "length", "length:50%", "", ""],
   "borders/03-radius-scale.ts": ["borders.width", "length", "length:1px", "", "scale:{\"thick\":2,\"heavy\":4}"],
@@ -548,7 +548,7 @@ describe.skipIf(!existsSync(EXAMPLES))("the reference examples build the token s
       const raw = (await import(/* @vite-ignore */ path.join(EXAMPLES, file))).default as R;
       const { context, messages: contextMessages } = buildContext(raw as never, impliedOf(raw));
       expect(contextMessages, JSON.stringify(contextMessages)).toEqual([]);
-      const r = buildTokens(raw as never, context, { grammar: RawTheme });
+      const r = buildTokens(raw as never, context, { grammar: RawTheme, units: {} });
       expect(r.messages, JSON.stringify(r.messages)).toEqual([]);
       const t = byPath(r.tokens)[tokenPath];
       expect(t, `${tokenPath} is a token`).toBeDefined();
@@ -563,7 +563,7 @@ describe.skipIf(!existsSync(EXAMPLES))("the reference examples build the token s
     const raw = structuredClone((await import(/* @vite-ignore */ path.join(EXAMPLES, "modes/06-typos.ts"))).default) as R;
     raw["colors"]["fill"]["modes"]["tone"] = { dangr: raw["colors"]["fill"]["modes"]["tone"]["danger"], warning: "#d97706" };
     const { context } = buildContext(raw as never, impliedOf(raw));
-    const r = buildTokens(raw as never, context, { grammar: RawTheme });
+    const r = buildTokens(raw as never, context, { grammar: RawTheme, units: {} });
     expect(codes(r)).toEqual(["build.mode-value-unknown"]);
     expect(r.messages[0]).toMatchObject({ path: "colors.fill.modes.tone.dangr" });
     expect(r.messages[0]!.problem).toContain("modes.tone");
@@ -576,7 +576,7 @@ describe("89b: fluid on a ref, winners, css, structs, links, descriptions, group
   it("fluid on a { ref } is a fluid generator of the token, and its ref is found by the raw walk (layout/08)", async () => {
     const raw = (await import(/* @vite-ignore */ path.join(EXAMPLES, "layout/08-responsive.ts"))).default as R;
     const { context } = buildContext(raw as never);
-    const r = buildTokens(raw as never, context, { grammar: RawTheme });
+    const r = buildTokens(raw as never, context, { grammar: RawTheme, units: {} });
     const gap = r.tokens.find((t) => t.generators?.some((g) => g.key === "fluid" && JSON.stringify(g.data).includes("ref")));
     expect(gap, "a token with a fluid generator on a ref").toBeDefined();
     expect(gap!.generators![0]!.source).toMatch(/\.fluid$/);
@@ -617,7 +617,7 @@ describe("89b: fluid on a ref, winners, css, structs, links, descriptions, group
   it("an animation names its keyframes by a ref to the keyframes token", async () => {
     const raw = (await import(/* @vite-ignore */ path.join(EXAMPLES, "animation/06-animations.ts"))).default as R;
     const { context } = buildContext(raw as never);
-    const r = buildTokens(raw as never, context, { grammar: RawTheme });
+    const r = buildTokens(raw as never, context, { grammar: RawTheme, units: {} });
     const a = byPath(r.tokens)["animation.animations.fade-in"]!;
     expect(a.value).toMatchObject({ kind: "struct", valueKind: "animation" });
     expect(JSON.stringify(a.value)).toContain('"path":"animation.keyframes.fade-in"');
@@ -626,7 +626,7 @@ describe("89b: fluid on a ref, winners, css, structs, links, descriptions, group
   it("struct sub-kinds are named and the keyframe selector is data", async () => {
     const raw = (await import(/* @vite-ignore */ path.join(EXAMPLES, "animation/05-keyframes.ts"))).default as R;
     const { context } = buildContext(raw as never);
-    const k = byPath(buildTokens(raw as never, context, { grammar: RawTheme }).tokens)["animation.keyframes.fade-in"]!.value as unknown as { layers: Record<string, Expr>[] };
+    const k = byPath(buildTokens(raw as never, context, { grammar: RawTheme, units: {} }).tokens)["animation.keyframes.fade-in"]!.value as unknown as { layers: Record<string, Expr>[] };
     expect(k.layers[0]!["selector"]).toEqual(lit("string", "from"));
     expect(k.layers[0]!["declarations"]).toMatchObject({ kind: "struct", valueKind: "keyframes.stop" });
   });

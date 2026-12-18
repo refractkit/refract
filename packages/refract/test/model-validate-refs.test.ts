@@ -25,7 +25,7 @@ function check(theme: R, o: { json?: boolean; upstream?: "ignore" } = {}): Messa
   const grammar = grammarOf(o.json === true);
   const raw = { format: 2, ...theme } as never;
   const reg = buildRegistry(raw, { grammar });
-  const tk = buildTokens(raw, reg.context, { grammar });
+  const tk = buildTokens(raw, reg.context, { grammar, units: {} });
   if (o.upstream !== "ignore") {
     expect(reg.messages.filter((m) => m.level === "error"), "the registry builds clean").toEqual([]);
     expect(tk.messages.filter((m) => m.level === "error"), "the tokens build clean").toEqual([]);
@@ -299,7 +299,7 @@ describe("kinds, component variables, one message per source (acceptance 3)", ()
     const raw = { format: 2, ...theme } as never;
     const reg = buildRegistry(raw, { grammar });
     expect(reg.messages.some((x) => x.code === "build.breakpoint-unknown")).toBe(true);
-    const tk = buildTokens(raw, reg.context, { grammar });
+    const tk = buildTokens(raw, reg.context, { grammar, units: {} });
     expect(validateReferences(raw, { context: reg.context, tokens: tk.tokens }, { grammar })).toEqual([]);
   });
   it("near(): TypeScript's bound, case-insensitive, every name within it", () => {

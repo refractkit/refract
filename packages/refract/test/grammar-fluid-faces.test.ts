@@ -189,7 +189,7 @@ describe("2. rejected, with a fix", () => {
     const text12 = text(fail(theme({ layout: { gutters: { base: "12pz" } } })));
     expect(text12).toContain("12px");
     expect(text12).toContain("rem");
-    expect(text12).toContain("cqi");
+    expect(text12).toContain("…"); // 99b: the list is the common units and an ellipsis, not all forty
     fail(theme({ typography: { lineHeight: { base: "tall" } } }));
     fail(theme({ effects: { shadow: { soft: { offsetX: "2pz", offsetY: 4, blur: 2, color: { ref: "colors.shadow" } } } } }));
   });

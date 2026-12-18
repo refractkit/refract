@@ -134,14 +134,14 @@ const sentence = (parts: string[]): string => (parts.length < 2 ? (parts[0] ?? "
 const dimension = (units: readonly string[], what: string, o: { zero: boolean; keywords: readonly string[]; number: string; quoted: (n: string) => string }) =>
   memo((source: Source) => {
     const body = [`${DIM}(?:${alt(units)})`, ...(o.zero ? ["[+-]?0"] : []), FUNCTION_BODY, ...(o.keywords.length > 0 ? [alt(o.keywords)] : [])].join("|");
-    const unitList = units.join(" ");
+    const unitList = `${units.slice(0, 7).join(" ")}${units.length > 7 ? " …" : ""}`;
     return literalString(source, {
       body,
       what,
       // The string is `string` in TS (Q574): the pattern stays in the check and the JSON Schema. Keywords are completion hints.
       tsType: o.keywords.length > 0 ? `${quoted(o.keywords)} | (string & {})` : "string",
       msg: (v) => {
-        const escape = `or write { literal: ${JSON.stringify(v)} } to print it as written`;
+        const escape = `write { literal: ${JSON.stringify(v)} } to print it as written`;
         if (NUMBER_ONLY.test(v.trim())) return { problem: `${JSON.stringify(v)} is a number in quotes, not ${what}`, fix: o.quoted(v.trim()) };
         const bad = withUnit(v);
         const known = bad && units.includes(bad.unit);

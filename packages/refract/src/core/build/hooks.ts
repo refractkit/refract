@@ -51,6 +51,8 @@ export const sliceOf = (merged: Readonly<Record<string, unknown>>, sub: Subsyste
 export interface HookEnv {
   grammar: AnyNode;
   context: Context;
+  /** The default unit of the length slots (`unitDefaults`), for the walk a hook asks for. */
+  units: Readonly<Record<string, string>>;
 }
 
 const inDomain = (key: string, path: string): boolean => path === key || path.startsWith(`${key}.`);
@@ -66,7 +68,7 @@ function contextOf(sub: Subsystem, slice: Slice, env: HookEnv, out: Message[]): 
   return Object.freeze({
     ...data,
     walk: (s: Slice): readonly Token[] => {
-      const r = buildTokens({ [sub.key]: s } as unknown as RawThemeInput, env.context, { grammar: env.grammar });
+      const r = buildTokens({ [sub.key]: s } as unknown as RawThemeInput, env.context, { grammar: env.grammar, units: env.units });
       out.push(...r.messages);
       return r.tokens;
     },

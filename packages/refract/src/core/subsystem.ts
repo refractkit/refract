@@ -19,6 +19,16 @@ import type { Message } from "./messages/index.js";
 import { bool, choice, nearest, nil, obj, oneOf, opt } from "./schema/builder.js";
 import type { AnyNode, Case, DefNode, IssueText, Path, Prop } from "./schema/builder.js";
 
+/** A problem with a value, in the words of a message: what is wrong and what to write. */
+export interface KindProblem {
+  problem: string;
+  fix: string;
+}
+/** What a kind's `check` is given beside the value: the slot's own limits. */
+export interface KindCheckSettings {
+  readonly min?: number;
+}
+
 /**
  * A kind: what a value of it is (ADR 0008 d2, d3). A subsystem declares its kinds once (`defineSubsystem({ kinds })`);
  * core ships the base ones (`kinds.ts`). A slot names its kind (`token("fontWeight")`) and adds only what differs per
@@ -44,8 +54,11 @@ export interface KindSpec {
   rounding?: Rounding;
   /** The message for a child holding only keys that are the kind's own fields or offsets, instead of "one level too deep". */
   childHint?: (keys: string[], path: Path) => IssueText | undefined;
-  /** Whether a value is of the kind (a pure predicate; the kind's own check when its `literal` is not enough). */
-  check?: (value: unknown) => boolean;
+  /**
+   * Why a value is not of the kind, or undefined when it is (a pure function; the kind's own check when its `literal` is not enough). Takes the model's literal or a written
+   * value. The build calls it on every literal of the kind's tokens and reports the problem text (`checkLiterals`); `settings.min` is the slot's lower bound.
+   */
+  check?: (value: unknown, settings?: KindCheckSettings) => KindProblem | undefined;
   /** Prints a value to a `join` (text and token references). Gets the slice's settings (`unit`). */
   print?: (value: unknown, settings: Readonly<Record<string, unknown>>) => unknown;
   /** The kind's derivations print resolved outside a live tree (colours). */
@@ -76,6 +89,10 @@ export interface TokenOptions {
   asChild?: readonly string[];
   /** Rows of reserved names for the slot's token, child and entry names, beside its kind's (typography: `fontFaces` is the domain's, never a child). */
   reserved?: readonly ReservedRow[];
+  /** The unit the slot's numbers are in when the token writes no `unit` (`fontSize`: `rem`, `letterSpacing`: `em`; absent: px). Data for the model's literals and the kind's `print`; never part of the types. */
+  unit?: string;
+  /** The lowest a bare number of the slot may be (`0` where CSS forbids negatives: fontSize, blur, widths, radius, sizes; Q631). Data for the kind's `check`; never part of the types. */
+  min?: number;
 }
 
 /** A token slot: a token (a value, or the token form) of a kind. */
@@ -208,6 +225,13 @@ export interface KeyOptions {
 
 const NO_FLUID: ReservedRow = { names: ["fluid"], why: "a scaled length slot's key" };
 
+/** A `unit` outside a slot's list, with the reason: em is letterSpacing's (it follows the font size); rem and px are the lengths' (rem follows `rootSize`). */
+const unitMessage = (units: readonly string[]) => (v: unknown): IssueText => {
+  const list = units.join(" or ");
+  const why = v === "em" ? "em is letterSpacing's unit (it follows the font size); lengths take px, or rem to follow rootSize" : v === "rem" && units.includes("em") ? "letterSpacing takes em, which already follows the font size, or px" : `a length slot prints ${list}`;
+  return { problem: `${JSON.stringify(v)} is not a unit of this slot: ${why}`, fix: `write ${units.map((u) => JSON.stringify(u)).join(" or ")}`, code: "shape.out-of-range" };
+};
+
 const keySets = new Map<string, PropsFn>();
 /**
  * The generator and setting keys a kind takes beside `base`, `modes`, `when`, as one function made once per option set,
@@ -223,7 +247,7 @@ export const keys = (o: KeyOptions): PropsFn => {
       if (!props) {
         props = {};
         if (o.scale) props["scale"] = opt(scale(o.scale === "length", kind.rounding));
-        if (o.unit) props["unit"] = opt(oneOf([...o.unit]));
+        if (o.unit) props["unit"] = opt(oneOf([...o.unit], { msg: unitMessage(o.unit) }));
         if (o.live) props["live"] = opt(bool());
         if (o.fluid) props["fluid"] = opt(o.fluid === "entry" ? fluidEntry : fluid);
         byKind.set(kind, props);
@@ -244,6 +268,32 @@ const slotName = (k: string, nameNode = name({ reserved: [RESERVED.mixins] })): 
   nameNode.check(k, [], issues as never);
   if (issues.length > 0) throw new Error(`defineSubsystem: "${k}" is not a valid slot name`);
 };
+
+/** What a token slot says about its numbers, by `<key>.<slot>` (`typography.fontSize` → `{ unit: "rem" }`): data the model's walk, the kind's `check` and `print` read. */
+export interface SlotData {
+  unit?: string;
+  min?: number;
+}
+export function slotData(subsystems: readonly Subsystem[]): Record<string, SlotData> {
+  const out: Record<string, SlotData> = {};
+  for (const sub of subsystems)
+    for (const [k, sp] of Object.entries(sub.schema)) {
+      if (sp.tag !== "token" || (sp.unit === undefined && sp.min === undefined)) continue;
+      if (k === "*") throw new Error(`${sub.key}.*: a "*" slot takes no unit or min (its tokens are named by the theme)`);
+      out[`${sub.key}.${k}`] = { ...(sp.unit !== undefined && { unit: sp.unit }), ...(sp.min !== undefined && { min: sp.min }) };
+    }
+  return out;
+}
+/** The default unit of each length slot that has one (`typography.fontSize` → `rem`): what the model's token walk reads for a number written with no `unit`. */
+export function unitDefaults(subsystems: readonly Subsystem[]): Record<string, string> {
+  return Object.fromEntries(Object.entries(slotData(subsystems)).flatMap(([k, d]) => (d.unit !== undefined ? [[k, d.unit]] : [])));
+}
+/** What `print` needs of a slot: its unit (the token's written `unit`, else the slot's default) and the theme's `rootSize`. `token` is the slot's raw token as written. */
+export function printSettingsOf(slot: TokenSlot, token: unknown, context: Pick<Context, "rootSize">): { unit?: string; rootSize: number } {
+  const written = isObject(token) && typeof token["unit"] === "string" ? token["unit"] : undefined;
+  const unit = written ?? slot.unit;
+  return { ...(unit !== undefined && { unit }), rootSize: context.rootSize };
+}
 
 const KIND_KEYS = ["model", "literal", "structured", "reserved", "childReserved", "join", "rounding", "childHint", "check", "print", "fold", "normalize"];
 const KIND_FUNCTIONS = ["literal", "structured", "childHint", "check", "print", "normalize"];
@@ -297,6 +347,7 @@ export function defineSubsystem<const K extends string, const S extends Schema>(
   slotName(subsystem.key);
   checkHooks(subsystem as unknown as Record<string, unknown>);
   for (const k of Object.keys(subsystem.schema)) if (k !== "*") slotName(k);
+  slotData([subsystem]); // a "*" slot with a unit or a min is an error here, not a silent skip
   return subsystem;
 }
 
