@@ -333,7 +333,7 @@ export interface CatalogueEntry {
   readonly family?: string;
 }
 
-/** `structures`: owner data from the slice's settings (rules in core's shape). PROVISIONAL: ADR 0008 also gives it the token paths (M1.T3.S10). Brands do not run it. */
+/** `structures`: owner data from the slice's settings (rules in core's shape, in generation order: core's order pass assigns `order` and `tier` later, M1.T4; until then each rule has its own). Brands do not run it. */
 export type StructuresHook = (slice: Slice, context: HookContext) => readonly Rule[];
 
 /** What `checks` read: the finished model, frozen. */

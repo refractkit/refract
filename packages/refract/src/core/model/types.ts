@@ -181,6 +181,8 @@ export interface Owner {
   kind: "part" | "mixin" | "global" | "structural";
   /** `components.button` (part), `colors.mixins.solid` (mixin), `globals.elements.a` (global). */
   path: string;
+  /** The axes of this owner a breakpoint value selects by its own attribute (`span`: `data-<p>-col-span-md`, inside that breakpoint's rule); the manifest's `axes.<axis>.responsive`. Absent: none. */
+  responsive?: readonly string[];
 }
 /** The four state bands of ADR 0004 decision 7, in cascade order. */
 export const BANDS = ["base", "interactive", "selected", "invalid-disabled"] as const;

@@ -33,13 +33,14 @@ import type { Message } from "../messages/index.js";
 import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, whenOf } from "../messages/not-yet.js";
 import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
+import { conditionKey } from "../model/condition.js";
 import type { ImpliedRegistry } from "../model/context.js";
 import { buildMerged } from "../model/merge.js";
 import type { BrandMerge, Layer } from "../model/merge.js";
 import type { ExtendsTarget } from "../model/merge.js";
 import { impliedRegistry } from "../model/registry.js";
 import { buildTokens, tokenSlotsOf } from "../model/tokens.js";
-import type { Context, ThemeModel, Token } from "../model/types.js";
+import type { Context, Rule, ThemeModel, Token } from "../model/types.js";
 import { validateLiterals } from "../model/validate-literals.js";
 import { validateReferences } from "../model/validate-refs.js";
 import { checkShape, formatPath, isPlain } from "../schema/index.js";
@@ -135,6 +136,8 @@ interface State {
   merged?: Dict;
   /** The `extends` chain, root first: each layer's label, kind, format, positions and what it wrote. */
   layers?: Layer[];
+  /** The theme after each layer of the chain, root first. */
+  stages?: Dict[];
   /** The brands' full forms (an unscoped theme's own and inherited), each run through the same passes; its faults are reported under `brands.<name>`. */
   brands: BrandRun[];
   /** Adapter objects an instance carried as its `use`, by the generated name the config holds. */
@@ -310,6 +313,7 @@ const mergeStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   const added = emit(s, r.messages.map((m) => (m.theme === undefined || m.theme === own_ || m.theme === "(this theme)" ? { ...m, theme: s.label } : m)));
   s.merged = r.theme;
   s.layers = r.layers;
+  s.stages = r.stages;
   // a chain with a JSON layer is read with the JSON grammar from here on (a JSON theme and a TS theme build to one model)
   s.grammar = r.grammar;
   s.fresh = new Set(r.fresh);
@@ -413,8 +417,23 @@ const rulesStage: StageFn = (s) => {
   if (t["utilities"] === true || (isPlain(t["utilities"]) && Object.keys(t["utilities"]).length > 0)) found.push(notYetKey(NOT_YET_KEYS["utilities"]!, "utilities"));
   if (isPlain(t["presets"]) && Object.keys(t["presets"]).length > 0) found.push(notYetKey(NOT_YET_KEYS["presets"]!, "presets"));
   emit(s, found);
-  const structures = runStructures(s.grammars.subsystems, t, { grammar: s.grammar, context: s.context!, units: unitDefaults(s.grammars.subsystems) });
+  const env = { grammar: s.grammar, context: s.context!, units: unitDefaults(s.grammars.subsystems) };
+  const structures = runStructures(s.grammars.subsystems, t, env);
   emit(s, structures.messages);
+  // a scoped child changes values, not structure (ADR 0001 decision 9): a rule its parent does not have, or one it lacks, is an error at the setting
+  if (s.theme!.kind !== "unscoped" && s.stages!.length > 1) {
+    const parent = s.stages![s.stages!.length - 2]!;
+    const pc = buildContext(parent as RawThemeInput, impliedRegistry(parent as RawThemeInput, { grammar: s.grammar }).implied, settingsContext(s.grammars.subsystems, parent)).context;
+    const id = (r: Rule): string => `${r.owner.path} ${conditionKey(r.condition)}`;
+    const side = (a: readonly Rule[], b: readonly Rule[], verb: string): Message[] => {
+      const had = new Set(b.map(id));
+      const by = new Map<string, Rule[]>();
+      for (const r of a) if (!had.has(id(r))) by.set(`${r.source}|${r.owner.path}`, [...(by.get(`${r.source}|${r.owner.path}`) ?? []), r]);
+      return [...by.values()].map((rs) => msg("merge.scoped-structure", rs[0]!.source, `a scoped child ${verb} ${rs.length} rule${rs.length === 1 ? "" : "s"} of ${rs[0]!.owner.path} (first: ${conditionKey(rs[0]!.condition)})`, "write the structure in the parent, or move the change to an unscoped child"));
+    };
+    const was = runStructures(s.grammars.subsystems, parent, { ...env, context: pc }).value;
+    emit(s, [...side(structures.value, was, "adds"), ...side(was, structures.value, "removes")]);
+  }
   s.model = { context: s.context!, tokens: s.tokens!, rules: structures.value };
   return "stub";
 };

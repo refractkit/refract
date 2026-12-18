@@ -174,7 +174,9 @@ describe("4. structures and presets", () => {
     expect(ts(mode).map((x) => x.code)).toEqual(["condition.place"]);
     agree(mode);
     expect(ts(lay({ stacks: { row: { direction: "diagonal" } } })).length).toBe(1);
-    expect(ts(lay({ container: { inset: ref("layout.gutters.md") } }))).toEqual([]); // base is optional (fluid by default)
+    // Q697 (step 110b): the container's base is required
+    expect(ts(lay({ container: { base: "fluid", inset: ref("layout.gutters.md") } }))).toEqual([]);
+    expect(ts(lay({ container: { inset: ref("layout.gutters.md") } })).map((x) => x.code)).toEqual(["shape.missing-key"]);
   });
   it("presets: JSON takes a package name, TS a Preset object", () => {
     const j = theme({ presets: { radix: "@refractkit/preset-radix" } });

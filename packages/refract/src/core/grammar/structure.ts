@@ -134,9 +134,11 @@ const container = memo((s) => {
     align: opt(text("align")),
     justify: opt(text("justify")),
   };
+  // a `when` entry changes settings, never the kind
+  const { base: _kind, ...entry } = child;
     return def("LayoutContainer", () =>
     obj(
-      { ...child, when: opt(structureWhen(child, "WhenEntryContainer")), ...META },
+      { ...child, base: req(reads("every-breakpoint", keyword("base", ["fixed", "fluid"])), 'write base: "fixed" (steps through the breakpoints) or "fluid"'), when: opt(structureWhen(entry, "WhenEntryContainer")), ...META },
       {
         rest: { key: name(), near: ["inset", "maxWidth", "direction", "align", "justify"], nearMsg: { problem: "a variant named like a container setting", fix: 'did you mean "<near>"? (a variant is an object of settings)' }, value: def("LayoutContainerVariant", () => obj({ ...child, ...META }, { what: "a container variant", typeHint: () => "a variant is an object of settings (base, inset, maxWidth, …); write a setting on the container itself", where: "a container variant (keys: base, inset, maxWidth, direction, align, justify)" })) },
         what: "the container",

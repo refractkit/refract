@@ -39,16 +39,16 @@ const good = (d: unknown, source: "ts" | "json" = "ts") => {
 describe("F2 length settings", () => {
   it("lengths, functions, keywords and numbers pass", () => {
     for (const v of ["0", "1rem", "-4px", ".5em", "2.5vw", "calc(1rem + 2px)", "min(1rem, 2vw)", "clamp(1rem, 2vw, 3rem)", "var(--x)", "normal", 8, ref("layout.gutters.sm")]) good(lay({ stacks: { a: { gap: v } } }));
-    good(lay({ container: { inset: "auto" } }));
+    good(lay({ container: { base: "fluid", inset: "auto" } }));
     good(lay({ columns: { size: 12, gap: { x: "1rem", y: ref("layout.gutters.sm") } } }));
   });
   it("a name is the bare-name error, a path names ref(path), junk is not a length", () => {
     for (const v of ["sm", "2xl", "4"]) bad(lay({ stacks: { a: { gap: v } } }), new RegExp(`bare name[\\s\\S]*ref\\("layout.gutters.${v}"\\)`));
     bad(lay({ stacks: { a: { gap: "1.5" } } }), /number written as a string[\s\S]*1\.5rem/);
-    bad(lay({ container: { inset: "md" } }), /ref\("layout.spacing.md"\)/);
+    bad(lay({ container: { base: "fluid", inset: "md" } }), /ref\("layout.spacing.md"\)/);
     bad(lay({ stacks: { a: { gap: "layout.gutters.sm" } } }), /write ref\("layout.gutters.sm"\)/);
     bad(lay({ stacks: { a: { gap: "very wide" } } }), /not a length/);
-    bad(lay({ container: { inset: "normal" } }), /bare name/); // normal is gap's keyword, not inset's
+    bad(lay({ container: { base: "fluid", inset: "normal" } }), /bare name/); // normal is gap's keyword, not inset's
     bad(lay({ stacks: { a: { gap: "auto" } } }), /bare name/);
   });
   it("the JSON alias stays a reference and the TS alias names ref()", () => {
@@ -141,8 +141,10 @@ describe("F14 element tags, ease, F12 when entry", () => {
     for (const t of ["foreignObject", "clipPath", "button", "my-element"]) good(theme({ components: { card: { element: t } } }));
     bad(theme({ components: { card: { element: "Button" } } }), /not a tag name/);
   });
-  it("container.base is optional", () => {
-    good(lay({ container: { maxWidth: "60rem" } }));
+  // Q697 (step 110b): the container's `base` is required (A0002.13); a variant's and a child's are optional
+  it("container.base is required", () => {
+    good(lay({ container: { base: "fluid", maxWidth: "60rem" } }));
+    bad(lay({ container: { maxWidth: "60rem" } }), /fixed.*fluid/s);
   });
   it("an entry with only if is shape.empty in every place; a child's partial and removal are fine", () => {
     const only = { if: { state: "hover" } };

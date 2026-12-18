@@ -5134,7 +5134,8 @@ export type WhenEntryGrid = {
  * container (keys: base, inset, maxWidth, direction, align, justify, when, and variants by name)
  */
 export type LayoutContainer = {
-  base?: "fixed" | "fluid";
+  /** write base: "fixed" (steps through the breakpoints) or "fluid" */
+  base: "fixed" | "fluid";
   inset?: SettingInset;
   maxWidth?: CssValue;
   direction?: "row" | "column";
@@ -5154,11 +5155,10 @@ export type LayoutContainer = {
 export type SettingInset = string | number | CssValue;
 /**
  * a when entry
- * a when entry (keys: if, base, inset, maxWidth, direction, align, justify)
+ * a when entry (keys: if, inset, maxWidth, direction, align, justify)
  */
 export type WhenEntryContainer = {
   if: StructureCondition;
-  base?: "fixed" | "fluid";
   inset?: SettingInset;
   maxWidth?: CssValue;
   direction?: "row" | "column";
@@ -8080,11 +8080,10 @@ export type WhenEntryContainerInChild = {
 } | WhenEntryContainerPartial & { remove?: never };
 /**
  * a when entry
- * a when entry (keys: if, base, inset, maxWidth, direction, align, justify)
+ * a when entry (keys: if, inset, maxWidth, direction, align, justify)
  */
 export type WhenEntryContainerPartial = {
   if: StructureCondition;
-  base?: "fixed" | "fluid";
   inset?: SettingInset;
   maxWidth?: CssValue;
   direction?: "row" | "column";
