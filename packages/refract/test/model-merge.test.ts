@@ -46,7 +46,7 @@ describe("merge: maps, values, shorthand", () => {
   it("a bare colour over a seed in `ladder` is the new seed, and the ladder's other keys stay", () => {
     const parent = theme({ colors: { brand: { ladder: "#6d28d9" } } });
     const r = merge(parent, theme({ colors: { brand: "#166534" } }));
-    expect((r.theme["colors"] as Record<string, unknown>)["brand"]).toEqual({ base: "#166534", ladder: { anchorFrom: "#6d28d9" } }); // the parent's seed is kept for the generator (step 93b, Q601)
+    expect((r.theme["colors"] as Record<string, unknown>)["brand"]).toEqual({ base: "#166534", ladder: { anchor: 700, anchorFrom: "#6d28d9" } }); // the parent's seed is kept for the generator (step 93b, Q601)
     const withCurve = merge(theme({ colors: { brand: { base: "#6d28d9", ladder: { curve: "linear" } } } }), theme({ colors: { brand: { ladder: "#166534" } } }));
     expect((withCurve.theme["colors"] as Record<string, unknown>)["brand"]).toEqual({ base: "#166534", ladder: { curve: "linear", anchorFrom: "#6d28d9" } });
   });
@@ -622,7 +622,7 @@ function readdirOf(dir: string): string[] {
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 /** One merged fact per file: a function over the merged themes by export name, the messages and the markers. */
 const FACTS: Record<string, { children: string[]; fact: (t: Record<string, R>) => unknown; expected: unknown; markers?: number; messages?: string[] }> = {
-  "child-themes/01-one-changed-seed.ts": { children: ["child"], fact: (t) => t["child"]!.colors.brand, expected: { base: "#166534", ladder: { anchorFrom: "#6d28d9" }, on: { ref: "colors.brand.700", modifiers: [{ contrast: [{ ref: "colors.white" }, { ref: "colors.ink" }] }] } } },
+  "child-themes/01-one-changed-seed.ts": { children: ["child"], fact: (t) => t["child"]!.colors.brand, expected: { base: "#166534", ladder: { anchor: 700, anchorFrom: "#6d28d9" }, on: { ref: "colors.brand.700", modifiers: [{ contrast: [{ ref: "colors.white" }, { ref: "colors.ink" }] }] } } },
   "child-themes/02-an-app-over-a-published-system.ts": { children: ["default", "withBadge"], fact: (t) => [t["default"]!.components.button.css.borderRadius, t["default"]!.components.button.css.background], expected: [{ ref: "borders.radius.pill" }, { ref: "colors.brand.700" }], markers: 1 },
   "child-themes/03-removing-things.ts": { children: ["child", "stale"], fact: (t) => [Object.keys(t["child"]!.colors), Object.keys(t["child"]!.components.button.css), t["child"]!.components.button.when, t["child"]!.states.busy], expected: [["brand", "neutral", "white"], ["background", "color", "borderColor"], undefined, [{ aria: "busy" }]], messages: ["merge.null-missing"] },
   "child-themes/04-lists-and-identity.ts": { children: ["child"], fact: (t) => [t["child"]!.components.link.when.map((w: R) => w.css), t["child"]!.effects.shadow.md.length, t["child"]!.typography.fontSize.scale.steps.length, t["child"]!.states.busy], expected: [[{ fontWeight: 600, color: { ref: "colors.brand.800" }, textDecoration: "underline" }, { paddingInline: { ref: "layout.spacing.lg" }, fontSize: { ref: "typography.fontSize.lg" } }, { outlineOffset: 2 }], 1, 6, [{ aria: "busy" }, { data: "working" }]] },

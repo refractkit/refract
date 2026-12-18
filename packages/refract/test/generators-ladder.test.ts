@@ -1,6 +1,6 @@
 // M1.T3.S7 (104c): the ladder registry of the colours. A `ladder` selects a curve generator by `curveOf`; the labels (written, or the default eleven, and every `at` label), the pins
-// (a colour, or `{ l, c?, h? }`) and an explicit anchor are honoured; generated colours pass `seed: false` to the colour kind's normalize. The curves' own maths (`table`, `linear`) is
-// M1.T3.S14's: here each unpinned step is the stub derivation `shift: 0` of the seed, marked PROVISIONAL in `ladder.ts`, and the tests say so.
+// (a colour, or `{ l, c?, h? }`) and an explicit anchor are honoured; generated colours pass `seed: false` to the colour kind's normalize.
+// (the curves' own maths is generators-ladder-curves.test.ts, M1.T3.S14).
 import { describe, expect, it } from "vitest";
 import { build } from "../src/build";
 import type { BuildResult } from "../src/build";
@@ -51,21 +51,25 @@ describe("104c. the ladder registry: ladder selects a curve generator by curveOf
   it("ladder: true grows the default eleven labels right after the seed; ladder: '<colour>' and { curve: 'linear' } do too", async () => {
     for (const ladder of [true, { curve: "linear" }, { curve: "table" }]) {
       const t = await make({ colors: { brand: { base: SEED, ladder }, ink: "#111111" } });
-      expect(t.r.messages.filter((m) => m.level !== "note" && m.code !== "build.not-yet")).toEqual([]);
+      expect(t.r.messages.filter((m) => m.level !== "note")).toEqual([]);
       expect(t.order).toEqual(["colors.brand", ...ELEVEN.map((l) => `colors.brand.${l}`), "colors.ink"]);
     }
     const bare = await make({ colors: { brand: { ladder: SEED } } });
     expect(bare.order).toEqual(["colors.brand", ...ELEVEN.map((l) => `colors.brand.${l}`)]);
     expect(text(bare.tokens["colors.brand"]!)).toBe(SEED);
   });
-  it("each unpinned step is a derivation of the seed (the stub: shift 0, S14 fills the curve), never a value", async () => {
+  it("each unpinned step is a derivation of the seed (adjust: the lightness the curve gives, the chroma share), never a value", async () => {
     const t = await make({ colors: { brand: { base: SEED, ladder: true } } });
     for (const l of ELEVEN) {
       const v = t.tokens[`colors.brand.${l}`]!.value;
-      expect(v, l).toMatchObject({ kind: "derive", fn: "shift" });
-      expect((v as Extract<Expr, { kind: "derive" }>).args[0]).toEqual({ kind: "ref", path: "colors.brand" });
+      if (v.kind === "ref") expect(v, "the seed's own step").toEqual({ kind: "ref", path: "colors.brand" });
+      else {
+        expect(v, l).toMatchObject({ kind: "derive", fn: "adjust" });
+        expect((v as Extract<Expr, { kind: "derive" }>).args[0]).toEqual({ kind: "ref", path: "colors.brand" });
+      }
       expect(t.tokens[`colors.brand.${l}`]!.kind).toBe("color");
     }
+    expect(ELEVEN.filter((l) => t.tokens[`colors.brand.${l}`]!.value.kind === "ref")).toHaveLength(1);
   });
 });
 
@@ -116,13 +120,6 @@ describe("104c. labels, pins and the anchor", () => {
     const only = stage({ modes: { theme: ["light", "dark"] }, colors: { brand: { base: SEED, modes: { theme: { dark: { ladder: true } } } } } });
     expect(only.messages.find((m) => m.code === "build.token-mode-adds")).toMatchObject({ level: "error" });
     expect(only.tokens["colors.brand.500"]).toBeUndefined();
-  });
-  it("GUARD (M1.T3.S14 deletes this test with the stub): every ladder warns build.not-yet at <seed>.ladder, once per ladder", () => {
-    const t = stage({ colors: { brand: { base: SEED, ladder: true }, accent: { base: "#aa3366", ladder: { curve: "linear" } } } });
-    const w = t.messages.filter((m) => m.code === "build.not-yet");
-    expect(w.map((m) => m.path).sort()).toEqual(["colors.accent.ladder", "colors.brand.ladder"]);
-    expect(w[0]!.problem).toContain("M1.T3.S14");
-    expect(w.every((m) => m.level === "warning")).toBe(true);
   });
   it("an explicit anchor (table) is the seed itself; the linear curve has no anchor", async () => {
     const t = await make({ colors: { brand: { base: SEED, ladder: { anchor: 400 } } } });

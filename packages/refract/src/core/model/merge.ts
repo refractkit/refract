@@ -536,10 +536,11 @@ function keepSeed(n0: AnyNode, p: unknown, c: unknown, merged: unknown): unknown
   const seedNow = typeof now === "string" ? now : merged["base"];
   if (seedNow === undefined || seedNow === prev) return merged;
   const out: Dict = { ...merged };
+  const more = tn?.opts.seedKeepWith?.(had, prev) ?? {};
   if (typeof now === "string") {
     out["base"] = now;
-    out[sk] = { [kk]: prev };
-  } else out[sk] = { ...(isPlain(now) ? now : {}), [kk]: prev };
+    out[sk] = { [kk]: prev, ...more };
+  } else out[sk] = { ...(isPlain(now) ? now : {}), [kk]: prev, ...more };
   return out;
 }
 

@@ -1,16 +1,15 @@
-// The colour slot's generator data (A0002.9, step 72 section 2.1): `ladder` and `harmony`. Shapes only; what a curve
-// produces is M1.T3.S7/S14's, and the cross-key rules (a label not in the table must be in `at`; the anchor is not
-// pinned) are the model's (M1.T3.S14).
+// The colour slot's generator data (A0002.9, step 72 section 2.1): `ladder` and `harmony`, and the ladder's generators (the `table` and `linear` curves, the anchor, the pins). The shapes
+// are the grammar's; the cross-key rules (a label not in the table must be in `at`; the anchor is not pinned) are checked where the ladder expands.
 import { arr, choice, def, generates, isPlain, lit, nearest, num, obj, oneOf, opt, rec, req, str } from "../../core/schema/index.js";
 import type { GeneratedNames, GeneratorFrom, IssueText, RefineIssue } from "../../core/schema/index.js";
 import { name } from "../../core/grammar/index.js";
-import { parseColour } from "../../core/colour/index.js";
+import { normalizeColour, parseColour } from "../../core/colour/index.js";
 import type { ColourValue } from "../../core/colour/index.js";
 import { oklchText } from "../../core/colour/text.js";
 import { BASE_KINDS } from "../../core/kinds.js";
 import { message } from "../../core/messages/index.js";
 import type { Expr, Override, Token } from "../../core/model/types.js";
-import type { GeneratorSeed, HookContext } from "../../core/subsystem.js";
+import type { FnValue, GeneratorSeed, HookContext } from "../../core/subsystem.js";
 
 /** The labels of the default (`table`) ladder, and the labels an `anchor` may name. */
 export const LADDER_LABELS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
@@ -65,8 +64,17 @@ const ladderNames = (d: unknown, from: GeneratorFrom): GeneratedNames => {
   return { paths: labels.map((l) => `${from.path}.${l}`), ...(open && { open: [from.path] }) };
 };
 
+const anchorUnderLinear = (v: Record<string, unknown>): RefineIssue[] =>
+  curveOf(v) === "linear" && v["anchor"] !== undefined ? [{ path: ["anchor"], text: { problem: "the linear curve has no anchor (the seed stays the unnumbered token)", fix: 'remove anchor, or use curve: "table"' } }] : [];
+const lightnessUnderTable = (v: Record<string, unknown>): RefineIssue[] =>
+  v["lightness"] !== undefined && curveOf(v) === "table" ? [{ path: ["lightness"], text: { problem: "lightness belongs to the linear curve", fix: 'add curve: "linear", or remove lightness' } }] : [];
+const lightnessOrder = (v: Record<string, unknown>): RefineIssue[] => {
+  const light = v["lightness"] as number[] | undefined;
+  return light && !(light[1]! < light[0]!) ? [{ path: ["lightness"], kind: "range", text: { problem: `lightness [${light.join(", ")}] has lo not below hi`, fix: "write [hi, lo] with 0 ≤ lo < hi ≤ 100 (lightness: [96, 10])" } }] : [];
+};
+
 /** `ladder: true | "<colour>" | { curve?, labels?, at?, anchor?, lightness? }` (A0006.5 keeps `ladder: false` and `ladder: {}` as errors). */
-export const LADDER = generates({ names: ladderNames, hint: "ladder: true" }, def("Ladder", () =>
+const ladderNode = (entry: boolean) => generates({ names: ladderNames, hint: "ladder: true" }, def(entry ? "LadderEntry" : "Ladder", () =>
   choice(
     [
       [{ type: "boolean" }, lit(true, { msg: () => ({ problem: "ladder: false is not a setting", fix: "remove ladder (a colour has no ladder until it says so)" }) })],
@@ -89,23 +97,16 @@ export const LADDER = generates({ names: ladderNames, hint: "ladder: true" }, de
             minProps: { n: 1, msg: { problem: "an empty ladder", fix: "write ladder: true for the default ladder (50–950)", code: "shape.empty" } },
             // Each rule reads only its own keys, so a bad pin and a bad label are reported in one run.
             refine: [
-              { reads: ["curve", "labels"], rule: (v) => ((v["labels"] as number[] | undefined) ?? []).flatMap((l, i) => outside(l, curveOf(v), ["labels", i])) },
-              { reads: ["curve", "at"], rule: (v) => Object.keys((v["at"] as object | undefined) ?? {}).flatMap((k) => outside(Number(k), curveOf(v), ["at", k])) },
-              {
-                reads: ["curve", "anchor"],
-                rule: (v) => (curveOf(v) === "linear" && v["anchor"] !== undefined ? [{ path: ["anchor"], text: { problem: "the linear curve has no anchor (the seed stays the unnumbered token)", fix: 'remove anchor, or use curve: "table"' } }] : []),
-              },
-              {
-                reads: ["curve", "lightness"],
-                rule: (v) => {
-                  const light = v["lightness"] as number[] | undefined;
-                  if (!light) return [];
-                  const out: RefineIssue[] = [];
-                  if (curveOf(v) === "table") out.push({ path: ["lightness"], text: { problem: "lightness belongs to the linear curve", fix: 'add curve: "linear", or remove lightness' } });
-                  if (!(light[1]! < light[0]!)) out.push({ path: ["lightness"], kind: "range", text: { problem: `lightness [${light.join(", ")}] has lo not below hi`, fix: "write [hi, lo] with 0 ≤ lo < hi ≤ 100 (lightness: [96, 10])" } });
-                  return out;
-                },
-              },
+              // a mode entry has no curve of its own (it takes the token's): the rules that read the curve run on the merged form where the ladder expands
+              ...(entry
+                ? []
+                : [
+                    { reads: ["curve", "labels"], rule: (v: Record<string, unknown>) => ((v["labels"] as number[] | undefined) ?? []).flatMap((l, i) => outside(l, curveOf(v), ["labels", i])) },
+                    { reads: ["curve", "at"], rule: (v: Record<string, unknown>) => Object.keys((v["at"] as object | undefined) ?? {}).flatMap((k) => outside(Number(k), curveOf(v), ["at", k])) },
+                    { reads: ["curve", "anchor"], rule: (v: Record<string, unknown>) => anchorUnderLinear(v) },
+                    { reads: ["curve", "lightness"], rule: (v: Record<string, unknown>) => lightnessUnderTable(v) },
+                  ]),
+              { reads: ["lightness"], rule: (v) => lightnessOrder(v) },
             ],
           },
         ),
@@ -114,6 +115,10 @@ export const LADDER = generates({ names: ladderNames, hint: "ladder: true" }, de
     { expect: "true, a seed colour or a ladder object" },
   ),
 ));
+/** `ladder` in a token. */
+export const LADDER = ladderNode(false);
+/** `ladder` in a mode entry: the same keys, with the rules that read the curve left to the expansion (the entry's curve is the token's). */
+export const LADDER_ENTRY = ladderNode(true);
 
 /** The harmony schemes and how many colours each takes (0.1's schemes; M1.T3.S13 rotates them). */
 export const HARMONY = { complement: 1, analogous: 2, "split-complement": 2, triadic: 2, tetradic: 3 } as const;
@@ -183,18 +188,63 @@ export const HARMONY_NODE = generates({ names: harmonyNames }, def("Harmony", ()
 ));
 
 
-// ---- the ladder generators (M1.T3.S7): the registry, the labels, the pins, an explicit anchor; the curves' maths is M1.T3.S14's
+// ---- the ladder generators (M1.T3.S7, S14): the registry, the labels, the pins, the anchor and the two curves
 
-/**
- * A ladder curve: the derivation of the step `label` from the seed. PROVISIONAL (M1.T3.S14 fills both curves: the `table` rows and the `linear` lightness): until then every
- * unpinned step is `shift: 0` of the seed, a derivation that holds the seed's colour, and every ladder warns `build.not-yet` (a guard test of S14's deletes the warning with the stub).
- */
-export interface LadderCurve {
-  readonly step: (label: number, seed: string) => Expr;
+/** The `table` curve's lightness (OKLCH L × 100) of each label (A0002.9, Q291; probe `TABLE`). */
+const TABLE: Readonly<Record<number, number>> = { 50: 97.5, 100: 94.5, 200: 89, 300: 82, 400: 73, 500: 64, 600: 55, 700: 47, 800: 39, 900: 31, 950: 23 };
+/** A seed with chroma below this uses the darker end (Q311). */
+const NEUTRAL_BELOW = 0.05;
+const NEUTRAL_END: Readonly<Record<number, number>> = { 800: 33, 900: 21, 950: 13 };
+/** The share of the seed's chroma the light end keeps (probe `TAPER`); the other labels keep all of it. */
+const TAPER: Readonly<Record<number, number>> = { 50: 0.3, 100: 0.5, 200: 0.75 };
+type Row = Readonly<Record<number, number>>;
+const rowOf = (chroma: number): Row => (chroma < NEUTRAL_BELOW ? { ...TABLE, ...NEUTRAL_END } : TABLE);
+const places = (n: number, d: number): number => Math.round(n * 10 ** d) / 10 ** d;
+
+/** The lightness of step `label` for a seed of lightness `L` anchored at `k`: the table's labels re-spaced between the seed and the table's ends; a seed beyond an end squeezes that side against white or black (Q323). */
+export function tableLightness(label: number, k: number, L: number, T: Row): number {
+  const [Ti, Tk] = [T[label]!, T[k]!];
+  if (Ti > Tk) return L > T[50]! ? L + ((Ti - Tk) * (100 - L)) / (100 - Tk) : T[50]! + ((Ti - T[50]!) * (L - T[50]!)) / (Tk - T[50]!);
+  return L < T[950]! ? L + ((Ti - Tk) * (0 - L)) / (0 - Tk) : L + ((Ti - Tk) * (T[950]! - L)) / (T[950]! - Tk);
 }
-const stub = (_label: number, seed: string): Expr => ({ kind: "derive", fn: "shift", args: [{ kind: "ref", path: seed }, { kind: "literal", value: { kind: "number", value: 0 } }] });
+/** The label of `labels` whose T is nearest the lightness `L`; a tie goes to the darker label (Q561). */
+export function nearestLabel(labels: readonly number[], T: Row, L: number): number | undefined {
+  let best: number | undefined;
+  for (const l of labels) {
+    if (best === undefined) best = l;
+    const [d, bd] = [Math.abs(T[l]! - L), Math.abs(T[best]! - L)];
+    if (d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && T[l]! < T[best]!)) best = l;
+  }
+  return best;
+}
+/** 0.1's `labelToL` for a `lightness: [hi, lo]`: label 0 is hi, 1000 is lo, unclamped, rounded to 2 places (Q643: the default is [100, 0]). */
+export const linearLightness = (label: number, [hi, lo]: readonly [number, number] = [100, 0]): number => places(hi - (label / 1000) * (hi - lo), 2);
+
+/** What a curve is given for one cell (the token's own, or a mode entry's): the seed's path and what the cell reads of it. */
+export interface StepPlace {
+  readonly seed: string;
+  /** `table`: the seed's lightness (0–100), its anchor label and its row of T; `linear`: the lightness range. */
+  readonly lightness?: number;
+  readonly anchor?: number;
+  readonly row?: Row;
+  readonly range?: readonly [number, number];
+}
+/** A ladder curve: the derivation of the step `label` from the seed (`adjust` of the seed: `l` absolute, `c` the share of its chroma kept; the evaluator maps the result into sRGB once). */
+export interface LadderCurve {
+  readonly step: (label: number, place: StepPlace) => Expr | undefined;
+}
+const adjustOf = (seed: string, params: Record<string, number>): Expr => ({ kind: "derive", fn: "adjust", args: [{ kind: "ref", path: seed }], params });
+const tableStep = (label: number, p: StepPlace): Expr | undefined => {
+  if (label === p.anchor) return { kind: "ref", path: p.seed };
+  if (!(label in TABLE)) return undefined;
+  const factor = TAPER[label];
+  return adjustOf(p.seed, { l: places(tableLightness(label, p.anchor!, p.lightness!, p.row!), 4), ...(factor !== undefined && { c: factor }) });
+};
 /** One entry per curve name the colours register (`generators.table`, `generators.linear`). */
-export const LADDER_CURVES: Readonly<Record<"table" | "linear", LadderCurve>> = { table: { step: stub }, linear: { step: stub } };
+export const LADDER_CURVES: Readonly<Record<"table" | "linear", LadderCurve>> = {
+  table: { step: tableStep },
+  linear: { step: (label, p) => adjustOf(p.seed, { l: linearLightness(label, p.range) }) },
+};
 
 /** A pin (`at: { 750: pin }`): a colour, kept as written and mapped silently into sRGB (`seed: false`, ADR 0008 decision 3), or `{ l, c?, h? }`: `adjust` of the seed (ADR 0002: `l` absolute, `c` multiplies, `h` adds), so the pin follows its seed. */
 function pinExpr(pin: unknown, seed: string, at: string, report: (path: string, problem: string, fix: string) => void): Expr | undefined {
@@ -215,43 +265,188 @@ const overLadder = (base: Record<string, unknown>, over: Record<string, unknown>
 const labelsOf = (d: Record<string, unknown>): number[] =>
   [...new Set([...(Array.isArray(d["labels"]) ? (d["labels"] as number[]) : LADDER_LABELS), ...(isPlain(d["at"]) ? Object.keys(d["at"]).map(Number) : [])])].sort((a, b) => a - b);
 
+/** The value of a seed's operand for the evaluator: a number or length literal as it is, anything else as the colour it holds. */
+function operandValue(e: Expr, from: GeneratorSeed, depth: number): FnValue | undefined {
+  if (e.kind === "literal" && e.value.kind !== "color") {
+    const v = e.value as { kind: string; value: unknown; unit?: string };
+    return { kind: v.kind, value: v.value, ...(v.unit !== undefined && { unit: v.unit }) };
+  }
+  const c = seedColour(e, from, depth + 1);
+  return c ? { kind: "color", value: c } : undefined;
+}
+/**
+ * The mapped colour a seed expression holds: a colour literal, a reference followed down to one (the token's own value; its mode values are cells, below), or a derivation
+ * (`adjust`, `shift`, `alpha` of a seed, a ref to a generated step) evaluated by the one evaluator over the values of the tokens it reads (Q667).
+ */
+function seedColour(e: Expr, from: GeneratorSeed, depth = 0): ColourValue | undefined {
+  if (depth > 16) return undefined;
+  if (e.kind === "ref") {
+    const t = from.lookup?.(e.path);
+    return t ? seedColour(t.value, from, depth + 1) : undefined;
+  }
+  if (e.kind === "derive") {
+    const values: Record<string, FnValue> = {};
+    const reads = (x: Expr): void => {
+      if (x.kind === "ref") {
+        const t = from.lookup?.(x.path);
+        const v = t && operandValue(t.value, from, depth + 1);
+        if (v) values[x.path] = v;
+      } else if (x.kind === "derive") x.args.forEach(reads);
+    };
+    reads(e);
+    const out = from.evaluate(e, values);
+    return out && (out.kind === "color" || out.kind === "colour") && isPlain(out.value) ? normalizeColour(out.value as unknown as ColourValue, { seed: false }).colour : undefined;
+  }
+  if (e.kind !== "literal" || e.value.kind !== "color") return undefined;
+  const v = (e.value as { value: unknown }).value;
+  const colour = typeof v === "string" ? parseColour(v) : undefined;
+  if (colour?.kind === "colour") return normalizeColour(colour.colour, { seed: false }).colour;
+  return isPlain(v) && typeof v["l"] === "number" ? normalizeColour(v as unknown as ColourValue, { seed: false }).colour : undefined;
+}
+
+/** The anchor of a `table` ladder and the row of T, read on the seed where the palette is defined: `ladder.anchor`, else the unpinned label nearest its lightness (a tie goes to the darker, Q561). */
+function anchorOf(d: Record<string, unknown>, colour: ColourValue): { anchor: number | undefined; row: Row } {
+  const row = rowOf(colour.c);
+  const pins = isPlain(d["at"]) ? d["at"] : {};
+  const tLabels = labelsOf(d).filter((l) => l in TABLE);
+  const free = tLabels.filter((l) => !(String(l) in pins));
+  return { row, anchor: typeof d["anchor"] === "number" ? d["anchor"] : nearestLabel(free.length > 0 ? free : tLabels, row, colour.l * 100) };
+}
+/** What a merge writes beside `anchorFrom` (Q664): the parent's anchor label, read on the parent's own ladder and seed, so a child that pins that label or adds labels does not move it. */
+export function ladderAnchorFor(settings: unknown, seedText: string): Record<string, unknown> | undefined {
+  const d = ladderData(settings);
+  if (curveOf(d) !== "table") return undefined;
+  const p = parseColour(seedText);
+  const anchor = p.kind === "colour" ? anchorOf(d, normalizeColour(p.colour, { seed: false }).colour).anchor : undefined;
+  return anchor === undefined ? undefined : { anchor };
+}
+
+/** One place a ladder's steps hold besides the token's own: a mode value of the token, or of the token its seed refers to (Q663). */
+interface InCell {
+  readonly o: { readonly condition: Override["condition"]; readonly value: Expr; readonly source: string };
+  readonly u?: { readonly data: unknown; readonly source: string };
+}
+
 /**
  * The generator of one curve (`table`, `linear`): a token `<seed>.<label>` for each label (the written `labels`, else the default eleven, and every `at` label), in ascending order, right
- * after the seed. A pinned label is its pin; an explicit `anchor` (table) is the seed itself (a pinned label is never the anchor, spec 72); any other is the curve's derivation of the seed.
- * A mode entry's `ladder` (`overrides[i].generators`) is merged over the token's and gives a label a value for that condition when it differs.
+ * after the seed. A pinned label is its pin; under `table` the anchor label is the seed itself and any other is the curve's derivation of it; under `linear` every label is. The anchor is
+ * fixed per palette (Q317): `ladder.anchor` (a merge writes the parent's, Q664), else the unpinned label nearest the lightness of the seed where the palette is defined (the first seed a child
+ * or brand re-seeded: `anchorFrom`); the row of T for a neutral is read there too (P2). Each mode value of the token, and of the token its seed refers to (Q663), is a cell: the steps are
+ * derived from that cell's seed, and a mode entry's `ladder` is merged over the token's. A cell whose seed lies far from the anchor says so (`value.far-seed`, C44).
  */
 export const expandLadder =
   (curve: "table" | "linear") =>
   (data: unknown, seed: string, context: HookContext, from: GeneratorSeed): readonly Token[] => {
     const where = from.token.generators?.find((g) => g.key === "ladder")?.source ?? `${seed}.ladder`;
-    const report = (path: string, problem: string, fix: string, code: "build.generator-invalid" | "build.token-mode-adds" | "build.not-yet" = "build.generator-invalid"): void => context.report(message(code, path, problem, fix));
-    report(where, `the ladder of ${seed} has stub values: the ${curve} curve arrives in M1.T3.S14, and until then each step that is not pinned holds the seed's colour`, "pin the steps you need in at, or wait for the curve", "build.not-yet");
+    const report = (path: string, problem: string, fix: string, code: "build.generator-invalid" | "build.token-mode-adds" = "build.generator-invalid"): void => context.report(message(code, path, problem, fix));
     const base = ladderData(data);
     const labels = labelsOf(base);
-    const stepOf = (label: number, d: Record<string, unknown>, source: string): Expr | undefined => {
-      const pins = isPlain(d["at"]) ? d["at"] : {};
-      const pin = pins[String(label)];
-      if (pin !== undefined) return pinExpr(pin, seed, `${source}.at.${label}`, report);
-      if (curve === "table" && d["anchor"] === label) return { kind: "ref", path: seed };
-      return LADDER_CURVES[curve].step(label, seed);
+    const pinsOf = (d: Record<string, unknown>): Record<string, unknown> => (isPlain(d["at"]) ? d["at"] : {});
+    /** The seed's colour for a cell, or undefined with the error said once (`table` reads it; `linear` does not). */
+    const said = new Set<string>();
+    const colourAt = (e: Expr, source: string): ColourValue | undefined => {
+      const c = seedColour(e, from);
+      if (!c && !said.has(source)) {
+        said.add(source);
+        report(source, `the table curve reads the lightness of the seed ${seed}, and it has no colour here`, 'write the seed as a colour, a reference to one, or a colour function of one, or use curve: "linear", which does not read it');
+      }
+      return c;
     };
-    if (typeof base["anchor"] === "number" && isPlain(base["at"]) && String(base["anchor"]) in base["at"]) report(`${where}.anchor`, `the anchor ${base["anchor"]} is a pinned label, and a pinned label is never the anchor`, "anchor a label that is not in at, or remove the pin");
-    const cells = from.token.overrides.flatMap((o) => {
-      const u = o.generators?.find((g) => g.key === "ladder");
-      if (!u) return [];
-      if ("curve" in ladderData(u.data) && ladderCurve(u.data) !== curve) report(u.source, `a mode entry cannot change the ladder's curve (${curve})`, "write the curve on the token");
-      const d = overLadder(base, ladderData(u.data));
-      for (const l of labelsOf(d)) if (!labels.includes(l)) report(u.source, `${l} is a label the entry adds, and a mode never adds a token`, `write ${seed}.ladder with ${l} first, then its pin for this mode`, "build.token-mode-adds");
-      return [{ o, d, source: u.source }];
+    /** An explicit anchor is one of the labels the cell makes, and is not pinned there (a pinned label is never the anchor); one a merge carried may be pinned: the pin wins. */
+    const checkAnchor = (a: unknown, d: Record<string, unknown>, path: string, carried: boolean): void => {
+      if (typeof a !== "number") return;
+      if (!labelsOf(d).includes(a)) report(path, `the anchor ${a} is not one of the ladder's labels`, "anchor a label the ladder makes");
+      else if (!carried && String(a) in pinsOf(d)) report(path, `the anchor ${a} is a pinned label, and a pinned label is never the anchor`, "anchor a label that is not in at, or remove the pin");
+    };
+
+    // the palette's anchor: where the palette is defined (Q317), and the row of T read there (P2)
+    let anchor: number | undefined;
+    let row: Row = TABLE;
+    if (curve === "table") {
+      const parent = typeof base["anchorFrom"] === "string" ? parseColour(base["anchorFrom"]) : undefined;
+      if (parent && parent.kind !== "colour") report(`${where}.anchorFrom`, `anchorFrom ${JSON.stringify(base["anchorFrom"])} is not a colour`, "write the parent's seed as a colour, or remove anchorFrom");
+      const defined = parent?.kind === "colour" ? normalizeColour(parent.colour, { seed: false }).colour : colourAt(from.token.value, where);
+      if (!defined) return [];
+      ({ anchor, row } = anchorOf(base, defined));
+      for (const l of labels) if (!(l in TABLE) && !(String(l) in pinsOf(base))) report(`${where}.labels`, `the label ${l} is not in the table curve (${Object.keys(TABLE).join(", ")}) and has no pin`, `pin it in at (at: { ${l}: "#…" }), or use curve: "linear"`);
+      checkAnchor(base["anchor"], base, `${where}.anchor`, base["anchorFrom"] !== undefined);
+    }
+
+    /** One cell's step: its pin, the seed at the anchor, or the curve's derivation. */
+    const stepOf = (label: number, d: Record<string, unknown>, source: string, place: StepPlace): Expr | undefined => {
+      const pin = pinsOf(d)[String(label)];
+      if (pin !== undefined) return pinExpr(pin, seed, `${source}.at.${label}`, report);
+      return LADDER_CURVES[curve].step(label, place);
+    };
+    const range = (d: Record<string, unknown>): readonly [number, number] | undefined => (Array.isArray(d["lightness"]) ? (d["lightness"] as [number, number]) : undefined);
+    const placeOf = (d: Record<string, unknown>, colour: ColourValue | undefined, cellAnchor: number | undefined): StepPlace => ({ seed, ...(curve === "table" ? { ...(colour && { lightness: colour.l * 100 }), anchor: cellAnchor, row } : { range: range(d) }) });
+    /**
+     * C44: a seed nearer a label two or more own labels from the anchor, or past the end of the table on a side where labels sit between it and white (black): the steps there get squeezed
+     * (Q323, Q665). The row's own values are printed. A re-seed or a first seed warns; a mode value is a note (Q666).
+     */
+    const farSeed = (colour: ColourValue, k: number, path: string, level: "warning" | "note"): void => {
+      const tLabels = labels.filter((l) => l in TABLE);
+      const [L, j, ki] = [colour.l * 100, nearestLabel(tLabels, row, colour.l * 100), tLabels.indexOf(k)];
+      if (j === undefined || ki < 0) return;
+      const [first, last] = [tLabels[0]!, tLabels[tLabels.length - 1]!];
+      const past = L > row[first]! + 1e-9 && ki > 0 ? "lighter" : L < row[last]! - 1e-9 && ki < tLabels.length - 1 ? "darker" : undefined;
+      const far = Math.abs(tLabels.indexOf(j) - ki) >= 2;
+      if (!far && !past) return;
+      const lighter = far ? row[j]! > row[k]! : past === "lighter";
+      const squeezed = tLabels.filter((l) => (lighter ? row[l]! > row[k]! : row[l]! < row[k]!));
+      const span = `${squeezed[0]}–${squeezed[squeezed.length - 1]}`;
+      const side = lighter ? "white" : "black";
+      const end = lighter ? first : last;
+      const problem = far
+        ? `this seed (lightness ${places(L, 1)}) is much ${lighter ? "lighter" : "darker"} than the step it replaces (${k}, lightness ${row[k]}): it is nearest ${j}, and roles that read steps ${span} get squeezed between it and ${side}`
+        : `this seed (lightness ${places(L, 1)}) is ${lighter ? "lighter" : "darker"} than the ${lighter ? "lightest" : "darkest"} step of the table (${end}, lightness ${row[end]}), and roles that read steps ${span} get squeezed between it and ${side}`;
+      const fix = far && j !== k ? `fine if intended; to have the roles follow it, set ladder: { anchor: ${j} } here (the step this colour should be)` : "fine if intended; a seed inside the table's lightness range keeps the table's spacing";
+      context.report({ ...message("value.far-seed", path, problem, fix), level });
+    };
+
+    const own = curve === "table" ? colourAt(from.token.value, where) : undefined;
+    const ownPlace = placeOf(base, own, anchor);
+    if (curve === "table" && own) farSeed(own, anchor!, from.token.source ?? where, "warning");
+    // the cells: the token's mode values, then those of the token its seed refers to that the token does not write itself (Q663)
+    const inCells: InCell[] = from.token.overrides.map((o) => ({ o, u: o.generators?.find((g) => g.key === "ladder") }));
+    const seen = new Set(inCells.map((c) => JSON.stringify(c.o.condition)));
+    for (let e = from.token.value, depth = 0; e.kind === "ref" && depth < 16; depth++) {
+      const t = from.lookup?.(e.path);
+      if (!t) break;
+      for (const o of t.overrides) {
+        const key = JSON.stringify(o.condition);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        inCells.push({ o: { condition: o.condition, value: o.value, source: o.source } });
+      }
+      e = t.value;
+    }
+    const cells = inCells.map(({ o, u }) => {
+      const source = u?.source ?? o.source;
+      const entry = u ? ladderData(u.data) : {};
+      if (u && "curve" in entry && ladderCurve(u.data) !== curve) report(u.source, `a mode entry cannot change the ladder's curve (${curve})`, "write the curve on the token");
+      if (u) {
+        // the rules that read the curve, on the merged form: the entry takes the token's curve
+        const v = { ...entry, curve };
+        for (const i of [...anchorUnderLinear(v), ...lightnessUnderTable(v), ...Object.keys(isPlain(entry["at"]) ? entry["at"] : {}).flatMap((k) => outside(Number(k), curve, ["at", k]))]) report(`${u.source}.${(i.path ?? []).join(".")}`, i.text!.problem, i.text!.fix ?? "");
+      }
+      const d = u ? overLadder(base, entry) : base;
+      if (u) for (const l of labelsOf(d)) if (!labels.includes(l)) report(u.source, `${l} is a label the entry adds, and a mode never adds a token`, `write ${seed}.ladder with ${l} first, then its pin for this mode`, "build.token-mode-adds");
+      const explicit = typeof entry["anchor"] === "number" ? entry["anchor"] : undefined;
+      if (curve === "table") checkAnchor(explicit, d, `${source}.anchor`, false);
+      const colour = curve === "table" ? colourAt(o.value, source) : undefined;
+      const k = explicit ?? anchor;
+      if (curve === "table" && colour && k !== undefined) farSeed(colour, k, source, "note");
+      return { o, d, source, place: placeOf(d, colour, k), skip: curve === "table" && !colour };
     });
     const made: Token[] = [];
     for (const label of labels) {
-      const value = stepOf(label, base, where);
+      const value = stepOf(label, base, where, ownPlace);
       if (!value) continue;
       const overrides: Override[] = [];
       for (const c of cells) {
-        if (!labelsOf(c.d).includes(label)) continue;
-        const e = stepOf(label, c.d, c.source);
+        if (c.skip || !labelsOf(c.d).includes(label)) continue;
+        const e = stepOf(label, c.d, c.source, c.place);
         if (e && JSON.stringify(e) !== JSON.stringify(value)) overrides.push({ condition: c.o.condition, value: e, source: c.source });
       }
       made.push({ path: `${seed}.${label}`, kind: from.token.kind, value, overrides, source: where });

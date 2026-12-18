@@ -215,22 +215,22 @@ describe("93a/93b: a re-seed keeps the parent's first seed for the generator (Q3
   it("a bare colour over a seed in `ladder`: the new seed is the base, and the settings object holds the parent's seed", () => {
     const r = merge(parent, theme({ colors: { brand: "#166534" } }));
     expect(r.messages).toEqual([]);
-    expect(brand(r)).toEqual({ base: "#166534", ladder: { anchorFrom: "#6d28d9" } });
+    expect(brand(r)).toEqual({ base: "#166534", ladder: { anchor: 700, anchorFrom: "#6d28d9" } });
     expect(checkMerged(r.theme, grammar)).toEqual([]);
   });
   it("the same through `{ ladder }`, and the ladder's own settings and children stay", () => {
     const p = theme({ colors: { brand: { ladder: "#6d28d9", on: "#ffffff" } } });
-    expect(brand(merge(p, theme({ colors: { brand: { ladder: "#facc15" } } })))).toEqual({ base: "#facc15", ladder: { anchorFrom: "#6d28d9" }, on: "#ffffff" });
+    expect(brand(merge(p, theme({ colors: { brand: { ladder: "#facc15" } } })))).toEqual({ base: "#facc15", ladder: { anchor: 700, anchorFrom: "#6d28d9" }, on: "#ffffff" });
   });
   it("a palette written as `base` with `ladder: true` or a settings object keeps its seed too", () => {
-    expect(brand(merge(theme({ colors: { brand: { base: "#6d28d9", ladder: true } } }), theme({ colors: { brand: "#166534" } })))).toEqual({ base: "#166534", ladder: { anchorFrom: "#6d28d9" } });
+    expect(brand(merge(theme({ colors: { brand: { base: "#6d28d9", ladder: true } } }), theme({ colors: { brand: "#166534" } })))).toEqual({ base: "#166534", ladder: { anchor: 700, anchorFrom: "#6d28d9" } });
     expect(brand(merge(theme({ colors: { brand: { base: "#6d28d9", ladder: { curve: "linear" } } } }), theme({ colors: { brand: "#166534" } })))).toEqual({ base: "#166534", ladder: { curve: "linear", anchorFrom: "#6d28d9" } });
   });
   it("a chain keeps the root's seed, not the first child's", async () => {
     const mid = { extends: parent, colors: { brand: "#facc15" } };
     const last = { extends: mid, colors: { brand: "#166534" } };
     const r = await resolveExtends(last, { grammar, load: () => ({}), file: "/t/last.json" });
-    expect(r.theme["colors"]).toEqual({ brand: { base: "#166534", ladder: { anchorFrom: "#6d28d9" } } });
+    expect(r.theme["colors"]).toEqual({ brand: { base: "#166534", ladder: { anchor: 700, anchorFrom: "#6d28d9" } } });
   });
   it("a written `ladder.anchor` (the parent's or the child's) is the anchor: nothing is kept beside it", () => {
     const p = theme({ colors: { brand: { base: "#6d28d9", ladder: { anchor: 500 } } } });
@@ -248,10 +248,11 @@ describe("93a/93b: a re-seed keeps the parent's first seed for the generator (Q3
   it("a brand keeps the theme's seed too", () => {
     const r = mergeBrands(theme({ ...parent, brands: { sunrise: { colors: { brand: "#facc15" } } } }));
     expect(r.messages).toEqual([]);
-    expect(r.brands[0]!.theme["colors"].brand).toEqual({ base: "#facc15", ladder: { anchorFrom: "#6d28d9" } });
+    expect(r.brands[0]!.theme["colors"].brand).toEqual({ base: "#facc15", ladder: { anchor: 700, anchorFrom: "#6d28d9" } });
   });
-  it("core says nothing of colours: no far-seed code, no seed reader", () => {
-    expect(Object.keys(CODES)).not.toContain("value.far-seed");
+  it("core says nothing of colours: the merge reads no seed and warns of none (the far-seed warning is the ladder generator's, M1.T3.S14)", () => {
+    const r = merge(theme({ colors: { brand: { ladder: "#6d28d9" } } }), theme({ colors: { brand: { ladder: "#fffbe0" } } }));
+    expect(r.messages).toEqual([]);
   });
 });
 
@@ -365,7 +366,7 @@ describe("93b: a brand merges into the theme's full form (ADR 0003 decision 7)",
     expect(r.messages).toEqual([]);
     expect(r.brands).toHaveLength(1);
     expect(r.brands[0]).toMatchObject({ name: "ocean", route: "mode" });
-    expect(r.brands[0]!.theme["colors"].brand).toEqual({ base: "#0369a1", ladder: { anchorFrom: "#6d28d9" }, on: "#ffffff" });
+    expect(r.brands[0]!.theme["colors"].brand).toEqual({ base: "#0369a1", ladder: { anchor: 700, anchorFrom: "#6d28d9" }, on: "#ffffff" });
     expect(r.brands[0]!.theme["colors"].surface).toEqual(["#ffffff", "#0e1117"]);
     expect("brands" in r.brands[0]!.theme).toBe(false);
   });
@@ -445,7 +446,7 @@ describe("93b: inherited brands, and an island resets the brand (ADR 0003 decisi
   it("an island resets the brand: a page brand set outside does not reach it, and the island's own value applies", async () => {
     // outside: the page's brand `ocean` is #0369a1; inside, an island writing its own brand colour, and one writing none
     const own = await build({ extends: system, colors: { brand: "#1d4ed8" } }, { route: "island", name: "blue" });
-    expect(own.theme["colors"].brand).toEqual({ base: "#1d4ed8", ladder: { anchorFrom: "#6d28d9" } });
+    expect(own.theme["colors"].brand).toEqual({ base: "#1d4ed8", ladder: { anchor: 700, anchorFrom: "#6d28d9" } });
     const bare = await build({ extends: system, layout: { spacing: { base: 3 } } }, { route: "island", name: "snug" });
     expect(bare.theme["colors"].brand).toEqual({ ladder: "#6d28d9" }); // the theme's own, never ocean's #0369a1
     for (const r of [own, bare]) {
@@ -465,7 +466,7 @@ describe("93b: inherited brands, and an island resets the brand (ADR 0003 decisi
     const blue = { extends: system, colors: { brand: "#1d4ed8" } };
     const r = await build({ extends: blue, colors: { brand: "#0369a1" } }, { route: "island", name: "promo" });
     expect(r.scope).toEqual({ route: "island", brand: "promo", resetsBrand: true });
-    expect(r.theme["colors"].brand).toEqual({ base: "#0369a1", ladder: { anchorFrom: "#6d28d9" } });
+    expect(r.theme["colors"].brand).toEqual({ base: "#0369a1", ladder: { anchor: 700, anchorFrom: "#6d28d9" } });
   });
   it("an unscoped child has no scope", async () => {
     expect((await build(child)).scope).toBeUndefined();
@@ -492,7 +493,7 @@ interface Case extends Says {
   expected?: unknown;
 }
 const FILES: Record<string, Case[]> = {
-  "child-themes/01-one-changed-seed.ts": [{ export: "child", messages: [], fact: (r) => r.theme["colors"].brand, expected: { base: "#166534", ladder: { anchorFrom: "#6d28d9" } , on: { ref: "colors.brand.700", modifiers: [{ contrast: [{ ref: "colors.white" }, { ref: "colors.ink" }] }] } } }],
+  "child-themes/01-one-changed-seed.ts": [{ export: "child", messages: [], fact: (r) => r.theme["colors"].brand, expected: { base: "#166534", ladder: { anchor: 700, anchorFrom: "#6d28d9" } , on: { ref: "colors.brand.700", modifiers: [{ contrast: [{ ref: "colors.white" }, { ref: "colors.ink" }] }] } } }],
   "child-themes/03-removing-things.ts": [
     { export: "child", messages: [] },
     { export: "stale", messages: [["merge.null-missing", "colors.legacy"]] },
@@ -533,7 +534,7 @@ const FILES: Record<string, Case[]> = {
     {
       messages: [], // the far seed of `sunrise` is warned by the ladder (M1.T3.S14), not by the merge
       fact: (r) => [r.brands.map((b) => b.name), r.brands[2]!.theme["colors"].brand, r.brands[1]!.theme["layout"].spacing.base, r.brands[1]!.theme["typography"].fontSize.scale],
-      expected: [["forest", "roomy", "sunrise"], { base: "#facc15", ladder: { anchorFrom: "#6d28d9" } }, 5, "perfect-fourth"],
+      expected: [["forest", "roomy", "sunrise"], { base: "#facc15", ladder: { anchor: 700, anchorFrom: "#6d28d9" } }, 5, "perfect-fourth"],
     },
   ],
   "brands/04-dark-values-in-a-brand.ts": [

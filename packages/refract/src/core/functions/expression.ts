@@ -52,6 +52,11 @@ export function evaluateExpr(e: Expr, context: EvalContext): FnValue | undefined
     const v = e.value as { kind: string; value: unknown; unit?: string };
     return { kind: v.kind, value: v.value, ...(v.unit !== undefined && { unit: v.unit }) };
   }
+  if (e.kind === "derive" && e.args.length === 1 && e.params !== undefined) {
+    // a derivation with keyed arguments (`adjust`): the keys are the entry's argument
+    const only = evaluateExpr(e.args[0]!, context);
+    return only ? evaluateChain(only, [{ [e.fn]: e.params }], context).value : undefined;
+  }
   if (e.kind !== "derive" || e.args.length !== 2) return undefined;
   const source = evaluateExpr(e.args[0]!, context);
   const operand = evaluateExpr(e.args[1]!, context);

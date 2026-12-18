@@ -440,6 +440,8 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   seed?: string;
   /** The key of the seed's settings object that holds the parent's first seed when a child or a brand re-seeds the token: data for the kind's generator, which reads where the seed sat. Set by the slot with `seed`. */
   seedKeep?: string;
+  /** More data a merge writes beside `seedKeep` (see `TokenOptions.seedKeepWith`). */
+  seedKeepWith?: (parentSettings: unknown, parentSeed: string) => Readonly<Record<string, unknown>> | undefined;
   /** A bare value written over this object in a child theme is the value of this key, so the rest of the parent's object stays (a scale: `scale: 1.25` sets `ratio`, ADR 0002 decision 9, Q356). */
   shorthand?: string;
   /** A bare value written over this object (the parent's data is given) in a child theme or a brand is an error with the text returned (its `code` names the merge code): a factor map has no key a bare ratio could set, and replacing the map would drop its steps. */

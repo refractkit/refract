@@ -4,7 +4,7 @@ import { STEP_NUMBER } from "../../core/kinds.js";
 import { bool, opt } from "../../core/schema/index.js";
 import { defineSubsystem, token } from "../../core/subsystem.js";
 import { COLOUR_FUNCTIONS } from "./functions.js";
-import { expandLadder, HARMONY_NODE, LADDER, ladderCurve } from "./ladder.js";
+import { expandLadder, HARMONY_NODE, LADDER, LADDER_ENTRY, ladderAnchorFor, ladderCurve } from "./ladder.js";
 
 // The ladder's registry, labels, pins and explicit anchor are built (M1.T3.S7); PROVISIONAL: the `table` and `linear` curves' own maths (`LADDER_CURVES`) is M1.T3.S14's, and `harmony` is M1.T3.S13's.
 const expand = (): never[] => [];
@@ -29,6 +29,7 @@ export const colors = defineSubsystem({
       asChild: ["on"],
       seed: "ladder",
       seedKeep: "anchorFrom",
+      seedKeepWith: ladderAnchorFor,
       extras: () => ({
         ladder: opt(LADDER),
         palette: opt(
@@ -41,7 +42,7 @@ export const colors = defineSubsystem({
         live: opt(bool()),
       }),
       childExtras: () => ({ live: opt(bool()) }),
-      entryExtras: () => ({ ladder: opt(LADDER) }),
+      entryExtras: () => ({ ladder: opt(LADDER_ENTRY) }),
     }),
   },
 });

@@ -61,6 +61,7 @@ export interface Slot {
   seed?: string;
   /** The key of the seed's settings object where a merge keeps the parent's first seed over a re-seed (see `ObjOptions.seedKeep`). */
   seedKeep?: string;
+  seedKeepWith?: (parentSettings: unknown, parentSeed: string) => Readonly<Record<string, unknown>> | undefined;
   /** Extra reserved-name rows for a child's and an entry's names only (the colour extra `on`: `colors.on` stays an ordinary token). */
   childReserved?: readonly ReservedRow[];
 }
@@ -386,6 +387,7 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
               kebabUnique: true,
               ...(slot.seed !== undefined && { seed: slot.seed }),
               ...(slot.seedKeep !== undefined && { seedKeep: slot.seedKeep }),
+              ...(slot.seedKeepWith !== undefined && { seedKeepWith: slot.seedKeepWith }),
               what: "a token",
               refine: ((first, second) => (v: Record<string, unknown>) => [...first(v), ...(second ? second(v) : [])])(
                 modeFirstNeedsBase(slot, [...CORE, "at", ...Object.keys(entryKeys0)]),

@@ -438,7 +438,7 @@ export type ColorEntryPartial = ColorValue | {
   };
   when?: readonly ColorWhenInChild[];
   at?: ColorAtPartial;
-  ladder?: LadderPartial;
+  ladder?: LadderEntryPartial;
   on?: ColorChildPartial;
   ref?: never;
   join?: never;
@@ -453,7 +453,7 @@ export type ColorEntryPartial = ColorValue | {
     [k: string]: null | {
       [k: string]: null | ColorEntryPartial;
     };
-  } | readonly ColorWhenInChild[] | ColorAtPartial | LadderPartial | ColorChildPartial | undefined;
+  } | readonly ColorWhenInChild[] | ColorAtPartial | LadderEntryPartial | ColorChildPartial | undefined;
 };
 /** a when entry */
 export type ColorWhenInChild = {
@@ -512,7 +512,7 @@ export type ColorAtPartial = {
   [k: string]: null | ColorValue;
 };
 /** true, a seed colour or a ladder object */
-export type LadderPartial = true | string | {
+export type LadderEntryPartial = true | string | {
   curve?: "table" | "linear";
   labels?: readonly number[];
   at?: {
@@ -563,7 +563,7 @@ export type ColorChildEntryPartial = ColorValue | {
   };
   when?: readonly ColorWhenInChild[];
   at?: ColorAtPartial;
-  ladder?: LadderPartial;
+  ladder?: LadderEntryPartial;
   ref?: never;
   join?: never;
   external?: never;
@@ -571,6 +571,17 @@ export type ColorChildEntryPartial = ColorValue | {
   local?: never;
   literal?: never;
   step?: never;
+};
+/** true, a seed colour or a ladder object */
+export type LadderPartial = true | string | {
+  curve?: "table" | "linear";
+  labels?: readonly number[];
+  at?: {
+    [k: string]: null | LadderPinPartial;
+  };
+  anchor?: 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
+  anchorFrom?: string;
+  lightness?: readonly [number, number];
 };
 /** a scheme or { scheme: [names] } */
 export type HarmonyPartial = "complement" | "analogous" | "split-complement" | "triadic" | "tetradic" | {
@@ -3827,7 +3838,7 @@ export type ColorEntry = ColorValue | {
   };
   when?: readonly ColorWhen[];
   at?: ColorAt;
-  ladder?: Ladder;
+  ladder?: LadderEntry;
   on?: ColorChild;
   ref?: never;
   join?: never;
@@ -3842,7 +3853,7 @@ export type ColorEntry = ColorValue | {
     [k: string]: {
       [k: string]: ColorEntry;
     };
-  } | readonly ColorWhen[] | ColorAt | Ladder | ColorChild | undefined;
+  } | readonly ColorWhen[] | ColorAt | LadderEntry | ColorChild | undefined;
 };
 /**
  * a when entry
@@ -3859,7 +3870,7 @@ export type ColorAt = {
   [k: string]: ColorValue;
 };
 /** true, a seed colour or a ladder object */
-export type Ladder = true | string | {
+export type LadderEntry = true | string | {
   curve?: "table" | "linear";
   labels?: readonly number[];
   at?: {
@@ -3910,7 +3921,7 @@ export type ColorChildEntry = ColorValue | {
   };
   when?: readonly ColorWhen[];
   at?: ColorAt;
-  ladder?: Ladder;
+  ladder?: LadderEntry;
   ref?: never;
   join?: never;
   external?: never;
@@ -3918,6 +3929,17 @@ export type ColorChildEntry = ColorValue | {
   local?: never;
   literal?: never;
   step?: never;
+};
+/** true, a seed colour or a ladder object */
+export type Ladder = true | string | {
+  curve?: "table" | "linear";
+  labels?: readonly number[];
+  at?: {
+    [k: string]: LadderPin;
+  };
+  anchor?: 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
+  anchorFrom?: string;
+  lightness?: readonly [number, number];
 };
 /** a scheme or { scheme: [names] } */
 export type Harmony = "complement" | "analogous" | "split-complement" | "triadic" | "tetradic" | {

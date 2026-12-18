@@ -146,11 +146,16 @@ function expandGenerators(subsystems: readonly Subsystem[], merged: Readonly<Rec
   const functions = Object.assign({}, ...all.map((s) => s.functions ?? {})) as FunctionTable;
   const kindTable = Object.assign({}, ...all.map((s) => s.kinds ?? {})) as KindTable;
   const data = slotData(subsystems);
+  const written = new Map(walked.map((t) => [t.path, t] as const));
   const seedOf = (t: Token): GeneratorSeed => {
     const k = kinds.get(t.kind);
     const slot = data[t.path.split(".").slice(0, 2).join(".")];
     return {
       token: frozenCopy(t),
+      lookup: (p) => {
+        const found = written.get(p);
+        return found && frozenCopy(found);
+      },
       ...(k?.rounding && { roundTo: k.rounding.step }),
       ...(k?.check && { check: (v: unknown) => k.check!(v, { ...(slot?.min !== undefined && { min: slot.min }) }) }),
       evaluate: (expr, values) => evaluateExpr(expr, { path: t.path, functions, kinds: kindTable, rootSize: env.context.rootSize, resolve: (p) => values[p] }),
@@ -191,7 +196,10 @@ function expandGenerators(subsystems: readonly Subsystem[], merged: Readonly<Rec
       }
       const fresh = made.filter((m) => !taken.has(m.path));
       checkMade(g.sub, `generators.${g.name}`, seedDomain, fresh, taken);
-      for (const m of fresh) generated.set(m.path, t.path);
+      for (const m of fresh) {
+        generated.set(m.path, t.path);
+        written.set(m.path, m);
+      }
       out.push(...fresh);
     }
   }
