@@ -8,11 +8,11 @@ import { PSEUDOS } from "../grammar/component.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
-import type { Entry } from "./components.js";
+import type { ComposedPart, Entry } from "./components.js";
 import { canonicalize, conditionKey, conditionText } from "./condition.js";
 import { cutCondition } from "./components.js";
 import { canBothMatch, findOverlaps } from "./overlap.js";
-import { holds, placeOf, POINTER, textOptions } from "./places.js";
+import { holds, placeOf, placeParts, POINTER, pseudoContent, textOptions } from "./places.js";
 import type { Placed, PlacedPart } from "./places.js";
 import { BANDS } from "./types.js";
 import type { Condition, Context, Declaration, Range, ReadForm, Rule, Subject, Within } from "./types.js";
@@ -248,7 +248,7 @@ export function orderEntries<E extends Sortable>(entries: readonly E[], owner: s
       .filter((d) => first.declarations.some((x) => x.property === d.property && JSON.stringify(x.value) !== JSON.stringify(d.value)))
       .map((d) => d.property)
       .filter((p) => !combined?.declarations.some((d) => d.property === p));
-    const comp = owner.slice(owner.indexOf(".") + 1) + (part !== undefined ? `.${part}` : "");
+    const comp = (owner.startsWith("globals.") ? owner : owner.slice(owner.indexOf(".") + 1)) + (part !== undefined ? `.${part}` : "");
     const texts = textOptions(o.context, owner.startsWith("components.") ? owner.slice("components.".length) : undefined);
     for (const p of props) {
       const k = `${code}\u0000${[...pair].sort().join(",")}\u0000${p}`;
@@ -349,6 +349,49 @@ export function componentRules(parts: readonly PlacedPart[], entries: readonly E
     }
   }
   messages.push(...setsConflicts(rules, o.context));
+  return { rules, messages };
+}
+
+/**
+ * The `Rule`s of the global elements (A0004.9, Q894; step 149): an element works as a part does, so its entries are placed like a part's (`placeParts`: the disabled negation, the band), ordered like a mixin's
+ * (band, position, key tuple, the in-tier refinements) and checked for overlaps and for a `before` / `after` without `content`, all within one element (never across keys: two elements reaching one
+ * element are decided by CSS specificity and order, example 13). An entry holding `mode` is not built yet (`build.not-yet`) and leaves the rules. Rules come out in key order.
+ */
+export function globalRules(entries: readonly Entry[], o: OrderContext): { rules: Rule[]; messages: Message[] } {
+  const rules: Rule[] = [];
+  const messages: Message[] = [];
+  const by = new Map<string, Entry[]>();
+  for (const e of entries) {
+    if (e.owner.kind !== "global") continue;
+    if (e.condition.mode !== undefined) {
+      messages.push(msg("build.not-yet", e.source, "a mode condition on a global element is not supported yet (arrives with the generated variables, T5.S15)", "keep it: it is skipped until then"));
+      continue;
+    }
+    by.set(e.owner.path, [...(by.get(e.owner.path) ?? []), e]);
+  }
+  for (const [path, list] of by) {
+    const owner = list[0]!.owner;
+    const composed: ComposedPart = { owner, part: "root", entries: list.map((e) => ({ condition: e.condition, declarations: e.declarations, source: e.source, own: true, from: [] })) };
+    messages.push(...pseudoContent([composed]));
+    const placed = placeParts([composed], o.context)[0]!;
+    const { ordered, messages: m } = orderEntries(placed.entries, path, undefined, o);
+    messages.push(...m, ...findOverlaps(ordered, path, undefined, o));
+    const byIdentity = new Map(placed.entries.map((x) => [x.source, x] as const));
+    for (const x of ordered) {
+      const e = list.find((y) => y.source === x.entry.source)!;
+      rules.push({
+        owner,
+        ...(e.use && { use: e.use }),
+        condition: x.entry.condition,
+        band: BANDS[x.entry.place.band]!,
+        order: x.order,
+        tier: x.tier,
+        declarations: e.declarations,
+        ...(byIdentity.get(e.source)!.negatesDisabled && { negatesDisabled: true as const }),
+        source: e.source,
+      });
+    }
+  }
   return { rules, messages };
 }
 

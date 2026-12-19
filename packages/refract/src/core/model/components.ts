@@ -4,12 +4,14 @@
 // The order of the entries is the S0 expansion order: it fixes `source` paths and diagnostics, never a winner (A0004.6; the order pass decides).
 // Shape is the grammar's; this pass reports what the shape can't hold: a key repeated or contradicted on a nested path (Q866), `depth` outside a `nests: true` component (Q553). Band, `not`, order, tier and
 // the `Rule`s are T5.S2/S3's; mixin contributions are T5.S1 part 2's (`composeEntries`).
+import { anchorName, kebab } from "../names/index.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import { isPlain, nearest } from "../schema/builder.js";
 import { formatPath } from "../schema/path.js";
 import { canonicalize, conditionKey, ConditionError, parseIf } from "./condition.js";
+import { checkSelectorKey, endsInPseudoElement, splitSelector } from "./selector.js";
 import { cssExpr, ValueError } from "./tokens.js";
 import type { AxisInfo, Condition, Context, Declaration, Env, Mut, Owner, Range, SetsRef, Source, StateSet, Subject, Within } from "./types.js";
 
@@ -180,8 +182,25 @@ export function axesRegistry(raw: Dict): Record<string, Record<string, AxisInfo>
       }),
     );
   }
+  // a global element with `name` and `axes` (ADR 0004 decision 9): its owner path is `globals.elements.<key>`
+  for (const [key, el] of globalElements(raw)) {
+    if (!isPlain(el["axes"])) continue;
+    out[`globals.elements.${key}`] = Object.fromEntries(
+      Object.entries(el["axes"] as Dict).map(([a, v], order) => {
+        const r = readAxis(v);
+        return [a, { values: r.values, ...(r.default !== undefined && { default: r.default }), order }];
+      }),
+    );
+  }
   return out;
 }
+
+/** The global elements of a raw theme, in key order. */
+const globalElements = (raw: Dict): [string, Dict][] => {
+  const g = raw["globals"];
+  const els = isPlain(g) && isPlain(g["elements"]) ? (g["elements"] as Dict) : {};
+  return Object.entries(els).filter((e): e is [string, Dict] => isPlain(e[1]));
+};
 
 // ---- lowering
 
@@ -362,6 +381,63 @@ export function lowerComponents(raw: Dict): Lowered {
   return { entries: out, messages, responsive };
 }
 
+
+/**
+ * Lowers `globals.elements` (A0004.9; step 149): each element is a part's shape without a part, so its own entry, `states`, `at`, `when` and `pseudo` lower as a
+ * part's do, and the content of each axis value is an entry under that value's `axis` read. The owner is `{ kind: "global", path: "globals.elements.<key>" }`, with
+ * the element's `name` when it has one.
+ */
+export function lowerGlobals(raw: Dict): { entries: Entry[]; messages: Message[] } {
+  const out: Entry[] = [];
+  const messages: Message[] = [];
+  for (const [key, el] of globalElements(raw)) {
+    const src = sub("globals", "elements", key);
+    const owner: Owner = { kind: "global", path: `globals.elements.${key}`, ...(typeof el["name"] === "string" && { name: el["name"] }) };
+    const ctx: Ctx = { owner, nests: false, out, messages };
+    const from = out.length;
+    block(el, {}, src, ctx, true);
+    if (isPlain(el["axes"]))
+      for (const [a, v] of Object.entries(el["axes"] as Dict)) {
+        const apath = sub(src, "axes", a);
+        for (const [value, content] of readAxis(v).content) block(content, { axis: { [a]: value } }, sub(apath, value), ctx, false, { axis: { path: sub(apath, value) } });
+      }
+    // a `has` reads a descendant: on an element it names the component part it reads (Q895)
+    for (const e of out.slice(from))
+      if (e.condition.has !== undefined && e.condition.has.part === undefined)
+        messages.push(msg("condition.place", e.source, `a has on the element ${q(key)} names no part: it would read a descendant of no component`, "write has: { part: \"card.root\", … } (a part of a component), or read the element itself with state or aria"));
+  }
+  return { entries: out, messages };
+}
+
+/**
+ * What a global element's key and name may not be (ADR 0004 decision 9, ADR 0002 decision 13): a selector the build can't read (`shape.selector`, a pseudo-class a state says better:
+ * `shape.selector-state`); a `pseudo` block on a key that already ends in a pseudo-element (`build.pseudo-key`); a `name` that is a component's or another element's, or
+ * a key holding a component's anchor class (`name.clash`). Names compare as printed (kebab-cased: `nav-link` and `navLink` are one).
+ */
+export function checkGlobalNames(raw: Dict, prefix: string | undefined): Message[] {
+  const out: Message[] = [];
+  const comps = isPlain(raw["components"]) ? (raw["components"] as Dict) : {};
+  const names = Object.keys(comps).filter((n) => n !== "mixins" && isPlain(comps[n]));
+  const printed = new Map<string, string>(names.map((n) => [kebab(n), `the component ${n}`] as const));
+  const anchors = new Map(names.map((n) => [anchorName(n, { ...(prefix !== undefined && { prefix }) }), n] as const));
+  for (const [key, el] of globalElements(raw)) {
+    const at = sub("globals", "elements", key);
+    out.push(...checkSelectorKey(key, at));
+    const name = el["name"];
+    if (typeof name === "string") {
+      const other = printed.get(kebab(name));
+      if (other !== undefined) out.push(msg("name.clash", sub(at, "name"), `the element ${q(key)} is named ${name}, which prints as ${other}'s name (${kebab(name)}), so its attribute would be that one's`, "name the element something no component or other element is named"));
+      else printed.set(kebab(name), `the element ${q(sub("globals", "elements", key))}`);
+    }
+    if (isPlain(el["pseudo"]) && Object.keys(el["pseudo"] as Dict).length > 0 && splitSelector(key).some(endsInPseudoElement))
+      out.push(msg("build.pseudo-key", sub(at, "pseudo"), `the element ${q(key)} ends in a pseudo-element, so a pseudo block on it would name two`, "write the pseudo-element in the key or in pseudo, not both"));
+    for (const cls of key.match(/\.(-?[_a-zA-Z][\w-]*)/g) ?? []) {
+      const comp = anchors.get(cls.slice(1));
+      if (comp !== undefined) out.push(msg("name.clash", at, `the selector ${q(key)} holds ${cls}, the anchor class of the component ${comp}`, "style the component through its own parts, or use another selector"));
+    }
+  }
+  return out;
+}
 
 // ---- mixin contributions (S0 §2, Q863, Q867; step 140b)
 

@@ -33,10 +33,10 @@ import type { Message } from "../messages/index.js";
 import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, whenOf } from "../messages/not-yet.js";
 import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
-import { axesRegistry, checkComponentNames, composeEntries, lowerComponents } from "../model/components.js";
+import { axesRegistry, checkComponentNames, checkGlobalNames, composeEntries, lowerComponents, lowerGlobals } from "../model/components.js";
 import type { Entry } from "../model/components.js";
 import { findDuplicates, placeParts, pseudoContent } from "../model/places.js";
-import { componentRules, orderContext, siteOrder } from "../model/order.js";
+import { componentRules, globalRules, orderContext, siteOrder } from "../model/order.js";
 import { varyingRules } from "../model/varying.js";
 import { disabledPaint } from "../model/paint.js";
 import type { PlacedPart } from "../model/places.js";
@@ -737,6 +737,10 @@ const rulesStage: StageFn = (s) => {
   // a moded part declaration becomes a generated variable on its carrier rule (T5.S8, ADR 0003 decision 5)
   const varied = varyingRules(ordered.rules, s.context);
   emit(s, varied.messages);
+  // the global elements (T5.S9): lowered like a part, ordered like a mixin
+  const globals = lowerGlobals(t);
+  const globalOrdered = globalRules(globals.entries, orderContext(s.context, t));
+  emit(s, [...globals.messages, ...findDuplicates(globals.entries, s.context), ...checkGlobalNames(t, s.config?.prefix), ...globalOrdered.messages]);
   // a scoped child changes values, not structure (ADR 0001 decision 9): a rule its parent does not have, or one it lacks, is an error at the setting
   if (s.theme!.kind !== "unscoped" && s.stages!.length > 1) {
     const parent = s.stages![s.stages!.length - 2]!;
@@ -792,7 +796,7 @@ const rulesStage: StageFn = (s) => {
       else if (info.kind === "values" && was.kind === "values") for (const v of info.values) if (!values(was).includes(v)) emit(s, [msg("merge.scoped-structure", `modes.${name}`, `a scoped child adds the value ${v} to the mode ${name}`, fix)]);
     }
   }
-  s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules] };
+  s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalOrdered.rules] };
   return "stub";
 };
 

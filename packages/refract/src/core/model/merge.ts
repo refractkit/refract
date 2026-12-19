@@ -676,6 +676,12 @@ function mergeNodeIn(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx)
       const ap = isAtomic(bp);
       if (ac && ap) return clone(c);
       if (bc === bp) return mergeNode(bc, p, c, path, ctx);
+      // two object forms of one node (a global element with axes, and one without): what the child writes is a change to the parent's form, kept whole
+      if (!ac && !ap && isPlain(p) && isPlain(c)) {
+        const pt = unwrap(bp);
+        const ct = unwrap(bc);
+        if (pt.tag === "obj" && ct.tag === "obj" && Object.keys(c).every((k) => k in pt.props)) return mergeObj(pt, p, c, path, ctx);
+      }
       if (ac) {
         // a shorthand over a structured parent: the token form takes it as its base, a pair keeps its second value
         const pu = unwrap(bp);

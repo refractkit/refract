@@ -355,7 +355,11 @@ export interface Token {
 
 /** What a rule styles, as data (ADR 0001 decision 4). The subsystem's name appears only inside `path`. */
 export interface Owner {
-  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  /**
+   * Rules of an owner of kind `global` sit in `model.rules` in key order (the order of `globals.elements`, an element's own entries in their sorted order), and that position is their
+   * print order, unlike a part's rules, whose position means nothing (`band`, `order` and `tier` decide there).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
   readonly kind: "part" | "mixin" | "global" | "structural";
   /**
    * `components.button` (part), `colors.mixins.solid` (mixin), `globals.elements.a` (global).
@@ -367,6 +371,11 @@ export interface Owner {
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly responsive?: readonly string[];
+  /**
+   * A global element's `name` (the attribute of its axes is `data-<prefix>-<name>-<axis>`, ADR 0004 decision 9). Absent on every other owner.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly name?: string;
 }
 /** The four state bands of ADR 0004 decision 7, in cascade order. */
 export const BANDS = ["base", "interactive", "selected", "invalid-disabled"] as const;
@@ -432,6 +441,7 @@ export interface Rule {
    */
   readonly band: Band;
   /**
+   * (A rule of a global element is ranked among its element's rules; the element rules sit in `model.rules` in key order and print in that order.)
    * The rank among the rules of one owner path and part (a component part, a mixin, a global element, a structural rule: every owner
    * kind has one), computed once by core's order pass (ADR 0004 decision 7); later wins.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note

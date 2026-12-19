@@ -7006,7 +7006,7 @@ export type ConditionGlobal = {
   readonly or?: never;
   /** a condition has no NOT or OR; for any of several states write state: { any: [...] }; for a reusable set or a negation, declare an alias in states (busy: [{ aria: "busy" }, { data: "loading" }]) */
   readonly any?: never;
-  /** within reads a part of a component; a global element has no part; condition on the element itself (state, aria, mode, …), read a descendant with has, or style a component's part */
+  /** within reads a part of a component; a global element has no part; condition on the element itself (state, aria, mode, …), read a descendant with has: { part: … }, or style a component's part */
   readonly within?: never;
 };
 /**
@@ -7220,7 +7220,7 @@ export type ConditionGlobalNoAxis = {
   readonly any?: never;
   /** an element's axis needs its name and axes; add name and axes (name: "link", axes: { kind: ["default", "subtle"] }) */
   readonly axis?: never;
-  /** within reads a part of a component; a global element has no part; condition on the element itself (state, aria, mode, …), read a descendant with has, or style a component's part */
+  /** within reads a part of a component; a global element has no part; condition on the element itself (state, aria, mode, …), read a descendant with has: { part: … }, or style a component's part */
   readonly within?: never;
 };
 /**

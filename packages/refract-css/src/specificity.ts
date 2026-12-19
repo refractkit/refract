@@ -26,10 +26,11 @@ export function selectorItems(selector: string): string[] {
   let start = 0;
   for (let i = 0; i < selector.length; i++) {
     const ch = selector[i]!;
-    if (quote !== "") { if (ch === "\\") i++; else if (ch === quote) quote = ""; }
+    if (ch === "\\") i++;
+    else if (quote !== "") { if (ch === quote) quote = ""; }
     else if (ch === '"' || ch === "'") quote = ch;
-    else if (ch === "(") depth++;
-    else if (ch === ")") depth--;
+    else if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
     else if (ch === "," && depth === 0) { out.push(selector.slice(start, i).trim()); start = i + 1; }
   }
   out.push(selector.slice(start).trim());

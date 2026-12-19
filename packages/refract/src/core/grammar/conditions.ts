@@ -557,7 +557,7 @@ export interface ConditionPlace {
 
 const NO_WITHIN: IssueText = {
   problem: "within reads a part of a component; a global element has no part",
-  fix: "condition on the element itself (state, aria, mode, …), read a descendant with has, or style a component's part",
+  fix: "condition on the element itself (state, aria, mode, …), read a descendant with has: { part: … }, or style a component's part",
   code: PLACE,
 };
 

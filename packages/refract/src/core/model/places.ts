@@ -161,7 +161,7 @@ export function pseudoContent(parts: readonly ComposedPart[]): Message[] {
         msg(
           "build.pseudo-content",
           base?.source ?? all[0]!.source,
-          `the ${name} pseudo-element of ${p.owner.path.slice("components.".length)}.${p.part} sets no content outside a condition, so it renders only where a conditioned entry sets one`,
+          `the ${name} pseudo-element of ${p.owner.kind === "global" ? p.owner.path : `${p.owner.path.slice("components.".length)}.${p.part}`} sets no content outside a condition, so it renders only where a conditioned entry sets one`,
           `set content in pseudo.${name}.css (content: '""' for a decorative box), or in a mixin it uses`,
         ),
       );

@@ -4,6 +4,7 @@
 // The compound form is C20b's: a key with several alternatives (a state's members, an axis default's "absent or equal") is alone the `:where()` list, and next to other keys one `:is(…)` in the key's place; a one-member
 // key stays bare. Keys in C10's order (data, aria, axis, state, env `:dir()`, has), then the negation (Q238).
 import { attributeName, className, kebab } from "@theme-registry/refract/adapter";
+import { selectorItems } from "./specificity.js";
 import type { Condition, Context, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, Subject, Within } from "@theme-registry/refract/adapter";
 
 /**
@@ -237,6 +238,53 @@ function bad(what: string): never {
   throw new Error(`the model has no ${what}`);
 }
 
+/** C10's order: data, aria, axis, state, env `:dir()`, has. `component` is the name the axes' attributes and a `has` read are qualified by. */
+function conditionPieces(c: Condition, context: Context, ownerPath: string, component: string, prefix: string): Piece[] {
+  const pieces: Piece[] = [];
+  for (const [n, v] of Object.entries(c.data ?? {})) pieces.push([{ sel: attr(`data-${n}`, v === "" ? undefined : v), hover: false }]);
+  for (const [n, v] of Object.entries(c.aria ?? {})) pieces.push([{ sel: attr(`aria-${n}`, v), hover: false }]);
+  for (const [axis, v] of Object.entries(c.axis ?? {})) pieces.push(axisPiece(context, ownerPath, component, axis, v, prefix));
+  if (c.state !== undefined) pieces.push(...statePieces(c.state, context.vocabulary.states));
+  for (const e of c.env ?? []) if (typeof e !== "string") pieces.push([{ sel: `:dir(${e.dir})`, hover: false }]);
+  if (c.has !== undefined) pieces.push(hasPiece(c.has, context, component, prefix));
+  return pieces;
+}
+
+/**
+ * The selectors of a global element rule (owner kind `global`, ADR 0004 decision 9): the element's key is a selector list as written, each item followed by one
+ * `:where(…)` holding the condition (specificity stays what the author wrote) and the pseudo-element. An axis reads `data-<prefix>-<name>-<axis>`, the default value
+ * also as the attribute absent. Wrappers and the hover half are a part's. `undefined` for a rule holding `mode` (T5.S8) or `within` (an element has no part).
+ */
+export function printGlobalRule(rule: Rule, context: Context, prefix: string): PrintedSelector[] | undefined {
+  const c: Condition = rule.condition;
+  if (c.mode !== undefined || c.within !== undefined) return undefined;
+  const list = selectorItems(rule.owner.path.replace(/^globals\.elements\./, "")).filter((x) => x !== "");
+  const states = context.vocabulary.states;
+  const pieces = conditionPieces(c, context, rule.owner.path, rule.owner.name ?? "", prefix);
+  const tail = negation(c.state?.not, states);
+  const negate = rule.negatesDisabled === true ? negation(["disabled"], states) : "";
+  const pseudo = c.pseudo === undefined ? "" : `::${kebab(c.pseudo)}`;
+  const wrap = wrappersOf(c, context, prefix);
+  // an item ending in a pseudo-element keeps it last: `p:where(:hover)::first-line`, `:where(:focus-visible)::selection`
+  const split = (item: string): [string, string] => {
+    const m = /::[\w-]+(\([^)]*\))?$/.exec(item);
+    return m === null ? [item, ""] : [item.slice(0, m.index), m[0]];
+  };
+  if (pieces.length === 0 && tail === "") return [{ selector: list.map((x) => `${x}${pseudo}`).join(", "), wrappers: wrap }];
+  const { rest, hover } = halves(pieces);
+  const written = (ps: Piece[]): string =>
+    list
+      .map((x) => {
+        const [base, last] = split(x);
+        return `${base}:where(${compound(ps, tail, negate)})${last}${pseudo}`;
+      })
+      .join(", ");
+  const out: PrintedSelector[] = [];
+  if (rest !== undefined) out.push({ selector: written(rest), wrappers: wrap });
+  if (hover !== undefined) out.push({ selector: written(hover), wrappers: [HOVER_MEDIA, ...wrap] });
+  return out;
+}
+
 /**
  * The selectors of a part rule (owner kind `part`): `.<prefix>-<component>[-<part>]` then, when the condition has keys, one `:where(…)` holding them. Two items when the condition's `any`/alias holds hover and other members (Q496):
  * the rest first, then the hover half with the hover media in its `wrappers`. `undefined` for a rule holding `within` (T5.S6) or `mode` (a mode prints through variables, T5.S8). The at-rules come in `wrappers`.
@@ -248,14 +296,7 @@ export function printPartRule(rule: Rule, context: Context, prefix: string): Pri
   const base = `.${className(component, { prefix, part: rule.part ?? "root" })}`;
   const states = context.vocabulary.states;
 
-  // C10's order: data, aria, axis, state, env `:dir()`, has; then the negation (Q238), the pseudo-element after the `:where()`
-  const pieces: Piece[] = [];
-  for (const [n, v] of Object.entries(c.data ?? {})) pieces.push([{ sel: attr(`data-${n}`, v === "" ? undefined : v), hover: false }]);
-  for (const [n, v] of Object.entries(c.aria ?? {})) pieces.push([{ sel: attr(`aria-${n}`, v), hover: false }]);
-  for (const [axis, v] of Object.entries(c.axis ?? {})) pieces.push(axisPiece(context, rule.owner.path, component, axis, v, prefix));
-  if (c.state !== undefined) pieces.push(...statePieces(c.state, states));
-  for (const e of c.env ?? []) if (typeof e !== "string") pieces.push([{ sel: `:dir(${e.dir})`, hover: false }]);
-  if (c.has !== undefined) pieces.push(hasPiece(c.has, context, component, prefix));
+  const pieces = conditionPieces(c, context, rule.owner.path, component, prefix);
   const tail = negation(c.state?.not, states);
   const negate = rule.negatesDisabled === true ? negation(["disabled"], states) : "";
   const pseudo = c.pseudo === undefined ? "" : `::${kebab(c.pseudo)}`;
