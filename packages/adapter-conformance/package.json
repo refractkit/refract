@@ -1,0 +1,33 @@
+{
+  "name": "@theme-registry/adapter-conformance",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Private token-tier conformance suite for output adapters (M1.T4.S15): runTokenConformance({ adapter, read }) checks an adapter's files against the model. Kept out of the core package so ./adapter and ./build sizes are unchanged; M2.1 publishes it.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./readers": "./src/readers.ts",
+    "./vitest": "./src/vitest.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@theme-registry/refract": "workspace:*",
+    "@theme-registry/theme-fixtures": "workspace:*",
+    "colorjs.io": "^0.7.1",
+    "postcss": "^8.5.35"
+  },
+  "devDependencies": {
+    "@theme-registry/refract-css": "workspace:*",
+    "@theme-registry/refract-json": "workspace:*",
+    "@theme-registry/toy-adapter": "workspace:*",
+    "@types/node": "^24",
+    "typescript": "^5.4.2",
+    "vitest": "^4.1.10"
+  },
+  "peerDependencies": {
+    "vitest": "^4.1.10"
+  }
+}

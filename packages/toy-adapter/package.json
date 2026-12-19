@@ -15,10 +15,8 @@
     "@theme-registry/refract": "workspace:*"
   },
   "devDependencies": {
-    "@theme-registry/refract-css": "workspace:*",
     "@theme-registry/theme-fixtures": "workspace:*",
     "@types/node": "^24",
-    "colorjs.io": "^0.7.1",
     "typescript": "^5.4.2",
     "vitest": "^4.1.10"
   }

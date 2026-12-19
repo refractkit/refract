@@ -30,6 +30,40 @@ importers:
         specifier: ^8.75.0
         version: 8.75.0(eslint@9.39.5)(typescript@5.9.3)
 
+  packages/adapter-conformance:
+    dependencies:
+      '@theme-registry/refract':
+        specifier: workspace:*
+        version: link:../refract
+      '@theme-registry/theme-fixtures':
+        specifier: workspace:*
+        version: link:../theme-fixtures
+      colorjs.io:
+        specifier: ^0.7.1
+        version: 0.7.1
+      postcss:
+        specifier: ^8.5.35
+        version: 8.5.35
+    devDependencies:
+      '@theme-registry/refract-css':
+        specifier: workspace:*
+        version: link:../refract-css
+      '@theme-registry/refract-json':
+        specifier: workspace:*
+        version: link:../refract-json
+      '@theme-registry/toy-adapter':
+        specifier: workspace:*
+        version: link:../toy-adapter
+      '@types/node':
+        specifier: ^24
+        version: 24.13.3
+      typescript:
+        specifier: ^5.4.2
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.10
+        version: 4.1.10(@types/node@24.13.3)(vite@8.1.5(@types/node@24.13.3)(terser@5.49.0))
+
   packages/refract:
     devDependencies:
       '@rollup/plugin-terser':
@@ -159,18 +193,12 @@ importers:
         specifier: workspace:*
         version: link:../refract
     devDependencies:
-      '@theme-registry/refract-css':
-        specifier: workspace:*
-        version: link:../refract-css
       '@theme-registry/theme-fixtures':
         specifier: workspace:*
         version: link:../theme-fixtures
       '@types/node':
         specifier: ^24
         version: 24.13.3
-      colorjs.io:
-        specifier: ^0.7.1
-        version: 0.7.1
       typescript:
         specifier: ^5.4.2
         version: 5.9.3

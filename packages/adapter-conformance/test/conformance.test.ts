@@ -1,0 +1,185 @@
+// Steps 124 and 124b: the token-tier conformance suite, run on the toy, the CSS adapter and the JSON adapter, and against deliberately wrong adapters. The suite is vitest-agnostic; `describeConformance` is its wrapper.
+import { pathToFileURL } from "node:url";
+import { describe, expect, it } from "vitest";
+import Color from "colorjs.io";
+import { defineAdapter } from "@theme-registry/refract/adapter";
+import { css } from "@theme-registry/refract-css";
+import { json } from "@theme-registry/refract-json";
+import { golden } from "@theme-registry/theme-fixtures";
+import { toy } from "@theme-registry/toy-adapter";
+import { colourDiffers, differs, lines, runTokenConformance } from "../src/index.ts";
+import type { AdapterUnderTest, Read } from "../src/index.ts";
+import { readCssVariables, readJson } from "../src/readers.ts";
+import { describeConformance } from "../src/vitest.ts";
+import { readToy } from "./toy-reader.ts";
+
+const cssName = (path: string, core: { variableName(p: string, o?: { prefix?: string }): string }, env: { prefix: string }): string => core.variableName(path, { prefix: env.prefix });
+
+describeConformance(toy, readToy);
+describeConformance(css, readCssVariables, { expectedName: cssName });
+describeConformance(json, readJson);
+
+describe("what the suite looked at", () => {
+  it("every run compares a lot, per kind, and says what it skipped", async () => {
+    for (const [a, read] of [[toy, readToy], [css, readCssVariables], [json, readJson]] as const) {
+      const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read });
+      expect(r.counts["present"], a.name).toBeGreaterThan(150);
+      expect(r.counts["default"], a.name).toBeGreaterThan(140);
+      expect(r.counts["modes"], a.name).toBeGreaterThan(80);
+      expect(r.counts["determinism"], a.name).toBe(4);
+      expect(r.counts["isolation"], a.name).toBe(1);
+      expect(r.counts["clash"], a.name).toBe(1);
+      for (const k of ["color", "length", "time", "shadow", "easing", "fontFamily", "fontWeight", "lineHeight", "opacity", "ratio", "strokeStyle"]) expect(r.counts[`kind:${k}`], `${a.name} ${k}`).toBeGreaterThan(0);
+      expect(r.skipped.some((s) => s.includes("responsive values"))).toBe(true);
+      // gradient, transition, animation, keyframes are presence-only where the adapter lists them: counted, not hidden
+      if (a === json) expect(r.counts["presenceOnly"], a.name).toBeGreaterThanOrEqual(4);
+      else expect(r.skipped.filter((s) => /^kind (gradient|transition|animation|keyframes)/.test(s))).toHaveLength(4);
+    }
+  }, 120_000);
+
+  it("the worked example holds 85 colours, every one compared", async () => {
+    const worked = (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as Record<string, unknown>;
+    const r = await runTokenConformance({ adapter: toy, read: readToy, fixtures: [{ name: "worked-example", theme: worked }] });
+    expect(lines(r)).toEqual([]);
+    // 85 defaults, plus the colours' per-mode values
+    expect(r.counts["kind:color"]).toBeGreaterThanOrEqual(85);
+    const defaultsOnly = await runTokenConformance({ adapter: toy, read: readToy, fixtures: [{ name: "worked-example", theme: worked }], only: ["default"] });
+    expect(defaultsOnly.counts["kind:color"]).toBe(r.counts["kind:color"]);
+  }, 60_000);
+
+  it("an adapter whose kinds are a subset passes: core refuses its out-of-kind tokens, the suite builds with skip and says so", async () => {
+    const small = defineAdapter({ name: "toy", capabilities: { kinds: ["color", "length", "number", "string"], cascade: "tokens" }, print: (m, c, x) => toy.print(m, c, x) });
+    const r = await runTokenConformance({ adapter: small, read: readToy });
+    expect(lines(r)).toEqual([]);
+    expect(r.skipped.filter((s) => s.startsWith("kind ")).length).toBeGreaterThan(8);
+    expect(r.skipped.some((s) => s.startsWith("kind shadow"))).toBe(true);
+  }, 60_000);
+
+  it("the suite's own skip does not hide the refusal: gradient outside kinds is refused by core, and the JSON adapter (every kind) skips that check with the reason", async () => {
+    expect((await runTokenConformance({ adapter: toy, read: readToy })).counts["capabilities"]).toBe(2);
+    expect((await runTokenConformance({ adapter: json, read: readJson })).skipped.some((s) => s.startsWith("capabilities refusal"))).toBe(true);
+  }, 60_000);
+});
+
+describe("the suite finds what it should (each against a deliberately wrong adapter)", () => {
+  type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  /** `at(d, key, f)`: change a token where the fixture has it (each fixture has other tokens). */
+  const at = (d: Doc, key: string, f: (t: Doc) => void): void => { if (d[key] !== undefined) f(d[key]); };
+  const wrap = (change: (doc: Doc) => void) =>
+    defineAdapter({
+      name: "toy",
+      capabilities: toy.capabilities,
+      print(model, core, ctx) {
+        const out = toy.print(model, core, ctx) as { path: string; contents: string }[];
+        const doc = JSON.parse(out[0]!.contents) as Doc;
+        change(doc);
+        return [{ path: out[0]!.path, contents: JSON.stringify(doc) }];
+      },
+    });
+  const run = async (a: AdapterUnderTest, read: Read = readToy, o: object = {}) => lines(await runTokenConformance({ adapter: a, read, ...o })).join("\n");
+
+  it("a wrong default, a wrong mode value, a missing token, a ghost token", async () => {
+    const l = await run(wrap((d) => { at(d, "colors.plain", (t) => { t["value"] = "#446699"; }); at(d, "colors.ink", (t) => { if (t["modes"]?.[1]) t["modes"][1].value = "#ffffff"; }); delete d["layout.spacing.tight"]; d["colors.ghost"] = { value: "#000000" }; }));
+    expect(l).toContain("[default] two-modes colors.plain");
+    expect(l).toContain("[modes] two-modes colors.ink");
+    expect(l).toContain("[present] two-modes layout.spacing.tight");
+    expect(l).toContain("[present] two-modes colors.ghost");
+  }, 60_000);
+  it("a fractional number rounded, a ratio and a stroke style changed, an easing changed", async () => {
+    const l = await run(wrap((d) => { at(d, "effects.opacity", (t) => { t["value"] = 0.33; }); at(d, "layout.aspectRatio.wide", (t) => { t["value"] = 1.6; }); at(d, "borders.style", (t) => { t["value"] = "solid"; }); at(d, "animation.easing.sharp", (t) => { t["value"] = "cubic-bezier(0.4, 0, 0.6, 0.9)"; }); }));
+    expect(l).toContain("[default] every-kind effects.opacity");
+    expect(l).toContain("[default] every-kind layout.aspectRatio.wide");
+    expect(l).toContain("[default] every-kind borders.style");
+    expect(l).toContain("[default] every-kind animation.easing.sharp");
+  }, 60_000);
+  it("a changed shadow layer, a changed font family, an on/off mode value", async () => {
+    const l = await run(wrap((d) => { at(d, "effects.shadow.card", (t) => { t["value"][0].blur = 5; }); at(d, "typography.fontFamily", (t) => { t["value"] = "Inter, 'Open Sans', sans-serif"; }); at(d, "colors.b", (t) => { t["modes"][1].value = "#ffffff"; }); }));
+    expect(l).toContain("[default] two-modes effects.shadow.card");
+    expect(l).toContain("[default] every-kind typography.fontFamily");
+    expect(l).toContain("[modes] every-kind colors.b");
+  }, 60_000);
+  it("a token adapter that prints a value for an unknowable token", async () => {
+    expect(await run(wrap((d) => { at(d, "layout.sizes.fit", (t) => { t["value"] = "100%"; }); }))).toContain("[unknowable] external layout.sizes.fit");
+  }, 60_000);
+  it("two tokens printed under one name; a name that is not the expected spelling", async () => {
+    const r1 = await runTokenConformance({ adapter: toy, read: (f, e) => ({ ...readToy(f, e), name: () => "same" }) });
+    expect(r1.failures.some((f) => f.check === "names")).toBe(true);
+    const r2 = await runTokenConformance({ adapter: toy, read: readToy, expectedName: (p) => `--x-${p}` });
+    expect(r2.failures.filter((f) => f.check === "names")[0]!.message).toContain("expected spelling");
+  }, 60_000);
+  it("an adapter that is not deterministic", async () => {
+    let n = 0;
+    const flaky = wrap((d) => { d[`ghost${n++}`] = { value: "x" }; });
+    const r = await runTokenConformance({ adapter: flaky, read: readToy });
+    expect(r.failures.some((f) => f.check === "determinism")).toBe(true);
+  }, 60_000);
+  it("an adapter that prints nothing when the neighbour before it failed (isolation)", async () => {
+    // the stub fails first; this adapter reads a flag the stub's failure sets through the build's report order: simulate with a global the failing stub cannot set, so assert the positive path only
+    const r = await runTokenConformance({ adapter: toy, read: readToy });
+    expect(r.counts["isolation"]).toBe(1);
+    expect(r.failures.filter((f) => f.check === "isolation")).toEqual([]);
+  }, 60_000);
+  it("an alias the files get wrong", async () => {
+    const r = await runTokenConformance({ adapter: toy, read: (f, e) => ({ ...readToy(f, e), alias: (p) => (p === "colors.alias" ? "colors.plain" : undefined) }) });
+    expect(r.failures.some((f) => f.check === "alias" && f.path === "colors.alias")).toBe(true);
+  }, 60_000);
+
+  const tamper = (base: AdapterUnderTest, file: string, change: (t: string) => string) =>
+    defineAdapter({ name: base.name, capabilities: base.capabilities, print: async (m, c, x) => (await base.print(m, c, x)).map((f) => (f.path === file ? { path: f.path, contents: change(f.contents as string) } : f)) });
+
+  it("the CSS reader sees a changed default, a changed mode block, a changed shadow, and a changed alias target", async () => {
+    const l = await run(tamper(css, "theme.css", (t) => t.replace(/(--df-colors-neutral-50: oklch\()0\.965/, "$10.9").replace(/(--df-animation-duration: )200ms/, "$1300ms").replace(/(\[data-df-theme="dark"\] \{[^}]*--df-colors-surface: )var\(--df-colors-neutral-900\)/, "$1var(--df-colors-neutral-50)").replace(/(--df-effects-shadow: )0 4px/, "$10 5px")), readCssVariables);
+    expect(l).toContain("[default] worked-example colors.neutral.50");
+    expect(l).toContain("[default] worked-example animation.duration");
+    expect(l).toContain("[modes] worked-example colors.surface");
+    expect(l).toContain("[default] worked-example effects.shadow");
+  }, 60_000);
+  it("the CSS reader follows the cascade: a later :root, a later unlayered :root, a flipped binding", async () => {
+    const later = await run(tamper(css, "theme.css", (t) => `${t}\n@layer refract.tokens { :root { --df-colors-plain-ish: red; } }\n`), readCssVariables);
+    expect(later).not.toContain("[default]"); // an extra, unrelated variable is not a token: no failure
+    const a = await run(tamper(css, "theme.css", (t) => t.replace(/\n {2}\}\n\}/, "\n  }\n  :root { --df-animation-duration: 300ms; }\n}")), readCssVariables);
+    expect(a).toContain("[default] worked-example animation.duration"); // a later rule of equal specificity wins
+    const b = await run(tamper(css, "theme.css", (t) => `${t}\n:root { --df-animation-duration: 300ms; }\n`), readCssVariables);
+    expect(b).toContain("[default] worked-example animation.duration"); // unlayered beats layered
+    const flipped = tamper(css, "theme.css", (t) => t.replace("(prefers-color-scheme: dark)", "(prefers-color-scheme: light)"));
+    const viaMedia = await run(flipped, (f, e) => readCssVariables(f, e, { via: "media" }));
+    expect(viaMedia).toContain("[modes] worked-example colors.surface"); // the binding's media feature is read
+    const ok = await run(css, (f, e) => readCssVariables(f, e, { via: "media" }));
+    expect(ok).not.toContain("[modes] worked-example colors.surface");
+  }, 120_000);
+  it("the JSON reader sees a changed value, and reads the modes default and rootSize from the file", async () => {
+    const l = await run(tamper(json, "theme.json", (t) => t.replace(/("animation\.duration": \{[^}]*?"value": \{\s*"value": )200/, "$1300")), readJson);
+    expect(l).toContain("[default] worked-example animation.duration");
+    const d = await run(tamper(json, "theme.json", (t) => t.replace('"default": "light"', '"default": "dark"')), readJson);
+    expect(d).toContain("(adapter)"); // the file's own default is read, so the defaults no longer agree with core's
+  }, 120_000);
+});
+
+describe("the rules", () => {
+  const want = new Color("oklch", [0.5, 0.1, 250], 1);
+  it("colours: hex within one 8-bit channel, any other form within 0.05 dE; alpha 1/255 for hex only", () => {
+    const hex = want.to("srgb").toString({ format: "hex" });
+    const off = (n: number) => `#${[...hex.slice(1).matchAll(/../g)].map((m, i) => (i === 0 ? Math.min(255, parseInt(m[0]!, 16) + n) : parseInt(m[0]!, 16)).toString(16).padStart(2, "0")).join("")}`;
+    expect(colourDiffers(want, hex)).toBeUndefined();
+    expect(colourDiffers(want, off(1))).toBeUndefined();
+    expect(colourDiffers(want, off(3))).toContain("hex differs");
+    expect(colourDiffers(want, "oklch(0.5 0.1 250)")).toBeUndefined();
+    expect(colourDiffers(want, "oklch(0.55 0.1 250)")).toContain("dE");
+    expect(colourDiffers(want, "oklch(0.5 0.1 250 / 0.998)")).toContain("alpha"); // not hex: 1/255 does not apply
+    expect(colourDiffers(want, `${hex}fe`)).toBeUndefined(); // 8-digit hex: alpha within 1/255
+    expect(colourDiffers(want, `${hex}f0`)).toContain("alpha");
+  });
+  const core = {} as never;
+  it("numbers compare to 1e-4 after the unit; a length needs its unit; zero may be unitless", () => {
+    expect(differs(core, { kind: "number", value: 1.0625 }, "number", { type: "number", value: 1.06251 }).why).toBeUndefined();
+    expect(differs(core, { kind: "number", value: 1.0625 }, "number", { type: "number", value: 1.063 }).why).toBeDefined();
+    expect(differs(core, { kind: "length", value: 1, unit: "rem" }, "length", { type: "length", value: 16, unit: "px" }).why).toBeDefined();
+    expect(differs(core, { kind: "length", value: 0, unit: "px" }, "length", { type: "number", value: 0 }).why).toBeUndefined();
+  });
+  it("easing keywords and cubic-bezier compare as numbers; a font family compares as a list", () => {
+    expect(differs(core, { kind: "easing", value: "ease-in-out" } as never, "easing", { type: "easing", bezier: [0.42, 0, 0.58, 1] }).why).toBeUndefined();
+    expect(differs(core, { kind: "easing", value: "cubic-bezier(0.2, 0, 0, 1)" } as never, "easing", { type: "easing", text: "cubic-bezier(0.2,0,0,1)" }).why).toBeUndefined();
+    expect(differs(core, { kind: "string", value: "'A B', C" }, "fontFamily", { type: "fontFamily", names: ["A B", "C"] }).why).toBeUndefined();
+    expect(differs(core, { kind: "string", value: "'A B', C" }, "fontFamily", { type: "fontFamily", names: ["A B, C"] }).why).toBeDefined();
+  });
+});

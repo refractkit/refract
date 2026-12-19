@@ -23,7 +23,7 @@ const derivationOf = (core: Core, e: Expr): { expression: unknown; reads: string
 
 export const toy = defineAdapter({
   name: "toy",
-  capabilities: { kinds: ["color", "length", "number", "string", "shadow", "fontFamily", "fontWeight", "lineHeight", "opacity", "time", "easing"], cascade: "tokens" },
+  capabilities: { kinds: ["color", "length", "number", "string", "shadow", "fontFamily", "fontWeight", "lineHeight", "opacity", "time", "easing", "ratio", "strokeStyle"], cascade: "tokens" },
   print(model, core, ctx) {
     const keep = ctx.options["aliases"] === "keep";
     const named = (path: string): string => (ctx.options["names"] === "identifier" ? core.identifier(path) : path);
