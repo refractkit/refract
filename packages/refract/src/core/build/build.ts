@@ -856,9 +856,9 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       try {
         const n: unknown = s.options.gzipSize(bytes);
         if (typeof n === "number" && Number.isFinite(n)) gzip = n;
-        else emit(s, [warn(msg("build.hook-failed", "options.gzipSize", `gzipSize returned ${JSON.stringify(n)}, not a number: summary.derivations has no gzip`, "return the gzip size in bytes"))]);
+        else emit(s, [msg("build.gzip-size-failed", "options.gzipSize", `gzipSize returned ${typeof n === "number" ? String(n) : JSON.stringify(n)}, not a finite number: summary.derivations has no gzip`, "return the gzip size in bytes")]);
       } catch (e) {
-        emit(s, [warn(msg("build.hook-failed", "options.gzipSize", `gzipSize threw: ${e instanceof Error ? e.message : String(e)}: summary.derivations has no gzip`, "return the gzip size in bytes"))]);
+        emit(s, [msg("build.gzip-size-failed", "options.gzipSize", `gzipSize threw: ${e instanceof Error ? e.message : String(e)}: summary.derivations has no gzip`, "return the gzip size in bytes")]);
       }
     s.summary = { ...s.summary, derivations: { file: `${first.name}/${m.path}`, raw: bytes.length, ...(gzip !== undefined && { gzip }) } };
   }
@@ -894,9 +894,6 @@ const REPORT_LEVELS = ["error", "warning", "note"];
  * reported with its path; a brand reports only what the theme did not), then `print` once per layer (the theme, then each brand with `ctx.brand`). An error from the checks, from `ctx.report` or from a throw
  * leaves the instance with no files (C4); a warning does not. A file's path is the adapter's own: core adds no folder for a brand (Q746), and a path printed twice across the calls fails the instance.
  */
-/** A message at the level of a warning: a failed `gzipSize` costs the summary one number, not the build. */
-const warn = (m: Message): Message => ({ ...m, level: "warning" });
-
 async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, at: string): Promise<{ messages: Message[]; files?: Files; measured?: { path: string; contents: string | Uint8Array } }> {
   const messages: Message[] = [];
   const failed = (): boolean => messages.some(isError);

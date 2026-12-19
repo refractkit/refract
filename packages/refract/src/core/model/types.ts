@@ -484,7 +484,7 @@ export type ModeInfo = {
       /** Value to one extra class or attribute selector that also applies it (`.acme`, `[data-tenant=acme]`): the generated `brand` mode's, from a brand-mode child's `selector` (ADR 0003 decision 7). */
       selectors?: Readonly<Record<string, string>>;
     }
-  /** An on/off mode (`values: [true]`): `data-<mode>` present is on; off by default; no values, default, bind or scheme. */
+  /** An on/off mode (`values: [true]`): `data-<mode>` present is on; off by default; no values, default or scheme (`bind` is allowed, Q858). */
   | {
       kind: "onOff";
       /** The query that turns the mode on while it holds and no attribute of the mode is set (`bind: { true: "(prefers-contrast: more)" }`, Q858). */

@@ -198,12 +198,13 @@ describe("the build summary names the module (Q823)", () => {
   it("Q827: without gzipSize there is no gzip, never a second number; a gzipSize that throws or returns no number is a warning and the build goes on without gzip", async () => {
     const none = await withSize();
     expect(none.summary!.derivations).toEqual({ file: "css/derivations.js", raw: expect.any(Number) });
-    for (const bad of [() => { throw new Error("no zlib"); }, () => "12"]) {
+    for (const bad of [() => { throw new Error("no zlib"); }, () => "12", () => Number.NaN]) {
       const r = await withSize(bad);
       expect(r.model).toBeDefined();
       expect(r.summary!.derivations).toEqual({ file: "css/derivations.js", raw: expect.any(Number) });
       const m = r.messages.filter((x) => x.path === "options.gzipSize");
-      expect(m.map((x) => [x.code, x.level])).toEqual([["build.hook-failed", "warning"]]);
+      expect(m.map((x) => [x.code, x.level])).toEqual([["build.gzip-size-failed", "warning"]]);
+      expect(m[0]!.problem).toMatch(/threw: no zlib|returned "12"|returned NaN/); // Q860: the value as returned, NaN not printed as null
     }
   });
 });

@@ -115,6 +115,7 @@ export const CODES = {
   "build.unit-small": code("warning", "build", "unit-small"),
   "build.structure-max-width": code("error", "build", "structure-max-width"),
   "build.hook-failed": code("error", "build", "hook-failed"),
+  "build.gzip-size-failed": code("warning", "build", "gzip-size-failed"),
   "build.no-generator": code("error", "build", "no-generator"),
   "build.generator-invalid": code("error", "build", "generator-invalid"),
   "build.budget": code("warning", "build", "budget"),
