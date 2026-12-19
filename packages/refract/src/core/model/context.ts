@@ -38,8 +38,24 @@ export const STANDARD_BREAKPOINTS: Readonly<Record<string, number>> = { sm: 640,
 export const CORE_STATE_BANDS: Readonly<Record<string, Band>> = Object.fromEntries(
   (Object.entries(CORE_BANDS) as [Band, readonly string[]][]).flatMap(([band, states]) => states.map((s) => [s, band] as const)),
 );
-/** A core state's place in its band (the order of `CORE_BANDS`). */
-const CORE_POSITION: Readonly<Record<string, number>> = Object.fromEntries(Object.values(CORE_BANDS).flatMap((states) => states.map((s, i) => [s, i] as const)));
+/**
+ * The states that share one position in ADR 0004 d7's table (comma-separated there; `→` separates positions): they sort neither before nor
+ * after each other, so two of them setting one property differently are an overlap error, unless they never match together (step 144).
+ */
+const SHARED_POSITION: readonly (readonly string[])[] = [["first", "last", "only", "odd", "even", "empty"], ["required", "optional"], ["invalid", "userInvalid"]];
+/** A core state's place in its band: the order of `CORE_BANDS`, a shared group counting once. */
+const CORE_POSITION: Readonly<Record<string, number>> = Object.fromEntries(
+  Object.values(CORE_BANDS).flatMap((states) => {
+    let position = -1;
+    return states.map((s, i) => {
+      const group = SHARED_POSITION.find((g) => g.includes(s));
+      if (!(group && i > 0 && group.includes(states[i - 1]!))) position++;
+      return [s, position] as const;
+    });
+  }),
+);
+/** The number of positions in a band. */
+const positionsIn = (band: keyof typeof CORE_BANDS): number => Math.max(...CORE_BANDS[band].map((s) => CORE_POSITION[s]!)) + 1;
 
 /** A message with the level its code registers (C5-C7); a fix is written for errors and warnings. */
 function msg(code: Code, path: string, problem: string, fix?: string, sources?: { path: string }[]): Message {
@@ -269,7 +285,7 @@ const detail = (e: StateEntry) => (Array.isArray(e) ? {} : (e as { as?: string; 
 /**
  * The core state each aria attribute (with its value) sits at when a member names it (ADR 0004 decision 7: an aria member sits where its
  * state does): the grammar's `STATE_ARIA` forms, plus `aria-current` and `aria-invalid` (any value). Any other attribute (`aria-busy`)
- * is no core state's, so it is in the base band, before the band's core states.
+ * is no core state's, so it is in the base band, at its unowned place after `autofill`.
  */
 export const ARIA_ATTRIBUTE_STATE: Readonly<Record<string, string>> = { current: "current", invalid: "invalid" };
 interface Rank {
@@ -278,7 +294,7 @@ interface Rank {
 }
 const rankOfCore = (s: string): Rank => ({ band: BANDS.indexOf(CORE_STATE_BANDS[s]!), position: CORE_POSITION[s]! });
 /** A member no core state owns (`data`, `class`, another `aria`): the base band's last place, after `autofill` (S0 §4.1, Q876). */
-const BASE_UNOWNED: Rank = { band: 0, position: CORE_BANDS.base.length };
+const BASE_UNOWNED: Rank = { band: 0, position: positionsIn("base") };
 const later = (a: Rank, b: Rank): Rank => (b.band > a.band || (b.band === a.band && b.position > a.position) ? b : a);
 const attrPairs = (v: NonNullable<StateMember["aria"]>, whenBare: string): [string, string][] =>
   typeof v === "string" ? [[v, whenBare]] : Array.isArray(v) ? (v as readonly string[]).map((a) => [a, whenBare] as [string, string]) : Object.entries(v as Record<string, string | undefined>).map(([a, x]) => [a, x ?? whenBare] as [string, string]);
@@ -323,15 +339,18 @@ function buildStates(written: Raw["states"], messages: Message[]): StateInfo[] {
             r = null;
           }
         } else if (m.aria !== undefined) {
+          // each attribute at its state, an attribute no core state owns at the base band's unowned place; the member at the latest (step 144)
           for (const [a, v] of attrPairs(m.aria, "true")) {
             const s = STATE_ARIA[`${a}=${v}`] ?? ARIA_ATTRIBUTE_STATE[a];
-            if (s) r = later(r ?? BASE_UNOWNED, rankOfCore(s));
+            const at = s ? rankOfCore(s) : BASE_UNOWNED;
+            r = r ? later(r, at) : at;
           }
         } else if (m.data !== undefined || m.class !== undefined) {
           const s = owned.get(JSON.stringify(m));
-          if (s) r = rankOfCore(s);
+          r = s ? rankOfCore(s) : BASE_UNOWNED;
         }
-        if (r) rank = later(rank ?? BASE_UNOWNED, r);
+        // seeded with the first member, not the unowned place: an alias of a base core state sits at that state (Fable, step 144)
+        if (r) rank = rank ? later(rank, r) : r;
       });
     }
     resolving.pop();

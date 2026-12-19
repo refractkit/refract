@@ -96,11 +96,12 @@ describe("a mixin's internal tie: once, at the mixin", () => {
   });
 });
 
-describe("canBothMatch: pairs the comparator orders anyway", () => {
-  // S0 §4.4 listed these as overlap errors; every core state has its own position in its band, so they are never tied (step 142b)
-  it.each([["required", "optional"], ["invalid", "userInvalid"]])("%s and %s can both match, and position orders them: no error", async (x, y) => {
-    const r = await build({ ...BASE, components: { b: {} } } as never, NONE);
-    expect(canBothMatch({ state: { all: [x] } } as never, { state: { all: [y] } } as never, r.model!.context)).toBe(true);
+describe("shared positions (ADR 0004 d7's table; step 144)", () => {
+  // comma-separated states share one position: they tie, and can both match, so one property set differently is an overlap error
+  it.each([["required", "optional"], ["invalid", "userInvalid"], ["first", "odd"]])("%s against %s: an overlap error", async (x, y) => {
+    expect(await tie({ state: x }, { state: y })).toHaveLength(1);
+  });
+  it.each([["odd", "even"], ["first", "even"], ["only", "even"]])("%s against %s tie too, and never match together (P9, Q883): no error", async (x, y) => {
     expect(await tie({ state: x }, { state: y })).toEqual([]);
   });
 });

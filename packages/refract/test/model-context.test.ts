@@ -210,7 +210,7 @@ describe("the states vocabulary", () => {
     const { states } = build({}).context.vocabulary;
     expect(states.map((s) => s.name)).toEqual([...CORE_STATES]);
     expect(states.every((s) => s.core)).toBe(true);
-    expect(states.find((s) => s.name === "disabled")).toMatchObject({ band: "invalid-disabled", position: 3 });
+    expect(states.find((s) => s.name === "disabled")).toMatchObject({ band: "invalid-disabled", position: 2 });
     expect(states.find((s) => s.name === "off")).toBeUndefined();
     expect(Object.keys(CORE_STATE_BANDS)).toEqual([...CORE_STATES]);
     expect(Object.values(CORE_BANDS).flat()).toEqual([...CORE_STATES]);
@@ -220,26 +220,41 @@ describe("the states vocabulary", () => {
   });
   it("aliases are added; as sets the band and position; without as the latest member in band order decides", () => {
     const raw = { states: { busy: [{ aria: "busy" }], highlighted: { as: "focusVisible", members: [{ data: "highlighted" }] }, picked: { members: [{ state: "selected" }] } } };
-    expect(state(raw, "busy")).toMatchObject({ core: false, band: "base", position: 13, members: [{ aria: "busy" }] });
+    expect(state(raw, "busy")).toMatchObject({ core: false, band: "base", position: 7, members: [{ aria: "busy" }] });
     expect(state(raw, "highlighted")).toMatchObject({ band: "interactive", position: 2, as: "focusVisible" });
     expect(state(raw, "picked")).toMatchObject({ band: "selected", position: 3 });
     expect(build(raw).context.vocabulary.states.slice(-3).map((s) => s.name)).toEqual(["busy", "highlighted", "picked"]);
   });
   it("the latest member in band order decides, not the last written", () => {
     const raw = { states: { both: [{ state: "disabled" }, { state: "hover" }], mixed: [{ state: "checked" }, { state: "selected" }, { class: "x" }] } };
-    expect(state(raw, "both")).toMatchObject({ band: "invalid-disabled", position: 3 });
+    expect(state(raw, "both")).toMatchObject({ band: "invalid-disabled", position: 2 });
     expect(state(raw, "mixed")).toMatchObject({ band: "selected", position: 3 });
   });
-  it("an aria member sits where its state does; another attribute is base, before the core states", () => {
+  it("every core state's position is the table's (ADR 0004 d7: commas share a position; step 144)", () => {
+    const table = Object.fromEntries(build({}).context.vocabulary.states.map((s) => [s.name, `${s.band}:${s.position}`]));
+    expect(table).toEqual({
+      first: "base:0", last: "base:0", only: "base:0", odd: "base:0", even: "base:0", empty: "base:0", link: "base:1", visited: "base:2", target: "base:3",
+      placeholderShown: "base:4", required: "base:5", optional: "base:5", autofill: "base:6",
+      hover: "interactive:0", focus: "interactive:1", focusVisible: "interactive:2", focusWithin: "interactive:3", active: "interactive:4",
+      current: "selected:0", checked: "selected:1", indeterminate: "selected:2", selected: "selected:3", expanded: "selected:4", open: "selected:5", pressed: "selected:6",
+      invalid: "invalid-disabled:0", userInvalid: "invalid-disabled:0", readOnly: "invalid-disabled:1", disabled: "invalid-disabled:2",
+    });
+  });
+  it("an alias of a base core state sits at that state, not at the unowned place (step 144)", () => {
+    expect(state({ states: { lead: [{ state: "first" }] } }, "lead")).toMatchObject({ band: "base", position: 0 });
+    expect(state({ states: { req: [{ state: "required" }, { state: "optional" }] } }, "req")).toMatchObject({ band: "base", position: 5 });
+    expect(state({ states: { mixed: [{ state: "first" }, { data: "x" }] } }, "mixed")).toMatchObject({ band: "base", position: 7 });
+  });
+  it("an aria member sits where its state does; another attribute is base, at the unowned place", () => {
     expect(state({ states: { a: [{ aria: "current" }] } }, "a")).toMatchObject({ band: "selected", position: 0 });
     expect(state({ states: { a: [{ aria: { checked: "mixed" } }] } }, "a")).toMatchObject({ band: "selected", position: 2 });
-    expect(state({ states: { a: [{ aria: "disabled" }] } }, "a")).toMatchObject({ band: "invalid-disabled", position: 3 });
-    expect(state({ states: { a: [{ aria: "busy" }] } }, "a")).toMatchObject({ band: "base", position: 13 });
+    expect(state({ states: { a: [{ aria: "disabled" }] } }, "a")).toMatchObject({ band: "invalid-disabled", position: 2 });
+    expect(state({ states: { a: [{ aria: "busy" }] } }, "a")).toMatchObject({ band: "base", position: 7 });
   });
   it("a data member a core state's members cover sits at that state", () => {
     const raw = { states: { open: [{ data: { state: "open" } }], a: [{ data: { state: "open" } }], b: [{ data: "other" }] } };
     expect(state(raw, "a")).toMatchObject({ band: "selected", position: 5 });
-    expect(state(raw, "b")).toMatchObject({ band: "base", position: 13 });
+    expect(state(raw, "b")).toMatchObject({ band: "base", position: 7 });
   });
   it("an alias member resolves to that alias's band; a cycle and an unknown state are errors", () => {
     const raw = { states: { low: [{ state: "hover" }], high: [{ state: "low" }, { state: "disabled" }], chain: [{ state: "low" }] } };
@@ -315,11 +330,11 @@ const FACTS: Record<string, Facts> = {
   "modes/12-beast-mode.ts": { bp: "md:768", modes: "theme:light/light|dark|dim+bind+scheme tone:neutral/neutral|danger|warning contrast:normal/normal|more+bind" },
   "states/01-core-states.ts": { states: "" },
   "states/02-extending-a-core-state.ts": { states: "open:selected:5" },
-  "states/03-an-alias.ts": { states: "busy:base:13" },
+  "states/03-an-alias.ts": { states: "busy:base:7" },
   "states/04-an-alias-with-as.ts": { states: "highlighted:interactive:2 picked:selected:3" },
   "states/06-form-field-states.ts": { states: "" },
-  "states/08-aliases-in-conditions.ts": { bp: "md:768", states: "busy:base:13 highlighted:interactive:2" },
-  "states/10-brands-and-child-themes.ts": { states: "open:selected:5 busy:base:13 highlighted:interactive:2 picked:selected:3" },
+  "states/08-aliases-in-conditions.ts": { bp: "md:768", states: "busy:base:7 highlighted:interactive:2" },
+  "states/10-brands-and-child-themes.ts": { states: "open:selected:5 busy:base:7 highlighted:interactive:2 picked:selected:3" },
 };
 const FOLDERS = { breakpoints: [1, 4, 5, 6, 12, 13], containers: [1, 2, 5, 9, 10], modes: [1, 2, 3, 4, 5, 6, 7, 11, 12], states: [1, 2, 3, 4, 6, 8, 10] } as const;
 const found = existsSync(EXAMPLES)

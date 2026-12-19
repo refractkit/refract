@@ -36,16 +36,18 @@ const asMap = (x: StateMember["aria"]): Map1 =>
   x === undefined ? undefined : typeof x === "string" ? { [x]: "true" } : Array.isArray(x) ? Object.fromEntries((x as readonly string[]).map((k) => [k, "true"])) : (Object.fromEntries(Object.entries(x as Record<string, string | undefined>).map(([k, v]) => [k, v ?? "true"])) as Map1);
 const asData = (x: StateMember["data"]): Map1 =>
   x === undefined ? undefined : typeof x === "string" ? { [x]: "" } : Array.isArray(x) ? Object.fromEntries((x as readonly string[]).map((k) => [k, ""])) : (Object.fromEntries(Object.entries(x as Record<string, string | undefined>).map(([k, v]) => [k, v ?? ""])) as Map1);
+/** The core structural pairs that never hold together (P9, Q883): a first or only child is always an odd one. */
+const NATIVE_EXCLUSIVE = new Set(["even,odd", "even,first", "even,only"]);
 function membersExclusive(x: Member, y: Member, oddEven: boolean): boolean {
   if (x.native !== undefined || y.native !== undefined)
-    return oddEven && x.native !== undefined && y.native !== undefined && [x.native, y.native].sort().join() === "even,odd";
+    return oddEven && x.native !== undefined && y.native !== undefined && NATIVE_EXCLUSIVE.has([x.native, y.native].sort().join());
   return mapsExclusive(asMap(x.aria), asMap(y.aria), false) || mapsExclusive(asData(x.data), asData(y.data), true);
 }
-/** Two states never hold together: every member pair is exclusive (rule 1, or the core `odd`/`even` while the theme extends neither, P9). */
+/** Two states never hold together: every member pair is exclusive (rule 1, or a core structural pair, `odd`/`even`, `first`/`even`, `only`/`even`, while the theme extends none of them, P9, Q883). */
 function statesExclusive(x: string, y: string, states: readonly StateInfo[]): boolean {
   if (x === y) return false;
   const extended = (n: string) => (states.find((s) => s.name === n)?.members?.length ?? 0) > 0;
-  const oddEven = !extended("odd") && !extended("even");
+  const oddEven = !["odd", "even", "first", "only"].some(extended);
   const mx = membersOf(x, states);
   const my = membersOf(y, states);
   if (mx.length === 0 || my.length === 0) return false;

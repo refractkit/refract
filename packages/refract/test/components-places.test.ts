@@ -44,16 +44,16 @@ describe("band and position (S0 §4.1)", () => {
   });
   it("an aria pair sits where its state does, a member a theme added included; data and other aria at the base band's last place", () => {
     expect(place({ aria: { current: "page" } })).toEqual({ layer: 0, band: BANDS.selected, position: pos("current") });
-    expect(place({ aria: { current: "false" } })).toEqual({ layer: 0, band: 0, position: 13 });
+    expect(place({ aria: { current: "false" } })).toEqual({ layer: 0, band: 0, position: 7 });
     expect(place({ aria: { foo: "x" } })).toEqual({ layer: 0, band: BANDS.selected, position: pos("selected") });
-    const last = ctx.vocabulary.states.filter((s) => s.core && s.band === "base").length;
+    const last = Math.max(...ctx.vocabulary.states.filter((s) => s.core && s.band === "base").map((s) => s.position)) + 1;
     expect(place({ data: { open: "" } })).toEqual({ layer: 0, band: 0, position: last });
     expect(place({ aria: { busy: "true" } })).toEqual({ layer: 0, band: 0, position: last });
   });
   it("one selector, one place (Q876): an alias of an unowned member sits where its member's spelling does", () => {
     expect(place({ state: { all: ["opened"] } })).toEqual(place({ data: { state: "open" } }));
     expect(place({ state: { all: ["busy"] } })).toEqual(place({ aria: { busy: "true" } }));
-    expect(pos("busy")).toBe(13);
+    expect(pos("busy")).toBe(7); // the base band has 7 positions (ADR 0004 d7: comma-separated states share one; step 144)
   });
   it("an alias at as, else at its latest member", () => {
     expect(place({ state: { all: ["pressing"] } })).toEqual({ layer: 0, band: BANDS.interactive, position: pos("active") });

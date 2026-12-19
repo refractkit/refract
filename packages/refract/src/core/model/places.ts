@@ -22,7 +22,7 @@ export interface Place {
 }
 const A11Y_ENV = new Set(["reduced-motion", "motion-safe", "forced-colors", "more-contrast"]);
 /** A key no state owns (`data`, another `aria`, a state the vocabulary lacks): the base band's last place, after `autofill`. */
-const BASE_LAST = (states: readonly StateInfo[]) => ({ band: 0, position: states.filter((s) => s.core && s.band === "base").length });
+const BASE_LAST = (states: readonly StateInfo[]) => ({ band: 0, position: Math.max(-1, ...states.filter((s) => s.core && s.band === "base").map((s) => s.position)) + 1 });
 
 /** A state's rank for the C13 string's "states in state order": band, then position, then the name. */
 export const stateRank = (context: Context) => (name: string): number => {
