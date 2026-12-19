@@ -70,7 +70,7 @@ export type Files = Record<string, string | Uint8Array>;
 /** An adapter as `build` runs it: what `defineAdapter` returned (the output interface, docs/output-interface-0.2.md). */
 export type BuildAdapter = Adapter;
 
-export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "profilePrefix" | "file" | "dir" | "brands"> {
+export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "profilePrefix" | "file" | "dir" | "brands" | "defaultTheme"> {
   /** The raw theme is the JSON form (the JSON grammar, `"{path}"` aliases); default the TS form. */
   json?: boolean;
   /** Which `themes` entry `raw` is (default: the first unscoped one). */
@@ -195,6 +195,7 @@ const configStage: StageFn = (s) => {
     ...(s.options.file !== undefined && { file: s.options.file }),
     ...(s.options.dir !== undefined && { dir: s.options.dir }),
     ...(s.options.brands !== undefined && { brands: s.options.brands }),
+    ...(s.options.defaultTheme !== undefined && { defaultTheme: s.options.defaultTheme }),
   };
   // No adapter (none written, or `adapters: []`) is "the model and the messages only" (ADR 0001 decision 12): the default css instance is the CLI's, not `build`'s.
   // An adapter object an instance carries as its `use` is given the name the config holds, and kept in `s.inline`.

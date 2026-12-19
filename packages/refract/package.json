@@ -36,6 +36,12 @@
     "/skills",
     "/schema"
   ],
+  "bin": {
+    "refract": "./dist/cli/bin.js"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
   "sideEffects": false,
   "exports": {
     ".": {

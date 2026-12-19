@@ -153,6 +153,9 @@ export const CODES = {
   "config.alias-with-link": code("warning", "config", "alias-with-link"),
   "config.unknown-only": code("error", "config", "unknown-only"),
   "config.legacy-option": code("error", "config", "legacy-option"),
+  "cli.usage": code("error", "cli", "usage"),
+  "cli.internal": code("error", "cli", "internal"),
+  "cli.not-yet": code("error", "cli", "not-yet"),
 } as const satisfies Record<string, CodeInfo>;
 
 export type Code = keyof typeof CODES;

@@ -1,2 +1,448 @@
-// cli: the `refract` command (ADR 0011).
-export {};
+// cli: the `refract` command (ADR 0011 decision 8: "core's bin runs `init`, `build`, `check`; every other command is a package declaring
+// `"refract": { "commands": [...] }`; an unknown command names the package to install", Q243). `main` is the whole bin without a process: it takes the
+// arguments, the project folder and two writers, and returns the exit code (conventions C32), so a test runs it in memory.
+//
+// Rules decided here:
+//  - in this step only `build` runs. `init`, `check`, `dev`, `build --watch` and `build --check` answer `cli.not-yet` (exit 2) naming the plan step that adds
+//    them (M1.T8.S1), so a script that calls one fails loudly, never quietly.
+//  - `--json` (C30): stdout carries one envelope and nothing else, whatever the exit code; the text form goes to stdout and logs to stderr. `ok` is true exactly
+//    when the exit code is 0. At exit 2 and 70 the envelope has no `result` and one `cli.usage`, `cli.not-yet` or `cli.internal` message.
+//  - exit codes (C32): 0 no errors; 1 any error message of the theme, the build or an adapter instance (the other instances' files are still written, ADR 0006
+//    decision 2); 2 usage: an unknown command or flag, no config and no theme, a config that does not load or check; 70 an internal error (the stack to stderr).
+//  - with no config file the defaults apply (ADR 0006 decision 2) when `theme.ts` or `theme.json` is in the folder; with neither it is a usage error.
+//  - a file an adapter instance prints goes under the theme's folder: the first instance of an adapter prints where the adapter says (`theme.css` is
+//    `<out>/theme.css`), a later instance of the same adapter under `<out>/<name>/`, an instance with `out` under `<out>/<its out>/` (ADR 0010 decision 11).
+//  - Q769: a config that loads and fails its shape check is messages at exit 1; exit 2 is for what stops the run before a build can start: `cli.usage`, `cli.not-yet`, a config
+//    that can't be read (`config.load-failed`, `shape.json-syntax`, `config.two-files`), no theme found. A theme file the config names that is missing is exit 1 (the project's fault).
+//  - Q770: the defaults are core's: `CONFIG_DEFAULTS` and `resolveConfig`. The CLI only says which file is the theme when `themes` is not written (`theme.ts`, `theme.js` or
+//    `theme.json`; two present is an error naming both).
+//  - Q771: an adapter is loaded with `import()` from the project: a built-in short name (`css`) is `@refractkit/<name>` (then 0.1's `@theme-registry/refract-<name>` until the
+//    0.2 packages are published); anything else is a package name (scoped or not) or a path, as written. A module that throws while loading is one `adapter.failed`.
+//  - Q768: a dispatched command runs the package's `refract.bin` (or its `bin.refract`) as `node <bin> <command> <args>`, as git and oclif do: one bin serves every command the
+//    package declares. Stdio is passed through; SIGINT and SIGTERM are forwarded to the child and the run ends with its code (128 + the signal when it dies of one).
+//    A package that declares a command core runs itself gets a `cli.usage` warning and is not dispatched to.
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { constants as osConstants } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { createRequire } from "node:module";
+import { build, formatMessage, parseJson } from "../build.js";
+import type { Locator } from "../build.js";
+import { CONFIG_DEFAULTS, resolveConfig } from "../config.js";
+import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
+import { CORE_COMMANDS, coreClaims, lookup, packageDir } from "./commands.js";
+import { loadConfig } from "./config.js";
+import { importConfigModule } from "./load-module.js";
+
+// The CLI's version is the package's: `src/cli/` and `dist/cli/` are both two folders under the package.json. (core/version.ts is not reachable from cli/: the import-direction rule.)
+const VERSION = ((): string => {
+  try {
+    return (JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "package.json"), "utf8")) as { version: string }).version;
+  } catch {
+    return "unknown";
+  }
+})();
+
+export interface Writer {
+  write(text: string): unknown;
+}
+export interface MainOptions {
+  /** The project folder. */
+  cwd: string;
+  stdout: Writer;
+  stderr: Writer;
+  /** Hand a dispatched command the real stdio (the bin does); false pipes its output into the writers (tests). */
+  inherit?: boolean;
+}
+
+const HELP = `refract ${VERSION}
+
+usage: refract <command> [options]
+
+commands:
+  build        print the theme with the adapters of refract.config.* into ./refract/ (or the config's out)
+  init, check  not available yet
+  other commands come from installed packages that declare them (for example @refractkit/tools: diff, lint, names)
+
+options for build:
+  --json       one JSON envelope on stdout
+  --strict     warnings about unbuilt features become errors
+  --only <n>   build only the named themes or adapter instances (comma separated)
+  --help       this text
+  --version    the version
+
+run it in the project folder: the one with refract.config.* (optional) and theme.ts or theme.json
+`;
+
+const msg = (code: "cli.usage" | "cli.internal" | "cli.not-yet", problem: string, fix: string, level: Message["level"] = "error"): Message => ({ code, level, path: "", problem, fix });
+const counts = (ms: readonly Message[]): { error: number; warning: number; note: number } => ({
+  error: ms.filter((m) => m.level === "error").length,
+  warning: ms.filter((m) => m.level === "warning").length,
+  note: ms.filter((m) => m.level === "note").length,
+});
+const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? "" : "s"}`;
+/** C31's counts line: `1 error, 2 warnings`. */
+const countsLine = (c: { error: number; warning: number; note: number }): string => [plural(c.error, "error"), ...(c.warning > 0 ? [plural(c.warning, "warning")] : []), ...(c.note > 0 ? [plural(c.note, "note")] : [])].join(", ");
+
+interface Run {
+  json: boolean;
+  command: string;
+  out: MainOptions;
+}
+/** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
+function finish(r: Run, code: number, messages: Message[], result?: unknown, summary?: string): number {
+  const c = counts(messages);
+  if (r.json) {
+    const envelope = { refract: VERSION, command: r.command, ok: code === 0, counts: c, messages, findings: [] as Message[], ...(result !== undefined && code <= 1 && { result }) };
+    r.out.stdout.write(`${JSON.stringify(envelope)}\n`);
+    return code;
+  }
+  // the note about having no config file is data for a tool (kept in --json), not a line a person needs
+  for (const m of messages) if (m.code !== "config.no-config") r.out.stderr.write(`${formatMessage(m)}\n`);
+  if (summary !== undefined) r.out.stdout.write(`${summary}\n`);
+  if (code <= 1) r.out.stdout.write(`${countsLine(c)}\n`);
+  return code;
+}
+
+interface BuildFlags {
+  json: boolean;
+  strict: boolean;
+  only: string[];
+  watch: boolean;
+  check: boolean;
+}
+/** The flags of `build`; the first one it does not know is a usage error. */
+function buildFlags(args: readonly string[]): BuildFlags | string {
+  const f: BuildFlags = { json: false, strict: false, only: [], watch: false, check: false };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === "--json") f.json = true;
+    else if (a === "--strict") f.strict = true;
+    else if (a === "--watch") f.watch = true;
+    else if (a === "--check") f.check = true;
+    else if (a === "--only" || a.startsWith("--only=")) {
+      const v = a === "--only" ? args[++i] : a.slice("--only=".length);
+      if (v === undefined || v === "" || v.startsWith("-")) return "--only needs the names of the themes or adapter instances to build";
+      f.only.push(...v.split(",").filter((n) => n !== ""));
+    } else return a.startsWith("-") ? `unknown option ${a}` : `unexpected argument ${a}`;
+  }
+  return f;
+}
+
+const readPackageName = (cwd: string): { name?: string } | undefined => {
+  try {
+    const v = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")) as { name?: unknown };
+    return typeof v.name === "string" ? { name: v.name } : {};
+  } catch {
+    return undefined;
+  }
+};
+
+/** The `use` values that are a first-party adapter's short name (ADR 0010 decision 11): core's table of them, as the config check reads it. */
+const SHORT_NAMES = ["css", "scss", "styled-components", "json", "dtcg", "react-native", "swift", "kotlin"];
+/** What an adapter name stands for, in the order it is tried: a short name is `@refractkit/<name>`, then 0.1's name; a path or a package name is itself. */
+const adapterPackages = (use: string): string[] => (SHORT_NAMES.includes(use) ? [`@refractkit/${use}`, `@theme-registry/refract-${use}`] : [use]);
+/** The package a person can install for a short name today (0.2's names are not published). */
+const installable = (use: string): string => (SHORT_NAMES.includes(use) ? `@theme-registry/refract-${use}` : use);
+
+/** The file a package folder loads as: its `exports["."]` under the conditions in `order`, else `module`, `main`, `index.js`. */
+function entryOf(dir: string, order: readonly string[] = ["import", "node", "default", "require"]): string | undefined {
+  try {
+    const json = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { exports?: unknown; module?: string; main?: string };
+    const pick = (x: unknown): string | undefined => {
+      if (typeof x === "string") return x;
+      if (typeof x !== "object" || x === null) return undefined;
+      for (const k of order) {
+        const v = pick((x as Record<string, unknown>)[k]);
+        if (v !== undefined) return v;
+      }
+      return undefined;
+    };
+    const ex = json.exports;
+    const rel = pick(typeof ex === "object" && ex !== null && "." in ex ? (ex as Record<string, unknown>)["."] : ex) ?? json.module ?? json.main ?? "index.js";
+    return resolve(dir, rel);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The one place a dynamic import is made: Node's own `import()` of a file URL. */
+const nativeImport = (url: string): Promise<{ default?: unknown }> => import(/* @vite-ignore */ url) as Promise<{ default?: unknown }>;
+
+/**
+ * Imports each named adapter from the project. A name that is not installed is left out (`build` reports it as a failed instance); one that throws while it loads is one
+ * `adapter.failed`, and its `adapter.not-installed` is dropped (Q771). Returns the adapters by `use`, and the `use` values that failed.
+ */
+async function loadAdapters(cwd: string, uses: readonly string[], messages: Message[]): Promise<{ adapters: Record<string, unknown>; failed: Set<string> }> {
+  const found: Record<string, unknown> = {};
+  const failed = new Set<string>();
+  for (const use of uses) {
+    let file: string | undefined;
+    let cjs: string | undefined;
+    if (use.startsWith(".") || isAbsolute(use)) file = existsSync(resolve(cwd, use)) ? resolve(cwd, use) : undefined;
+    else
+      for (const p of adapterPackages(use)) {
+        const dir = packageDir(cwd, p);
+        file = dir === undefined ? undefined : entryOf(dir);
+        if (file !== undefined) {
+          cjs = entryOf(dir!, ["require", "node", "default", "import"]);
+          break;
+        }
+      }
+    if (file === undefined) continue;
+    try {
+      // a package's CommonJS build first, through `require`: an ES build in a package with no `"type"` makes Node print a warning on every run. A module `require` cannot
+      // load (an ES module with a top-level await, or one only the "import" condition names) goes through `import()`.
+      let loaded: { default?: unknown } | undefined;
+      if (cjs !== undefined && !cjs.endsWith(".mjs")) {
+        try {
+          loaded = createRequire(join(cwd, "package.json"))(cjs) as { default?: unknown };
+        } catch (e) {
+          const c = (e as { code?: string }).code;
+          if (c !== "ERR_REQUIRE_ESM" && c !== "ERR_REQUIRE_ASYNC_MODULE") throw e;
+        }
+      }
+      const mod = loaded ?? (await nativeImport(pathToFileURL(file).href));
+      const d = mod.default as { default?: unknown } | undefined;
+      found[use] = d !== null && typeof d === "object" && d.default !== undefined ? d.default : d;
+    } catch (e) {
+      failed.add(use);
+      messages.push({ code: "adapter.failed", level: "error", path: "adapters", problem: `the adapter ${JSON.stringify(use)} could not be loaded: ${e instanceof Error ? e.message.split("\n")[0]! : String(e)}`, fix: "reinstall the package, or remove the instance" });
+    }
+  }
+  return { adapters: found, failed };
+}
+
+const usesOf = (list: readonly unknown[]): string[] =>
+  list.flatMap((a) => (typeof a === "string" ? [a] : typeof a === "object" && a !== null && typeof (a as { use?: unknown }).use === "string" ? [(a as { use: string }).use] : []));
+
+interface ThemeSource {
+  raw: unknown;
+  json: boolean;
+  file?: string;
+  locate?: Locator;
+  messages: Message[];
+}
+let themeLoads = 0;
+/** Reads one theme entry: a `.json` with positions, a `.ts` or `.js` as a module, an object as it is. */
+async function readTheme(cwd: string, t: ResolvedTheme): Promise<ThemeSource | undefined> {
+  if (typeof t.theme !== "string") return { raw: t.theme, json: false, messages: [] };
+  const file = resolve(cwd, t.theme);
+  const shown = relative(cwd, file).split(sep).join("/");
+  if (!existsSync(file)) return { raw: undefined, json: false, messages: [{ code: "config.load-failed", level: "error", path: "", problem: `the theme file ${shown} does not exist`, fix: "write the path of the theme in themes, or add the file", file: shown }] };
+  if (file.endsWith(".json")) {
+    const parsed = parseJson(readFileSync(file, "utf8"), shown);
+    return parsed.data === undefined ? { raw: undefined, json: true, file: shown, messages: parsed.messages } : { raw: parsed.data, json: true, file: shown, locate: parsed.locate, messages: [] };
+  }
+  const r = await importConfigModule(file, ++themeLoads);
+  if ("failure" in r) return { raw: undefined, json: false, file: shown, messages: [{ code: "config.load-failed", level: "error", path: "", problem: r.failure.problem, fix: r.failure.fix, file: shown, ...(r.failure.line !== undefined && { line: r.failure.line }) }] };
+  return { raw: r.data, json: false, file: shown, messages: [] };
+}
+
+/** Writes an instance's file under `dir`; a path that would leave the folder is refused (the build already normalises them). */
+function write(dir: string, rel: string, contents: string | Uint8Array): number {
+  const target = resolve(dir, rel);
+  const inside = relative(dir, target);
+  if (inside === "" || inside.startsWith("..") || isAbsolute(inside)) throw new Error(`a file path leaves the output folder: ${rel}`);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, contents);
+  return typeof contents === "string" ? Buffer.byteLength(contents) : contents.byteLength;
+}
+
+/** Codes of a config that could not be read at all: exit 2 (conventions C32: "a config that doesn't load"). A config that loads and fails its check is exit 1 (Q769). */
+const UNREADABLE = new Set(["config.load-failed", "shape.json-syntax", "config.two-files"]);
+/** Codes about the config or an adapter instance, not a theme: said once however many themes are built. */
+const ONCE = /^(?:config|adapter|cli)\./;
+const keyOf = (m: Message): string => JSON.stringify(ONCE.test(m.code) ? [m.code, m.path, m.problem] : [m.code, m.path, m.problem, m.theme ?? "", m.file ?? ""]);
+
+const probeTheme = (cwd: string): { file?: string; both?: string[] } => {
+  const have = ["theme.ts", "theme.js", "theme.json"].filter((f) => existsSync(join(cwd, f)));
+  return have.length > 1 ? { both: have } : have.length === 1 ? { file: have[0]! } : {};
+};
+
+async function runBuild(r: Run, args: readonly string[]): Promise<number> {
+  const t0 = performance.now();
+  const flags = buildFlags(args);
+  if (typeof flags === "string") return finish(r, 2, [msg("cli.usage", flags, "run refract --help for the options")]);
+  r.json = flags.json;
+  if (flags.watch || flags.check) {
+    const which = flags.watch ? "--watch" : "--check";
+    return finish(r, 2, [msg("cli.not-yet", `build ${which} is not available yet (plan step M1.T8.S1)`, "run refract build without it for now")]);
+  }
+  const cwd = r.out.cwd;
+  const loaded = await loadConfig(cwd);
+  if (loaded.config === undefined) return finish(r, loaded.messages.some((m) => UNREADABLE.has(m.code)) ? 2 : 1, loaded.messages);
+  const messages: Message[] = [...loaded.messages];
+  for (const c of coreClaims(cwd)) messages.push(msg("cli.usage", `${c.package} declares ${c.command}, which core runs itself: it is not used`, `remove ${c.command} from the commands of ${c.package}, or use another name`, "warning"));
+  const config = loaded.config;
+  // no `themes` written: the theme is the file the folder holds (Q770); core's defaults decide everything else
+  let defaultTheme: string | undefined;
+  if ((config as { themes?: unknown }).themes === undefined) {
+    const probe = probeTheme(cwd);
+    if (probe.both !== undefined) return finish(r, 2, [{ code: "config.two-files", level: "error", path: "", problem: `two theme files: ${probe.both.join(" and ")}`, fix: "keep one of them, or name the theme in themes" }]);
+    if (probe.file === undefined) return finish(r, 2, [...messages, msg("cli.usage", "no theme found: no theme.ts, theme.js or theme.json in this folder", "create theme.ts (or theme.json) here, or run refract from the project root")]);
+    defaultTheme = `./${probe.file}`;
+  }
+  const written = (config as { adapters?: unknown[] }).adapters;
+  const instances = written !== undefined && written.length > 0 ? written : (CONFIG_DEFAULTS.adapters as unknown[]);
+  // `build` prints with no adapter when none is written: the list core's defaults name is handed to it
+  const full = { ...config, adapters: instances } as RefractConfig;
+  const packageJson = readPackageName(cwd);
+  const resolved = resolveConfig(full, { dir: cwd, ...(packageJson !== undefined && { packageJson }), ...(defaultTheme !== undefined && { defaultTheme }), ...(flags.only.length > 0 && { only: flags.only }) });
+  if (resolved.config === undefined) return finish(r, 1, [...messages, ...resolved.messages]);
+  const rc: ResolvedConfig = resolved.config;
+  const { adapters, failed } = await loadAdapters(cwd, usesOf(instances), messages);
+
+  // `--only`: the themes named (all when only instances are named) and the instances named (all when only themes are named)
+  const only = rc.only;
+  const wantTheme = (t: ResolvedTheme): boolean => only === undefined || only.themes.length === 0 ? true : only.themes.includes(t.name);
+  const wantInstance = (i: number): boolean => only === undefined || only.instances.length === 0 || only.instances.includes(rc.adapters[i]!.name);
+  const chosen = instances.filter((_, i) => wantInstance(i));
+  const built = rc.themes.filter((t) => t.kind === "unscoped" && t.out !== undefined && wantTheme(t));
+  const seen = new Set(messages.map(keyOf));
+  const results: { theme: ResolvedTheme; outputs: Record<string, Record<string, string | Uint8Array>> }[] = [];
+  const toMessage = (m: Message): Message => {
+    if (m.code === "adapter.not-installed") {
+      const use = (/the adapter "([^"]+)"/.exec(m.problem) ?? [])[1];
+      // the package a person can install today, and no init line until init exists; an adapter message is not about the theme file
+      const { file: _file, ...rest } = m;
+      return use === undefined ? rest : { ...rest, fix: `install it: npm install -D ${installable(use)}; or remove the instance` };
+    }
+    if (m.code.startsWith("adapter.")) {
+      const { file: _file, ...rest } = m;
+      return rest;
+    }
+    return m;
+  };
+  for (const t of built) {
+    const src = await readTheme(cwd, t);
+    if (src === undefined || src.raw === undefined) {
+      messages.push(...(src?.messages ?? []));
+      continue;
+    }
+    messages.push(...src.messages);
+    const result = await build(src.raw, { ...full, adapters: chosen } as RefractConfig, {
+      theme: t.name,
+      dir: cwd,
+      adapters,
+      json: src.json,
+      strict: flags.strict,
+      ...(defaultTheme !== undefined && { defaultTheme }),
+      ...(src.file !== undefined && { file: src.file }),
+      ...(src.locate !== undefined && { locate: src.locate }),
+      ...(packageJson !== undefined && { packageJson }),
+    });
+    for (const raw of result.messages) {
+      const m = toMessage(raw);
+      // an adapter that failed to load is said once, as `adapter.failed`
+      if (m.code === "adapter.not-installed" && [...failed].some((u) => new RegExp(`the adapter "${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`).test(raw.problem))) continue;
+      const k = keyOf(m);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      messages.push(m);
+    }
+    results.push({ theme: t, outputs: result.outputs });
+  }
+
+  // the files: whatever the instances printed is written, even when another instance failed (ADR 0006 decision 2)
+  const files: { path: string; bytes: number }[] = [];
+  for (const { theme, outputs } of results) {
+    for (const [i, instance] of rc.adapters.entries()) {
+      const printed = outputs[instance.name];
+      if (printed === undefined || !wantInstance(i)) continue;
+      const first = rc.adapters.findIndex((a) => a.use === instance.use) === i;
+      const under = instance.out ?? (first ? "" : instance.name);
+      for (const [path, contents] of Object.entries(printed)) {
+        const dir = resolve(cwd, theme.out!);
+        const target = join(under, path);
+        files.push({ path: relative(cwd, join(dir, target)).split(sep).join("/"), bytes: write(dir, target, contents) });
+      }
+    }
+  }
+  const ms = Math.round(performance.now() - t0);
+  const code = messages.some((m) => m.level === "error") ? 1 : 0;
+  const outs = built.map((t) => t.out!);
+  const out = outs[0] ?? rc.out;
+  const summary = files.length === 0 && code !== 0 ? undefined : `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`;
+  return finish(r, code, messages, { files, out }, summary);
+}
+
+/** The signals the bin answers: forwarded to a child command, else the run ends with the shell's code for it. */
+const SIGNALS = [["SIGINT", 130], ["SIGTERM", 143]] as const;
+
+/** Runs a package's command as `node <bin> <command> <args>`; resolves with the code the child exits with, rejects when it cannot be started. */
+function dispatch(bin: string, command: string, args: readonly string[], o: MainOptions): Promise<number> {
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [bin, command, ...args], { cwd: o.cwd, stdio: o.inherit === true ? "inherit" : ["inherit", "pipe", "pipe"] });
+    if (o.inherit !== true) {
+      child.stdout?.on("data", (d: Buffer) => o.stdout.write(d.toString()));
+      child.stderr?.on("data", (d: Buffer) => o.stderr.write(d.toString()));
+    }
+    // a signal the bin gets goes to the child; the run ends on the child's own exit, with its code
+    const forward = SIGNALS.map(([sig]) => {
+      const f = (): void => void child.kill(sig);
+      if (o.inherit === true) process.on(sig, f);
+      return [sig, f] as const;
+    });
+    const clear = (): void => forward.forEach(([sig, f]) => process.off(sig, f));
+    child.on("error", (e) => (clear(), fail(e)));
+    child.on("close", (code, signal) => (clear(), done(code ?? 128 + (signal !== null ? ((osConstants.signals as Record<string, number>)[signal] ?? 0) : 0))));
+  });
+}
+
+/** The `refract` bin without a process: arguments in, exit code out. */
+export async function main(argv: readonly string[], o: MainOptions): Promise<number> {
+  const [command, ...rest] = argv;
+  const r: Run = { json: argv.includes("--json") && command === "build", command: command ?? "", out: o };
+  try {
+    if (command === undefined || command === "--help" || command === "-h" || command === "help") {
+      o.stdout.write(HELP);
+      return 0;
+    }
+    if (command === "--version" || command === "-v") {
+      o.stdout.write(`${VERSION}\n`);
+      return 0;
+    }
+    if (command.startsWith("-")) return finish(r, 2, [msg("cli.usage", `unknown option ${command}`, "run refract --help")]);
+    if (CORE_COMMANDS.includes(command) && (rest.includes("--help") || rest.includes("-h"))) {
+      o.stdout.write(HELP);
+      return 0;
+    }
+    if (command === "build") return await withSignals(o, () => runBuild(r, rest));
+    if (CORE_COMMANDS.includes(command)) {
+      r.json = rest.includes("--json");
+      return finish(r, 2, [msg("cli.not-yet", `${command} is not available yet (plan step M1.T8.S1)`, "only build runs in this version")]);
+    }
+    const found = lookup(o.cwd, command);
+    r.json = rest.includes("--json");
+    if (found.kind === "conflict") return finish(r, 2, [msg("cli.usage", `the command ${command} is declared by ${found.packages.join(" and ")}`, `remove one of them from the project's dependencies`)]);
+    if (found.kind === "unknown")
+      return finish(r, 2, [msg("cli.usage", `unknown command ${command}`, found.install !== undefined ? `install ${found.install} (npm install -D ${found.install}) to get it` : "run refract --help for the commands")]);
+    const p = found.package;
+    if (p.binOutside !== undefined) return finish(r, 2, [msg("cli.usage", `${p.name} declares a bin outside its folder (${p.binOutside}): it is not run`, `update ${p.name}`)]);
+    if (p.bin === undefined) return finish(r, 2, [msg("cli.usage", `${p.name} declares ${command} and has no bin to run it`, `update ${p.name}`)]);
+    if (!existsSync(p.bin)) return finish(r, 2, [msg("cli.usage", `${p.name} declares ${command} and its bin ${relative(o.cwd, p.bin)} does not exist`, `reinstall ${p.name}`)]);
+    return await dispatch(p.bin, command, rest, o);
+  } catch (e) {
+    const text = e instanceof Error ? (e.stack ?? e.message) : String(e);
+    o.stderr.write(`${text}\nrefract hit an internal error: please report it at https://github.com/theme-registry/refract/issues\n`);
+    if (r.json) return finish(r, 70, [msg("cli.internal", e instanceof Error ? e.message : String(e), "please report it")]);
+    return 70;
+  }
+}
+
+/** While a run that has no child goes on, a signal ends it with 130 or 143 (the bin only). */
+async function withSignals<T>(o: MainOptions, run: () => Promise<T>): Promise<T> {
+  if (o.inherit !== true) return run();
+  const handlers = SIGNALS.map(([sig, code]) => {
+    const f = (): never => process.exit(code);
+    process.on(sig, f);
+    return [sig, f] as const;
+  });
+  try {
+    return await run();
+  } finally {
+    for (const [sig, f] of handlers) process.off(sig, f);
+  }
+}

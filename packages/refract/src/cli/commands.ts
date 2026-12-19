@@ -1,0 +1,111 @@
+// Command discovery (ADR 0011 decision 8): core's bin runs `init`, `build` and `check`; every other command is a package that declares
+// `"refract": { "commands": ["diff"] }` in its `package.json`. Core finds the installed ones among the project's direct dependencies and devDependencies,
+// each looked up the way Node looks a package up from the project folder (its `node_modules`, then the parents'), so a pnpm or workspace layout works.
+// An unknown command names the package to install when it is one of ours (Q243); a command two packages claim is a usage error naming both.
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
+
+/** What an installed package says about itself: the commands it adds and the script that runs them. */
+export interface CommandPackage {
+  name: string;
+  commands: readonly string[];
+  /** Absolute path of the script `node` runs; absent when the package declares commands and no bin. */
+  bin?: string;
+  /** The bin was written so that it leaves the package folder: it is not run (F13). */
+  binOutside?: string;
+}
+
+/** Commands of the first-party packages, for the "install this" line (ADR 0011 decision 8's grouping; the names are provisional there). */
+export const FIRST_PARTY: Readonly<Record<string, string>> = {
+  names: "@refractkit/tools",
+  add: "@refractkit/tools",
+  requires: "@refractkit/tools",
+  explain: "@refractkit/tools",
+  lint: "@refractkit/tools",
+  audit: "@refractkit/tools",
+  diff: "@refractkit/tools",
+  migrate: "@refractkit/migrate",
+  skills: "@refractkit/skills",
+};
+
+/** The commands core's own bin runs, and the ones it will run later (said `cli.not-yet` until then). */
+export const CORE_COMMANDS: readonly string[] = ["init", "build", "check", "dev"];
+
+const readJson = (file: string): Record<string, unknown> | undefined => {
+  try {
+    const v: unknown = JSON.parse(readFileSync(file, "utf8"));
+    return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** The top of the lookup: the project folder, or the workspace root above it (a `pnpm-workspace.yaml`, or a `package.json` with `workspaces`), where hoisted packages live. */
+export function lookupRoot(dir: string): string {
+  const start = resolve(dir);
+  for (let d = dirname(start); ; d = dirname(d)) {
+    if (existsSync(join(d, "pnpm-workspace.yaml")) || readJson(join(d, "package.json"))?.["workspaces"] !== undefined) return d;
+    if (dirname(d) === d) break;
+  }
+  return start;
+}
+
+/** The folder of an installed package, looked up from `dir` upwards to the project (or its workspace root), never beyond; undefined when it is not installed. */
+export function packageDir(dir: string, name: string): string | undefined {
+  const top = lookupRoot(dir);
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    const p = join(d, "node_modules", name);
+    if (existsSync(join(p, "package.json"))) return p;
+    if (d === top || dirname(d) === d) return undefined;
+  }
+}
+
+/** The `refract` field of a package's `package.json`, as a `CommandPackage`; undefined when it adds no command. */
+function describe(name: string, dir: string): CommandPackage | undefined {
+  const json = readJson(join(dir, "package.json"));
+  const field = json?.["refract"];
+  const commands = typeof field === "object" && field !== null ? (field as Record<string, unknown>)["commands"] : undefined;
+  if (!Array.isArray(commands)) return undefined;
+  const list = commands.filter((c): c is string => typeof c === "string" && c !== "");
+  if (list.length === 0) return undefined;
+  const own = (field as Record<string, unknown>)["bin"];
+  const bin = json?.["bin"];
+  const rel = typeof own === "string" ? own : typeof bin === "object" && bin !== null && typeof (bin as Record<string, unknown>)["refract"] === "string" ? ((bin as Record<string, unknown>)["refract"] as string) : undefined;
+  if (rel === undefined) return { name, commands: list };
+  const abs = resolve(dir, rel);
+  // a package's bin stays inside the package: `"../../x"` would run a file the package does not own
+  return abs.startsWith(resolve(dir) + sep) ? { name, commands: list, bin: abs } : { name, commands: list, binOutside: rel };
+}
+
+/** Every installed package among the project's direct dependencies that declares commands, in the order `package.json` lists them. */
+export function discover(dir: string): CommandPackage[] {
+  const json = readJson(join(dir, "package.json"));
+  if (json === undefined) return [];
+  const names = new Set<string>();
+  for (const key of ["dependencies", "devDependencies"]) {
+    const deps = json[key];
+    if (typeof deps === "object" && deps !== null) for (const n of Object.keys(deps)) names.add(n);
+  }
+  const found: CommandPackage[] = [];
+  for (const name of names) {
+    const where = packageDir(dir, name);
+    const d = where === undefined ? undefined : describe(name, where);
+    if (d !== undefined) found.push(d);
+  }
+  return found;
+}
+
+export type Lookup = { kind: "package"; package: CommandPackage } | { kind: "conflict"; packages: string[] } | { kind: "unknown"; install?: string };
+
+/** Who runs `command`: one installed package, two that claim it, or nobody (with the first-party package to install, when it is one of ours). */
+export function lookup(dir: string, command: string): Lookup {
+  const claimed = discover(dir).filter((p) => p.commands.includes(command));
+  if (claimed.length === 1) return { kind: "package", package: claimed[0]! };
+  if (claimed.length > 1) return { kind: "conflict", packages: claimed.map((p) => p.name) };
+  const install = Object.prototype.hasOwnProperty.call(FIRST_PARTY, command) ? FIRST_PARTY[command] : undefined;
+  return { kind: "unknown", ...(install !== undefined && { install }) };
+}
+
+/** The installed packages that declare a command core runs itself: they are never dispatched to, and the CLI says so (ADR 0011 decision 8). Pairs of package and command. */
+export const coreClaims = (dir: string): { package: string; command: string }[] =>
+  discover(dir).flatMap((p) => p.commands.filter((c) => CORE_COMMANDS.includes(c)).map((c) => ({ package: p.name, command: c })));

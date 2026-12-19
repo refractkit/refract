@@ -4,7 +4,7 @@ import external from 'rollup-plugin-peer-deps-external';
 
 // @theme-registry/refract, 0.2 clean room. Four entries for now: the public barrel, the adapter entry
 // (`@theme-registry/refract/adapter`: core's output interface and naming helper) and the config entry (`/config`: the config check, grammar and defaults). The `/build` entry is `build()` bound to the subsystems (a theme file does not import it). The cli bundle comes with its own subtask.
-export default {
+const lib = {
   input: {
     index: 'src/index.ts',
     adapter: 'src/adapter.ts',
@@ -17,3 +17,14 @@ export default {
   ],
   plugins: [external(), typescript({ tsconfig: './tsconfig.json' }), terser()]
 };
+
+// The bin: one CommonJS file with a shebang (`dist/cli/bin.js`; the package has no "type"), its own bundle so no entry above changes. Node built-ins and the project's own modules stay
+// external; `import()` stays a real dynamic import in the output (rollup's `dynamicImportInCjs`), which is how a config or a theme loads with Node's type stripping.
+const bin = {
+  input: { 'cli/bin': 'src/cli/bin.ts' },
+  external: [/^node:/, 'child_process', 'module', 'fs', 'os', 'path', 'url'],
+  output: { dir: 'dist', format: 'cjs', sourcemap: false, entryFileNames: '[name].js', chunkFileNames: '_[name]-[hash].js', banner: '#!/usr/bin/env node', dynamicImportInCjs: true },
+  plugins: [typescript({ tsconfig: './tsconfig.json', declaration: false, declarationDir: undefined }), terser()]
+};
+
+export default [lib, bin];

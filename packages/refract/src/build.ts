@@ -7,6 +7,7 @@ import { SUBSYSTEMS } from "./subsystems/index.js";
 export const build = createBuild(SUBSYSTEMS);
 export type { BuildAdapter, BuildOptions, BuildResult, Files, StageTrace } from "./core/build/build.js";
 export type { Message } from "./core/messages/index.js";
+export { formatMessage } from "./core/messages/index.js";
 export { parseJson } from "./core/build/json-positions.js";
 export type { Locator, ParsedJson, Range } from "./core/build/json-positions.js";
 export type { LoadedLayer } from "./core/model/merge.js";
