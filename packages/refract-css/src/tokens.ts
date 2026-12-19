@@ -179,12 +179,12 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     return { text: `${name(e.path)}: ${text};`, value: text, reads };
   }
 
+  // every mode of the registry prints its toggle lines, whatever its value count and `flip`, whether or not a token or an island reads them (Q825, which narrows Q810): adding an island never changes this file (goal 6).
+  // The generated `brand` mode is the exception: its lines print where a declaration reads them, below.
   const used = new Set<string>();
+  for (const m of ordered) if (m.info.generated !== true) used.add(m.name);
+  // only a generated mode's toggles are decided by the declarations that read them
   for (const { blocks } of plan.values()) for (const d of blocks.values()) d.reads.forEach((m) => used.add(m));
-  // every user-flipped mode some token varies by prints its toggle lines, read here or not, so that an island's file (which reads them, Q774) never changes the main sheet when it is added (goal 6, Q810)
-  for (const path of plan.keys()) for (const m of tokenOf.get(path)!.vary ?? []) if (modes[m]?.generated !== true) used.add(m); // a token left out of every block (Q778) needs none
-  // a mode only an island's declarations read (a table the island adds on a mode no main token varies by) still counts
-  for (const scope of model.scopes ?? []) scope.reads.forEach((m) => used.add(m));
   const toggles = (m: ModeRef, on: Mode): string[] => (used.has(m.name) ? toggleValues(m.info).map((w) => `${core.toggleName(m.name, wordOf(w), { prefix })}: ${w === on ? "initial" : "var(--_,)"};`) : []);
   const scheme = (mode: ModeRef, value: Mode): string[] => {
     const v = mode === schemeMode ? schemeOf(value) : undefined;

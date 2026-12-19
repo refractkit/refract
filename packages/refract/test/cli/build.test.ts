@@ -2,8 +2,9 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { gzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { main } from "../../src/cli/index";
 
@@ -350,6 +351,19 @@ describe("6. review fixes (Q768-Q773)", () => {
     const r = await run(project({ "refract.config.json": CONFIG, "theme.json": theme, "package.json": '{"name":"app"}' }), "build");
     expect(r.out).toMatch(/derivations: [^\n]*derivations\.js, \d+ bytes \(\d+ gzip\)/);
     expect((await run(project({ "refract.config.json": CONFIG, "theme.json": JSON.stringify({ format: 2, colors: { ink: "#336699" } }), "package.json": '{"name":"app"}' }), "build")).out).not.toContain("derivations:");
+  });
+  it("Q823: the --json summary and the text form carry the size build() measured: the written file's raw bytes and gzip -9", async () => {
+    const theme = JSON.stringify({ format: 2, colors: { ink: "#336699", soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } });
+    const dir = project({ "refract.config.json": CONFIG, "theme.json": theme, "package.json": '{"name":"app"}' });
+    const d = envelope((await run(dir, "build", "--json")).out).result.summary.themes[0].derivations;
+    const text = readFileSync(join(dir, "refract", "derivations.js"));
+    expect(d).toEqual({ file: expect.stringMatching(/derivations\.js$/), raw: text.length, gzip: gzipSync(text, { level: 9 }).length });
+    expect((await run(dir, "build")).out).toContain(`${d.file}, ${d.raw} bytes (${d.gzip} gzip)`);
+    // build() given the same gzip -9 the CLI passes gives the same summary: the CLI adds nothing of its own (and without gzipSize there would be no gzip, so the test above fails if the CLI stops passing it)
+    const { build } = (await import(pathToFileURL(join(PKG, "dist", "build.esm.js")).href)) as typeof import("../../src/build");
+    const { css } = (await import(pathToFileURL(join(CSS_PKG, "dist", "index.esm.js")).href)) as { css: unknown };
+    const direct = await build(JSON.parse(theme), { prefix: "app", adapters: ["css"] } as never, { gzipSize: (b: Uint8Array) => gzipSync(b, { level: 9 }).length, adapters: { css } } as never);
+    expect({ raw: direct.summary!.derivations!.raw, gzip: direct.summary!.derivations!.gzip }).toEqual({ raw: d.raw, gzip: d.gzip });
   });
   it("Q793: the text form prints one line per padded mode before the wrote line, and none when nothing is padded", async () => {
     const dir = project({ "refract.config.json": CONFIG, "theme.json": SIZED, "package.json": '{"name":"app"}' });

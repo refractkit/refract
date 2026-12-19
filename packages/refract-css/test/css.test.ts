@@ -291,17 +291,18 @@ describe("review fixes (122c)", () => {
     expect(r.messages.filter((x) => x.level === "error")).toEqual([]);
     const file = r.outputs["css"]!["theme.css"] as string;
     expect(file).not.toContain("--df-colors-t");
-    expect(file).not.toMatch(/--df-tone-/); // nothing prints a leg over tone: the token that would have is gone
+    expect(file).not.toMatch(/var\(--df-tone-/); // nothing prints a leg over tone: the token that would have is gone (its toggle lines print all the same, Q822)
+    expect(file).toMatch(/--df-tone-calm: initial/);
     expect(file).toContain("--df-colors-u");
     const m = r.messages.filter((x) => x.code === "css.no-form");
     expect(m).toHaveLength(1);
     expect(m[0]!.problem).toContain("colors.t");
     expect(m[0]!.problem).toContain("left out of theme.css");
   });
-  it("a bound mode no declaration varies with and that sets no scheme prints no binding rule (F6)", async () => {
+  it("a bound mode no declaration varies with and that sets no scheme prints its toggle lines only, binding included, and no scheme (F6, Q822)", async () => {
     const { file } = await run({ format: 2, modes: { contrast: { values: ["normal", "more"], bind: { more: "(prefers-contrast: more)" } } }, colors: { ink: "#111111" } });
-    expect(file).not.toContain("@media");
-    expect(file).not.toContain("[data-df-contrast");
+    expect(file).toMatch(/@media \(prefers-contrast: more\) \{\s+:root:not\(:where\(\[data-df-contrast\]\)\) \{\s+--df-contrast-normal: var\(--_,\);\s+--df-contrast-more: initial;\s+\}\s+\}/);
+    expect([...rulesOf(file).keys()]).toEqual([":root", '[data-df-contrast="normal"]', '[data-df-contrast="more"]']);
     expect(file).not.toContain("color-scheme");
   });
   it("every leaf of the nested expression is the value of its own combination", async () => {

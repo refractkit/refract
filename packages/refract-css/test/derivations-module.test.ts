@@ -137,6 +137,28 @@ describe("derivations.js", () => {
   });
 });
 
+describe("the build summary names the module (Q823)", () => {
+  const theme = { format: 2, colors: { ink: "#336699", soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } };
+  const withSize = (gzipSize?: unknown, extra: R = {}) => build(theme as never, { prefix: "df", adapters: [{ use: "css", ...extra }] } as never, { adapters: { css }, ...(gzipSize !== undefined && { gzipSize }) } as never);
+  it("build() fills summary.derivations from the file the adapter marked: instance/path, raw bytes, and the gzip the caller's gzipSize gives; none with derivations: false", async () => {
+    const r = await withSize((bytes: Uint8Array) => bytes.length - 7);
+    const js = (r.outputs["css"] as Record<string, string>)["derivations.js"]!;
+    expect(r.summary!.derivations).toEqual({ file: "css/derivations.js", raw: Buffer.byteLength(js), gzip: Buffer.byteLength(js) - 7 });
+    expect((await withSize(() => 1, { derivations: false })).summary!.derivations).toBeUndefined();
+  });
+  it("Q827: without gzipSize there is no gzip, never a second number; a gzipSize that throws or returns no number is a warning and the build goes on without gzip", async () => {
+    const none = await withSize();
+    expect(none.summary!.derivations).toEqual({ file: "css/derivations.js", raw: expect.any(Number) });
+    for (const bad of [() => { throw new Error("no zlib"); }, () => "12"]) {
+      const r = await withSize(bad);
+      expect(r.model).toBeDefined();
+      expect(r.summary!.derivations).toEqual({ file: "css/derivations.js", raw: expect.any(Number) });
+      const m = r.messages.filter((x) => x.path === "options.gzipSize");
+      expect(m.map((x) => [x.code, x.level])).toEqual([["build.hook-failed", "warning"]]);
+    }
+  });
+});
+
 describe("one source of the colour functions (Q817): the build and the printed module agree", () => {
   const theme = (colors: R): R => ({ format: 2, colors });
   /** The build's colour of `path` against the module's: the functions applied from the source, mapped once at the end. */

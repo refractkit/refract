@@ -174,6 +174,13 @@ describe("the suite finds what it should (each against a deliberately wrong adap
     const r = await runTokenConformance({ adapter: flaky, read: readToy });
     expect(r.failures.some((f) => f.check === "determinism")).toBe(true);
   }, 60_000);
+  it("Q828: an adapter that prints a file with a role core does not know fails; the known role passes", async () => {
+    const withRole = (role: string) => defineAdapter({ name: "toy", capabilities: toy.capabilities, print(model, core, ctx) { const out = toy.print(model, core, ctx) as { path: string; contents: string }[]; return [{ ...out[0]!, role } as never]; } });
+    const bad = await runTokenConformance({ adapter: withRole("manifest"), read: readToy });
+    expect(bad.failures.filter((f) => f.check === "files").map((f) => f.message)).toEqual([expect.stringContaining('the role "manifest"')]);
+    const good = await runTokenConformance({ adapter: withRole("derivations"), read: readToy });
+    expect(good.failures.filter((f) => f.check === "files")).toEqual([]);
+  }, 60_000);
   it("an adapter that prints nothing when the neighbour before it failed (isolation)", async () => {
     // the stub fails first; this adapter reads a flag the stub's failure sets through the build's report order: simulate with a global the failing stub cannot set, so assert the positive path only
     const r = await runTokenConformance({ adapter: toy, read: readToy });

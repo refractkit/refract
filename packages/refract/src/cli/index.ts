@@ -127,7 +127,7 @@ function scopeLines(summary: BuildSummary, prefix = ""): string[] {
 /** The text form of the derivations module: its file and size, raw and gzip. */
 function derivationLines(summary: BuildSummary, prefix = ""): string[] {
   const d = summary.derivations;
-  return d === undefined ? [] : [`${prefix}derivations: ${d.file}, ${d.raw} bytes (${d.gzip} gzip)`];
+  return d === undefined ? [] : [`${prefix}derivations: ${d.file}, ${d.raw} bytes${d.gzip === undefined ? "" : ` (${d.gzip} gzip)`}`];
 }
 
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
@@ -377,6 +377,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       adapters,
       json: src.json,
       strict: flags.strict,
+      gzipSize: (bytes) => gzipSync(bytes, { level: 9 }).length,
       ...(defaultTheme !== undefined && { defaultTheme }),
       ...(src.file !== undefined && { file: src.file }),
       ...(src.locate !== undefined && { locate: src.locate }),
@@ -392,8 +393,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       messages.push(m);
     }
     results.push({ theme: t, outputs: result.outputs });
-    const module = Object.entries(result.outputs).flatMap(([name, files]) => Object.entries(files as Record<string, string>).filter(([p]) => p === "derivations.js" || p.endsWith("/derivations.js")).map(([p, text]) => ({ file: `${name}/${p}`, raw: Buffer.byteLength(text), gzip: gzipSync(text, { level: 9 }).length })))[0];
-    if (result.summary !== undefined) summaries.push({ theme: t.name, ...(module !== undefined && { derivations: module }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
+    if (result.summary !== undefined) summaries.push({ theme: t.name, ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
 
   // the files: whatever the instances printed is written, even when another instance failed (ADR 0006 decision 2)

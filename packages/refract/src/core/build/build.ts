@@ -102,6 +102,11 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
    */
   brandSelectors?: Readonly<Record<string, string>>;
   /**
+   * The gzip size of a file, for `summary.derivations`: core runs in a Worker and takes no node built-in, so the CLI passes gzip -9 (what the size gates count). Without it `summary.derivations` has no `gzip`: one number, one level (Q827).
+   * @internal the CLI fills it
+   */
+  gzipSize?: (bytes: Uint8Array) => number;
+  /**
    * The raw themes of the scoped `themes` entries (`route: "island"` and `route: "mode"`) whose `theme` is a path, by entry name: what the CLI read from the files, with its format and positions. An entry whose `theme` is an object
    * needs none; a path entry with none is read through `load`, else it is not built.
    * @internal the CLI fills it
@@ -598,6 +603,17 @@ const valuesStage: StageFn = (s) => {
   // an island changes values and adds no token either (C91, Q806: a font family is the exception)
   const islandAdds = brandChanges(written, brands.filter((b) => b.route === "island").map((b) => ({ name: b.name, tokens: b.tokens! }))).added;
   emit(s, islandAdds.filter((a) => a.kind !== "fontFamily").map((a) => msg("merge.scoped-structure", `brands.${a.brand}.${a.path}`, `the island ${a.brand} adds the token ${a.path}: an island changes values and adds no token (a font family is the one exception)`, "add the token to the parent, or make the island an unscoped child (white-label)")));
+  // nor does a scoped child change the mode registry (ADR 0001 decision 9, Q826): a mode the parent lacks, declared or implied by a table, or a value it lacks, would be read by toggle variables the main sheet never prints
+  for (const b of brands)
+    for (const [name, info] of Object.entries(b.context!.modes)) {
+      if (info.generated === true) continue;
+      const was = s.context!.modes[name];
+      const values = (i: typeof info): readonly (string | boolean)[] => (i.kind === "values" ? i.values : [true]);
+      const at = `brands.${b.name}.modes.${name}`;
+      const fix = "declare the mode in the parent (the island then tables its values), or make the island an unscoped child (white-label)";
+      if (was === undefined) emit(s, [msg("merge.scoped-structure", at, `the ${b.route === "island" ? "island" : "brand"} ${b.name} adds the mode ${name}: a scoped child changes values and leaves the mode registry as its parent has it`, fix)]);
+      else for (const v of values(info)) if (!values(was).includes(v)) emit(s, [msg("merge.scoped-structure", at, `the ${b.route === "island" ? "island" : "brand"} ${b.name} adds the value ${v} to the mode ${name}: a scoped child leaves the mode registry as its parent has it`, fix)]);
+    }
   if (modeBrands.length > 0) s.tokens = changes.tokens;
   // the theme and its brand-mode brands are one graph (ADR 0003 decision 4); an island is outside it (question 153): its `vary` and `dep` are over the theme and itself, so adding one never changes the main sheet
   const tables = tablesOf(subs);
@@ -798,6 +814,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   const atomic = config.strategy === "atomic";
   if (atomic) found.push(msg("adapter.not-yet", "strategy", `${NOT_YET_ATOMIC.feature} is not supported yet (arrives in ${whenOf(NOT_YET_ATOMIC)}): the class-based adapter instances write nothing`, "remove strategy for now, or keep the instances that print no classes (json, dtcg)"));
   const files: Record<string, Files> = {};
+  const measured: Record<string, { path: string; contents: string | Uint8Array }> = {};
   const order = new Map<Message, number>(); // a message about a token the instance can't print sorts with its instance, not at the top
   await Promise.all(
     config.adapters.map(async (instance, i) => {
@@ -823,10 +840,28 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       for (const m of result.messages) order.set(m, i);
       found.push(...result.messages);
       if (result.files !== undefined) files[instance.name] = result.files;
+      if (result.measured !== undefined) measured[instance.name] = result.measured;
     }),
   );
   // outputs in the order the instances are written, never in the order they finished
   for (const a of config.adapters) if (files[a.name] !== undefined) s.outputs[a.name] = files[a.name]!;
+  // the derivations module's size (Q823): the first instance (in written order) that printed a file marked `role: "derivations"`; the gzip size comes from `options.gzipSize` (the CLI's gzip -9) and nowhere else
+  const first = config.adapters.find((a) => measured[a.name] !== undefined);
+  if (first !== undefined && s.summary !== undefined) {
+    const m = measured[first.name]!;
+    const bytes = typeof m.contents === "string" ? new TextEncoder().encode(m.contents) : m.contents;
+    // gzip only when the caller says how (the CLI: gzip -9); a throwing or non-number gzipSize is reported and the build goes on without it (Q827)
+    let gzip: number | undefined;
+    if (s.options.gzipSize !== undefined)
+      try {
+        const n: unknown = s.options.gzipSize(bytes);
+        if (typeof n === "number" && Number.isFinite(n)) gzip = n;
+        else emit(s, [warn(msg("build.hook-failed", "options.gzipSize", `gzipSize returned ${JSON.stringify(n)}, not a number: summary.derivations has no gzip`, "return the gzip size in bytes"))]);
+      } catch (e) {
+        emit(s, [warn(msg("build.hook-failed", "options.gzipSize", `gzipSize threw: ${e instanceof Error ? e.message : String(e)}: summary.derivations has no gzip`, "return the gzip size in bytes"))]);
+      }
+    s.summary = { ...s.summary, derivations: { file: `${first.name}/${m.path}`, raw: bytes.length, ...(gzip !== undefined && { gzip }) } };
+  }
   // the messages of the instances, in the order the instances are written
   emit(s, found.sort((a, b) => (order.get(a) ?? adapterIndex(a.path)) - (order.get(b) ?? adapterIndex(b.path))), "adapters");
   return "ran";
@@ -859,7 +894,10 @@ const REPORT_LEVELS = ["error", "warning", "note"];
  * reported with its path; a brand reports only what the theme did not), then `print` once per layer (the theme, then each brand with `ctx.brand`). An error from the checks, from `ctx.report` or from a throw
  * leaves the instance with no files (C4); a warning does not. A file's path is the adapter's own: core adds no folder for a brand (Q746), and a path printed twice across the calls fails the instance.
  */
-async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, at: string): Promise<{ messages: Message[]; files?: Files }> {
+/** A message at the level of a warning: a failed `gzipSize` costs the summary one number, not the build. */
+const warn = (m: Message): Message => ({ ...m, level: "warning" });
+
+async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, at: string): Promise<{ messages: Message[]; files?: Files; measured?: { path: string; contents: string | Uint8Array } }> {
   const messages: Message[] = [];
   const failed = (): boolean => messages.some(isError);
   const fail = (problem: string, fix: string): { messages: Message[] } => (messages.push(msg("adapter.failed", at, problem, fix)), { messages });
@@ -881,6 +919,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
       }
     if (failed()) return { messages };
     const out: Files = {};
+    let measured: { path: string; contents: string | Uint8Array } | undefined;
     const prefix = adapter.name + ".";
     // the brands print first and the theme last, with `ctx.brands` (Q758); the gap checks above went theme first
     for (const l of [...layers.slice(1), layers[0]!]) {
@@ -912,9 +951,10 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         if (typeof f.contents !== "string" && !(f.contents instanceof Uint8Array)) return fail(`the instance ${instance.name} printed ${name} with contents that are not text or bytes`, "contents must be a string or Uint8Array");
         if (Object.prototype.hasOwnProperty.call(out, name)) return fail(`the instance ${instance.name} printed ${name} twice${l.brand === undefined ? "" : ` (the call for brand ${l.brand} repeats a path)`}`, "give each file its own path: a brand's files go under their own name");
         out[name] = f.contents as string | Uint8Array;
+        if (f.role === "derivations" && measured === undefined) measured = { path: name, contents: f.contents };
       }
     }
-    return failed() ? { messages } : { messages, files: out };
+    return failed() ? { messages } : { messages, files: out, ...(measured !== undefined && { measured }) };
   } catch (e) {
     return fail(`the instance ${instance.name} failed: ${e instanceof Error ? e.message : String(e)}`, "check the instance's options, or report it to the adapter's author");
   }

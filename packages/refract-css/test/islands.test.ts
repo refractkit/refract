@@ -13,7 +13,7 @@ type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-expli
 const worked = async (): Promise<R> => (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
 const blue = async (): Promise<R> => (await import(pathToFileURL(golden("theme", "brand-blue.ts")).href)).default as R;
 const goldenIsland = readFileSync(golden("expected", "css-only", "scopes", "blue.css"), "utf8");
-const errors = (r: { messages: { level: string }[] }) => r.messages.filter((m) => m.level === "error");
+const errors = (r: { messages: { level: string; code: string; path: string }[] }) => r.messages.filter((m) => m.level === "error");
 
 const buildWith = async (theme: R, themes: R[], config: R = {}) =>
   build(theme as never, { prefix: "df", themes, adapters: ["css"], ...config } as never, { adapters: { css }, theme: String(themes[0]!["name"]) } as never);
@@ -69,7 +69,7 @@ describe("scopes/blue.css against the golden's (the worked example's island)", (
   });
 });
 
-describe("adding an island never changes theme.css (Q810, goal 6)", () => {
+describe("adding an island never changes theme.css (Q825, goal 6)", () => {
   it("theme.css is byte-equal with and without an island, whether the island reads a mode or not; the island's file reads the toggles theme.css prints", async () => {
     const t = { format: 2, modes: { theme: ["light", "dark"], tone: ["calm", "loud"] }, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, plain: "#336699", alias: { ref: "colors.plain" } } };
     const alone = files(await buildWith(t, [{ name: "main", theme: t }]))["theme.css"]!;
@@ -82,6 +82,43 @@ describe("adding an island never changes theme.css (Q810, goal 6)", () => {
     const plain = await withIsland({ colors: { plain: "#445566" } });
     expect(files(plain)["theme.css"]).toBe(alone);
     expect(files(plain)["scopes/isle.css"]).not.toContain("--df-theme-");
+  });
+  it("Q825: an island adding a table on a mode no main token varies by leaves theme.css byte-equal; the mode's toggle lines print in it all the same", async () => {
+    const t = { format: 2, modes: { theme: ["light", "dark"], tone: ["calm", "loud"] }, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, plain: "#336699" } };
+    const alone = files(await buildWith(t, [{ name: "main", theme: t }]))["theme.css"]!;
+    expect(alone).toMatch(/--df-tone-calm: initial/);
+    expect(alone).toMatch(/--df-tone-loud: var\(--_,\)/);
+    const r = await buildWith(t, [{ name: "main", theme: t }, { name: "isle", theme: { format: 2, extends: t, colors: { plain: { base: "#445566", modes: { tone: { loud: "#aa5500" } } } } }, route: "island" }]);
+    expect(errors(r)).toEqual([]);
+    expect(files(r)["theme.css"]).toBe(alone);
+    expect(files(r)["scopes/isle.css"]).toMatch(/var\(--df-tone-loud, /);
+  });
+  it("Q825: a one-value mode, a flip: false mode and an on/off mode print their toggle lines, so an island's table on them leaves theme.css byte-equal", async () => {
+    const t = { format: 2, modes: { theme: ["light", "dark"], solo: ["only"], still: { values: ["a", "b"], flip: false }, dense: [true] }, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, plain: "#336699" } };
+    const alone = files(await buildWith(t, [{ name: "main", theme: t }]))["theme.css"]!;
+    expect(alone).toMatch(/--df-solo-only: initial/);
+    expect(alone).toMatch(/--df-still-a: initial/);
+    expect(alone).toMatch(/--df-dense-on: /);
+    for (const mode of ["solo", "still", "dense"]) {
+      const table = mode === "solo" ? { only: "#aa5500" } : mode === "still" ? { b: "#aa5500" } : { true: "#aa5500" };
+      const r = await buildWith(t, [{ name: "main", theme: t }, { name: "isle", theme: { format: 2, extends: t, colors: { plain: { base: "#445566", modes: { [mode]: table } } } }, route: "island" }]);
+      expect(errors(r), mode).toEqual([]);
+      expect(files(r)["theme.css"], mode).toBe(alone);
+    }
+  });
+  it("Q825: the generated brand mode prints its toggle lines only where a declaration reads them", async () => {
+    const t = { format: 2, modes: { theme: ["light", "dark"] }, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } } } };
+    const unread = files(await buildWith(t, [{ name: "main", theme: t }, { name: "acme", theme: { format: 2, extends: t, colors: { ink: { base: "#222222", modes: { theme: { dark: "#dddddd" } } } } }, route: "island" }]))["theme.css"]!;
+    expect(unread).not.toContain("--df-brand-");
+    const read = files(await buildWith(t, [{ name: "main", theme: t }, { name: "acme", theme: { format: 2, extends: t, colors: { ink: { base: "#222222", modes: { theme: { dark: "#dddddd" } } } } }, route: "mode" }]))["theme.css"]!;
+    expect(read).toMatch(/--df-brand-\w+: /);
+  });
+  it("Q826: an island that declares a mode its parent lacks is an error at the mode, so is one that implies it", async () => {
+    const t = { format: 2, modes: { theme: ["light", "dark"] }, colors: { ink: "#111111" } };
+    const declared = await buildWith(t, [{ name: "main", theme: t }, { name: "isle", theme: { format: 2, extends: t, modes: { tone: ["calm", "loud"] }, colors: { ink: { base: "#222222", modes: { tone: { loud: "#333333" } } } } }, route: "island" }]);
+    expect(errors(declared).map((m) => `${m.code} ${m.path}`)).toContain("merge.scoped-structure brands.isle.modes.tone");
+    const implied = await buildWith(t, [{ name: "main", theme: t }, { name: "isle", theme: { format: 2, extends: t, colors: { ink: { base: "#222222", modes: { tone: { loud: "#333333" } } } } }, route: "island" }]);
+    expect(errors(implied).map((m) => `${m.code} ${m.path}`)).toContain("merge.scoped-structure brands.isle.modes.tone");
   });
   it("Q814: an island that changes nothing prints no file", async () => {
     const t = { format: 2, colors: { ink: "#111111" } };

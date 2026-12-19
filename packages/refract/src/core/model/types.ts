@@ -669,7 +669,7 @@ export interface ScopeCopy {
 export interface ScopeInfo {
   /** The island's name: its value of `data-<prefix>-brand`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly name: string;
-  /** N of `refract.scopes.dN`: 1 plus the scoped ancestors of its `extends` chain. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  /** N of `refract.scopes.dN`: 1 plus its island ancestors (a brand-mode ancestor does not count, Q813). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly depth: number;
   /** The deepest depth across the build's islands: the layer statement of every file lists `.d1` to `.d<deepest>`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly deepest: number;

@@ -126,6 +126,11 @@ export interface File {
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   contents: string | Uint8Array;
+  /**
+   * What the file is for, when core reports on it: `"derivations"` is the derivations module, whose size the build reports in `summary.derivations` (Q823, Q828). Core reads the marked file by the path it was printed under and knows nothing else about it; an unknown value fails the conformance suite.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  role?: "derivations";
 }
 
 export interface ReportInput {

@@ -46,7 +46,7 @@ export const css = defineAdapter({
     const derivations = ctx.options["derivations"] === false || ctx.first === false ? undefined : derivationsModule(model, core, ctx, block);
     return [
       { path: "theme.css", contents: `${layerStatement(deepest)}\n\n${block.text}` },
-      ...(derivations === undefined ? [] : [{ path: "derivations.js", contents: derivations.js }, { path: "derivations.d.ts", contents: derivations.dts }]),
+      ...(derivations === undefined ? [] : [{ path: "derivations.js", contents: derivations.js, role: "derivations" as const }, { path: "derivations.d.ts", contents: derivations.dts }]),
     ];
   },
 });

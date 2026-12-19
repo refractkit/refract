@@ -62,7 +62,7 @@ export type Read = (files: Readonly<Record<string, string | Uint8Array>>, env: R
 export type AdapterUnderTest = ReturnType<typeof defineAdapter>;
 
 export interface Failure {
-  check: "capabilities" | "present" | "default" | "modes" | "names" | "alias" | "isolation" | "determinism" | "unknowable" | "build" | "clash" | "islands";
+  check: "files" | "capabilities" | "present" | "default" | "modes" | "names" | "alias" | "isolation" | "determinism" | "unknowable" | "build" | "clash" | "islands";
   fixture: string;
   path?: string;
   /** Who is at fault: the adapter, or core (a behaviour of the build the suite also pins). */
@@ -238,7 +238,7 @@ export interface Options {
 
 export async function runTokenConformance({ adapter, read, instance = {}, fixtures, expectedName, only, islands: checkIslands = false }: Options): Promise<Report> {
   const failures: Failure[] = [];
-  const counts: Record<string, number> = { present: 0, default: 0, modes: 0, names: 0, alias: 0, unknowable: 0, isolation: 0, determinism: 0, capabilities: 0, presenceOnly: 0, clash: 0, islands: 0 };
+  const counts: Record<string, number> = { present: 0, default: 0, modes: 0, names: 0, alias: 0, unknowable: 0, isolation: 0, determinism: 0, files: 0, capabilities: 0, presenceOnly: 0, clash: 0, islands: 0 };
   const skipped: string[] = [];
   const on = (c: Failure["check"]): boolean => only === undefined || only.includes(c);
   const fail = (f: Omit<Failure, "who"> & { who?: Failure["who"] }): void => { if (on(f.check)) failures.push({ who: "adapter", ...f }); };
@@ -250,7 +250,11 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
   // an out-of-kind token makes core refuse the whole instance (ADR 0010 d10): the author's way out is `skip`, so the fixtures are built with it
   const dropped = ALL_KINDS.filter((k) => !kindsOut.includes(k));
   const userSkip = Array.isArray(instance["skip"]) ? (instance["skip"] as string[]) : [];
-  const use = { use: adapter, ...instance, ...(dropped.length > 0 && { skip: [...new Set([...userSkip, ...dropped])] }) };
+  // the files the adapter prints carry a `role` only from the list core reads (Q828); the suite sees them through a wrapper of print()
+  const roles = new Set<string>();
+  const KNOWN_ROLES = ["derivations"];
+  const watched = defineAdapter({ ...adapter, print: async (model, core, ctx) => { const files = await adapter.print(model, core, ctx); for (const f of files ?? []) if (f !== null && typeof f === "object" && "role" in f && f.role !== undefined) roles.add(String(f.role)); return files; } });
+  const use = { use: watched, ...instance, ...(dropped.length > 0 && { skip: [...new Set([...userSkip, ...dropped])] }) };
   for (const k of dropped) skipped.push(`kind ${k}: not in capabilities.kinds, its tokens are built with skip and not checked`);
   skipped.push("responsive values (when): not checked, the registry comes with M1.T6.S7");
 
@@ -405,6 +409,8 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
   if (!c.messages.some((m) => m.code === "name.clash" && m.level === "error")) fail({ check: "clash", fixture: clashTheme.name, who: "core", message: "two paths with one kebab form did not yield name.clash" });
   if (c.outputs[name] !== undefined) fail({ check: "clash", fixture: clashTheme.name, who: "core", message: "the instance printed although the names clash" });
 
+  counts["files"]!++;
+  for (const role of roles) if (!KNOWN_ROLES.includes(role)) fail({ check: "files", fixture: "-", message: `a printed file has the role ${JSON.stringify(role)}: core reads ${KNOWN_ROLES.map((r) => JSON.stringify(r)).join(", ")} only (File.role)` });
   return { failures, counts, skipped };
 }
 
