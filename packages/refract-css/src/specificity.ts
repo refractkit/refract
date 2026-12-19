@@ -18,9 +18,33 @@ function withoutWhere(s: string): string {
   return out;
 }
 
+/** A selector list's items, split at its top-level commas (a `within` read prints a list: ADR 0004 decision 4). */
+export function selectorItems(selector: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote = "";
+  let start = 0;
+  for (let i = 0; i < selector.length; i++) {
+    const ch = selector[i]!;
+    if (quote !== "") { if (ch === "\\") i++; else if (ch === quote) quote = ""; }
+    else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (ch === "," && depth === 0) { out.push(selector.slice(start, i).trim()); start = i + 1; }
+  }
+  out.push(selector.slice(start).trim());
+  return out;
+}
+
+/** A selector list counts as its largest item (Selectors 4 gives each item its own; the tokens layer allows no list: `assertTokenSelector`). */
 export function specificityOf(selector: string): Specificity {
+  const items = selectorItems(selector);
+  if (items.length > 1) return items.map(one).reduce((m, x) => (x[0] > m[0] || (x[0] === m[0] && (x[1] > m[1] || (x[1] === m[1] && x[2] > m[2]))) ? x : m));
+  return one(selector);
+}
+
+function one(selector: string): Specificity {
   let s = selector.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
-  // a selector list is more than one selector: counted as the largest, but the printer allows none (a comma is reported by `assertTokenSelector`)
   s = withoutWhere(s);
   for (let prev = ""; prev !== s; ) {
     prev = s;

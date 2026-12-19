@@ -4,7 +4,7 @@
 // The compound form is C20b's: a key with several alternatives (a state's members, an axis default's "absent or equal") is alone the `:where()` list, and next to other keys one `:is(…)` in the key's place; a one-member
 // key stays bare. Keys in C10's order (data, aria, axis, state, env `:dir()`, has), then the negation (Q238).
 import { attributeName, className, kebab } from "@theme-registry/refract/adapter";
-import type { Condition, Context, Range, Rule, StateInfo, StateMember, StateSet, Subject } from "@theme-registry/refract/adapter";
+import type { Condition, Context, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, Subject, Within } from "@theme-registry/refract/adapter";
 
 /**
  * One selector of a printed rule and the at-rules it sits in, outermost first (`"@media (hover: hover)"`, `"@media (width >= 768px)"`, `"@container ex-panel (width >= 480px)"`), each its own block (C20b). The order is fixed: the
@@ -174,6 +174,42 @@ function hasPiece(subject: Subject, context: Context, ownerComponent: string, pr
   return [...(rest ? [one(rest, false)] : []), ...(hover ? [one(hover, true)] : [])];
 }
 
+/**
+ * A `within` subject (T5.S6, ADR 0004 decision 4): its text inside the `:where()`, `.P` then its keys (aria, axis, states, a `has` kept inside the
+ * subject, P11), with `disabled`'s members negated on the pointer alternatives when the read excludes it (question 208, Q887). Split as Q496 cuts
+ * it: `rest` (no hover alternative), `hover` (the hover alternatives where a piece holds them).
+ */
+function subjectTexts(w: Within, read: ReadForm, context: Context, ownerComponent: string, prefix: string): { rest?: string; hover?: string; plain: string } {
+  const [component, part] = w.part.includes(".") ? (w.part.split(".") as [string, string]) : [ownerComponent, w.part];
+  const plain = `.${className(component, { prefix, part })}`;
+  const states = context.vocabulary.states;
+  const pieces: Piece[] = [];
+  for (const [n, v] of Object.entries(w.aria ?? {})) pieces.push([{ sel: attr(`aria-${n}`, v), hover: false }]);
+  for (const [axis, v] of Object.entries(w.axis ?? {})) pieces.push(axisPiece(context, `components.${component}`, component, axis, v, prefix));
+  pieces.push(...statePieces(w.state ?? {}, states));
+  if (w.has !== undefined) pieces.push(hasPiece(w.has, context, component, prefix));
+  const tail = negation(w.state?.not, states);
+  const exclude = read.excludeDisabled ? negation(["disabled"], states) : "";
+  const { rest, hover } = halves(pieces);
+  const one = (ps: Piece[]): string => `${plain}${ps.map((p) => text(p, exclude)).join("")}${tail}`;
+  return { ...(rest && { rest: one(rest) }), ...(hover && { hover: one(hover) }), plain };
+}
+
+/**
+ * The selector list of a `within` read (ADR 0004 decision 4): plain `:where(S) X`; the chain `:where(S) > X`, one item per further level with each hop
+ * `:where(:not(.P))`, to the read's depth, then the plain fallback `:where(S) X:where(:not(.P > .X, .P > :where(:not(.P)) > .X))`. `x` is the reader's
+ * selector without its pseudo-element, `xPlain` its part class.
+ */
+function withinList(subject: string, p: string, x: string, xPlain: string, read: ReadForm, pseudo: string): string {
+  if (read.form === "plain") return `:where(${subject}) ${x}${pseudo}`;
+  const depth = read.depth;
+  const hops = (k: number, s: string, target: string) => `${s} > ${`:where(:not(${p})) > `.repeat(k)}${target}`;
+  const levels = Array.from({ length: Math.max(1, depth) }, (_, k) => k);
+  const chain = levels.map((k) => hops(k, `:where(${subject})`, `${x}${pseudo}`));
+  const fallback = `:where(${subject}) ${x}:where(:not(${levels.map((k) => hops(k, p, xPlain)).join(", ")}))${pseudo}`;
+  return [...chain, fallback].join(", ");
+}
+
 /** The at-rule wrappers of a condition's `at`, `container` and `env` (not hover), outermost first: the width media, the container queries, the env media (Q885). */
 function wrappersOf(c: Condition, context: Context, prefix: string): string[] {
   const out: string[] = [];
@@ -207,7 +243,7 @@ function bad(what: string): never {
  */
 export function printPartRule(rule: Rule, context: Context, prefix: string): PrintedSelector[] | undefined {
   const c: Condition = rule.condition;
-  if (c.within !== undefined || c.mode !== undefined) return undefined;
+  if (c.mode !== undefined) return undefined;
   const component = rule.owner.path.replace(/^components\./, "");
   const base = `.${className(component, { prefix, part: rule.part ?? "root" })}`;
   const states = context.vocabulary.states;
@@ -225,6 +261,22 @@ export function printPartRule(rule: Rule, context: Context, prefix: string): Pri
   const pseudo = c.pseudo === undefined ? "" : `::${kebab(c.pseudo)}`;
   const wrap = wrappersOf(c, context, prefix);
 
+  if (c.within !== undefined) {
+    const read: ReadForm = rule.read ?? bad(`read descriptor on the part rule ${rule.source} holding within (core puts one on every such rule)`);
+    const subject = subjectTexts(c.within, read, context, component, prefix);
+    const own: { rest?: Piece[]; hover?: Piece[] } = pieces.length === 0 && tail === "" ? { rest: [] } : halves(pieces);
+    const x = (ps: Piece[]): string => (ps.length === 0 && tail === "" ? base : `${base}:where(${compound(ps, tail, negate)})`);
+    const out: PrintedSelector[] = [];
+    // Q496 over two sides: the rest is neither side's hover alternatives; the hover media holds every other combination: the subject's hover half
+    // with the reader whole, and the subject's rest with the reader's hover half
+    const ownAll = own.hover === undefined ? own.rest! : pieces;
+    if (subject.rest !== undefined && own.rest !== undefined) out.push({ selector: withinList(subject.rest, subject.plain, x(own.rest), base, read, pseudo), wrappers: wrap });
+    const inHover: string[] = [];
+    if (subject.hover !== undefined) inHover.push(withinList(subject.hover, subject.plain, x(ownAll), base, read, pseudo));
+    if (own.hover !== undefined && subject.rest !== undefined) inHover.push(withinList(subject.rest, subject.plain, x(own.hover), base, read, pseudo));
+    if (inHover.length > 0) out.push({ selector: inHover.join(", "), wrappers: [HOVER_MEDIA, ...wrap] });
+    return out;
+  }
   if (pieces.length === 0 && tail === "") return [{ selector: `${base}${pseudo}`, wrappers: wrap }];
   const { rest, hover } = halves(pieces);
   const written = (ps: Piece[]): string => `${base}:where(${compound(ps, tail, negate)})${pseudo}`;

@@ -9,7 +9,7 @@ import type { Condition, Context, Rule } from "@theme-registry/refract/adapter";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 import { printPartRule, type PrintedSelector } from "../src/selectors.ts";
-import { specificityOf } from "../src/specificity.ts";
+import { selectorItems, specificityOf } from "../src/specificity.ts";
 
 vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
@@ -46,10 +46,11 @@ describe("the golden button (acceptance 1 and 2)", () => {
       else printed.push(...p);
     }
     const expected = goldenRules(readFileSync(golden("expected", "css-components", "components", "button.css"), "utf8"), () => true);
-    // two rules of the golden are not part rules of the model: the icon's `within` read (T5.S6) and the forced-colors fix, which an adapter option derives (ADR 0004 decision 7)
-    const within = [...expected.filter((e) => e.selector.startsWith(":where(.df-button:hover")), ...expected.filter((e) => e.wrappers.includes("@media (forced-colors: active)"))];
-    expect(within.map(key)).toEqual(["@media (hover: hover)|:where(.df-button:hover:not(:disabled, [disabled], [aria-disabled=\"true\"])) .df-button-icon", "@media (forced-colors: active)|.df-button:where(:focus-visible)"]);
-    expect(withinOrEnv.map((x) => `${x.part}:${Object.keys(x.condition)}`)).toEqual(["icon:within"]);
+    // one rule of the golden is not a part rule of the model: the forced-colors fix, which an adapter option derives (ADR 0004 decision 7); the icon's `within` read prints (T5.S6)
+    const within = expected.filter((e) => e.wrappers.includes("@media (forced-colors: active)"));
+    expect(within.map(key)).toEqual(["@media (forced-colors: active)|.df-button:where(:focus-visible)"]);
+    expect(withinOrEnv).toEqual([]);
+    expect(printed.map(key)).toContain("@media (hover: hover)|:where(.df-button:hover:not(:disabled, [disabled], [aria-disabled=\"true\"])) .df-button-icon");
     const want = expected.filter((e) => !within.includes(e)).map(key).sort();
     expect(want.filter((k) => k.includes("prefers-reduced-motion"))).toHaveLength(2);
     expect(printed.map(key).sort()).toEqual(want);
@@ -68,7 +69,7 @@ describe("the extras golden (acceptance 2)", () => {
     for (const c of comps) {
       // not part rules of the model: a `within` read (T5.S6) and a responsive axis's per-breakpoint attribute rules (`data-ex-badge-size-md`, derived from the axis, not in `model.rules`); a rule holding a `mode` prints its
       // declarations through generated variables (T5.S8), so the golden has no selector for it
-      const notRules = (e: PrintedSelector): boolean => e.selector.startsWith(":where(") || /\[data-ex-[a-z-]+-(sm|md|lg|xl)=/.test(e.selector);
+      const notRules = (e: PrintedSelector): boolean => /\[data-ex-[a-z-]+-(sm|md|lg|xl)=/.test(e.selector);
       const printed = partRules(r.model!.rules, `components.${c}`).filter((x) => x.condition.mode === undefined).flatMap((x) => printPartRule(x, r.model!.context, "ex") ?? []);
       const mine = expected.filter((e) => !notRules(e)).filter((e) => new RegExp(`(^|[( ])\\.ex-${c}([^\\w-]|$)`).test(e.selector) || new RegExp(`^\\.ex-${c}-`).test(e.selector));
       const want = new Set(mine.map(key));
@@ -178,8 +179,55 @@ describe("the printers", () => {
   it("an empty prefix drops the segment", async () => {
     expect(printPartRule(rule({ axis: { kind: "soft" } }), await ctx(), "")).toEqual([{ selector: ".b:where([data-b-kind=\"soft\"])", wrappers: [] }]);
   });
-  it("within returns undefined", async () => {
-    expect(await print({ within: { part: "b.root", state: { all: ["hover"] } } })).toBeUndefined();
+  // T5.S6: the read forms (ADR 0004 decision 4), with core's descriptor on the rule
+  const read = (condition: Condition, r: R, part = "icon"): Rule => ({ ...rule(condition, part), read: r }) as unknown as Rule;
+  const P = { form: "plain", excludeDisabled: false };
+  const C = { form: "chain", depth: 2, excludeDisabled: false };
+  it("within: the plain form", async () => {
+    expect(printPartRule(read({ within: { part: "b.root", axis: { kind: "soft" } } }, P), await ctx(), "df")).toEqual([{ selector: ':where(.df-b[data-df-b-kind="soft"]) .df-b-icon', wrappers: [] }]);
+  });
+  it("within: the child chain at depth 2 and 3, then the plain fallback", async () => {
+    const w = { within: { part: "b.root", axis: { kind: "soft" } } } as Condition;
+    const S = ':where(.df-b[data-df-b-kind="soft"])';
+    expect(printPartRule(read(w, C), await ctx(), "df")![0]!.selector).toBe(
+      `${S} > .df-b-icon, ${S} > :where(:not(.df-b)) > .df-b-icon, ${S} .df-b-icon:where(:not(.df-b > .df-b-icon, .df-b > :where(:not(.df-b)) > .df-b-icon))`,
+    );
+    const three = printPartRule(read(w, { ...C, depth: 3 }), await ctx(), "df")![0]!.selector;
+    expect(three.split(", ").length).toBe(4 + 2);
+    expect(three).toContain(`${S} > :where(:not(.df-b)) > :where(:not(.df-b)) > .df-b-icon`);
+  });
+  it("within: hover with the disabled exclusion, in the hover media; the reader's own keys stay in its :where()", async () => {
+    expect(printPartRule(read({ within: { part: "b.root", state: { all: ["hover"] } }, axis: { size: "md" } } as Condition, { ...P, excludeDisabled: true }), await ctx(), "df")).toEqual([
+      { selector: ':where(.df-b:hover:not(:disabled, [disabled], [aria-disabled="true"])) .df-b-icon:where([data-df-b-size="md"])', wrappers: ["@media (hover: hover)"] },
+    ]);
+  });
+  it("within: hover on both sides keeps every combination (Q496 over two sides)", async () => {
+    const sel = async (sub: R, own: R) => printPartRule(read({ within: { part: "b.root", state: sub }, state: own } as Condition, P), await ctx(), "df")!.map((x) => `${x.wrappers.join(" ")}|${x.selector}`);
+    expect(await sel({ all: ["hover"] }, { any: ["hover", "focusVisible"] })).toEqual(["@media (hover: hover)|:where(.df-b:hover) .df-b-icon:where(:hover, :focus-visible)"]);
+    expect(await sel({ any: ["hover", "focusWithin"] }, { all: ["hover"] })).toEqual(["@media (hover: hover)|:where(.df-b:hover) .df-b-icon:where(:hover), :where(.df-b:focus-within) .df-b-icon:where(:hover)"]);
+    expect(await sel({ any: ["hover", "focusWithin"] }, { any: ["hover", "focusVisible"] })).toEqual([
+      "|:where(.df-b:focus-within) .df-b-icon:where(:focus-visible)",
+      "@media (hover: hover)|:where(.df-b:hover) .df-b-icon:where(:hover, :focus-visible), :where(.df-b:focus-within) .df-b-icon:where(:hover)",
+    ]);
+  });
+  it("within: the exclusion negates only the pointer alternatives (Q887)", async () => {
+    expect(printPartRule(read({ within: { part: "b.root", state: { any: ["hover", "checked"] } } } as Condition, { ...P, excludeDisabled: true }), await ctx(), "df")!.map((x) => x.selector)).toEqual([
+      ':where(.df-b:is(:checked, [aria-checked="true"])) .df-b-icon',
+      ':where(.df-b:hover:not(:disabled, [disabled], [aria-disabled="true"])) .df-b-icon',
+    ]);
+  });
+  it("within: a part rule without core's descriptor throws", async () => {
+    const c = await ctx();
+    expect(() => printPartRule(rule({ within: { part: "b.root", state: { all: ["hover"] } } } as Condition, "icon"), c, "df")).toThrow(/read descriptor/);
+  });
+  it("within: a has inside the subject stays inside its :where() in every hop (P11)", async () => {
+    const s = printPartRule(read({ within: { part: "b.root", has: { part: "b.icon", state: { all: ["checked"] } } } } as Condition, C, "root"), await ctx(), "df")![0]!.selector;
+    expect(s.startsWith(":where(.df-b:has(.df-b-icon:is(:checked, [aria-checked=\"true\"]))) > .df-b, ")).toBe(true);
+  });
+  it("within: every item keeps (0,1,0), a pseudo-element (0,1,1)", async () => {
+    const w = { within: { part: "b.root", state: { all: ["checked"] } } } as Condition;
+    for (const x of printPartRule(read(w, C), await ctx(), "df")!) for (const i of selectorItems(x.selector)) expect(specificityOf(i)).toEqual([0, 1, 0]);
+    for (const x of printPartRule(read({ ...w, pseudo: "before" } as Condition, C), await ctx(), "df")!) for (const i of selectorItems(x.selector)) expect(specificityOf(i)).toEqual([0, 1, 1]);
   });
   it("at: min, max (exclusive), min and max, only (to the next breakpoint, the widest and up)", async () => {
     const w = async (at: R) => (await print({ at } as Condition))![0]!.wrappers;
@@ -225,11 +273,11 @@ describe("145a: the examples print", () => {
         const p = printPartRule(x, r.model.context, "df");
         if (p === undefined) {
           counts.undefinedOut++;
-          if (x.condition.within === undefined && x.condition.mode === undefined) counts.notWithin++;
+          if (x.condition.mode === undefined) counts.notWithin++;
         }
         else {
           counts.printed += p.length;
-          for (const x2 of p) if (specificityOf(x2.selector).join() !== (x2.selector.includes("::") ? "0,1,1" : "0,1,0")) counts.notZeroOneZero.push(x2.selector);
+          for (const x2 of p) for (const i of selectorItems(x2.selector)) if (specificityOf(i).join() !== (i.includes("::") ? "0,1,1" : "0,1,0")) counts.notZeroOneZero.push(i);
         }
       }
     });

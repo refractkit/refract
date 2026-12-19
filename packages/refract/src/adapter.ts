@@ -11,7 +11,7 @@ export type {
 // The model and everything reachable from it, read-only (Q752, Q756, Q762): the source interfaces themselves are `readonly`.
 export type {
   AxisInfo, BindInfo, Band, Breakpoint, Cell, Computed, Condition, Container, Context, CoreDeriveFn, Declaration, DerivationCell, DerivationFunction, DerivationLadder, DerivationResolved, DerivationScale, DerivationSeed, DerivationToken, Derivations, DeriveFn, Env, Expr, FontFace, FontFallback, FontFamilyFaces, Form, GeneratorUse, LengthUnit,
-  ModeInfo, Override, Owner, Range, Read, Rule, ScopeCopy, ScopeInfo, SetsRef, Source, StateInfo, StateMember, StateSet, Subject, ThemeModel, Token, TypedValue, Within,
+  ModeInfo, Override, Owner, Range, Read, ReadForm, Rule, ScopeCopy, ScopeInfo, SetsRef, Source, StateInfo, StateMember, StateSet, Subject, ThemeModel, Token, TypedValue, Within,
 } from "./core/model/types.js";
 export { isColor, isLength, isNumber, isString } from "./core/output/index.js";
 // The naming helpers (ADR 0010 decision 6); also on `core` for an adapter that is handed it.

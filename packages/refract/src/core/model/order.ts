@@ -12,10 +12,10 @@ import type { Entry } from "./components.js";
 import { canonicalize, conditionKey, conditionText } from "./condition.js";
 import { cutCondition } from "./components.js";
 import { findOverlaps } from "./overlap.js";
-import { placeOf, textOptions } from "./places.js";
+import { holds, placeOf, POINTER, textOptions } from "./places.js";
 import type { Placed, PlacedPart } from "./places.js";
 import { BANDS } from "./types.js";
-import type { Condition, Context, Declaration, Range, Rule, Subject, Within } from "./types.js";
+import type { Condition, Context, Declaration, Range, ReadForm, Rule, Subject, Within } from "./types.js";
 
 type Dict = Record<string, unknown>;
 const msg = (code: Code, path: string, problem: string, fix: string): Message => ({ code, level: CODES[code].level, path, problem, fix });
@@ -50,13 +50,17 @@ export interface OrderContext {
   readonly context: Context;
   /** A container's rank: declared containers in `containers` order, then `container: true` ones by component name (Q433, P12). */
   readonly containerRank: (name: string) => number;
+  /** The components marked `nests: true` (ADR 0004 decision 1, Q255). */
+  readonly nests: ReadonlySet<string>;
 }
 export function orderContext(context: Context, raw: Dict): OrderContext {
   const declared = Object.keys((raw["containers"] as Dict | undefined) ?? {}).filter((k) => !k.startsWith("$"));
   const known = context.containers.map((c) => c.name);
   const own = known.filter((n) => !declared.includes(n)).sort();
   const ranks = [...declared, ...own];
-  return { context, containerRank: (n) => (ranks.includes(n) ? ranks.indexOf(n) : ranks.length) };
+  const components = (raw["components"] as Dict | undefined) ?? {};
+  const nests = new Set(Object.entries(components).filter(([k, c]) => !k.startsWith("$") && k !== "mixins" && (c as Dict | undefined)?.["nests"] === true).map(([k]) => k));
+  return { context, containerRank: (n) => (ranks.includes(n) ? ranks.indexOf(n) : ranks.length), nests };
 }
 
 function interval(r: Range, edges: readonly [string, number][]): [number, number] | undefined {
@@ -339,11 +343,31 @@ export function componentRules(parts: readonly PlacedPart[], entries: readonly E
         declarations: e.declarations,
         ...(e.sets && { sets: e.sets }),
         ...(at.entry.negatesDisabled && { negatesDisabled: true as const }),
+        ...(at.entry.condition.within && { read: readForm(at.entry.condition.within, p.owner.path, parts, o) }),
         source: e.source,
       });
     }
   }
   return { rules, messages };
+}
+
+/**
+ * The read descriptor of a `within` subject (S0 §6, Q886). A plain `disabled` read: the subject's `state` is exactly `all: [disabled]` (an alias of
+ * `disabled` is not: it reads the chain under `nests`). The exclusion (question 208, Q887, Q888): a subject reading a pointer state (`hover`, `active`, or
+ * an alias holding one), on a part, of any component, whose composed list has an entry naming `disabled` in its `state.all` (a used mixin's included; an
+ * entry on a pseudo-element box counts too, since the element is disabled), unless `within.disabled: true`; a subject reading `disabled` itself, or an
+ * alias of it, is never excluded (Q862). Decided through the vocabulary, as Q238's own-entry mark is.
+ */
+export function readForm(w: Within, ownerPath: string, parts: readonly PlacedPart[], o: OrderContext): ReadForm {
+  const component = ownerPath.slice("components.".length);
+  const [subjectComponent, subjectPart] = w.part.split(".") as [string, string];
+  const same = subjectComponent === component;
+  const vocabulary = o.context.vocabulary.states;
+  const held = [...(w.state?.all ?? []), ...(w.state?.any ?? [])].flatMap((s) => holds(s, vocabulary));
+  const plainDisabled = JSON.stringify(w.state) === JSON.stringify({ all: ["disabled"] });
+  const subjectHasDisabled = parts.some((p) => p.owner.path === `components.${subjectComponent}` && p.part === subjectPart && p.entries.some((e) => e.condition.state?.all?.includes("disabled") === true));
+  const excludeDisabled = held.some((s) => POINTER.includes(s)) && !held.includes("disabled") && w.disabled !== true && subjectHasDisabled;
+  return same && o.nests.has(component) && !plainDisabled ? { form: "chain", depth: w.depth ?? 2, excludeDisabled } : { form: "plain", excludeDisabled };
 }
 
 /** A rule's short condition string, for messages (C13). */

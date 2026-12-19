@@ -112,6 +112,15 @@ export interface Within extends Subject {
 }
 
 /**
+ * The neutral read descriptor of a `within` subject (S0 §6, ADR 0004 decision 4): `chain` for a same-component read in a `nests: true` component (the
+ * child chain to `depth`, then the plain fallback), else `plain` (another component's part, a component without `nests`, a plain `disabled` read);
+ * `excludeDisabled`: a read of a pointer state (`hover`, `active`, an alias holding one) on a subject part whose composed list names `disabled`, without
+ * `within.disabled: true` (question 208, Q887, Q888): the printer negates `disabled` on the pointer alternatives only.
+ * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+ */
+export type ReadForm = { readonly form: "plain"; readonly excludeDisabled: boolean } | { readonly form: "chain"; readonly depth: number; readonly excludeDisabled: boolean };
+
+/**
  * The canonical condition: one object shared by tokens (`overrides`) and rules (ADR 0001 decision 2). Every field is optional;
  * `{}` is the base. Keys in the order of `MODEL_CONDITION_KEYS`; lists sorted and unique; scalars are strings (see `canonicalize`).
  * A token's override holds `mode` combinations and `at` (ADR 0001 decision 3); a token's `when` entry holds `at` only.
@@ -420,6 +429,11 @@ export interface Rule {
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly negatesDisabled?: true;
+  /**
+   * How a printer reads the condition's `within` subject (S0 §6; ADR 0004 decision 4; Q886): present on a part rule with `within`.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly read?: ReadForm;
   /**
    * The raw-theme path of the entry that made the rule.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note

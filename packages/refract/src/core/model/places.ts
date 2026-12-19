@@ -82,7 +82,7 @@ export function placeOf(c: Condition, context: Context): Place {
 }
 
 /** The states an alias holds, through nested aliases (its `state` members). */
-function holds(name: string, states: readonly StateInfo[], seen: string[] = []): string[] {
+export function holds(name: string, states: readonly StateInfo[], seen: string[] = []): string[] {
   const s = states.find((x) => x.name === name);
   if (!s || s.core || seen.includes(name)) return [name];
   return [name, ...(s.members ?? []).flatMap((m) => (m.state !== undefined ? holds(m.state, states, [...seen, name]) : []))];
@@ -101,7 +101,7 @@ export interface PlacedPart extends Omit<ComposedPart, "entries"> {
   readonly negatesDisabled?: true;
 }
 
-const POINTER = ["hover", "active"];
+export const POINTER = ["hover", "active"];
 /**
  * Places every composed entry and adds `not: ["disabled"]` where S0 §4.1 says (own `state.all` only; `has`/`within` reads keep theirs), per
  * box: a `disabled` entry on `::before` touches only the `::before` entries (Q878).
