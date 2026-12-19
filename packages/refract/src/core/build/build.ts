@@ -37,6 +37,7 @@ import { axesRegistry, checkComponentNames, composeEntries, lowerComponents } fr
 import type { Entry } from "../model/components.js";
 import { findDuplicates, placeParts, pseudoContent } from "../model/places.js";
 import { componentRules, orderContext, siteOrder } from "../model/order.js";
+import { disabledPaint } from "../model/paint.js";
 import type { PlacedPart } from "../model/places.js";
 import { BRAND_MODE } from "../model/brand-name.js";
 import { conditionKey } from "../model/condition.js";
@@ -730,6 +731,8 @@ const rulesStage: StageFn = (s) => {
   // the order pass (T5.S3): part and mixin rules beside the structure rules; printers read part rules from T6
   const ordered = componentRules(s.composed, s.entries, orderContext(s.context, t));
   emit(s, ordered.messages);
+  // a disabled entry that sets paint while a selected entry sets paint it doesn't (T5.S4)
+  emit(s, disabledPaint(s.composed, s.context));
   // a scoped child changes values, not structure (ADR 0001 decision 9): a rule its parent does not have, or one it lacks, is an error at the setting
   if (s.theme!.kind !== "unscoped" && s.stages!.length > 1) {
     const parent = s.stages![s.stages!.length - 2]!;
