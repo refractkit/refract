@@ -9,9 +9,9 @@ import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import { isPlain, nearest } from "../schema/builder.js";
 import { formatPath } from "../schema/path.js";
-import { canonicalize, ConditionError, parseIf } from "./condition.js";
+import { canonicalize, conditionKey, ConditionError, parseIf } from "./condition.js";
 import { cssExpr, ValueError } from "./tokens.js";
-import type { AxisInfo, Condition, Declaration, Env, Mut, Owner, SetsRef, Source, StateSet } from "./types.js";
+import type { AxisInfo, Condition, Context, Declaration, Env, Mut, Owner, Range, SetsRef, Source, StateSet, Subject, Within } from "./types.js";
 
 type Dict = Record<string, unknown>;
 
@@ -193,6 +193,12 @@ interface Ctx {
   nests: boolean;
   out: Entry[];
   messages: Message[];
+  /** Each component's parts and axes, for the checks of a part's own `if` (step 140b); absent in a mixin (checked where it is used). */
+  names?: Names;
+}
+interface Names {
+  parts: Map<string, string[]>;
+  axes: Record<string, Record<string, AxisInfo>>;
 }
 
 /** A `{ local }` name as the variable's path: a full path (a used component mixin's variable) as written, else under the owner's path. */
@@ -266,6 +272,7 @@ function block(b: Dict, c: Condition, src: string, ctx: Ctx, pseudo: boolean, or
             "add nests: true to the component, or drop depth",
           ),
         );
+      if (ctx.names && ctx.component !== undefined) ctx.messages.push(...readChecks(cond, ctx.component, ctx.names, (...keys) => sub(at, "if", ...keys)));
       nest(cond, (...keys) => sub(at, "if", ...keys), e, at, (k) => sub(at, "if", k));
     });
   if (pseudo && isPlain(b["pseudo"]))
@@ -291,6 +298,7 @@ function mixins(node: unknown, path: string, out: Entry[], messages: Message[]):
  * `components.mixins`), then the components in written order, each part's block followed by the axis-value content addressed to it.
  */
 export function lowerComponents(raw: Dict): Lowered {
+  const registry: Names = { parts: partsOf(raw), axes: axesRegistry(raw) };
   const out: Entry[] = [];
   const messages: Message[] = [];
   const responsive: string[] = [];
@@ -346,7 +354,7 @@ export function lowerComponents(raw: Dict): Lowered {
         }
       }
     for (const [p, b, src] of parts) {
-      const ctx: Ctx = { owner: { kind: "part", path: base }, part: p, component: name, nests, out, messages };
+      const ctx: Ctx = { owner: { kind: "part", path: base }, part: p, component: name, nests, out, messages, names: registry };
       block(b, {}, src, ctx, true);
       for (const [cb, cond, csrc, origins] of byPart.get(p) ?? []) block(cb, cond, csrc, ctx, false, { axis: { path: csrc }, ...origins });
     }
@@ -354,3 +362,363 @@ export function lowerComponents(raw: Dict): Lowered {
   return { entries: out, messages, responsive };
 }
 
+
+// ---- mixin contributions (S0 §2, Q863, Q867; step 140b)
+
+/** One entry of a part's composed list: the part's own entries and its mixins' contributions of one identity, folded (S0 §2). */
+export interface Composed {
+  readonly condition: Condition;
+  /** Per property the last writer wins: contributions by use site, then mixins in list order depth-first, then the part's own declarations. Each keeps its source. */
+  readonly declarations: readonly Declaration[];
+  /** The part's own entry of this identity, else the use site that brought the contributions. */
+  readonly source: Source;
+  readonly sets?: SetsRef;
+  /** A part's own entry is part of it (else it holds contributions only). */
+  readonly own: boolean;
+  /** The mixin entries that contributed, in fold order. */
+  readonly from: readonly Source[];
+}
+export interface ComposedPart {
+  readonly owner: Owner;
+  readonly part: string;
+  readonly entries: readonly Composed[];
+}
+export interface ComposeOptions {
+  /** The order of a part's use sites by their own conditions: the comparator's (T5.S3). Default: fewer condition keys first, then identity. */
+  readonly siteOrder?: (a: Condition, b: Condition) => number;
+}
+
+/** A condition's size for the default site order: each state, map entry, env item, range and pseudo. */
+const condSize = (c: Condition): number =>
+  (c.state?.all?.length ?? 0) + (c.state?.any ? 1 : 0) + (c.state?.not?.length ?? 0) +
+  (["aria", "data", "axis", "mode", "container"] as const).reduce((n, k) => n + Object.keys(c[k] ?? {}).length, 0) +
+  (c.env?.length ?? 0) + (c.at ? 1 : 0) + (c.pseudo !== undefined ? 1 : 0) + (c.has ? 1 : 0) + (c.within ? 1 : 0);
+
+type Cut = Condition | "drop" | { readonly clash: string };
+
+/** A range as its px interval, with the names it can be written with; undefined when a name is unknown. */
+function interval(r: Range, names: readonly [string, number][]): [number, number] | undefined {
+  const px = (n: string): number | undefined => names.find((x) => x[0] === n)?.[1];
+  let lo = 0;
+  let hi = Infinity;
+  if (r.only !== undefined) {
+    const i = names.findIndex((x) => x[0] === r.only);
+    if (i < 0) return undefined;
+    lo = names[i]![1];
+    hi = names[i + 1]?.[1] ?? Infinity;
+  }
+  if (r.min !== undefined) lo = Math.max(lo, px(r.min) ?? NaN);
+  if (r.max !== undefined) hi = Math.min(hi, px(r.max) ?? NaN);
+  return Number.isNaN(lo) || Number.isNaN(hi) ? undefined : [lo, hi];
+}
+/** Two ranges' intersection, written with the tighter bound of each side ("drop" when empty; the inner range when a name is unknown: the build reports it). */
+function cutRange(a: Range, b: Range, names: readonly [string, number][]): Range | "drop" {
+  const ia = interval(a, names);
+  const ib = interval(b, names);
+  if (!ia || !ib) return "drop"; // an unknown name: the build reports it (build.breakpoint-unknown / build.container-unknown)
+  const lo = Math.max(ia[0], ib[0]);
+  const hi = Math.min(ia[1], ib[1]);
+  if (lo >= hi) return "drop";
+  if (ia[0] === lo && ia[1] === hi) return a;
+  if (ib[0] === lo && ib[1] === hi) return b;
+  const at = names.findIndex((x) => x[1] === lo);
+  // one band is written { only } (Q497), so it folds with an own { only } entry
+  if (at >= 0 && names[at + 1]?.[1] === hi) return { only: names[at]![0] };
+  const name = (v: number): string | undefined => names.find((x) => x[1] === v)?.[0];
+  return { ...(lo > 0 && { min: name(lo)! }), ...(hi < Infinity && { max: name(hi)! }) };
+}
+type Map1 = Readonly<Record<string, string | true>>;
+/** Two maps ANDed as an intersection: a repeat collapses, bare data beside valued data gives the valued, two values drop. */
+function cutMap(a: Map1 | undefined, b: Map1 | undefined, data: boolean): Map1 | "drop" | undefined {
+  if (!a || !b) return a ?? b;
+  const r: Record<string, string | true> = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    const w = r[k];
+    if (w === undefined || w === v) r[k] = v;
+    else if (data && (w === "" || v === "")) r[k] = w === "" ? v : w;
+    else return "drop";
+  }
+  return r;
+}
+function cutState(a: StateSet | undefined, b: StateSet | undefined): StateSet | "any" | "drop" | undefined {
+  if (!a || !b) return a ?? b;
+  if (a.any && b.any && (a.any.length !== b.any.length || a.any.some((x) => !b.any!.includes(x)))) return "any";
+  const u = (x?: readonly string[], y?: readonly string[]) => (x || y ? [...new Set([...(x ?? []), ...(y ?? [])])] : undefined);
+  const all = u(a.all, b.all);
+  const any = a.any ?? b.any;
+  const not = u(a.not, b.not);
+  if (not && all && all.some((x) => not.includes(x))) return "drop";
+  return { ...(all && { all }), ...(any && { any }), ...(not && { not }) };
+}
+function cutSubject<S extends Subject>(a: S | undefined, b: S | undefined): S | "drop" | { clash: string } | undefined {
+  if (!a || !b) return a ?? b;
+  if (a.part !== b.part) return { clash: `reads of two parts (${a.part ?? "this part"}, ${b.part ?? "this part"})` };
+  const state = cutState(a.state, b.state);
+  if (state === "any") return { clash: "two state: { any } lists" };
+  if (state === "drop") return "drop";
+  const aria = cutMap(a.aria, b.aria, false);
+  const axis = cutMap(a.axis, b.axis, false);
+  if (aria === "drop" || axis === "drop") return "drop";
+  const r: Record<string, unknown> = { ...(a as Record<string, unknown>), ...(b as Record<string, unknown>), ...(state && { state }), ...(aria && { aria }), ...(axis && { axis }) };
+  const wa = a as Partial<Within>;
+  const wb = b as Partial<Within>;
+  if (wa.depth !== undefined) r["depth"] = wa.depth; // the use site's depth wins over the mixin's (Q875)
+  if (wa.has || wb.has) {
+    const has = cutSubject(wa.has, wb.has);
+    if (has === "drop" || (has && "clash" in has)) return has as "drop" | { clash: string };
+    r["has"] = has;
+  }
+  return r as S;
+}
+
+/** U ∧ M for a use site and a mixin entry (S0 §2): an intersection that drops what can't match and names what one condition can't hold. */
+export function cutCondition(u: Condition, m: Condition, context: Context, component?: string): Cut {
+  const r: Record<string, unknown> = { ...u, ...m };
+  const state = cutState(u.state, m.state);
+  if (state === "any") return { clash: "two state: { any } lists" };
+  if (state === "drop") return "drop";
+  if (state) r["state"] = state;
+  for (const k of ["aria", "data", "axis", "mode"] as const) {
+    const v = cutMap(u[k] as Map1 | undefined, m[k] as Map1 | undefined, k === "data");
+    if (v === "drop") return "drop";
+    if (v) r[k] = v;
+  }
+  const bps = context.breakpoints.map((b): [string, number] => [b.name, b.px]);
+  if (u.at && m.at) {
+    const at = cutRange(u.at, m.at, bps);
+    if (at === "drop") return "drop";
+    r["at"] = at;
+  }
+  if (u.container && m.container) {
+    const cs: Record<string, Range> = { ...u.container };
+    for (const [n, range] of Object.entries(m.container)) {
+      const def = context.containers.find((c) => c.name === n);
+      const names = Object.entries(def?.sizes ?? {}).map(([k, l]): [string, number] => [k, l.unit === "px" ? l.value : l.value * context.rootSize]).sort((x, y) => x[1] - y[1]);
+      const c = cs[n] ? cutRange(cs[n]!, range, names) : range;
+      if (c === "drop") return "drop";
+      cs[n] = c;
+    }
+    r["container"] = cs;
+  }
+  if (u.env || m.env) {
+    const env = [...(u.env ?? [])];
+    for (const e of m.env ?? []) {
+      const k = envKey(e);
+      if (env.some((x) => envKey(x) === k)) continue;
+      const pair = ENV_PAIRS.find((p) => p.includes(k));
+      if (pair && env.some((x) => envKey(x) === (pair[0] === k ? pair[1] : pair[0]))) return "drop";
+      env.push(e);
+    }
+    r["env"] = env;
+  }
+  for (const k of ["has", "within"] as const) {
+    const q2 = (s: Subject | undefined) => (s && component !== undefined ? (canonicalize({ [k]: s } as Condition, { component })[k] as Subject) : s);
+    const v = cutSubject(q2(u[k]), q2(m[k]));
+    if (v === "drop") return "drop";
+    if (v && "clash" in v) return v;
+    if (v) r[k] = v;
+  }
+  if (u.pseudo !== undefined && m.pseudo !== undefined && u.pseudo !== m.pseudo) return "drop";
+  return canonicalize(r as Condition, component !== undefined ? { component } : {});
+}
+
+/** The parts of each component, from the raw theme (the one-part shorthand is `root`). */
+function partsOf(raw: Dict): Map<string, string[]> {
+  const comps = isPlain(raw["components"]) ? (raw["components"] as Dict) : {};
+  return new Map(
+    Object.entries(comps)
+      .filter(([n, c]) => n !== "mixins" && isPlain(c))
+      .map(([n, c]) => [n, isPlain((c as Dict)["parts"]) ? Object.keys((c as Dict)["parts"] as Dict) : ["root"]]),
+  );
+}
+/** The axis names a condition reads, with the component each belongs to (`within`/`has` of a qualified part read that part's component). */
+function axesRead(c: Condition, here: string): [string, string, string][] {
+  const out: [string, string, string][] = Object.keys(c.axis ?? {}).map((a) => [here, a, "axis"]);
+  const subj = (s: Subject | undefined, key: string): void => {
+    if (!s) return;
+    const comp = s.part?.includes(".") ? s.part.split(".")[0]! : here;
+    for (const a of Object.keys(s.axis ?? {})) out.push([comp, a, `${key}.axis`]);
+    subj((s as Within).has, `${key}.has`);
+  };
+  subj(c.has, "has");
+  subj(c.within, "within");
+  return out;
+}
+/** The parts a condition names (`within.part`, `has.part`, nested), as `component.part`. */
+function partsRead(c: Condition): [string, string][] {
+  const out: [string, string][] = [];
+  const subj = (s: Subject | undefined, key: string): void => {
+    if (!s) return;
+    if (s.part !== undefined) out.push([s.part, `${key}.part`]);
+    subj((s as Within).has, `${key}.has`);
+  };
+  subj(c.has, "has");
+  subj(c.within, "within");
+  return out;
+}
+/** The fix for an unknown part: the near name in its component, or the component's parts. */
+function partFix(qp: string, here: string, parts: Map<string, string[]>): string {
+  const c = qp.includes(".") ? qp.slice(0, qp.indexOf(".")) : here;
+  const names = parts.get(c);
+  if (!names) return `there is no component ${q(c)}: name one of ${[...parts.keys()].join(", ")}`;
+  const near = nearest(qp.slice(qp.indexOf(".") + 1), names);
+  return near ? `did you mean ${q(`${c}.${near}`)}?` : `name one of ${c}'s parts: ${names.join(", ")}`;
+}
+const partKnown = (qp: string, here: string, parts: Map<string, string[]>): boolean => {
+  const [c, p] = qp.includes(".") ? [qp.slice(0, qp.indexOf(".")), qp.slice(qp.indexOf(".") + 1)] : [here, qp];
+  return parts.get(c)?.includes(p) ?? false;
+};
+const axisFix = (comp: string, a: string, axes: Record<string, Record<string, AxisInfo>>): string => {
+  const have = Object.keys(axes[`components.${comp}`] ?? {});
+  const near = nearest(a, have);
+  return near ? `did you mean ${q(near)}?` : `declare it in components.${comp}.axes${have.length ? `, or read one of: ${have.join(", ")}` : ""}`;
+};
+/** A part's own condition, where it is written: the axes and parts it reads must exist (`build.axis-unknown`, `build.part-unknown`, P13). */
+function readChecks(c: Condition, here: string, names: Names, at: (...keys: string[]) => string): Message[] {
+  const out: Message[] = [];
+  for (const [comp, a, key] of axesRead(c, here))
+    if (!(a in (names.axes[`components.${comp}`] ?? {}))) out.push(msg("build.axis-unknown", at(...key.split("."), a), `${comp} has no axis ${q(a)}`, axisFix(comp, a, names.axes)));
+  for (const [qp, key] of partsRead(c)) if (!partKnown(qp, here, names.parts)) out.push(msg("build.part-unknown", at(...key.split(".")), `${q(qp)} names no part`, partFix(qp, here, names.parts)));
+  return out;
+}
+
+/**
+ * The composed list of every component part (S0 §2): the part's own entries and the contributions of the mixins its use sites name, folded
+ * per identity. Reports `build.mixin-cycle`, `build.axis-unknown`, `build.part-unknown`, `condition.use-merge` and a mixin's `depth` in a
+ * component without `nests: true`; the attribute clashes are `checkComponentNames`'s. An unknown mixin is `ref.unknown-mixin` (validate-refs): skipped here.
+ */
+export function composeEntries(entries: readonly Entry[], raw: Dict, context: Context, options: ComposeOptions = {}): { composed: ComposedPart[]; messages: Message[] } {
+  const messages: Message[] = [];
+  const parts = partsOf(raw);
+  const order = options.siteOrder ?? ((a: Condition, b: Condition) => condSize(a) - condSize(b) || (conditionKey(a) < conditionKey(b) ? -1 : conditionKey(a) > conditionKey(b) ? 1 : 0));
+  const mixinsBy = new Map<string, Entry[]>();
+  const partsBy = new Map<string, Entry[]>();
+  for (const e of entries) {
+    const key = e.owner.kind === "mixin" ? e.owner.path : `${e.owner.path}\u0000${e.part}`;
+    const into = e.owner.kind === "mixin" ? mixinsBy : partsBy;
+    into.set(key, [...(into.get(key) ?? []), e]);
+  }
+  // cycles, before any merge (S0 §2): each ring once, at the `use` that leaves its first mixin in written order; nothing in a ring is applied
+  const cyclic = new Set<string>();
+  const rings = new Set<string>();
+  const written = [...mixinsBy.keys()];
+  type Edge = { from: string; entry: Entry; index: number };
+  const walk = (m: string, stack: Edge[]): void => {
+    for (const e of mixinsBy.get(m) ?? [])
+      (e.use ?? []).forEach((u, index) => {
+        if (!mixinsBy.has(u)) return;
+        const edge: Edge = { from: m, entry: e, index };
+        const back = stack.findIndex((x) => x.from === u);
+        if (back >= 0 || u === m) {
+          const ring = [...stack.slice(back >= 0 ? back : stack.length), edge];
+          const members = ring.map((x) => x.from);
+          for (const x of members) cyclic.add(x);
+          const id = [...members].sort().join("\u0000");
+          if (rings.has(id)) return;
+          rings.add(id);
+          const first = members.reduce((x, y) => (written.indexOf(y) < written.indexOf(x) ? y : x));
+          const k = members.indexOf(first);
+          const ordered = [...ring.slice(k), ...ring.slice(0, k)];
+          messages.push(
+            msg("build.mixin-cycle", sub(ordered[0]!.entry.source, "use", ordered[0]!.index), `the mixins use each other in a ring: ${[...ordered.map((x) => x.from), first].join(" → ")}`, `remove one use from the ring (this one names ${ordered[1]?.from ?? first})`),
+          );
+          return;
+        }
+        if (stack.length < written.length) walk(u, [...stack, edge]);
+      });
+  };
+  for (const m of written) walk(m, []);
+
+  const composed: ComposedPart[] = [];
+  for (const own of partsBy.values()) {
+    const { owner, part } = own[0]!;
+    const component = owner.path.slice("components.".length);
+    const nests = isPlain((raw["components"] as Dict)?.[component]) && ((raw["components"] as Dict)[component] as Dict)["nests"] === true;
+    const known = (comp: string, a: string): boolean => a in (context.axes[`components.${comp}`] ?? {});
+    // contributions, by use site
+    const contributions: { condition: Condition; declarations: readonly Declaration[]; site: Entry; from: Source }[] = [];
+    const reported = new Set<string>();
+    const report = (site: Entry, i: number, code: Code, problem: string, fix: string): void => {
+      const path = sub(site.source, "use", i);
+      if (reported.has(`${code}\u0000${path}\u0000${problem}`)) return;
+      reported.add(`${code}\u0000${path}\u0000${problem}`);
+      messages.push(msg(code, path, problem, fix));
+    };
+    const expand = (site: Entry, i: number, path: string, at: Condition, trail: string[]): void => {
+      const list = mixinsBy.get(path);
+      if (!list || cyclic.has(path) || trail.includes(path)) return;
+      const cut = (m: Entry): Condition | undefined => {
+        if (m.condition.within?.depth !== undefined && !nests)
+          report(site, i, "condition.nests-only", `${m.source} reads within with depth, and ${component} is not marked nests: true`, "add nests: true to the component, or use a mixin without depth");
+        for (const [comp, a] of axesRead(m.condition, component))
+          if (!known(comp, a)) report(site, i, "build.axis-unknown", `the mixin entry ${m.source} reads the axis ${q(a)}, which ${comp} does not have`, `fix the mixin, declare ${q(a)} in components.${comp}.axes, or use another mixin`);
+        for (const [qp] of partsRead(canonicalize(m.condition, { component })))
+          if (!partKnown(qp, component, parts)) report(site, i, "build.part-unknown", `the mixin entry ${m.source} reads the part ${q(qp)}, which ${component} does not have`, `fix the mixin (${partFix(qp, component, parts)}), or use another mixin`);
+        const c = cutCondition(at, m.condition, context, component);
+        if (c === "drop") return undefined;
+        if ("clash" in c) {
+          report(site, i, "condition.use-merge", `the mixin entry ${m.source} and this use site's condition hold ${c.clash}, and one entry can't hold both`, "move the use, or write the combined entry on the part");
+          return undefined;
+        }
+        return c;
+      };
+      // a mixin's used mixins before its own entries (depth-first)
+      for (const m of list.filter((x) => x.use).sort((x, y) => order(x.condition, y.condition))) {
+        const c = cut(m);
+        if (c) for (const u of m.use!) expand(site, i, u, c, [...trail, path]);
+      }
+      for (const m of list) if (m.declarations.length > 0) { const c = cut(m); if (c) contributions.push({ condition: c, declarations: m.declarations, site, from: m.source }); }
+    };
+    const sites = own.filter((e) => e.use).sort((a, b) => order(a.condition, b.condition));
+    for (const site of sites) site.use!.forEach((path, i) => expand(site, i, path, site.condition, []));
+    // fold per identity
+    const byKey = new Map<string, { condition: Condition; decl: Map<string, Declaration>; source: Source; sets?: SetsRef; own: boolean; from: Source[] }>();
+    const slot = (c: Condition, source: Source) => {
+      const k = conditionKey(c);
+      let s = byKey.get(k);
+      if (!s) byKey.set(k, (s = { condition: c, decl: new Map(), source, own: false, from: [] }));
+      return s;
+    };
+    for (const c of contributions) {
+      const s = slot(c.condition, c.site.source);
+      for (const d of c.declarations) { s.decl.delete(d.property); s.decl.set(d.property, d); }
+      s.from.push(c.from);
+    }
+    for (const e of own) {
+      const s = slot(e.condition, e.source);
+      if (!s.own) {
+        s.source = e.source;
+        s.condition = e.condition; // the own entry's condition carries its `depth`
+      }
+      s.own = true;
+      if (e.sets) s.sets = e.sets;
+      for (const d of e.declarations) { s.decl.delete(d.property); s.decl.set(d.property, d); }
+    }
+    composed.push({
+      owner,
+      part: part!,
+      entries: [...byKey.values()].filter((s) => s.decl.size > 0 || s.sets).map((s) => ({ condition: s.condition, declarations: [...s.decl.values()], source: s.source, ...(s.sets && { sets: s.sets }), own: s.own, from: s.from })),
+    });
+  }
+  return { composed, messages };
+}
+
+/** Two names that print one attribute (A0004.1): `data-<component>-<axis>` twice, or a mode's `data-<mode>` on one of them. `name.clash`, at the later name. */
+export function checkComponentNames(raw: Dict, context: Context): Message[] {
+  const out: Message[] = [];
+  const seen = new Map<string, string>();
+  for (const m of Object.keys(context.modes)) seen.set(m, `the mode ${m}`);
+  const comps = isPlain(raw["components"]) ? (raw["components"] as Dict) : {};
+  for (const [name, c] of Object.entries(comps)) {
+    if (name === "mixins" || !isPlain(c) || !isPlain(c["axes"])) continue;
+    for (const a of Object.keys(c["axes"] as Dict)) {
+      const attr = `${name}-${a}`;
+      const path = sub("components", name, "axes", a);
+      const other = seen.get(attr);
+      if (other !== undefined)
+        out.push(msg("name.clash", path, `the axis ${a} of ${name} prints data-${attr}, which ${other.startsWith("the mode") ? other : `the axis at ${other}`} prints too`, "rename the axis or the component"));
+      else seen.set(attr, path);
+    }
+  }
+  return out;
+}

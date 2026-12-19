@@ -33,8 +33,8 @@ import type { Message } from "../messages/index.js";
 import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, whenOf } from "../messages/not-yet.js";
 import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
-import { axesRegistry, lowerComponents } from "../model/components.js";
-import type { Entry } from "../model/components.js";
+import { axesRegistry, checkComponentNames, composeEntries, lowerComponents } from "../model/components.js";
+import type { ComposedPart, Entry } from "../model/components.js";
 import { BRAND_MODE } from "../model/brand-name.js";
 import { conditionKey } from "../model/condition.js";
 import type { ImpliedRegistry } from "../model/context.js";
@@ -148,6 +148,8 @@ interface State {
   summary?: BuildSummary;
   /** The lowered component and mixin entries (M1.T5.S1), before band and order. */
   entries?: Entry[];
+  /** Each component part's composed list (M1.T5.S1 part 2). */
+  composed?: ComposedPart[];
   input: Dict;
   options: BuildOptions;
   grammar: AnyNode;
@@ -717,6 +719,10 @@ const rulesStage: StageFn = (s) => {
   emit(s, [...lowered.messages, ...lowered.responsive.map((p) => notYetKey(NOT_YET_KEYS["responsive"]!, p))]);
   s.entries = [...lowered.entries];
   s.context = { ...s.context!, axes: axesRegistry(t) };
+  // each part's composed list (the mixins' contributions folded in, S0 §2); band, order and the overlap error run on it (T5.S2/S3)
+  const composed = composeEntries(s.entries, t, s.context);
+  emit(s, [...composed.messages, ...checkComponentNames(t, s.context)]);
+  s.composed = composed.composed;
   // a scoped child changes values, not structure (ADR 0001 decision 9): a rule its parent does not have, or one it lacks, is an error at the setting
   if (s.theme!.kind !== "unscoped" && s.stages!.length > 1) {
     const parent = s.stages![s.stages!.length - 2]!;

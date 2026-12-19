@@ -155,7 +155,7 @@ describe("the AND on a nested path (S0 §1.3, Q866)", () => {
     ["one container twice", { container: { card: "lg" } }, { container: { card: "md" } }, "condition.repeated", "if.container.card"],
     ["rtl inside ltr", { env: { dir: "rtl" } }, { env: { dir: "ltr" } }, "condition.contradicts", "if.env"],
     ["motion-safe inside reduced-motion", { env: "motion-safe" }, { env: "reduced-motion" }, "condition.contradicts", "if.env"],
-    ["a second has", { has: { part: "icon" } }, { has: { state: "checked" } }, "condition.repeated", "if.has"],
+    ["a second has", { has: { part: "root" } }, { has: { state: "checked" } }, "condition.repeated", "if.has"],
     ["a second within", { within: { part: "root", state: "hover" } }, { within: { part: "root", state: "focus" } }, "condition.repeated", "if.within"],
   ])("%s", (_t, inner, outer, code, tail) => {
     const m = one(inner, outer);
