@@ -6,6 +6,8 @@ export interface Fixture {
   name: string;
   /** A raw theme (the grammar the build takes). */
   theme: Record<string, unknown>;
+  /** The config's `themes`, when the fixture needs entries beside the theme (islands that are files of their own). */
+  themes?: readonly Record<string, unknown>[];
 }
 
 /** Two modes: a token varying with one of them, with both, with neither; an alias; a derivation; a shadow over a moded colour; a moded length, time and number. */
@@ -97,6 +99,42 @@ export const brandIslandTheme: Fixture = {
   },
 };
 
+/**
+ * An island beside the theme (ADR 0003 decision 7, step 128c): `isle` changes a seed with a table on the theme mode, so what reads it (a derived colour, an alias, a shadow's colour) is re-declared in the island's file, and a second
+ * island `isle2` extends the first (depth 2). A mode set inside the island must give the island's values, never the parent's (the copies of the mode blocks).
+ */
+export const islandTheme: Fixture = (() => {
+  const parent = {
+    format: 2,
+    modes: { theme: ["light", "dark"], density: ["cozy", "compact"] },
+    colors: {
+      ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } },
+      accent: { base: "#3366cc", modes: { theme: { dark: "#6699ee" } } },
+      soft: { ref: "colors.accent", modifiers: [{ alpha: 0.5 }] },
+      alias: { ref: "colors.soft" },
+      plain: "#445566",
+    },
+    layout: { spacing: { base: 16, tight: { base: 16, modes: { density: { compact: 8 } } } } },
+    effects: { shadow: { card: { offsetX: 0, offsetY: 2, blur: 4, spread: 0, color: { ref: "colors.accent" } } } },
+  };
+  const isle = { format: 2, extends: parent, colors: { accent: { base: "#cc3366", modes: { theme: { dark: "#ee6699" } } } } };
+  const isle2 = { format: 2, extends: isle, colors: { plain: "#665544" } };
+  return { name: "islands", theme: parent, themes: [{ name: "main", theme: parent }, { name: "isle", theme: isle, route: "island" }, { name: "isle2", theme: isle2, route: "island" }] };
+})();
+
+/**
+ * An island inside a brand-mode subtree (Q457, Q809): `sun` changes `plain`, the island `isle` changes `ink` only. A page brand set outside the island (`sun`) must not reach the island's `plain`: the island holds its own value.
+ */
+export const islandBrandTheme: Fixture = {
+  name: "island-in-brand",
+  theme: {
+    format: 2,
+    modes: { theme: ["light", "dark"] },
+    colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] }, plain: "#336699" },
+    brands: { sun: { colors: { plain: "#ffaa00" } }, isle: { route: "island", colors: { ink: { base: "#0369a1", modes: { theme: { dark: "#66aadd" } } } } } },
+  },
+};
+
 /** Two paths that print one name in every adapter (the kebab forms are equal): core refuses the build with `name.clash` (C26), so the instance prints nothing. */
 export const clashTheme: Fixture = { name: "name-clash", theme: { format: 2, colors: { fooBar: "#336699", "foo-bar": "#112233" } } };
 
@@ -104,7 +142,7 @@ export async function workedExample(): Promise<Fixture> {
   return { name: "worked-example", theme: (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as Record<string, unknown> };
 }
 
-/** The default set: the worked example, then the small themes (modes, every kind, external values, brands). */
+/** The default set: the worked example, then the small themes (modes, every kind, external values, brands, islands). */
 export async function fixtures(): Promise<Fixture[]> {
-  return [await workedExample(), modesTheme, kindsTheme, externalTheme, brandsTheme];
+  return [await workedExample(), modesTheme, kindsTheme, externalTheme, brandsTheme, islandTheme];
 }

@@ -113,6 +113,16 @@ function brandLines(summary: BuildSummary, prefix = ""): string[] {
   return [...summary.brands.map((b) => `${prefix}brand ${b.name}: changes ${plural(b.tokens.length, "token")}`), ...(summary.brandRebuildsMain === true ? [`${prefix}a brand change rebuilds the main sheet: every brand's values are folded into it (goal 6's exception); use islands where each brand needs its own file`] : [])];
 }
 
+/** The text form of the islands: one line each (its depth and tokens), then one line on the deepest depth, which sets every file's layer statement (Q812). What an island does not extend stays data for the lint. */
+function scopeLines(summary: BuildSummary, prefix = ""): string[] {
+  if (summary.scopes.length === 0) return [];
+  const deepest = summary.scopes.reduce((n, x) => Math.max(n, x.depth), 1);
+  return [
+    ...summary.scopes.map((x) => `${prefix}island ${x.name}: depth ${x.depth}, re-declares ${plural(x.tokens.length, "token")}`),
+    `${prefix}islands: deepest depth ${deepest}; a deeper island changes every file's layer statement`,
+  ];
+}
+
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
 function finish(r: Run, code: number, messages: Message[], result?: unknown, summary?: string): number {
   const c = counts(messages);
@@ -346,9 +356,17 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       continue;
     }
     messages.push(...src.messages);
+    // the scoped entries this theme builds (islands and brand-mode children) are files too: read here, merged by the build
+    const scoped: Record<string, { raw: unknown; json: boolean; file?: string; locate?: Locator }> = {};
+    for (const child of rc.themes.filter((x) => x.kind !== "unscoped" && x.builtBy === t.name && typeof x.theme === "string")) {
+      const c = await readTheme(cwd, child);
+      messages.push(...(c?.messages ?? []));
+      if (c?.raw !== undefined) scoped[child.name] = { raw: c.raw, json: c.json, ...(c.file !== undefined && { file: c.file }), ...(c.locate !== undefined && { locate: c.locate }) };
+    }
     const result = await build(src.raw, { ...full, adapters: chosen } as RefractConfig, {
       theme: t.name,
       dir: cwd,
+      scoped,
       adapters,
       json: src.json,
       strict: flags.strict,
@@ -367,7 +385,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       messages.push(m);
     }
     results.push({ theme: t, outputs: result.outputs });
-    if (result.summary !== undefined) summaries.push({ theme: t.name, modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
+    if (result.summary !== undefined) summaries.push({ theme: t.name, modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
 
   // the files: whatever the instances printed is written, even when another instance failed (ADR 0006 decision 2)
@@ -389,7 +407,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const code = messages.some((m) => m.level === "error") ? 1 : 0;
   const outs = built.map((t) => t.out!);
   const out = outs[0] ?? rc.out;
-  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
+  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");
   return finish(r, code, messages, { files, out, summary: { themes: summaries } }, summaryText);
 }

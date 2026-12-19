@@ -649,7 +649,42 @@ export interface Context {
   readonly queryUnit: "px" | "em" | "rem";
 }
 
-/** The whole contract between core and adapters (ADR 0001 decision 1): three parts and nothing else. */
+/** The tokens of one mode value an island's copy block re-declares: the changed tokens whose text in that mode's block differs from the main sheet's same block. */
+export interface ScopeCopy {
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly mode: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly value: string | boolean;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly tokens: readonly string[];
+}
+/**
+ * What an island prints (ADR 0003 decision 7, "Brand islands"; Q207): its own graph against the theme's, as data a printer reads. The theme's call lists every island's scope in `ThemeModel.scopes`; an island's call holds its own in `ThemeModel.scope`.
+ */
+export interface ScopeInfo {
+  /** The island's name: its value of `data-<prefix>-brand`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly name: string;
+  /** N of `refract.scopes.dN`: 1 plus the scoped ancestors of its `extends` chain. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly depth: number;
+  /** The deepest depth across the build's islands: the layer statement of every file lists `.d1` to `.d<deepest>`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly deepest: number;
+  /** The tokens the root block re-declares, in the model's order: every changed token and every token whose value reaches one through `var()`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly changed: readonly string[];
+  /** The mode blocks copied inside the island: mode registry order, the default value first; a copy no token needs is absent. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly copies: readonly ScopeCopy[];
+  /** The modes a printed declaration of the island reads through a toggle expression (the root block's over `dep`, a copy's over the other modes), in registry order: the theme's file prints those modes' toggle lines (Q774). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly reads: readonly string[];
+  /** The theme has brand-mode brands, and the island resets the brand (Q457, Q809): it re-declares every token they change, at its own value, so a page brand set outside does not reach it (its scope element cannot also carry this default: island and brand mode share one attribute). Present only then. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly resets?: { readonly mode: string; readonly value: string };
+  /** The theme sets `globals.themeSurface`, which applies on the island's scope element too. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly themeSurface?: true;
+  /** The islands it extends, outermost first (the chain it is nested in): a page inside it sits inside each of them. Absent for an island that extends the theme only. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly inside?: readonly string[];
+  /** The islands this one is declared inside without extending them: a mix (a dev warning and the HTML lint). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly notExtended?: readonly string[];
+}
+
+/** The whole contract between core and adapters (ADR 0001 decision 1): three parts and nothing else (and, on a brand call or a theme with islands, the scope data). */
 export interface ThemeModel {
   /**
    * The core version that built the model (Q756).
@@ -662,4 +697,14 @@ export interface ThemeModel {
   readonly tokens: readonly Token[];
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly rules: readonly Rule[];
+  /**
+   * An island's call: what the island changes against the theme (the changed tokens, the copies of mode blocks, its depth). Absent on the theme's call and on a brand-mode brand.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly scope?: ScopeInfo;
+  /**
+   * The theme's call: every island's scope data, in the order the islands are written. Absent when the theme has no island.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly scopes?: readonly ScopeInfo[];
 }

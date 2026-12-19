@@ -21,8 +21,23 @@ export interface BuildSummary {
   live: LiveTree[];
   /** The brand-mode brands (ADR 0003 decision 7), in written order: per brand the tokens it changes. Empty without brand mode. */
   brands: BrandReport[];
+  /** The islands (ADR 0003 decision 7), in written order: per island its depth and the tokens its root block re-declares. Empty without islands. */
+  scopes: ScopeReport[];
   /** `true` when brand mode is used: a brand change rebuilds the main sheet (goal 6's exception, R-OUT-6). Absent without brand mode; the CLI owns the sentence. */
   brandRebuildsMain?: true;
+}
+
+/** One island's report (its file's data: `ThemeModel.scope` holds the rest). */
+export interface ScopeReport {
+  name: string;
+  /** N of `refract.scopes.dN`. */
+  depth: number;
+  /** The tokens the island's root block re-declares, in the model's order. */
+  tokens: string[];
+  /** The brand mode's default value the island's scope element also carries (Q457); absent without brand-mode brands. */
+  resets?: { mode: string; value: string };
+  /** The islands it does not extend: placed inside one of them it mixes the two (a dev warning, the HTML lint). */
+  notExtended?: string[];
 }
 
 /** One brand-mode brand's report (islands are not listed: they print files of their own). */

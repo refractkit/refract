@@ -101,6 +101,7 @@ export const CODES = {
   "build.state-as": code("error", "build", "state-as"),
   "build.mode-unknown": code("error", "build", "mode-unknown"),
   "build.brand-count": code("warning", "build", "brand-count"),
+  "build.scope-empty": code("warning", "build", "scope-empty"),
   "build.token-base-missing": code("error", "build", "token-base-missing"),
   "build.token-cell-twice": code("error", "build", "token-cell-twice"),
   "build.token-combination": code("error", "build", "token-combination"),

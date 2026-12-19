@@ -45,7 +45,12 @@ const fromDtcg = (kind: string, v: unknown, root: number): ReadValue | undefined
   return { type: "opaque" };
 };
 export const readJson = (files: Files, env: ReadEnv): TokenReader => {
-  const doc = JSON.parse(text(files["theme.json"]) || "{}") as R;
+  const base = JSON.parse(text(files["theme.json"]) || "{}") as R;
+  // inside an island (`env.scope`, outermost first): each island's file holds what it changes, the innermost wins, the theme's file holds the rest
+  const chain = env.scope ?? [];
+  const isles = chain.map((n) => JSON.parse(text(files[`scopes/${n}.json`]) || "{}") as R);
+  const doc: R = isles.length === 0 ? base : { ...base, tokens: Object.assign({}, base.tokens ?? {}, ...isles.map((i) => i.tokens ?? {})) };
+  const fromIsland = (p: string): boolean => isles.some((i) => i.tokens?.[p] !== undefined);
   const root: number = typeof doc.rootSize === "number" ? doc.rootSize : env.rootSize;
   const modeDefault = (m: string): string | boolean | undefined => doc.modes?.[m]?.default ?? env.modes[m]?.default;
   return {
@@ -55,7 +60,9 @@ export const readJson = (files: Files, env: ReadEnv): TokenReader => {
     value(p, combo) {
       const t = doc.tokens?.[p];
       if (!t) return undefined;
-      const hit = (t.values as R[] | undefined)?.find((e) => Object.entries(e.modes).every(([k, v]) => (combo[k] ?? modeDefault(k)) === v));
+      // a token no island holds is the theme's, under the brand set outside the island (Q457: an island re-declares what the brand changes, so none reaches here)
+      const at = env.brandAncestor !== undefined && !fromIsland(p) ? { ...combo, brand: env.brandAncestor } : combo;
+      const hit = (t.values as R[] | undefined)?.find((e) => Object.entries(e.modes).every(([k, v]) => (at[k] ?? modeDefault(k)) === v));
       return fromDtcg(env.kinds[p]!, hit ? hit.value : t.value, root);
     },
   };
@@ -86,7 +93,8 @@ export interface CssOptions {
 }
 export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = {}): TokenReader => {
   const via = opts.via ?? "attribute";
-  const root = postcss.parse(text(files["theme.css"]));
+  const chain = env.scope ?? [];
+  const root = postcss.parse([text(files["theme.css"]), ...chain.map((n) => text(files[`scopes/${n}.css`]))].join("\n"));
   const layerOrder: string[] = [];
   const rank = (name: string): number => { let i = layerOrder.indexOf(name); if (i < 0) { layerOrder.push(name); i = layerOrder.length - 1; } return i; };
   root.walkAtRules("layer", (a) => { if (a.nodes === undefined) layerParts(a).forEach(rank); }); // the statement fixes the order
@@ -106,7 +114,42 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
   walk(root, Number.POSITIVE_INFINITY, []); // unlayered = beats every layer
   const nameOf = (p: string): string => `--${env.prefix}-${p.split(".").map(kebab).join("-")}`;
   const cache = new Map<string, Map<string, string>>();
+  /**
+   * Inside islands (`env.scope`, outermost first): one element per level, each nested in the last. The root element (`:root`) carries nothing; a brand-mode value set outside (`env.brandAncestor`) is an element of its own; each island's scope
+   * element carries the brand attribute with the island's name (island and brand mode share the attribute, so an island element never also carries the brand value); the page's element inside the last carries the combination's modes.
+   * A custom property is computed on the element that declares it (a toggle it reads is the one in force there), and an element inherits what it does not declare: this is what the island's copies of the mode blocks exist for.
+   */
+  const scoped = (combo: Combo): Map<string, string> => {
+    const inner = new Map(Object.entries(combo).map(([k, v]) => [kebab(k), kebab(String(v))] as const));
+    interface El { attrs: Map<string, string>; root: boolean; above: Set<string> }
+    const levels: El[] = [{ attrs: new Map(), root: true, above: new Set() }];
+    const names = [...(env.brandAncestor === undefined ? [] : [env.brandAncestor]), ...chain];
+    for (const n of names) levels.push({ attrs: new Map([["brand", n]]), root: false, above: new Set() });
+    levels.push({ attrs: inner, root: false, above: new Set() });
+    levels.forEach((l, i) => { for (const a of levels.slice(0, i)) { const v = a.attrs.get("brand"); if (v !== undefined) l.above.add(v); } });
+    const holds = (c: Cond, el: El): boolean => (c.value === undefined ? el.attrs.has(c.attr) : el.attrs.get(c.attr) === c.value) !== c.negate;
+    const matches = (sel: string, el: El): boolean => {
+      const brand = /^\[data-[\w]+-brand="([^"]*)"\] :where\((.*)\)$/.exec(sel.trim());
+      if (brand !== null) { const c = conditions(brand[2]!); return el.above.has(brand[1]!) && c !== undefined && c.every((x) => holds(x, el)); }
+      if (sel.includes(":root") && !el.root) return false;
+      const c = conditions(sel);
+      return c !== undefined && c.every((x) => holds(x, el));
+    };
+    let inherited = new Map<string, string>();
+    for (const el of levels) {
+      const winners = new Map<string, Decl>();
+      for (const { sel, media, d } of decls) {
+        if (media.length > 0 || !matches(sel, el)) continue;
+        const cur = winners.get(d.prop);
+        if (!cur || d.layer > cur.layer || (d.layer === cur.layer && (d.spec > cur.spec || (d.spec === cur.spec && d.order > cur.order)))) winners.set(d.prop, d);
+      }
+      const raw = new Map([...inherited, ...[...winners].map(([k, v]) => [k, v.value] as const)]);
+      inherited = new Map([...inherited, ...[...winners].map(([k, v]) => [k, resolve(v.value, raw)] as const)]);
+    }
+    return inherited;
+  };
   const declsFor = (combo: Combo): Map<string, string> => {
+    if (chain.length > 0) return scoped(combo);
     const key = JSON.stringify(combo);
     const hit = cache.get(key);
     if (hit) return hit;

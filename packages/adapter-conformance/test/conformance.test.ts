@@ -8,7 +8,7 @@ import { json } from "@theme-registry/refract-json";
 import { golden } from "@theme-registry/theme-fixtures";
 import { toy } from "@theme-registry/toy-adapter";
 import { colourDiffers, differs, lines, runTokenConformance } from "../src/index.ts";
-import { brandIslandTheme, brandsTheme } from "../src/fixtures.ts";
+import { brandIslandTheme, brandsTheme, islandBrandTheme, islandTheme } from "../src/fixtures.ts";
 import type { AdapterUnderTest, Read } from "../src/index.ts";
 import { readCssVariables, readJson } from "../src/readers.ts";
 import { describeConformance } from "../src/vitest.ts";
@@ -27,7 +27,7 @@ describe("what the suite looked at", () => {
       expect(r.counts["present"], a.name).toBeGreaterThan(150);
       expect(r.counts["default"], a.name).toBeGreaterThan(140);
       expect(r.counts["modes"], a.name).toBeGreaterThan(80);
-      expect(r.counts["determinism"], a.name).toBe(5);
+      expect(r.counts["determinism"], a.name).toBe(6);
       expect(r.counts["isolation"], a.name).toBe(1);
       expect(r.counts["clash"], a.name).toBe(1);
       for (const k of ["color", "length", "time", "shadow", "easing", "fontFamily", "fontWeight", "lineHeight", "opacity", "ratio", "strokeStyle"]) expect(r.counts[`kind:${k}`], `${a.name} ${k}`).toBeGreaterThan(0);
@@ -53,6 +53,49 @@ describe("what the suite looked at", () => {
       expect(lines(r), a.name).toEqual([]);
       expect(r.counts["modes"], a.name).toBeGreaterThan(0);
     }
+  }, 60_000);
+
+  it("step 128c: a theme with an island and a nested island conforms: the page inside each island reads the island's values, at the defaults and under every combination of its modes (css and json)", async () => {
+    for (const [a, read, extra] of [[css, readCssVariables, { expectedName: cssName }], [json, readJson, {}]] as const) {
+      const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, fixtures: [islandTheme], islands: true, ...extra });
+      expect(lines(r), a.name).toEqual([]);
+      // two islands, each compared on every token it changes, at the defaults and per mode
+      expect(r.counts["islands"], a.name).toBeGreaterThan(20);
+    }
+    // the toy prints no island file: it is checked on the theme only, and passes with the islands left out
+    expect(lines(await runTokenConformance({ adapter: toy, read: readToy, fixtures: [islandTheme] }))).toEqual([]);
+  }, 60_000);
+
+  it("step 128d (F9, Q808): the nested island is read inside its parent (a scope chain): the full difference holds, alone and nested", async () => {
+    for (const [a, read, extra] of [[css, readCssVariables, { expectedName: cssName }], [json, readJson, {}]] as const) {
+      const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, fixtures: [islandTheme], islands: true, ...extra });
+      expect(lines(r), a.name).toEqual([]);
+    }
+    // a child that reverts what its parent island changed: only right nested if it prints the revert
+    const parent = { format: 2, modes: { theme: ["light", "dark"] }, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } };
+    const b = { format: 2, extends: parent, colors: { ink: { base: "#aa0000", modes: { theme: { dark: "#ff9999" } } } } };
+    const c = { format: 2, extends: b, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } } } };
+    const fixture = { name: "revert", theme: parent, themes: [{ name: "main", theme: parent }, { name: "b", theme: b, route: "island" }, { name: "c", theme: c, route: "island" }] };
+    const r = await runTokenConformance({ adapter: css as AdapterUnderTest, read: readCssVariables as Read, fixtures: [fixture], islands: true, expectedName: cssName });
+    expect(lines(r)).toEqual([]);
+    expect(r.counts["islands"]).toBeGreaterThan(10);
+  }, 60_000);
+
+  it("step 128d (F2, Q809): an island inside a brand-mode subtree reads the island's values, not the brand's (css and json)", async () => {
+    for (const [a, read, extra] of [[css, readCssVariables, { expectedName: cssName }], [json, readJson, {}]] as const) {
+      const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, fixtures: [islandBrandTheme], islands: true, ...extra });
+      expect(lines(r), a.name).toEqual([]);
+    }
+    // without the re-declaration the island would hold the brand's value: an island file that lacks the tokens the brand changes is caught
+    const broken = defineAdapter({ ...css, print: async (m, c, x) => { const files = await css.print(m, c, x); return x.brand === undefined ? files : files.map((f) => ({ ...f, contents: String(f.contents).replace(/ +--df-colors-plain:[^\n]*\n/g, "") })); } });
+    const r = await runTokenConformance({ adapter: broken as AdapterUnderTest, read: readCssVariables as Read, fixtures: [islandBrandTheme], islands: true, expectedName: cssName });
+    expect(r.failures.some((f) => f.check === "islands" && f.path === "colors.plain" && f.message.includes("under the brand sun"))).toBe(true);
+  }, 60_000);
+
+  it("step 128c: the island check catches an island file that holds the theme's value (a copy of a mode block left out)", async () => {
+    const broken = defineAdapter({ ...css, print: async (m, c, x) => { const files = await css.print(m, c, x); return x.brand === undefined ? files : files.map((f) => ({ ...f, contents: String(f.contents).replace(/ {2}\[data-df-brand="isle"\] :where\(\[data-df-theme="dark"\]\) \{[^}]*\}\n?/, "") })); } });
+    const r = await runTokenConformance({ adapter: broken as AdapterUnderTest, read: readCssVariables as Read, fixtures: [islandTheme], islands: true, expectedName: cssName });
+    expect(r.failures.some((f) => f.check === "islands" && f.message.includes("isle"))).toBe(true);
   }, 60_000);
 
   it("the worked example holds 85 colours, every one compared", async () => {

@@ -183,7 +183,7 @@ const ThemeEntry = def("ThemeEntry", () =>
         'write the path of the theme file ("./theme.ts")',
       ),
       route: opt(oneOf(["island", "mode"], { msg: () => ({ problem: 'route takes "island" or "mode"', fix: 'write route: "island" for a file of its own, route: "mode" inside the main sheet, or remove it for a theme that builds its own output' }) })),
-      selector: opt(str({ pattern: SELECTOR, what: "a selector", patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not one class or one attribute selector`, fix: 'use the data attribute data-<prefix>-brand="<name>" (no selector needed), or write one class (".acme") or one attribute ("[data-tenant=acme]")' }) })),
+      selector: opt(str({ pattern: SELECTOR, what: "a selector", patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not one class or one attribute selector`, fix: 'use the data attribute data-<prefix>-brand="<name>" (no selector needed), or write one class (".acme") or one attribute ("[data-tenant=acme]")', code: "config.selector" }) })),
       include: opt(arr(nonEmpty("a partial's path", "write the path of a partial file"))),
       out: opt(nonEmpty("a folder", 'write the output folder ("./site-theme")')),
       alias: opt(nonEmpty("an alias", 'write the import alias ("@site/theme")')),

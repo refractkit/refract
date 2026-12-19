@@ -244,18 +244,26 @@ describe("6. review fixes (Q801-Q807)", () => {
     expect(errors(r)).toEqual([]);
     expect(r.model).toBeDefined();
   });
-  it("Q803: a themes entry with route mode is a build.not-yet, once, not dropped silently", async () => {
-    const child = { format: 2, extends: base, colors: { ink: "#222222" } };
-    const r = await build({ format: 2, ...base } as never, { adapters: [], prefix: "st", themes: [{ name: "main", theme: base }, { name: "a", theme: child, route: "mode" }, { name: "b", theme: child, route: "mode" }] } as never, { theme: "main" });
-    const n = r.messages.filter((m) => m.code === "build.not-yet");
-    expect(n.map((m) => [m.level, m.path])).toEqual([["warning", "themes[1].route"]]);
-    expect(n[0]!.problem).toContain("brand-mode children from themes entries");
-    expect(n[0]!.problem).not.toMatch(/M1\.|S8/);
+  it("Q803 (step 128c): a themes entry with route mode is built, not a build.not-yet: a value of the brand mode, by the same path as a brands entry", async () => {
+    const parent = { format: 2, ...base };
+    const child = { format: 2, extends: parent, colors: { ink: "#222222" } };
+    const r = await build(parent as never, { adapters: [], prefix: "st", themes: [{ name: "main", theme: parent }, { name: "acme", theme: child, route: "mode" }] } as never, { theme: "main" });
+    expect(r.messages.filter((m) => m.code === "build.not-yet")).toEqual([]);
+    expect(errors(r)).toEqual([]);
+    expect(r.model!.context.modes["brand"]).toMatchObject({ values: ["default", "acme"] });
+    expect(r.summary!.brands.map((b) => [b.name, b.route, b.tokens.includes("colors.ink")])).toEqual([["acme", "mode", true]]);
+    expect(hex(r, "colors.ink", { brand: "acme" })).not.toBe(hex(r, "colors.ink", { brand: "default" }));
   });
-  it("Q802: config.selector's path is the config entry that writes it", async () => {
-    const parent = { format: 2, ...base, brands };
-    const r = await build(parent as never, { adapters: [], prefix: "df", themes: [{ name: "main", theme: parent }, { name: "sun", theme: {}, route: "mode" }] } as never, { theme: "main", brandSelectors: { sun: "html.sun" } } as never);
-    expect(errors(r).map((m) => [m.code, m.path])).toEqual([["config.selector", "themes[1].selector"]]);
+  it("Q802: config.selector's path is the config entry that writes it (the config route, and the internal option over it)", async () => {
+    const parent = { format: 2, ...base };
+    const child = { format: 2, extends: parent, colors: { ink: "#222222" } };
+    const themes = (selector: string) => [{ name: "main", theme: parent }, { name: "sun", theme: child, route: "mode", selector }];
+    // a bad selector written in the config is the config check's own error (shape.pattern at the entry); the build checks what reaches it past the config, with the entry's path
+    const viaOption = await build(parent as never, { adapters: [], prefix: "df", themes: themes(".sun") } as never, { theme: "main", brandSelectors: { sun: "html.sun" } } as never);
+    expect(errors(viaOption).map((m) => [m.code, m.path])).toEqual([["config.selector", "themes[1].selector"]]);
+    const good = await build(parent as never, { adapters: [], prefix: "df", themes: themes(".sun") } as never, { theme: "main" });
+    expect(errors(good)).toEqual([]);
+    expect(good.model!.context.modes["brand"]).toMatchObject({ selectors: { sun: ".sun" } });
   });
   it("Q805: a token whose value differs under the brand only in another mode's non-default cell is listed", async () => {
     const r = await run({ modes: { theme: ["light", "dark"] }, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, soft: alpha("colors.ink") }, brands: { dusk: { colors: { ink: { modes: { theme: { dark: "#aa5500" } } } } } } });

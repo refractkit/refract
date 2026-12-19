@@ -66,15 +66,17 @@ describe("111a. edges, vary and dep", () => {
 
   it("one graph across brands: vary and dep take a brand's table and edges", async () => {
     const theme = { modes: { theme: ["light", "dark"] }, colors: { ink: "#111111", soft: alpha("colors.ink"), alias: { ref: "colors.soft" } }, brands: { sun: { colors: { ink: { base: "#222222", modes: { theme: { dark: "#dddddd" } } } } } } };
-    const { r, t } = await make(theme, ISLANDS);
+    const { r, t } = await make(theme);
     expect(errors(r)).toEqual([]);
-    // the theme has no table on ink; the brand does: the union varies with theme, and the theme's own soft prints per theme value
-    expect(t["colors.soft"]!.vary).toEqual(["theme"]);
-    expect(t["colors.soft"]!.dep).toEqual(["theme"]);
+    // the theme has no table on ink; the brand does: the union varies with theme (and the brand mode), and the theme's own soft prints per theme value
+    expect(t["colors.soft"]!.vary).toEqual(["theme", "brand"]);
+    expect(t["colors.soft"]!.dep).toEqual(["theme", "brand"]);
     expect(t["colors.alias"]!.dep).toEqual([]);
-    expect(t["colors.soft"]!.cells!.map((c) => c.modes)).toEqual([{ theme: "light" }, { theme: "dark" }]);
-    // the theme's two cells hold one value (its own ink does not vary): the union is the print's shape, each layer's value its own
-    expect(t["colors.soft"]!.computed).toEqual(t["colors.soft"]!.cells![0]!.computed);
+    expect(t["colors.soft"]!.cells!.map((c) => c.modes)).toEqual([{ theme: "light", brand: "default" }, { theme: "light", brand: "sun" }, { theme: "dark", brand: "default" }, { theme: "dark", brand: "sun" }]);
+    // the theme's own cells hold one value (its own ink does not vary): the union is the print's shape, each layer's value its own
+    const own = t["colors.soft"]!.cells!.filter((c) => c.modes["brand"] === "default");
+    expect(own.map((c) => c.computed)).toEqual([own[0]!.computed, own[0]!.computed]);
+    expect(t["colors.soft"]!.computed).toEqual(own[0]!.computed);
   });
 
   it("a cycle that no mode combination shows is an error on the union graph, naming the edges", async () => {

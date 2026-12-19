@@ -102,10 +102,24 @@ export function bindingSelector(core: Core, prefix: string, mode: string): strin
   return assertTokenSelector(`:root:not(:where([${core.modeAttributeName(mode, { prefix })}]))`);
 }
 
+/** A token's value as a toggle expression over `rest` (modes in registry order, the first outermost) with the other modes fixed by `combo`: `var(--B-v1, X) var(--B-v2, Y) …`, the entry of the combination at the innermost (ADR 0003 decision 4). `reads` collects the modes toggled. */
+function toggled(model: ThemeModel, core: Core, n: Names, prefix: string, path: string, rest: readonly ModeRef[], combo: Combo, reads: Set<string>): string {
+  const [m, ...after] = rest;
+  if (m === undefined) {
+    const at = core.entryAt(model, path, combo);
+    if (at === undefined) throw new NotYet("a value core cannot give under a combination of modes");
+    return declarationValue(at, n);
+  }
+  reads.add(m.name);
+  return toggleValues(m.info)
+    .map((w) => `var(${core.toggleName(m.name, wordOf(w), { prefix })}, ${toggled(model, core, n, prefix, path, after, { ...combo, [m.name]: w }, reads)})`)
+    .join(" ");
+}
+
 /**
  * The `refract.tokens` layer. Order of blocks and lines (a convention, Q777): modes in registry order; a mode's blocks default value first, then the others in registry order; toggle lines and the legs of a toggle
  * expression in registry order of the values. Planned in full before anything prints: a token that cannot print anywhere (`NotYet`, `NoForm`) is left out of the root and of every block and reported once (Q778), and the
- * toggle lines a mode prints are those some printed declaration reads (Q303.1, Q774: reads by island files count when the scopes step prints them). Only the two typed errors leave a token out; anything else is a bug.
+ * toggle lines a mode prints are those of every user-flipped mode a token varies by (Q810, which narrows Q303.1 and Q774: adding an island never changes this file). Only the two typed errors leave a token out; anything else is a bug.
  */
 export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number): Block {
   const n: Names = { core, prefix, rootSize, ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
@@ -147,23 +161,15 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     const t = tokenOf.get(e.path)!;
     const reads = new Set<string>();
     const others = ordered.filter((m) => m.name !== mode.name && (t.dep ?? []).includes(m.name));
-    const over = (rest: readonly ModeRef[], combo: Combo): string => {
-      const [m, ...after] = rest;
-      if (m === undefined) {
-        const at = core.entryAt(model, e.path, combo);
-        if (at === undefined) throw new NotYet("a value core cannot give under a combination of modes");
-        return declarationValue(at, n);
-      }
-      reads.add(m.name);
-      return toggleValues(m.info)
-        .map((w) => `var(${core.toggleName(m.name, wordOf(w), { prefix })}, ${over(after, { ...combo, [m.name]: w })})`)
-        .join(" ");
-    };
-    return { text: `${name(e.path)}: ${over(others, { [mode.name]: value })};`, reads };
+    return { text: `${name(e.path)}: ${toggled(model, core, n, prefix, e.path, others, { [mode.name]: value }, reads)};`, reads };
   }
 
   const used = new Set<string>();
   for (const { blocks } of plan.values()) for (const d of blocks.values()) d.reads.forEach((m) => used.add(m));
+  // every user-flipped mode some token varies by prints its toggle lines, read here or not, so that an island's file (which reads them, Q774) never changes the main sheet when it is added (goal 6, Q810)
+  for (const path of plan.keys()) for (const m of tokenOf.get(path)!.vary ?? []) if (modes[m]?.generated !== true) used.add(m); // a token left out of every block (Q778) needs none
+  // a mode only an island's declarations read (a table the island adds on a mode no main token varies by) still counts
+  for (const scope of model.scopes ?? []) scope.reads.forEach((m) => used.add(m));
   const toggles = (m: ModeRef, on: Mode): string[] => (used.has(m.name) ? toggleValues(m.info).map((w) => `${core.toggleName(m.name, wordOf(w), { prefix })}: ${w === on ? "initial" : "var(--_,)"};`) : []);
   const scheme = (mode: ModeRef, value: Mode): string[] => {
     const v = mode === schemeMode ? schemeOf(value) : undefined;
@@ -215,6 +221,53 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     }
   }
   return { text: `@layer refract.tokens {\n${parts.join("\n\n")}\n}\n`, notYet, selectors };
+}
+
+export interface ScopeFile {
+  text: string;
+  notYet: Block["notYet"];
+}
+
+/**
+ * An island's file body (ADR 0003 decision 7, "Brand islands"): `@layer refract.scopes.dN { … }` holding the block `[data-<prefix>-brand="<name>"]` with every changed token, each as the main sheet prints it, a toggle
+ * expression over all of its `dep` (no default to fall back on: the island's block is the only place the token is declared at this element), then a copy of each mode block the changed tokens need, under `:where(…)` so the
+ * specificity stays (0,1,0). What is printed is `model.scope` (core decided it, once, for every adapter): this function only spells it.
+ */
+export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number): ScopeFile {
+  const scope = model.scope;
+  if (scope === undefined) throw new Error("scopeBlock needs the model of an island's call");
+  const n: Names = { core, prefix, rootSize, ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
+  const modes = model.context.modes;
+  const ordered: ModeRef[] = Object.entries(modes)
+    .sort((a, b) => a[1].order - b[1].order)
+    .map(([name, info]) => ({ name, info }));
+  const tokenOf = new Map(model.tokens.map((t) => [t.path, t] as const));
+  const entryOf = new Map(core.values(model).map((e) => [e.path, e] as const));
+  const notYet: Block["notYet"] = [];
+  const attr = core.modeAttributeName("brand", { prefix });
+  const own = assertTokenSelector(`[${attr}="${scope.name}"]`);
+  const decl = (path: string, mode?: { name: string; value: Mode }): string | undefined => {
+    const e = entryOf.get(path);
+    const t = tokenOf.get(path);
+    if (e === undefined || t === undefined) return undefined; // a kind the instance skips
+    try {
+      const others = ordered.filter((m) => m.name !== mode?.name && (t.dep ?? []).includes(m.name));
+      return `${core.variableName(path, { prefix })}: ${toggled(model, core, n, prefix, path, others, mode === undefined ? {} : { [mode.name]: mode.value }, new Set())};`;
+    } catch (err) {
+      if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
+      notYet.push({ entry: e, why: err.message, noForm: err instanceof NoForm });
+      return undefined;
+    }
+  };
+  const rule = (selector: string, decls: readonly string[]): string => `  ${selector} {\n${decls.map((d) => `    ${d}`).join("\n")}\n  }`;
+  const parts: string[] = [];
+  const root = scope.changed.flatMap((p) => decl(p) ?? []);
+  if (root.length > 0) parts.push(rule(own, root));
+  for (const c of scope.copies) {
+    const decls = c.tokens.flatMap((p) => decl(p, { name: c.mode, value: c.value }) ?? []);
+    if (decls.length > 0) parts.push(rule(assertTokenSelector(`${own} :where(${modeSelector(core, prefix, c.mode, c.value)})`), decls));
+  }
+  return { text: `@layer refract.scopes.d${scope.depth} {\n${parts.join("\n\n")}\n}\n`, notYet };
 }
 
 export { literalText };

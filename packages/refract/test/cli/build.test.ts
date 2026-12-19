@@ -307,10 +307,10 @@ describe("6. review fixes (Q768-Q773)", () => {
   });
 
   const SIZED = JSON.stringify({ format: 2, modes: { size: ["md", "sm"] }, layout: { spacing: { base: 4, modes: { size: { sm: 2 } } } } });
-  it("Q791: the --json result.summary is always { themes: [{ theme, modes, live, brands }] }: one theme, two themes, --only", async () => {
+  it("Q791: the --json result.summary is always { themes: [{ theme, modes, live, brands, scopes }] }: one theme, two themes, --only", async () => {
     const one = project({ "refract.config.json": CONFIG, "theme.json": SIZED, "package.json": '{"name":"app"}' });
     const r1 = envelope((await run(one, "build", "--json")).out).result.summary;
-    expect(r1).toEqual({ themes: [{ theme: expect.any(String), modes: { size: { padded: true, why: "non-colour", nonColourTokens: ["layout.spacing"], padLines: 1 } }, live: [], brands: [] }] });
+    expect(r1).toEqual({ themes: [{ theme: expect.any(String), modes: { size: { padded: true, why: "non-colour", nonColourTokens: ["layout.spacing"], padLines: 1 } }, live: [], brands: [], scopes: [] }] });
     const config = JSON.stringify({ themes: [{ name: "a", theme: "./a.json" }, { name: "b", theme: "./b.json" }], adapters: ["css"] });
     const two = project({ "refract.config.json": config, "a.json": SIZED, "b.json": THEME, "package.json": '{"name":"app"}' });
     const r2 = envelope((await run(two, "build", "--json")).out).result.summary;
@@ -465,3 +465,70 @@ describe("5. the built bin (a real node process)", () => {
     }
   });
 });
+
+  describe("M1.T4.S8: islands and mode-route entries through the CLI (step 128c)", () => {
+    const mod = (o: unknown, head = ""): string => `${head}export default ${JSON.stringify(o)};\n`;
+    const MAIN = { format: 2, modes: { theme: ["light", "dark"] }, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, other: "#223344", alias: { ref: "colors.ink" } } };
+    const B = { format: 2, extends: "MAIN", colors: { ink: { base: "#aa0000", modes: { theme: { dark: "#ff9999" } } } } };
+    const C = { format: 2, extends: "BREF", colors: { other: "#334455" } };
+    // the children extend the parent as an imported object, as the golden's brand-blue.ts does
+    const swap = (o: object, ref: string): string => JSON.stringify(o).replace(/"extends":"[A-Z]+"/, `"extends":__REF__`).replace("__REF__", ref);
+    const files = (config: object, extra: Record<string, string> = {}) => ({
+      "refract.config.json": JSON.stringify(config),
+      "main.mjs": mod(MAIN),
+      "b.mjs": `import main from "./main.mjs";\nexport default ${swap(B, "main")};\n`,
+      "c.mjs": `import b from "./b.mjs";\nexport default ${swap(C, "b")};\n`,
+      "package.json": '{"name":"app"}',
+      ...extra,
+    });
+    const islands = { adapters: ["css"], themes: [{ name: "main", theme: "./main.mjs" }, { name: "b", theme: "./b.mjs", route: "island" }, { name: "c", theme: "./c.mjs", route: "island" }] };
+
+    it("writes an island's file beside theme.css, every statement grown to the deepest depth, and reports the deepest depth", async () => {
+      const dir = project(files(islands));
+      const r = await run(dir, "build");
+      expect(r.out).toContain("islands: deepest depth 2; a deeper island changes every file's layer statement"); // one line per build (Q812)
+      expect(r.err).not.toContain("scope-depth");
+      expect(r.err).not.toMatch(/error|warning\[/);
+      expect(r.code).toBe(0);
+      const statement = (f: string): string => { const t = readFileSync(join(dir, "refract", f), "utf8"); return t.slice(0, t.indexOf(";")); };
+      for (const f of ["theme.css", "scopes/b.css", "scopes/c.css"]) expect(statement(f), f).toContain("refract.scopes.d2");
+      expect(readFileSync(join(dir, "refract", "scopes", "c.css"), "utf8")).toContain("@layer refract.scopes.d2 {");
+      expect(r.out).toMatch(/island b: depth 1/);
+      expect(r.out).toMatch(/island c: depth 2/);
+      const j = envelope((await run(dir, "build", "--json")).out);
+      expect(j.result.summary.themes[0].scopes.map((x: { name: string; depth: number }) => [x.name, x.depth])).toEqual([["b", 1], ["c", 2]]);
+      expect(j.messages.filter((m: { code: string }) => m.code === "build.scope-depth")).toEqual([]);
+    });
+
+    it("Q457 (Q809): an island beside brand-mode brands re-declares what the brand changes; the summary keeps `resets` as data, the text has no line about the scope element", async () => {
+      const withBrand = { ...MAIN, brands: { sun: { colors: { ink: "#ffaa00" } } } };
+      const dir = project(files(islands, { "main.mjs": mod(withBrand) }));
+      const j = envelope((await run(dir, "build", "--json")).out);
+      expect(j.result.summary.themes[0].scopes[0]).toMatchObject({ name: "b", resets: { mode: "brand", value: "default" } });
+      const r = await run(dir, "build");
+      expect(r.out).toMatch(/island b: depth 1, re-declares \d+ tokens?$/m);
+      expect(r.out).not.toContain("scope element");
+      expect(readFileSync(join(dir, "refract", "scopes", "b.css"), "utf8")).toContain("--app-colors-alias:");
+    });
+
+    it("a themes entry with route: mode becomes a value of the brand mode, with its selector printed beside the attribute block", async () => {
+      const config = { adapters: ["css"], themes: [{ name: "main", theme: "./main.mjs" }, { name: "acme", theme: "./b.mjs", route: "mode", selector: ".acme" }] };
+      const dir = project(files(config));
+      const r = await run(dir, "build");
+      expect(r.err).not.toMatch(/error|build\.not-yet/);
+      expect(r.err).toContain("note[css.brand-selector] brands.acme.selector");
+      expect(r.code).toBe(0);
+      const css = readFileSync(join(dir, "refract", "theme.css"), "utf8");
+      expect(css).toContain('[data-app-brand="acme"]');
+      expect(css).toMatch(/\.acme \{/);
+      expect(existsSync(join(dir, "refract", "scopes"))).toBe(false);
+    });
+
+    it("a bad selector on a route: mode entry is config.selector at themes[i].selector; an island entry takes none", async () => {
+      const bad = project(files({ adapters: ["css"], themes: [{ name: "main", theme: "./main.mjs" }, { name: "acme", theme: "./b.mjs", route: "mode", selector: "html.acme" }] }));
+      const m = envelope((await run(bad, "build", "--json")).out).messages.filter((x: { code: string }) => x.code === "config.selector");
+      expect(m.map((x: { path: string }) => x.path)).toEqual(["themes[1].selector"]);
+      const isle = project(files({ adapters: ["css"], themes: [{ name: "main", theme: "./main.mjs" }, { name: "b", theme: "./b.mjs", route: "island", selector: ".b" }] }));
+      expect(codes((await run(isle, "build", "--json")).out)).toContain("config.selector");
+    });
+  });

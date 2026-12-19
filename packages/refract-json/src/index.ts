@@ -114,8 +114,11 @@ export const json = defineAdapter({
   print(model, core, ctx) {
     const tokenOf = new Map(model.tokens.map((t) => [t.path, t]));
     const modes = Object.fromEntries(Object.entries(model.context.modes).sort(([, a], [, b]) => a.order - b.order).map(([name, info]) => [name, info.kind === "values" ? { values: [...info.values], default: info.default } : { values: [false, true], default: false }]));
+    if (model.scope !== undefined && model.scope.changed.length === 0) return []; // an island that changes nothing prints no file
     const tokens: Record<string, unknown> = {};
-    for (const t of core.values(model) as ValueEntry[]) {
+    // an island's file holds what the island changes: its changed tokens, at the defaults and per mode (ADR 0010 decision 8, step 128c); the theme's holds every token
+    const changed = model.scope === undefined ? undefined : new Set(model.scope.changed);
+    for (const t of (core.values(model) as ValueEntry[]).filter((e) => changed === undefined || changed.has(e.path))) {
       const model_t = tokenOf.get(t.path);
       const entry: Record<string, unknown> = { kind: t.kind };
       if (t.description !== undefined) entry["$description"] = t.description;
@@ -132,6 +135,7 @@ export const json = defineAdapter({
       }
       tokens[t.path] = entry;
     }
-    return [{ path: ctx.brand === undefined ? "theme.json" : `brands/${ctx.brand}/theme.json`, contents: `${JSON.stringify({ version: 0, rootSize: ctx.rootSize, modes, tokens }, null, 2)}\n` }];
+    const scope = model.scope === undefined ? {} : { route: "island", name: model.scope.name, depth: model.scope.depth };
+    return [{ path: ctx.brand === undefined ? "theme.json" : `scopes/${ctx.brand}.json`, contents: `${JSON.stringify({ version: 0, ...scope, rootSize: ctx.rootSize, modes, tokens }, null, 2)}\n` }];
   },
 });

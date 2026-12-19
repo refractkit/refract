@@ -39,6 +39,13 @@ export interface ReadEnv {
   kinds: Readonly<Record<string, string>>;
   /** The mode registry: each mode's values and its default (booleans for an on/off mode). A reader may read the defaults from its own files instead. */
   modes: Readonly<Record<string, { values: readonly (string | boolean)[]; default: string | boolean }>>;
+  /**
+   * The islands the page sits inside when the reader is asked about a page inside an island (`islands: true`), outermost first (a nested island lists the one it extends, then itself): the files hold `scopes/<name>.*` beside the
+   * theme's, read after them, each island's scope element nested in the last, and the modes of the combination are set on an element inside the innermost (the case the copies of the mode blocks exist for). A reader that ignores it answers for the theme.
+   */
+  scope?: readonly string[];
+  /** A value of the brand mode set on an element above the scope chain (a page brand outside the island, Q457): the island must not take its values. */
+  brandAncestor?: string;
 }
 export interface TokenReader {
   /** The token paths the files hold (a path with no token in the model fails: a ghost). */
@@ -55,7 +62,7 @@ export type Read = (files: Readonly<Record<string, string | Uint8Array>>, env: R
 export type AdapterUnderTest = ReturnType<typeof defineAdapter>;
 
 export interface Failure {
-  check: "capabilities" | "present" | "default" | "modes" | "names" | "alias" | "isolation" | "determinism" | "unknowable" | "build" | "clash";
+  check: "capabilities" | "present" | "default" | "modes" | "names" | "alias" | "isolation" | "determinism" | "unknowable" | "build" | "clash" | "islands";
   fixture: string;
   path?: string;
   /** Who is at fault: the adapter, or core (a behaviour of the build the suite also pins). */
@@ -187,7 +194,7 @@ export function differs(core: Core, want: EntryValue, kind: string, got: ReadVal
 // ---- the run
 
 const ALL_KINDS: string[] = [...FIRST_PARTY_KINDS];
-interface Held { core?: Core; model?: ThemeModel; entries?: ValueEntry[]; prefix?: string; rootSize?: number }
+interface Held { core?: Core; model?: ThemeModel; entries?: ValueEntry[]; prefix?: string; rootSize?: number; islands: { name: string; chain: string[]; model: ThemeModel; entries: ValueEntry[] }[] }
 /** A probe that reads the model through core and prints nothing: how the suite gets `core` and the model out of a build. A token adapter, so a value that can't be known has none here. */
 const probe = (hold: Held) =>
   defineAdapter({
@@ -195,6 +202,7 @@ const probe = (hold: Held) =>
     capabilities: { kinds: ALL_KINDS, cascade: "tokens" },
     print(model, core, ctx) {
       if (ctx.brand === undefined) Object.assign(hold, { core, model, entries: core.values(model), prefix: ctx.prefix, rootSize: ctx.rootSize });
+      else if (model.scope !== undefined) hold.islands.push({ name: ctx.brand, chain: [...(model.scope.inside ?? []), ctx.brand], model, entries: core.values(model) });
       return [];
     },
   });
@@ -205,7 +213,7 @@ const failing = stub("conformance-failing", "conformance: a failing instance");
 
 type Files = Record<string, string | Uint8Array>;
 /** One build with the given adapter instances. The config's `use` is typed as a name only, though the build takes an adapter object (core's `AdapterInstance` is narrower than what it runs): the one cast is here. */
-const run = (theme: Record<string, unknown>, adapters: readonly { use: unknown; [k: string]: unknown }[]) => build(theme as never, { prefix: "df", adapters } as never);
+const run = (theme: Record<string, unknown>, adapters: readonly { use: unknown; [k: string]: unknown }[], themes?: readonly Record<string, unknown>[]) => build(theme as never, { prefix: "df", adapters, ...(themes !== undefined && { themes }) } as never);
 /** The output of one instance as comparable text (bytes as base64), path order fixed. */
 const fingerprint = (out: Files | undefined): string =>
   JSON.stringify(Object.keys(out ?? {}).sort().map((k) => [k, typeof out![k] === "string" ? out![k] : `bytes:${Buffer.from(out![k] as Uint8Array).toString("base64")}`]));
@@ -221,11 +229,16 @@ export interface Options {
   expectedName?: (path: string, core: Core, env: { prefix: string }) => string;
   /** Run only these checks. Default: all. */
   only?: readonly Failure["check"][];
+  /**
+   * Also check the islands of the fixtures that have them: `read` is asked about the page inside each island (`env.scope`), and every token under every combination of the island's own modes must read as the island's model says. Default off:
+   * an adapter that prints no island file (the toy) leaves it off.
+   */
+  islands?: boolean;
 }
 
-export async function runTokenConformance({ adapter, read, instance = {}, fixtures, expectedName, only }: Options): Promise<Report> {
+export async function runTokenConformance({ adapter, read, instance = {}, fixtures, expectedName, only, islands: checkIslands = false }: Options): Promise<Report> {
   const failures: Failure[] = [];
-  const counts: Record<string, number> = { present: 0, default: 0, modes: 0, names: 0, alias: 0, unknowable: 0, isolation: 0, determinism: 0, capabilities: 0, presenceOnly: 0, clash: 0 };
+  const counts: Record<string, number> = { present: 0, default: 0, modes: 0, names: 0, alias: 0, unknowable: 0, isolation: 0, determinism: 0, capabilities: 0, presenceOnly: 0, clash: 0, islands: 0 };
   const skipped: string[] = [];
   const on = (c: Failure["check"]): boolean => only === undefined || only.includes(c);
   const fail = (f: Omit<Failure, "who"> & { who?: Failure["who"] }): void => { if (on(f.check)) failures.push({ who: "adapter", ...f }); };
@@ -248,8 +261,8 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
 
   const unknownAt = new Set<string>();
   for (const fx of list) {
-    const hold: Held = {};
-    const r = await run(fx.theme, [use, { use: probe(hold) }]);
+    const hold: Held = { islands: [] };
+    const r = await run(fx.theme, [use, { use: probe(hold) }], fx.themes);
     const errors = r.messages.filter((m) => m.level === "error");
     if (hold.core === undefined || hold.model === undefined || hold.entries === undefined) {
       fail({ check: "build", fixture: fx.name, who: "core", message: `the build failed before printing: ${errors.map((m) => `${m.code} ${m.path}`).join("; ") || "no error reported"}` });
@@ -265,7 +278,7 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
 
     // determinism: a second build prints the same bytes
     counts["determinism"]!++;
-    const again = await run(fx.theme, [use]);
+    const again = await run(fx.theme, [use], fx.themes);
     if (fingerprint(again.outputs[name]) !== fingerprint(out)) fail({ check: "determinism", fixture: fx.name, message: "two builds of the same theme printed different files (your adapter is not deterministic)" });
 
     const modes: Record<string, { values: readonly (string | boolean)[]; default: string | boolean }> = {};
@@ -329,6 +342,30 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
     }
     if (tokenCascade) for (const p of unknowable) if (!entries.some((e) => e.path === p)) fail({ check: "unknowable", fixture: fx.name, path: p, who: "core", message: "reported unknowable but not a token" });
 
+    // islands: the page inside each island (the modes set inside its scope element) reads as the island's own model says, for every token under every combination of the modes it depends on
+    if (checkIslands)
+      for (const isle of hold.islands) {
+        // the page inside the island, then once more under every non-default value of the brand mode set on an element above it (Q457: the island holds its own values there too)
+        const brandMode = modes["brand"];
+        const brandValues = brandMode === undefined ? [] : brandMode.values.filter((v) => v !== brandMode.default).map(String);
+        for (const brandAncestor of [undefined, ...brandValues]) {
+                  const inside = read(out, { prefix, rootSize: hold.rootSize ?? 16, kinds: Object.fromEntries(isle.entries.map((e) => [e.path, e.kind])), modes, scope: isle.chain, ...(brandAncestor !== undefined && { brandAncestor }) });
+        for (const e of isle.entries.filter((x) => kindsOut.includes(x.kind))) {
+          if (e.value === undefined) continue;
+          const combos: { want: EntryValue; combo: Combo }[] = [{ want: e.value, combo: {} }, ...e.modes.flatMap((m) => { const at = core.entryAt(isle.model, e.path, m.combo)?.value ?? m.value; return at === undefined ? [] : [{ want: at, combo: m.combo }]; })];
+          for (const { want, combo } of combos) {
+            const got = inside.value(e.path, combo);
+            const where = `inside the island ${isle.chain.join(" > ")}${brandAncestor === undefined ? "" : ` under the brand ${brandAncestor}`}${Object.keys(combo).length === 0 ? " at the defaults" : ` at ${JSON.stringify(combo)}`}`;
+            counts["islands"]!++;
+            if (got === undefined) { fail({ check: "islands", fixture: fx.name, path: e.path, message: `no value ${where}` }); continue; }
+            const d = differs(core, want, e.kind, got);
+            if (!d.comparable) { counts["presenceOnly"]!++; continue; }
+            if (d.why !== undefined) fail({ check: "islands", fixture: fx.name, path: e.path, message: `${where}: ${d.why}` });
+          }
+        }
+        }
+      }
+
     // isolation, once, on the first fixture: a stub that stops "not built yet" and one that fails, before and after the adapter; the adapter prints the same files
     if (fx === list[0]) {
       counts["isolation"]!++;
@@ -338,7 +375,7 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
         ["a failing stub last", [use, { use: failing }]],
       ];
       for (const [label, set] of sets) {
-        const iso = await run(fx.theme, set as never);
+        const iso = await run(fx.theme, set as never, fx.themes);
         const printed = iso.outputs[name];
         if (printed === undefined || Object.keys(printed).length === 0) fail({ check: "isolation", fixture: fx.name, message: `${label} stopped the adapter from printing` });
         else if (fingerprint(printed) !== fingerprint(out)) fail({ check: "isolation", fixture: fx.name, message: `${label} changed what the adapter printed` });
@@ -355,7 +392,7 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
     const spy = defineAdapter({ ...adapter, print: (model, core, ctx) => { asked = true; return adapter.print(model, core, ctx); } });
     const g = await run(
       { format: 2, colors: { a: "#336699", b: "#112233" }, effects: { gradient: { fade: { angle: 180, stops: [{ color: { ref: "colors.a" } }, { color: { ref: "colors.b" }, position: 1 }] } } } },
-      [{ use: spy, ...instance }, { use: probe({}) }],
+      [{ use: spy, ...instance }, { use: probe({ islands: [] }) }],
     );
     const refused = g.messages.filter((m) => m.code === "adapter.capability").map((m) => m.path);
     if (refused.join() !== "effects.gradient.fade") fail({ check: "capabilities", fixture: "gradient", who: "core", message: `a gradient token outside kinds was not refused by core (adapter.capability at: ${refused.join(", ") || "nowhere"})` });

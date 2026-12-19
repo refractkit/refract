@@ -41,7 +41,7 @@ import type { BrandMerge, Layer } from "../model/merge.js";
 import type { ExtendsTarget } from "../model/merge.js";
 import { impliedRegistry } from "../model/registry.js";
 import { buildTokens, tokenSlotsOf } from "../model/tokens.js";
-import type { Context, Rule, ThemeModel, Token } from "../model/types.js";
+import type { Context, Rule, ScopeInfo, ThemeModel, Token } from "../model/types.js";
 import { validateLiterals } from "../model/validate-literals.js";
 import { validateReferences } from "../model/validate-refs.js";
 import { checkShape, formatPath, isPlain } from "../schema/index.js";
@@ -58,6 +58,7 @@ import { externalPaths, liveNotLiteral, liveTables, reportLive } from "./live.js
 import { reportModes, withPadding } from "./padding.js";
 import type { BrandReport, BuildSummary } from "./padding.js";
 import { brandChanges, withBrandMode } from "./brand-mode.js";
+import { islandScope } from "./island.js";
 
 import { SELECTOR } from "../config/schema.js";
 import { readerOf, registerValues, resolveValues, valuesOf } from "./values.js";
@@ -99,6 +100,12 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
    * @internal not public API until then: no config key or raw-theme key reaches it today.
    */
   brandSelectors?: Readonly<Record<string, string>>;
+  /**
+   * The raw themes of the scoped `themes` entries (`route: "island"` and `route: "mode"`) whose `theme` is a path, by entry name: what the CLI read from the files, with its format and positions. An entry whose `theme` is an object
+   * needs none; a path entry with none is read through `load`, else it is not built.
+   * @internal the CLI fills it
+   */
+  scoped?: Readonly<Record<string, { raw: unknown; json?: boolean; file?: string; locate?: Locator }>>;
 }
 
 export interface StageTrace {
@@ -176,6 +183,8 @@ interface BrandRun {
   implied?: ImpliedRegistry;
   context?: Context;
   tokens?: Token[];
+  /** A scoped `themes` entry (a file of its own): its index in the config, the `extends` depth of an island and the raw theme its chain started from (what a nested island recognises its parent by). */
+  entry?: { index: number; depth: number; raw: unknown; ancestors: string[] };
 }
 
 type Place = "config" | "theme" | "adapters";
@@ -288,9 +297,6 @@ function configNotYet(c: ResolvedConfig): Message[] {
   };
   if (c.root === ":host") key(NOT_YET_KEYS["rootHost"]!, "config.root");
   if (isPlain(c.budget) && (c.budget as Dict)["classAtoms"] !== undefined) key(NOT_YET_KEYS["classAtoms"]!, "config.budget.classAtoms");
-  // a `themes` entry with `route: "mode"` is a brand-mode child file: the main build does not read it yet, and says so once
-  const child = c.themes.findIndex((t) => t.kind === "mode");
-  if (child >= 0) key(NOT_YET_KEYS["modeChild"]!, `themes[${child}].route`);
   c.adapters.forEach((a, i) => {
     if (a.options["shadow"] !== undefined) key(NOT_YET_KEYS["shadow"]!, formatPath(["config", "adapters", i, "shadow"]));
     if (a.options["sourceMap"] !== undefined && a.options["sourceMap"] !== false) key(NOT_YET_KEYS["sourceMap"]!, formatPath(["config", "adapters", i, "sourceMap"]));
@@ -347,8 +353,91 @@ const mergeStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   s.fresh = new Set(r.fresh);
   s.brands = r.brands.map((b: BrandMerge) => ({ name: b.name, route: b.route, theme: b.theme, fresh: new Set(b.fresh) }));
   if (added.some(isError)) s.stopped = true;
+  // the scoped `themes` entries this theme builds (islands and brand-mode children, files of their own) are brands too: each merged over its parent into its full form (ADR 0001 decision 9)
+  if (theme.kind === "unscoped" && !s.stopped) {
+    const kids = await scopedChildren(s);
+    s.brands.push(...kids.runs);
+    if (emit(s, kids.messages).some(isError)) s.stopped = true;
+  }
   return "ran";
 };
+
+/** The same file, as two spellings of its path (`./b.mjs`, `b.mjs`). */
+const samePath = (a: string | undefined, b: string | undefined): boolean => a !== undefined && b !== undefined && a.replace(/^\.\//, "") === b.replace(/^\.\//, "");
+
+/**
+ * Each scoped `themes` entry built by this theme becomes a brand run: its raw theme merged over its parents like any child, on its own route (`island` or `mode`), under the entry's name. Its depth is 1 plus the
+ * scoped entries in its `extends` chain (ADR 0004 decision 7), found by what the chain holds: a nested island extends the island it sits inside. A path entry the caller gave no source for is read through `load`, else it is not built.
+ */
+async function scopedChildren(s: State): Promise<{ runs: BrandRun[]; messages: Message[] }> {
+  const rows = (s.config?.themes ?? []).map((t, index) => ({ t, index })).filter(({ t }) => t.kind !== "unscoped" && t.builtBy === s.theme!.name);
+  const messages: Message[] = [];
+  const found: { name: string; index: number; route: "island" | "mode"; own: Dict; json: boolean; file?: string; locate?: Locator; additions: "note" | "error"; brands: "mode" | "island"; raw: unknown }[] = [];
+  for (const { t, index } of rows) {
+    let raw: unknown;
+    let json = false;
+    let file: string | undefined;
+    let locate: Locator | undefined;
+    const given = typeof t.theme === "string" ? s.options.scoped?.[t.name] : undefined;
+    if (typeof t.theme !== "string") raw = t.theme;
+    else if (given !== undefined) ({ raw, json = false, file, locate } = { json: false, ...given });
+    else if (s.options.load !== undefined) {
+      try {
+        const loaded = await s.options.load({ kind: "file", path: t.theme, spec: t.theme });
+        raw = isPlain(loaded) && "default" in loaded ? loaded["default"] : loaded;
+        file = t.theme;
+        json = t.theme.endsWith(".json");
+      } catch (e) {
+        messages.push(msg("config.load-failed", `themes[${index}].theme`, `the theme file ${t.theme} could not be read: ${e instanceof Error ? e.message : String(e)}`, "write the path of the theme in themes, or add the file", { theme: t.name }));
+        continue;
+      }
+    } else continue;
+    if (!isPlain(raw) || raw["extends"] === undefined) {
+      messages.push(msg("merge.extends-unresolved", `themes[${index}].theme`, `${t.name} is ${t.kind === "island" ? "an island" : "a brand-mode child"} and extends nothing: it holds what differs from its parent`, "write extends: the theme it scopes (an import, or its path)", { theme: t.name }));
+      continue;
+    }
+    const own = json || raw["format"] !== undefined ? raw : { format: 2, ...raw };
+    found.push({ name: t.name, index, route: t.kind as "island" | "mode", own, json, ...(file !== undefined && { file }), ...(locate !== undefined && { locate }), additions: t.additions, brands: t.brands, raw });
+  }
+  const runs: BrandRun[] = [];
+  const chains = new Map<string, Layer[]>();
+  for (const f of found) {
+    const r = await buildMerged(f.own, {
+      grammar: s.grammar,
+      jsonGrammar: s.grammars.json,
+      ...(f.json && { json: true }),
+      ...(f.locate !== undefined && { locate: f.locate }),
+      load: s.options.load ?? ((target) => { throw new Error(`no loader was given to read ${target.kind === "file" ? target.path : target.name}`); }),
+      ...(f.file !== undefined && { file: f.file }),
+      route: f.route,
+      name: f.name,
+      additions: f.additions,
+      brands: f.brands,
+    });
+    messages.push(...r.messages.map((m) => (m.theme === undefined || m.theme === r.chain[r.chain.length - 1] || m.theme === "(this theme)" ? { ...m, theme: f.name } : m)));
+    chains.set(f.name, r.layers);
+    if (r.messages.some(isError)) continue;
+    runs.push({ name: f.name, route: f.route, theme: r.theme, fresh: new Set(r.fresh), entry: { index: f.index, depth: 1, raw: f.raw, ancestors: [] } });
+  }
+  // nesting follows `extends`: an island whose chain holds another island's theme (the same object, else the same file) sits inside it. A `route: "mode"` entry in the chain prints no layer and counts for no depth (Q813).
+  // A theme read twice is two objects (a module imported by the entry and by its child), so the same data counts only when it names exactly one island.
+  const islandsFound = found.filter((o) => o.route === "island");
+  for (const run of runs) {
+    const layers = (chains.get(run.name) ?? []).slice(0, -1);
+    const names = new Set<string>();
+    for (const l of layers) {
+      const others = islandsFound.filter((o) => o.name !== run.name);
+      const byObject = others.filter((o) => o.raw === l.theme);
+      const byPath = others.filter((o) => l.kind === "file" && samePath(l.label, o.file));
+      const byData = others.filter((o) => isPlain(o.raw) && JSON.stringify(o.raw) === JSON.stringify(l.theme));
+      const pick = byObject.length > 0 ? byObject : byPath.length > 0 ? byPath : byData.length === 1 ? byData : [];
+      for (const o of pick) names.add(o.name);
+    }
+    run.entry!.ancestors = [...names]; // in the chain's order, outermost first
+    run.entry!.depth = 1 + run.entry!.ancestors.length;
+  }
+  return { runs, messages };
+}
 
 /** What a brand's full form says that the theme's own pass did not: the same fault at the same path is the theme's (it holds in every brand), a note about the registry is the theme's; the rest is under `brands.<name>`. */
 function brandFound(s: State, b: BrandRun, found: readonly Message[]): Message[] {
@@ -367,6 +456,12 @@ const impliedStage: StageFn = (s) => {
   return "ran";
 };
 
+/** The configured selector of each brand-mode brand: a `themes` entry's `selector` (the config route, for an entry the build read), then the internal option over it. */
+const selectorsOf = (s: State): Readonly<Record<string, string>> => ({
+  ...Object.fromEntries((s.config?.themes ?? []).flatMap((t) => (t.kind === "mode" && t.selector !== undefined && s.brands.some((b) => b.name === t.name) ? [[t.name, t.selector] as const] : []))),
+  ...(s.options.brandSelectors ?? {}),
+});
+
 /** The brand-mode checks of the theme: more than four brands share the main sheet (a warning, ADR 0003 decision 7), and a configured selector is one class or one attribute of a brand that is a value of the brand mode. */
 function brandModeMessages(s: State): Message[] {
   const names = s.brands.filter((b) => b.route === "mode").map((b) => b.name);
@@ -374,7 +469,7 @@ function brandModeMessages(s: State): Message[] {
   if (names.length > 4)
     out.push(msg("build.brand-count", "brands", `${names.length} brands are values of the brand mode, so the main sheet holds all of them and is rebuilt when one changes (the warning is above 4)`, 'make the brands islands (brands: "island" in the config: one file each, loaded when used), or build each as a white-label theme of its own'));
   const prefix = s.config?.prefix ?? "";
-  for (const [name, selector] of Object.entries(s.options.brandSelectors ?? {})) {
+  for (const [name, selector] of Object.entries(selectorsOf(s))) {
     const entry = s.config?.themes.findIndex((t) => t.name === name) ?? -1;
     const at = entry >= 0 ? `themes[${entry}].selector` : `brandSelectors.${name}`; // the config entry that writes it; the option has no file
     if (!names.includes(name)) out.push(msg("config.selector", at, `${JSON.stringify(selector)} is the selector of ${name}, which is not a brand-mode brand of ${s.label}`, "name a brand that is a value of the brand mode (an island takes no selector, it is applied by its attribute)"));
@@ -390,7 +485,7 @@ const contextStage: StageFn = (s) => {
   emit(s, [...r.messages, ...brandModeMessages(s)]);
   // the brand-mode brands become the values of the generated `brand` mode (ADR 0003 decision 7); an island is a brand call
   const names = s.brands.filter((b) => b.route === "mode").map((b) => b.name);
-  if (names.length > 0 && !r.messages.some((m) => m.code === "name.reserved" && m.path === `modes.${BRAND_MODE}`)) s.context = withBrandMode(s.context, names, Object.fromEntries(Object.entries(s.options.brandSelectors ?? {}).filter(([n, sel]) => names.includes(n) && SELECTOR.test(sel))));
+  if (names.length > 0 && !r.messages.some((m) => m.code === "name.reserved" && m.path === `modes.${BRAND_MODE}`)) s.context = withBrandMode(s.context, names, Object.fromEntries(Object.entries(selectorsOf(s)).filter(([n, sel]) => names.includes(n) && SELECTOR.test(sel))));
   for (const b of s.brands) {
     const implied = impliedRegistry(b.theme as RawThemeInput, { grammar: s.grammar });
     const c = buildContext(b.theme as RawThemeInput, implied.implied, settingsContext(s.grammars.subsystems, b.theme));
@@ -474,15 +569,6 @@ const externalPrefixErrors = (tokens: readonly Token[], context: Context): Messa
 
 const liveChecks = (tokens: readonly Token[], context: Context): Message[] => [...liveTableErrors(tokens, context), ...liveLiteralErrors(tokens), ...externalPrefixErrors(tokens, context)];
 
-/** An island's token under the brand mode's `default` (an island resets the brand, Q457, Q801): the brand is no mode of its model, so it leaves `vary`, `dep` and the cells (the cells at `default` are the plain ones). */
-function pinBrand(t: Token): Token {
-  if (!(t.vary ?? []).includes(BRAND_MODE) && !(t.dep ?? []).includes(BRAND_MODE)) return t;
-  const dep = (t.dep ?? []).filter((m) => m !== BRAND_MODE);
-  const cells = (t.cells ?? []).filter((c) => c.modes[BRAND_MODE] === undefined || c.modes[BRAND_MODE] === "default").map((c) => ({ ...c, modes: Object.fromEntries(Object.entries(c.modes).filter(([m]) => m !== BRAND_MODE)) }));
-  const { cells: _drop, ...rest } = t;
-  return { ...rest, vary: (t.vary ?? []).filter((m) => m !== BRAND_MODE), dep, ...(dep.length > 0 && cells.length > 0 && { cells }) };
-}
-
 /** Per brand-mode brand, the tokens it changes: the tokens whose own value or tables differ, and those whose value under the brand differs from the theme's under any combination of the other modes they vary with (what depends on them, found by the graph, Q805). */
 function brandReports(brands: readonly BrandRun[], own: Readonly<Record<string, string[]>>, tokens: readonly Token[], at: (path: string, modes?: Record<string, string | boolean>) => unknown, context: Context): BrandReport[] {
   const values = (m: string): (string | boolean)[] => {
@@ -508,20 +594,34 @@ const valuesStage: StageFn = (s) => {
   const modeBrands = brands.filter((b) => b.route === "mode");
   const changes = brandChanges(written, modeBrands.map((b) => ({ name: b.name, tokens: b.tokens! })));
   emit(s, changes.added.filter((a) => a.kind !== "fontFamily").map((a) => msg("merge.scoped-structure", `brands.${a.brand}.${a.path}`, `the brand ${a.brand} adds the token ${a.path}: a brand that shares the main sheet changes values and adds no token (a font family is the one exception)`, "make it an unscoped child (white-label) or add it to the parent")));
+  // an island changes values and adds no token either (C91, Q806: a font family is the exception)
+  const islandAdds = brandChanges(written, brands.filter((b) => b.route === "island").map((b) => ({ name: b.name, tokens: b.tokens! }))).added;
+  emit(s, islandAdds.filter((a) => a.kind !== "fontFamily").map((a) => msg("merge.scoped-structure", `brands.${a.brand}.${a.path}`, `the island ${a.brand} adds the token ${a.path}: an island changes values and adds no token (a font family is the one exception)`, "add the token to the parent, or make the island an unscoped child (white-label)")));
   if (modeBrands.length > 0) s.tokens = changes.tokens;
-  const r = resolveValues([{ scope: "", tokens: s.tokens!, context: s.context! }, ...brands.map((b) => ({ scope: `brands.${b.name}`, tokens: b.tokens!, context: b.context! }))], tablesOf(subs), s.context!.rootSize);
+  // the theme and its brand-mode brands are one graph (ADR 0003 decision 4); an island is outside it (question 153): its `vary` and `dep` are over the theme and itself, so adding one never changes the main sheet
+  const tables = tablesOf(subs);
+  const r = resolveValues([{ scope: "", tokens: s.tokens!, context: s.context! }, ...modeBrands.map((b) => ({ scope: `brands.${b.name}`, tokens: b.tokens!, context: b.context! }))], tables, s.context!.rootSize);
   s.tokens = r.tokens[0]!;
   emit(s, [...r.messages[0]!, ...liveChecks(written, s.context!)]);
-  brands.forEach((b, i) => {
-    b.tokens = b.route === "island" && modeBrands.length > 0 ? r.tokens[i + 1]!.map(pinBrand) : r.tokens[i + 1]!;
-    emit(s, brandFound(s, b, [...r.messages[i + 1]!, ...liveChecks(b.tokens, b.context!)]));
-  });
+  type Resolved = { tokens: Token[]; messages: Message[]; at: ReturnType<typeof resolveValues>["at"][number]; query: ReturnType<typeof resolveValues>["query"][number] };
+  const of = new Map<BrandRun, Resolved>();
+  modeBrands.forEach((b, i) => of.set(b, { tokens: r.tokens[i + 1]!, messages: r.messages[i + 1]!, at: r.at[i + 1]!, query: r.query[i + 1]! }));
+  for (const b of brands.filter((x) => x.route === "island")) {
+    const own = resolveValues([{ scope: "", tokens: written, context: b.context! }, { scope: `brands.${b.name}`, tokens: b.tokens!, context: b.context! }], tables, s.context!.rootSize);
+    // what the theme and the island hold together (a cycle only the pair has) is the island's to say; the theme's own faults are said by its own pass and deduped
+    emit(s, own.messages[0]!.filter((m) => m.code === "ref.cycle"));
+    of.set(b, { tokens: own.tokens[1]!, messages: own.messages[1]!, at: own.at[1]!, query: own.query[1]! });
+  }
+  for (const b of brands) {
+    const got = of.get(b)!;
+    b.tokens = got.tokens;
+    emit(s, brandFound(s, b, [...got.messages, ...liveChecks(b.tokens, b.context!)]));
+  }
   if (s.model !== undefined) {
     s.model = { ...s.model, tokens: s.tokens };
     // padding is decided here, once the tokens' own tables are final, over the theme and every brand (ADR 0003 decision 4, Q794); the rules stage builds its model from `s.context`, a brand's model from its own context
-    const tables = tablesOf(subs);
     const modes = reportModes(s.model, (k) => tables.kindOf(k)?.fold === true, brands.map((b) => b.tokens!));
-    s.summary = { modes: modes.summary, live: reportLive(written), brands: brandReports(modeBrands, changes.changed, s.tokens, r.at[0]!, s.context!), ...(modeBrands.length > 0 && { brandRebuildsMain: true as const }) };
+    s.summary = { modes: modes.summary, live: reportLive(written), scopes: [], brands: brandReports(modeBrands, changes.changed, s.tokens, r.at[0]!, s.context!), ...(modeBrands.length > 0 && { brandRebuildsMain: true as const }) };
     s.context = withPadding(s.context!, modes.padded);
     s.model = { ...s.model, context: s.context };
     for (const b of brands) b.context = withPadding(b.context!, modes.padded);
@@ -529,12 +629,51 @@ const valuesStage: StageFn = (s) => {
     emit(s, runChecks(s.grammars.subsystems, s.model, r.query[0]!, { theme: s.merged!, brands: s.brands.filter((b) => b.tokens).map((b) => ({ name: b.name, tokens: b.tokens! })) }));
   }
   // a brand's build reports run on its own model (it has no `structures`: those make the theme's rules, not a brand's)
-  brands.forEach((b, i) => {
-    const model: ThemeModel = { version: VERSION, context: b.context!, tokens: b.tokens!, rules: [] };
-    registerValues(model, r.at[i + 1]!, r.query[i + 1]!);
+  const islands = brands.filter((b) => b.route === "island");
+  const deepest = islands.reduce((n, b) => Math.max(n, b.entry?.depth ?? 1), 0);
+  const core = createCore(new Set(), "layers");
+  const scopes: ScopeInfo[] = [];
+  const own = new Map<BrandRun, ThemeModel>();
+  const brandChanged = [...new Set((s.summary?.brands ?? []).flatMap((x) => x.tokens))];
+  const scopeOf = new Map<string, ScopeInfo>();
+  // an island's scope needs the scopes of the islands it extends: shallower first
+  const inOrder = [...brands].sort((x, y) => (x.route === "island" ? x.entry?.depth ?? 1 : 0) - (y.route === "island" ? y.entry?.depth ?? 1 : 0));
+  for (const b of inOrder) {
+    const got = of.get(b)!;
+    let model: ThemeModel = { version: VERSION, context: b.context!, tokens: b.tokens!, rules: [] };
+    registerValues(model, got.at, got.query);
+    if (b.route === "island" && s.model !== undefined) {
+      const mode = s.context!.modes[BRAND_MODE];
+      const scope = islandScope(core, {
+        name: b.name,
+        depth: b.entry?.depth ?? 1,
+        deepest,
+        parentWritten: written,
+        parent: { model: s.model, at: r.at[0]! },
+        island: { model, at: got.at },
+        ...(mode !== undefined && mode.kind === "values" && { resets: { mode: BRAND_MODE, value: mode.default } }),
+        themeSurface: isPlain((s.merged!["globals"] as Dict | undefined)?.["themeSurface"]),
+        notExtended: islands.filter((o) => o !== b && !(b.entry?.ancestors ?? []).includes(o.name)).map((o) => o.name),
+        ancestors: (b.entry?.ancestors ?? []).flatMap((n) => scopeOf.get(n) ?? []),
+        insideNames: b.entry?.ancestors ?? [],
+        brandChanged,
+      });
+      scopeOf.set(b.name, scope);
+      scopes.push(scope);
+      if (scope.changed.length === 0) emit(s, [msg("build.scope-empty", b.entry !== undefined ? `themes[${b.entry.index}]` : `brands.${b.name}`, `the island ${b.name} changes nothing: it holds no value that differs from its parent, so no file is printed for it`, "remove it, or write the values it changes")]);
+      model = { ...model, scope };
+      registerValues(model, got.at, got.query);
+    }
+    own.set(b, model);
     if (b.route === "island") s.brandModels.push({ name: b.name, model });
-    emit(s, brandFound(s, b, runChecks(s.grammars.subsystems, model, r.query[i + 1]!, { theme: b.theme, brand: b.name })));
-  });
+    emit(s, brandFound(s, b, runChecks(s.grammars.subsystems, model, got.query, { theme: b.theme, brand: b.name })));
+  }
+  scopes.sort((x, y) => islands.findIndex((b) => b.name === x.name) - islands.findIndex((b) => b.name === y.name));
+  if (scopes.length > 0 && s.model !== undefined) {
+    s.model = { ...s.model, scopes };
+    registerValues(s.model, r.at[0]!, r.query[0]!);
+  }
+  if (s.summary !== undefined) s.summary = { ...s.summary, scopes: scopes.map((x) => ({ name: x.name, depth: x.depth, tokens: [...x.changed], ...(x.resets !== undefined && { resets: { ...x.resets } }), ...(x.notExtended !== undefined && { notExtended: [...x.notExtended] }) })) };
   return "ran";
 };
 

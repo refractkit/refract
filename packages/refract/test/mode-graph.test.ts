@@ -134,25 +134,26 @@ describe("121.3 the union graph over the theme and its brands", () => {
     const modes = { theme: ["light", "dark"] };
     const ink = { base: "#111111", modes: { theme: { dark: "#eeeeee" } } };
     // the brand derives, the parent aliases
-    const one = await make({ modes, colors: { ink, soft: { ref: "colors.ink" } }, brands: { sun: { colors: { soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } } } }, ISLANDS);
+    const one = await make({ modes, colors: { ink, soft: { ref: "colors.ink" } }, brands: { sun: { colors: { soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } } } });
     expect(errors(one.r)).toEqual([]);
     expect(one.t["colors.soft"]!.reads).toEqual([{ path: "colors.ink", by: "value" }]);
-    expect(one.t["colors.soft"]!.dep).toEqual(["theme"]);
+    expect(one.t["colors.soft"]!.dep).toEqual(["theme", "brand"]);
     // the parent derives, the brand aliases
-    const two = await make({ modes, colors: { ink, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } }, brands: { sun: { colors: { soft: { ref: "colors.ink" } } } } }, ISLANDS);
+    const two = await make({ modes, colors: { ink, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } }, brands: { sun: { colors: { soft: { ref: "colors.ink" } } } } });
     expect(errors(two.r)).toEqual([]);
     expect(two.t["colors.soft"]!.reads).toEqual([{ path: "colors.ink", by: "value" }]);
-    expect(two.t["colors.soft"]!.dep).toEqual(["theme"]);
+    expect(two.t["colors.soft"]!.dep).toEqual(["theme", "brand"]);
   });
   it("a mode in any brand's table counts for the union; a mode declared but listed nowhere stays out", async () => {
     const { r, t } = await make({
       modes: { theme: ["light", "dark"], tone: ["calm", "loud"], density: ["compact", "comfortable"] },
       colors: { ink: "#111111", soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] }, alias: { ref: "colors.soft" } },
       brands: { a: { colors: { ink: { base: "#222222", modes: { tone: { loud: "#ff0000" } } } } }, b: { colors: { ink: { base: "#333333", modes: { theme: { dark: "#eeeeee" } } } } } },
-    }, ISLANDS);
+    });
     expect(errors(r)).toEqual([]);
-    for (const p of ["colors.ink", "colors.soft", "colors.alias"]) expect(t[p]!.vary, p).toEqual(["theme", "tone"]); // two brands: the registry's order
-    expect(t["colors.soft"]!.dep).toEqual(["theme", "tone"]);
+    // the union is the theme and its brand-mode brands (an island is outside it, Q153: island-scope.test.ts); the generated `brand` mode follows the registry's modes
+    for (const p of ["colors.ink", "colors.soft", "colors.alias"]) expect(t[p]!.vary, p).toEqual(["theme", "tone", "brand"]); // two brands: the registry's order
+    expect(t["colors.soft"]!.dep).toEqual(["theme", "tone", "brand"]);
     expect(t["colors.alias"]!.dep).toEqual([]);
     expect(t["colors.soft"]!.vary).not.toContain("density");
   });

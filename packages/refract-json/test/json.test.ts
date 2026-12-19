@@ -152,12 +152,36 @@ describe("the JSON token adapter", () => {
     expect(doc.tokens["colors.ink"].values.map((v: R) => v.modes)).toEqual([{ theme: "light" }, { theme: "dark" }]); // ink varies with theme only
   });
 
-  it("an island brand prints under its own path", async () => {
-    const r = await build(small({ brands: { blue: { route: "island", colors: { plain: "#112233" } } } }), { prefix: "df", adapters: ["json"] } as never, { adapters: { json } });
+  it("an island prints scopes/<name>.json: what it changes, at the defaults and per mode (step 128c, Q780)", async () => {
+    const t = small({ colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, alias: { ref: "colors.ink" }, plain: "#336699", camelCase: "#abcdef" }, brands: { blue: { route: "island", colors: { ink: { base: "#112244", modes: { theme: { dark: "#ccddff" } } } } } } });
+    const r = await build(t, { prefix: "df", adapters: ["json"] } as never, { adapters: { json } });
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     const paths = Object.keys(r.outputs["json"] ?? {}).sort();
-    expect(paths).toContain("theme.json");
-    expect(paths).toContain("brands/blue/theme.json");
+    expect(paths).toEqual(["scopes/blue.json", "theme.json"]);
+    const island = JSON.parse(r.outputs["json"]!["scopes/blue.json"] as string) as R;
+    expect([island.route, island.name, island.depth, island.version]).toEqual(["island", "blue", 1, 0]);
+    // ink changes, alias reads it through var(): both are in the island's block; plain and camelCase are the theme's and are not here
+    expect(Object.keys(island.tokens)).toEqual(["colors.ink", "colors.alias"]);
+    expect(island.tokens["colors.ink"].values.map((v: R) => v.modes)).toEqual([{ theme: "light" }, { theme: "dark" }]);
+    const theme = JSON.parse(r.outputs["json"]!["theme.json"] as string) as R;
+    expect(island.tokens["colors.ink"].value).not.toEqual(theme.tokens["colors.ink"].value);
+    expect(island.tokens["colors.ink"].values[1].value).not.toEqual(theme.tokens["colors.ink"].values[1].value);
+    expect(Object.keys(theme.tokens)).toContain("colors.plain");
+    expect(theme.scopes).toBeUndefined();
+  });
+
+  it("the worked example's island holds the golden island's tokens: the changed set of scopes/blue.css, nothing else", async () => {
+    const worked = (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
+    const blue = (await import(pathToFileURL(golden("theme", "brand-blue.ts")).href)).default as R;
+    const r = await build(worked, { prefix: "df", themes: [{ name: "diffract", theme: worked }, { name: "blue", theme: blue, route: "island" }], adapters: ["json"] } as never, { adapters: { json }, theme: "diffract" });
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const island = JSON.parse(r.outputs["json"]!["scopes/blue.json"] as string) as R;
+    const css = readFileSync(golden("expected", "css-only", "scopes", "blue.css"), "utf8");
+    const root = css.slice(css.indexOf('[data-df-brand="blue"] {'), css.indexOf("}", css.indexOf('[data-df-brand="blue"] {')));
+    const want = [...root.matchAll(/^\s+--df-([\w-]+):/gm)].map((m) => m[1]!);
+    expect(Object.keys(island.tokens).map((p) => p.replace(/\./g, "-").toLowerCase())).toEqual(want);
+    // a token the island changes by a table keeps its values per mode, as the theme's file does
+    expect(island.tokens["colors.accent.subtle"].values.map((v: R) => v.modes)).toEqual([{ theme: "light" }, { theme: "dark" }]);
   });
 
   it("imports the package through ./adapter only, in any import form", () => {
