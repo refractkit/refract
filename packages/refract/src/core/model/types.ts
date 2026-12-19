@@ -335,6 +335,11 @@ export interface Token {
   readonly generators?: readonly GeneratorUse[];
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly source?: Source;
+  /**
+   * The raw-theme path the value is written at: the token's own path, or `<path>.base` when it is written under a group's `base` key (`animation.easing.base`).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly rawPath: Source;
 }
 
 // ---- rules
@@ -682,6 +687,146 @@ export interface ScopeInfo {
   readonly inside?: readonly string[];
   /** The islands this one is declared inside without extending them: a mix (a dev warning and the HTML lint). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly notExtended?: readonly string[];
+  /** On the theme's call only: the island's own model (its `scope` set, its tokens), for a file that spans the islands (the derivations module). Absent on the island's own call. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly model?: ThemeModel;
+}
+
+/** A seed of the derivations data (ADR 0008 decision 6): a token whose whole value is a literal, or a generator parameter (a scale's ratio), by raw-theme path. */
+export interface DerivationSeed {
+  /** The token it is (`colors.neutral`), or null for a generator parameter (`typography.fontSize.scale.ratio`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly token: string | null;
+  /** The value as written: a colour's text, a number (a length in px), a string. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly value?: string | number;
+  /** A length seed's number, in px (the unit says how it prints: `{ px: 16, unit: "rem" }` is 1rem at the default root size). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly px?: number;
+  /** A non-colour seed's unit: `px`, `rem`, `ms`, or null (unitless numbers, strings). Absent on a colour. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly unit?: string | null;
+}
+/** One cell of a resolved colour: the chain from its source through aliases to the first resolved or seed token, and the colour there (the theme's, or an island's where the chain or the colour differs). */
+export interface DerivationCell {
+  /** The island's name; absent on the theme's cell. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly scope?: string;
+  /** The modes the cell holds for, when the colour varies by mode. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly modes?: Readonly<Record<string, string | boolean>>;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly chain: readonly string[];
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly colour: ColourValue;
+}
+/** One function of a chain: its name and arguments as data (an opacity, `adjust`'s dials, `[candidate token paths]` or `[candidate token paths, method]` for `contrast`). */
+export interface DerivationStep {
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly fn: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly args: readonly unknown[];
+}
+interface DerivationResolvedBase {
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly source: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly cells: readonly DerivationCell[];
+}
+/** A ladder step: `l` lightness 0-1, `c` the share of the source's chroma kept, `h` the hue offset; `pin: true` when `at` wrote it as these numbers; `anchor` for the seed taken as a step. */
+export interface DerivationLadderStep extends DerivationResolvedBase {
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly fn: "ladder";
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly l?: number;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly c?: number;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly h?: number;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly pin?: true;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly anchor?: true;
+}
+/** A ladder step pinned to a plain colour: it stays that colour whatever the seed becomes (`retheme` does not move it). */
+export interface DerivationColourPin extends DerivationResolvedBase {
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly fn: "ladder";
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  /** The colour as written. */
+  readonly pin: string;
+}
+/** A colour function applied once to its source. */
+export interface DerivationApplied extends DerivationResolvedBase {
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly fn: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly args: readonly unknown[];
+}
+/** Two or more functions applied in order from the source, mapped into sRGB once at the end. */
+export interface DerivationChain extends DerivationResolvedBase {
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly fn: "chain";
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly steps: readonly DerivationStep[];
+}
+/** A resolved colour that is not a seed. */
+export type DerivationResolved = DerivationLadderStep | DerivationColourPin | DerivationApplied | DerivationChain;
+/** The ladder a seed writes, as the build read it. */
+export interface DerivationLadder {
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly curve: string;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly labels: readonly number[];
+  /** The pins as written. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly at: Readonly<Record<string, unknown>>;
+}
+/** The scale a seed writes, completed: its curve, the seed and ratio tokens it reads, and its steps (an exponent of the ratio, or a factor). */
+export interface DerivationScale {
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly curve: "modular" | "multiples";
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly base: string;
+  /** The raw path of the ratio seed (modular). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly ratio?: string;
+  /** The seed's unit (`px`, `rem`, `ms`), null when it has none. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly unit: string | null;
+  /** Px per rem, when the unit is `rem`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly px?: number;
+  /** The decimal places the steps are rounded to (a length scale: the written one or the curve's default). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly precision?: number;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly steps: Readonly<Record<string, number>>;
+}
+/** What a token is to `retheme`: where it comes from (`seed`, `scale`), how it prints (`form`) and the modes its printed declaration depends on. */
+export interface DerivationToken {
+  /** The raw path of the seed this token is. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly seed?: string;
+  /** The path of the seed whose scale this token is a step of. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly scale?: string;
+  /** `seed` (a literal), `value` (printed resolved: a resolved colour, a scale step) or `expression` (printed as an expression). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly form: "seed" | "value" | "expression";
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly dep: readonly string[];
+}
+/** One function the derivations use, as self-contained JS source (ESM, no import) a printer writes into the derivations module (ADR 0008 decision 6, "one set of functions"). */
+export interface DerivationFunction {
+  /** `color.normalize`, `ladder`, `alpha`, `contrast`, `adjust`, `shift`, `scale.modular`, `scale.multiples`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly name: string;
+  /** The declarations the function is made of (it and the helpers it needs, each `function name(...) { ... }`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly source: string;
+  /** The names the module exports for it. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly exports: readonly string[];
+}
+/**
+ * The neutral derivation data (ADR 0008 decision 6): what a printer needs to write the derivations module, no CSS text. Where each token is declared and how it prints are the printer's (it knows its selectors).
+ */
+export interface Derivations {
+  /** By raw-theme path (`colors.neutral.base`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly seeds: Readonly<Record<string, DerivationSeed>>;
+  /** Every token, in the model's order. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly tokens: Readonly<Record<string, DerivationToken>>;
+  /** Every resolved colour that is not a seed. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly resolved: Readonly<Record<string, DerivationResolved>>;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly ladders: Readonly<Record<string, DerivationLadder>>;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly scales: Readonly<Record<string, DerivationScale>>;
+  /** Only the functions the data uses, in the order the data first uses them. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly functions: readonly DerivationFunction[];
 }
 
 /** The whole contract between core and adapters (ADR 0001 decision 1): three parts and nothing else (and, on a brand call or a theme with islands, the scope data). */
@@ -707,4 +852,9 @@ export interface ThemeModel {
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly scopes?: readonly ScopeInfo[];
+  /**
+   * The derivation data the derivations module is printed from (ADR 0008 decision 6, Q261): seeds, resolved colours, ladders, scales and the functions they use. On the theme's call only.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly derivations?: Derivations;
 }

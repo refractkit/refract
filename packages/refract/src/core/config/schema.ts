@@ -132,6 +132,7 @@ const AdapterInstance = def("AdapterInstance", () =>
       shadow: opt(oneOf(["inherit", "isolated"])),
       js: opt(bool()),
       prefix: opt(PREFIX),
+      derivations: opt(bool()),
     },
     { rest: { key: str(), value: unknown() }, what: "an adapter instance", missingAt: { problem: "an adapter instance names its adapter", fix: 'write { use: "css" }, or the name as a string ("css")' }, refine: instanceRules },
   ),

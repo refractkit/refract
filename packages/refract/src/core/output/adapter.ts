@@ -160,6 +160,11 @@ export interface PrintContext {
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   brands?: readonly string[];
+  /**
+   * `true` on the first instance of this adapter in the config, `false` on a later one: a file the instances would all write alike (the css derivations module) is written by the first only.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  first?: boolean;
   /** Adds a message at a source path; the build prints it like any other (C1). An error fails the instance. */
   report(message: ReportInput): void;
 }

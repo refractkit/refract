@@ -295,6 +295,7 @@ describe("types", () => {
     const c: Condition = { state: { all: ["hover"], not: ["disabled"] } };
     const token: Token = {
       path: "colors.brand",
+      rawPath: "colors.brand",
       kind: "color",
       value: { kind: "literal", value: { kind: "color", value: "#336699" } },
       computed: { kind: "color", value: "#336699" },

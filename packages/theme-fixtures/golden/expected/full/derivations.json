@@ -98,7 +98,7 @@
       },
       "typography.fontSize.base": {
         "token": "typography.fontSize",
-        "value": 16,
+        "px": 16,
         "unit": "rem"
       },
       "typography.fontSize.scale.ratio": {
@@ -108,67 +108,67 @@
       },
       "layout.spacing.base": {
         "token": "layout.spacing",
-        "value": 4,
+        "px": 4,
         "unit": "px"
       },
       "layout.sizes.base": {
         "token": "layout.sizes",
-        "value": 20,
+        "px": 20,
         "unit": "px"
       },
       "layout.sizes.control-sm": {
         "token": "layout.sizes.control-sm",
-        "value": 32,
+        "px": 32,
         "unit": "px"
       },
       "layout.sizes.control-md": {
         "token": "layout.sizes.control-md",
-        "value": 40,
+        "px": 40,
         "unit": "px"
       },
       "layout.sizes.control-lg": {
         "token": "layout.sizes.control-lg",
-        "value": 48,
+        "px": 48,
         "unit": "px"
       },
       "borders.radius.base": {
         "token": "borders.radius",
-        "value": 8,
+        "px": 8,
         "unit": "px"
       },
       "borders.radius.sm": {
         "token": "borders.radius.sm",
-        "value": 4,
+        "px": 4,
         "unit": "px"
       },
       "borders.radius.md": {
         "token": "borders.radius.md",
-        "value": 8,
+        "px": 8,
         "unit": "px"
       },
       "borders.radius.lg": {
         "token": "borders.radius.lg",
-        "value": 12,
+        "px": 12,
         "unit": "px"
       },
       "borders.radius.full": {
         "token": "borders.radius.full",
-        "value": 9999,
+        "px": 9999,
         "unit": "px"
       },
       "borders.width.base": {
         "token": "borders.width",
-        "value": 1,
+        "px": 1,
         "unit": "px"
       },
       "borders.width.thin": {
         "token": "borders.width.thin",
-        "value": 1,
+        "px": 1,
         "unit": "px"
       },
       "borders.width.thick": {
         "token": "borders.width.thick",
-        "value": 2,
+        "px": 2,
         "unit": "px"
       },
       "effects.opacity.base": {
@@ -3746,7 +3746,8 @@
           [
             "colors.white",
             "colors.neutral.900"
-          ]
+          ],
+          "wcag2"
         ],
         "cells": [
           {
@@ -3773,7 +3774,8 @@
           [
             "colors.white",
             "colors.neutral.900"
-          ]
+          ],
+          "wcag2"
         ],
         "cells": [
           {
@@ -3941,6 +3943,7 @@
         "curve": "multiples",
         "base": "layout.spacing.base",
         "unit": "px",
+        "precision": 4,
         "steps": {
           "2xs": 1,
           "xs": 2,

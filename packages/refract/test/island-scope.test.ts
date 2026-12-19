@@ -49,7 +49,9 @@ describe("the worked example's island (scopes/blue.css)", () => {
     expect(b.calls.map((c) => c.brand)).toEqual(["blue", undefined]);
     expect(b.theme!.scope).toBeUndefined();
     expect(b.theme!.scopes!.map((s) => s.name)).toEqual(["blue"]);
-    expect(b.theme!.scopes![0]).toBe(b.scope("blue")); // one object, shared: the copy the adapter reads is the one the theme's call lists
+    const { model, ...entry } = b.theme!.scopes![0]!;
+    expect(entry).toEqual(b.scope("blue")); // the entry the theme's call lists is the island's scope, with the island's own model beside it (Q821)
+    expect(model!.scope).toBe(b.scope("blue"));
   });
   it("the changed set equals the golden's root block's tokens, in order", async () => {
     const b = await built();

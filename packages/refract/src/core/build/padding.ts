@@ -25,6 +25,8 @@ export interface BuildSummary {
   scopes: ScopeReport[];
   /** `true` when brand mode is used: a brand change rebuilds the main sheet (goal 6's exception, R-OUT-6). Absent without brand mode; the CLI owns the sentence. */
   brandRebuildsMain?: true;
+  /** The derivations module the build printed (the CLI fills it from the output): its file and bytes. Absent when no instance printed one. */
+  derivations?: { file: string; raw: number; gzip: number };
 }
 
 /** One island's report (its file's data: `ThemeModel.scope` holds the rest). */

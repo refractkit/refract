@@ -75,7 +75,7 @@ describe("the walk finds token slots by the grammar", () => {
     const widgets = defineSubsystem({ key: "widgets", schema: { "*": token("number") } });
     const grammar = rawThemeOf("ts", [...SUBSYSTEMS, widgets]);
     const r = build({ widgets: { depth: 3 } }, { grammar: grammar as never });
-    expect(r.tokens).toEqual([{ path: "widgets.depth", kind: "number", value: lit("number", 3), overrides: [], source: "widgets.depth" }]);
+    expect(r.tokens).toEqual([{ path: "widgets.depth", kind: "number", value: lit("number", 3), overrides: [], source: "widgets.depth", rawPath: "widgets.depth" }]);
     expect(tokenSlotsOf({ widgets: { depth: 3 } }, grammar).map((s) => `${s.domain}.${s.key}`)).toEqual(["widgets.depth"]);
   });
   it("walks the JSON grammar too, and reads the alias string as a reference", () => {

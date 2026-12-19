@@ -581,7 +581,7 @@ class Builder {
     const value = !isNone(base) ? this.val(t, base, written) : seed !== undefined ? typedString(t, seed) : undefined;
     if (value) {
       sink.value = value;
-      const token: Mut<Token> = { path, kind: t.kind, value, overrides: sink.overrides, source: path };
+      const token: Mut<Token> = { path, kind: t.kind, value, overrides: sink.overrides, source: path, rawPath: written };
       if (t.unit !== undefined && t.kind === "length") token.unit = t.unit;
       if (f["live"] === true) token.live = true;
       if (typeof f["$description"] === "string") token.description = f["$description"];

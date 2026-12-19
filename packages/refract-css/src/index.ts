@@ -2,11 +2,13 @@
 // token it can't print yet is reported once. Written against the output interface only (`defineAdapter`, `core.values()`), no private hooks (ADR 0010 decision 10).
 import { defineAdapter } from "@theme-registry/refract/adapter";
 import { layerStatement } from "./layers.js";
+import { derivationsModule } from "./derivations.js";
 import { scopeBlock, tokenBlock } from "./tokens.js";
 
 export { cssPropertyName } from "./css-names.js";
 export { exprText } from "./expression.js";
 export { layerNames, layerStatement } from "./layers.js";
+export { derivationData, derivationsModule } from "./derivations.js";
 export { scopeBlock, tokenBlock } from "./tokens.js";
 
 /** The kinds this adapter prints. transition, gradient, animation and keyframes are not here: a theme with one fails the instance by the capability check, naming it, until the step that prints them (`skip` accepts the gap). */
@@ -41,7 +43,11 @@ export const css = defineAdapter({
     for (const { brand, selector, bytes } of block.selectors)
       ctx.report({ code: "css.brand-selector", path: `brands.${brand}.selector`, level: "note", problem: `the brand ${brand} also prints as its own rule ${selector}, repeating its block: ${bytes} bytes in theme.css`, fix: "nothing to do: it is the cost of applying the brand with a class or an attribute of your own; remove the selector to apply the brand by data-<prefix>-brand only" });
     const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
-    return [{ path: "theme.css", contents: `${layerStatement(deepest)}\n\n${block.text}` }];
+    const derivations = ctx.options["derivations"] === false || ctx.first === false ? undefined : derivationsModule(model, core, ctx, block);
+    return [
+      { path: "theme.css", contents: `${layerStatement(deepest)}\n\n${block.text}` },
+      ...(derivations === undefined ? [] : [{ path: "derivations.js", contents: derivations.js }, { path: "derivations.d.ts", contents: derivations.dts }]),
+    ];
   },
 });
 export default css;

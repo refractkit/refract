@@ -78,6 +78,7 @@ export function expandHarmony(data: unknown, seed: string, context: HookContext,
       ...(from.token.live && { live: true as const }),
       ...(own && { generators: [own] }),
       source: where,
+      rawPath: where,
     };
     made.push(token);
 

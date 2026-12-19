@@ -474,6 +474,10 @@
           "type": "string",
           "pattern": "^(?:[A-Za-z_][A-Za-z0-9_-]*)?$",
           "description": "A prefix for this instance's output (a shadow: isolated sheet needs its own)."
+        },
+        "derivations": {
+          "type": "boolean",
+          "description": "css: print derivations.js (the theme's derivation data and functions, for retheme) from the first css instance. Default: true; false turns it off."
         }
       },
       "required": [
@@ -498,7 +502,8 @@
               "readable",
               "shadow",
               "js",
-              "prefix"
+              "prefix",
+              "derivations"
             ]
           },
           {

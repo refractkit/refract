@@ -504,7 +504,7 @@ export const expandLadder =
         const e = stepOf(label, c.d, c.source, c.place);
         if (e && JSON.stringify(e) !== JSON.stringify(value)) overrides.push({ condition: c.o.condition, value: e, source: c.source });
       }
-      made.push({ path: `${seed}.${label}`, kind: from.token.kind, value, overrides, source: where });
+      made.push({ path: `${seed}.${label}`, kind: from.token.kind, value, overrides, source: where, rawPath: where });
     }
     return made;
   };

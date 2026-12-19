@@ -65,7 +65,7 @@ describe("the token layer, against the golden's", () => {
   it("builds the worked example with no error and prints theme.css", async () => {
     const { r, file } = await run(await worked());
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
-    expect(Object.keys(r.outputs["css"]!)).toEqual(["theme.css"]);
+    expect(Object.keys(r.outputs["css"]!)).toEqual(["theme.css", "derivations.js", "derivations.d.ts"]);
     expect(file.startsWith(layerStatement())).toBe(true);
   });
   /** The golden prints a mode's toggle lines only where an island's file reads them; Q810 prints them for every mode a token varies by, so adding an island never changes theme.css. Excluded by name: the `size` mode's (nothing reads it, here or in the island). */

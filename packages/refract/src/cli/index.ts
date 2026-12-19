@@ -27,6 +27,7 @@ import { constants as osConstants } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { gzipSync } from "node:zlib";
 import { build, formatMessage, parseJson } from "../build.js";
 import type { BuildSummary, Locator } from "../build.js";
 import { CONFIG_DEFAULTS, resolveConfig } from "../config.js";
@@ -121,6 +122,12 @@ function scopeLines(summary: BuildSummary, prefix = ""): string[] {
     ...summary.scopes.map((x) => `${prefix}island ${x.name}: depth ${x.depth}, re-declares ${plural(x.tokens.length, "token")}`),
     `${prefix}islands: deepest depth ${deepest}; a deeper island changes every file's layer statement`,
   ];
+}
+
+/** The text form of the derivations module: its file and size, raw and gzip. */
+function derivationLines(summary: BuildSummary, prefix = ""): string[] {
+  const d = summary.derivations;
+  return d === undefined ? [] : [`${prefix}derivations: ${d.file}, ${d.raw} bytes (${d.gzip} gzip)`];
 }
 
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
@@ -385,7 +392,8 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       messages.push(m);
     }
     results.push({ theme: t, outputs: result.outputs });
-    if (result.summary !== undefined) summaries.push({ theme: t.name, modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
+    const module = Object.entries(result.outputs).flatMap(([name, files]) => Object.entries(files as Record<string, string>).filter(([p]) => p === "derivations.js" || p.endsWith("/derivations.js")).map(([p, text]) => ({ file: `${name}/${p}`, raw: Buffer.byteLength(text), gzip: gzipSync(text, { level: 9 }).length })))[0];
+    if (result.summary !== undefined) summaries.push({ theme: t.name, ...(module !== undefined && { derivations: module }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
 
   // the files: whatever the instances printed is written, even when another instance failed (ADR 0006 decision 2)
@@ -407,7 +415,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const code = messages.some((m) => m.level === "error") ? 1 : 0;
   const outs = built.map((t) => t.out!);
   const out = outs[0] ?? rc.out;
-  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
+  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");
   return finish(r, code, messages, { files, out, summary: { themes: summaries } }, summaryText);
 }

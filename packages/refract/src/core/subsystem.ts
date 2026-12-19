@@ -304,6 +304,11 @@ export interface FunctionSpec {
   readonly sameUnit?: true;
   /** A length source is given to `js` in px (a rem length is converted by `rootSize`, and back). */
   readonly lengthIn?: "px";
+  /**
+   * The one source of the function: import-free text of a function declaration named as the function (it takes the value and the argument `js` takes, and returns the value unmapped). The build evaluates this text to get `js`
+   * and the derivations module prints it as it is, so the build and the runtime run the same text; a function without `source` can't be used by the derivation data (a build error).
+   */
+  readonly source?: string;
   /** The self-contained JS form. */
   readonly js: (value: never, argument: never, context: FnContext) => unknown;
   /** The format-neutral node of one application (default: `{ kind: "derive", fn, args: [source, ...operands], params }`); where a CSS-family adapter writes it live. */

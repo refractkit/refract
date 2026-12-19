@@ -68,8 +68,19 @@ export function declarationValue(e: ValueEntry, n: Names): string {
   return valueText(e.value, n.core);
 }
 
+/** One declaration of a token as the sheets print it, structured (ADR 0008 decision 6): the value text, and where it is declared (the root: no mode; a mode value's block; the media binding of that block; an island's scope). */
+export interface DeclRecord {
+  value: string;
+  mode?: string;
+  modeValue?: string | boolean;
+  bind?: true;
+  scope?: string;
+}
+
 export interface Block {
   text: string;
+  /** Every printed token's declarations in the order the sheet prints them: the root, the bindings of every mode, then the mode value blocks. */
+  decls: ReadonlyMap<string, readonly DeclRecord[]>;
   /** The brand selectors printed (ADR 0003 decision 7): each brand's own rule repeating its block's declarations, with the rule's bytes. */
   selectors: { brand: string; selector: string; bytes: number }[];
   /** Tokens left out, each with why. */
@@ -136,6 +147,8 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
 
   interface Decl {
     text: string;
+    /** The declaration's value, without the variable and the `;`. */
+    value: string;
     /** The modes whose toggles the declaration reads. */
     reads: Set<string>;
   }
@@ -144,7 +157,8 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   for (const e of entries) {
     const t = tokenOf.get(e.path)!;
     try {
-      const root: Decl = { text: `${name(e.path)}: ${declarationValue(e, n)};`, reads: new Set() };
+      const rootValue = declarationValue(e, n);
+      const root: Decl = { text: `${name(e.path)}: ${rootValue};`, value: rootValue, reads: new Set() };
       const blocks = new Map<string, Decl>();
       for (const mode of ordered) {
         if (!(t.vary ?? []).includes(mode.name)) continue;
@@ -161,7 +175,8 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     const t = tokenOf.get(e.path)!;
     const reads = new Set<string>();
     const others = ordered.filter((m) => m.name !== mode.name && (t.dep ?? []).includes(m.name));
-    return { text: `${name(e.path)}: ${toggled(model, core, n, prefix, e.path, others, { [mode.name]: value }, reads)};`, reads };
+    const text = toggled(model, core, n, prefix, e.path, others, { [mode.name]: value }, reads);
+    return { text: `${name(e.path)}: ${text};`, value: text, reads };
   }
 
   const used = new Set<string>();
@@ -202,6 +217,23 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
       const decls = valueDecls(mode, value);
       if (b !== undefined && decls.length > 0) parts.push(`  @media (${b.feature}: ${b.value}) {\n${rule(bindingSelector(core, prefix, mode.name), decls, 2)}\n  }`);
     }
+  // the structured declarations: the root, the bindings, then the mode value blocks (the brand selectors' repeats are not declarations of their own)
+  const decls = new Map<string, DeclRecord[]>();
+  for (const [path, p] of plan) {
+    const list: DeclRecord[] = [{ value: p.root.value }];
+    for (const mode of ordered)
+      for (const value of blockValues(mode.info)) {
+        const b = mode.info.kind === "values" && typeof value === "string" ? mode.info.bind?.[value] : undefined;
+        const d = p.blocks.get(key(mode.name, value));
+        if (b !== undefined && d !== undefined) list.push({ value: d.value, mode: mode.name, modeValue: value, bind: true });
+      }
+    for (const mode of ordered)
+      for (const value of blockValues(mode.info)) {
+        const d = p.blocks.get(key(mode.name, value));
+        if (d !== undefined) list.push({ value: d.value, mode: mode.name, modeValue: value });
+      }
+    decls.set(path, list);
+  }
   const selectors: Block["selectors"] = [];
   for (const mode of ordered) {
     // a brand's configured selector (one class or one attribute, (0,1,0)) is its own rule repeating the brand block's declarations, so the brand applies without its attribute. Equal specificity: the later rule wins, so every
@@ -220,11 +252,13 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
       if (decls.length > 0) parts.push(rule(modeSelector(core, prefix, mode.name, value), decls, 1));
     }
   }
-  return { text: `@layer refract.tokens {\n${parts.join("\n\n")}\n}\n`, notYet, selectors };
+  return { text: `@layer refract.tokens {\n${parts.join("\n\n")}\n}\n`, decls, notYet, selectors };
 }
 
 export interface ScopeFile {
   text: string;
+  /** The island's declarations, in the order the file prints them: the root block's, then each copy's. */
+  decls: readonly (DeclRecord & { path: string })[];
   notYet: Block["notYet"];
 }
 
@@ -246,13 +280,14 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   const notYet: Block["notYet"] = [];
   const attr = core.modeAttributeName("brand", { prefix });
   const own = assertTokenSelector(`[${attr}="${scope.name}"]`);
-  const decl = (path: string, mode?: { name: string; value: Mode }): string | undefined => {
+  const decl = (path: string, mode?: { name: string; value: Mode }): { text: string; value: string } | undefined => {
     const e = entryOf.get(path);
     const t = tokenOf.get(path);
     if (e === undefined || t === undefined) return undefined; // a kind the instance skips
     try {
       const others = ordered.filter((m) => m.name !== mode?.name && (t.dep ?? []).includes(m.name));
-      return `${core.variableName(path, { prefix })}: ${toggled(model, core, n, prefix, path, others, mode === undefined ? {} : { [mode.name]: mode.value }, new Set())};`;
+      const value = toggled(model, core, n, prefix, path, others, mode === undefined ? {} : { [mode.name]: mode.value }, new Set());
+      return { text: `${core.variableName(path, { prefix })}: ${value};`, value };
     } catch (err) {
       if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
       notYet.push({ entry: e, why: err.message, noForm: err instanceof NoForm });
@@ -261,13 +296,22 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   };
   const rule = (selector: string, decls: readonly string[]): string => `  ${selector} {\n${decls.map((d) => `    ${d}`).join("\n")}\n  }`;
   const parts: string[] = [];
-  const root = scope.changed.flatMap((p) => decl(p) ?? []);
+  const records: (DeclRecord & { path: string })[] = [];
+  const root = scope.changed.flatMap((p) => {
+    const d = decl(p);
+    if (d !== undefined) records.push({ path: p, value: d.value, scope: scope.name });
+    return d?.text ?? [];
+  });
   if (root.length > 0) parts.push(rule(own, root));
   for (const c of scope.copies) {
-    const decls = c.tokens.flatMap((p) => decl(p, { name: c.mode, value: c.value }) ?? []);
+    const decls = c.tokens.flatMap((p) => {
+      const d = decl(p, { name: c.mode, value: c.value });
+      if (d !== undefined) records.push({ path: p, value: d.value, mode: c.mode, modeValue: c.value, scope: scope.name });
+      return d?.text ?? [];
+    });
     if (decls.length > 0) parts.push(rule(assertTokenSelector(`${own} :where(${modeSelector(core, prefix, c.mode, c.value)})`), decls));
   }
-  return { text: `@layer refract.scopes.d${scope.depth} {\n${parts.join("\n\n")}\n}\n`, notYet };
+  return { text: `@layer refract.scopes.d${scope.depth} {\n${parts.join("\n\n")}\n}\n`, decls: records, notYet };
 }
 
 export { literalText };

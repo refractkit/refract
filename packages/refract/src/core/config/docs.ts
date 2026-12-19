@@ -49,6 +49,7 @@ const ADAPTER: Record<string, string> = {
   readable: "Print a resolved-value comment after each expression. Default: on in dev and watch.",
   shadow: "Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host).",
   js: "styled-components: print JavaScript with .d.ts files (default) or TypeScript sources (false).",
+  derivations: "css: print derivations.js (the theme's derivation data and functions, for retheme) from the first css instance. Default: true; false turns it off.",
   prefix: "A prefix for this instance's output (a shadow: isolated sheet needs its own).",
 };
 const BUDGET: Record<string, string> = {

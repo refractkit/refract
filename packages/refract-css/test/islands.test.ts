@@ -30,7 +30,7 @@ describe("scopes/blue.css against the golden's (the worked example's island)", (
   it("builds with no error and prints theme.css and scopes/blue.css", async () => {
     const r = await built();
     expect(errors(r)).toEqual([]);
-    expect(Object.keys(files(r))).toEqual(["scopes/blue.css", "theme.css"]);
+    expect(Object.keys(files(r))).toEqual(["scopes/blue.css", "theme.css", "derivations.js", "derivations.d.ts"]);
   });
   it("is equal to the golden per parsed rule (selector, declarations in order) but for the rules M1.T5 prints: themeSurface on the scope element", async () => {
     const got = canonCss(files(await built())["scopes/blue.css"]!);
@@ -135,7 +135,7 @@ describe("the routes: brands: island, a brands entry's route, inherited brands p
     expect(files(island)["scopes/ocean.css"]).toContain("--df-colors-other: oklch(");
     expect(files(island)["theme.css"]).not.toContain("data-df-brand");
     const mode = await buildWith(base, [{ name: "main", theme: base }]);
-    expect(Object.keys(files(mode))).toEqual(["theme.css"]);
+    expect(Object.keys(files(mode))).toEqual(["theme.css", "derivations.js", "derivations.d.ts"]);
     expect(files(mode)["theme.css"]).toContain('[data-df-brand="ocean"]');
   });
   it("brands: island on a themes entry wins over the top level; a brand's own route wins over both", async () => {
@@ -143,12 +143,12 @@ describe("the routes: brands: island, a brands entry's route, inherited brands p
     expect(Object.keys(files(entry)).sort()).toEqual(["scopes/dusk.css", "scopes/ocean.css", "theme.css"]);
     const mixed = { ...base, brands: { ...brands, dusk: { route: "island", colors: { other: "#553377" } } } };
     const one = await buildWith(mixed, [{ name: "main", theme: mixed }]);
-    expect(Object.keys(files(one)).sort()).toEqual(["scopes/dusk.css", "theme.css"]);
+    expect(Object.keys(files(one)).sort()).toEqual(["derivations.d.ts", "derivations.js", "scopes/dusk.css", "theme.css"]);
     expect(files(one)["theme.css"]).toContain('[data-df-brand="ocean"]');
     const all = await buildWith(mixed, [{ name: "main", theme: mixed, brands: "island" }]);
     expect(Object.keys(files(all)).sort()).toEqual(["scopes/dusk.css", "scopes/ocean.css", "theme.css"]);
     const back = await buildWith(mixed, [{ name: "main", theme: mixed, brands: "mode" }], { brands: "island" });
-    expect(Object.keys(files(back)).sort()).toEqual(["scopes/dusk.css", "theme.css"]);
+    expect(Object.keys(files(back)).sort()).toEqual(["derivations.d.ts", "derivations.js", "scopes/dusk.css", "theme.css"]);
   });
   it("an unscoped child inherits the brands and prints each as an island in its own build, re-derived from the child's seeds", async () => {
     const child = { format: 2, extends: base, colors: { other: "#112200", tint: { ref: "colors.other", modifiers: [{ alpha: 0.5 }] } } };
@@ -157,7 +157,7 @@ describe("the routes: brands: island, a brands entry's route, inherited brands p
     const main = files(await own("main"));
     const admin = files(await own("admin"));
     expect(Object.keys(main).sort()).toEqual(["scopes/dusk.css", "scopes/ocean.css", "theme.css"]);
-    expect(Object.keys(admin).sort()).toEqual(["scopes/dusk.css", "scopes/ocean.css", "theme.css"]);
+    expect(Object.keys(admin).sort()).toEqual(["derivations.d.ts", "derivations.js", "scopes/dusk.css", "scopes/ocean.css", "theme.css"]);
     expect(admin["scopes/ocean.css"]).toContain("--df-colors-other: oklch(");
     // the child has a token the parent lacks: it is in the child's theme.css, and not in an island that does not change it
     expect(admin["theme.css"]).toContain("--df-colors-tint:");

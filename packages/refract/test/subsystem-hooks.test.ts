@@ -12,7 +12,7 @@ import { SUBSYSTEMS } from "../src/subsystems/index";
 
 const NONE = { adapters: [] } as unknown as RefractConfig;
 const speed = { literal: grammar.literalOf({ string: (s: Parameters<typeof grammar.keywordString>[0]) => grammar.keywordString(s, ["slow", "fast"], "a speed keyword"), numberFix: "write slow or fast" }) };
-const tk = (path: string, kind: string, value: string): Token => ({ path, kind, value: { kind: "literal", value: { kind: "string", value } }, overrides: [] });
+const tk = (path: string, kind: string, value: string): Token => ({ path, kind, value: { kind: "literal", value: { kind: "string", value } }, overrides: [], rawPath: path });
 /** A toy subsystem over the base kinds; `extra` adds hooks. */
 const toy = (key: string, extra: Record<string, unknown> = {}): Subsystem => defineSubsystem({ key, schema: { a: token("number") }, ...extra } as never) as Subsystem;
 const builder = (subs: readonly Subsystem[]) => createBuild(subs);

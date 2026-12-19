@@ -61,6 +61,7 @@ import { brandChanges, withBrandMode } from "./brand-mode.js";
 import { islandScope } from "./island.js";
 
 import { SELECTOR } from "../config/schema.js";
+import { derivationData } from "./derivations.js";
 import { readerOf, registerValues, resolveValues, valuesOf } from "./values.js";
 import { createCore, gapsOf } from "./adapter-core.js";
 import { tablesOf } from "../functions/tables.js";
@@ -669,8 +670,12 @@ const valuesStage: StageFn = (s) => {
     emit(s, brandFound(s, b, runChecks(s.grammars.subsystems, model, got.query, { theme: b.theme, brand: b.name })));
   }
   scopes.sort((x, y) => islands.findIndex((b) => b.name === x.name) - islands.findIndex((b) => b.name === y.name));
-  if (scopes.length > 0 && s.model !== undefined) {
-    s.model = { ...s.model, scopes };
+  if (s.model !== undefined) {
+    // the derivation data the derivations module is printed from (ADR 0008 decision 6): read off the finished models, the islands' too; each island's model also sits on its scope entry (Q821)
+    const made = derivationData(s.model, new Map(islands.map((b) => [b.name, own.get(b)!] as const)), tablesOf(s.grammars.subsystems).functions);
+    emit(s, made.problems.map((p) => msg(p.code, p.path, p.problem, p.fix)));
+    const withModels = scopes.map((sc) => ({ ...sc, model: own.get(islands.find((b) => b.name === sc.name)!)! }));
+    s.model = { ...s.model, ...(scopes.length > 0 && { scopes: withModels }), derivations: made.derivations };
     registerValues(s.model, r.at[0]!, r.query[0]!);
   }
   if (s.summary !== undefined) s.summary = { ...s.summary, scopes: scopes.map((x) => ({ name: x.name, depth: x.depth, tokens: [...x.changed], ...(x.resets !== undefined && { resets: { ...x.resets } }), ...(x.notExtended !== undefined && { notExtended: [...x.notExtended] }) })) };
@@ -777,11 +782,14 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       registerValues(m, readerOf(from), valuesOf(from));
       return m;
     };
-    const frozenTheme = same(frozenCopy(theme, seen), theme);
+    // the islands first: the theme's scope entries hold the same frozen island models the adapter is handed for the island's call (Q821)
     s.brandModels = s.brandModels.map((b) => {
       const whole: ThemeModel = { ...b.model, rules: theme.rules };
-      return { ...b, model: same(frozenCopy(whole, seen), b.model) };
+      const frozen = same(frozenCopy(whole, seen), b.model);
+      seen.set(b.model, frozen);
+      return { ...b, model: frozen };
     });
+    const frozenTheme = same(frozenCopy(theme, seen), theme);
     s.model = frozenTheme;
   }
   const config = s.config!;
@@ -882,6 +890,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         options: instance.options,
         prefix: config.prefix,
         name: instance.name,
+        first: config.adapters.find((a) => a.use === instance.use) === instance,
         rootSize: l.model.context.rootSize,
         theme: theme.name,
         ...(l.brand !== undefined && { brand: l.brand }),

@@ -121,7 +121,7 @@ describe("every reference in a message names its source, with did-you-mean (acce
 });
 
 describe("a generator's step names resolve before the generators are expanded (acceptance 2)", () => {
-  const token = (extra: Partial<Token> = {}): Token => ({ path: "colors.accent", kind: "color", value: { kind: "literal", value: { kind: "color", value: "#000" } }, overrides: [], ...extra });
+  const token = (extra: Partial<Token> = {}): Token => ({ path: "colors.accent", kind: "color", value: { kind: "literal", value: { kind: "color", value: "#000" } }, overrides: [], rawPath: "colors.accent", ...extra });
   const slotOf = (domain: string, key: string, value: unknown = "x") => tokenSlotsOf({ [domain]: { [key]: value } }, RawTheme)[0]!.slot;
   const ladder = (data: unknown, t: Partial<Token> = {}) => generatedNames(token(t), { key: "ladder", data, source: "x" }, slotOf("colors", "accent"));
   const scaled = (data: unknown) => generatedNames(token({ path: "layout.spacing", kind: "length" }), { key: "scale", data, source: "x" }, slotOf("layout", "spacing"));

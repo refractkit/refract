@@ -134,8 +134,8 @@ describe("111a. form: one test per row of the table (ADR 0008 decision 3)", () =
     // no shipped function of a non-folding kind lacks a live form: a toy table holds one
     const length = { kind: "length" as const, value: 10, unit: "px" as const };
     const tokens: Token[] = [
-      { path: "layout.sizes.a", kind: "length", value: { kind: "literal", value: length }, overrides: [] },
-      { path: "layout.sizes.b", kind: "length", value: { kind: "derive", fn: "snap", args: [{ kind: "ref", path: "layout.sizes.a" }, { kind: "literal", value: { kind: "number", value: 4 } }] }, overrides: [] },
+      { path: "layout.sizes.a", kind: "length", value: { kind: "literal", value: length }, overrides: [], rawPath: "layout.sizes.a" },
+      { path: "layout.sizes.b", kind: "length", value: { kind: "derive", fn: "snap", args: [{ kind: "ref", path: "layout.sizes.a" }, { kind: "literal", value: { kind: "number", value: 4 } }] }, overrides: [], rawPath: "layout.sizes.b" },
     ];
     const tables = tablesOf([CORE_SUBSYSTEM, { key: "toy", schema: {}, functions: { snap: { returns: "same", takes: ["length"], live: false, argument: { form: "operand", kind: "number", ref: false, derivation: false, describe: "a step", fix: "a number" }, js: (v: number, step: number) => Math.floor(v / step) * step } } } as never]);
     const out = resolveValues([{ scope: "", tokens, context: { modes: {} } as unknown as Context }], tables, 16).tokens[0]!;
@@ -430,8 +430,8 @@ describe("111c. review fixes: laziness, keywords, nested derivations, layers", (
   it("a derivation whose operands do not fit its function is an error, never guessed", () => {
     const length = { kind: "length" as const, value: 8, unit: "px" as const };
     const tokens: Token[] = [
-      { path: "layout.sizes.a", kind: "length", value: { kind: "literal", value: length }, overrides: [] },
-      { path: "layout.sizes.b", kind: "length", value: { kind: "derive", fn: "multiply", args: [{ kind: "ref", path: "layout.sizes.a" }] }, overrides: [] },
+      { path: "layout.sizes.a", kind: "length", value: { kind: "literal", value: length }, overrides: [], rawPath: "layout.sizes.a" },
+      { path: "layout.sizes.b", kind: "length", value: { kind: "derive", fn: "multiply", args: [{ kind: "ref", path: "layout.sizes.a" }] }, overrides: [], rawPath: "layout.sizes.b" },
     ];
     const r = resolveValues([{ scope: "", tokens, context: { modes: {} } as unknown as Context }], tablesOf([CORE_SUBSYSTEM]), 16);
     expect(r.messages[0]!.map((m) => `${m.code} ${m.path}`)).toEqual(["value.function-entry layout.sizes.b"]);
@@ -440,8 +440,8 @@ describe("111c. review fixes: laziness, keywords, nested derivations, layers", (
 
   it("each layer's values are its own: a brand's token holds the brand's value, and a brand-only excess is its own", () => {
     const lit = (v: string) => ({ kind: "literal" as const, value: { kind: "color" as const, value: v } });
-    const token = (v: string): Token => ({ path: "colors.ink", kind: "color", value: lit(v), overrides: [] });
-    const soft: Token = { path: "colors.soft", kind: "color", value: { kind: "derive", fn: "alpha", args: [{ kind: "ref", path: "colors.ink" }, { kind: "literal", value: { kind: "number", value: 0.5 } }] }, overrides: [] };
+    const token = (v: string): Token => ({ path: "colors.ink", kind: "color", value: lit(v), overrides: [], rawPath: "colors.ink" });
+    const soft: Token = { path: "colors.soft", kind: "color", value: { kind: "derive", fn: "alpha", args: [{ kind: "ref", path: "colors.ink" }, { kind: "literal", value: { kind: "number", value: 0.5 } }] }, overrides: [], rawPath: "colors.soft" };
     const context = { modes: {} } as unknown as Context;
     const r = resolveValues([{ scope: "", tokens: [token("#111111"), soft], context }, { scope: "brands.sun", tokens: [token("#eeeeee"), soft], context }], tablesOf([CORE_SUBSYSTEM, ...SUBSYSTEMS]), 16);
     const [theme, brand] = r.tokens;

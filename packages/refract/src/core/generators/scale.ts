@@ -226,6 +226,7 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
       overrides: cells.filter((c) => c.override?.generators?.some((g) => g.key === "scale") && c.form.ratio !== undefined && c.form.ratio !== form.ratio).map((c) => ({ condition: c.override!.condition, value: lit(c.form.ratio!), source: c.source })),
       live: true,
       source: where,
+      rawPath: where,
     });
   }
   if (withPx) {
@@ -236,7 +237,7 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
       const v = pxOf(o.value, context.rootSize);
       if (v !== undefined ? v !== seedPx : seedPx !== undefined) overrides.push({ condition: o.condition, value: v !== undefined ? lit(v) : readsSeed, source: o.source });
     }
-    made.push({ path: pxPath, kind: "number", value: seedPx !== undefined ? lit(seedPx) : readsSeed, overrides, live: true, source: where });
+    made.push({ path: pxPath, kind: "number", value: seedPx !== undefined ? lit(seedPx) : readsSeed, overrides, live: true, source: where, rawPath: where });
   }
 
   /** The kind's check of a step in one cell, through the evaluator: the problem text, or undefined. */
@@ -272,7 +273,7 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
       }
       if (!same(e, value)) overrides.push({ condition: c.override!.condition, value: e, source: c.source });
     }
-    made.push({ path: `${seed}.${s.name}`, kind: token.kind, ...(token.unit !== undefined && token.kind === "length" && { unit: token.unit }), value, overrides, ...(live && { live: true as const }), source: where });
+    made.push({ path: `${seed}.${s.name}`, kind: token.kind, ...(token.unit !== undefined && token.kind === "length" && { unit: token.unit }), value, overrides, ...(live && { live: true as const }), source: where, rawPath: where });
   }
   return made;
 }

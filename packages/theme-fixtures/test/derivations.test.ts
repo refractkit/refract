@@ -34,7 +34,7 @@ interface Derivations {
     layer: string;
     modes: Record<string, { attribute: string; values: string[]; default: string; bind?: Record<string, string> }>;
     scopes: Record<string, { attribute: string; value: string; depth: number }>;
-    seeds: Record<string, { token: string | null; value: unknown; unit?: string | null }>;
+    seeds: Record<string, { token: string | null; value?: unknown; px?: number; unit?: string | null }>;
     tokens: Record<string, Token>;
     resolved: Record<string, { fn: string; source: string; cells: Cell[] }>;
     ladders: Record<string, unknown>;
@@ -240,7 +240,8 @@ describe("derivations golden: refs, units and seed back-links", () => {
       expect(s.unit, k).not.toBeUndefined();
       if (s.token === null) continue;
       const rootDecl = data.tokens[s.token]!.decls.find((d) => !d.mode && !d.scope)!.value;
-      const num = s.unit === "rem" ? (s.value as number) / 16 : s.value;
+      const px = s.px ?? s.value;
+      const num = s.unit === "rem" ? (px as number) / 16 : px;
       expect(rootDecl, k).toBe(`${num}${s.unit ?? ""}`);
     }
     expect(data.seeds["typography.fontSize.base"]!.unit).toBe("rem");
