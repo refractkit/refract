@@ -4,8 +4,8 @@
 // condition, `negatesDisabled` on an `any`/alias rule, `read.excludeDisabled` on a `within` read). A `Varying` (T5.S8) writes its leaf under the context's
 // modes where it sits among the rule's declarations (`at`): a value; a fallback reads the lower carrier's variable (its leaf, recursively); `unlisted` is
 // `revert-layer`: every winner of the property from the same cascade layer goes (Q890). A non-root part sits in its component's root (Q900).
-import { valueAt } from "../build/values.js";
-import { varyingAt } from "../model/varying.js";
+import { valueAt } from "../build/readers.js";
+import { varyingAt } from "../model/varying-at.js";
 import type { Band, Computed, Condition, Expr, Rule, Source, StateInfo, Subject, ThemeModel, Varying } from "../model/types.js";
 
 type Mode = string | boolean;
@@ -175,7 +175,7 @@ export function rulesOf(model: ThemeModel, part: string): Rule[] {
     BY_PART.set(model, m);
   }
   const rs = m.get(part.includes(".") ? part : `${part}.root`);
-  if (rs === undefined) throw new Error(`no part "${part}" in this model; name it qualified (\`button.root\`), as core.parts(model) lists them`);
+  if (rs === undefined) throw new Error(`no part "${part}" in this model; name it qualified (\`button.root\`), as parts(model) lists them`);
   return rs;
 }
 const hasPart = (model: ThemeModel, q: string): boolean => { try { rulesOf(model, q); return true; } catch { return false; } };

@@ -18,5 +18,10 @@
     "entry": "packages/refract/dist/build.esm.js",
     "maxGzip": 199680,
     "measuredGzip": 140923
+  },
+  "@theme-registry/refract/query": {
+    "entry": "packages/refract/dist/query.esm.js",
+    "maxGzip": 16384,
+    "measuredGzip": 0
   }
 }

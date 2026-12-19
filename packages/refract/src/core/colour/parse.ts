@@ -2,7 +2,7 @@
 // percentages, `none`, alpha), `oklch()` (lightness a number 0–1 or a percentage), the CSS named colours, `transparent` and `currentColor` (any case, a keyword
 // that passes through). A colour parses to OKLCH without quantizing; a bad string gives a problem in the words of a message. Ported from 0.1's `colorInput.ts`,
 // whose forms it keeps (0.1's results are the checks' oracle) and widens (hex 4/8, comma forms, percentages, units on hues).
-import { nearest } from "../schema/builder.js";
+import { nearest } from "../schema/nearest.js";
 import type { KindProblem } from "../subsystem.js";
 import type { ColourValue } from "./convert.js";
 import { CSS_COLOR_KEYWORDS } from "./keywords.js";

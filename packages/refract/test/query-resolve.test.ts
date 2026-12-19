@@ -221,7 +221,7 @@ describe("the fix round (review findings as cases)", () => {
   });
   it("L2: a mistyped part is an error that names parts()", async () => {
     const m = await one({ root: { css: { color: "red" } } });
-    expect(() => resolve(m, "b.rot")).toThrow(/core.parts/);
+    expect(() => resolve(m, "b.rot")).toThrow(/parts\(model\)/);
   });
 });
 

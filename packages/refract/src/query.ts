@@ -1,0 +1,68 @@
+// `@theme-registry/refract/query` (step 152): read a finished theme for a tool (the audit command, the MCP server, an editor plugin): which
+// declarations a component part ends up with in a context, where each came from, every context the part distinguishes, and the colour
+// pairings with their WCAG 2 and APCA contrast. A superset of the queries an adapter gets on `core` (ADR 0010 decision 10, ADR 0011
+// decision 1). @experimental Until M2.1: a change ships in a 0.2.x patch with a changelog note.
+//
+//   import { build } from "@theme-registry/refract/build";
+//   import { parts, resolve, checks } from "@theme-registry/refract/query";
+//   const { model, messages } = await build(theme, config);
+//   if (model) {
+//     parts(model);                                          // ["button.root", "button.icon", …]
+//     resolve(model, "button.root", { states: ["hover"], axes: { kind: "soft" } });  // [{ property, value, source, inherited? }, …]
+//     checks(model);                                         // [{ part, context, text, background, wcag2, apca }, …]
+//   }
+//
+// A part is named `component.part` (`button` alone is the root). A context gives what holds on the element (`states`, `axes`, `aria`,
+// `data`, `modes`, `width`, `containers`, `env`, `dir`, `pseudo`) and its `ancestors`/`has` parts; anything left out takes its default.
+// Pass the `model` of a `build()` result as it is: a copy, or a model from another install or from the other module format (an `import`
+// beside a `require`), is refused, because the values behind it live with the build that made it.
+import { readerOf, valueAt as read } from "./core/build/readers.js";
+import type { ThemeModel } from "./core/model/types.js";
+import * as checksMod from "./core/query/checks.js";
+import * as lib from "./core/query/library.js";
+import * as q from "./core/query/resolve.js";
+import type { PartContext, PartEntry } from "./core/query/resolve.js";
+
+function own(model: ThemeModel): ThemeModel {
+  if (model === undefined || model === null) throw new Error("no model: the build failed or was not awaited; read result.messages and pass result.model");
+  if (typeof model !== "object" || !("rules" in model) || !("tokens" in model)) throw new Error("not a model: pass result.model, not the build result itself");
+  try {
+    readerOf(model);
+  } catch {
+    throw new Error("this model was not made by the build() of this copy of @theme-registry/refract: pass result.model itself (not a clone), and load ./build and ./query in the same module format (both import or both require) from one install");
+  }
+  return model;
+}
+
+/** A part's entries in cascade order: each `when` (condition), its declarations as expressions, its order and source. */
+export const entries = (model: ThemeModel, part: string): PartEntry[] => q.entries(own(model), part);
+/** Filter entries by a context and merge them in order: the winning expression and source per property, before values. */
+export const mergeEntries = (model: ThemeModel, part: string, list: readonly PartEntry[], context: PartContext) => q.mergeEntries(own(model), part, list, context);
+/** A part's winning declarations in a context: typed values with their sources; inherited properties come from the ancestor parts (a part sits in its root). */
+export const resolve = (model: ThemeModel, part: string, context?: PartContext) => q.resolve(own(model), part, context);
+/** Every context a part distinguishes: each combination of what its rules read, one per distinct set of holding rules, times the modes. */
+export const contexts = (model: ThemeModel, part: string) => q.contexts(own(model), part);
+/** What these queries do not model for a part yet (a used mixin's conditioned entries), so a tool can say so. */
+export const uncovered = (model: ThemeModel, part: string) => q.uncovered(own(model), part);
+/** Every text/background pairing of every part in every context: WCAG 2 ratio and APCA Lc, with sources. */
+export const checks = (model: ThemeModel) => checksMod.checks(own(model));
+/** The pairings of one part (all its contexts, or the ones given). */
+export const checksOf = (model: ThemeModel, part: string, list?: readonly PartContext[]) => checksMod.checksOf(own(model), part, list);
+/** A token for a tool: kind, source, value per mode combination, what it reads and what reads it. */
+export const tokenInfo = (model: ThemeModel, path: string) => lib.tokenInfo(own(model), path);
+/** The value of a token under a mode combination (other modes at their defaults); undefined where it cannot be known. */
+export const valueAt = (model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>) => read(own(model), path, modes);
+/** Every token path of the model, in model order. */
+export const tokenPaths = (model: ThemeModel): string[] => own(model).tokens.map((t) => t.path);
+/** The tokens that read a token directly. */
+export const dependents = (model: ThemeModel, path: string) => lib.dependents(own(model), path);
+/** Every part of the model (`button.root`), in rule order. */
+export const parts = (model: ThemeModel) => lib.parts(own(model));
+/** The background layers under a part's text in a context, inner to outer, up to the first opaque one. */
+export const backgroundOf = (model: ThemeModel, part: string, context?: PartContext) => lib.backgroundOf(own(model), part, context);
+
+export type { EntryDeclaration, PartContext, PartEntry, PartFacts, Resolved } from "./core/query/resolve.js";
+export type { ColourCheck } from "./core/query/checks.js";
+export type { BackgroundLayer, TokenInfo } from "./core/query/library.js";
+export type { Band, Cell, Computed, Condition, Expr, Read, Source, ThemeModel, Varying } from "./core/model/types.js";
+export type { ColourValue } from "./core/colour/convert.js";
