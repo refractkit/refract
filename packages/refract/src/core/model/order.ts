@@ -10,6 +10,8 @@ import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import type { Entry } from "./components.js";
 import { canonicalize, conditionKey, conditionText } from "./condition.js";
+import { cutCondition } from "./components.js";
+import { findOverlaps } from "./overlap.js";
 import { placeOf, textOptions } from "./places.js";
 import type { Placed, PlacedPart } from "./places.js";
 import { BANDS } from "./types.js";
@@ -146,7 +148,29 @@ export function refine(a: Condition, b: Condition, owner: string, o: OrderContex
   if (ax.result !== 0) return { result: ax.result, note: { code: "cascade.axis-tie", pair: ax.pair! } };
   const co = containerOrder(a, b, o);
   if (co.result !== 0) return { result: co.result, note: { code: "cascade.container-order", pair: co.pair! } };
-  return { result: 0 };
+  return { result: contained(a, b, owner, o) };
+}
+
+/** Without `not` (S2's addition): the condition as written, for the cut and the texts. */
+export const authored = (c: Condition): Condition => {
+  if (!c.state?.not) return c;
+  const { not: _drop, ...rest } = c.state;
+  void _drop;
+  return { ...c, state: Object.keys(rest).length > 0 ? rest : undefined } as Condition;
+};
+
+/**
+ * The fourth refinement (Q881): when a ∧ b is one of the two (it matches only where the other matches too, as `data: { state: "open" }` inside
+ * `data: "state"`, or `state: [checked, pressed]` inside `any: [checked, pressed]`), the narrower sorts last, as a contained range does (C18).
+ */
+function contained(a: Condition, b: Condition, owner: string, o: OrderContext): number {
+  const component = owner.startsWith("components.") ? owner.slice("components.".length) : undefined;
+  const cut = cutCondition(authored(a), authored(b), o.context, component);
+  if (typeof cut !== "object" || "clash" in cut) return 0;
+  const k = conditionKey(cut);
+  const ka = conditionKey(authored(a));
+  const kb = conditionKey(authored(b));
+  return k === ka && k !== kb ? 1 : k === kb && k !== ka ? -1 : 0;
 }
 
 // ---- the sort
@@ -156,7 +180,7 @@ export interface Ordered<E> {
   readonly order: number;
   readonly tier: number;
 }
-type Sortable = { readonly condition: Condition; readonly place: Placed["place"]; readonly identity: string; readonly declarations: readonly Declaration[]; readonly source: string };
+export type Sortable = { readonly condition: Condition; readonly place: Placed["place"]; readonly identity: string; readonly declarations: readonly Declaration[]; readonly source: string };
 
 /**
  * Sorts one owner's entries (S0 §4.2): per box (the part, then each pseudo-element in the closed list's order, P8), by tuple; inside a tier
@@ -259,7 +283,23 @@ export function siteOrder(context: Context) {
 export function componentRules(parts: readonly PlacedPart[], entries: readonly Entry[], o: OrderContext): { rules: Rule[]; messages: Message[] } {
   const rules: Rule[] = [];
   const messages: Message[] = [];
+  const mixinOwner = new Map(entries.filter((e) => e.owner.kind === "mixin").map((e) => [e.source, e.owner.path] as const));
   const bandOf = (p: Placed["place"]): Rule["band"] => BANDS[p.band]!;
+  const reported = new Set<string>();
+  const seen = new Set<string>();
+  const pairKey = (x: string, y: string) => [x, y].sort().join("\u0000");
+  const mixins = new Map<string, Entry[]>();
+  for (const e of entries) if (e.owner.kind === "mixin") mixins.set(e.owner.path, [...(mixins.get(e.owner.path) ?? []), e]);
+  for (const [path, list] of mixins) {
+    const placed = list.map((e) => ({ ...e, place: placeOf(e.condition, o.context), identity: conditionKey(e.condition) }));
+    const { ordered } = orderEntries(placed, path, undefined, o);
+    // a pair whose axis reads differ is the using component's to order (its axes decide, Q288), so it is left to the parts
+    const axesDiffer = (x: Placed["condition"], y: Placed["condition"]) => !!x.axis && !!y.axis && JSON.stringify(Object.keys(x.axis).sort()) !== JSON.stringify(Object.keys(y.axis).sort());
+    const found = findOverlaps(ordered, path, undefined, o, { skip: (x, y) => axesDiffer(x.condition, y.condition), reported: (x, y) => reported.add(pairKey(x.source, y.source)) });
+    messages.push(...found);
+    for (const x of ordered)
+      rules.push({ owner: x.entry.owner, ...(x.entry.use && { use: x.entry.use }), condition: x.entry.condition, band: bandOf(x.entry.place), order: x.order, tier: x.tier, declarations: x.entry.declarations, ...(x.entry.sets && { sets: x.entry.sets }), source: x.entry.source });
+  }
   for (const p of parts) {
     // an own entry with `use` that nothing landed on (dropped from the composed list) still holds `use` as data: it is ordered with no declarations
     const ids = new Set(p.entries.map((e) => e.identity));
@@ -268,6 +308,21 @@ export function componentRules(parts: readonly PlacedPart[], entries: readonly E
       .map((e): Placed => ({ condition: e.condition, declarations: [], source: e.source, own: true, from: [], place: placeOf(e.condition, o.context), identity: conditionKey(e.condition) }));
     const { ordered, messages: m } = orderEntries([...p.entries, ...useOnly], p.owner.path, p.part, o);
     messages.push(...m);
+    // two contribution-only entries from one mixin: an overlap the mixin's own list reported is skipped here; one that needs the component
+    // (the use sites' conditions make it) is reported once per (mixin, component), at the first part that shows it
+    const mixinOf = (e: Placed): string | undefined => {
+      if (e.own || e.from.length === 0) return undefined;
+      const owners = new Set(e.from.map((src) => mixinOwner.get(src)));
+      return owners.size === 1 ? [...owners][0] : undefined;
+    };
+    const fromMixin = (x: Placed, y: Placed) => mixinOf(x) !== undefined && mixinOf(x) === mixinOf(y);
+    messages.push(
+      ...findOverlaps(ordered, p.owner.path, p.part, o, {
+        skip: (x, y) => fromMixin(x, y) && x.from.some((fx) => y.from.some((fy) => reported.has(pairKey(fx, fy)))),
+        dedupe: (x, y) => (fromMixin(x, y) ? `${mixinOf(x)}\u0000${p.owner.path}\u0000${pairKey(x.from.join(), y.from.join())}` : undefined),
+        seen,
+      }),
+    );
     const byId = new Map(ordered.map((x) => [x.entry.identity, x] as const));
     for (const e of entries) {
       if (e.owner.kind !== "part" || e.owner.path !== p.owner.path || e.part !== p.part) continue;
@@ -286,14 +341,6 @@ export function componentRules(parts: readonly PlacedPart[], entries: readonly E
         source: e.source,
       });
     }
-  }
-  const mixins = new Map<string, Entry[]>();
-  for (const e of entries) if (e.owner.kind === "mixin") mixins.set(e.owner.path, [...(mixins.get(e.owner.path) ?? []), e]);
-  for (const [path, list] of mixins) {
-    const placed = list.map((e) => ({ ...e, place: placeOf(e.condition, o.context), identity: conditionKey(e.condition) }));
-    const { ordered } = orderEntries(placed, path, undefined, o);
-    for (const x of ordered)
-      rules.push({ owner: x.entry.owner, ...(x.entry.use && { use: x.entry.use }), condition: x.entry.condition, band: bandOf(x.entry.place), order: x.order, tier: x.tier, declarations: x.entry.declarations, ...(x.entry.sets && { sets: x.entry.sets }), source: x.entry.source });
   }
   return { rules, messages };
 }

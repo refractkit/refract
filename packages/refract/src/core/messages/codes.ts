@@ -90,6 +90,7 @@ export const CODES = {
   "condition.duplicate": code("error", "condition", "duplicate"),
   "build.pseudo-content": code("error", "build", "pseudo-content"),
   "cascade.axis-tie": code("note", "cascade", "axis-tie"),
+  "cascade.overlap": code("error", "cascade", "overlap"),
   "cascade.container-order": code("note", "cascade", "container-order"),
   "build.mode-bind-default": code("error", "build", "mode-bind-default"),
   "build.mode-bind-overlap": code("note", "build", "mode-bind-overlap"),
