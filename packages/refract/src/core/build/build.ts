@@ -37,6 +37,7 @@ import { axesRegistry, checkComponentNames, composeEntries, lowerComponents } fr
 import type { Entry } from "../model/components.js";
 import { findDuplicates, placeParts, pseudoContent } from "../model/places.js";
 import { componentRules, orderContext, siteOrder } from "../model/order.js";
+import { varyingRules } from "../model/varying.js";
 import { disabledPaint } from "../model/paint.js";
 import type { PlacedPart } from "../model/places.js";
 import { BRAND_MODE } from "../model/brand-name.js";
@@ -733,6 +734,9 @@ const rulesStage: StageFn = (s) => {
   emit(s, ordered.messages);
   // a disabled entry that sets paint while a selected entry sets paint it doesn't (T5.S4)
   emit(s, disabledPaint(s.composed, s.context));
+  // a moded part declaration becomes a generated variable on its carrier rule (T5.S8, ADR 0003 decision 5)
+  const varied = varyingRules(ordered.rules, s.context);
+  emit(s, varied.messages);
   // a scoped child changes values, not structure (ADR 0001 decision 9): a rule its parent does not have, or one it lacks, is an error at the setting
   if (s.theme!.kind !== "unscoped" && s.stages!.length > 1) {
     const parent = s.stages![s.stages!.length - 2]!;
@@ -788,7 +792,7 @@ const rulesStage: StageFn = (s) => {
       else if (info.kind === "values" && was.kind === "values") for (const v of info.values) if (!values(was).includes(v)) emit(s, [msg("merge.scoped-structure", `modes.${name}`, `a scoped child adds the value ${v} to the mode ${name}`, fix)]);
     }
   }
-  s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...ordered.rules] };
+  s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules] };
   return "stub";
 };
 

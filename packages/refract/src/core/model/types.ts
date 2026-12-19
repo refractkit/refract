@@ -387,6 +387,29 @@ export interface Declaration {
 /** The mode values a rule fixes for its owner's subtree (`{ tone: "neutral", size: "sm" }`; ADR 0001 decision 4). */
 export type SetsRef = Readonly<Record<string, string | true>>;
 
+/** One mode-dependent declaration of a carrier rule (ADR 0003 decision 5). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+export interface Varying {
+  /** The property as in `Declaration.property` (a component variable is `--<path>`). */
+  readonly property: string;
+  /** The carrier condition's C13 short string (`hover`, `max-sm`, `within(root/hover)`) for the generated name (`partVarName`'s `condition`), empty for the base condition. */
+  readonly suffix: string;
+  /** The modes the cells read, in registry order: the toggle expression's nesting. */
+  readonly modes: readonly string[];
+  /** One value per mode combination the entries write; a combination cell beats a single-mode one (ADR 0003 decision 3, the pair rule). */
+  readonly cells: readonly { readonly mode: Readonly<Record<string, string | true>>; readonly value: Expr; readonly source: Source }[];
+  /** The value under a combination no cell covers: the carrier's own declaration, else what the part sets below the carrier as a value (Q891). */
+  readonly base?: Expr;
+  /** What the part sets below the carrier when it varies there (the carrier without its state, then the base condition): that variable's `suffix`, read where no cell covers (decision 5; Q891). */
+  readonly fallback?: string;
+  /** Some combination has no value from the part (no cell, nothing below the carrier): the leaf there is `initial` and the declaration reads `var(--_…, revert-layer)` (Q890). */
+  readonly unlisted?: true;
+  /** Where the pair (the variable, then the declaration reading it) prints among `declarations`: before the declaration at this index (its length: last). */
+  readonly at: number;
+}
+
+/** What a printer writes for a `Varying` under a full combination (the leaf of its toggle expression; `core.varyingAt`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+export type VaryingLeaf = { readonly kind: "value"; readonly value: Expr } | { readonly kind: "fallback"; readonly suffix: string } | { readonly kind: "unlisted" };
+
 /** A rule: which declarations apply to an owner under a condition (ADR 0001 decision 4; ADR 0010 decision 10's `Rule`). */
 export interface Rule {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
@@ -434,6 +457,13 @@ export interface Rule {
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly read?: ReadForm;
+  /**
+   * The declarations of this rule that depend on a mode (ADR 0003 decision 5, M1.T5.S8): each becomes a generated variable declared on this rule (the
+   * carrier: the entry's condition without `mode`) and read by the declaration. The moded part rules are not in `model.rules` (a mixin's moded entry is not built yet). A rule's
+   * position in `model.rules` means nothing; `band`, `order` and `tier` do.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly varying?: readonly Varying[];
   /**
    * The raw-theme path of the entry that made the rule.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note

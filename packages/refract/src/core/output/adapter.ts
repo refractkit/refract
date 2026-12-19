@@ -4,7 +4,7 @@
 import type { ColourValue } from "../colour/convert.js";
 import type { Message } from "../messages/message.js";
 import type { AnyNode } from "../schema/builder.js";
-import type { Expr, ThemeModel, TypedValue } from "../model/types.js";
+import type { Expr, ThemeModel, TypedValue, Varying, VaryingLeaf } from "../model/types.js";
 
 export type { ColourValue };
 
@@ -188,6 +188,8 @@ export interface Core {
   valueAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>): EntryValue | undefined;
   /** A token's entry under any combination of modes (the others at their defaults): the value there, and the form, derivation and fields of the entry that applies (the most mode keys among those whose modes hold). Throws on a model the build did not make. */
   entryAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>): ValueEntry | undefined;
+  /** The leaf of a part rule's `Varying` under a full mode combination (ADR 0003 decision 5, Q890, Q891): a value, the variable it falls back to, or unlisted. @experimental */
+  varyingAt(v: Varying, combo: Readonly<Record<string, string | boolean>>): VaryingLeaf;
   spell(value: ColourValue | EntryValue, form: ColourForm): string;
   segments(path: string): string[];
   kebab(s: string): string;

@@ -55,6 +55,11 @@ export function exprText(e: Expr, n: Names): string {
       return `var(${n.core.variableName(e.name, { prefix: n.externalPrefix })})`;
     case "var":
       return `var(${e.name}${e.fallback ? `, ${go(e.fallback)}` : ""})`;
+    case "local": {
+      // a component variable (`components.card.pad`) or a mixin's (`components.mixins.solid.pad`), named as `vars` print (ADR 0004 decision 3)
+      const p = e.path.split(".");
+      return p[1] === "mixins" ? `var(${n.core.mixinVarName(p[2]!, p.slice(3).join("."), { prefix: n.prefix })})` : `var(${n.core.componentVarName(p[1]!, p.slice(2).join("."), { prefix: n.prefix })})`;
+    }
     case "derive": {
       const a = e.args.map(go);
       switch (e.fn) {
@@ -107,6 +112,6 @@ export function exprText(e: Expr, n: Names): string {
     case "struct":
       throw new NoForm(`a ${e.valueKind} value is printed by its kind, not as an expression`);
     default:
-      throw new NoForm(`a ${e.kind} expression has no CSS text here`);
+      throw new NoForm(`a ${(e as { kind: string }).kind} expression has no CSS text here`);
   }
 }

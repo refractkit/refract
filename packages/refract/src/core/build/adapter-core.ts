@@ -1,5 +1,6 @@
 // The helpers an adapter gets as `core` (docs/output-interface-0.2.md, tier 1), and the checks core runs before `print` (Q727). Core builds one `Core` per print call, so an adapter never
 // reaches a second copy of core (ESM beside CJS, Q725): everything here reads the model the build made and throws on any other.
+import { varyingAt } from "../model/varying.js";
 import { formatHex, formatOklch, formatRgb } from "../colour/spell.js";
 import type { ColourValue } from "../colour/convert.js";
 import { isColourValue } from "../colour/normalize.js";
@@ -118,6 +119,7 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
       const t = m.tokens.find((x) => x.path === path);
       return t === undefined ? undefined : shaped(t, readerOf(m)(path, modes), css, m.context.rootSize);
     },
+    varyingAt,
     entryAt: (model, path, modes = {}) => {
       const m = own(model);
       const t = m.tokens.find((x) => x.path === path);

@@ -100,8 +100,8 @@ export interface Block {
 }
 
 type Mode = string | boolean;
-type Combo = Readonly<Record<string, Mode>>;
-interface ModeRef {
+export type Combo = Readonly<Record<string, Mode>>;
+export interface ModeRef {
   name: string;
   info: ModeInfo;
 }
@@ -127,18 +127,25 @@ export function bindingSelector(core: Core, prefix: string, mode: string): strin
   return assertTokenSelector(`:root:not(:where([${core.modeAttributeName(mode, { prefix })}]))`);
 }
 
-/** A token's value as a toggle expression over `rest` (modes in registry order, the first outermost) with the other modes fixed by `combo`: `var(--B-v1, X) var(--B-v2, Y) …`, the entry of the combination at the innermost (ADR 0003 decision 4). `reads` collects the modes toggled. */
-function toggled(model: ThemeModel, core: Core, n: Names, prefix: string, path: string, rest: readonly ModeRef[], combo: Combo, reads: Set<string>): string {
+/**
+ * A toggle expression over `rest` (modes in registry order, the first outermost) with the other modes fixed by `combo`: `var(--B-v1, X) var(--B-v2, Y) …`, `leaf` giving the
+ * text of a full combination at the innermost (ADR 0003 decision 4). `reads` collects the modes toggled. Shared by tokens and generated part variables (ADR 0003 decision 5).
+ */
+export function toggleExpression(core: Core, prefix: string, rest: readonly ModeRef[], combo: Combo, leaf: (combo: Combo) => string, reads?: Set<string>): string {
   const [m, ...after] = rest;
-  if (m === undefined) {
-    const at = core.entryAt(model, path, combo);
+  if (m === undefined) return leaf(combo);
+  reads?.add(m.name);
+  return toggleValues(m.info)
+    .map((w) => `var(${core.toggleName(m.name, wordOf(w), { prefix })}, ${toggleExpression(core, prefix, after, { ...combo, [m.name]: w }, leaf, reads)})`)
+    .join(" ");
+}
+/** A token's value as a toggle expression (see `toggleExpression`), the entry of the combination at the innermost. */
+function toggled(model: ThemeModel, core: Core, n: Names, prefix: string, path: string, rest: readonly ModeRef[], combo: Combo, reads: Set<string>): string {
+  return toggleExpression(core, prefix, rest, combo, (c) => {
+    const at = core.entryAt(model, path, c);
     if (at === undefined) throw new NotYet("a value core cannot give under a combination of modes");
     return declarationValue(at, n);
-  }
-  reads.add(m.name);
-  return toggleValues(m.info)
-    .map((w) => `var(${core.toggleName(m.name, wordOf(w), { prefix })}, ${toggled(model, core, n, prefix, path, after, { ...combo, [m.name]: w }, reads)})`)
-    .join(" ");
+  }, reads);
 }
 
 /**
