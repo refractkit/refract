@@ -464,7 +464,9 @@ describe("5. the built bin (a real node process)", () => {
   });
 
   it("F5: SIGTERM to the bin reaches a running child command, and the bin exits with the child's code", async () => {
-    const fakeBin = "console.log('ready');process.on('SIGTERM',()=>process.exit(5));setTimeout(()=>process.exit(9),15000);\n";
+    // the handler goes in before `ready` is printed: the test sends SIGTERM the moment it reads `ready`, and a child that printed first can still be without its
+    // handler (the signal then kills it with its own default, 143, which is not a bin that failed to forward)
+    const fakeBin = "process.on('SIGTERM',()=>process.exit(5));setTimeout(()=>process.exit(9),15000);console.log('ready');\n";
     const dir = project({
       "package.json": JSON.stringify({ name: "app", devDependencies: { "refract-wait": "1.0.0" } }),
       "node_modules/refract-wait/package.json": JSON.stringify({ name: "refract-wait", refract: { commands: ["wait"], bin: "./bin.js" } }),
