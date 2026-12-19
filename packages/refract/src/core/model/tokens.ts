@@ -126,7 +126,7 @@ interface Tk {
 }
 
 /** A value the build refuses: reported by the builder with the path of the value. */
-class ValueError extends Error {
+export class ValueError extends Error {
   constructor(
     readonly problem: string,
     readonly fix: string,
@@ -283,6 +283,20 @@ function expr(v: unknown, tk: Tk): Expr {
   }
   if (structuredHolds(slot, v)) return struct(slot.kind ?? tk.kind, v, tk, nodeOfValue(slot, v));
   throw new ValueError("this object is not a value of this token", "write a literal, ref(), a derivation, join, external or var");
+}
+
+/**
+ * A `css` or `vars` value of a part, a mixin or a global element as an expression (M1.T5.S1): the token value forms with no slot. A number stays a
+ * number (its print by property is the catalogue's), a string with a length's form is a length, one with a function is opaque CSS, the rest a
+ * string; `{ local }` is a component variable, its path qualified by `local` (`line` in `components.button` → `components.button.line`).
+ */
+export function cssExpr(v: unknown, local: (name: string) => string = (n) => n): Expr {
+  if (typeof v === "number") return literal({ kind: "number", value: v });
+  if (isPlain(v) && "local" in v) return { kind: "local", path: local(String(v["local"])) };
+  // a unitless number written as a string (`"0"`, `"1.5"`) is text as written: its print by property is the catalogue's
+  if (typeof v === "string" && /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/.test(v.trim())) return literal({ kind: "string", value: v });
+  if (isPlain(v) && "join" in v) return { kind: "derive", fn: "join", args: (Array.isArray(v["join"]) ? (v["join"] as unknown[]) : []).map((p) => (typeof p === "string" ? css(p) : cssExpr(p, local))) };
+  return expr(v, { path: "", slot: {} as Slot, domain: "", kind: "length" });
 }
 
 /** The `fluid` key a reference carries (Q486): recorded as a generator of the token or cell the reference is the value of. */

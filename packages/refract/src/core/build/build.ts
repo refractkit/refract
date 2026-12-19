@@ -33,6 +33,8 @@ import type { Message } from "../messages/index.js";
 import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, whenOf } from "../messages/not-yet.js";
 import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
+import { axesRegistry, lowerComponents } from "../model/components.js";
+import type { Entry } from "../model/components.js";
 import { BRAND_MODE } from "../model/brand-name.js";
 import { conditionKey } from "../model/condition.js";
 import type { ImpliedRegistry } from "../model/context.js";
@@ -144,6 +146,8 @@ export interface Grammars {
 interface State {
   /** The build summary, computed once by the values stage (F7). */
   summary?: BuildSummary;
+  /** The lowered component and mixin entries (M1.T5.S1), before band and order. */
+  entries?: Entry[];
   input: Dict;
   options: BuildOptions;
   grammar: AnyNode;
@@ -708,6 +712,11 @@ const rulesStage: StageFn = (s) => {
   const env = { grammar: s.grammar, context: s.context!, units: unitDefaults(s.grammars.subsystems) };
   const structures = runStructures(s.grammars.subsystems, t, env);
   emit(s, structures.messages);
+  // components and mixins to entries (M1.T5.S1); band, order and the `Rule`s come with T5.S2/S3, so nothing is printed from them yet
+  const lowered = lowerComponents(t);
+  emit(s, [...lowered.messages, ...lowered.responsive.map((p) => notYetKey(NOT_YET_KEYS["responsive"]!, p))]);
+  s.entries = [...lowered.entries];
+  s.context = { ...s.context!, axes: axesRegistry(t) };
   // a scoped child changes values, not structure (ADR 0001 decision 9): a rule its parent does not have, or one it lacks, is an error at the setting
   if (s.theme!.kind !== "unscoped" && s.stages!.length > 1) {
     const parent = s.stages![s.stages!.length - 2]!;
