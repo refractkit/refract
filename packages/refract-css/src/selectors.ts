@@ -1,0 +1,235 @@
+// The selector of a part rule (M1.T5.S5 part 1; ADR 0004 decisions 1, 4, 7; ADR 0010 decision 6): `.<part class>` and, when the condition has keys, one `:where(<compound>)`, so every part selector is (0,1,0). A pure
+// function over the model's rule and context: nothing is written to a file here (the layers are T6). The rules this part does not print (`within`, and `mode`, which prints through variables, T5.S8) return `undefined`.
+//
+// The compound form is C20b's: a key with several alternatives (a state's members, an axis default's "absent or equal") is alone the `:where()` list, and next to other keys one `:is(…)` in the key's place; a one-member
+// key stays bare. Keys in C10's order (data, aria, axis, state, env `:dir()`, has), then the negation (Q238).
+import { attributeName, className, kebab } from "@theme-registry/refract/adapter";
+import type { Condition, Context, Range, Rule, StateInfo, StateMember, StateSet, Subject } from "@theme-registry/refract/adapter";
+
+/**
+ * One selector of a printed rule and the at-rules it sits in, outermost first (`"@media (hover: hover)"`, `"@media (width >= 768px)"`, `"@container ex-panel (width >= 480px)"`), each its own block (C20b). The order is fixed: the
+ * hover media (Q443, Q496) outermost, as the extras golden nests it, then the `at` media, the `container` queries (one for each name), the env media innermost (Q885).
+ */
+export interface PrintedSelector {
+  selector: string;
+  wrappers: string[];
+}
+
+const HOVER_MEDIA = "@media (hover: hover)";
+
+const ENV_MEDIA: Readonly<Record<string, string>> = {
+  "reduced-motion": "@media (prefers-reduced-motion: reduce)",
+  "motion-safe": "@media (prefers-reduced-motion: no-preference)",
+  "forced-colors": "@media (forced-colors: active)",
+  "more-contrast": "@media (prefers-contrast: more)",
+  print: "@media print",
+};
+
+/** A range as a media-query range (C17, C18): `max` is exclusive, `{ only }` runs to the next breakpoint (the widest one: and up); a lower edge of 0 prints nothing. `undefined`: the range holds everywhere. */
+function rangeText(range: Range, edge: (name: string) => number, next: (name: string) => number | undefined, unit: (px: number) => string): string | undefined {
+  let lo: number | undefined;
+  let hi: number | undefined;
+  if (range.only !== undefined) {
+    lo = edge(range.only);
+    hi = next(range.only);
+  } else {
+    if (range.min !== undefined) lo = edge(range.min);
+    if (range.max !== undefined) hi = edge(range.max);
+  }
+  if (lo === 0) lo = undefined;
+  if (lo !== undefined && hi !== undefined) return `(${unit(lo)} <= width < ${unit(hi)})`;
+  if (lo !== undefined) return `(width >= ${unit(lo)})`;
+  if (hi !== undefined) return `(width < ${unit(hi)})`;
+  return undefined;
+}
+
+/**
+ * What each core state matches (ADR 0004 decision 7, Q442, Q447): its CSS pseudo-class and its WAI-ARIA form where the platform has one. Core holds no selector strings, so the table is this package's; M1.T5.S12 grows it
+ * (child member lists, namespace rules). A member a theme or preset adds is joined to these by `printPartRule`.
+ */
+export const CORE_STATE_MEMBERS: Readonly<Record<string, readonly string[]>> = {
+  first: [":first-child"],
+  last: [":last-child"],
+  only: [":only-child"],
+  odd: [":nth-child(odd)"],
+  even: [":nth-child(even)"],
+  empty: [":empty"],
+  link: [":any-link"],
+  visited: [":visited"],
+  target: [":target"],
+  placeholderShown: [":placeholder-shown"],
+  required: [":required", '[aria-required="true"]'],
+  optional: [":optional"],
+  autofill: [":autofill"],
+  hover: [":hover"],
+  focus: [":focus"],
+  focusVisible: [":focus-visible"],
+  focusWithin: [":focus-within"],
+  active: [":active"],
+  current: ['[aria-current]:not([aria-current="false"])'],
+  checked: [":checked", '[aria-checked="true"]'],
+  indeterminate: [":indeterminate", '[aria-checked="mixed"]'],
+  selected: ['[aria-selected="true"]', "option:checked"],
+  expanded: ['[aria-expanded="true"]'],
+  open: ["[open]", ":popover-open"],
+  pressed: ['[aria-pressed="true"]'],
+  invalid: [":invalid", '[aria-invalid]:not([aria-invalid="false"])'],
+  userInvalid: [":user-invalid"],
+  readOnly: ["[readonly]", '[aria-readonly="true"]'],
+  disabled: [":disabled", "[disabled]", '[aria-disabled="true"]'],
+};
+
+interface Alt {
+  sel: string;
+  hover: boolean;
+  /** `hover` or `active`, or an alias member of one: what Q238's negation reaches. */
+  pointer?: boolean;
+}
+type Piece = Alt[];
+
+const q = (v: string): string => `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+const attr = (name: string, value: string | undefined): string => (value === undefined ? `[${name}]` : `[${name}=${q(value)}]`);
+
+/** A state member (one key, ADR 0004 decision 5) as a compound; an attribute list is all of them. */
+function memberSel(m: StateMember): string {
+  const names = (v: NonNullable<StateMember["aria"]>, prefix: string, bare: string | undefined): string => {
+    if (typeof v === "string") return attr(prefix + v, bare);
+    if (Array.isArray(v)) return (v as readonly string[]).map((n) => attr(prefix + n, bare)).join("");
+    return Object.entries(v as Record<string, string | undefined>).map(([n, x]) => attr(prefix + n, x ?? bare)).join("");
+  };
+  if (m.aria !== undefined) return names(m.aria, "aria-", "true");
+  if (m.data !== undefined) return names(m.data, "data-", undefined);
+  if (m.class !== undefined) return `.${m.class}`;
+  throw new Error(`a state member holds no aria, data or class key: ${JSON.stringify(m)}`);
+}
+
+/** Every selector of one state, native members first, then what a theme added; an alias or a `state` member expands to that state's. Hover members are marked. */
+function stateAlts(name: string, states: readonly StateInfo[], inherit: { hover: boolean; pointer: boolean }, seen: readonly string[] = []): Alt[] {
+  const info = states.find((s) => s.name === name);
+  if (info === undefined) throw new Error(`the state ${name} is not in the context's vocabulary`);
+  if (seen.includes(name)) throw new Error(`the state ${name} refers to itself`);
+  const h = { hover: inherit.hover || name === "hover", pointer: inherit.pointer || name === "hover" || name === "active" };
+  const native = info.core ? (CORE_STATE_MEMBERS[name] ?? []) : [];
+  if (info.core && native.length === 0) throw new Error(`the css adapter has no selector for the core state ${name}`);
+  const out: Alt[] = native.map((sel) => ({ sel, ...h }));
+  for (const m of info.members ?? []) {
+    if (m.state !== undefined) out.push(...stateAlts(m.state, states, h, [...seen, name]));
+    else out.push({ sel: memberSel(m), ...h });
+  }
+  return out;
+}
+
+const dedupe = (list: Alt[]): Alt[] => list.filter((a, i) => list.findIndex((b) => b.sel === a.sel && b.hover === a.hover) === i);
+const fresh = { hover: false, pointer: false };
+
+/** The pieces of a state set at the element: one per state of `all`, one for `any` (the union of its states' members); `not` is the caller's. */
+function statePieces(set: StateSet, states: readonly StateInfo[]): Piece[] {
+  const pieces: Piece[] = (set.all ?? []).map((s) => dedupe(stateAlts(s, states, fresh)));
+  if (set.any !== undefined && set.any.length > 0) pieces.push(dedupe(set.any.flatMap((s) => stateAlts(s, states, fresh))));
+  return pieces;
+}
+
+const negation = (names: readonly string[] | undefined, states: readonly StateInfo[]): string => {
+  const list = (names ?? []).flatMap((s) => stateAlts(s, states, fresh)).map((a) => a.sel);
+  return list.length === 0 ? "" : `:not(${[...new Set(list)].join(", ")})`;
+};
+
+/** An axis value of `component`: its attribute; the axis's default value is also "the attribute absent" (ADR 0004 decision 1); an on/off axis is on when present and not `"false"`. */
+function axisPiece(context: Context, ownerPath: string, component: string, axis: string, value: string, prefix: string): Piece {
+  const name = attributeName(component, axis, { prefix });
+  const info = context.axes[ownerPath]?.[axis];
+  if (info !== undefined && info.values.length === 1 && info.values[0] === true) return [{ sel: `[${name}]:not([${name}="false"])`, hover: false }];
+  const equal = attr(name, value);
+  return info?.default !== undefined && String(info.default) === value ? [{ sel: `:not(${attr(name, undefined)})`, hover: false }, { sel: equal, hover: false }] : [{ sel: equal, hover: false }];
+}
+
+/** The text of a piece in a compound: one alternative bare, several one `:is(…)`. */
+const text = (p: Piece, negate: string): string => (p.length === 1 ? p[0]!.sel + (p[0]!.pointer ? negate : "") : `:is(${p.map((a) => a.sel + (a.pointer ? negate : "")).join(", ")})`);
+
+/** The rule's pieces cut in two (Q496): the rest (the hover alternatives dropped) and the hover half (the pieces holding hover keep only those); a half whose piece would be empty is absent. */
+function halves(pieces: readonly Piece[]): { rest?: Piece[]; hover?: Piece[] } {
+  if (!pieces.some((p) => p.some((a) => a.hover))) return { rest: [...pieces] };
+  const rest = pieces.map((p) => p.filter((a) => !a.hover));
+  const hover = pieces.map((p) => (p.some((a) => a.hover) ? p.filter((a) => a.hover) : p));
+  return { ...(rest.every((p) => p.length > 0) && { rest }), hover };
+}
+
+/** The compound inside a `:where()`: alone, a several-alternative piece is the list itself. */
+function compound(pieces: readonly Piece[], tail: string, negate: string): string {
+  if (pieces.length === 1 && tail === "") return pieces[0]!.map((a) => a.sel + (a.pointer ? negate : "")).join(", ");
+  return pieces.map((p) => text(p, negate)).join("") + tail;
+}
+
+/** The subject of a `has`: `:has(<part class><axis><aria><state>)`; no part reads the component's root. `part` is qualified (`card.root`, `button.input`). One alternative per half (Q496). */
+function hasPiece(subject: Subject, context: Context, ownerComponent: string, prefix: string): Piece {
+  const [component, part] = subject.part === undefined ? [ownerComponent, "root"] : subject.part.includes(".") ? (subject.part.split(".") as [string, string]) : [ownerComponent, subject.part];
+  const base = `.${className(component, { prefix, part })}`;
+  const pieces: Piece[] = [];
+  for (const [n, v] of Object.entries(subject.aria ?? {})) pieces.push([{ sel: attr(`aria-${n}`, v), hover: false }]);
+  for (const [axis, v] of Object.entries(subject.axis ?? {})) pieces.push(axisPiece(context, `components.${component}`, component, axis, v, prefix));
+  pieces.push(...statePieces(subject.state ?? {}, context.vocabulary.states));
+  const tail = negation(subject.state?.not, context.vocabulary.states);
+  const { rest, hover } = halves(pieces);
+  const one = (ps: Piece[], h: boolean): Alt => ({ sel: `:has(${base}${ps.map((p) => text(p, "")).join("")}${tail})`, hover: h });
+  return [...(rest ? [one(rest, false)] : []), ...(hover ? [one(hover, true)] : [])];
+}
+
+/** The at-rule wrappers of a condition's `at`, `container` and `env` (not hover), outermost first: the width media, the container queries, the env media (Q885). */
+function wrappersOf(c: Condition, context: Context, prefix: string): string[] {
+  const out: string[] = [];
+  if (c.at !== undefined) {
+    const sorted = [...context.breakpoints].sort((a, b) => a.px - b.px);
+    const find = (n: string) => sorted.find((b) => b.name === n) ?? bad(`the breakpoint ${n}`);
+    const unit = (px: number): string => (context.queryUnit === "px" ? `${px}px` : `${px / 16}${context.queryUnit}`);
+    const t = rangeText(c.at, (n) => find(n).px, (n) => sorted.find((b) => b.px > find(n).px)?.px, unit);
+    if (t !== undefined) out.push(`@media ${t}`);
+  }
+  for (const [name, range] of Object.entries(c.container ?? {})) {
+    const info = context.containers.find((x) => x.name === name) ?? bad(`the container ${name}`);
+    const px = (n: string): number => {
+      const l = info.sizes[n] ?? bad(`the size ${n} of the container ${name}`);
+      return l.kind === "length" && l.unit === "rem" ? l.value * context.rootSize : (l.value as number);
+    };
+    const sizes = Object.keys(info.sizes).map(px).sort((a, b) => a - b);
+    const t = rangeText(range, px, (n) => sizes.find((v) => v > px(n)), (v) => `${v}px`);
+    if (t !== undefined) out.push(`@container ${prefix === "" ? "" : `${prefix}-`}${kebab(name)} ${t}`);
+  }
+  for (const e of c.env ?? []) if (typeof e === "string") out.push(ENV_MEDIA[e] ?? bad(`env condition ${e}`));
+  return out;
+}
+function bad(what: string): never {
+  throw new Error(`the model has no ${what}`);
+}
+
+/**
+ * The selectors of a part rule (owner kind `part`): `.<prefix>-<component>[-<part>]` then, when the condition has keys, one `:where(…)` holding them. Two items when the condition's `any`/alias holds hover and other members (Q496):
+ * the rest first, then the hover half with the hover media in its `wrappers`. `undefined` for a rule holding `within` (T5.S6) or `mode` (a mode prints through variables, T5.S8). The at-rules come in `wrappers`.
+ */
+export function printPartRule(rule: Rule, context: Context, prefix: string): PrintedSelector[] | undefined {
+  const c: Condition = rule.condition;
+  if (c.within !== undefined || c.mode !== undefined) return undefined;
+  const component = rule.owner.path.replace(/^components\./, "");
+  const base = `.${className(component, { prefix, part: rule.part ?? "root" })}`;
+  const states = context.vocabulary.states;
+
+  // C10's order: data, aria, axis, state, env `:dir()`, has; then the negation (Q238), the pseudo-element after the `:where()`
+  const pieces: Piece[] = [];
+  for (const [n, v] of Object.entries(c.data ?? {})) pieces.push([{ sel: attr(`data-${n}`, v === "" ? undefined : v), hover: false }]);
+  for (const [n, v] of Object.entries(c.aria ?? {})) pieces.push([{ sel: attr(`aria-${n}`, v), hover: false }]);
+  for (const [axis, v] of Object.entries(c.axis ?? {})) pieces.push(axisPiece(context, rule.owner.path, component, axis, v, prefix));
+  if (c.state !== undefined) pieces.push(...statePieces(c.state, states));
+  for (const e of c.env ?? []) if (typeof e !== "string") pieces.push([{ sel: `:dir(${e.dir})`, hover: false }]);
+  if (c.has !== undefined) pieces.push(hasPiece(c.has, context, component, prefix));
+  const tail = negation(c.state?.not, states);
+  const negate = rule.negatesDisabled === true ? negation(["disabled"], states) : "";
+  const pseudo = c.pseudo === undefined ? "" : `::${kebab(c.pseudo)}`;
+  const wrap = wrappersOf(c, context, prefix);
+
+  if (pieces.length === 0 && tail === "") return [{ selector: `${base}${pseudo}`, wrappers: wrap }];
+  const { rest, hover } = halves(pieces);
+  const written = (ps: Piece[]): string => `${base}:where(${compound(ps, tail, negate)})${pseudo}`;
+  const out: PrintedSelector[] = [];
+  if (rest !== undefined) out.push({ selector: written(rest), wrappers: wrap });
+  if (hover !== undefined) out.push({ selector: written(hover), wrappers: [HOVER_MEDIA, ...wrap] });
+  return out;
+}

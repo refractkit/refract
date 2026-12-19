@@ -415,6 +415,12 @@ export interface Rule {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly sets?: SetsRef;
   /**
+   * The rule's state is an `any` or an alias holding `hover` or `active`, on a part with a `disabled` entry: a printer negates `disabled`'s members on those alternatives only (Q238, Q496, Q884), never on the others (`checked`). Core
+   * puts no `not` on the condition for it; for an own `hover` or `active` it does.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly negatesDisabled?: true;
+  /**
    * The raw-theme path of the entry that made the rule.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */

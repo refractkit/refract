@@ -338,6 +338,7 @@ export function componentRules(parts: readonly PlacedPart[], entries: readonly E
         tier: at.tier,
         declarations: e.declarations,
         ...(e.sets && { sets: e.sets }),
+        ...(at.entry.negatesDisabled && { negatesDisabled: true as const }),
         source: e.source,
       });
     }

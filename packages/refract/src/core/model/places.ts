@@ -89,6 +89,8 @@ function holds(name: string, states: readonly StateInfo[], seen: string[] = []):
 }
 
 export interface Placed extends Composed {
+  /** This entry's state is an `any` or alias holding `hover`/`active` on a part with a disabled entry (see `PlacedPart.negatesDisabled`). */
+  readonly negatesDisabled?: true;
   readonly place: Place;
   /** The identity as written (S0 §3: before `not` is added); `condition` may hold the added `not`. */
   readonly identity: string;
@@ -116,10 +118,11 @@ export function placeParts(parts: readonly ComposedPart[], context: Context): Pl
       const st = e.condition.state;
       const ownDisabled = st?.all?.includes("disabled") ?? false;
       const viaAlias = [...(st?.all ?? []), ...(st?.any ?? [])].some((s) => !POINTER.includes(s) && holds(s, states).some((h) => POINTER.includes(h)));
-      if (!ownDisabled && ((st?.any ?? []).some((s) => POINTER.includes(s)) || viaAlias)) negates = true;
-      if (!st?.all?.some((s) => POINTER.includes(s)) || ownDisabled || st.not?.includes("disabled")) return { ...e, place, identity };
+      const viaAny = !ownDisabled && ((st?.any ?? []).some((s) => POINTER.includes(s)) || viaAlias);
+      if (viaAny) negates = true;
+      if (!st?.all?.some((s) => POINTER.includes(s)) || ownDisabled || st.not?.includes("disabled")) return { ...e, place, identity, ...(viaAny && { negatesDisabled: true as const }) };
       const condition = canonicalize({ ...e.condition, state: { ...st!, not: [...(st!.not ?? []), "disabled"] } } as Condition);
-      return { ...e, condition, place, identity };
+      return { ...e, condition, place, identity, ...(viaAny && { negatesDisabled: true as const }) };
     });
     return { ...p, entries, ...(negates ? { negatesDisabled: true as const } : {}) };
   });
