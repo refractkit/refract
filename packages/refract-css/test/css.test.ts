@@ -391,6 +391,14 @@ describe("neutral expressions as CSS (exprText)", () => {
     expect(exprText(e, { ...n, unit: "rem" })).toBe("round(var(--df-a), 0.00000625rem)");
     expect(exprText(e, { ...n, unit: "px" })).toBe("round(var(--df-a), 0.0001px)");
   });
+  it("a rounded scale step reads the unitless px seed and gets its unit back: rem `calc(round(…) / rootSize * 1rem)`, px `calc(round(…) * 1px)`, a unitless kind stays bare (Q833)", () => {
+    const step = { kind: "derive", fn: "round", args: [{ kind: "derive", fn: "multiply", args: [ref("typography.font-size.px"), { kind: "derive", fn: "pow", args: [ref("typography.font-size.ratio"), lit({ kind: "number", value: 2 })] }] }, lit({ kind: "number", value: 1 })] } as never;
+    const bare = "round(calc(var(--df-typography-font-size-px) * pow(var(--df-typography-font-size-ratio), 2)), 1)";
+    expect(exprText(step, { ...n, unit: "rem" })).toBe(`calc(${bare} / 16 * 1rem)`);
+    expect(exprText(step, { ...n, unit: "px" })).toBe(`calc(${bare} * 1px)`);
+    expect(exprText(step, n)).toBe(bare);
+    expect(exprText(step, { ...n, rootSize: 10, unit: "rem" })).toBe(`calc(${bare} / 10 * 1rem)`);
+  });
   it("adjust and shift are relative colours (l absolute, c multiplies, h adds; shift moves l by points)", () => {
     expect(exprText({ kind: "derive", fn: "adjust", args: [ref("colors.brand")], params: { l: 62, c: 0.9, h: 4 } } as never, n)).toBe("oklch(from var(--df-colors-brand) 62% calc(c * 0.9) calc(h + 4))");
     expect(exprText({ kind: "derive", fn: "adjust", args: [ref("colors.brand")], params: { h: 30 } } as never, n)).toBe("oklch(from var(--df-colors-brand) l c calc(h + 30))");
@@ -428,6 +436,13 @@ describe("live trees print expressions (Q745, F2)", () => {
     expect(sm).toBe("calc(var(--df-typography-font-size) * 0.875)");
     expect(t.get("--df-colors-kid")).toBe("oklch(from var(--df-colors-page) l calc(c * 0.5) h)");
     expect(t.get("--df-colors-up")).toBe("oklch(from var(--df-colors-page) calc(l + 0.1) c h)");
+  });
+  it("a live modular scale prints each rounded step with its slot's unit: px `calc(round(…) * 1px)`, rem `calc(round(…) / 16 * 1rem)`, a number bare (Q833)", async () => {
+    const t = await lines(base({ layout: { sizes: { base: 240, scale: { curve: "modular", ratio: "perfect-fifth", steps: ["sm", "md", "lg"], anchor: "md", precision: 0 }, live: true } }, typography: { fontSize: { unit: "rem", base: 16, scale: "major-third", live: true } }, effects: { opacity: { base: 0.5, scale: { curve: "modular", ratio: 1.1, steps: ["sm", "md", "lg"], anchor: "md" }, live: true } } }));
+    expect(t.get("--df-layout-sizes-lg")).toBe("calc(round(calc(var(--df-layout-sizes-px) * pow(var(--df-layout-sizes-ratio), 1)), 1) * 1px)");
+    expect(t.get("--df-typography-font-size-lg")).toBe("calc(round(calc(var(--df-typography-font-size-px) * pow(var(--df-typography-font-size-ratio), 1)), 1) / 16 * 1rem)");
+    expect(t.get("--df-effects-opacity-lg")).toMatch(/^round\(calc\(var\(--df-effects-opacity\) \* pow\(var\(--df-effects-opacity-ratio\), 1\)\), 0\.01\)$/);
+    expect(t.get("--df-layout-sizes-px")).toBe("240");
   });
   it("a bug inside the printer is thrown, not reported as not-yet; the two typed errors are reported", () => {
     const entry = (kind: string, value: unknown): unknown => ({ path: "x.y", kind, value, modes: [], when: [], print: "resolved", source: "x.y" });

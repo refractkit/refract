@@ -11,6 +11,8 @@ export interface Names {
   rootSize: number;
   /** The slot's unit of the token being printed, when it has one (`rem`): a round step and a bare length are written in it. */
   unit?: string;
+  /** The unit of the token a scale step hangs under (`px`, `rem`), for a step whose own value is a bare number. */
+  seedUnit?: (path: string) => string | undefined;
 }
 
 /** A function or expression this printer has no CSS form for: the token is reported by name (`css.no-form`), the build goes on. */
@@ -63,6 +65,13 @@ export function exprText(e: Expr, n: Names): string {
         case "pow":
           return `pow(${a.join(", ")})`;
         case "round": {
+          // a rounded scale step reads the scale's unitless `px` seed (A0010.6, `pxSeedName`): its result is a bare number, so it gets its slot's unit back (ADR 0002 decision 9, Q833): a rem slot `calc(round(…) / rootSize * 1rem)`, a px slot `calc(round(…) * 1px)`; a unitless kind stays bare
+          const readsPx = (x: Expr): boolean => (x.kind === "ref" ? x.path.endsWith(".px") : x.kind === "derive" && x.args.some(readsPx));
+          const unitless = readsPx(e.args[0]!);
+          if (unitless && (n.unit === "rem" || n.unit === "px")) {
+            const bare = `round(${a[0]}, ${a[1] ?? "1"})`;
+            return n.unit === "rem" ? `calc(${bare} / ${digits(n.rootSize)} * 1rem)` : `calc(${bare} * 1px)`;
+          }
           // the step keeps the operand's unit (a bare number would make `round(1.5rem, 0.0625)` invalid): the slot's unit, a px step converted by the root size
           const step = e.args[1];
           const lit = step?.kind === "literal" ? (step.value as { kind: string; value?: unknown }) : undefined;

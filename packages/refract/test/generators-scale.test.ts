@@ -211,6 +211,12 @@ describe("104b. live scales", () => {
     const live = values(t.tokens, "typography.fontSize", ["xs", "sm", "md", "lg", "xl", "2xl"]);
     expect(live).toEqual([10, 13, 16, 20, 25, 31]);
   });
+  it("a live modular scale on opacity builds: its ratio token is a number, not an opacity (Q837), while an opacity out of range is still an error", async () => {
+    const t = await make({ effects: { opacity: { base: 0.5, scale: { curve: "modular", ratio: 1.1, steps: ["xs", "sm", "md", "lg"], anchor: "md" }, live: true } } });
+    expect(errors(t.r)).toEqual([]);
+    expect(t.tokens["effects.opacity.ratio"]).toMatchObject({ kind: "number", value: { kind: "literal", value: { kind: "number", value: 1.1 } } });
+    expect(errors((await make({ effects: { opacity: { base: 1.5 } } })).r).length).toBeGreaterThan(0);
+  });
   it("a multiples live scale adds no variable: the factor stays a literal in each step (layout/09), and px and ratio exist only where the scale rounds", async () => {
     const t = await make({
       layout: {

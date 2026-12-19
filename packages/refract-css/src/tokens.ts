@@ -56,9 +56,18 @@ function shadowText(e: ValueEntry, n: Names): string {
     .join(", ");
 }
 
+/** The unit of the token a scale step hangs under (`layout.sizes.xl` -> `layout.sizes`): `px` or `rem`, or undefined when that token has no length value. */
+function seedUnitOf(model: ThemeModel, core: Core, path: string): string | undefined {
+  const parent = path.split(".").slice(0, -1).join(".");
+  if (parent === "") return undefined;
+  const v = core.valueAt(model, parent) as { kind?: string; unit?: string } | undefined;
+  return v?.kind === "length" ? v.unit : undefined;
+}
+
 /** What one token's declaration holds: exactly what the entry's `print` says (Q744): the derivation's CSS for an expression, the value for a resolved one. */
 export function declarationValue(e: ValueEntry, n: Names): string {
-  const unit = (e.value as { unit?: string } | undefined)?.unit;
+  // a live scale step's value is a bare number of px; its slot's unit is its seed's (the scale's parent token), so a rounded step can print it back (ADR 0002 decision 9, Q833)
+  const unit = (e.value as { unit?: string } | undefined)?.unit ?? (e.kind === "length" ? n.seedUnit?.(e.path) : undefined);
   const at: Names = { ...n, ...(unit !== undefined && { unit }) };
   if (e.value === undefined || (e.print === "expression" && e.derivation !== undefined && e.derivation.kind !== "struct")) {
     if (e.derivation === undefined) throw new NoForm("a value core can't know has no expression");
@@ -133,7 +142,7 @@ function toggled(model: ThemeModel, core: Core, n: Names, prefix: string, path: 
  * toggle lines a mode prints are those of every user-flipped mode a token varies by (Q810, which narrows Q303.1 and Q774: adding an island never changes this file). Only the two typed errors leave a token out; anything else is a bug.
  */
 export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number): Block {
-  const n: Names = { core, prefix, rootSize, ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
+  const n: Names = { core, prefix, rootSize, seedUnit: (path) => seedUnitOf(model, core, path), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
   const notYet: Block["notYet"] = [];
   const entries = core.values(model);
   const name = (path: string): string => core.variableName(path, { prefix });
@@ -270,7 +279,7 @@ export interface ScopeFile {
 export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number): ScopeFile {
   const scope = model.scope;
   if (scope === undefined) throw new Error("scopeBlock needs the model of an island's call");
-  const n: Names = { core, prefix, rootSize, ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
+  const n: Names = { core, prefix, rootSize, seedUnit: (path) => seedUnitOf(model, core, path), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
   const modes = model.context.modes;
   const ordered: ModeRef[] = Object.entries(modes)
     .sort((a, b) => a[1].order - b[1].order)

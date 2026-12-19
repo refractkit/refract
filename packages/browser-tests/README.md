@@ -10,3 +10,4 @@ OS with no attribute, the attribute beating the OS).
   launch fails the gate naming it; there is no skip.
 - **Version pin:** `playwright-core` is pinned exactly (1.59.1). A new version needs new browser builds: bump the pin
   and run `pnpm browser:install` again in the same change, never one without the other.
+- **Parity checks** (`test/function-parity.test.ts`, `test/resolved-colours.test.ts`): every colour function with a CSS form (`alpha`, `adjust`, `shift`, ladder steps, two-step chains) and every number function (`multiply`, `add`, `pow`, `round`, scale `calc()`) is read in each engine against its JS form (the printed derivations module's own functions) or the model's resolved value; the resolved `oklch()` colours of the worked example are read against the build's values.

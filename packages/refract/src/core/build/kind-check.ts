@@ -31,7 +31,8 @@ export function checkKinds(subsystems: readonly Subsystem[], merged: Readonly<Re
     const sub = subsystems.find((s) => s.key === domain);
     const spec = sub && key !== undefined ? sub.schema[key] ?? sub.schema["*"] : undefined;
     if (!sub || !spec || spec.tag !== "token") continue;
-    const entry = kindEntry(sub, spec.kind);
+    // a token the generators add may have a kind of its own (a live scale's `ratio` and `px` are numbers, not the slot's kind: an opacity scale's ratio is above 1, Q837); any other token has its slot's
+    const entry = (t.kind !== spec.kind && (t.kind === "number") ? kindEntry(sub, t.kind) : undefined) ?? kindEntry(sub, spec.kind);
     const slot = data[`${domain}.${key}`];
     const cells: [Expr, string][] = [[t.value, t.source ?? t.path], ...t.overrides.map((o): [Expr, string] => [o.value, o.source])];
     for (const [expr, path] of cells) {
