@@ -19,6 +19,18 @@ export interface BuildSummary {
   modes: Record<string, ModeReport>;
   /** The live trees (ADR 0003 decision 4): one per live seed or `{ external }` / `{ var }` source, with the tokens in its closure. */
   live: LiveTree[];
+  /** The brand-mode brands (ADR 0003 decision 7), in written order: per brand the tokens it changes. Empty without brand mode. */
+  brands: BrandReport[];
+  /** `true` when brand mode is used: a brand change rebuilds the main sheet (goal 6's exception, R-OUT-6). Absent without brand mode; the CLI owns the sentence. */
+  brandRebuildsMain?: true;
+}
+
+/** One brand-mode brand's report (islands are not listed: they print files of their own). */
+export interface BrandReport {
+  name: string;
+  route: "mode";
+  /** The tokens the brand changes: its own values and tables that differ, and every token whose value under the brand differs from the theme's under any combination of the other modes (what depends on them), in the model's order. */
+  tokens: string[];
 }
 
 /** The theme mode: the one mode that declares `scheme`. */
@@ -30,7 +42,7 @@ export function reportModes(model: ThemeModel, folds: (kind: string) => boolean,
   const summary: Record<string, ModeReport> = {};
   const all = [model.tokens, ...brands];
   for (const [name, info] of Object.entries(model.context.modes)) {
-    const nonColour = [...new Set(all.flatMap((ts) => ts.filter((t) => !folds(t.kind) && t.overrides.some((o) => o.condition.mode !== undefined && name in o.condition.mode)).map((t) => t.path)))];
+    const nonColour = info.generated === true ? [] : [...new Set(all.flatMap((ts) => ts.filter((t) => !folds(t.kind) && t.overrides.some((o) => o.condition.mode !== undefined && name in o.condition.mode)).map((t) => t.path)))];
     const userFlipped = info.flip !== false;
     const why = info.pad === true ? "pad" : userFlipped && !isThemeMode(info) && info.pad !== false && nonColour.length > 0 ? "non-colour" : undefined;
     const n = info.kind === "values" ? info.values.length : 2;

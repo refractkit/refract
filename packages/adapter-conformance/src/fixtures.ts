@@ -65,6 +65,38 @@ export const kindsTheme: Fixture = {
   },
 };
 
+/** Brand mode (ADR 0003 decision 7): two brands beside the theme, one changing a seed (and what reads it), one changing a plain value, one with a table on the theme mode; the generated `brand` mode is one more mode of the model. */
+export const brandsTheme: Fixture = {
+  name: "brands",
+  theme: {
+    format: 2,
+    modes: { theme: ["light", "dark"] },
+    colors: {
+      ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } },
+      soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] },
+      alias: { ref: "colors.soft" },
+      plain: "#336699",
+      fixed: "#abcdef",
+    },
+    layout: { spacing: { base: 16 } },
+    brands: {
+      sun: { colors: { ink: { base: "#ffaa00", modes: { theme: { dark: "#aa5500" } } } } },
+      sea: { colors: { plain: "#0044aa" }, layout: { spacing: { base: 12 } } },
+    },
+  },
+};
+
+/** Brand mode and an island together (Q801): `sun` is a value of the brand mode, `isle` a brand call pinned to the brand's default. Not in the default set: it is the pin's own fixture. */
+export const brandIslandTheme: Fixture = {
+  name: "brand-and-island",
+  theme: {
+    format: 2,
+    modes: { theme: ["light", "dark"] },
+    colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] }, plain: "#336699" },
+    brands: { sun: { colors: { ink: { base: "#ffaa00", modes: { theme: { dark: "#aa5500" } } } } }, isle: { route: "island", colors: { plain: "#0044aa", ink: "#0369a1" } } },
+  },
+};
+
 /** Two paths that print one name in every adapter (the kebab forms are equal): core refuses the build with `name.clash` (C26), so the instance prints nothing. */
 export const clashTheme: Fixture = { name: "name-clash", theme: { format: 2, colors: { fooBar: "#336699", "foo-bar": "#112233" } } };
 
@@ -72,7 +104,7 @@ export async function workedExample(): Promise<Fixture> {
   return { name: "worked-example", theme: (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as Record<string, unknown> };
 }
 
-/** The default set: the worked example, then the two small themes. */
+/** The default set: the worked example, then the small themes (modes, every kind, external values, brands). */
 export async function fixtures(): Promise<Fixture[]> {
-  return [await workedExample(), modesTheme, kindsTheme, externalTheme];
+  return [await workedExample(), modesTheme, kindsTheme, externalTheme, brandsTheme];
 }

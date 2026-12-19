@@ -140,8 +140,20 @@ describe("the JSON token adapter", () => {
     expect(doc.tokens["colors.soft"].derivation).toEqual({ fn: "alpha", args: [{ ref: "colors.plain" }, 0.5] });
   });
 
-  it("a brand prints under its own path", async () => {
-    const r = await build(small({ brands: { blue: { colors: { plain: "#112233" } } } }), { prefix: "df", adapters: ["json"] } as never, { adapters: { json } });
+  it("M1.T4.S7: a brand-mode brand is a value of the `brand` mode: in `modes`, and in the `values` of every token it changes; no file of its own", async () => {
+    const { r, doc } = await run(small({ brands: { blue: { colors: { plain: "#112233" } }, red: { colors: { plain: "#aa1122" } } } }));
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    expect(Object.keys(r.outputs["json"] ?? {})).toEqual(["theme.json"]);
+    expect(doc.modes.brand).toEqual({ values: ["default", "blue", "red"], default: "default" });
+    const plain = doc.tokens["colors.plain"];
+    expect(plain.values.map((v: R) => v.modes)).toEqual([{ brand: "default" }, { brand: "blue" }, { brand: "red" }]);
+    expect(plain.values[1].value).not.toEqual(plain.values[0].value);
+    expect(doc.tokens["colors.camelCase"].values).toBeUndefined(); // no brand changes it
+    expect(doc.tokens["colors.ink"].values.map((v: R) => v.modes)).toEqual([{ theme: "light" }, { theme: "dark" }]); // ink varies with theme only
+  });
+
+  it("an island brand prints under its own path", async () => {
+    const r = await build(small({ brands: { blue: { route: "island", colors: { plain: "#112233" } } } }), { prefix: "df", adapters: ["json"] } as never, { adapters: { json } });
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     const paths = Object.keys(r.outputs["json"] ?? {}).sort();
     expect(paths).toContain("theme.json");

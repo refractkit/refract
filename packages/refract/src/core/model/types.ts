@@ -464,6 +464,8 @@ export type ModeInfo = {
   padded?: true;
   /** `false`: a mode only the build or a component sets, outside goal 11. */
   flip?: false;
+  /** Set on the mode the build generates (`brand`, ADR 0003 decision 7): the theme did not write it, and its values are the theme (`default`) and its brand-mode brands. */
+  generated?: true;
 } & (
   | {
       kind: "values";
@@ -474,6 +476,8 @@ export type ModeInfo = {
       bind?: Readonly<Record<string, BindInfo>>;
       /** Value to the colour scheme it takes; the mode that has it is the theme mode (one only). */
       scheme?: Readonly<Record<string, "light" | "dark">>;
+      /** Value to one extra class or attribute selector that also applies it (`.acme`, `[data-tenant=acme]`): the generated `brand` mode's, from a brand-mode child's `selector` (ADR 0003 decision 7). */
+      selectors?: Readonly<Record<string, string>>;
     }
   /** An on/off mode (`values: [true]`): `data-<mode>` present is on; off by default; no values, default, bind or scheme. */
   | { kind: "onOff" }

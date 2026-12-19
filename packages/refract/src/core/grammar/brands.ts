@@ -12,7 +12,8 @@ const DENY: Record<string, IssueText> = {
   ...keys(["globals"], { problem: "a brand holds values only (Q462)", fix: "put element rules in the theme, or make the brand a child file" }),
   ...keys(["external"], { problem: "a brand holds values only: external is the theme's", fix: "set external in the theme, or make the brand a child file" }),
   ...keys(["extends"], { problem: "a brand extends this theme already", fix: "remove extends" }),
-  ...keys(["modes", "states", "components", "utilities", "brands", "presets"], { problem: "a brand holds values only", fix: "make it a child file with a themes entry" }),
+  ...keys(["modes"], { problem: "a brand holds values only: it can't change a mode's default (a brand that is dark by default is the app's attribute)", fix: 'set that mode\'s attribute beside the brand attribute (data-<prefix>-theme="dark" next to data-<prefix>-brand), or make it a child file with a themes entry' }),
+  ...keys(["states", "components", "utilities", "brands", "presets"], { problem: "a brand holds values only", fix: "make it a child file with a themes entry" }),
   ...keys(["breakpoints", "rootSize", "queryUnit", "containers"], { problem: "a brand may not change breakpoints or container sizes", fix: "a media or container query can't read a variable: change them in the theme, or make the brand a child file" }),
 };
 

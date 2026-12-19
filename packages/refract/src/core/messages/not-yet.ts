@@ -24,6 +24,7 @@ export const NOT_YET_KEYS: Readonly<Record<string, NotYet>> = {
   shadow: { feature: "the shadow option (shadow roots)", milestone: "M2.4" },
   classAtoms: { feature: "budget.classAtoms (atomic output)", milestone: "M4.1" },
   sourceMap: { feature: "source maps", milestone: "M4.4" },
+  modeChild: { feature: "brand-mode children from themes entries", milestone: "M1.T4.S8" },
 };
 
 /** An adapter instance that is not built yet: it writes nothing and the others print (`adapter.not-yet`). Keyed by `use`. */

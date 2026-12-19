@@ -348,8 +348,8 @@ describe("what a token prints as", () => {
     const { file } = await run(theme({ layout: { spacing: { base: 4 }, sizes: { fit: "min(100%, 72rem)" } } }));
     expect(file).toContain("--df-layout-sizes-fit: min(100%, 72rem);");
   });
-  it("a brand is a note until the scopes step, and prints no file of its own", async () => {
-    const { r } = await run(theme({ brands: { ocean: { colors: { ink: "#0369a1" } } } }));
+  it("an island brand is a note until the scopes step, and prints no file of its own", async () => {
+    const { r } = await run(theme({ brands: { ocean: { route: "island", colors: { ink: "#0369a1" } } } }));
     expect(Object.keys(r.outputs["css"]!)).toEqual(["theme.css"]);
     expect(r.messages.find((m) => m.path === "brands.ocean" && m.code === "css.not-yet")).toMatchObject({ level: "note" });
   });
@@ -541,5 +541,114 @@ describe("padding (M1.T4.S5)", () => {
     expect(r.model!.context.modes["size"]).toMatchObject({ padded: true });
     expect(r.summary!.modes["theme"]).toMatchObject({ padded: false });
     expect(r.summary!.modes["theme"]!.why).toBeUndefined();
+  });
+});
+
+describe("M1.T4.S7: the brand mode prints through the mode printer (ADR 0003 decision 7)", () => {
+  const brandTheme = (extra: R = {}): R => ({
+    format: 2,
+    modes: { theme: ["light", "dark"] },
+    colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, plain: "#336699", other: "#222222" },
+    brands: { sun: { colors: { ink: { base: "#ffaa00", modes: { theme: { dark: "#aa5500" } } } } }, sea: { colors: { other: "#0044aa" } } },
+    ...extra,
+  });
+  const rules = (file: string): { selector: string; decls: Map<string, string> }[] =>
+    postcss.parse(file).nodes.flatMap((n) => (n.type === "atrule" && n.params === "refract.tokens" ? n.nodes ?? [] : [])).flatMap((n) =>
+      n.type === "rule" ? [{ selector: n.selector, decls: new Map(n.nodes.flatMap((d) => (d.type === "decl" ? [[d.prop, d.value] as [string, string]] : []))) }] : [],
+    );
+  const brandBlocks = (file: string) => rules(file).filter((x) => x.selector.startsWith("[data-df-brand="));
+
+  it("one block per value, default first, then the brands in written order (Q777)", async () => {
+    const { r, file } = await run(brandTheme());
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    expect(brandBlocks(file).map((b) => b.selector)).toEqual(['[data-df-brand="default"]', '[data-df-brand="sun"]', '[data-df-brand="sea"]']);
+    for (const b of brandBlocks(file)) expect(specificityOf(b.selector)).toEqual([0, 1, 0]);
+  });
+  it("membership is the union: every block declares what any brand changes, so a brand inside another resets it (nesting by the cascade)", async () => {
+    const { file } = await run(brandTheme());
+    const [def, sun, sea] = brandBlocks(file);
+    // ink is changed by sun only and other by sea only: all three blocks declare both; plain, which no brand changes, is in none
+    for (const b of [def!, sun!, sea!]) {
+      expect([...b.decls.keys()].filter((k) => k.startsWith("--df-colors"))).toEqual(["--df-colors-ink", "--df-colors-other"]);
+    }
+    // sea inside sun holds the theme's ink again, and sun inside sea holds the theme's other again: the blocks agree with default where their brand changes nothing
+    expect(sea!.decls.get("--df-colors-ink")).toBe(def!.decls.get("--df-colors-ink"));
+    expect(sun!.decls.get("--df-colors-other")).toBe(def!.decls.get("--df-colors-other"));
+    expect(sun!.decls.get("--df-colors-ink")).not.toBe(def!.decls.get("--df-colors-ink"));
+    expect(sea!.decls.get("--df-colors-other")).not.toBe(def!.decls.get("--df-colors-other"));
+  });
+  it("a declaration that depends on another mode too is a toggle expression over it, in both directions", async () => {
+    const { file } = await run(brandTheme());
+    const [def, sun] = brandBlocks(file);
+    expect(sun!.decls.get("--df-colors-ink")).toMatch(/^var\(--df-theme-light, oklch\([^)]*\)\) var\(--df-theme-dark, oklch\([^)]*\)\)$/);
+    expect(def!.decls.get("--df-colors-ink")).toMatch(/^var\(--df-theme-light, /);
+    const dark = rules(file).find((x) => x.selector === '[data-df-theme="dark"]')!;
+    expect(dark.decls.get("--df-colors-ink")).toMatch(/^var\(--df-brand-default, [^)]*\)\) var\(--df-brand-sun, [^)]*\)\) var\(--df-brand-sea, [^)]*\)\)$/);
+    // the brand's toggle lines, so the expressions over brand resolve: the value in force is initial, the others var(--_,)
+    expect(sun!.decls.get("--df-brand-sun")).toBe("initial");
+    expect(sun!.decls.get("--df-brand-default")).toBe("var(--_,)");
+  });
+  it("the brand mode is not padded, a padded mode beside it is", async () => {
+    const { file } = await run(brandTheme({ modes: { theme: ["light", "dark"], size: ["md", "sm"] }, layout: { spacing: { base: 4, modes: { size: { sm: 2 } } } } }));
+    const text = (sel: string) => file.slice(file.indexOf(sel), file.indexOf("}", file.indexOf(sel)));
+    expect(text('[data-df-size="sm"]')).toContain(PADDING_COMMENT);
+    for (const b of ["default", "sun", "sea"]) expect(text(`[data-df-brand="${b}"]`)).not.toContain("_pad-brand");
+    expect(file).not.toContain("_pad-brand");
+  });
+  it("a brand's configured selector is its own rule after its block, repeating the declarations; its bytes are a note; it is (0,1,0)", async () => {
+    const { r, file } = await run(brandTheme(), { brandSelectors: { sun: ".sun", sea: "[data-tenant=sea]" } });
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const all = rules(file);
+    const at = (sel: string) => all.findIndex((x) => x.selector === sel);
+    // every selector rule comes before the first brand block, so a brand attribute on the same element wins (Q804)
+    const first = at('[data-df-brand="default"]');
+    expect(at(".sun")).toBeLessThan(first);
+    expect(at("[data-tenant=sea]")).toBeLessThan(first);
+    // the cascade by source order at equal specificity: the last matching rule that declares the property wins
+    const win = (el: { class?: string; brand?: string }, prop: string): string | undefined => {
+      const hits = all.filter((x) => x.decls.has(prop) && (x.selector === `.${el.class}` || x.selector === `[data-tenant=${el.class}]` || (el.brand !== undefined && x.selector === `[data-df-brand="${el.brand}"]`)));
+      return hits[hits.length - 1]?.selector;
+    };
+    expect(win({ class: "sun", brand: "sea" }, "--df-colors-other")).toBe('[data-df-brand="sea"]');
+    expect(win({ class: "sea", brand: "sun" }, "--df-colors-ink")).toBe('[data-df-brand="sun"]'); // a class "sea" and the attribute sun: the attribute wins
+    expect(win({ class: "sun", brand: "default" }, "--df-colors-ink")).toBe('[data-df-brand="default"]'); // the parent inside a class-applied brand
+    expect(win({ class: "sun" }, "--df-colors-ink")).toBe(".sun"); // the class alone applies the brand
+    expect([...all[at(".sun")]!.decls]).toEqual([...all[at('[data-df-brand="sun"]')]!.decls]);
+    for (const s of [".sun", "[data-tenant=sea]"]) expect(specificityOf(s)).toEqual([0, 1, 0]);
+    const notes = r.messages.filter((m) => m.code === "css.brand-selector");
+    expect(notes.map((m) => [m.level, m.path])).toEqual([["note", "brands.sun.selector"], ["note", "brands.sea.selector"]]);
+    const bytes = Number(/(\d+) bytes/.exec(notes[0]!.problem)![1]);
+    expect(bytes).toBe(new TextEncoder().encode(file.slice(file.indexOf("  .sun {"), file.indexOf("}", file.indexOf("  .sun {")) + 1)).length);
+    // no selector: no rule, no note
+    const plain = await run(brandTheme());
+    expect(plain.r.messages.filter((m) => m.code === "css.brand-selector")).toEqual([]);
+    expect(plain.file).not.toContain(".sun");
+  });
+  it("a selector that is not one class or one attribute is a build error that suggests the data attribute, and prints nothing", async () => {
+    const { r, file } = await run(brandTheme(), { brandSelectors: { sun: "html.sun" } });
+    const e = r.messages.filter((m) => m.level === "error");
+    expect(e.map((m) => [m.code, m.path])).toEqual([["config.selector", "brandSelectors.sun"]]);
+    expect(e[0]!.fix).toContain('data-df-brand="sun"');
+    expect(file).toBe("");
+  });
+  it("a live seed set per brand: the brand's block prints the seed's variable, and the tree under it stays an expression over that variable", async () => {
+    const { r, file } = await run({ format: 2, colors: { brand: { base: "#00aa55", live: true }, soft: { ref: "colors.brand", modifiers: [{ alpha: 0.5 }] } }, brands: { sun: { colors: { brand: "#ffaa00" } } } });
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const [def, sun] = brandBlocks(file);
+    const root = rules(file).find((x) => x.selector === ":root")!;
+    // the theme's seed and the sun block's seed are printed values; the tree reads the variable in both
+    expect(root.decls.get("--df-colors-brand")).toMatch(/^oklch\(/);
+    expect(sun!.decls.get("--df-colors-brand")).toMatch(/^oklch\(/);
+    expect(sun!.decls.get("--df-colors-brand")).not.toBe(def!.decls.get("--df-colors-brand"));
+    expect(sun!.decls.get("--df-colors-soft")).toBe("oklch(from var(--df-colors-brand) l c h / 0.5)");
+    expect(def!.decls.get("--df-colors-soft")).toBe("oklch(from var(--df-colors-brand) l c h / 0.5)");
+  });
+  it("an island brand is no value of the brand mode: no brand block, the existing note", async () => {
+    const { r, file } = await run({ ...brandTheme(), brands: { ocean: { route: "island", colors: { ink: "#0369a1" } } } });
+    expect(brandBlocks(file)).toEqual([]);
+    expect(r.messages.find((m) => m.code === "css.not-yet" && m.path === "brands.ocean")).toMatchObject({ level: "note" });
+  });
+  it("the golden has no brand-mode blocks (its brand is an island): the theme.css is unchanged by this step", () => {
+    expect(expected).not.toMatch(/data-df-brand=/);
   });
 });

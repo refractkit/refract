@@ -72,7 +72,7 @@ describe("Q752, Q756: print receives the real model", () => {
 describe("Q757, Q758: the call, the report and the files", () => {
   it("the brands print first and the theme last with ctx.brands; a brand's model is the whole model, the theme's rules included (Q758, Q764)", async () => {
     const calls: { brand?: string; brands?: readonly string[]; tokens: number; rules: unknown }[] = [];
-    await build(theme({ brands: { ocean: { colors: { ink: "#0369a1" } } } }), { adapters: [{ use: make((m, ctx) => (calls.push({ brand: ctx.brand, brands: ctx.brands, tokens: m.tokens.length, rules: m.rules }), [{ path: `${ctx.brand ?? "theme"}.txt`, contents: "x" }])) }] } as never);
+    await build(theme({ brands: { ocean: { colors: { ink: "#0369a1" } } } }), { brands: "island", adapters: [{ use: make((m, ctx) => (calls.push({ brand: ctx.brand, brands: ctx.brands, tokens: m.tokens.length, rules: m.rules }), [{ path: `${ctx.brand ?? "theme"}.txt`, contents: "x" }])) }] } as never);
     expect(calls.map((c) => c.brand)).toEqual(["ocean", undefined]);
     expect(calls[1]!.brands).toEqual(["ocean"]);
     expect(calls[0]!.brands).toBeUndefined();
@@ -82,7 +82,7 @@ describe("Q757, Q758: the call, the report and the files", () => {
   it("the same rules reach the brand call when the theme has rules", async () => {
     const withRules = theme({ components: { box: { parts: { root: { css: { padding: 4 } } } } }, brands: { ocean: { colors: { ink: "#0369a1" } } } });
     const seen: unknown[] = [];
-    const r = await build(withRules, { adapters: [{ use: make((m) => (seen.push(m.rules), [])) }] } as never);
+    const r = await build(withRules, { brands: "island", adapters: [{ use: make((m) => (seen.push(m.rules), [])) }] } as never);
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     expect(seen).toHaveLength(2);
     expect(seen[0]).toBe(seen[1]);

@@ -23,6 +23,9 @@ export const css = defineAdapter({
     const block = tokenBlock(model, core, ctx.prefix, ctx.rootSize);
     for (const { entry, why, noForm } of block.notYet)
       ctx.report({ code: noForm ? "css.no-form" : "css.not-yet", path: entry.source, level: "warning", problem: `the css adapter does not print ${entry.kind} tokens yet (${why}), so ${entry.path} is left out of theme.css`, fix: "it is printed in a later 0.2 release; remove the token to silence this" });
+    // the brand selectors' bytes, one note per brand (the build's summary lists the tokens a brand changes; what the adapter prints beside them is reported here)
+    for (const { brand, selector, bytes } of block.selectors)
+      ctx.report({ code: "css.brand-selector", path: `brands.${brand}.selector`, level: "note", problem: `the brand ${brand} also prints as its own rule ${selector}, repeating its block: ${bytes} bytes in theme.css`, fix: "nothing to do: it is the cost of applying the brand with a class or an attribute of your own; remove the selector to apply the brand by data-<prefix>-brand only" });
     return [{ path: "theme.css", contents: `${layerStatement()}\n\n${block.text}` }];
   },
 });

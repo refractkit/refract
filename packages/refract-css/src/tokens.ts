@@ -70,6 +70,8 @@ export function declarationValue(e: ValueEntry, n: Names): string {
 
 export interface Block {
   text: string;
+  /** The brand selectors printed (ADR 0003 decision 7): each brand's own rule repeating its block's declarations, with the rule's bytes. */
+  selectors: { brand: string; selector: string; bytes: number }[];
   /** Tokens left out, each with why. */
   notYet: { entry: ValueEntry; why: string; noForm: boolean }[];
 }
@@ -194,12 +196,25 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
       const decls = valueDecls(mode, value);
       if (b !== undefined && decls.length > 0) parts.push(`  @media (${b.feature}: ${b.value}) {\n${rule(bindingSelector(core, prefix, mode.name), decls, 2)}\n  }`);
     }
-  for (const mode of ordered)
+  const selectors: Block["selectors"] = [];
+  for (const mode of ordered) {
+    // a brand's configured selector (one class or one attribute, (0,1,0)) is its own rule repeating the brand block's declarations, so the brand applies without its attribute. Equal specificity: the later rule wins, so every
+    // selector rule comes before the first block of the mode and the brand attribute on the same element wins over a class (Q804). The `sets` layers come with M1.T5; M1.T5.S7 moves the rules to the brand mode's `sets` position.
+    if (mode.info.kind === "values" && mode.info.selectors !== undefined)
+      for (const value of blockValues(mode.info)) {
+        const own = typeof value === "string" ? mode.info.selectors[value] : undefined;
+        const decls = valueDecls(mode, value);
+        if (own === undefined || decls.length === 0) continue;
+        const text = rule(assertTokenSelector(own), decls, 1);
+        parts.push(text);
+        selectors.push({ brand: String(value), selector: own, bytes: new TextEncoder().encode(text).length });
+      }
     for (const value of blockValues(mode.info)) {
       const decls = valueDecls(mode, value);
       if (decls.length > 0) parts.push(rule(modeSelector(core, prefix, mode.name, value), decls, 1));
     }
-  return { text: `@layer refract.tokens {\n${parts.join("\n\n")}\n}\n`, notYet };
+  }
+  return { text: `@layer refract.tokens {\n${parts.join("\n\n")}\n}\n`, notYet, selectors };
 }
 
 export { literalText };

@@ -14,6 +14,7 @@ import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { BANDS } from "./types.js";
+import { BRAND_MODE } from "./brand-name.js";
 import type { Band, BindInfo, Breakpoint, Container, Context, ModeInfo, StateInfo, StateMember } from "./types.js";
 
 type Raw = RawThemeInput;
@@ -45,6 +46,7 @@ function msg(code: Code, path: string, problem: string, fix?: string, sources?: 
   return { code, level: CODES[code].level, path, problem, ...(fix !== undefined && { fix }), ...(sources && { sources }) };
 }
 const RESERVED_VALUES = ["default", "bind", "scheme"];
+
 const list = (xs: readonly string[]): string => xs.map((x) => JSON.stringify(x)).join(", ");
 
 // ---- breakpoints and containers
@@ -143,6 +145,8 @@ function buildModes(written: Raw["modes"], implied: ImpliedRegistry["modes"], me
   }
   const modeNames = names.filter((n) => valuesOf[n] !== undefined);
   const isOnOff = (n: string) => valuesOf[n]!.some((v) => v === true);
+  // `brand` is the mode the build generates from the theme's brands (ADR 0003 decision 7): a theme may not declare or imply one
+  if (modeNames.includes(BRAND_MODE)) messages.push(msg("name.reserved", `modes.${BRAND_MODE}`, `"${BRAND_MODE}" is the generated brand mode's name: the build makes it from the theme's brands`, `rename this mode (tenant, partner), or write the values as brands: { <name>: { … } }`));
 
   // the mode that writes `scheme` is the theme mode, one only; else the mode named `theme`
   const explicit = modeNames.filter((n) => w[n]?.scheme !== undefined && !isOnOff(n));

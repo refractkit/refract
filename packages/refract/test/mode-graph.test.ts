@@ -8,8 +8,10 @@ import type { Token } from "../src/core/model/types";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const NONE = { adapters: [] } as unknown as RefractConfig;
-const make = async (theme: R) => {
-  const r = await build({ format: 2, ...theme } as never, NONE);
+/** The brands as islands: the union graph over the theme and its brands is the same rule on either route; the brand-mode route's entries are step 127's tests (brand-mode.test.ts). */
+const ISLANDS = { adapters: [], brands: "island" } as unknown as RefractConfig;
+const make = async (theme: R, config: RefractConfig = NONE) => {
+  const r = await build({ format: 2, ...theme } as never, config);
   return { r, t: Object.fromEntries((r.model?.tokens ?? []).map((x) => [x.path, x])) as Record<string, Token> };
 };
 const errors = (r: { messages: { level: string; code: string; path: string }[] }): string[] => r.messages.filter((m) => m.level === "error").map((m) => `${m.code} ${m.path}`);
@@ -108,7 +110,7 @@ describe("121.2 vary, dep and cells on two modes", () => {
 
 describe("121.3 the union graph over the theme and its brands", () => {
   it("a cycle only the union holds: parent t -> u, brand a u -> t and t -> w (each alone acyclic) is one ref.cycle naming both, written in brands.a", async () => {
-    const { r } = await make({ colors: { t: { ref: "colors.u" }, u: "#111111", w: "#222222" }, brands: { a: { colors: { u: { ref: "colors.t" }, t: { ref: "colors.w" } } } } });
+    const { r } = await make({ colors: { t: { ref: "colors.u" }, u: "#111111", w: "#222222" }, brands: { a: { colors: { u: { ref: "colors.t" }, t: { ref: "colors.w" } } } } }, ISLANDS);
     const m = r.messages.filter((x) => x.code === "ref.cycle");
     expect(m).toHaveLength(1);
     expect(["colors.t", "colors.u"]).toContain(m[0]!.path);
@@ -132,12 +134,12 @@ describe("121.3 the union graph over the theme and its brands", () => {
     const modes = { theme: ["light", "dark"] };
     const ink = { base: "#111111", modes: { theme: { dark: "#eeeeee" } } };
     // the brand derives, the parent aliases
-    const one = await make({ modes, colors: { ink, soft: { ref: "colors.ink" } }, brands: { sun: { colors: { soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } } } });
+    const one = await make({ modes, colors: { ink, soft: { ref: "colors.ink" } }, brands: { sun: { colors: { soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } } } }, ISLANDS);
     expect(errors(one.r)).toEqual([]);
     expect(one.t["colors.soft"]!.reads).toEqual([{ path: "colors.ink", by: "value" }]);
     expect(one.t["colors.soft"]!.dep).toEqual(["theme"]);
     // the parent derives, the brand aliases
-    const two = await make({ modes, colors: { ink, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } }, brands: { sun: { colors: { soft: { ref: "colors.ink" } } } } });
+    const two = await make({ modes, colors: { ink, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } }, brands: { sun: { colors: { soft: { ref: "colors.ink" } } } } }, ISLANDS);
     expect(errors(two.r)).toEqual([]);
     expect(two.t["colors.soft"]!.reads).toEqual([{ path: "colors.ink", by: "value" }]);
     expect(two.t["colors.soft"]!.dep).toEqual(["theme"]);
@@ -147,7 +149,7 @@ describe("121.3 the union graph over the theme and its brands", () => {
       modes: { theme: ["light", "dark"], tone: ["calm", "loud"], density: ["compact", "comfortable"] },
       colors: { ink: "#111111", soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] }, alias: { ref: "colors.soft" } },
       brands: { a: { colors: { ink: { base: "#222222", modes: { tone: { loud: "#ff0000" } } } } }, b: { colors: { ink: { base: "#333333", modes: { theme: { dark: "#eeeeee" } } } } } },
-    });
+    }, ISLANDS);
     expect(errors(r)).toEqual([]);
     for (const p of ["colors.ink", "colors.soft", "colors.alias"]) expect(t[p]!.vary, p).toEqual(["theme", "tone"]); // two brands: the registry's order
     expect(t["colors.soft"]!.dep).toEqual(["theme", "tone"]);

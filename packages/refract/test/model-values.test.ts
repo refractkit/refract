@@ -19,6 +19,8 @@ import { SUBSYSTEMS } from "../src/subsystems/index";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const NONE = { adapters: [] } as unknown as RefractConfig;
+/** The brands as islands: the union graph over the theme and its brands is the same rule on either route; the brand-mode route's entries are step 127's tests (brand-mode.test.ts). */
+const ISLANDS = { adapters: [], brands: "island" } as unknown as RefractConfig;
 const make = async (theme: R, config: RefractConfig = NONE): Promise<{ r: BuildResult; t: Record<string, Token> }> => {
   // an `{ external }` path needs the parent's prefix to be named (Q796, value.external-no-prefix): the tests that use one share this
   const r = await build({ format: 2, external: { prefix: "host" }, ...theme } as never, config);
@@ -64,7 +66,7 @@ describe("111a. edges, vary and dep", () => {
 
   it("one graph across brands: vary and dep take a brand's table and edges", async () => {
     const theme = { modes: { theme: ["light", "dark"] }, colors: { ink: "#111111", soft: alpha("colors.ink"), alias: { ref: "colors.soft" } }, brands: { sun: { colors: { ink: { base: "#222222", modes: { theme: { dark: "#dddddd" } } } } } } };
-    const { r, t } = await make(theme);
+    const { r, t } = await make(theme, ISLANDS);
     expect(errors(r)).toEqual([]);
     // the theme has no table on ink; the brand does: the union varies with theme, and the theme's own soft prints per theme value
     expect(t["colors.soft"]!.vary).toEqual(["theme"]);
@@ -253,7 +255,7 @@ describe("111b. cells, computed and normalize", () => {
       modes: { side: names(2), big: names(65) },
       colors: { ink: "#111111", x: { base: "#111111", modes: { side: { v1: "#222222" } } }, z: "#111111", y: { ref: "colors.x", modifiers: [{ contrast: [{ ref: "colors.z" }, { ref: "colors.ink" }] }] } },
       brands: { sun: { colors: { z: { base: "#111111", modes: { big: table } } } } },
-    });
+    }, ISLANDS);
     const w = r.messages.filter((m) => m.code === "value.alternatives");
     expect(w.length).toBeGreaterThan(0);
     expect(w.every((m) => m.path.includes("colors.y"))).toBe(true);

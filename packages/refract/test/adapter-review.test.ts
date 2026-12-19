@@ -94,12 +94,12 @@ describe("F7, F10, F12: the instance checks", () => {
     const say = (code: string, level: string) => make((ctx) => (ctx.report({ code, path: "colors.ink", level, problem: "p", fix: "f" }), []), "say");
     expect(errs(await build(theme(), { adapters: [{ use: say("say.thing", "loud") }] } as never))).toEqual(["adapter.failed adapters[0]"]);
     expect(errs(await build(theme(), { adapters: [{ use: say("other.thing", "warning") }] } as never))).toEqual(["adapter.failed adapters[0]"]);
-    const ok = await build(theme({ brands: { ocean: { colors: { ink: "#0369a1" } } } }), { adapters: [{ use: say("say.thing", "warning") }] } as never);
+    const ok = await build(theme({ brands: { ocean: { colors: { ink: "#0369a1" } } } }), { brands: "island", adapters: [{ use: say("say.thing", "warning") }] } as never);
     expect(ok.messages.filter((m) => m.code === "say.thing").map((m) => m.path)).toEqual(["brands.ocean.colors.ink", "colors.ink"]); // the brands print first, the theme last (Q758)
   });
   it("an unknowable token a brand inherits is reported once, at the theme", async () => {
     const tok = make(() => [], "tok", "tokens");
-    const r = await build(theme({ layout: { spacing: { base: 4 }, sizes: { fit: "min(100%, 72rem)" } }, brands: { ocean: { colors: { ink: "#0369a1" } } } }), { adapters: [{ use: tok }] } as never);
+    const r = await build(theme({ layout: { spacing: { base: 4 }, sizes: { fit: "min(100%, 72rem)" } }, brands: { ocean: { colors: { ink: "#0369a1" } } } }), { brands: "island", adapters: [{ use: tok }] } as never);
     expect(r.messages.filter((m) => m.code === "adapter.unknowable").map((m) => m.path)).toEqual(["layout.sizes.fit"]);
   });
   it("config.adapter-unchecked only when the adapter gave no options schema, and it names the adapter", async () => {

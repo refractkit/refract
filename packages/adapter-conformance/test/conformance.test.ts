@@ -8,6 +8,7 @@ import { json } from "@theme-registry/refract-json";
 import { golden } from "@theme-registry/theme-fixtures";
 import { toy } from "@theme-registry/toy-adapter";
 import { colourDiffers, differs, lines, runTokenConformance } from "../src/index.ts";
+import { brandIslandTheme, brandsTheme } from "../src/fixtures.ts";
 import type { AdapterUnderTest, Read } from "../src/index.ts";
 import { readCssVariables, readJson } from "../src/readers.ts";
 import { describeConformance } from "../src/vitest.ts";
@@ -26,7 +27,7 @@ describe("what the suite looked at", () => {
       expect(r.counts["present"], a.name).toBeGreaterThan(150);
       expect(r.counts["default"], a.name).toBeGreaterThan(140);
       expect(r.counts["modes"], a.name).toBeGreaterThan(80);
-      expect(r.counts["determinism"], a.name).toBe(4);
+      expect(r.counts["determinism"], a.name).toBe(5);
       expect(r.counts["isolation"], a.name).toBe(1);
       expect(r.counts["clash"], a.name).toBe(1);
       for (const k of ["color", "length", "time", "shadow", "easing", "fontFamily", "fontWeight", "lineHeight", "opacity", "ratio", "strokeStyle"]) expect(r.counts[`kind:${k}`], `${a.name} ${k}`).toBeGreaterThan(0);
@@ -36,6 +37,23 @@ describe("what the suite looked at", () => {
       else expect(r.skipped.filter((s) => /^kind (gradient|transition|animation|keyframes)/.test(s))).toHaveLength(4);
     }
   }, 120_000);
+
+  it("M1.T4.S7: a theme with two brands (the generated brand mode) conforms for the toy, css and json: every token under every combination of theme and brand", async () => {
+    for (const [a, read, extra] of [[toy, readToy, {}], [css, readCssVariables, { expectedName: cssName }], [json, readJson, {}]] as const) {
+      const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, fixtures: [brandsTheme], ...extra });
+      expect(lines(r), a.name).toEqual([]);
+      // ink and soft print per theme and brand (2 x 3 each), plain and the spacing per brand (3 each); the alias reads the soft one by reference
+      expect(r.counts["modes"], a.name).toBe(18);
+    }
+  }, 60_000);
+
+  it("Q801: a brand-mode brand beside an island: the build prints, and toy, css and json conform on the theme's own model", async () => {
+    for (const [a, read, extra] of [[toy, readToy, {}], [css, readCssVariables, { expectedName: cssName }], [json, readJson, {}]] as const) {
+      const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, fixtures: [brandIslandTheme], ...extra });
+      expect(lines(r), a.name).toEqual([]);
+      expect(r.counts["modes"], a.name).toBeGreaterThan(0);
+    }
+  }, 60_000);
 
   it("the worked example holds 85 colours, every one compared", async () => {
     const worked = (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as Record<string, unknown>;

@@ -33,6 +33,7 @@ import type { Message } from "../messages/index.js";
 import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, whenOf } from "../messages/not-yet.js";
 import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
+import { BRAND_MODE } from "../model/brand-name.js";
 import { conditionKey } from "../model/condition.js";
 import type { ImpliedRegistry } from "../model/context.js";
 import { buildMerged } from "../model/merge.js";
@@ -55,7 +56,10 @@ import { settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameKinds } from "./kind-check.js";
 import { externalPaths, liveNotLiteral, liveTables, reportLive } from "./live.js";
 import { reportModes, withPadding } from "./padding.js";
-import type { BuildSummary } from "./padding.js";
+import type { BrandReport, BuildSummary } from "./padding.js";
+import { brandChanges, withBrandMode } from "./brand-mode.js";
+
+import { SELECTOR } from "../config/schema.js";
 import { readerOf, registerValues, resolveValues, valuesOf } from "./values.js";
 import { createCore, gapsOf } from "./adapter-core.js";
 import { tablesOf } from "../functions/tables.js";
@@ -90,6 +94,11 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
   locate?: Locator;
   /** The run's `--strict`: every `build.not-yet` warning is an error, over the `messages` map (conventions C40). */
   strict?: boolean;
+  /**
+   * The configured `selector` of each brand-mode brand, by brand name (a `themes` entry's `selector`, ADR 0001 decision 9): one class or one attribute. The selector printer is ready; the CLI fills this when it builds brand-mode children (M1.T4.S8).
+   * @internal not public API until then: no config key or raw-theme key reaches it today.
+   */
+  brandSelectors?: Readonly<Record<string, string>>;
 }
 
 export interface StageTrace {
@@ -160,6 +169,8 @@ interface State {
 
 interface BrandRun {
   name: string;
+  /** `mode`: a value of the generated `brand` mode of the main model; `island`: a brand call, printed by an adapter into a file of its own. */
+  route: "mode" | "island";
   theme: Dict;
   fresh?: ReadonlySet<string>;
   implied?: ImpliedRegistry;
@@ -277,6 +288,9 @@ function configNotYet(c: ResolvedConfig): Message[] {
   };
   if (c.root === ":host") key(NOT_YET_KEYS["rootHost"]!, "config.root");
   if (isPlain(c.budget) && (c.budget as Dict)["classAtoms"] !== undefined) key(NOT_YET_KEYS["classAtoms"]!, "config.budget.classAtoms");
+  // a `themes` entry with `route: "mode"` is a brand-mode child file: the main build does not read it yet, and says so once
+  const child = c.themes.findIndex((t) => t.kind === "mode");
+  if (child >= 0) key(NOT_YET_KEYS["modeChild"]!, `themes[${child}].route`);
   c.adapters.forEach((a, i) => {
     if (a.options["shadow"] !== undefined) key(NOT_YET_KEYS["shadow"]!, formatPath(["config", "adapters", i, "shadow"]));
     if (a.options["sourceMap"] !== undefined && a.options["sourceMap"] !== false) key(NOT_YET_KEYS["sourceMap"]!, formatPath(["config", "adapters", i, "sourceMap"]));
@@ -331,7 +345,7 @@ const mergeStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   // a chain with a JSON layer is read with the JSON grammar from here on (a JSON theme and a TS theme build to one model)
   s.grammar = r.grammar;
   s.fresh = new Set(r.fresh);
-  s.brands = r.brands.map((b: BrandMerge) => ({ name: b.name, theme: b.theme, fresh: new Set(b.fresh) }));
+  s.brands = r.brands.map((b: BrandMerge) => ({ name: b.name, route: b.route, theme: b.theme, fresh: new Set(b.fresh) }));
   if (added.some(isError)) s.stopped = true;
   return "ran";
 };
@@ -353,10 +367,30 @@ const impliedStage: StageFn = (s) => {
   return "ran";
 };
 
+/** The brand-mode checks of the theme: more than four brands share the main sheet (a warning, ADR 0003 decision 7), and a configured selector is one class or one attribute of a brand that is a value of the brand mode. */
+function brandModeMessages(s: State): Message[] {
+  const names = s.brands.filter((b) => b.route === "mode").map((b) => b.name);
+  const out: Message[] = [];
+  if (names.length > 4)
+    out.push(msg("build.brand-count", "brands", `${names.length} brands are values of the brand mode, so the main sheet holds all of them and is rebuilt when one changes (the warning is above 4)`, 'make the brands islands (brands: "island" in the config: one file each, loaded when used), or build each as a white-label theme of its own'));
+  const prefix = s.config?.prefix ?? "";
+  for (const [name, selector] of Object.entries(s.options.brandSelectors ?? {})) {
+    const entry = s.config?.themes.findIndex((t) => t.name === name) ?? -1;
+    const at = entry >= 0 ? `themes[${entry}].selector` : `brandSelectors.${name}`; // the config entry that writes it; the option has no file
+    if (!names.includes(name)) out.push(msg("config.selector", at, `${JSON.stringify(selector)} is the selector of ${name}, which is not a brand-mode brand of ${s.label}`, "name a brand that is a value of the brand mode (an island takes no selector, it is applied by its attribute)"));
+    else if (!SELECTOR.test(selector))
+      out.push(msg("config.selector", at, `${JSON.stringify(selector)} is not one class or one attribute selector: any other selector would change the brand's specificity`, `use the data attribute data-${prefix === "" ? "" : `${prefix}-`}brand="${name}" (no selector needed), or write one class (".acme") or one attribute ("[data-tenant=acme]")`));
+  }
+  return out;
+}
+
 const contextStage: StageFn = (s) => {
   const r = buildContext(s.merged as RawThemeInput, s.implied, settingsContext(s.grammars.subsystems, s.merged!));
   s.context = r.context;
-  emit(s, r.messages);
+  emit(s, [...r.messages, ...brandModeMessages(s)]);
+  // the brand-mode brands become the values of the generated `brand` mode (ADR 0003 decision 7); an island is a brand call
+  const names = s.brands.filter((b) => b.route === "mode").map((b) => b.name);
+  if (names.length > 0 && !r.messages.some((m) => m.code === "name.reserved" && m.path === `modes.${BRAND_MODE}`)) s.context = withBrandMode(s.context, names, Object.fromEntries(Object.entries(s.options.brandSelectors ?? {}).filter(([n, sel]) => names.includes(n) && SELECTOR.test(sel))));
   for (const b of s.brands) {
     const implied = impliedRegistry(b.theme as RawThemeInput, { grammar: s.grammar });
     const c = buildContext(b.theme as RawThemeInput, implied.implied, settingsContext(s.grammars.subsystems, b.theme));
@@ -440,16 +474,46 @@ const externalPrefixErrors = (tokens: readonly Token[], context: Context): Messa
 
 const liveChecks = (tokens: readonly Token[], context: Context): Message[] => [...liveTableErrors(tokens, context), ...liveLiteralErrors(tokens), ...externalPrefixErrors(tokens, context)];
 
+/** An island's token under the brand mode's `default` (an island resets the brand, Q457, Q801): the brand is no mode of its model, so it leaves `vary`, `dep` and the cells (the cells at `default` are the plain ones). */
+function pinBrand(t: Token): Token {
+  if (!(t.vary ?? []).includes(BRAND_MODE) && !(t.dep ?? []).includes(BRAND_MODE)) return t;
+  const dep = (t.dep ?? []).filter((m) => m !== BRAND_MODE);
+  const cells = (t.cells ?? []).filter((c) => c.modes[BRAND_MODE] === undefined || c.modes[BRAND_MODE] === "default").map((c) => ({ ...c, modes: Object.fromEntries(Object.entries(c.modes).filter(([m]) => m !== BRAND_MODE)) }));
+  const { cells: _drop, ...rest } = t;
+  return { ...rest, vary: (t.vary ?? []).filter((m) => m !== BRAND_MODE), dep, ...(dep.length > 0 && cells.length > 0 && { cells }) };
+}
+
+/** Per brand-mode brand, the tokens it changes: the tokens whose own value or tables differ, and those whose value under the brand differs from the theme's under any combination of the other modes they vary with (what depends on them, found by the graph, Q805). */
+function brandReports(brands: readonly BrandRun[], own: Readonly<Record<string, string[]>>, tokens: readonly Token[], at: (path: string, modes?: Record<string, string | boolean>) => unknown, context: Context): BrandReport[] {
+  const values = (m: string): (string | boolean)[] => {
+    const info = context.modes[m];
+    return info === undefined ? [] : info.kind === "values" ? [...info.values] : [false, true];
+  };
+  const combos = (t: Token): Record<string, string | boolean>[] =>
+    (t.vary ?? []).filter((m) => m !== BRAND_MODE).reduce<Record<string, string | boolean>[]>((acc, m) => acc.flatMap((c) => values(m).map((v) => ({ ...c, [m]: v }))), [{}]);
+  return brands.map((b) => {
+    const mine = new Set(own[b.name] ?? []);
+    const list = tokens.filter((t) => mine.has(t.path) || ((t.vary ?? []).includes(BRAND_MODE) && combos(t).some((c) => JSON.stringify(at(t.path, { ...c, [BRAND_MODE]: b.name })) !== JSON.stringify(at(t.path, c))))).map((t) => t.path);
+    return { name: b.name, route: "mode" as const, tokens: list };
+  });
+}
+
 /** The values (ADR 0008 decision 4, step 7): each token's reads, `vary`, `dep`, form and value per mode combination, over the theme and every brand, then the build-report checks on the finished model. */
 const valuesStage: StageFn = (s) => {
   emit(s, fluidPaths(s.merged!, s.grammar).map((p) => notYetKey(NOT_YET_KEYS["fluid"]!, p)));
   const subs = [CORE_SUBSYSTEM, ...s.grammars.subsystems];
   const brands = s.brands.filter((b) => b.context && b.tokens);
+  // the brand-mode brands become entries on the generated `brand` mode of the theme's tokens (brand-mode.ts); what the live and table checks read is the theme as written
+  const written = s.tokens!;
+  const modeBrands = brands.filter((b) => b.route === "mode");
+  const changes = brandChanges(written, modeBrands.map((b) => ({ name: b.name, tokens: b.tokens! })));
+  emit(s, changes.added.filter((a) => a.kind !== "fontFamily").map((a) => msg("merge.scoped-structure", `brands.${a.brand}.${a.path}`, `the brand ${a.brand} adds the token ${a.path}: a brand that shares the main sheet changes values and adds no token (a font family is the one exception)`, "make it an unscoped child (white-label) or add it to the parent")));
+  if (modeBrands.length > 0) s.tokens = changes.tokens;
   const r = resolveValues([{ scope: "", tokens: s.tokens!, context: s.context! }, ...brands.map((b) => ({ scope: `brands.${b.name}`, tokens: b.tokens!, context: b.context! }))], tablesOf(subs), s.context!.rootSize);
   s.tokens = r.tokens[0]!;
-  emit(s, [...r.messages[0]!, ...liveChecks(s.tokens, s.context!)]);
+  emit(s, [...r.messages[0]!, ...liveChecks(written, s.context!)]);
   brands.forEach((b, i) => {
-    b.tokens = r.tokens[i + 1]!;
+    b.tokens = b.route === "island" && modeBrands.length > 0 ? r.tokens[i + 1]!.map(pinBrand) : r.tokens[i + 1]!;
     emit(s, brandFound(s, b, [...r.messages[i + 1]!, ...liveChecks(b.tokens, b.context!)]));
   });
   if (s.model !== undefined) {
@@ -457,7 +521,7 @@ const valuesStage: StageFn = (s) => {
     // padding is decided here, once the tokens' own tables are final, over the theme and every brand (ADR 0003 decision 4, Q794); the rules stage builds its model from `s.context`, a brand's model from its own context
     const tables = tablesOf(subs);
     const modes = reportModes(s.model, (k) => tables.kindOf(k)?.fold === true, brands.map((b) => b.tokens!));
-    s.summary = { modes: modes.summary, live: reportLive(s.tokens) };
+    s.summary = { modes: modes.summary, live: reportLive(written), brands: brandReports(modeBrands, changes.changed, s.tokens, r.at[0]!, s.context!), ...(modeBrands.length > 0 && { brandRebuildsMain: true as const }) };
     s.context = withPadding(s.context!, modes.padded);
     s.model = { ...s.model, context: s.context };
     for (const b of brands) b.context = withPadding(b.context!, modes.padded);
@@ -468,7 +532,7 @@ const valuesStage: StageFn = (s) => {
   brands.forEach((b, i) => {
     const model: ThemeModel = { version: VERSION, context: b.context!, tokens: b.tokens!, rules: [] };
     registerValues(model, r.at[i + 1]!, r.query[i + 1]!);
-    s.brandModels.push({ name: b.name, model });
+    if (b.route === "island") s.brandModels.push({ name: b.name, model });
     emit(s, brandFound(s, b, runChecks(s.grammars.subsystems, model, r.query[i + 1]!, { theme: b.theme, brand: b.name })));
   });
   return "ran";
@@ -493,10 +557,51 @@ const rulesStage: StageFn = (s) => {
       const had = new Set(b.map(id));
       const by = new Map<string, Rule[]>();
       for (const r of a) if (!had.has(id(r))) by.set(`${r.source}|${r.owner.path}`, [...(by.get(`${r.source}|${r.owner.path}`) ?? []), r]);
-      return [...by.values()].map((rs) => msg("merge.scoped-structure", rs[0]!.source, `a scoped child ${verb} ${rs.length} rule${rs.length === 1 ? "" : "s"} of ${rs[0]!.owner.path} (first: ${conditionKey(rs[0]!.condition)})`, "write the structure in the parent, or move the change to an unscoped child"));
+      return [...by.values()].map((rs) => msg("merge.scoped-structure", rs[0]!.source, `a scoped child ${verb} ${rs.length} rule${rs.length === 1 ? "" : "s"} of ${rs[0]!.owner.path} (first: ${conditionKey(rs[0]!.condition)}): a part, an axis or an axis value`, "make it an unscoped child (white-label) or add it to the parent"));
     };
     const was = runStructures(s.grammars.subsystems, parent, { ...env, context: pc }).value;
     emit(s, [...side(structures.value, was, "adds"), ...side(was, structures.value, "removes")]);
+    // nor a token or a mode (an island and a brand-mode child share the page: what they print is values, ADR 0001 decision 9)
+    const units = unitDefaults(s.grammars.subsystems);
+    const parentTokens = runTokens(s.grammars.subsystems, parent, { grammar: s.grammar, context: pc, units }, buildTokens(parent as RawThemeInput, pc, { grammar: s.grammar, units }).tokens, []).value;
+    const had = new Set(parentTokens.map((t) => t.path));
+    const fresh = new Map<string, string[]>();
+    // a font family is the one token a scoped child may add (Q502: its faces are document-wide); every other addition or removal is an error
+    for (const t of s.tokens!) if (!had.has(t.path) && t.kind !== "fontFamily") fresh.set(t.source ?? t.path, [...(fresh.get(t.source ?? t.path) ?? []), t.path]);
+    const fix = "make it an unscoped child (white-label) or add it to the parent";
+    // the parts, axes and axis values of the components (the rules of components are not built yet: the raw theme says what each holds)
+    const shape = (theme: Dict): Set<string> => {
+      const out = new Set<string>();
+      const comps = theme["components"];
+      if (isPlain(comps))
+        for (const [c, comp] of Object.entries(comps)) {
+          if (!isPlain(comp)) continue;
+          out.add(`components.${c}`);
+          if (isPlain(comp["parts"])) for (const p of Object.keys(comp["parts"])) out.add(`components.${c}.parts.${p}`);
+          if (isPlain(comp["axes"]))
+            for (const [a, axis] of Object.entries(comp["axes"])) {
+              out.add(`components.${c}.axes.${a}`);
+              if (isPlain(axis)) for (const v of Object.keys(axis)) out.add(`components.${c}.axes.${a}.${v}`);
+            }
+        }
+      return out;
+    };
+    const before = shape(parent);
+    const after = shape(t);
+    const what = (p: string): string => (/\.parts\./.test(p) ? "part" : /\.axes\.[^.]+\.[^.]+$/.test(p) ? "axis value" : /\.axes\./.test(p) ? "axis" : "component");
+    for (const p of after) if (!before.has(p)) emit(s, [msg("merge.scoped-structure", p, `a scoped child adds the ${what(p)} ${p}`, fix)]);
+    for (const p of before) if (!after.has(p)) emit(s, [msg("merge.scoped-structure", p, `a scoped child removes the ${what(p)} ${p}`, fix)]);
+    const mine = new Set(s.tokens!.map((t) => t.path));
+    const gone = parentTokens.filter((t) => !mine.has(t.path)).map((t) => t.path);
+    if (gone.length > 0) emit(s, [msg("merge.scoped-structure", gone[0]!, gone.length === 1 ? `a scoped child removes the token ${gone[0]}` : `a scoped child removes ${gone.length} tokens (first: ${gone[0]})`, fix)]);
+    for (const [at, paths] of fresh) emit(s, [msg("merge.scoped-structure", at, paths.length === 1 ? `a scoped child adds the token ${paths[0]}` : `a scoped child adds ${paths.length} tokens (first: ${paths[0]})`, fix)]);
+    for (const [name, info] of Object.entries(s.context!.modes)) {
+      if (info.generated === true) continue;
+      const was = pc.modes[name];
+      const values = (i: typeof info): readonly (string | boolean)[] => (i.kind === "values" ? i.values : [true]);
+      if (was === undefined) emit(s, [msg("merge.scoped-structure", `modes.${name}`, `a scoped child adds the mode ${name}`, fix)]);
+      else if (info.kind === "values" && was.kind === "values") for (const v of info.values) if (!values(was).includes(v)) emit(s, [msg("merge.scoped-structure", `modes.${name}`, `a scoped child adds the value ${v} to the mode ${name}`, fix)]);
+    }
   }
   s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: structures.value };
   return "stub";

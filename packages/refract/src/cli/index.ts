@@ -107,6 +107,12 @@ function liveLines(summary: BuildSummary, prefix = ""): string[] {
   return [`${prefix}live: ${summary.live.map((t) => `${t.seed} (${plural(t.tokens, "token")})`).join(", ")}: printed over the seed's variable, re-resolved by the browser`];
 }
 
+/** The text form of the brand-mode brands: one line per brand (the tokens it changes), then the rebuild note once. */
+function brandLines(summary: BuildSummary, prefix = ""): string[] {
+  if (summary.brands.length === 0) return [];
+  return [...summary.brands.map((b) => `${prefix}brand ${b.name}: changes ${plural(b.tokens.length, "token")}`), ...(summary.brandRebuildsMain === true ? [`${prefix}a brand change rebuilds the main sheet: every brand's values are folded into it (goal 6's exception); use islands where each brand needs its own file`] : [])];
+}
+
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
 function finish(r: Run, code: number, messages: Message[], result?: unknown, summary?: string): number {
   const c = counts(messages);
@@ -361,7 +367,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       messages.push(m);
     }
     results.push({ theme: t, outputs: result.outputs });
-    if (result.summary !== undefined) summaries.push({ theme: t.name, modes: result.summary.modes, live: result.summary.live });
+    if (result.summary !== undefined) summaries.push({ theme: t.name, modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
 
   // the files: whatever the instances printed is written, even when another instance failed (ADR 0006 decision 2)
@@ -383,7 +389,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const code = messages.some((m) => m.level === "error") ? 1 : 0;
   const outs = built.map((t) => t.out!);
   const out = outs[0] ?? rc.out;
-  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
+  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");
   return finish(r, code, messages, { files, out, summary: { themes: summaries } }, summaryText);
 }

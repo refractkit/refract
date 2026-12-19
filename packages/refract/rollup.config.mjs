@@ -13,8 +13,10 @@ const lib = {
   },
   output: [
     { dir: 'dist', format: 'cjs', sourcemap: false, exports: 'named', entryFileNames: '[name].cjs.js', chunkFileNames: '_[name]-[hash].cjs.js' },
-    { dir: 'dist', format: 'esm', sourcemap: false, exports: 'named', entryFileNames: '[name].esm.js', chunkFileNames: '_[name]-[hash].esm.js' }
+    { dir: 'dist', format: 'esm', sourcemap: false, exports: 'named', entryFileNames: '[name].esm.js', chunkFileNames: '_[name]-[hash].esm.js', manualChunks: (id) => (id.endsWith('/messages/codes.ts') ? 'codes' : undefined) }
   ],
+  // the codes table is its own chunk and has no side effect: an entry that raises no core code (the adapter entry) does not carry it
+  treeshake: { moduleSideEffects: (id) => !id.endsWith('/messages/codes.ts') },
   plugins: [external(), typescript({ tsconfig: './tsconfig.json' }), terser()]
 };
 

@@ -103,8 +103,8 @@ describe("the toy token adapter, through the built package exports", () => {
     expect(Object.keys(skipped.tokens())).toContain("colors.ink");
   });
 
-  it("a brand is printed as its own call: its files under brands/<name>/, its own values", async () => {
-    const { files, tokens } = await run(theme({ brands: { ocean: { colors: { plain: "#0369a1" } } } }));
+  it("an island brand is printed as its own call: its files under brands/<name>/, its own values", async () => {
+    const { files, tokens } = await run(theme({ brands: { ocean: { route: "island", colors: { plain: "#0369a1" } } } }));
     expect(Object.keys(files).sort()).toEqual(["brands/ocean/tokens.json", "tokens.json"]);
     expect(tokens()["colors.plain"].value).toBe("#336699");
     expect(tokens("brands/ocean/tokens.json")["colors.plain"].value).toBe("#0369a1");

@@ -10,7 +10,9 @@ import { evaluateChain } from "../functions/evaluate.js";
 import type { Tables } from "../functions/tables.js";
 import type { FnValue, ValuesQuery } from "../subsystem.js";
 import { message } from "../messages/make.js";
+
 import type { Message } from "../messages/index.js";
+import { BRAND_MODE } from "../model/brand-name.js";
 import type { Cell, Computed, Context, Expr, Form, Override, Read, ThemeModel, Token } from "../model/types.js";
 
 /** One theme or brand: its full token set and its context. `scope` is "" for the theme and `brands.<name>` for a brand. */
@@ -187,9 +189,11 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       const n = nodes.get(t.path) ?? { own: new Set(), edges: new Map(), where: new Map() };
       nodes.set(t.path, n);
       for (const o of t.overrides) for (const m of Object.keys(o.condition.mode ?? {})) n.own.add(m);
-      for (const e of exprsOf(t)) {
+      // an entry on the generated `brand` mode holds a brand's own expression: its reads are the brand's (`brands.<name>`), not the theme's
+      const scoped: [Expr, string][] = [[t.value, l.scope], ...t.overrides.map((o): [Expr, string] => [o.value, typeof o.condition.mode?.["brand"] === "string" && l.scope === "" ? `brands.${o.condition.mode["brand"]}` : l.scope])];
+      for (const [e, scope] of scoped) {
         edgesOf(li, t, e, n.edges);
-        for (const p of refsOf(e)) n.where.set(p, (n.where.get(p) ?? new Set()).add(l.scope === "" ? "the theme" : l.scope));
+        for (const p of refsOf(e)) n.where.set(p, (n.where.get(p) ?? new Set()).add(scope === "" ? "the theme" : scope));
       }
     }
   });
@@ -238,7 +242,11 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
   const outTokens = layers.map((layer, li): Token[] => {
     const map = maps[li]!;
     const found = new Set<string>();
+    // the theme's layer evaluates a brand's entries on the generated `brand` mode too, but what the evaluation sees under a brand is the brand layer's to report (its own run, with the brand's paths): it is not recorded twice
+    let quiet = 0;
+    const quietAt = (combo: Combo): boolean => li === 0 && typeof combo[BRAND_MODE] === "string" && combo[BRAND_MODE] !== defOf(li, BRAND_MODE);
     const report = (m: Message): void => {
+      if (quiet > 0) return;
       const key = `${m.code}|${m.path}|${m.problem}`;
       if (found.has(key)) return;
       found.add(key);
@@ -253,7 +261,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
     const at = (combo: Combo, m: string): Mode | undefined => combo[m] ?? defOf(li, m);
     const memo = new Map<string, V | null>();
     const busy = new Set<string>();
-    const keyOf = (path: string, combo: Combo): string => `${path}|${(vary.get(path) ?? []).map((m) => String(at(combo, m))).join(",")}`;
+    const keyOf = (path: string, combo: Combo): string => `${quietAt(combo) ? "q|" : ""}${path}|${(vary.get(path) ?? []).map((m) => String(at(combo, m))).join(",")}`;
 
     const pick = (t: Token, combo: Combo): { index: number; value: Expr; source: string } => {
       const { index, override } = pickOverride(t, (m) => at(combo, m));
@@ -279,7 +287,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       if (v.kind === "css") return v as unknown as V;
       if (keywordColour(e)) return undefined;
       const fitted = tables.kindOf(t.kind)?.normalize?.(v, { path, seed: false });
-      if (fitted?.mapped) mapped.add(t.path);
+      if (fitted?.mapped && quiet === 0) mapped.add(t.path);
       const n = fitted?.value ?? v;
       return v.kind === "color" && isColourValue(n) ? { kind: "color", value: n } : (n as V);
     };
@@ -299,6 +307,15 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
     };
 
     function evaluate(t: Token, e: Expr, combo: Combo, path: string): V | undefined {
+      const q = quietAt(combo);
+      if (q) quiet++;
+      try {
+        return evaluateAt(t, e, combo, path);
+      } finally {
+        if (q) quiet--;
+      }
+    }
+    function evaluateAt(t: Token, e: Expr, combo: Combo, path: string): V | undefined {
       if (e.kind === "literal") return literal(t, e, path);
       if (e.kind === "ref") return val(e.path, combo);
       if (e.kind === "struct") {
@@ -341,12 +358,12 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       for (const m of r.messages) if (m.level === "error") report(m);
       for (const d of r.data) {
         const key = `${t.path}|${d.path}|${JSON.stringify(d.data)}`;
-        if (!dataSeen.has(key)) {
+        if (!dataSeen.has(key) && quiet === 0) {
           dataSeen.add(key);
           data.push({ token: t.path, path: d.path, data: d.data });
         }
       }
-      if (r.mapped) {
+      if (r.mapped && quiet === 0) {
         mapped.add(t.path);
         const [was, now] = [computedOf(r.unmapped), computedOf(r.value)];
         const key = `${t.path}|${JSON.stringify(was)}|${JSON.stringify(now)}`;
