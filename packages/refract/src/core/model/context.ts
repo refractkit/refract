@@ -271,13 +271,14 @@ const detail = (e: StateEntry) => (Array.isArray(e) ? {} : (e as { as?: string; 
  * state does): the grammar's `STATE_ARIA` forms, plus `aria-current` and `aria-invalid` (any value). Any other attribute (`aria-busy`)
  * is no core state's, so it is in the base band, before the band's core states.
  */
-const ARIA_ATTRIBUTE_STATE: Readonly<Record<string, string>> = { current: "current", invalid: "invalid" };
+export const ARIA_ATTRIBUTE_STATE: Readonly<Record<string, string>> = { current: "current", invalid: "invalid" };
 interface Rank {
   band: number;
   position: number;
 }
 const rankOfCore = (s: string): Rank => ({ band: BANDS.indexOf(CORE_STATE_BANDS[s]!), position: CORE_POSITION[s]! });
-const BASE_UNOWNED: Rank = { band: 0, position: -1 };
+/** A member no core state owns (`data`, `class`, another `aria`): the base band's last place, after `autofill` (S0 §4.1, Q876). */
+const BASE_UNOWNED: Rank = { band: 0, position: CORE_BANDS.base.length };
 const later = (a: Rank, b: Rank): Rank => (b.band > a.band || (b.band === a.band && b.position > a.position) ? b : a);
 const attrPairs = (v: NonNullable<StateMember["aria"]>, whenBare: string): [string, string][] =>
   typeof v === "string" ? [[v, whenBare]] : Array.isArray(v) ? (v as readonly string[]).map((a) => [a, whenBare] as [string, string]) : Object.entries(v as Record<string, string | undefined>).map(([a, x]) => [a, x ?? whenBare] as [string, string]);

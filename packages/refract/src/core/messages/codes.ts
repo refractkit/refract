@@ -87,6 +87,8 @@ export const CODES = {
   "build.mixin-cycle": code("error", "build", "mixin-cycle"),
   "build.axis-unknown": code("error", "build", "axis-unknown"),
   "condition.use-merge": code("error", "condition", "use-merge"),
+  "condition.duplicate": code("error", "condition", "duplicate"),
+  "build.pseudo-content": code("error", "build", "pseudo-content"),
   "build.mode-bind-default": code("error", "build", "mode-bind-default"),
   "build.mode-bind-overlap": code("note", "build", "mode-bind-overlap"),
   "build.mode-bind-query": code("error", "build", "mode-bind-query"),

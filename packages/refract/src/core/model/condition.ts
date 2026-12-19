@@ -282,3 +282,64 @@ export function parseIf(raw: RawIf | RawTokenIf, options: CanonicalOptions = {})
   }
   return canonicalize(out as Condition, options);
 }
+
+// ---- the short condition string (conventions C13, Q232; step 141)
+
+const kebabState = (s: string): string => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const rangeText = (r: Range): string =>
+  r.only !== undefined ? `only-${r.only}` : r.min !== undefined && r.max !== undefined ? `${r.min}-to-${r.max}` : r.max !== undefined ? `max-${r.max}` : String(r.min);
+const pairs = (m: Readonly<Record<string, string | true>> | undefined, f: (k: string, v: string | true) => string): string[] =>
+  Object.keys(m ?? {}).sort().map((k) => f(k, m![k]!));
+
+export interface TextOptions {
+  /** The component the condition is read in: its own parts print unqualified (`within(root/hover)`). */
+  readonly component?: string;
+  /** A state's rank for "states in state order" (band, then position); code point when absent. */
+  readonly rank?: (state: string) => number;
+  /** The axes registry: an on/off axis (`values: [true]`) prints its name alone (`elevated`); without it every axis prints `name=value`. */
+  readonly axes?: Readonly<Record<string, Readonly<Record<string, { readonly values: readonly unknown[] }>>>>;
+}
+/**
+ * A condition as its C13 short string, keys in C10 order joined by `:` (`kind=soft:hover`, `within(root/hover)`, `md-to-lg`,
+ * `any(hover,focus-within)`, `hover::before`); `base` for no condition. For messages and the manifest, never an identity (C12).
+ */
+export function conditionText(c: Condition, o: TextOptions = {}): string {
+  const part = (p: string): string => (o.component !== undefined && p.startsWith(`${o.component}.`) ? p.slice(o.component.length + 1) : p);
+  const byRank = (xs: readonly string[]): string[] => [...xs].sort((a, b) => (o.rank ? o.rank(a) - o.rank(b) : 0) || (a < b ? -1 : a > b ? 1 : 0));
+  const states = (s: StateSet | undefined): string[] => [
+    ...byRank(s?.all ?? []).map(kebabState),
+    ...(s?.any ? [`any(${byRank(s.any).map(kebabState).join(",")})`] : []),
+    ...(s?.not?.length ? [`not(${byRank(s.not).map(kebabState).join(",")})`] : []),
+  ];
+  const onOff = (comp: string | undefined, a: string): boolean => {
+    const v = comp !== undefined ? o.axes?.[`components.${comp}`]?.[a]?.values : undefined;
+    return v !== undefined && v.length === 1 && v[0] === true;
+  };
+  const axisTerms = (m: Subject["axis"], comp: string | undefined) => pairs(m, (k, v) => (onOff(comp, k) && String(v) === "true" ? k : `${k}=${v}`));
+  const subject = (s: Subject): string[] => [
+    ...pairs(s.aria, (k, v) => (v === "true" ? `aria-${k}` : `aria-${k}=${v}`)),
+    ...axisTerms(s.axis, s.part?.includes(".") ? s.part.split(".")[0] : o.component),
+    ...states(s.state),
+    ...((s as Within).has ? [`has(${inner((s as Within).has!)})`] : []),
+    // a read that keeps a disabled subject (A0004.4) is another identity: its string says so (Q877)
+    ...((s as Within).disabled ? ["with-disabled"] : []),
+  ];
+  const inner = (s: Subject): string => {
+    const t = subject(s).join(":");
+    return s.part !== undefined ? (t ? `${part(s.part)}/${t}` : part(s.part)) : t;
+  };
+  const terms: string[] = [
+    ...(c.at ? [rangeText(c.at)] : []),
+    ...Object.keys(c.container ?? {}).sort().map((n) => `@${n}/${rangeText(c.container![n]!)}`),
+    ...pairs(c.data as Readonly<Record<string, string | true>> | undefined, (k, v) => (v === "" || v === true ? `data-${k}` : `data-${k}=${v}`)),
+    ...pairs(c.aria, (k, v) => (v === "true" ? `aria-${k}` : `aria-${k}=${v}`)),
+    ...axisTerms(c.axis, o.component),
+    ...pairs(c.mode as Readonly<Record<string, string | true>> | undefined, (k, v) => (v === true ? `mode.${k}` : `mode.${k}=${v}`)),
+    ...states(c.state),
+    ...(c.env ?? []).map((e) => (typeof e === "string" ? e : e.dir)),
+    ...(c.has ? [`has(${inner(c.has)})`] : []),
+    ...(c.within ? [`within(${inner(c.within)})`] : []),
+  ];
+  const text = terms.join(":");
+  return c.pseudo !== undefined ? `${text}::${c.pseudo}` : text || "base";
+}

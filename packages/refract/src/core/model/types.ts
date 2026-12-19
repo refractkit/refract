@@ -511,7 +511,7 @@ export interface StateInfo {
    */
   readonly band: Band;
   /**
-   * The place within the band (ADR 0004 decision 7, key 2): a core state's index in its band; an alias takes `as`'s, else its latest member's; -1 is before the band's core states (a member no core state owns).
+   * The place within the band (ADR 0004 decision 7, key 2): a core state's index in its band; an alias takes `as`'s, else its latest member's; a member no core state owns sits at the base band's last place, after `autofill` (Q876).
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly position: number;
