@@ -5,7 +5,7 @@
 // kinds are filled by later steps.
 import { kebab } from "../names/index.js";
 import { clashText, formatPath } from "../schema/index.js";
-import { BIND_FEATURE_TEXT, CORE_BANDS, CORE_STATES, parseBind, STATE_ARIA } from "../grammar/conditions.js";
+import { BIND_FEATURE_TEXT, CORE_BANDS, CORE_STATES, ENV, parseBind, STATE_ARIA } from "../grammar/conditions.js";
 import { PSEUDOS } from "../grammar/component.js";
 import { parseLength, px, sameWidthText } from "../grammar/context.js";
 import { isPlain } from "../schema/builder.js";
@@ -372,6 +372,36 @@ function buildStates(written: Raw["states"], messages: Message[]): StateInfo[] {
   return out;
 }
 
+/**
+ * The names a `hover:`-style prefix or a condition could read two ways (ADR 0007 decision 4's one namespace, ADR 0004 decision 5, M1.T5.S12), compared in their kebab form (`reducedMotion` is `reduced-motion`):
+ * an alias against the theme's breakpoints, its declared containers, the env values and the listed mode values; and a breakpoint or a declared container against the core states and the env values (Q914; against an alias it is the alias's message).
+ * Containers a component establishes and container sizes are not in it (Q913); a mode value may share a name with a breakpoint, a size or another mode's value (Q417's `name=value`). The generated `brand` mode's values are brand names.
+ * Core states are `build.state-core`'s, a direction the shape check's. Rest of ADR 0007 decision 4's list (the `max-`, `only-`, `group-` prefixes against the namespace, utility-family names) is the utilities step's.
+ */
+function checkNamespace(raw: Raw, context: Context, messages: Message[]): void {
+  const first = (m: Map<string, string>, name: string, what: string): void => void (m.has(kebab(name)) || m.set(kebab(name), what));
+  const declared = Object.keys((raw.containers ?? {}) as object).filter((c) => !c.startsWith("$"));
+  const env = new Map<string, string>();
+  for (const e of ENV) first(env, e, `the env value ${JSON.stringify(e)}`);
+  const aliases = context.vocabulary.states.filter((s) => !s.core);
+  const reads = new Map<string, string>(env);
+  for (const b of context.breakpoints) first(reads, b.name, `the breakpoint ${JSON.stringify(b.name)}`);
+  for (const c of declared) first(reads, c, `the container ${JSON.stringify(c)}`);
+  for (const [m, info] of Object.entries(context.modes)) if (info.kind === "values" && info.generated !== true) for (const v of info.values) first(reads, v, `the value ${JSON.stringify(v)} of the mode ${JSON.stringify(m)}`);
+  const why = "breakpoint, container, alias, state, env and mode-value names share one namespace";
+  for (const s of aliases) {
+    const owner = reads.get(kebab(s.name));
+    if (owner !== undefined) messages.push(msg("name.clash", `states.${s.name}`, `the alias ${JSON.stringify(s.name)} is also ${owner}: ${why}`, "rename the alias"));
+  }
+  const states = new Map<string, string>(env);
+  for (const s of context.vocabulary.states) if (s.core) first(states, s.name, `the core state ${JSON.stringify(s.name)}`); // an alias against a breakpoint or container is told once, at the alias
+  const prefixes: [string, string, string][] = [...context.breakpoints.map((b) => [b.name, `breakpoints.${b.name}`, "breakpoint"] as [string, string, string]), ...declared.map((c) => [c, `containers.${c}`, "container"] as [string, string, string])];
+  for (const [name, path, what] of prefixes) {
+    const owner = states.get(kebab(name));
+    if (owner !== undefined) messages.push(msg("name.clash", path, `the ${what} ${JSON.stringify(name)} is also ${owner}: a prefix such as ${kebab(name)}: would read two things (${why})`, `rename the ${what}`));
+  }
+}
+
 // ---- the context
 
 /**
@@ -396,5 +426,6 @@ export function buildContext(raw: Raw, implied?: ImpliedRegistry, extras: Partia
     ...(raw.external?.prefix !== undefined && { external: { prefix: raw.external.prefix } }),
     ...extras,
   };
+  checkNamespace(raw, context, messages);
   return { context, messages };
 }

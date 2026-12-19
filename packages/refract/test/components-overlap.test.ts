@@ -12,7 +12,7 @@ const BASE: R = {
   format: 2,
   breakpoints: { sm: 640, md: 768, lg: 1024, xl: 1280 },
   modes: { theme: ["light", "dark"], density: ["comfortable", "compact"] },
-  states: { highlighted: { as: "focusVisible", members: [{ data: "highlighted" }] }, opened: [{ data: { state: "open" } }], closed: [{ data: { state: "closed" } }] },
+  states: { highlighted: { as: "focusVisible", members: [{ data: "highlighted" }] }, opened: [{ data: { state: "open" } }], closed: [{ data: { state: "shut" } }] },
 };
 const run = async (theme: R) => {
   const r = await build({ ...BASE, ...theme } as never, NONE);
@@ -70,7 +70,7 @@ describe("S0 §4.4: no error", () => {
     ["only md against { min sm, max lg } (contained)", { at: { only: "md" } }, { at: { min: "sm", max: "lg" } }],
     ["only md against { min md, max xl } (contained)", { at: { only: "md" } }, { at: { min: "md", max: "xl" } }],
     ["the aliases opened / closed", { state: "opened" }, { state: "closed" }],
-    ["a bare data name against one of its values: the narrower sorts last (Q881)", { data: "state" }, { data: { state: "open" } }],
+    ["a bare data name against one of its values: the narrower sorts last (Q881)", { data: "state" }, { data: { state: "ajar" } }],
     ["any [checked, pressed] against both (Q881)", { state: { any: ["checked", "pressed"] } }, { state: ["checked", "pressed"] }],
     ["reduced-motion against motion-safe", { env: "reduced-motion" }, { env: "motion-safe" }],
     ["an alias against the raw attribute value it excludes", { state: "opened" }, { data: { state: "closed" } }],

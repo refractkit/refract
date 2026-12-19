@@ -980,6 +980,12 @@ function mergeWith(parent: object, child: object, options: MergeOptions, route: 
     if (C["brands"] !== undefined)
       ctx.messages.push(msg("merge.scoped-brands", "brands", `${route === "island" ? "an island" : "a brand-mode child"} can't write brands: only an unscoped child adds or removes a brand`, "move the brands to the unscoped theme, or remove route to make this child unscoped"));
     delete merged["brands"];
+    // the states are the page's vocabulary (ADR 0004 decision 5, Q444): a scoped child may not touch them, and the merged theme keeps its parent's
+    if (C["states"] !== undefined) {
+      ctx.messages.push(msg("merge.scoped-structure", "states", `${route === "island" ? "the island" : "the brand-mode child"}${options.name !== undefined ? ` ${options.name}` : ""} can't write states: a state name means one selector set in every component of the page`, "move the states to the unscoped theme, or remove route to make this child unscoped; even a restatement of the parent's states is refused"));
+      if (P["states"] === undefined) delete merged["states"];
+      else merged["states"] = clone(P["states"]);
+    }
   }
   checkRemoved(P, merged, options.grammar, ctx.messages);
   if (route === "island" || route === "mode") pageWideEntries(root, P, merged, ctx);

@@ -33,6 +33,7 @@ import type { Message } from "../messages/index.js";
 import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, whenOf } from "../messages/not-yet.js";
 import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
+import { checkMemberSpelling } from "../model/state-spelling.js";
 import { axesRegistry, checkComponentNames, checkGlobalNames, composeEntries, lowerComponents, lowerGlobals } from "../model/components.js";
 import type { Entry } from "../model/components.js";
 import { findDuplicates, placeParts, pseudoContent } from "../model/places.js";
@@ -720,6 +721,7 @@ const rulesStage: StageFn = (s) => {
   const structures = runStructures(s.grammars.subsystems, t, env);
   emit(s, structures.messages);
   // components and mixins to entries (M1.T5.S1); band, order and the `Rule`s come with T5.S2/S3, so nothing is printed from them yet
+  emit(s, checkMemberSpelling(t, s.context!));
   const lowered = lowerComponents(t);
   emit(s, [...lowered.messages, ...lowered.responsive.map((p) => notYetKey(NOT_YET_KEYS["responsive"]!, p))]);
   s.entries = [...lowered.entries];
