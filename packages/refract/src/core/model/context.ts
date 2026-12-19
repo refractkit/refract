@@ -91,13 +91,31 @@ function buildBreakpoints(raw: Raw["breakpoints"], messages: Message[]): Breakpo
   return out.sort((a, b) => a.px - b.px);
 }
 
+/** The parts that establish a container: a name from `containers`, or `true` for the component's own name on the shared `$sizes` (ADR 0004 decision 2, Q431). A component with no `parts` is its own `root`. */
+export function establishers(raw: Raw): { name: string; component: string; part: string; source: string; own: boolean }[] {
+  const out: { name: string; component: string; part: string; source: string; own: boolean }[] = [];
+  for (const [component, c] of Object.entries((raw as { components?: Record<string, unknown> }).components ?? {})) {
+    if (component === "mixins" || !isPlain(c)) continue;
+    const parts: [string, unknown, string][] = isPlain(c["parts"]) ? Object.entries(c["parts"]).map(([k, v]) => [k, v, `components.${component}.parts.${k}.container`]) : [["root", c, `components.${component}.container`]];
+    for (const [part, p, path] of parts) {
+      const v = isPlain(p) ? p["container"] : undefined;
+      if (v === true) out.push({ name: component, component, part, source: path, own: true });
+      else if (typeof v === "string") out.push({ name: v, component, part, source: path, own: false });
+    }
+  }
+  return out;
+}
 /** The components whose parts say `container: true`: each establishes a container named after the component, on the shared `$sizes` (ADR 0004 decision 2, Q431). */
 export function componentContainers(raw: Raw): string[] {
-  const parts = (c: unknown): unknown[] => (isPlain(c) && isPlain(c["parts"]) ? Object.values(c["parts"]) : []);
-  return Object.entries((raw as { components?: Record<string, unknown> }).components ?? {}).filter(([, c]) => parts(c).some((p) => isPlain(p) && p["container"] === true)).map(([n]) => n);
+  return [...new Set(establishers(raw).filter((e) => e.own).map((e) => e.component))];
 }
 
-function buildContainers(raw: Raw["containers"], rootSize: number, messages: Message[]): Container[] {
+const byName = (raw: Raw): Map<string, { component: string; part: string; source: string }[]> => {
+  const m = new Map<string, { component: string; part: string; source: string }[]>();
+  for (const e of establishers(raw)) m.set(e.name, [...(m.get(e.name) ?? []), e]);
+  return m;
+};
+function buildContainers(raw: Raw["containers"], rootSize: number, messages: Message[], by0: ReadonlyMap<string, { component: string; part: string; source: string }[]> = new Map()): Container[] {
   if (raw === undefined) return [];
   const shared = raw.$sizes;
   const sized = (owner: string, m: Record<string, number | string> | undefined) => {
@@ -122,7 +140,8 @@ function buildContainers(raw: Raw["containers"], rootSize: number, messages: Mes
   for (const [name, entry] of Object.entries(raw)) {
     if (name === "$sizes" || entry === undefined) continue;
     const e = entry as { type?: "inline-size" | "size"; sizes?: Record<string, number | string> };
-    out.push({ name, type: e.type ?? "inline-size", sizes: sized(e.sizes ? `containers.${name}.sizes` : "containers.$sizes", e.sizes ?? shared) });
+    const by = (by0.get(name) ?? []).map(({ component, part, source }) => ({ component, part, source }));
+    out.push({ name, type: e.type ?? "inline-size", sizes: sized(e.sizes ? `containers.${name}.sizes` : "containers.$sizes", e.sizes ?? shared), ...(by.length > 0 && { establishedBy: by }) });
   }
   return out;
 }
@@ -415,7 +434,7 @@ export function buildContext(raw: Raw, implied?: ImpliedRegistry, extras: Partia
   const containers = { ...(implied?.containers as object), ...Object.fromEntries(componentContainers(raw).map((n) => [n, {}])), ...(raw.containers as object) } as Raw["containers"];
   const context: Context = {
     breakpoints: buildBreakpoints(raw.breakpoints ?? implied?.breakpoints, messages),
-    containers: buildContainers(Object.keys(containers ?? {}).length > 0 ? containers : undefined, rootSize, messages),
+    containers: buildContainers(Object.keys(containers ?? {}).length > 0 ? containers : undefined, rootSize, messages, byName(raw)),
     modes: buildModes(raw.modes, implied?.modes, messages),
     vocabulary: { states: buildStates(raw.states, messages), pseudoElements: [...PSEUDOS] },
     kinds: [],

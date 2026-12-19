@@ -95,6 +95,8 @@ export const CODES = {
   "cascade.axis-tie": code("note", "cascade", "axis-tie"),
   "cascade.overlap": code("error", "cascade", "overlap"),
   "cascade.container-order": code("note", "cascade", "container-order"),
+  "cascade.own-container": code("warning", "cascade", "own-container"),
+  "cascade.container-height": code("warning", "cascade", "container-height"),
   "cascade.has-nesting": code("note", "cascade", "has-nesting"),
   "cascade.disabled-paint": code("warning", "cascade", "disabled-paint"),
   "cascade.sets-conflict": code("error", "cascade", "sets-conflict"),

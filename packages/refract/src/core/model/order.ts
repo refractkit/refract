@@ -397,7 +397,7 @@ export function componentRules(parts: readonly PlacedPart[], entries: readonly E
       });
     }
   }
-  messages.push(...setsConflicts(rules, o.context));
+  messages.push(...setsConflicts(rules, o.context), ...containerChecks(rules, o.context));
   return { rules, messages };
 }
 
@@ -442,6 +442,57 @@ export function globalRules(entries: readonly Entry[], o: OrderContext): { rules
     }
   }
   return { rules, messages };
+}
+
+/** A value that sizes nothing: the keyword `auto`. */
+const isAuto = (d: Declaration): boolean => d.value.kind === "literal" && ["css", "string"].includes(d.value.value.kind) && String((d.value.value as { text?: string; value?: unknown }).text ?? (d.value.value as { value?: unknown }).value).trim() === "auto";
+/** The properties that give a part a height (or one from its content size or its aspect), and the ones written as a pair. */
+const HEIGHT = new Set(["height", "blockSize", "minHeight", "minBlockSize", "aspectRatio", "containIntrinsicSize", "containIntrinsicBlockSize", "containIntrinsicHeight", "inset", "insetBlock"]);
+const BUILD_WRITES = new Set(["container", "containerType", "containerName"]);
+
+/** The mixin rules a part rule reaches through `use`, transitively (a mixin's own `use` too). */
+function viaUse(rule: Rule, rules: readonly Rule[]): Rule[] {
+  const out: Rule[] = [];
+  const seen = new Set<string>();
+  const visit = (r: Rule): void => {
+    for (const u of r.use ?? []) {
+      if (seen.has(u)) continue;
+      seen.add(u);
+      for (const m of rules) if (m.owner.kind === "mixin" && m.owner.path === u) { out.push(m); visit(m); }
+    }
+  };
+  visit(rule);
+  return out;
+}
+
+/**
+ * The container checks (ADR 0004 decision 4, ADR 0002 decision 13; Q432, Q921, Q923), over the establishing part's own rules and the mixin rules they use; a rule on a
+ * pseudo-element is left out (a `::before` may query its originating element's container, and its height is not the part's).
+ * - a part that queries a container it establishes reads the nearest outer one, since an element never matches its own container (`cascade.own-container`, warning);
+ * - a `size` container whose establishing part gives no height (`cascade.container-height`, warning; `auto` gives none);
+ * - a `container`, `containerType` or `containerName` in `css` of an establishing part: the build writes them (`name.clash`, error).
+ */
+function containerChecks(rules: readonly Rule[], context: Context): Message[] {
+  const out: Message[] = [];
+  for (const c of context.containers)
+    for (const e of c.establishedBy ?? []) {
+      const own = rules.filter((r) => r.owner.kind === "part" && r.owner.path === `components.${e.component}` && r.part === e.part && r.condition.pseudo === undefined);
+      const all = [...own, ...own.flatMap((r) => viaUse(r, rules)).filter((m) => m.condition.pseudo === undefined)];
+      for (const r of all)
+        if (r.condition.container && c.name in r.condition.container) {
+          const shorthand = e.source === `components.${e.component}.container`;
+          out.push(msg("cascade.own-container", r.source, `${e.component}.${e.part} establishes the container ${c.name} and queries it: an element never matches its own container, so the query reads the nearest outer ${c.name}`, shorthand ? `add parts and query it from an inner part, or establish the container on an outer component` : `query it from a part inside ${e.part}, or establish it on an outer part`));
+        }
+      for (const r of all)
+        for (const d of r.declarations)
+          if (BUILD_WRITES.has(d.property)) out.push(msg("name.clash", r.source, `${e.component}.${e.part} establishes the container ${c.name}, and the build writes container, containerType and containerName for it: ${d.property} is written twice`, `drop ${d.property} from css`));
+      if (c.type === "size") {
+        const given = new Set(all.flatMap((r) => r.declarations.filter((d) => !isAuto(d)).map((d) => d.property)));
+        if (![...HEIGHT].some((p) => given.has(p)) && !(given.has("top") && given.has("bottom")))
+          out.push(msg("cascade.container-height", e.source, `${e.component}.${e.part} establishes the size container ${c.name} (it contains height) and gives it no height: it may collapse to no height unless its parent sizes it (flex, grid stretch)`, `set a height on ${e.part}, use the inline-size type, or silence ${"cascade.container-height"} in the config`));
+      }
+    }
+  return out;
 }
 
 /**

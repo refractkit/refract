@@ -8,7 +8,7 @@ import { resolve } from "@theme-registry/refract/query";
 import type { PartContext } from "@theme-registry/refract/query";
 import type { Page } from "playwright-core";
 import { partDeclarations } from "../../refract-css/src/parts.ts";
-import { printPartRule } from "../../refract-css/src/selectors.ts";
+import { containerRules, printPartRule } from "../../refract-css/src/selectors.ts";
 import type { Sheet } from "./fixture.ts";
 
 const layerOf = (r: Rule): string => (r.condition.env !== undefined && r.condition.env.length > 0 ? "refract.env.parts" : `refract.${r.band}.parts`);
@@ -31,6 +31,8 @@ export function partsSheet(sheet: Sheet): string {
       byLayer.set(name, [...(byLayer.get(name) ?? []), wrapped]);
     }
   }
+  // the containers: the declaration on each establishing part and the `-cq-` anchor class (M1.T5.S14; T6.S5's printer must emit these too)
+  for (const c of model.context.containers) for (const r of containerRules(c, prefix)) byLayer.set("refract.base.parts", [...(byLayer.get("refract.base.parts") ?? []), `${r.selector} {\n  ${r.declaration};\n}`]);
   return [...byLayer].map(([name, list]) => `@layer ${name} {\n${list.join("\n")}\n}`).join("\n");
 }
 

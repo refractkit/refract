@@ -509,6 +509,11 @@ export interface Container {
   readonly type: "inline-size" | "size";
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly sizes: Readonly<Record<string, Extract<TypedValue, { kind: "length" }>>>;
+  /**
+   * The parts that establish it (`container: "card"` or `container: true`; ADR 0004 decision 2), with the raw path of the key (`source`); absent when none does. A printer puts the shorthand `container: <name> / <type>` on those parts.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly establishedBy?: readonly { readonly component: string; readonly part: string; readonly source: string }[];
 }
 /** What a `bind` stores for one value: the feature and its value, no CSS text (`{ feature: "prefers-color-scheme", value: "dark" }`; ADR 0003 decision 1). */
 export interface BindInfo {

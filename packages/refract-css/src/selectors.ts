@@ -5,7 +5,7 @@
 // key stays bare. Keys in C10's order (data, aria, axis, state, env `:dir()`, has), then the negation (Q238).
 import { attributeName, className, kebab } from "@theme-registry/refract/adapter";
 import { selectorItems } from "./specificity.js";
-import type { Condition, Context, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, Subject, Within } from "@theme-registry/refract/adapter";
+import type { Condition, Container, Context, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, Subject, Within } from "@theme-registry/refract/adapter";
 
 /**
  * One selector of a printed rule and the at-rules it sits in, outermost first (`"@media (hover: hover)"`, `"@media (width >= 768px)"`, `"@container ex-panel (width >= 480px)"`), each its own block (C20b). The order is fixed: the
@@ -283,6 +283,23 @@ export function printGlobalRule(rule: Rule, context: Context, prefix: string): P
   if (rest !== undefined) out.push({ selector: written(rest), wrappers: wrap });
   if (hover !== undefined) out.push({ selector: written(hover), wrappers: [HOVER_MEDIA, ...wrap] });
   return out;
+}
+
+/** The `container` declaration a container prints: its prefixed name and its type (`container: df-card / inline-size`; ADR 0002 decision 13, Q235). */
+export function containerDeclaration(container: Container, prefix: string): string {
+  return `container: ${prefix === "" ? "" : `${prefix}-`}${kebab(container.name)} / ${container.type}`;
+}
+
+/**
+ * The rules that establish one container (ADR 0004 decision 2, ADR 0002 decision 13): its declaration on each part that establishes it (`.df-card`,
+ * `.df-card-body`), then the anchor class `.<prefix>-cq-<name>` that establishes it on any element, for hand-written markup (Q429). No at-rules.
+ */
+export function containerRules(container: Container, prefix: string): { selector: string; declaration: string }[] {
+  const declaration = containerDeclaration(container, prefix);
+  return [
+    ...(container.establishedBy ?? []).map((e) => ({ selector: `.${className(e.component, { prefix, part: e.part })}`, declaration })),
+    { selector: `.${prefix === "" ? "" : `${prefix}-`}cq-${kebab(container.name)}`, declaration },
+  ];
 }
 
 /**

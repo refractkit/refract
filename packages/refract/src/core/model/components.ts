@@ -804,8 +804,16 @@ export function checkComponentNames(raw: Dict, context: Context): Message[] {
   const seen = new Map<string, string>();
   for (const m of Object.keys(context.modes)) seen.set(m, `the mode ${m}`);
   const comps = isPlain(raw["components"]) ? (raw["components"] as Dict) : {};
+  // a part's class against a container's anchor class (`<prefix>-cq-<name>`, Q429, Q922): the prefix is the same on both sides
+  const anchors = new Map(context.containers.map((x) => [`cq-${kebab(x.name)}`, x.name]));
   for (const [name, c] of Object.entries(comps)) {
-    if (name === "mixins" || !isPlain(c) || !isPlain(c["axes"])) continue;
+    if (name === "mixins" || !isPlain(c)) continue;
+    const classes: [string, string][] = [[kebab(name), sub("components", name)], ...(isPlain(c["parts"]) ? Object.keys(c["parts"] as Dict).filter((k) => k !== "root").map((k): [string, string] => [`${kebab(name)}-${kebab(k)}`, sub("components", name, "parts", k)]) : [])];
+    for (const [cls, path] of classes) {
+      const hit = anchors.get(cls);
+      if (hit !== undefined) out.push(msg("name.clash", path, `the class of ${path} is .<prefix>-${cls}, which is also the anchor class of the container ${hit} (containers.${hit})`, "rename the component or part, or the container"));
+    }
+    if (!isPlain(c["axes"])) continue;
     for (const a of Object.keys(c["axes"] as Dict)) {
       const attr = `${name}-${a}`;
       const path = sub("components", name, "axes", a);
