@@ -1,0 +1,41 @@
+// `retheme.apply`, as the source text the derivations module prints after `retheme` (ADR 0003 decision 9, ADR 0006 decision 4; M1.T4.S10 part 2). Plain JS, no `${` and no backtick; like `retheme` it reads the module's own `data`.
+export const RETHEME_APPLY_SOURCE = String.raw`/**
+ * Writes retheme(seeds) into a constructable stylesheet the page adopts: a document is S = :root, an element (attached to the page) is marked data-<prefix>-retheme="<n>" and is S. Returns the function that removes the sheet and the mark; a second apply on
+ * one target replaces the first (the CSS is computed first, so a seed that throws leaves the first in place). Document sheets stay before element sheets. Warns (development only, once per seed) for a seed outside sRGB, and once for an applied element
+ * inside another (the inner one reads the outer one's mode copies, ADR 0003 decision 9).
+ */
+retheme.apply = function (target, seeds) {
+  if (typeof document === "undefined") throw new Error("retheme.apply needs a document; on a server, write retheme(seeds).css into the page");
+  const isDoc = target === document || target === document.documentElement;
+  if (!isDoc && !(target.nodeType === 1 && target.isConnected)) throw new Error("retheme.apply takes document or an element attached to the page");
+  const w = (retheme.w = retheme.w || { n: 0, on: new WeakMap() });
+  const warn = (key, text) => {
+    if (!w[key] && typeof process !== "undefined" && process.env.NODE_ENV !== "production") {
+      w[key] = 1;
+      console.warn("retheme: " + text);
+    }
+  };
+  const attr = "data-" + data.prefix + "-retheme";
+  const mark = String(++w.n);
+  if (!isDoc && target.parentElement?.closest("[" + attr + "]")) warn(" nested", "an element inside another one reads its mode copies");
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(retheme(seeds, { selector: isDoc ? ":root" : "[" + attr + '="' + mark + '"]', warn: (path) => warn(path, path + " is outside sRGB: its chroma is lowered") }).css);
+  const key = isDoc ? document : target;
+  w.on.get(key)?.();
+  const root = isDoc ? document : target.getRootNode();
+  const list = [...root.adoptedStyleSheets];
+  const at = isDoc ? list.findIndex((x) => x.el) : -1;
+  sheet.el = !isDoc;
+  list.splice(at < 0 ? list.length : at, 0, sheet);
+  root.adoptedStyleSheets = list;
+  if (!isDoc) target.setAttribute(attr, mark);
+  sheet.on = 1;
+  const remove = () => {
+    if (!sheet.on) return;
+    sheet.on = 0;
+    root.adoptedStyleSheets = root.adoptedStyleSheets.filter((x) => x !== sheet);
+    if (!isDoc) target.removeAttribute(attr);
+  };
+  w.on.set(key, remove);
+  return remove;
+};`;

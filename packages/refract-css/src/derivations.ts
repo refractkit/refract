@@ -3,12 +3,16 @@
 // `packages/theme-fixtures/golden/expected/css-only/derivations.json`; part of `selectors` that only `sets` rules need (M1.T5.S7) is not here yet.
 import type { Core, PrintContext, ThemeModel } from "@theme-registry/refract/adapter";
 import { layerNames } from "./layers.js";
-import { scopeBlock } from "./tokens.js";
+import { hashOf } from "./printed-hash.js";
+import { PRINTED_MIN } from "./printed-min.js";
+import { RETHEME_APPLY_SOURCE } from "./retheme-apply-source.js";
+import { RETHEME_SOURCE } from "./retheme-source.js";
+import { modeSelector, scopeBlock } from "./tokens.js";
 import type { Block, DeclRecord } from "./tokens.js";
 
 type Json = Record<string, unknown>;
 
-/** The data of the module: `{ prefix, layer, modes, scopes, seeds, tokens, resolved, ladders, scales }` (the golden's `data`), and the names of the functions it uses. */
+/** The data of the module: `{ prefix, layer, rootSize, modes, scopes, seeds, tokens, resolved, ladders, scales }` (the golden's `data`), and the names of the functions it uses. */
 export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext, block: Block): { data: Json; functions: string[] } | undefined {
   const d = model.derivations;
   if (d === undefined) return undefined;
@@ -21,6 +25,10 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
       attribute: core.modeAttributeName(m, { prefix }),
       values: info.kind === "values" ? [...info.values] : [false, true],
       default: info.kind === "values" ? info.default : false,
+      // the toggle variables of the mode's values, in the order a toggle expression lists them (a boolean mode: on, off)
+      toggles: (info.kind === "values" ? [...info.values] : [true, false]).map((w) => [w, core.toggleName(m, w === true ? "on" : w === false ? "off" : w, { prefix })]),
+      // the selector of each value's block, as the sheet writes it (a copy of a mode block under a selector is this one under it)
+      selectors: (info.kind === "values" ? [...info.values] : [false, true]).map((w) => [w, modeSelector(core, prefix, m, w)]),
       ...(info.kind === "values" && info.bind !== undefined && { bind: Object.fromEntries(Object.entries(info.bind).map(([v, b]) => [v, `(${b.feature}: ${b.value})`])) }),
     };
   }
@@ -61,15 +69,43 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
     resolved[path] = { ...rest, cells: cells.map((c) => ({ ...(c.scope !== undefined && { scope: c.scope }), ...(c.modes !== undefined && { modes: c.modes }), chain: [...c.chain], value: core.spell(c.colour, "oklch") })) };
   }
   return {
-    data: { prefix, layer: layerNames(1).find((n) => /^refract\.scopes\.d1$/.test(n))!, modes, scopes, seeds: d.seeds, tokens, resolved, ladders: d.ladders, scales: d.scales },
+    data: { prefix, layer: layerNames(1).find((n) => /^refract\.scopes\.runtime$/.test(n))!, rootSize: ctx.rootSize, modes, scopes, seeds: d.seeds, tokens, resolved, ladders: d.ladders, scales: d.scales },
     functions: d.functions.map((f) => f.name),
   };
+}
+
+/** The `Seeds` type: the seed paths as the nested partial raw theme (a group's `base` may also be written as the group itself). */
+function seedsType(keys: readonly string[], typeOf: (k: string) => string): string {
+  interface Node {
+    own?: string;
+    kids: Map<string, Node>;
+  }
+  const root: Node = { kids: new Map() };
+  for (const k of keys) {
+    let n = root;
+    for (const part of k.split(".")) {
+      if (!n.kids.has(part)) n.kids.set(part, { kids: new Map() });
+      n = n.kids.get(part)!;
+    }
+    n.own = typeOf(k);
+  }
+  const print = (n: Node, indent: string): string => {
+    const lines = [...n.kids].map(([name, kid]) => {
+      const group = kid.kids.get("base");
+      const body = kid.kids.size === 0 ? kid.own! : `{\n${print(kid, indent + "  ")}\n${indent}}`;
+      return `${indent}${JSON.stringify(name)}?: ${group?.own !== undefined && group.kids.size === 0 ? `${group.own} | ` : ""}${body};`;
+    });
+    return lines.join("\n");
+  };
+  return `export interface Seeds {\n${print(root, "  ")}\n}`;
 }
 
 /** What the module's functions take, for the `.d.ts` (a function's name is what its unit exports, ADR 0008 decision 6). */
 const SIGNATURES: Readonly<Record<string, string>> = {
   normalize: "(colour: Colour, seed?: boolean) => Colour",
   ladder: "(seed: Colour, l: number, c: number, h: number) => Colour",
+  parseColour: "(text: string) => Colour | undefined",
+  ladderLightness: "(label: number, anchor: number, lightness: number, neutral: boolean) => number",
   alpha: "(colour: Colour, opacity: number) => Colour",
   contrast: '(background: Colour, candidates: readonly Colour[], method?: "wcag2" | "apca") => { index: number; best: number; second: number }',
   adjust: "(colour: Colour, dials: { l?: number; c?: number; h?: number }) => Colour",
@@ -84,32 +120,32 @@ const DATA_TYPES = [
   "export interface Step { fn: string; args: unknown[] }",
   "interface ResolvedBase { source: string; cells: Cell[] }",
   "export type Resolved =",
-  '  | (ResolvedBase & { fn: "ladder"; l?: number; c?: number; h?: number; pin?: true; anchor?: true })',
+  '  | (ResolvedBase & { fn: "ladder"; label?: number; l?: number; c?: number; h?: number; pin?: true; anchor?: true })',
   '  | (ResolvedBase & { fn: "ladder"; pin: string })',
   "  | (ResolvedBase & { fn: string; args: unknown[] })",
   '  | (ResolvedBase & { fn: "chain"; steps: Step[] });',
-  "export interface Seed { token: string | null; value?: string | number; px?: number; unit?: string | null }",
+  "export interface Seed { token: string | null; value?: string | number; px?: number; unit?: string | null; live?: true }",
   'export interface Decl { text?: string; refs?: string[]; value?: string; mode?: string; modeValue?: string | boolean; bind?: true; scope?: string }',
   'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; scale?: string; decls: Decl[] }',
   'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; px?: number; precision?: number; steps: Record<string, number> }',
   "export interface Data {",
   "  prefix: string;",
   "  layer: string;",
-  "  modes: Record<string, { attribute: string; values: (string | boolean)[]; default: string | boolean; bind?: Record<string, string> }>;",
+  "  rootSize: number;",
+  "  modes: Record<string, { attribute: string; values: (string | boolean)[]; default: string | boolean; toggles: [string | boolean, string][]; selectors: [string | boolean, string][]; bind?: Record<string, string> }>;",
   "  scopes: Record<string, { attribute: string; value: string; depth: number }>;",
   "  seeds: Record<string, Seed>;",
   "  tokens: Record<string, TokenData>;",
   "  resolved: Record<string, Resolved>;",
-  "  ladders: Record<string, unknown>;",
+  "  ladders: Record<string, { curve: string; labels: number[]; at: Record<string, unknown>; anchor?: number; row?: \"chromatic\" | \"neutral\" }>;",
   "  scales: Record<string, Scale>;",
   "}",
 ];
 
-const NOT_YET = "not yet: retheme arrives with step M1.T4.S10 of the 0.2 plan; this module's data and functions are what it will read";
 
 /**
  * The derivations module (ADR 0008 decision 6): `export const data` (the data above), the JS forms of only the functions the data uses (core prints them as self-contained source: nothing is imported), and
- * `retheme` with `retheme.apply`, which throw `not yet` until M1.T4.S10 writes them. Plain ESM, then its `.d.ts`.
+ * `retheme` (its source is `retheme-source.ts`, printed as it is, reading the module's own `data` and the table of functions printed above it) and `retheme.apply` (its source is `retheme-apply-source.ts`; M1.T4.S10 part 2). Plain ESM, then its `.d.ts`.
  */
 export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintContext, block: Block): { js: string; dts: string } | undefined {
   const made = derivationData(model, core, ctx, block);
@@ -117,13 +153,27 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
   if (made === undefined || d === undefined) return undefined;
   // a theme whose seeds have no dependent has nothing to retheme: no module
   if (Object.keys(d.resolved).length === 0 && Object.keys(d.scales).length === 0 && !Object.values(d.tokens).some((t) => t.dep.length > 0)) return undefined;
-  const names = d.functions.flatMap((f) => f.exports);
+  const all = d.functions.flatMap((f) => f.exports);
+  // the module exports what a page can use; the parser and the ladder's lightness stay inside it (retheme's own reading of a seed)
+  const names = all.filter((n) => n !== "parseColour" && n !== "ladderLightness");
+  const hasTable = (k: string): boolean => {
+    const t = model.derivations!.seeds[k]?.token;
+    return t != null && made.data.tokens !== undefined && ((made.data.tokens as Record<string, { decls: { mode?: string; scope?: string; bind?: true }[] }>)[t]?.decls ?? []).some((x) => x.mode !== undefined && x.scope === undefined && x.bind !== true);
+  };
+  const seedType = (k: string): string => {
+    const s = d.seeds[k]!;
+    const one = s.unit === undefined && typeof s.value === "string" ? "string" : s.px !== undefined || typeof s.value === "number" ? "number | string" : "string";
+    return hasTable(k) ? `${one} | [${one}, ${one}]` : one;
+  };
+  const seedKeys = Object.keys(d.seeds).sort();
   const js = [
     "// The derivations of this theme (generated by refract: do not edit). It imports nothing, so a stray or missing copy of refract can't break it; load it only where `retheme` is used.",
     `export const data = ${JSON.stringify(made.data)};`,
-    ...d.functions.map((f) => `\n${f.source}`),
+    ...d.functions.map((f) => `\n${PRINTED_MIN[hashOf(f.source)] ?? f.source}`),
     ...(names.length > 0 ? [`\nexport { ${names.join(", ")} };`] : []),
-    `\n/** Re-declares the theme's seeds at runtime: not yet (M1.T4.S10). */\nexport function retheme(seeds, options) {\n  throw new Error(${JSON.stringify(NOT_YET)});\n}\n/** Writes what \`retheme\` returns into a stylesheet: not yet (M1.T4.S10). */\nretheme.apply = function apply(target, seeds, options) {\n  throw new Error(${JSON.stringify(NOT_YET)});\n};`,
+    `\n// every function above by name: the one place retheme looks them up\nconst functions = { ${all.join(", ")} };`,
+    `\n${(PRINTED_MIN[hashOf(RETHEME_SOURCE)] ?? RETHEME_SOURCE).replace(/^function retheme/m, "export function retheme")}`,
+    `\n${PRINTED_MIN[hashOf(RETHEME_APPLY_SOURCE)] ?? RETHEME_APPLY_SOURCE}`,
     "",
   ].join("\n");
   const dts = [
@@ -132,13 +182,15 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
     "/** The derivation data: seeds by raw path, every token with where it is declared, resolved colours with their chain and ladder parameters, the ladders and the scales. */",
     ...DATA_TYPES,
     "export declare const data: Data;",
+    "/** The seeds of this theme, as the partial raw theme a child theme writes (nested, not dotted keys): what `retheme` takes. A pair is [the mode's default value, its other value]; one value replaces both. */",
+    seedsType(seedKeys, seedType),
     ...names.map((n) => `export declare const ${n}: ${SIGNATURES[n] ?? "(...args: never[]) => unknown"};`),
     "export interface Rethemed { css: string; vars: Record<string, string> }",
-    "/** Not yet (M1.T4.S10): throws. */",
-    "export declare function retheme(seeds: Record<string, unknown>, options?: { selector?: string }): Rethemed;",
+    "/** Re-declares seeds at runtime: `seeds` is a partial raw theme (a child theme's paths, dotted or nested); `css` is one `@layer refract.scopes.runtime` block for the selector (the theme root by default) and must load after `theme.css` (which names the layer), `vars` the live seeds no mode re-declares, for an inline style. A path that is not a seed throws. */",
+    "export declare function retheme(seeds: Seeds, options?: { selector?: string }): Rethemed;",
     "export declare namespace retheme {",
-    "  /** Not yet (M1.T4.S10): throws. */",
-    "  function apply(target: unknown, seeds: Record<string, unknown>, options?: { selector?: string }): void;",
+    "  /** Writes `retheme(seeds)` into a stylesheet the page adopts: a document is S = `:root`, an element is marked and is S. Returns a function that removes the sheet and the mark; a second `apply` on one target replaces the first. Needs a document (throws in Node). Warns once in development for a seed outside sRGB and for an applied element inside another. */",
+    "  function apply(target: Document | Element, seeds: Seeds): () => void;",
     "}",
     "",
   ].join("\n");

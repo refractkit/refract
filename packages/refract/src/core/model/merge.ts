@@ -517,9 +517,11 @@ function checkBase(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): 
 }
 
 /** Whether a child writes a new seed for a token: a bare value, or the token form with a base or a seed of its own. */
+/** The seed a value writes: a string, or a pair's first (default) side (Q851: a re-seeded pair keeps the parent's anchor as a plain seed does). */
+const seedOf = (v: unknown): string | undefined => (typeof v === "string" ? v : Array.isArray(v) && typeof v[0] === "string" ? v[0] : undefined);
 function writesSeed(c: unknown, seedKey: string): boolean {
-  if (!isPlain(c)) return typeof c === "string";
-  return typeof c["base"] === "string" || typeof c[seedKey] === "string";
+  if (!isPlain(c)) return seedOf(c) !== undefined;
+  return seedOf(c["base"]) !== undefined || typeof c[seedKey] === "string";
 }
 /**
  * A palette re-seeded over its parent's keeps where the parent's seed sat (Q317, Q601): the merge writes the parent's first seed into the
@@ -532,11 +534,11 @@ function keepSeed(n0: AnyNode, p: unknown, c: unknown, merged: unknown): unknown
   const kk = tn?.opts.seedKeep;
   if (sk === undefined || kk === undefined || !isPlain(p) || !isPlain(merged) || p[sk] === undefined || !writesSeed(c, sk)) return merged;
   const had = p[sk];
-  const prev = typeof had === "string" ? had : typeof p["base"] === "string" ? p["base"] : undefined;
+  const prev = typeof had === "string" ? had : seedOf(p["base"]);
   const set = (o: unknown): boolean => isPlain(o) && (o["anchor"] !== undefined || o[kk] !== undefined);
   if (prev === undefined || set(had) || set(merged[sk])) return merged;
   const now = merged[sk];
-  const seedNow = typeof now === "string" ? now : merged["base"];
+  const seedNow = typeof now === "string" ? now : seedOf(merged["base"]);
   if (seedNow === undefined || seedNow === prev) return merged;
   const out: Dict = { ...merged };
   const more = tn?.opts.seedKeepWith?.(had, prev) ?? {};

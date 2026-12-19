@@ -201,3 +201,7 @@ export function numberTheme(): { theme: Record<string, unknown>; cases: NumberCa
   };
   return { theme, cases };
 }
+
+/** The ladder curve's lightness, taken from the printed module (it keeps the function inside, not exported): the module's text without its exports, asked for the function in its own table. */
+export const ladderLightnessOf = (js: string): ((label: number, anchor: number, lightness: number, neutral: boolean) => number) =>
+  new Function(`${js.replace(/^export \{[^}]*\};$/m, "").replace(/^export /gm, "")}\nreturn functions.ladderLightness;`)() as never;

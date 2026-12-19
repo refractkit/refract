@@ -15,7 +15,10 @@ export function layerNames(depth = 1): string[] {
     "refract.globals.rules",
     ...scopes("refract.globals.scopes", d),
     ...BANDS.flatMap((b) => BAND_LAYERS(`refract.${b}`, d)),
-    ...scopes("refract.scopes", d),
+    // `retheme`'s own scopes come before the islands' (`d1`...): an island keeps what it re-declares (ADR 0003 decision 9)
+    "refract.scopes",
+    "refract.scopes.runtime",
+    ...Array.from({ length: d }, (_, i) => `refract.scopes.d${i + 1}`),
     "refract.env.floor",
     "refract.env.globals",
     "refract.env.parts",

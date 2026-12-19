@@ -701,6 +701,8 @@ export interface DerivationSeed {
   readonly px?: number;
   /** A non-colour seed's unit: `px`, `rem`, `ms`, or null (unitless numbers, strings). Absent on a colour. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly unit?: string | null;
+  /** The seed is marked `live`: what reads it recomputes in the browser, so `retheme` returns its variable in `vars` (a scale's ratio is live when its scale is). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly live?: true;
 }
 /** One cell of a resolved colour: the chain from its source through aliases to the first resolved or seed token, and the colour there (the theme's, or an island's where the chain or the colour differs). */
 export interface DerivationCell {
@@ -726,10 +728,15 @@ interface DerivationResolvedBase {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly cells: readonly DerivationCell[];
 }
-/** A ladder step: `l` lightness 0-1, `c` the share of the source's chroma kept, `h` the hue offset; `pin: true` when `at` wrote it as these numbers; `anchor` for the seed taken as a step. */
+/**
+ * A ladder step: `label`, `c` the share of the source's chroma kept, `h` the hue offset; and `l`, its absolute lightness 0-1, only when it does not follow the seed: a `linear` step or a pinned one (`pin: true`: `at` wrote it as these numbers).
+ * A `table` step has no `l`: its lightness is the curve's for the cell's seed (the ladder's `anchor` and `row`, the module's `ladderLightness`; Q839). `anchor` marks the seed taken as a step.
+ */
 export interface DerivationLadderStep extends DerivationResolvedBase {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly fn: "ladder";
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly label?: number;
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly l?: number;
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
@@ -765,8 +772,12 @@ export interface DerivationChain extends DerivationResolvedBase {
 }
 /** A resolved colour that is not a seed. */
 export type DerivationResolved = DerivationLadderStep | DerivationColourPin | DerivationApplied | DerivationChain;
-/** The ladder a seed writes, as the build read it. */
+/** The ladder a seed writes, as the build read it. A `table` ladder also carries the inputs of its curve: the `anchor` label and the `row` of the table (`neutral` when the palette's seed had almost no chroma), fixed where the palette is defined (Q839). */
 export interface DerivationLadder {
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly anchor?: number;
+  /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly row?: "chromatic" | "neutral";
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly curve: string;
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
@@ -804,7 +815,7 @@ export interface DerivationToken {
 }
 /** One function the derivations use, as self-contained JS source (ESM, no import) a printer writes into the derivations module (ADR 0008 decision 6, "one set of functions"). */
 export interface DerivationFunction {
-  /** `color.normalize`, `ladder`, `alpha`, `contrast`, `adjust`, `shift`, `scale.modular`, `scale.multiples`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  /** `color.normalize`, `color.parse`, `ladder.table`, `ladder`, `alpha`, `contrast`, `adjust`, `shift`, `scale.modular`, `scale.multiples`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly name: string;
   /** The declarations the function is made of (it and the helpers it needs, each `function name(...) { ... }`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly source: string;

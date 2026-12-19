@@ -4,6 +4,7 @@
 // function's JS form is the text its subsystem owns (`FunctionSpec.source`).
 import type { ColourValue } from "../colour/convert.js";
 import { scaleForm, scaleSteps } from "../generators/scale.js";
+import { parseColour } from "../colour/parse.js";
 import { isObj } from "../is-obj.js";
 import type { DerivationCell, DerivationLadder, DerivationResolved, DerivationScale, DerivationSeed, DerivationStep, DerivationToken, Derivations, Expr, ThemeModel, Token } from "../model/types.js";
 import { derivationFunctions } from "./derivation-code.js";
@@ -71,7 +72,10 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
       const raw = seedPath(t);
       seedOf.set(t.path, raw);
       const value = lit.kind === "css" ? lit.text! : (lit.value as string | number);
-      seeds[raw] = t.kind === "length" && typeof value === "number" ? { token: t.path, px: value, unit: t.unit ?? lit.unit ?? "px" } : { token: t.path, value, ...(t.kind !== "color" && { unit: t.kind === "time" ? "ms" : null }) };
+      seeds[raw] = {
+        ...(t.kind === "length" && typeof value === "number" ? { token: t.path, px: value, unit: t.unit ?? lit.unit ?? "px" } : { token: t.path, value, ...(t.kind !== "color" && { unit: t.kind === "time" ? "ms" : null }) }),
+        ...(t.live === true && { live: true as const }),
+      };
     }
     for (const g of t.generators ?? []) {
       if (g.key === "scale") {
@@ -80,7 +84,7 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
         if (form === undefined || steps === undefined || "problem" in steps) continue;
         const base = seedOf.get(t.path) ?? seedPath(t);
         const ratio = `${t.path}.scale.ratio`;
-        if (form.curve === "modular" && form.ratio !== undefined) seeds[ratio] = { token: null, value: form.ratio, unit: null };
+        if (form.curve === "modular" && form.ratio !== undefined) seeds[ratio] = { token: null, value: form.ratio, unit: null, ...(t.live === true && { live: true as const }) };
         const unit = (seeds[base] as { unit?: string | null } | undefined)?.unit ?? null;
         const precision = t.kind === "length" ? form.precision ?? (form.curve === "modular" ? 0 : 4) : form.precision;
         scales[t.path] = {
@@ -110,10 +114,12 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
     if (made?.key === "ladder") {
       const label = t.path.slice(made.parent.path.length + 1);
       const at = ladders[made.parent.path]?.at ?? {};
-      if (v.kind === "ref") resolved[t.path] = { fn: "ladder", source: made.parent.path, anchor: true };
+      if (v.kind === "ref") resolved[t.path] = { fn: "ladder", source: made.parent.path, label: Number(label), anchor: true };
       else if (v.kind === "derive" && v.fn === "adjust") {
         const p = (v.params ?? {}) as { l?: number; c?: number; h?: number };
-        resolved[t.path] = { fn: "ladder", source: made.parent.path, l: tidy((p.l ?? 0) / 100), c: p.c ?? 1, h: p.h ?? 0, ...(label in at && { pin: true as const }) };
+        const pinned = label in at;
+        // a table step follows its seed: its lightness is the curve's, computed for the cell's seed (Q839); a linear or pinned step is absolute
+        resolved[t.path] = { fn: "ladder", source: made.parent.path, label: Number(label), ...((pinned || ladders[made.parent.path]?.curve !== "table") && { l: tidy((p.l ?? 0) / 100) }), c: p.c ?? 1, h: p.h ?? 0, ...(pinned && { pin: true as const }) };
       } else if (v.kind === "literal" && v.value.kind === "color" && typeof v.value.value === "string") resolved[t.path] = { fn: "ladder", source: made.parent.path, pin: v.value.value };
     } else {
       const chain = chainOf(v);
@@ -123,6 +129,15 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
       problems.push({ code: "build.derivation-missing", path: t.source ?? t.path, problem: `${t.path} prints as a resolved colour and the derivations module has no entry for it (its chain does not start at a token)`, fix: "start the derivation at a token reference, or set the token live so the browser computes it" });
   }
 
+  // a table ladder's curve inputs: the anchor (the step that is the seed) and the row of the table, read where the palette is defined (the seed, or the parent's seed a child names with `anchorFrom`)
+  for (const [path, l] of Object.entries(ladders)) {
+    if (l.curve !== "table") continue;
+    const anchor = tokens.find((x) => madeBy(x)?.parent.path === path && resolved[x.path] !== undefined && "anchor" in resolved[x.path]!);
+    const from = (tokenOf.get(path)?.generators ?? []).find((g) => g.key === "ladder")?.data;
+    const named = isObj(from) && typeof from["anchorFrom"] === "string" ? parseColour(from["anchorFrom"]) : undefined;
+    const chroma = named?.kind === "colour" ? named.colour.c : colourOf(tokenOf.get(path)?.computed)?.c ?? 1;
+    ladders[path] = { ...l, ...(anchor !== undefined && { anchor: Number(anchor.path.slice(path.length + 1)) }), row: chroma < 0.05 ? "neutral" : "chromatic" };
+  }
   const modeDefault = (m: string): string | boolean | undefined => {
     const info = model.context.modes[m];
     return info === undefined ? undefined : info.kind === "values" ? info.default : false;
@@ -173,7 +188,11 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
 
   const used: string[] = [];
   const use = (n: string): void => void (used.includes(n) || used.push(n));
-  if (Object.keys(withCells).length > 0) use("color.normalize");
+  // a colour seed is read from text by `retheme`: the parser, and the map that brings the seed into sRGB
+  const colourSeed = Object.values(seeds).some((x) => x.token !== null && x.unit === undefined && typeof x.value === "string");
+  if (Object.keys(withCells).length > 0 || colourSeed) use("color.normalize");
+  if (colourSeed) use("color.parse");
+  if (Object.values(withCells).some((r) => r.fn === "ladder" && "label" in r && !("l" in r) && !("anchor" in r))) use("ladder.table");
   for (const r of Object.values(withCells)) {
     if (r.fn === "chain") (r as { steps: readonly DerivationStep[] }).steps.forEach((x) => use(x.fn));
     else if (!(r.fn === "ladder" && "pin" in r && typeof r.pin === "string")) use(r.fn);

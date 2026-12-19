@@ -49,7 +49,8 @@ const { data, functions } = JSON.parse(json) as Derivations;
 const layer = (css: string, name: string): postcss.AtRule =>
   postcss.parse(css).nodes.find((n): n is postcss.AtRule => n.type === "atrule" && n.name === "layer" && n.params === name)!;
 const tokensLayer = layer(read("expected", "css-only", "theme.css"), "refract.tokens");
-const scopesLayer = layer(read("expected", "css-only", "scopes", "blue.css"), data.layer);
+// the island's rules print in `refract.scopes.d1`; `data.layer` is the layer `retheme` writes into (Q850)
+const scopesLayer = layer(read("expected", "css-only", "scopes", "blue.css"), "refract.scopes.d1");
 const EXCLUDED = /^--df-(theme|tone|size)-|^--df-_pad-/;
 const rootRule = tokensLayer.nodes!.find((n): n is postcss.Rule => n.type === "rule" && n.selector === ":root")!;
 const rootVars = rootRule.nodes.filter((d): d is postcss.Declaration => d.type === "decl" && d.prop.startsWith("--") && !EXCLUDED.test(d.prop));
@@ -96,7 +97,7 @@ describe("derivations golden: files", () => {
     expect(keys.indexOf("./derivations")).toBe(keys.indexOf("./components/*") + 1);
   });
   it("has the top-level keys of P10, in order", () => {
-    expect(Object.keys(data)).toEqual(["prefix", "layer", "modes", "scopes", "seeds", "tokens", "resolved", "ladders", "scales"]);
+    expect(Object.keys(data)).toEqual(["prefix", "layer", "rootSize", "modes", "scopes", "seeds", "tokens", "resolved", "ladders", "scales"]);
   });
 });
 
@@ -262,8 +263,8 @@ describe("derivations golden: refs, units and seed back-links", () => {
 });
 
 describe("derivations golden: functions", () => {
-  it("is the fns of resolved, `scale.<curve>` of the scales and color.normalize", () => {
-    const expected = new Set(["color.normalize", ...Object.values(data.resolved).map((r) => r.fn), ...Object.values(data.scales).map((s) => `scale.${s.curve}`)]);
+  it("is the fns of resolved, `scale.<curve>` of the scales, color.normalize and color.parse (a colour seed is read by retheme)", () => {
+    const expected = new Set(["color.normalize", "color.parse", ...(Object.values(data.resolved).some((r) => r.fn === "ladder" && "label" in r && !("l" in r) && !("anchor" in r)) ? ["ladder.table"] : []), ...Object.values(data.resolved).map((r) => r.fn), ...Object.values(data.scales).map((s) => `scale.${s.curve}`)]);
     expect(new Set(functions)).toEqual(expected);
     expect(functions).toHaveLength(expected.size);
   });

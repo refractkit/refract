@@ -54,16 +54,17 @@ describe("the derivation data of a small theme", () => {
     expect(d.scales["layout.spacing"]).toEqual({ curve: "multiples", base: "layout.spacing.base", unit: "px", precision: 4, steps: { sm: 2, md: 4 } });
     expect(d.tokens["layout.spacing.sm"]).toEqual({ form: "value", dep: [], scale: "layout.spacing" });
   });
-  it("the functions are only those the data uses: a theme with no ladder has no ladder function, one with no colour no normalize", async () => {
-    expect((await run(theme)).d.functions.map((f) => f.name)).toEqual(["color.normalize", "ladder", "scale.multiples"]);
-    expect((await run({ colors: { ink: "#111111", mid: { ref: "colors.ink" } } })).d.functions).toEqual([]);
-    expect((await run({ colors: { ink: { base: "#111111", ladder: "#111111" } } })).d.functions.map((f) => f.name)).toEqual(["color.normalize", "ladder"]);
-    expect((await run({ colors: { ink: "#111111", soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } })).d.functions.map((f) => f.name)).toEqual(["color.normalize", "alpha"]);
+  it("the functions are only those the data uses: a theme with no ladder has no ladder function, one with no colour no normalize; a colour seed brings the parser and the map `retheme` reads it with", async () => {
+    expect((await run(theme)).d.functions.map((f) => f.name)).toEqual(["color.normalize", "color.parse", "ladder", "scale.multiples"]);
+    expect((await run({ colors: { ink: "#111111", mid: { ref: "colors.ink" } } })).d.functions.map((f) => f.name)).toEqual(["color.normalize", "color.parse"]);
+    expect((await run({ layout: { spacing: { base: 4, scale: { md: 4 } } }, typography: { fontWeight: { base: 400 } } })).d.functions.map((f) => f.name)).toEqual(["scale.multiples"]);
+    expect((await run({ colors: { ink: { base: "#111111", ladder: "#111111" } } })).d.functions.map((f) => f.name)).toEqual(["color.normalize", "color.parse", "ladder.table", "ladder"]);
+    expect((await run({ colors: { ink: "#111111", soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } })).d.functions.map((f) => f.name)).toEqual(["color.normalize", "color.parse", "alpha"]);
     expect((await run({ layout: { spacing: { base: 4, scale: { md: 4 } } } })).d.functions.map((f) => f.name)).toEqual(["scale.multiples"]);
   });
   it("every function is self-contained source: no import, no reference outside the module's own declarations", async () => {
     const { d } = await run({ ...theme, colors: { ...theme.colors, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] }, on: { ref: "colors.ink", modifiers: [{ contrast: ["#ffffff", "#000000"] }] } } });
-    expect(d.functions.map((f) => f.name)).toEqual(["color.normalize", "ladder", "alpha", "contrast", "scale.multiples"]);
+    expect(d.functions.map((f) => f.name)).toEqual(["color.normalize", "color.parse", "ladder", "alpha", "contrast", "scale.multiples"]);
     for (const f of d.functions) {
       expect(f.source, f.name).not.toMatch(/\bimport\b|\brequire\(/);
       expect(f.exports.length).toBeGreaterThan(0);
@@ -120,7 +121,7 @@ describe("review fixes (129c): modes, chains, units, pins", () => {
     const { d } = await run({ colors: { ink: "#336699", tint: { ref: "colors.ink", modifiers: [{ adjust: { c: 0.5 } }, { alpha: 0.4 }] }, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.4 }] } } });
     expect(d.resolved["colors.tint"]).toMatchObject({ fn: "chain", source: "colors.ink", steps: [{ fn: "adjust", args: [{ c: 0.5 }] }, { fn: "alpha", args: [0.4] }] });
     expect(d.resolved["colors.soft"]).toMatchObject({ fn: "alpha", args: [0.4] });
-    expect(d.functions.map((f) => f.name)).toEqual(["color.normalize", "adjust", "alpha"]);
+    expect(d.functions.map((f) => f.name)).toEqual(["color.normalize", "color.parse", "adjust", "alpha"]);
   });
   it("Q816/Q817: data that uses a function with no source text is a build error (build.derivation-source-missing)", async () => {
     const p = probe();
@@ -153,6 +154,14 @@ describe("review fixes (129c): modes, chains, units, pins", () => {
     const themeCall = calls.find((c) => c.brand === undefined)!;
     expect(themeCall.ctx["brandModels"]).toBeUndefined();
     expect(themeCall.model.tokens.every((t) => typeof t.rawPath === "string")).toBe(true);
+  });
+  it("a seed marked live carries `live`, and a live scale's ratio seed does too (M1.T4.S10: the seeds `retheme` returns in `vars`)", async () => {
+    const { d } = await run({ colors: { brand: { base: "#336699", live: true }, ink: "#111111" }, typography: { fontSize: { base: 16, live: true, scale: { ratio: 1.25 } } }, layout: { spacing: { base: 4, scale: { md: 4 } } } });
+    expect(d.seeds["colors.brand.base"]).toMatchObject({ token: "colors.brand", live: true });
+    expect(d.seeds["colors.ink"]).not.toHaveProperty("live");
+    expect(d.seeds["typography.fontSize.base"]).toMatchObject({ live: true });
+    expect(d.seeds["typography.fontSize.scale.ratio"]).toMatchObject({ token: null, live: true });
+    expect(d.seeds["layout.spacing.base"]).not.toHaveProperty("live");
   });
   it("a live scale prints no multiples function", async () => {
     const { d } = await run({ layout: { spacing: { base: 4, live: true, scale: { md: 4 } } } });

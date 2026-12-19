@@ -50,6 +50,15 @@ describe("merge: maps, values, shorthand", () => {
     const withCurve = merge(theme({ colors: { brand: { base: "#6d28d9", ladder: { curve: "linear" } } } }), theme({ colors: { brand: { ladder: "#166534" } } }));
     expect((withCurve.theme["colors"] as Record<string, unknown>)["brand"]).toEqual({ base: "#166534", ladder: { curve: "linear", anchorFrom: "#6d28d9" } });
   });
+  it("Q851: a re-seeded light/dark pair keeps the parent's anchor as a plain seed does (its first side)", () => {
+    const parent = theme({ colors: { brand: { base: ["#6d28d9", "#a78bfa"], ladder: true } } });
+    const r = merge(parent, theme({ colors: { brand: { base: ["#166534", "#4ade80"] } } }));
+    const brand = (r.theme["colors"] as Record<string, Record<string, unknown>>)["brand"]!;
+    expect(brand["base"]).toEqual(["#166534", "#4ade80"]);
+    expect(brand["ladder"]).toMatchObject({ anchorFrom: "#6d28d9" });
+    const plain = merge(theme({ colors: { brand: { base: "#6d28d9", ladder: true } } }), theme({ colors: { brand: { base: "#166534" } } }));
+    expect((plain.theme["colors"] as Record<string, Record<string, unknown>>)["brand"]!["ladder"]).toEqual((brand["ladder"] as object));
+  });
   it("a shorthand over a light/dark pair sets the light value and keeps the dark one", () => {
     const r = merge(theme({ colors: { surface: ["#ffffff", "#0e1117"] } }), theme({ colors: { surface: "#f8fafc" } }));
     expect((r.theme["colors"] as Record<string, unknown>)["surface"]).toEqual(["#f8fafc", "#0e1117"]);

@@ -7,6 +7,7 @@ import { name } from "../../core/grammar/index.js";
 import { normalizeColour, parseColour } from "../../core/colour/index.js";
 import type { ColourValue } from "../../core/colour/index.js";
 import { oklchText } from "../../core/colour/text.js";
+import { LADDER_TABLE_SOURCE } from "../../core/colour/ladder-table.js";
 import { BASE_KINDS } from "../../core/kinds.js";
 import { message } from "../../core/messages/index.js";
 import type { Expr, Override, Token } from "../../core/model/types.js";
@@ -233,11 +234,13 @@ export const HARMONY_NODE = removable(generates({ names: harmonyNames }, def("Ha
 
 // ---- the ladder generators (M1.T3.S7, S14): the registry, the labels, the pins, the anchor and the two curves
 
+/** The `table` curve's rows and its lightness function: one source text (`core/colour/ladder-table.ts`), which the module printed for `retheme` holds too (Q839). */
+const FROM_TEXT = new Function(`${LADDER_TABLE_SOURCE}\nreturn { LADDER_TABLE, LADDER_NEUTRAL_END, tableLightness };`)() as { LADDER_TABLE: Record<number, number>; LADDER_NEUTRAL_END: Record<number, number>; tableLightness: (label: number, k: number, L: number, T: Row) => number };
 /** The `table` curve's lightness (OKLCH L × 100) of each label (A0002.9, Q291; probe `TABLE`). */
-const TABLE: Readonly<Record<number, number>> = { 50: 97.5, 100: 94.5, 200: 89, 300: 82, 400: 73, 500: 64, 600: 55, 700: 47, 800: 39, 900: 31, 950: 23 };
+const TABLE: Readonly<Record<number, number>> = FROM_TEXT.LADDER_TABLE;
 /** A seed with chroma below this uses the darker end (Q311). */
 const NEUTRAL_BELOW = 0.05;
-const NEUTRAL_END: Readonly<Record<number, number>> = { 800: 33, 900: 21, 950: 13 };
+const NEUTRAL_END: Readonly<Record<number, number>> = FROM_TEXT.LADDER_NEUTRAL_END;
 /** The share of the seed's chroma the light end keeps (probe `TAPER`); the other labels keep all of it. */
 const TAPER: Readonly<Record<number, number>> = { 50: 0.3, 100: 0.5, 200: 0.75 };
 type Row = Readonly<Record<number, number>>;
@@ -245,11 +248,7 @@ const rowOf = (chroma: number): Row => (chroma < NEUTRAL_BELOW ? { ...TABLE, ...
 const places = (n: number, d: number): number => Math.round(n * 10 ** d) / 10 ** d;
 
 /** The lightness of step `label` for a seed of lightness `L` anchored at `k`: the table's labels re-spaced between the seed and the table's ends; a seed beyond an end squeezes that side against white or black (Q323). */
-export function tableLightness(label: number, k: number, L: number, T: Row): number {
-  const [Ti, Tk] = [T[label]!, T[k]!];
-  if (Ti > Tk) return L > T[50]! ? L + ((Ti - Tk) * (100 - L)) / (100 - Tk) : T[50]! + ((Ti - T[50]!) * (L - T[50]!)) / (Tk - T[50]!);
-  return L < T[950]! ? L + ((Ti - Tk) * (0 - L)) / (0 - Tk) : L + ((Ti - Tk) * (T[950]! - L)) / (T[950]! - Tk);
-}
+export const tableLightness: (label: number, k: number, L: number, T: Row) => number = FROM_TEXT.tableLightness;
 /** The label of `labels` whose T is nearest the lightness `L`; a tie goes to the darker label (Q561). */
 export function nearestLabel(labels: readonly number[], T: Row, L: number): number | undefined {
   let best: number | undefined;

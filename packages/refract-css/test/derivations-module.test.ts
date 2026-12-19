@@ -1,6 +1,9 @@
 // Step 129b (M1.T4.S9 part 2): `derivations.js`, the module: imports nothing, runs in Node, its functions reproduce the build's resolved colours (0.05 dE, hex +-1), prints only the functions the data uses, its data is 129a's,
 // `retheme` is a stub that throws `not yet` (M1.T4.S10 writes it), the types beside it.
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { gzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -8,6 +11,9 @@ import { build } from "@theme-registry/refract/build";
 import type { Core, ThemeModel } from "@theme-registry/refract/adapter";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
+import { hashOf } from "../src/printed-hash.ts";
+import { PRINTED_MIN } from "../src/printed-min.ts";
+import { RETHEME_SOURCE } from "../src/retheme-source.ts";
 import { loadModule } from "./load-module.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -24,6 +30,10 @@ const run = async (theme: R, config: R = {}) => {
   return { files: r.outputs["css"] as Record<string, string>, model: r.model! };
 };
 const example = async () => run(await worked(), { themes: [{ name: "diffract", theme: await worked() }, { name: "blue", theme: await blue(), route: "island" }] });
+
+/** The ladder curve's lightness, taken from the printed module (it keeps the function inside, not exported): the module's text without its exports, asked for the function in its own table. */
+const ladderLightnessOf = (js: string): ((label: number, anchor: number, lightness: number, neutral: boolean) => number) =>
+  new Function(`${js.replace(/^export \{[^}]*\};$/m, "").replace(/^export /gm, "")}\nreturn functions.ladderLightness;`)() as never;
 
 const colourOf = (model: ThemeModel, path: string): Colour => (model.tokens.find((t) => t.path === path)!.computed as unknown as { value: Colour }).value;
 /** The distance of two colours in OKLab, lightness 0-100 (alpha is not part of it). */
@@ -45,7 +55,7 @@ describe("derivations.js", () => {
     expect(js).not.toMatch(/^\s*import\s/m);
     expect(js).not.toMatch(/\bimport\s*\(/);
     expect(js).not.toMatch(/\brequire\s*\(/);
-    expect(js).not.toMatch(/^\s*export\s+.*\bfrom\b/m);
+    expect(js).not.toMatch(/^\s*export\s+(?:\*|\{[^}]*\})\s*from\b/m);
   });
   it("runs in Node: it imports from a temp folder and exports data, the functions the data uses and retheme", async () => {
     const m = await loadModule((await example()).files);
@@ -60,6 +70,7 @@ describe("derivations.js", () => {
   it("its functions reproduce the build's resolved colours for every resolved entry of the worked example (0.05 dE, hex +-1)", async () => {
     const { files, model } = await example();
     const m = await loadModule(files);
+    const ladderLightness = ladderLightnessOf(files["derivations.js"]!);
     const data = m["data"] as R;
     const checked: Record<string, number> = {};
     for (const [path, r] of Object.entries(data["resolved"]) as [string, R][]) {
@@ -67,7 +78,7 @@ describe("derivations.js", () => {
       const source = colourOf(model, r["source"]);
       let got: Colour;
       // the functions work on colours as they come; the caller maps once, at the end of the chain (`normalize`)
-      if (r["fn"] === "ladder") got = r["anchor"] === true ? m["normalize"](source, true) : m["normalize"](m["ladder"](source, r["l"], r["c"], r["h"]));
+      if (r["fn"] === "ladder") got = r["anchor"] === true ? m["normalize"](source, true) : m["normalize"](m["ladder"](source, r["l"] ?? ladderLightness(r["label"], data["ladders"][r["source"]].anchor, source.l * 100, data["ladders"][r["source"]].row === "neutral"), r["c"], r["h"]));
       else if (r["fn"] === "alpha") got = m["normalize"](m["alpha"](source, r["args"][0]));
       else if (r["fn"] === "contrast") {
         const candidates = (r["args"][0] as string[]).map((p) => colourOf(model, p));
@@ -98,16 +109,18 @@ describe("derivations.js", () => {
     }
     expect(n).toBe(13);
   });
-  it("retheme and retheme.apply are stubs that throw `not yet`", async () => {
+  it("retheme with no seeds has nothing to write; in Node (no document) retheme.apply throws a clear error and retheme still runs", async () => {
     const m = await loadModule((await example()).files);
-    expect(() => m["retheme"]({})).toThrow(/^not yet: /);
-    expect(() => m["retheme"].apply({}, {})).toThrow(/^not yet: /);
+    expect(m["retheme"]({})).toEqual({ css: "", vars: {} });
+    expect(() => m["retheme"].apply({}, {})).toThrow(/^retheme\.apply needs a document; on a server, write retheme\(seeds\)\.css/);
+    expect(m["retheme"]({ colors: { violet: { base: "oklch(56% 0.16 200)" } } }).css).toMatch(/^@layer refract\.scopes\.runtime \{\n {2}:root \{/);
   });
-  it("prints only the functions the data uses: no ladder, no ladder function; no colour, no colour maths; no scale, no scale function", async () => {
+  it("prints only the functions the data uses: no ladder, no ladder function; no derived colour, only the parser and the map a colour seed needs; no scale, no scale function", async () => {
     const names = async (theme: R): Promise<string[]> => Object.keys(await loadModule((await run(theme, { themes: [{ name: "diffract", theme }] })).files)).filter((k) => k !== "data" && k !== "retheme").sort();
     const printed = async (theme: R): Promise<boolean> => (await run(theme, { themes: [{ name: "diffract", theme }] })).files["derivations.js"] !== undefined;
     expect(await names({ format: 2, colors: { ink: "#111111", soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } })).toEqual(["alpha", "normalize"]);
-    expect(await names({ format: 2, colors: { ink: "#111111" }, layout: { spacing: { base: 4, scale: { md: 4 } } } })).toEqual(["multiples"]);
+    expect(await names({ format: 2, colors: { ink: "#111111" }, layout: { spacing: { base: 4, scale: { md: 4 } } } })).toEqual(["multiples", "normalize"]);
+    expect(await names({ format: 2, layout: { spacing: { base: 4, scale: { md: 4 } } } })).toEqual(["multiples"]);
     expect(await names({ format: 2, colors: { ink: { base: "#112233", ladder: true } } })).toEqual(["ladder", "normalize"]);
     // a theme whose seeds have no dependent prints no module (Q820)
     expect(await printed({ format: 2, colors: { ink: "#111111" } })).toBe(false);
@@ -116,25 +129,61 @@ describe("derivations.js", () => {
     const theme = { format: 2, colors: { vivid: { base: "oklch(70% 0.35 140)", ladder: true } } };
     const { files, model } = await run(theme, { themes: [{ name: "diffract", theme }] });
     const m = await loadModule(files);
+    const ladderLightness = ladderLightnessOf(files["derivations.js"]!);
     for (const [path, r] of Object.entries((m["data"] as R)["resolved"]) as [string, R][]) {
-      const got = r["anchor"] === true ? m["normalize"](colourOf(model, r["source"]), true) : m["normalize"](m["ladder"](colourOf(model, r["source"]), r["l"], r["c"], r["h"]));
+      const src = colourOf(model, r["source"]);
+      const lad = (m["data"] as R)["ladders"][r["source"]];
+      const got = r["anchor"] === true ? m["normalize"](src, true) : m["normalize"](m["ladder"](src, r["l"] ?? ladderLightness(r["label"], lad.anchor, src.l * 100, lad.row === "neutral"), r["c"], r["h"]));
       expect(dE(got, colourOf(model, path)), path).toBeLessThan(0.05);
     }
   });
+  it("Q853: Seeds is the nested partial raw theme: the oracle's seeds compile against it, a dotted key and a wrong value type do not", async () => {
+    const { dts } = { dts: (await example()).files["derivations.d.ts"]! };
+    const dir = mkdtempSync(join(tmpdir(), "refract-seeds-"));
+    writeFileSync(join(dir, "derivations.d.ts"), dts);
+    const check = (body: string): string => {
+      writeFileSync(join(dir, "check.ts"), `import { retheme } from "./derivations.js";\n${body}\n`);
+      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "esnext", moduleResolution: "bundler", skipLibCheck: false, types: [] }, files: ["check.ts"] }));
+      try {
+        execFileSync(join(__dirname, "../../../node_modules/.bin/tsc"), ["-p", join(dir, "tsconfig.json")], { stdio: "pipe" });
+        return "";
+      } catch (e) {
+        return String((e as { stdout: Buffer }).stdout);
+      }
+    };
+    writeFileSync(join(dir, "derivations.js"), "export const retheme = () => 0;\n");
+    expect(check('retheme({ colors: { violet: { base: "oklch(56% 0.16 200)" } }, typography: { fontSize: { base: 18, scale: { ratio: 1.333 } } }, layout: { spacing: { base: 5 } } });')).toBe("");
+    expect(check('retheme({ colors: { violet: "#336699" } });')).toBe("");
+    expect(check('retheme({ "colors.violet.base": "#336699" });')).toContain("error TS");
+    expect(check("retheme({ layout: { spacing: { base: true } } });")).toContain("error TS");
+  }, 60_000);
   it("types: every name the module exports is declared in derivations.d.ts", async () => {
     const { files } = await example();
     const dts = files["derivations.d.ts"]!;
     for (const n of ["data", "normalize", "ladder", "alpha", "contrast", "modular", "multiples", "retheme"]) expect(dts, n).toMatch(new RegExp(`export declare (const|function) ${n}\\b`));
     expect(dts).toContain("namespace retheme");
   });
-  it("bytes: raw and gzip of the module, of its data and of its code (reported)", async () => {
+  it("Q846, Q848, Q849: the printed code (retheme and retheme.apply, not the data) is at most 7 KB gzip, on the worked example and on a small ladder theme", async () => {
+    const codeOf = (js: string): string => js.slice(js.indexOf("\n", js.indexOf("export const data")));
     const js = (await example()).files["derivations.js"]!;
-    const code = js.slice(js.indexOf("function clamp"));
-    const raw = Buffer.byteLength(js);
-    const gz = gzipSync(js, { level: 9 }).length;
-    expect(gz).toBeLessThan(raw / 5);
-    expect(Buffer.byteLength(code)).toBeLessThan(9_000);
+    const ladder = { format: 2, colors: { ink: { base: "#112233", ladder: true }, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } };
+    const small = (await run(ladder, { themes: [{ name: "diffract", theme: ladder }] })).files["derivations.js"]!;
+    expect(gzipSync(js, { level: 9 }).length).toBeLessThan(Buffer.byteLength(js) / 5);
+    for (const [what, text] of [["worked example", js], ["small ladder theme", small]] as const) expect(gzipSync(codeOf(text), { level: 9 }).length, what).toBeLessThanOrEqual(7 * 1024);
   });
+  it("Q846: the printed code is the minified source: retheme and every function print as the table says, with the error messages kept", async () => {
+    const js = (await example()).files["derivations.js"]!;
+    expect(PRINTED_MIN[hashOf(RETHEME_SOURCE)]).toBeDefined();
+    expect(js).toContain(PRINTED_MIN[hashOf(RETHEME_SOURCE)]!.replace(/^function retheme/, "export function retheme"));
+    const model = (await example()).model;
+    for (const f of model.derivations!.functions) expect(js, f.name).toContain(PRINTED_MIN[hashOf(f.source)] ?? "no minified text for " + f.name);
+    expect(js).toContain("is not a seed of this theme");
+    expect(js).not.toContain("/**"); // the functions' and retheme's doc comments are gone
+  });
+  it("Q846: the minified table is current: the generator, run with --check, finds nothing to write (run `node scripts/gen-printed-min.mjs` to write it)", () => {
+    // it builds probe themes with core's built output, so it needs core's `dist` (the root `pnpm build` makes it)
+    expect(() => execFileSync(process.execPath, ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "scripts/gen-printed-min.mjs", "--check"], { cwd: join(__dirname, ".."), stdio: "pipe" })).not.toThrow();
+  }, 60_000);
 });
 
 describe("the build summary names the module (Q823)", () => {

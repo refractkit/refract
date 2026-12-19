@@ -1,6 +1,8 @@
 // The JS forms the derivations module prints (ADR 0008 decision 6, "one set of functions, three users"), as self-contained ESM source. The colour functions' text is the subsystem's own (`FunctionSpec.source`, which the build
 // evaluates too) and comes in as `sources`; what core owns is printed here: the colour kind's map into sRGB (`colour/gamut.ts`: a copy, a test runs both over the same colours), the ladder step (the text of `adjust`
 // with the ladder's three numbers) and the two scale curves (`generators/scale.ts`, a copy under the same test). A theme prints only the units its data uses (`derivationFunctions`).
+import { LADDER_TABLE_SOURCE } from "../colour/ladder-table.js";
+import { PARSE_SOURCE_RUNTIME } from "../colour/parse-source.js";
 import type { DerivationFunction } from "../model/types.js";
 
 const GAMUT = `function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
@@ -50,6 +52,8 @@ const TIDY = "function tidy(n) { return +n.toFixed(10); }";
 /** The units by name: the source, the units it needs first, and the names the module exports. */
 const UNITS: Readonly<Record<string, { needs?: string; source: string; exports: readonly string[] }>> = {
   "color.normalize": { source: GAMUT, exports: ["normalize"] },
+  "color.parse": { needs: "color.normalize", source: PARSE_SOURCE_RUNTIME, exports: ["parseColour"] },
+  "ladder.table": { source: LADDER_TABLE_SOURCE, exports: ["ladderLightness"] },
   "scale.modular": {
     source: `${TIDY}
 /** A modular step in px: the base times ratio to the exponent, rounded to precision decimal places. */

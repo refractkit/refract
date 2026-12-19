@@ -7,7 +7,7 @@ import { ENGINES, withPage } from "../src/index.ts";
 import type { Engine, Page } from "../src/index.ts";
 import { COLOUR_FUNCTIONS } from "../../refract/src/subsystems/colors/functions.ts";
 import { deltaE, fromOklch, parseComputed, rgb255 } from "../src/colour.ts";
-import { buildTheme, casesFor, colourTheme, jsForms, numberTheme, runChain } from "../src/parity.ts";
+import { buildTheme, casesFor, colourTheme, jsForms, ladderLightnessOf, numberTheme, runChain } from "../src/parity.ts";
 import type { Built, Colour, ColourCase, NumberCase } from "../src/parity.ts";
 import { pageOf } from "../src/worked.ts";
 
@@ -86,11 +86,13 @@ describe("colour functions: the CSS form against the JS form", () => {
       // the ladder steps: `ladder(seed, l, c, h)` from the derivation data's own parameters
       for (const [path, r] of Object.entries(model.derivations!.resolved)) {
         if (r.fn !== "ladder") continue;
-        const src = r as unknown as { source: string; l?: number; c?: number; h?: number };
+        const src = r as unknown as { source: string; label?: number; l?: number; c?: number; h?: number };
         const seed = (core.entryAt(model, src.source, {})!.value as unknown as { value: Colour }).value;
-        // a step that sits on the seed (500, or the step the seed's lightness falls on) is pinned: it has no parameters and prints `var(--seed)`: not a ladder computation, not counted
-        if (src.l === undefined) continue;
-        items.push({ key: path, fn: "ladder", variable: core.variableName(path, { prefix: "df" }), js: f.ladder(seed, src.l, src.c!, src.h!), seedC: seed.c, exception: false });
+        // a step that sits on the seed (the anchor) has no parameters and prints `var(--seed)`: not a ladder computation, not counted. A table step carries its label, and its lightness is the curve's for this seed (Q839)
+        const lad = model.derivations!.ladders[src.source]!;
+        const l = src.l ?? (src.label === undefined ? undefined : ladderLightnessOf(built.derivations)(src.label, lad.anchor!, seed.l * 100, lad.row === "neutral"));
+        if (l === undefined) continue;
+        items.push({ key: path, fn: "ladder", variable: core.variableName(path, { prefix: "df" }), js: f.ladder(seed, l, src.c!, src.h!), seedC: seed.c, exception: false });
       }
       expect(items.filter((i) => i.fn === "ladder").length).toBeGreaterThanOrEqual(28);
 

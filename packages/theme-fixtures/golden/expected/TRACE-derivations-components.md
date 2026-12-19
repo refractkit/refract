@@ -15,7 +15,7 @@ Legend: `A0006.3` = ADR 0006 (`notes/adr-0.2/`) decision 3; `C<n>` = a code in
 | Key group | Record |
 |---|---|
 | file, `{ data, functions }`, always listed | A0006.3 (ADR 0006 d3: `derivations.js` always listed); picks P1, P2 |
-| `data.prefix`, `data.layer` | P10 order; A0010.6 prefix; the island's rules print in `refract.scopes.d1` (C38: a `.d1` after each `scopes` parent) |
+| `data.prefix`, `data.layer` | P10 order; A0010.6 prefix; the island's rules print in `refract.scopes.d1` and `retheme`'s in `refract.scopes.runtime` before it (C38: `runtime`, then a `.d1` after each `scopes` parent) |
 | `data.modes` | A0003.1 mode registry (`theme`, `tone`, `size` in registry order); `bind` from `theme.ts` (`dark: "(prefers-color-scheme: dark)"`); `attribute` = `data-<prefix>-<mode>` (A0003.4 "Terms"); `default` is the first value when the registry gives none (finding F5) |
 | `data.scopes` | A0001.9 / A0003.7: the island prints under `[data-df-brand="blue"]`, one scope depth (`depth: 1`). A runtime scope placed around an island (a new `colors.blue.base` inside it) is ADR 0003 d9's known limit (review 3), not modelled here |
 | `data.seeds` | A0006.4 "a seed: a token whose value is a literal, or a generator parameter (a scale's `base` or `ratio`)"; P6 long-form raw paths (Q514: a structured value, a shadow, is an expression, not a seed); a ladder's `at` stop and a multiples factor map are not seeds. Every non-colour seed has `unit` (`px`, `rem`, `ms`, `null`; run 62d, review 1): `value` plus `unit` prints the token's root decl (rem: `value / 16`, via `px` 16), which the script checks |
@@ -97,12 +97,12 @@ that differ from `css-only/` are in `expected/css-components/` (P12); `scopes/bl
   `"layout.spacing": { "curve": "multiples", "base": "layout.spacing.base", "unit": "px", "steps": { "2xs": 1,
   "xs": 2, "sm": 3, "md": 4, "lg": 6, "xl": 8, "2xl": 12 } }`. Each step token carries `"scale": "<scale key>"`. `retheme` takes numbers only
   (`scale: { ratio: 1.2 }`); a name is an error naming the number (Q515), so no named-ratio table is in the data.
-- **P10** `data` top level, in this order: `prefix` (`"df"`), `layer` (`"refract.scopes.d1"`), `modes` (per mode:
+- **P10** `data` top level, in this order: `prefix` (`"df"`), `layer` (`"refract.scopes.runtime"`), `rootSize` (`16`), `modes` (per mode:
   `attribute`, `values`, `default`, and `bind` for theme: `{ "dark": "(prefers-color-scheme: dark)" }`), `scopes`
   (`{ "blue": { "attribute": "data-df-brand", "value": "blue", "depth": 1 } }`), `seeds`, `tokens`, `resolved`,
   `ladders`, `scales`.
-- **P11** `functions` = `["color.normalize", "ladder", "alpha", "contrast", "scale.modular", "scale.multiples"]`
-  (the colour kind's normalize is the gamut map; no `mix`, `adjust`, `shift`: the theme uses none).
+- **P11** `functions` = `["color.normalize", "color.parse", "ladder.table", "ladder", "alpha", "contrast", "scale.modular", "scale.multiples"]`
+  (the colour kind's normalize is the gamut map; `color.parse` reads a colour seed's text for `retheme` (M1.T4.S10) and exports `parseColour`; `ladder.table` is the table curve's lightness (Q839), exporting `ladderLightness`, and a table step's entry carries `label`, `c`, `h` and no `l`; no `mix`, `adjust`, `shift`: the theme uses none).
 - **P12** The components build is a third config, `golden/refract.config.css-components.ts` (the CSS-only config
   with `adapters: [{ use: "css", forcedColors: true, files: "components" }]`), expected in
   `golden/expected/css-components/` holding only the files that differ from `css-only/`: `theme.css`,

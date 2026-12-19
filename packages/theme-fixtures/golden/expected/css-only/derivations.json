@@ -1,7 +1,8 @@
 {
   "data": {
     "prefix": "df",
-    "layer": "refract.scopes.d1",
+    "layer": "refract.scopes.runtime",
+    "rootSize": 16,
     "modes": {
       "theme": {
         "attribute": "data-df-theme",
@@ -10,6 +11,26 @@
           "dark"
         ],
         "default": "light",
+        "toggles": [
+          [
+            "light",
+            "--df-theme-light"
+          ],
+          [
+            "dark",
+            "--df-theme-dark"
+          ]
+        ],
+        "selectors": [
+          [
+            "light",
+            "[data-df-theme=\"light\"]"
+          ],
+          [
+            "dark",
+            "[data-df-theme=\"dark\"]"
+          ]
+        ],
         "bind": {
           "dark": "(prefers-color-scheme: dark)"
         }
@@ -21,7 +42,35 @@
           "neutral",
           "danger"
         ],
-        "default": "accent"
+        "default": "accent",
+        "toggles": [
+          [
+            "accent",
+            "--df-tone-accent"
+          ],
+          [
+            "neutral",
+            "--df-tone-neutral"
+          ],
+          [
+            "danger",
+            "--df-tone-danger"
+          ]
+        ],
+        "selectors": [
+          [
+            "accent",
+            "[data-df-tone=\"accent\"]"
+          ],
+          [
+            "neutral",
+            "[data-df-tone=\"neutral\"]"
+          ],
+          [
+            "danger",
+            "[data-df-tone=\"danger\"]"
+          ]
+        ]
       },
       "size": {
         "attribute": "data-df-size",
@@ -30,7 +79,35 @@
           "md",
           "lg"
         ],
-        "default": "md"
+        "default": "md",
+        "toggles": [
+          [
+            "sm",
+            "--df-size-sm"
+          ],
+          [
+            "md",
+            "--df-size-md"
+          ],
+          [
+            "lg",
+            "--df-size-lg"
+          ]
+        ],
+        "selectors": [
+          [
+            "sm",
+            "[data-df-size=\"sm\"]"
+          ],
+          [
+            "md",
+            "[data-df-size=\"md\"]"
+          ],
+          [
+            "lg",
+            "[data-df-size=\"lg\"]"
+          ]
+        ]
       }
     },
     "scopes": {
@@ -3040,6 +3117,7 @@
       "colors.neutral.50": {
         "fn": "ladder",
         "source": "colors.neutral",
+        "label": 50,
         "l": 0.965,
         "c": 0.9,
         "h": 0,
@@ -3056,6 +3134,7 @@
       "colors.neutral.100": {
         "fn": "ladder",
         "source": "colors.neutral",
+        "label": 100,
         "l": 0.915,
         "c": 0.9,
         "h": 0,
@@ -3072,6 +3151,7 @@
       "colors.neutral.200": {
         "fn": "ladder",
         "source": "colors.neutral",
+        "label": 200,
         "l": 0.835,
         "c": 0.9,
         "h": 0,
@@ -3088,6 +3168,7 @@
       "colors.neutral.300": {
         "fn": "ladder",
         "source": "colors.neutral",
+        "label": 300,
         "l": 0.735,
         "c": 0.9,
         "h": 0,
@@ -3104,6 +3185,7 @@
       "colors.neutral.400": {
         "fn": "ladder",
         "source": "colors.neutral",
+        "label": 400,
         "l": 0.6,
         "c": 1,
         "h": 0,
@@ -3119,6 +3201,7 @@
       "colors.neutral.500": {
         "fn": "ladder",
         "source": "colors.neutral",
+        "label": 500,
         "l": 0.5,
         "c": 1,
         "h": 0,
@@ -3134,6 +3217,7 @@
       "colors.neutral.600": {
         "fn": "ladder",
         "source": "colors.neutral",
+        "label": 600,
         "l": 0.4,
         "c": 1,
         "h": 0,
@@ -3149,6 +3233,7 @@
       "colors.neutral.700": {
         "fn": "ladder",
         "source": "colors.neutral",
+        "label": 700,
         "l": 0.33,
         "c": 1,
         "h": 0,
@@ -3165,6 +3250,7 @@
       "colors.neutral.750": {
         "fn": "ladder",
         "source": "colors.neutral",
+        "label": 750,
         "l": 0.285,
         "c": 1,
         "h": 0,
@@ -3181,6 +3267,7 @@
       "colors.neutral.800": {
         "fn": "ladder",
         "source": "colors.neutral",
+        "label": 800,
         "l": 0.24,
         "c": 1,
         "h": 0,
@@ -3197,6 +3284,7 @@
       "colors.neutral.900": {
         "fn": "ladder",
         "source": "colors.neutral",
+        "label": 900,
         "l": 0.15,
         "c": 1,
         "h": 0,
@@ -3243,6 +3331,7 @@
       "colors.violet.50": {
         "fn": "ladder",
         "source": "colors.violet",
+        "label": 50,
         "l": 0.965,
         "c": 0.38,
         "h": 0,
@@ -3259,6 +3348,7 @@
       "colors.violet.100": {
         "fn": "ladder",
         "source": "colors.violet",
+        "label": 100,
         "l": 0.915,
         "c": 0.62,
         "h": 0,
@@ -3275,6 +3365,7 @@
       "colors.violet.200": {
         "fn": "ladder",
         "source": "colors.violet",
+        "label": 200,
         "l": 0.835,
         "c": 0.88,
         "h": 0,
@@ -3291,6 +3382,7 @@
       "colors.violet.300": {
         "fn": "ladder",
         "source": "colors.violet",
+        "label": 300,
         "l": 0.735,
         "c": 1,
         "h": 0,
@@ -3307,6 +3399,7 @@
       "colors.violet.400": {
         "fn": "ladder",
         "source": "colors.violet",
+        "label": 400,
         "l": 0.6,
         "c": 1,
         "h": 0,
@@ -3322,6 +3415,7 @@
       "colors.violet.500": {
         "fn": "ladder",
         "source": "colors.violet",
+        "label": 500,
         "l": 0.5,
         "c": 1,
         "h": 0,
@@ -3337,6 +3431,7 @@
       "colors.violet.600": {
         "fn": "ladder",
         "source": "colors.violet",
+        "label": 600,
         "l": 0.4,
         "c": 1,
         "h": 0,
@@ -3352,6 +3447,7 @@
       "colors.violet.700": {
         "fn": "ladder",
         "source": "colors.violet",
+        "label": 700,
         "l": 0.33,
         "c": 0.95,
         "h": 0,
@@ -3368,6 +3464,7 @@
       "colors.violet.750": {
         "fn": "ladder",
         "source": "colors.violet",
+        "label": 750,
         "l": 0.285,
         "c": 0.9,
         "h": 0,
@@ -3384,6 +3481,7 @@
       "colors.violet.800": {
         "fn": "ladder",
         "source": "colors.violet",
+        "label": 800,
         "l": 0.24,
         "c": 0.85,
         "h": 0,
@@ -3400,6 +3498,7 @@
       "colors.violet.900": {
         "fn": "ladder",
         "source": "colors.violet",
+        "label": 900,
         "l": 0.15,
         "c": 0.7,
         "h": 0,
@@ -3416,7 +3515,7 @@
       "colors.blue.50": {
         "fn": "ladder",
         "source": "colors.blue",
-        "l": 0.975,
+        "label": 50,
         "c": 0.3,
         "h": 0,
         "cells": [
@@ -3431,7 +3530,7 @@
       "colors.blue.100": {
         "fn": "ladder",
         "source": "colors.blue",
-        "l": 0.943209,
+        "label": 100,
         "c": 0.5,
         "h": 0,
         "cells": [
@@ -3446,7 +3545,7 @@
       "colors.blue.200": {
         "fn": "ladder",
         "source": "colors.blue",
-        "l": 0.884925,
+        "label": 200,
         "c": 0.75,
         "h": 0,
         "cells": [
@@ -3461,7 +3560,7 @@
       "colors.blue.300": {
         "fn": "ladder",
         "source": "colors.blue",
-        "l": 0.810746,
+        "label": 300,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3476,7 +3575,7 @@
       "colors.blue.400": {
         "fn": "ladder",
         "source": "colors.blue",
-        "l": 0.715373,
+        "label": 400,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3491,6 +3590,7 @@
       "colors.blue.500": {
         "fn": "ladder",
         "source": "colors.blue",
+        "label": 500,
         "anchor": true,
         "cells": [
           {
@@ -3504,7 +3604,7 @@
       "colors.blue.600": {
         "fn": "ladder",
         "source": "colors.blue",
-        "l": 0.53439,
+        "label": 600,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3519,7 +3619,7 @@
       "colors.blue.700": {
         "fn": "ladder",
         "source": "colors.blue",
-        "l": 0.458293,
+        "label": 700,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3534,7 +3634,7 @@
       "colors.blue.800": {
         "fn": "ladder",
         "source": "colors.blue",
-        "l": 0.382195,
+        "label": 800,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3549,7 +3649,7 @@
       "colors.blue.900": {
         "fn": "ladder",
         "source": "colors.blue",
-        "l": 0.306098,
+        "label": 900,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3564,7 +3664,7 @@
       "colors.blue.950": {
         "fn": "ladder",
         "source": "colors.blue",
-        "l": 0.23,
+        "label": 950,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3579,7 +3679,7 @@
       "colors.red.50": {
         "fn": "ladder",
         "source": "colors.red",
-        "l": 0.975,
+        "label": 50,
         "c": 0.3,
         "h": 0,
         "cells": [
@@ -3594,7 +3694,7 @@
       "colors.red.100": {
         "fn": "ladder",
         "source": "colors.red",
-        "l": 0.941418,
+        "label": 100,
         "c": 0.5,
         "h": 0,
         "cells": [
@@ -3609,7 +3709,7 @@
       "colors.red.200": {
         "fn": "ladder",
         "source": "colors.red",
-        "l": 0.879851,
+        "label": 200,
         "c": 0.75,
         "h": 0,
         "cells": [
@@ -3624,7 +3724,7 @@
       "colors.red.300": {
         "fn": "ladder",
         "source": "colors.red",
-        "l": 0.801493,
+        "label": 300,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3639,7 +3739,7 @@
       "colors.red.400": {
         "fn": "ladder",
         "source": "colors.red",
-        "l": 0.700746,
+        "label": 400,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3654,6 +3754,7 @@
       "colors.red.500": {
         "fn": "ladder",
         "source": "colors.red",
+        "label": 500,
         "anchor": true,
         "cells": [
           {
@@ -3667,7 +3768,7 @@
       "colors.red.600": {
         "fn": "ladder",
         "source": "colors.red",
-        "l": 0.51878,
+        "label": 600,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3682,7 +3783,7 @@
       "colors.red.700": {
         "fn": "ladder",
         "source": "colors.red",
-        "l": 0.446585,
+        "label": 700,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3697,7 +3798,7 @@
       "colors.red.800": {
         "fn": "ladder",
         "source": "colors.red",
-        "l": 0.37439,
+        "label": 800,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3712,7 +3813,7 @@
       "colors.red.900": {
         "fn": "ladder",
         "source": "colors.red",
-        "l": 0.302195,
+        "label": 900,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3727,7 +3828,7 @@
       "colors.red.950": {
         "fn": "ladder",
         "source": "colors.red",
-        "l": 0.23,
+        "label": 950,
         "c": 1,
         "h": 0,
         "cells": [
@@ -3902,7 +4003,9 @@
           900,
           950
         ],
-        "at": {}
+        "at": {},
+        "anchor": 500,
+        "row": "chromatic"
       },
       "colors.red": {
         "curve": "table",
@@ -3919,7 +4022,9 @@
           900,
           950
         ],
-        "at": {}
+        "at": {},
+        "anchor": 500,
+        "row": "chromatic"
       }
     },
     "scales": {
@@ -3958,6 +4063,8 @@
   },
   "functions": [
     "color.normalize",
+    "color.parse",
+    "ladder.table",
     "ladder",
     "alpha",
     "contrast",
