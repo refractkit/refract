@@ -247,6 +247,16 @@ const atKey = (k: string): Condition => {
   return m ? { container: { [m[1]!]: { min: m[2]! } } } : { at: { min: k } };
 };
 
+/** The `cascade.has-nesting` note of a condition read in a `nests: true` component (Q908): a `has` or a `within.has` matches through any nested instance, whatever part it reads. */
+function hasNesting(c: Condition, component: string): { keys: string[]; problem: string; fix: string } | undefined {
+  const fix = "put the state on the part itself (an axis, state or aria on the part), or style the inner part with within; a has cannot be bounded to one instance. Or accept the leak";
+  if (c.has !== undefined)
+    return { keys: ["has"], problem: `a has read in ${component}, which is marked nests: true: the printed :has() also matches through a nested ${component} inside the element, so an outer part takes the style when only the inner instance holds the read part`, fix };
+  if (c.within?.has !== undefined)
+    return { keys: ["within", "has"], problem: `a has inside within in ${component}, which is marked nests: true: the has matches any nested instance, so the leak reaches the outer item, the inner item and the outer sibling alike, whichever instance holds the read part`, fix };
+  return undefined;
+}
+
 /** A content block at accumulated condition `c` (S0 §1.2): its own entry, `states`, `at`, `when`, then (on a part or mixin) `pseudo`. */
 type Origins = Readonly<Record<string, Origin>>;
 function block(b: Dict, c: Condition, src: string, ctx: Ctx, pseudo: boolean, origins: Origins = {}): void {
@@ -291,6 +301,11 @@ function block(b: Dict, c: Condition, src: string, ctx: Ctx, pseudo: boolean, or
             "add nests: true to the component, or drop depth",
           ),
         );
+      // a `has` read in a self-nesting component: the printed `:has()` sees the inner instance's descendants too (ADR 0004 open point, question 87; Q908: whatever part it reads)
+      if (ctx.nests && ctx.component !== undefined) {
+        const n = hasNesting(cond, ctx.component);
+        if (n) ctx.messages.push(msg("cascade.has-nesting", sub(at, "if", ...n.keys), n.problem, n.fix));
+      }
       if (ctx.names && ctx.component !== undefined) ctx.messages.push(...readChecks(cond, ctx.component, ctx.names, (...keys) => sub(at, "if", ...keys)));
       nest(cond, (...keys) => sub(at, "if", ...keys), e, at, (k) => sub(at, "if", k));
     });
@@ -730,6 +745,10 @@ export function composeEntries(entries: readonly Entry[], raw: Dict, context: Co
           if (!known(comp, a)) report(site, i, "build.axis-unknown", `the mixin entry ${m.source} reads the axis ${q(a)}, which ${comp} does not have`, `fix the mixin, declare ${q(a)} in components.${comp}.axes, or use another mixin`);
         for (const [qp] of partsRead(canonicalize(m.condition, { component })))
           if (!partKnown(qp, component, parts)) report(site, i, "build.part-unknown", `the mixin entry ${m.source} reads the part ${q(qp)}, which ${component} does not have`, `fix the mixin (${partFix(qp, component, parts)}), or use another mixin`);
+        if (nests) {
+          const n = hasNesting(m.condition, component);
+          if (n) report(site, i, "cascade.has-nesting", `the mixin entry ${m.source}: ${n.problem}`, n.fix);
+        }
         const c = cutCondition(at, m.condition, context, component);
         if (c === "drop") return undefined;
         if ("clash" in c) {
