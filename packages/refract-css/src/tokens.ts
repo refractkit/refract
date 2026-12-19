@@ -1,8 +1,9 @@
 // The root token block (ADR 0007 decision 6, ADR 0010 decision 6): `@layer refract.tokens { :root { --<prefix>-<path>: …; } }`, every token at its defaults, in the model's path order. What a token prints as
 // comes from `core.values()` and its `form` (ADR 0008 decision 3): a plain reference is `var()`, a structured value takes its fields' forms, a value core can't know is its expression, the rest is the resolved
 // value. The number rule is the interface's: a length is kept in px and printed in its slot's unit (`entry.unit`, `model.context.rootSize`), a time is ms, a colour is `core.spell(…, "oklch")`.
-import type { Core, EntryValue, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
+import type { Core, EntryValue, ModeInfo, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
 import { exprText, literalText, NoForm } from "./expression.js";
+import { assertTokenSelector } from "./specificity.js";
 import type { Names } from "./expression.js";
 
 const digits = (n: number): string => {
@@ -73,20 +74,125 @@ export interface Block {
   notYet: { entry: ValueEntry; why: string; noForm: boolean }[];
 }
 
-/** The `refract.tokens` layer. Only the two typed errors (`NotYet`, `NoForm`) leave a token out; anything else is a bug and fails the instance. */
+type Mode = string | boolean;
+type Combo = Readonly<Record<string, Mode>>;
+interface ModeRef {
+  name: string;
+  info: ModeInfo;
+}
+
+/** A mode's values in the order a block list uses: the default first, the rest in registry order (the padding ladder's order, ADR 0003 decision 4); an on/off mode is off, then on. */
+const blockValues = (info: ModeInfo): Mode[] => (info.kind === "values" ? [info.default, ...info.values.filter((v) => v !== info.default)] : [false, true]);
+/** A mode's values in registry order, for toggle lines and toggle expressions; an on/off mode is `on`, `off`. */
+const toggleValues = (info: ModeInfo): Mode[] => (info.kind === "values" ? [...info.values] : [true, false]);
+const defaultOf = (info: ModeInfo): Mode => (info.kind === "values" ? info.default : false);
+/** The word a mode value is in a toggle variable: kebab, and an on/off mode's `on` / `off`. */
+const wordOf = (v: Mode): string => (v === true ? "on" : v === false ? "off" : v);
+
+
+/** The selector of one mode value's block (ADR 0003 decision 4): `[data-<prefix>-<mode>="<value>"]`, an on/off mode's on block `[data-m]:not(:where([data-m="false"]))` and off block `[data-m="false"]`. Asserts (0,1,0). */
+export function modeSelector(core: Core, prefix: string, mode: string, value: Mode): string {
+  const attr = core.modeAttributeName(mode, { prefix });
+  return assertTokenSelector(value === true ? `[${attr}]:not(:where([${attr}="false"]))` : `[${attr}="${core.kebab(String(value))}"]`);
+}
+/** A binding's selector: the root with no attribute of the mode. Asserts (0,1,0). */
+export function bindingSelector(core: Core, prefix: string, mode: string): string {
+  return assertTokenSelector(`:root:not(:where([${core.modeAttributeName(mode, { prefix })}]))`);
+}
+
+/**
+ * The `refract.tokens` layer. Order of blocks and lines (a convention, Q777): modes in registry order; a mode's blocks default value first, then the others in registry order; toggle lines and the legs of a toggle
+ * expression in registry order of the values. Planned in full before anything prints: a token that cannot print anywhere (`NotYet`, `NoForm`) is left out of the root and of every block and reported once (Q778), and the
+ * toggle lines a mode prints are those some printed declaration reads (Q303.1, Q774: reads by island files count when the scopes step prints them). Only the two typed errors leave a token out; anything else is a bug.
+ */
 export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number): Block {
   const n: Names = { core, prefix, rootSize };
-  const lines: string[] = [];
   const notYet: Block["notYet"] = [];
-  for (const e of core.values(model)) {
+  const entries = core.values(model);
+  const name = (path: string): string => core.variableName(path, { prefix });
+  const modes = model.context.modes;
+  const ordered: ModeRef[] = Object.entries(modes)
+    .sort((a, b) => a[1].order - b[1].order)
+    .map(([name, info]) => ({ name, info }));
+  const schemeMode = ordered.find((m) => m.info.kind === "values" && m.info.scheme !== undefined);
+  const schemeOf = (v: Mode): string | undefined => (schemeMode?.info.kind === "values" ? schemeMode.info.scheme?.[String(v)] : undefined);
+  const tokenOf = new Map(model.tokens.map((t) => [t.path, t] as const));
+
+  interface Decl {
+    text: string;
+    /** The modes whose toggles the declaration reads. */
+    reads: Set<string>;
+  }
+  const plan = new Map<string, { root: Decl; blocks: Map<string, Decl> }>(); // token path -> its root declaration and its declaration in the block of each mode value
+  const key = (mode: string, value: Mode): string => `${mode}\0${String(value)}`;
+  for (const e of entries) {
+    const t = tokenOf.get(e.path)!;
     try {
-      lines.push(`    ${core.variableName(e.path, { prefix })}: ${declarationValue(e, n)};`);
+      const root: Decl = { text: `${name(e.path)}: ${declarationValue(e, n)};`, reads: new Set() };
+      const blocks = new Map<string, Decl>();
+      for (const mode of ordered) {
+        if (!(t.vary ?? []).includes(mode.name)) continue;
+        for (const value of blockValues(mode.info)) blocks.set(key(mode.name, value), blockDecl(e, mode, value));
+      }
+      plan.set(e.path, { root, blocks });
     } catch (err) {
-      if (err instanceof NotYet || err instanceof NoForm) notYet.push({ entry: e, why: err.message, noForm: err instanceof NoForm });
-      else throw err;
+      if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
+      notYet.push({ entry: e, why: err.message, noForm: err instanceof NoForm });
     }
   }
-  return { text: `@layer refract.tokens {\n  :root {\n${lines.join("\n")}\n  }\n}\n`, notYet };
+  /** What a token holds in the block of `mode` = `value`: its entry there when it depends on no other mode, else a toggle expression over the modes it also depends on, nested in registry order: `var(--B-v1, X) var(--B-v2, Y) …` (ADR 0003 decision 4). */
+  function blockDecl(e: ValueEntry, mode: ModeRef, value: Mode): Decl {
+    const t = tokenOf.get(e.path)!;
+    const reads = new Set<string>();
+    const others = ordered.filter((m) => m.name !== mode.name && (t.dep ?? []).includes(m.name));
+    const over = (rest: readonly ModeRef[], combo: Combo): string => {
+      const [m, ...after] = rest;
+      if (m === undefined) {
+        const at = core.entryAt(model, e.path, combo);
+        if (at === undefined) throw new NotYet("a value core cannot give under a combination of modes");
+        return declarationValue(at, n);
+      }
+      reads.add(m.name);
+      return toggleValues(m.info)
+        .map((w) => `var(${core.toggleName(m.name, wordOf(w), { prefix })}, ${over(after, { ...combo, [m.name]: w })})`)
+        .join(" ");
+    };
+    return { text: `${name(e.path)}: ${over(others, { [mode.name]: value })};`, reads };
+  }
+
+  const used = new Set<string>();
+  for (const { blocks } of plan.values()) for (const d of blocks.values()) d.reads.forEach((m) => used.add(m));
+  const toggles = (m: ModeRef, on: Mode): string[] => (used.has(m.name) ? toggleValues(m.info).map((w) => `${core.toggleName(m.name, wordOf(w), { prefix })}: ${w === on ? "initial" : "var(--_,)"};`) : []);
+  const scheme = (mode: ModeRef, value: Mode): string[] => {
+    const v = mode === schemeMode ? schemeOf(value) : undefined;
+    return v === undefined ? [] : [`color-scheme: ${v};`];
+  };
+  const rule = (selector: string, decls: readonly string[], depth: number): string => {
+    const pad = "  ".repeat(depth);
+    return `${pad}${selector} {\n${decls.map((d) => `${pad}  ${d}`).join("\n")}\n${pad}}`;
+  };
+  /** A mode value's declarations: the tokens that vary with the mode (its table, or what they read), the toggle lines, the colour scheme. */
+  const valueDecls = (mode: ModeRef, value: Mode): string[] => [
+    ...[...plan.values()].flatMap((p) => p.blocks.get(key(mode.name, value))?.text ?? []),
+    ...toggles(mode, value),
+    ...scheme(mode, value),
+  ];
+
+  const rootDecls = [...[...plan.values()].map((p) => p.root.text), ...ordered.flatMap((m) => toggles(m, defaultOf(m.info))), ...(schemeMode !== undefined ? scheme(schemeMode, defaultOf(schemeMode.info)) : [])];
+  const parts: string[] = [rule(assertTokenSelector(":root"), rootDecls, 1)];
+  // the bindings: a bound value's block again, inside its media query, on a root with no attribute of the mode (an attribute always beats a binding)
+  for (const mode of ordered)
+    for (const value of blockValues(mode.info)) {
+      const b = mode.info.kind === "values" && typeof value === "string" ? mode.info.bind?.[value] : undefined;
+      const decls = valueDecls(mode, value);
+      if (b !== undefined && decls.length > 0) parts.push(`  @media (${b.feature}: ${b.value}) {\n${rule(bindingSelector(core, prefix, mode.name), decls, 2)}\n  }`);
+    }
+  for (const mode of ordered)
+    for (const value of blockValues(mode.info)) {
+      const decls = valueDecls(mode, value);
+      if (decls.length > 0) parts.push(rule(modeSelector(core, prefix, mode.name, value), decls, 1));
+    }
+  return { text: `@layer refract.tokens {\n${parts.join("\n\n")}\n}\n`, notYet };
 }
 
 export { literalText };

@@ -176,6 +176,8 @@ export interface Core {
   values(model: ThemeModel): ValueEntry[];
   /** A token's value in any mode combination (the others at their defaults). Throws on a model the build did not make. */
   valueAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>): EntryValue | undefined;
+  /** A token's entry under any combination of modes (the others at their defaults): the value there, and the form, derivation and fields of the entry that applies (the most mode keys among those whose modes hold). Throws on a model the build did not make. */
+  entryAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>): ValueEntry | undefined;
   spell(value: ColourValue | EntryValue, form: ColourForm): string;
   segments(path: string): string[];
   kebab(s: string): string;

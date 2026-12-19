@@ -59,6 +59,20 @@ describe("core.values(): one entry per token, in path order", () => {
 });
 
 describe("helpers come from the build that made the model", () => {
+  it("entryAt gives the entry under a combination: its value, form and expression, and is the same object on a second ask (Q776)", async () => {
+    const m = await model();
+    const core = createCore();
+    const dark = core.entryAt(m, "colors.ink", { theme: "dark" })!;
+    expect(dark.value).toMatchObject({ kind: "color" });
+    expect(dark.modes).toEqual([]);
+    expect(dark.value).toEqual(core.valueAt(m, "colors.ink", { theme: "dark" }));
+    expect(dark.value).not.toEqual(core.entryAt(m, "colors.ink", { theme: "light" })!.value);
+    expect(core.entryAt(m, "colors.ink", { theme: "dark" })).toBe(dark);
+    expect(core.entryAt(m, "colors.alias")!.alias).toBe("colors.ink");
+    expect(core.entryAt(m, "colors.plain")!.derivation).toBeUndefined();
+    expect(core.entryAt(m, "colors.nope")).toBeUndefined();
+    expect(() => core.entryAt({ ...m }, "colors.ink")).toThrow(/was not built by the build/);
+  });
   it("valueAt answers for a built model and throws for another", async () => {
     const m = await model();
     expect(valueAt(m, "colors.ink", { theme: "dark" })).toMatchObject({ kind: "color" });

@@ -74,6 +74,20 @@ interface Node {
   where: Map<string, Set<string>>;
 }
 
+/** The entry that applies under a combination: the most mode keys among those whose modes all hold (a width or container entry is not a mode value); index -1 and no override is the base. */
+export function pickOverride(t: Token, at: (mode: string) => Mode | undefined): { index: number; override?: Override } {
+  let best: { index: number; override?: Override } = { index: -1 };
+  let width = 0;
+  t.overrides.forEach((o, index) => {
+    const c = o.condition;
+    const keys = Object.entries(c.mode ?? {});
+    if (c.at !== undefined || c.container !== undefined || keys.length <= width || !keys.every(([m, v]) => at(m) === v)) return;
+    width = keys.length;
+    best = { index, override: o };
+  });
+  return best;
+}
+
 const READERS = new WeakMap<object, At>();
 /** The value of a token of the theme's model under any combination of modes (the others at their defaults), computed on the first ask and kept. Undefined where the value cannot be known; throws on a model the build did not make. */
 export const valueAt = (model: ThemeModel, path: string, modes: Combo = {}): Computed | undefined => readerOf(model)(path, modes);
@@ -241,18 +255,9 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
     const busy = new Set<string>();
     const keyOf = (path: string, combo: Combo): string => `${path}|${(vary.get(path) ?? []).map((m) => String(at(combo, m))).join(",")}`;
 
-    /** The entry that applies: the most mode keys among those whose modes all hold (a width or container entry is not a mode value); -1 is the base. */
     const pick = (t: Token, combo: Combo): { index: number; value: Expr; source: string } => {
-      let best = { index: -1, value: t.value, source: t.source ?? t.path };
-      let width = 0;
-      t.overrides.forEach((o, index) => {
-        const c = o.condition;
-        const keys = Object.entries(c.mode ?? {});
-        if (c.at !== undefined || c.container !== undefined || keys.length <= width || !keys.every(([m, v]) => at(combo, m) === v)) return;
-        width = keys.length;
-        best = { index, value: o.value, source: o.source };
-      });
-      return best;
+      const { index, override } = pickOverride(t, (m) => at(combo, m));
+      return override === undefined ? { index, value: t.value, source: t.source ?? t.path } : { index, value: override.value, source: override.source };
     };
 
     const val = (path: string, combo: Combo): V | undefined => {
@@ -266,19 +271,6 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       const r = evaluate(t, p.value, combo, p.source);
       busy.delete(key);
       memo.set(key, r ?? null);
-      return r;
-    };
-
-    /** The shape of a token's value under a combination: which entry applies, and that of every source it reads by value; two combinations of one shape print one alternative. */
-    const shapes = new Map<string, string>();
-    const shape = (path: string, combo: Combo): string => {
-      const key = keyOf(path, combo);
-      const known = shapes.get(key);
-      if (known !== undefined) return known;
-      shapes.set(key, "");
-      const by = [...(nodes.get(path)?.edges ?? [])].filter(([s, b]) => b === "value" && map.has(s));
-      const r = `${pick(map.get(path)!, combo).index}(${by.map(([s]) => shape(s, combo)).join(",")})`;
-      shapes.set(key, r);
       return r;
     };
 
@@ -385,10 +377,16 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
           ...(JSON.stringify(f) !== JSON.stringify(form) && { form: f }),
         };
       });
-      // the alternatives it prints: one per distinct shape over the combinations of `dep`
-      const alternatives = new Set(combos.map((c) => shape(t.path, c))).size;
-      if (alternatives > MAX_ALTERNATIVES)
-        messages[li]!.push(message("value.alternatives", t.source ?? t.path, `${t.path} prints ${alternatives} alternatives (it depends on ${modes.join(", ")}), above ${MAX_ALTERNATIVES}`, `make it read fewer moded tokens, or give fewer values of ${modes.join(", ")} their own entry: each of these modes multiplies the alternatives it prints`));
+      // the alternatives a declaration prints in a block (ADR 0003 decision 4, Q775): in the block of mode A it is a toggle expression with one leg per combination of the values of the other modes it depends on,
+      // so the product of their value counts over `dep \ {A}`; the worst block of the modes the value varies with is the count (the root prints the defaults, no legs)
+      let worst = { n: 0, mode: "" };
+      if (modes.length > 0)
+        for (const a of vary.get(t.path) ?? []) {
+          const n = modes.filter((m) => m !== a).reduce((acc, m) => acc * modeValues(m).length, 1);
+          if (n > worst.n) worst = { n, mode: a };
+        }
+      if (worst.n > MAX_ALTERNATIVES)
+        messages[li]!.push(message("value.alternatives", t.source ?? t.path, `${t.path} prints ${worst.n} alternatives in the block of ${worst.mode} (one for each combination of the values of ${modes.filter((m) => m !== worst.mode).join(", ")}), above ${MAX_ALTERNATIVES}`, `make it depend on fewer modes, or fewer values of ${modes.filter((m) => m !== worst.mode).join(", ")}: every mode it depends on multiplies the alternatives printed in the blocks of the others`));
       const reads: Read[] = [...(nodes.get(t.path)?.edges ?? [])].filter(([p]) => nodes.has(p)).map(([path, by]) => ({ path, by }));
       const computed = computedOf(val(t.path, {}));
       // a live tree prints expressions (`dep` holds no mode of its seed), but the browser computes one value per mode of it: the drift report reads each (`ends`)

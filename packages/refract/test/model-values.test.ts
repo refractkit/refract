@@ -226,31 +226,36 @@ describe("111b. cells, computed and normalize", () => {
     expect(Object.keys(t).sort()).toEqual(Object.keys(colors).map((k) => `colors.${k}`).sort()); // nothing generated
   });
 
-  it("alternatives: distinct shapes above 64 per declaration is a warning at the token, naming the modes that multiply", async () => {
+  it("alternatives: the legs a declaration prints in a block (the product of the other modes' value counts) above 64 is a warning at the token, naming the modes that multiply (Q775)", async () => {
     const names = (n: number): string[] => Array.from({ length: n }, (_, i) => `v${i}`);
     const entries = (n: number, hex: string): R => Object.fromEntries(names(n).slice(1).map((v, i) => [v, `#${hex}${String(i).padStart(2, "0")}`.slice(0, 7)]));
-    const colors = { ink: "#111111", x: { base: "#111111", modes: { m1: entries(9, "22") } }, z: { base: "#111111", modes: { m2: entries(8, "33") } }, y: { ref: "colors.x", modifiers: [{ contrast: [{ ref: "colors.z" }, { ref: "colors.ink" }] }] } };
-    const { r } = await make({ modes: { m1: names(9), m2: names(8) }, colors });
-    const w = r.messages.filter((m) => m.code === "value.alternatives");
+    // y reads x (mode `side`, 2 values) and z (mode `big`) by value: it depends on both
+    const make2 = (big: number) => make({ modes: { side: names(2), big: names(big) }, colors: { ink: "#111111", x: { base: "#111111", modes: { side: entries(2, "22") } }, z: { base: "#111111", modes: { big: entries(big, "33") } }, y: { ref: "colors.x", modifiers: [{ contrast: [{ ref: "colors.z" }, { ref: "colors.ink" }] }] } } });
+    const warned = async (big: number) => (await make2(big)).r.messages.filter((m) => m.code === "value.alternatives");
+    // the block of `side` holds one leg per value of `big`: 64 pass, 65 warn; the block of `big` holds 2
+    expect(await warned(64)).toEqual([]);
+    const w = await warned(65);
     expect(w.map((m) => m.path)).toEqual(["colors.y"]);
     expect(w[0]!.level).toBe("warning");
-    expect(w[0]!.problem).toContain("72 alternatives");
-    expect(w[0]!.fix).toContain("m1, m2");
-    expect(errors(r)).toEqual([]);
-    // 64 distinct shapes pass and 65 warn; one entry in a 65-value mode prints 2, so it does not
-    const one = (n: number, entriesOf: number) => make({ modes: { big: names(n) }, colors: { x: { base: "#111111", modes: { big: entries(entriesOf + 1, "22") } } } });
-    expect((await one(64, 63)).r.messages.filter((m) => m.code === "value.alternatives")).toEqual([]);
-    expect((await one(65, 64)).r.messages.filter((m) => m.code === "value.alternatives").map((m) => m.path)).toEqual(["colors.x"]);
-    expect((await one(65, 1)).r.messages.filter((m) => m.code === "value.alternatives")).toEqual([]);
+    expect(w[0]!.problem).toContain("65 alternatives in the block of side");
+    expect(w[0]!.fix).toContain("big");
+    expect(errors((await make2(65)).r)).toEqual([]);
+    // one mode alone prints one leg per block, however many values: no warning
+    const alone = await make({ modes: { big: names(66) }, colors: { x: { base: "#111111", modes: { big: entries(66, "22") } } } });
+    expect(alone.r.messages.filter((m) => m.code === "value.alternatives")).toEqual([]);
   });
 
-  it("alternatives of a brand's own table are reported under the brand", async () => {
-    const names = Array.from({ length: 65 }, (_, i) => `v${i}`);
-    const table = Object.fromEntries(names.slice(1).map((v, i) => [v, `#22${String(i).padStart(2, "0")}`.padEnd(7, "0")]));
-    const { r } = await make({ modes: { big: names }, colors: { x: "#111111" }, brands: { sun: { colors: { x: { base: "#111111", modes: { big: table } } } } } });
+  it("alternatives of a brand's own table are reported", async () => {
+    const names = (n: number): string[] => Array.from({ length: n }, (_, i) => `v${i}`);
+    const table = Object.fromEntries(names(65).slice(1).map((v, i) => [v, `#22${String(i).padStart(2, "0")}`.padEnd(7, "0")]));
+    const { r } = await make({
+      modes: { side: names(2), big: names(65) },
+      colors: { ink: "#111111", x: { base: "#111111", modes: { side: { v1: "#222222" } } }, z: "#111111", y: { ref: "colors.x", modifiers: [{ contrast: [{ ref: "colors.z" }, { ref: "colors.ink" }] }] } },
+      brands: { sun: { colors: { z: { base: "#111111", modes: { big: table } } } } },
+    });
     const w = r.messages.filter((m) => m.code === "value.alternatives");
-    expect(w).toHaveLength(1);
-    expect(w[0]!.path.startsWith("brands.sun")).toBe(true);
+    expect(w.length).toBeGreaterThan(0);
+    expect(w.every((m) => m.path.includes("colors.y"))).toBe(true);
   });
 
   it("contrast over { external }, { var } or a live source is an error naming the pick; over a known one it resolves", async () => {

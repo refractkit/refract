@@ -7,7 +7,7 @@ import { anchorName, attributeName, camel, className, componentVarName, identifi
 import { widthOf } from "../model/tokens.js";
 import type { Computed, Container, Context, Expr, Override, Range, ThemeModel, Token } from "../model/types.js";
 import type { Capabilities, ColourForm, ConditionDescriptor, Core, EntryValue, ModeValue, ValueEntry, Visitor, WhenValue } from "../output/adapter.js";
-import { readerOf } from "./values.js";
+import { pickOverride, readerOf } from "./values.js";
 
 type Combo = Readonly<Record<string, string | boolean>>;
 
@@ -91,6 +91,14 @@ function entryOf(model: ThemeModel, t: Token, css: boolean): ValueEntry {
 }
 const valueProp = (v: EntryValue | undefined): { value?: EntryValue } => (v === undefined ? {} : { value: v });
 
+/** The default value of a mode: a value mode's default, an on/off mode's off. */
+const defaultOf = (context: Context, m: string): string | boolean | undefined => {
+  const info = context.modes[m];
+  return info === undefined ? undefined : info.kind === "values" ? info.default : false;
+};
+
+const ENTRIES = new WeakMap<object, Map<string, ValueEntry>>();
+
 /** `skip` lists kinds the instance accepts as gaps: their tokens are left out of `values()`. */
 export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capabilities["cascade"] = "tokens"): Core {
   // an adapter that prints CSS text (`layers`, `resolve`) is given a `css` literal as written; a token adapter never sees one (it is reported, not printed)
@@ -108,6 +116,36 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
       const m = own(model);
       const t = m.tokens.find((x) => x.path === path);
       return t === undefined ? undefined : shaped(t, readerOf(m)(path, modes), css, m.context.rootSize);
+    },
+    entryAt: (model, path, modes = {}) => {
+      const m = own(model);
+      const t = m.tokens.find((x) => x.path === path);
+      if (t === undefined || skip.has(t.kind)) return undefined;
+      const key = `${path}|${Object.entries(modes).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${String(v)}`).join(",")}`;
+      const memo = ENTRIES.get(m) ?? new Map<string, ValueEntry>();
+      ENTRIES.set(m, memo);
+      const known = memo.get(key);
+      if (known !== undefined) return known;
+      const { override } = pickOverride(t, (k) => modes[k] ?? defaultOf(m.context, k));
+      const expr = override?.value ?? t.value;
+      const form = override?.form ?? t.form ?? { css: "resolved" as const, values: "resolved" as const };
+      const value = shaped(t, readerOf(m)(path, modes), css, m.context.rootSize);
+      const entry: ValueEntry = {
+        path: t.path,
+        kind: t.kind,
+        ...valueProp(value),
+        modes: [],
+        when: [],
+        ...(expr.kind === "ref" && { alias: expr.path }),
+        ...(expr.kind !== "literal" && { derivation: expr }),
+        print: form.css,
+        ...(form.fields !== undefined && { fields: form.fields }),
+        source: t.source ?? t.path,
+        ...(t.description !== undefined && { description: t.description }),
+        ...(t.extensions !== undefined && { extensions: t.extensions }),
+      };
+      memo.set(key, entry);
+      return entry;
     },
     spell,
     segments,

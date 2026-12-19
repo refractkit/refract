@@ -1,14 +1,17 @@
 // Step 117b (M1.T4.S2 part 2): the layer statement and the token-only CSS printer, against the css-only golden. Written against the built package exports.
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 import postcss from "postcss";
 import { describe, expect, it } from "vitest";
 import { build } from "@theme-registry/refract/build";
-import { canonCss, expectCssEqual, golden } from "@theme-registry/theme-fixtures";
+import { canonCss, golden } from "@theme-registry/theme-fixtures";
+import { defineAdapter } from "@theme-registry/refract/adapter";
 import { css } from "../src/index.ts";
+import { specificityOf } from "../src/specificity.ts";
 import { exprText, NoForm } from "../src/expression.ts";
 import { layerNames, layerStatement } from "../src/layers.ts";
-import { tokenBlock } from "../src/tokens.ts";
+import { bindingSelector, modeSelector, tokenBlock } from "../src/tokens.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const expected = readFileSync(golden("expected", "css-only", "theme.css"), "utf8");
@@ -48,34 +51,263 @@ describe("the layer statement (C38)", () => {
   });
 });
 
-/** The golden's first `:root` block of `refract.tokens`, without the toggles and `color-scheme` (the mode step prints those). */
-const goldenRoot = (): { css: string; dropped: string[] } => {
-  const root = postcss.parse(expected);
-  const layer = root.nodes.find((n) => n.type === "atrule" && n.name === "layer" && n.nodes) as postcss.AtRule;
-  const block = layer.nodes!.find((n) => n.type === "rule" && n.selector === ":root") as postcss.Rule;
-  const dropped: string[] = [];
-  block.walkDecls((d) => {
-    if (/^--df-(theme|tone|size)-/.test(d.prop) || d.prop === "color-scheme") {
-      dropped.push(d.prop);
-      d.remove();
-    }
-  });
-  return { css: `${layerStatement()}\n@layer refract.tokens {\n  :root {\n${block.nodes.map((d) => `    ${d.toString()};`).join("\n")}\n  }\n}\n`, dropped };
-};
-
-describe("the token block, against the golden's first :root", () => {
+/** The golden's tokens layer as canonical lines (`canonCss`: one per declaration, selector chain and at-rule chain included), without the padding declarations, which are M1.T4.S5's. */
+const PADDING = /--df-_pad-/;
+/**
+ * The golden prints the theme mode's toggle lines (`--df-theme-light`, `--df-theme-dark`: root, binding, both blocks) because the brand island's file reads them; nothing in the tokens layer does, and Q303.1 prints a toggle
+ * only when a printed declaration reads it. Excluded by name until the island files are printed (M1.T4.S8), when their reads count (Q774).
+ */
+const THEME_TOGGLES = /\| --df-theme-(light|dark): /;
+const goldenTokens = (): string[] => canonCss(expected, { layer: "refract.tokens", statement: false }).filter((l) => !PADDING.test(l) && !THEME_TOGGLES.test(l));
+describe("the token layer, against the golden's", () => {
   it("builds the worked example with no error and prints theme.css", async () => {
     const { r, file } = await run(await worked());
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     expect(Object.keys(r.outputs["css"]!)).toEqual(["theme.css"]);
     expect(file.startsWith(layerStatement())).toBe(true);
   });
-  it("is equal per declaration, statement included; the toggles and color-scheme are the mode step's", async () => {
+  it("is equal per block and per declaration, in order, but for the padding lines (M1.T4.S5) and the theme toggle lines (M1.T4.S8)", async () => {
     const { file } = await run(await worked());
-    const want = goldenRoot();
-    expect(want.dropped).toEqual(["--df-theme-light", "--df-theme-dark", "--df-tone-accent", "--df-tone-neutral", "--df-tone-danger", "color-scheme"]);
-    expectCssEqual(file, want.css);
-    expect(canonCss(file, { layer: "refract.tokens" }).length).toBeGreaterThan(120);
+    const got = canonCss(file, { layer: "refract.tokens", statement: false });
+    expect(got.length).toBeGreaterThan(250);
+    expect(got).toEqual(goldenTokens());
+  });
+});
+
+/** A selector's specificity as [ids, classes-attributes-pseudo-classes, types]: `:where()` counts 0, `:not()` and `:is()` count their argument (Selectors 4), `:root` is a pseudo-class. */
+function specificity(selector: string): [number, number, number] {
+  let s = selector;
+  for (let prev = ""; prev !== s; ) {
+    prev = s;
+    s = s.replace(/:where\((?:[^()]|\([^()]*\))*\)/g, "");
+  }
+  s = s.replace(/:(not|is|has)\(([^()]*)\)/g, " $2 ");
+  const ids = (s.match(/#[\w-]+/g) ?? []).length;
+  const classes = (s.match(/\[[^\]]*\]|\.[\w-]+|(?<!:):[\w-]+/g) ?? []).length;
+  const types = (s.match(/(?:^|[\s>+~])[a-zA-Z][\w-]*/g) ?? []).length;
+  return [ids, classes, types];
+}
+
+describe("mode blocks (122a)", () => {
+  const modeTheme = (extra: R = {}): R => ({
+    format: 2,
+    modes: { theme: { values: ["light", "dark"], scheme: { light: "light", dark: "dark" } }, size: { values: ["sm", "md"], default: "md" } },
+    colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, link: { ref: "colors.ink" } },
+    layout: { spacing: { base: 4, modes: { size: { sm: 2 } } } },
+    ...extra,
+  });
+  it("a theme with no modes prints the root block only: no mode blocks, no toggle lines, no color-scheme (R-CORE-6)", async () => {
+    const { file } = await run({ format: 2, colors: { ink: "#111111" } });
+    const rules = canonCss(file, { layer: "refract.tokens", statement: false });
+    expect(rules.every((l) => l.includes("| :root |"))).toBe(true);
+    expect(file).not.toMatch(/\[data-|color-scheme|--df-[a-z]+-(on|off|light|dark)\b|@media/);
+  });
+  it("one complete block per value, default first then registry order, each at 0,1,0 and inside the tokens layer", async () => {
+    const { r, file } = await run(modeTheme());
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const root = postcss.parse(file);
+    const layer = root.nodes.find((n) => n.type === "atrule" && n.name === "layer" && n.nodes) as postcss.AtRule;
+    expect(layer.params).toBe("refract.tokens");
+    const rules = layer.nodes!.filter((n): n is postcss.Rule => n.type === "rule");
+    expect(rules.map((x) => x.selector)).toEqual([":root", '[data-df-theme="light"]', '[data-df-theme="dark"]', '[data-df-size="md"]', '[data-df-size="sm"]']);
+    for (const x of rules) expect(specificity(x.selector)).toEqual([0, 1, 0]);
+    const decls = (sel: string): string[] => rules.find((x) => x.selector === sel)!.nodes.map((d) => d.toString());
+    // the pair form: nothing reads the theme toggles, so none print (Q303.1, Q774)
+    expect(file).not.toMatch(/--df-theme-/);
+    // the alias reads the moded colour by reference, so the invariant re-declares it in every theme block, with its own value
+    expect(decls('[data-df-theme="dark"]')).toEqual(["--df-colors-ink: oklch(0.9491 0 0)", "--df-colors-link: var(--df-colors-ink)", "color-scheme: dark"]);
+    expect(decls('[data-df-theme="light"]')).toEqual(["--df-colors-ink: oklch(0.1776 0 0)", "--df-colors-link: var(--df-colors-ink)", "color-scheme: light"]);
+    expect(decls('[data-df-size="sm"]')).toEqual(["--df-layout-spacing: 2px"]);
+  });
+  it("a binding repeats its value's block inside the media query on :root:not(:where([attr])), at 0,1,0", async () => {
+    const { file } = await run(modeTheme({ modes: { theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" }, scheme: { light: "light", dark: "dark" } } } }));
+    const media = postcss.parse(file).nodes.flatMap((n) => (n.type === "atrule" && n.nodes ? n.nodes : [])).find((n) => n.type === "atrule" && n.name === "media") as postcss.AtRule;
+    expect(media.params).toBe("(prefers-color-scheme: dark)");
+    const rule = media.nodes![0] as postcss.Rule;
+    expect(rule.selector).toBe(":root:not(:where([data-df-theme]))");
+    expect(specificity(rule.selector)).toEqual([0, 1, 0]);
+    expect(rule.nodes.map((d) => d.toString())).toEqual(["--df-colors-ink: oklch(0.9491 0 0)", "--df-colors-link: var(--df-colors-ink)", "color-scheme: dark"]);
+  });
+  it("the worked example's mode blocks each compute to 0,1,0", async () => {
+    const { file } = await run(await worked());
+    const sels: string[] = [];
+    postcss.parse(file).walkRules((x) => void (x.parent?.type !== "rule" && x.selector.startsWith(":root") === false && x.selector.startsWith("[data-df-") && sels.push(x.selector)));
+    expect(sels).toHaveLength(8);
+    for (const x of sels) expect(specificity(x)).toEqual([0, 1, 0]);
+  });
+});
+
+describe("toggle expressions, alternatives and bytes (122b)", () => {
+  const rulesOf = (file: string): Map<string, string[]> => {
+    const out = new Map<string, string[]>();
+    const layer = postcss.parse(file).nodes.find((n) => n.type === "atrule" && n.name === "layer" && n.nodes && n.params === "refract.tokens") as postcss.AtRule;
+    for (const r of layer.nodes!) if (r.type === "rule") out.set(r.selector, r.nodes.map((d) => d.toString()));
+    return out;
+  };
+  const three = (extra: R = {}): R => ({
+    format: 2,
+    modes: { a: ["x", "y"], b: ["p", "q"], c: ["m", "n"] },
+    // every combination written once (the pair rule): a, b, c, then ab, ac, bc nested under the first mode's entry and abc under ab
+    colors: {
+      t: {
+        base: "#111111",
+        modes: {
+          a: { y: { base: "#aa0000", modes: { b: { q: { base: "#aaab00", modes: { c: { n: "#aaabcc" } } } }, c: { n: "#aa00cc" } } } },
+          b: { q: { base: "#00bb00", modes: { c: { n: "#00bbcc" } } } },
+          c: { n: "#0000cc" },
+        },
+      },
+    },
+    ...extra,
+  });
+  it("a declaration that depends on more modes nests over them in registry order, every value listed", async () => {
+    const { r, file } = await run(three());
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const rules = rulesOf(file);
+    const flat = (d: string): string => d.replace(/oklch\([^)]*\)/g, "N");
+    const t = rules.get('[data-df-a="x"]')!.find((d) => d.startsWith("--df-colors-t:"))!;
+    expect(flat(t)).toBe("--df-colors-t: var(--df-b-p, var(--df-c-m, N) var(--df-c-n, N)) var(--df-b-q, var(--df-c-m, N) var(--df-c-n, N))");
+    // the block of b nests over a, then c (registry order, not the order they were met); the last of its leaves is where the table's own entry applies
+    const inB = rules.get('[data-df-b="q"]')!.find((d) => d.startsWith("--df-colors-t:"))!;
+    expect(flat(inB)).toBe("--df-colors-t: var(--df-a-x, var(--df-c-m, N) var(--df-c-n, N)) var(--df-a-y, var(--df-c-m, N) var(--df-c-n, N))");
+    // the toggle lines: the two modes the expressions read print, at the root's defaults and in each of their blocks, in registry order
+    expect(rules.get(":root")!.filter((d) => d.startsWith("--df-")).map((d) => d.split(":")[0])).toEqual(["--df-colors-t", "--df-a-x", "--df-a-y", "--df-b-p", "--df-b-q", "--df-c-m", "--df-c-n"]);
+    expect(rules.get(":root")!.slice(-6)).toEqual(["--df-a-x: initial", "--df-a-y: var(--_,)", "--df-b-p: initial", "--df-b-q: var(--_,)", "--df-c-m: initial", "--df-c-n: var(--_,)"]);
+    expect(rules.get('[data-df-a="y"]')!.slice(-2)).toEqual(["--df-a-x: var(--_,)", "--df-a-y: initial"]);
+  });
+  it("a leaf is the value under that combination: the written combination where there is one, the base where there is none", async () => {
+    const { file } = await run(three());
+    const rules = rulesOf(file);
+    const leaves = (sel: string): string[] => [...rules.get(sel)!.find((d) => d.startsWith("--df-colors-t:"))!.matchAll(/, (oklch\([^)]*\))\)/g)].map((m) => m[1]!);
+    const root = rules.get(":root")!.find((d) => d.startsWith("--df-colors-t:"))!.replace("--df-colors-t: ", "");
+    // the leaves run (b, c) = (p,m) (p,n) (q,m) (q,n): each combination has its own colour, and a = x with b = p, c = m is the base, which is what the root prints
+    expect(leaves('[data-df-a="x"]')).toHaveLength(4);
+    expect(new Set(leaves('[data-df-a="x"]')).size).toBe(4);
+    expect(leaves('[data-df-a="x"]')[0]).toBe(root);
+    expect(new Set(leaves('[data-df-a="y"]')).size).toBe(4);
+    expect(leaves('[data-df-a="y"]')).not.toContain(root);
+  });
+  it("a mode whose toggles nothing reads prints no toggle lines (Q303.1)", async () => {
+    const { file } = await run({ format: 2, modes: { density: ["cozy", "compact"] }, layout: { spacing: { base: 4, modes: { density: { compact: 2 } } } } });
+    const rules = rulesOf(file);
+    expect([...rules.keys()]).toEqual([":root", '[data-df-density="cozy"]', '[data-df-density="compact"]']);
+    expect(file).not.toMatch(/--df-density-/);
+    expect(rules.get('[data-df-density="compact"]')).toEqual(["--df-layout-spacing: 2px"]);
+  });
+  it("more than 64 alternatives in a block's declaration is reported by core, naming the token; one mode alone does not (Q775)", async () => {
+    const names = (n: number): string[] => Array.from({ length: n }, (_, i) => `v${i}`);
+    const table = (n: number): R => Object.fromEntries(names(n).slice(1).map((v, i) => [v, `#${(i + 16).toString(16).padStart(2, "0")}${(i + 16).toString(16).padStart(2, "0")}40`]));
+    const two = (big: number): R => ({ format: 2, modes: { side: names(2), big: names(big) }, colors: { ink: "#111111", x: { base: "#111111", modes: { side: { v1: "#222222" } } }, z: { base: "#111111", modes: { big: table(big) } }, y: { ref: "colors.x", modifiers: [{ contrast: [{ ref: "colors.z" }, { ref: "colors.ink" }] }] } } });
+    const warned = async (t: R) => (await run(t)).r.messages.filter((x) => x.code === "value.alternatives");
+    expect(await warned(two(64))).toEqual([]);
+    const m = await warned(two(65));
+    expect(m).toHaveLength(1);
+    expect(m[0]!.problem).toContain("colors.y");
+    expect(m[0]!.problem).toContain("65 alternatives in the block of side");
+    expect(await warned({ format: 2, modes: { big: names(66) }, colors: { t: { base: "#111111", modes: { big: table(66) } } } })).toEqual([]);
+  });
+  it("R-BAR-2 early read: the worked example's tokens layer, bytes", async () => {
+    // Measured at step 122b (2026-12-19), the worked example's `@layer refract.tokens` block, 0.2 only (no 0.1 build of this theme exists in the repo, `legacy/` is not buildable and the 0.1 grammar differs):
+    // as printed 19,079 B raw / 1,974 B gzip -9 / 1,679 B brotli; minified (no whitespace, no comments) 17,235 B raw / 1,821 B gzip -9 / 1,539 B brotli. After 122c (the pair-form theme toggle lines no longer print) it is 18,823 B raw / 1,943 B gzip as printed, 17,031 / 1,795 minified, both inside the 2 % this test allows. Padding lines (S5) are not in it yet. No bar here: R-BAR-2's gate is M1.T4's.
+    const { file } = await run(await worked());
+    const layer = file.slice(file.indexOf("@layer refract.tokens {"));
+    const body = layer.slice(0, layer.indexOf("\n}\n") + 3);
+    const near = (got: number, want: number): boolean => Math.abs(got - want) / want <= 0.02;
+    expect(near(Buffer.byteLength(body), 19_079), `raw ${Buffer.byteLength(body)}`).toBe(true);
+    expect(near(gzipSync(body, { level: 9 }).length, 1_974), `gzip ${gzipSync(body, { level: 9 }).length}`).toBe(true);
+  });
+});
+
+describe("review fixes (122c)", () => {
+  const rulesOf = (file: string): Map<string, string[]> => {
+    const out = new Map<string, string[]>();
+    const layer = postcss.parse(file).nodes.find((n) => n.type === "atrule" && n.name === "layer" && n.nodes && n.params === "refract.tokens") as postcss.AtRule;
+    for (const r of layer.nodes!) if (r.type === "rule") out.set(r.selector, r.nodes.map((d) => d.toString()));
+    return out;
+  };
+  const decl = (rules: Map<string, string[]>, sel: string, prop: string): string => rules.get(sel)!.find((d) => d.startsWith(`${prop}:`))!;
+  it("a default that is not first in the registry: its block comes first, the others in registry order; toggle lines and legs stay in registry order (Q777)", async () => {
+    const { r, file } = await run({
+      format: 2,
+      modes: { a: { values: ["x", "y", "z"], default: "y" }, b: ["p", "q"] },
+      colors: { t: { base: "#111111", modes: { a: { x: { base: "#aa0000", modes: { b: { q: "#aa00bb" } } } }, b: { q: "#00bb00" } } } },
+    });
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const rules = rulesOf(file);
+    expect([...rules.keys()]).toEqual([":root", '[data-df-a="y"]', '[data-df-a="x"]', '[data-df-a="z"]', '[data-df-b="p"]', '[data-df-b="q"]']);
+    expect(decl(rules, '[data-df-b="p"]', "--df-colors-t").replace(/oklch\([^)]*\)/g, "N")).toBe("--df-colors-t: var(--df-a-x, N) var(--df-a-y, N) var(--df-a-z, N)");
+    expect(rules.get('[data-df-b="p"]')!.slice(-2)).toEqual(["--df-b-p: initial", "--df-b-q: var(--_,)"]);
+    expect(rules.get('[data-df-a="x"]')!.filter((d) => d.startsWith("--df-a-"))).toEqual(["--df-a-x: initial", "--df-a-y: var(--_,)", "--df-a-z: var(--_,)"]);
+    expect(rules.get(":root")!.filter((d) => d.startsWith("--df-a-"))).toEqual(["--df-a-x: var(--_,)", "--df-a-y: initial", "--df-a-z: var(--_,)"]);
+  });
+  it("an on/off mode: off block first, then the on block; `-on` and `-off` toggle lines; nested with a value mode", async () => {
+    const { r, file } = await run({
+      format: 2,
+      modes: { tone: ["calm", "loud"] },
+      layout: { gutters: { base: 16, modes: { dense: { true: { base: 8, modes: { tone: { loud: 6 } } } }, tone: { loud: 20 } } } },
+    });
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const rules = rulesOf(file);
+    const dense = '[data-df-dense]:not(:where([data-df-dense="false"]))';
+    expect([...rules.keys()]).toEqual([":root", '[data-df-tone="calm"]', '[data-df-tone="loud"]', '[data-df-dense="false"]', dense]);
+    // in the dense block the declaration reads tone's toggles; in tone's blocks it reads dense's, on first (the order of the registry's values: on, off)
+    expect(decl(rules, dense, "--df-layout-gutters")).toBe("--df-layout-gutters: var(--df-tone-calm, 8px) var(--df-tone-loud, 6px)");
+    expect(decl(rules, '[data-df-tone="loud"]', "--df-layout-gutters")).toBe("--df-layout-gutters: var(--df-dense-on, 6px) var(--df-dense-off, 20px)");
+    // each block prints the toggle lines of its own mode, and only because a declaration reads them (the tone blocks read dense's, the dense blocks read tone's)
+    expect(rules.get(dense)!.slice(-2)).toEqual(["--df-dense-on: initial", "--df-dense-off: var(--_,)"]);
+    expect(rules.get('[data-df-dense="false"]')!.slice(-2)).toEqual(["--df-dense-on: var(--_,)", "--df-dense-off: initial"]);
+  });
+  it("the printer asserts (0,1,0) on every selector it prints: a mode name that breaks it is a thrown bug", () => {
+    const core = { modeAttributeName: (m: string, o: { prefix: string }) => `data-${o.prefix}-${m}`, kebab: (v: string) => v } as never;
+    expect(modeSelector(core, "df", "theme", "dark")).toBe('[data-df-theme="dark"]');
+    expect(bindingSelector(core, "df", "theme")).toBe(":root:not(:where([data-df-theme]))");
+    expect(() => modeSelector(core, "df", "x],#y,[z", "v")).toThrow(/\(0,1,0\)/);
+    expect(() => modeSelector(core, "df", "a", 'v"] .b [x="')).toThrow(/\(0,1,0\)/);
+    expect(specificityOf(":root:not(:where([data-df-theme]))")).toEqual([0, 1, 0]);
+    expect(specificityOf("[data-x]:not([data-y])")).toEqual([0, 2, 0]);
+  });
+  it("a token that cannot print in one block is left out of the root and every block, reported once, and its toggles do not print (Q778)", async () => {
+    const wrapped = defineAdapter({
+      ...css,
+      print(model, core, ctx) {
+        const entryAt: typeof core.entryAt = (m, p, c) => (p === "colors.t" && c?.["tone"] === "loud" ? { ...core.entryAt(m, p, c)!, print: "expression", derivation: { kind: "derive", fn: "contrast", args: [] } as never } : core.entryAt(m, p, c));
+        return css.print(model, { ...core, entryAt }, ctx);
+      },
+    });
+    const theme: R = { format: 2, modes: { tone: ["calm", "loud"], size: ["sm", "lg"] }, colors: { t: { base: "#111111", modes: { tone: { loud: "#eeeeee" } } }, u: "#333333" }, layout: { spacing: { base: 4, modes: { size: { lg: 8 } } } } };
+    const r = await build(theme, { prefix: "df", adapters: ["css"] } as never, { adapters: { css: wrapped } });
+    expect(r.messages.filter((x) => x.level === "error")).toEqual([]);
+    const file = r.outputs["css"]!["theme.css"] as string;
+    expect(file).not.toContain("--df-colors-t");
+    expect(file).not.toMatch(/--df-tone-/); // nothing prints a leg over tone: the token that would have is gone
+    expect(file).toContain("--df-colors-u");
+    const m = r.messages.filter((x) => x.code === "css.no-form");
+    expect(m).toHaveLength(1);
+    expect(m[0]!.problem).toContain("colors.t");
+    expect(m[0]!.problem).toContain("left out of theme.css");
+  });
+  it("a bound mode no declaration varies with and that sets no scheme prints no binding rule (F6)", async () => {
+    const { file } = await run({ format: 2, modes: { contrast: { values: ["normal", "more"], bind: { more: "(prefers-contrast: more)" } } }, colors: { ink: "#111111" } });
+    expect(file).not.toContain("@media");
+    expect(file).not.toContain("[data-df-contrast");
+    expect(file).not.toContain("color-scheme");
+  });
+  it("every leaf of the nested expression is the value of its own combination", async () => {
+    const { file } = await run({
+      format: 2,
+      modes: { a: ["x", "y"], b: ["p", "q"] },
+      colors: { t: { base: "#111111", modes: { a: { y: { base: "#aa0000", modes: { b: { q: "#aa00bb" } } } }, b: { q: "#00bb00" } } } },
+    });
+    const rules = rulesOf(file);
+    const spell = async (hex: string): Promise<string> => {
+      const { file: f } = await run({ format: 2, colors: { c: hex } });
+      return f.match(/--df-colors-c: (oklch\([^)]*\))/)![1]!;
+    };
+    const [base, ay, bq, ayq] = await Promise.all(["#111111", "#aa0000", "#00bb00", "#aa00bb"].map(spell));
+    // block a = x: legs b = p (base), b = q (b's entry); block a = y: p -> a's entry, q -> the combination
+    expect(decl(rules, '[data-df-a="x"]', "--df-colors-t")).toBe(`--df-colors-t: var(--df-b-p, ${base}) var(--df-b-q, ${bq})`);
+    expect(decl(rules, '[data-df-a="y"]', "--df-colors-t")).toBe(`--df-colors-t: var(--df-b-p, ${ay}) var(--df-b-q, ${ayq})`);
+    expect(decl(rules, '[data-df-b="q"]', "--df-colors-t")).toBe(`--df-colors-t: var(--df-a-x, ${bq}) var(--df-a-y, ${ayq})`);
   });
 });
 
@@ -162,6 +394,7 @@ describe("neutral expressions as CSS (exprText)", () => {
   });
 });
 
+const EMPTY = { context: { modes: {} }, tokens: [] } as never; // the thinnest model the printer reads: no modes, no tokens (the stub core hands it the entries)
 describe("live trees print expressions (Q745, F2)", () => {
   const base = (extra: R): R => ({ format: 2, colors: { ink: "#111111" }, ...extra });
   const lines = async (t: R): Promise<Map<string, string>> => {
@@ -186,7 +419,7 @@ describe("live trees print expressions (Q745, F2)", () => {
   it("a bug inside the printer is thrown, not reported as not-yet; the two typed errors are reported", () => {
     const entry = (kind: string, value: unknown): unknown => ({ path: "x.y", kind, value, modes: [], when: [], print: "resolved", source: "x.y" });
     const core = (e: unknown, spell: () => string): never => ({ values: () => [e], spell, variableName: () => "--x-y" }) as never;
-    expect(() => tokenBlock({} as never, core(entry("color", { kind: "color", value: {} }), () => { throw new TypeError("boom"); }), "", 16)).toThrow(TypeError);
-    expect(tokenBlock({} as never, core(entry("gradient", { kind: "gradient" }), () => ""), "", 16).notYet).toHaveLength(1);
+    expect(() => tokenBlock(EMPTY, core(entry("color", { kind: "color", value: {} }), () => { throw new TypeError("boom"); }), "", 16)).toThrow(TypeError);
+    expect(tokenBlock(EMPTY, core(entry("gradient", { kind: "gradient" }), () => ""), "", 16).notYet).toHaveLength(1);
   });
 });
