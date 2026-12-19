@@ -185,6 +185,8 @@ export interface Core {
   identifier(path: string): string;
   variableName(path: string, o?: NameOptionsOf): string;
   toggleName(mode: string, value: string, o?: NameOptionsOf): string;
+  /** A padding property: `--<prefix>-_pad-<mode>-<k>` (ADR 0003 decision 4). */
+  padName(mode: string, k: number, o?: NameOptionsOf): string;
   pxSeedName(scalePath: string, o?: NameOptionsOf): string;
   componentVarName(component: string, name: string, o?: NameOptionsOf): string;
   mixinVarName(mixin: string, name: string, o?: NameOptionsOf): string;

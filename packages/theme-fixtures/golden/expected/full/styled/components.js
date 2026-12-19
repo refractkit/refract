@@ -497,7 +497,7 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
       --df-layout-spacing-control-y: var(--df-layout-spacing-xs);
       --df-layout-sizes-control: var(--df-layout-sizes-control-sm);
       --df-borders-radius-control: var(--df-borders-radius-sm);
-      /* padding: see refract docs, flip cost */
+      /* padding: unread on purpose, see refract docs "Mode padding" */
       --df-_pad-size-1: 0;
     }
 
@@ -507,7 +507,7 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
       --df-layout-spacing-control-y: var(--df-layout-spacing-sm);
       --df-layout-sizes-control: var(--df-layout-sizes-control-lg);
       --df-borders-radius-control: var(--df-borders-radius-md);
-      /* padding: see refract docs, flip cost */
+      /* padding: unread on purpose, see refract docs "Mode padding" */
       --df-_pad-size-1: 0;
       --df-_pad-size-2: 0;
     }

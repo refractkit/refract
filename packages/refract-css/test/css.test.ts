@@ -13,6 +13,7 @@ import { exprText, NoForm } from "../src/expression.ts";
 import { layerNames, layerStatement } from "../src/layers.ts";
 import { bindingSelector, modeSelector, tokenBlock } from "../src/tokens.ts";
 
+const PADDING_COMMENT = '/* padding: unread on purpose, see refract docs "Mode padding" */';
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const expected = readFileSync(golden("expected", "css-only", "theme.css"), "utf8");
 const worked = async (): Promise<R> => (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
@@ -51,14 +52,13 @@ describe("the layer statement (C38)", () => {
   });
 });
 
-/** The golden's tokens layer as canonical lines (`canonCss`: one per declaration, selector chain and at-rule chain included), without the padding declarations, which are M1.T4.S5's. */
-const PADDING = /--df-_pad-/;
+/** The golden's tokens layer as canonical lines (`canonCss`: one per declaration, selector chain and at-rule chain included), without the theme toggle lines. */
 /**
  * The golden prints the theme mode's toggle lines (`--df-theme-light`, `--df-theme-dark`: root, binding, both blocks) because the brand island's file reads them; nothing in the tokens layer does, and Q303.1 prints a toggle
  * only when a printed declaration reads it. Excluded by name until the island files are printed (M1.T4.S8), when their reads count (Q774).
  */
 const THEME_TOGGLES = /\| --df-theme-(light|dark): /;
-const goldenTokens = (): string[] => canonCss(expected, { layer: "refract.tokens", statement: false }).filter((l) => !PADDING.test(l) && !THEME_TOGGLES.test(l));
+const goldenTokens = (): string[] => canonCss(expected, { layer: "refract.tokens", statement: false }).filter((l) => !THEME_TOGGLES.test(l));
 describe("the token layer, against the golden's", () => {
   it("builds the worked example with no error and prints theme.css", async () => {
     const { r, file } = await run(await worked());
@@ -66,7 +66,7 @@ describe("the token layer, against the golden's", () => {
     expect(Object.keys(r.outputs["css"]!)).toEqual(["theme.css"]);
     expect(file.startsWith(layerStatement())).toBe(true);
   });
-  it("is equal per block and per declaration, in order, but for the padding lines (M1.T4.S5) and the theme toggle lines (M1.T4.S8)", async () => {
+  it("is equal per block and per declaration, in order, but for the theme toggle lines (M1.T4.S8)", async () => {
     const { file } = await run(await worked());
     const got = canonCss(file, { layer: "refract.tokens", statement: false });
     expect(got.length).toBeGreaterThan(250);
@@ -117,7 +117,8 @@ describe("mode blocks (122a)", () => {
     // the alias reads the moded colour by reference, so the invariant re-declares it in every theme block, with its own value
     expect(decls('[data-df-theme="dark"]')).toEqual(["--df-colors-ink: oklch(0.9491 0 0)", "--df-colors-link: var(--df-colors-ink)", "color-scheme: dark"]);
     expect(decls('[data-df-theme="light"]')).toEqual(["--df-colors-ink: oklch(0.1776 0 0)", "--df-colors-link: var(--df-colors-ink)", "color-scheme: light"]);
-    expect(decls('[data-df-size="sm"]')).toEqual(["--df-layout-spacing: 2px"]);
+    // a length token under size makes it padded (S5): sm is index 1
+    expect(decls('[data-df-size="sm"]')).toEqual(["--df-layout-spacing: 2px", PADDING_COMMENT, "--df-_pad-size-1: 0"]);
   });
   it("a binding repeats its value's block inside the media query on :root:not(:where([attr])), at 0,1,0", async () => {
     const { file } = await run(modeTheme({ modes: { theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" }, scheme: { light: "light", dark: "dark" } } } }));
@@ -192,7 +193,7 @@ describe("toggle expressions, alternatives and bytes (122b)", () => {
     const rules = rulesOf(file);
     expect([...rules.keys()]).toEqual([":root", '[data-df-density="cozy"]', '[data-df-density="compact"]']);
     expect(file).not.toMatch(/--df-density-/);
-    expect(rules.get('[data-df-density="compact"]')).toEqual(["--df-layout-spacing: 2px"]);
+    expect(rules.get('[data-df-density="compact"]')).toEqual(["--df-layout-spacing: 2px", PADDING_COMMENT, "--df-_pad-density-1: 0"]);
   });
   it("more than 64 alternatives in a block's declaration is reported by core, naming the token; one mode alone does not (Q775)", async () => {
     const names = (n: number): string[] => Array.from({ length: n }, (_, i) => `v${i}`);
@@ -208,13 +209,13 @@ describe("toggle expressions, alternatives and bytes (122b)", () => {
   });
   it("R-BAR-2 early read: the worked example's tokens layer, bytes", async () => {
     // Measured at step 122b (2026-12-19), the worked example's `@layer refract.tokens` block, 0.2 only (no 0.1 build of this theme exists in the repo, `legacy/` is not buildable and the 0.1 grammar differs):
-    // as printed 19,079 B raw / 1,974 B gzip -9 / 1,679 B brotli; minified (no whitespace, no comments) 17,235 B raw / 1,821 B gzip -9 / 1,539 B brotli. After 122c (the pair-form theme toggle lines no longer print) it is 18,823 B raw / 1,943 B gzip as printed, 17,031 / 1,795 minified, both inside the 2 % this test allows. Padding lines (S5) are not in it yet. No bar here: R-BAR-2's gate is M1.T4's.
+    // as printed 19,079 B raw / 1,974 B gzip -9 / 1,679 B brotli; minified (no whitespace, no comments) 17,235 B raw / 1,821 B gzip -9 / 1,539 B brotli. After 122c (the pair-form theme toggle lines no longer print) it is 18,823 B raw / 1,943 B gzip as printed, 17,031 / 1,795 minified, both inside the 2 % this test allows. Re-measured at 125b with the padding lines and their comment (S5): 19,038 B raw / 2,007 B gzip -9 / 1,695 B brotli as printed; minified 17,008 / 1,806 / 1,538 (these are the figures the test now holds to 2 %). No bar here: R-BAR-2's gate is M1.T4's.
     const { file } = await run(await worked());
     const layer = file.slice(file.indexOf("@layer refract.tokens {"));
     const body = layer.slice(0, layer.indexOf("\n}\n") + 3);
     const near = (got: number, want: number): boolean => Math.abs(got - want) / want <= 0.02;
-    expect(near(Buffer.byteLength(body), 19_079), `raw ${Buffer.byteLength(body)}`).toBe(true);
-    expect(near(gzipSync(body, { level: 9 }).length, 1_974), `gzip ${gzipSync(body, { level: 9 }).length}`).toBe(true);
+    expect(near(Buffer.byteLength(body), 19_038), `raw ${Buffer.byteLength(body)}`).toBe(true);
+    expect(near(gzipSync(body, { level: 9 }).length, 2_007), `gzip ${gzipSync(body, { level: 9 }).length}`).toBe(true);
   });
 });
 
@@ -254,7 +255,8 @@ describe("review fixes (122c)", () => {
     expect(decl(rules, dense, "--df-layout-gutters")).toBe("--df-layout-gutters: var(--df-tone-calm, 8px) var(--df-tone-loud, 6px)");
     expect(decl(rules, '[data-df-tone="loud"]', "--df-layout-gutters")).toBe("--df-layout-gutters: var(--df-dense-on, 6px) var(--df-dense-off, 20px)");
     // each block prints the toggle lines of its own mode, and only because a declaration reads them (the tone blocks read dense's, the dense blocks read tone's)
-    expect(rules.get(dense)!.slice(-2)).toEqual(["--df-dense-on: initial", "--df-dense-off: var(--_,)"]);
+    // the on block is index 1 of the padded dense mode: its padding follows the toggle lines
+    expect(rules.get(dense)!.slice(-4)).toEqual(["--df-dense-on: initial", "--df-dense-off: var(--_,)", PADDING_COMMENT, "--df-_pad-dense-1: 0"]);
     expect(rules.get('[data-df-dense="false"]')!.slice(-2)).toEqual(["--df-dense-on: var(--_,)", "--df-dense-off: initial"]);
   });
   it("the printer asserts (0,1,0) on every selector it prints: a mode name that breaks it is a thrown bug", () => {
@@ -421,5 +423,61 @@ describe("live trees print expressions (Q745, F2)", () => {
     const core = (e: unknown, spell: () => string): never => ({ values: () => [e], spell, variableName: () => "--x-y" }) as never;
     expect(() => tokenBlock(EMPTY, core(entry("color", { kind: "color", value: {} }), () => { throw new TypeError("boom"); }), "", 16)).toThrow(TypeError);
     expect(tokenBlock(EMPTY, core(entry("gradient", { kind: "gradient" }), () => ""), "", 16).notYet).toHaveLength(1);
+  });
+});
+
+describe("padding (M1.T4.S5)", () => {
+  const sized = (modes: R, extra: R = {}): R => ({ format: 2, modes, layout: { spacing: { base: 4, modes: { size: { sm: 2, lg: 8 } } } }, ...extra });
+  const blocks = (file: string): Map<string, string[]> => {
+    const root = postcss.parse(file);
+    const layer = root.nodes.find((n) => n.type === "atrule" && n.name === "layer" && n.nodes) as postcss.AtRule;
+    return new Map((layer.nodes as postcss.Rule[]).filter((n) => n.type === "rule").map((x) => [x.selector, x.nodes.map((d) => d.toString())]));
+  };
+  it("the default is index 0, the others follow in registry order: k padding lines at index k, none at the root or the default", async () => {
+    const { file } = await run(sized({ size: { values: ["sm", "md", "lg"], default: "md" } }));
+    const b = blocks(file);
+    expect(b.get(":root")!.some((d) => d.includes("_pad-"))).toBe(false);
+    expect(b.get('[data-df-size="md"]')!.some((d) => d.includes("_pad-") || d.includes("padding"))).toBe(false);
+    expect(b.get('[data-df-size="sm"]')!.slice(-2)).toEqual([PADDING_COMMENT, "--df-_pad-size-1: 0"]);
+    expect(b.get('[data-df-size="lg"]')!.slice(-3)).toEqual([PADDING_COMMENT, "--df-_pad-size-1: 0", "--df-_pad-size-2: 0"]);
+  });
+  it("pad: false turns it off", async () => {
+    const { file } = await run(sized({ size: { values: ["sm", "md", "lg"], default: "md", pad: false } }));
+    expect(file).not.toMatch(/_pad-|padding: see/);
+  });
+  it("a mode with colour tokens only is not padded by default, and pad: true pads it", async () => {
+    const t = (pad?: boolean): R => ({ format: 2, modes: { tone: { values: ["calm", "loud"], ...(pad !== undefined && { pad }) } }, colors: { ink: { base: "#111111", modes: { tone: { loud: "#222222" } } } } });
+    expect((await run(t())).file).not.toMatch(/_pad-/);
+    expect(blocks((await run(t(true))).file).get('[data-df-tone="loud"]')!.slice(-2)).toEqual([PADDING_COMMENT, "--df-_pad-tone-1: 0"]);
+  });
+  it("the theme mode is never padded, even with non-colour tokens in its table", async () => {
+    const { file } = await run({ format: 2, modes: { theme: ["light", "dark"] }, layout: { spacing: { base: 4, modes: { theme: { dark: 6 } } } } });
+    expect(file).not.toMatch(/_pad-/);
+  });
+  it("pad: true on the theme mode is a build error (build.mode-pad-theme)", async () => {
+    const { r } = await run({ format: 2, modes: { theme: { values: ["light", "dark"], pad: true } }, colors: { ink: ["#111111", "#eeeeee"] } });
+    expect(r.messages.filter((m) => m.level === "error").map((m) => [m.code, m.path])).toEqual([["build.mode-pad-theme", "modes.theme.pad"]]);
+  });
+  it("a flip: false mode is not padded by default", async () => {
+    expect((await run(sized({ size: { values: ["sm", "md"], default: "md", flip: false } }))).file).not.toMatch(/_pad-/);
+  });
+  it("a binding's block carries its value's padding, after the declarations", async () => {
+    const { file } = await run({ format: 2, modes: { size: { values: ["md", "sm"], bind: { sm: "(prefers-reduced-motion: reduce)" } } }, layout: { spacing: { base: 4, modes: { size: { sm: 2 } } } } });
+    const media = postcss.parse(file).toString().match(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\n {4}\}/)![0];
+    expect(media).toMatch(/--df-layout-spacing: 2px;\s+\/\* padding: unread on purpose, see refract docs "Mode padding" \*\/\s+--df-_pad-size-1: 0;/);
+  });
+  it("an on/off mode counts true as index 1", async () => {
+    const { file } = await run({ format: 2, modes: { dense: [true] }, layout: { spacing: { base: 4, modes: { dense: { true: 2 } } } } });
+    const b = blocks(file);
+    expect(b.get('[data-df-dense]:not(:where([data-df-dense="false"]))')!.slice(-2)).toEqual([PADDING_COMMENT, "--df-_pad-dense-1: 0"]);
+    expect(b.get('[data-df-dense="false"]')!.some((d) => d.includes("_pad-"))).toBe(false);
+  });
+  it("the build summary says size is padded because of non-colour tokens, and the theme mode is not", async () => {
+    const { r } = await run(await worked());
+    expect(r.summary!.modes["size"]).toMatchObject({ padded: true, why: "non-colour" });
+    expect(r.summary!.modes["size"]!.nonColourTokens.length).toBeGreaterThan(0);
+    expect(r.model!.context.modes["size"]).toMatchObject({ padded: true });
+    expect(r.summary!.modes["theme"]).toMatchObject({ padded: false });
+    expect(r.summary!.modes["theme"]!.why).toBeUndefined();
   });
 });

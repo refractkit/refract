@@ -88,7 +88,7 @@ describe("an error lands on the offending key", () => {
       const program = ts.createProgram([file], { strict: true, noEmit: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, skipLibCheck: true, types: [] });
       const at = ts.getPreEmitDiagnostics(program).filter((d) => d.file?.fileName === file).map((d) => d.file!.getLineAndCharacterOfPosition(d.start!).line + 1);
       expect(at.length).toBeGreaterThan(0);
-      expect(at).toEqual(at.map(() => lines.findIndex((l) => l.includes("padding")) + 1));
+      expect(at).toEqual(at.map(() => lines.findIndex((l) => l.trimStart().startsWith("padding:")) + 1));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

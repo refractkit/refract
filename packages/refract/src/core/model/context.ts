@@ -191,6 +191,7 @@ function buildModes(written: Raw["modes"], implied: ImpliedRegistry["modes"], me
 
     // scheme: the theme mode takes light and dark by name unless written, and every value needs one
     const isTheme = name === themeMode;
+    if (isTheme && we?.pad === true) messages.push(msg("build.mode-pad-theme", `${path}.pad`, `pad: true on the theme mode ${JSON.stringify(name)}: padding is unread properties that make WebKit's mode flip cheaper, and it slows the theme flip (13.9 to 15.3 ms), so the theme mode can't be padded`, "remove pad, or write pad: false"));
     let scheme: Record<string, "light" | "dark"> | undefined;
     if (isTheme) {
       scheme = { ...Object.fromEntries(unique.filter((v) => v === "light" || v === "dark").map((v) => [v, v as "light" | "dark"])), ...we?.scheme };

@@ -306,6 +306,31 @@ describe("6. review fixes (Q768-Q773)", () => {
     expect(existsSync(join(dir, "refract-b", "theme.css"))).toBe(true);
   });
 
+  const SIZED = JSON.stringify({ format: 2, modes: { size: ["md", "sm"] }, layout: { spacing: { base: 4, modes: { size: { sm: 2 } } } } });
+  it("Q791: the --json result.summary is always { themes: [{ theme, modes }] }: one theme, two themes, --only", async () => {
+    const one = project({ "refract.config.json": CONFIG, "theme.json": SIZED, "package.json": '{"name":"app"}' });
+    const r1 = envelope((await run(one, "build", "--json")).out).result.summary;
+    expect(r1).toEqual({ themes: [{ theme: expect.any(String), modes: { size: { padded: true, why: "non-colour", nonColourTokens: ["layout.spacing"], padLines: 1 } } }] });
+    const config = JSON.stringify({ themes: [{ name: "a", theme: "./a.json" }, { name: "b", theme: "./b.json" }], adapters: ["css"] });
+    const two = project({ "refract.config.json": config, "a.json": SIZED, "b.json": THEME, "package.json": '{"name":"app"}' });
+    const r2 = envelope((await run(two, "build", "--json")).out).result.summary;
+    expect(r2.themes.map((x: { theme: string }) => x.theme)).toEqual(["a", "b"]);
+    expect(r2.themes[0].modes.size.padded).toBe(true);
+    expect(r2.themes[1].modes).toEqual({});
+    const only = envelope((await run(two, "build", "--only", "b", "--json")).out).result.summary;
+    expect(only.themes.map((x: { theme: string }) => x.theme)).toEqual(["b"]);
+    const bad = project({ "refract.config.json": CONFIG, "theme.json": JSON.stringify({ format: 2, colors: { ink: 12 } }), "package.json": '{"name":"app"}' });
+    expect(envelope((await run(bad, "build", "--json")).out).result?.summary ?? { themes: [] }).toEqual({ themes: [] });
+  });
+  it("Q793: the text form prints one line per padded mode before the wrote line, and none when nothing is padded", async () => {
+    const dir = project({ "refract.config.json": CONFIG, "theme.json": SIZED, "package.json": '{"name":"app"}' });
+    const out = (await run(dir, "build")).out;
+    expect(out).toContain("size: padded (non-colour tokens: layout.spacing) \u2014 speeds up WebKit mode flips");
+    expect(out.indexOf("size: padded")).toBeLessThan(out.indexOf("wrote 1 file"));
+    const plain = project({ "refract.config.json": CONFIG, "theme.json": THEME, "package.json": '{"name":"app"}' });
+    expect((await run(plain, "build")).out).not.toContain("padded");
+  });
+
   it("Q773: the text of a message is core's formatMessage (public from the build entry)", async () => {
     const entry = await import("../../src/build");
     const dir = project({ "refract.config.json": CONFIG, "theme.json": JSON.stringify({ format: 2, colors: { ink: 12 } }), "package.json": '{"name":"app"}' });

@@ -86,6 +86,7 @@ export const CODES = {
   "build.mode-scheme-value": code("error", "build", "mode-scheme-value"),
   "build.mode-values-missing": code("error", "build", "mode-values-missing"),
   "build.mode-on-off-key": code("error", "build", "mode-on-off-key"),
+  "build.mode-pad-theme": code("error", "build", "mode-pad-theme"),
   "build.state-member": code("error", "build", "state-member"),
   "build.state-cycle": code("error", "build", "state-cycle"),
   "build.mode-value-unknown": code("error", "build", "mode-value-unknown"),

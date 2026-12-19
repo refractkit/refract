@@ -167,6 +167,12 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     const v = mode === schemeMode ? schemeOf(value) : undefined;
     return v === undefined ? [] : [`color-scheme: ${v};`];
   };
+  /** The padding of a value at index k of a padded mode (ADR 0003 decision 4): the comment, then `--<prefix>-_pad-<mode>-1 … -k: 0`; the default (index 0) has none. An on/off mode counts `true` as index 1. */
+  const padding = (mode: ModeRef, value: Mode): string[] => {
+    const k = mode.info.padded === true ? blockValues(mode.info).indexOf(value) : 0;
+    if (k <= 0) return [];
+    return ['/* padding: unread on purpose, see refract docs "Mode padding" */', ...Array.from({ length: k }, (_, i) => `${core.padName(mode.name, i + 1, { prefix })}: 0;`)];
+  };
   const rule = (selector: string, decls: readonly string[], depth: number): string => {
     const pad = "  ".repeat(depth);
     return `${pad}${selector} {\n${decls.map((d) => `${pad}  ${d}`).join("\n")}\n${pad}}`;
@@ -176,6 +182,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     ...[...plan.values()].flatMap((p) => p.blocks.get(key(mode.name, value))?.text ?? []),
     ...toggles(mode, value),
     ...scheme(mode, value),
+    ...padding(mode, value),
   ];
 
   const rootDecls = [...[...plan.values()].map((p) => p.root.text), ...ordered.flatMap((m) => toggles(m, defaultOf(m.info))), ...(schemeMode !== undefined ? scheme(schemeMode, defaultOf(schemeMode.info)) : [])];

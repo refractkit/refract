@@ -18,4 +18,5 @@ export { createBuild, STAGE_NAMES } from "./build/build.js";
 export { runAudits, runChecks } from "./build/hooks.js";
 export { valuesOf } from "./build/values.js";
 export type { BuildAdapter, BuildOptions, BuildResult, Files, Grammars, StageName, StageTrace } from "./build/build.js";
+export type { BuildSummary, ModeReport } from "./build/padding.js";
 export * as colour from "./colour/index.js";

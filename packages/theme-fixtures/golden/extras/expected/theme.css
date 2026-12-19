@@ -37,7 +37,7 @@
     --ex-layout-spacing-gap: var(--ex-layout-spacing-sm);
     --ex-density-comfortable: var(--_,);
     --ex-density-compact: initial;
-    /* padding: see refract docs, flip cost */
+    /* padding: unread on purpose, see refract docs "Mode padding" */
     --ex-_pad-density-1: 0;
   }
 
@@ -51,7 +51,7 @@
     --ex-layout-spacing-gap: var(--ex-layout-spacing-sm);
     --ex-density-comfortable: var(--_,);
     --ex-density-compact: initial;
-    /* padding: see refract docs, flip cost */
+    /* padding: unread on purpose, see refract docs "Mode padding" */
     --ex-_pad-density-1: 0;
   }
 

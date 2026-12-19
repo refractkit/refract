@@ -460,6 +460,8 @@ export type ModeInfo = {
   /** The mode's place in the registry as written (implied-only modes follow, no gaps); it fixes the printed bytes, never the values. */
   order: number;
   pad?: boolean;
+  /** Set by the build when the mode prints padding (ADR 0003 decision 4): `pad: true`, or on by default for a user-flipped mode other than the theme mode that has non-colour tokens, and not `pad: false`. Absent: no padding. */
+  padded?: true;
   /** `false`: a mode only the build or a component sets, outside goal 11. */
   flip?: false;
 } & (

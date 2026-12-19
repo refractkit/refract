@@ -14,6 +14,7 @@ import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { CORE_SUBSYSTEM } from "../registry.js";
 import { kebab, toggleName, variableName } from "../names/index.js";
+import { padName } from "../names/pad.js";
 import type { CheckQuery, GeneratorSeed, HookContext, Slice, Subsystem, ValuesQuery } from "../subsystem.js";
 import { slotData } from "../subsystem.js";
 import { evaluateExpr } from "../functions/expression.js";
@@ -119,6 +120,11 @@ export const tokenNames = (tokens: readonly Token[], prefix = ""): PrintedName[]
 /** The toggles of the mode registry as printed names (an on/off mode's `on` and `off`; a values mode's every value). */
 export const toggleNames = (modes: Context["modes"], prefix = ""): PrintedName[] =>
   Object.entries(modes).flatMap(([mode, info]) => (info.kind === "onOff" ? ["on", "off"] : info.values).map((v) => ({ name: toggleName(mode, v, { prefix }), source: `${mode}.${v}`, kind: "toggle" as const })));
+/** The padding properties a mode may print (`--<prefix>-_pad-<mode>-<k>`, k up to the last index), for every mode that is not `pad: false`: whether a mode is padded is decided later, so the check reserves the names it could take (ADR 0003 decision 4). */
+export const padNames = (modes: Context["modes"], prefix = ""): PrintedName[] =>
+  Object.entries(modes)
+    .filter(([, info]) => info.pad !== false)
+    .flatMap(([mode, info]) => Array.from({ length: info.kind === "onOff" ? 1 : info.values.length - 1 }, (_, i) => ({ name: padName(mode, i + 1, { prefix }), source: `_pad.${mode}.${i + 1}`, kind: "toggle" as const })));
 
 /**
  * One uniqueness pass over every printed name the model defines (C26, Q737, Q763): a group is two or more names that print one spelling (compared case-folded, `_` read as `-`, as Sass does) or share a

@@ -48,11 +48,13 @@ import { ADAPTER } from "../output/adapter.js";
 import type { Adapter, File } from "../output/adapter.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
-import { checkPrintedNames, tokenNames, toggleNames, runChecks, runStructures, runTokens } from "./hooks.js";
+import { checkPrintedNames, padNames, tokenNames, toggleNames, runChecks, runStructures, runTokens } from "./hooks.js";
 import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameKinds } from "./kind-check.js";
+import { reportModes, withPadding } from "./padding.js";
+import type { BuildSummary } from "./padding.js";
 import { readerOf, registerValues, resolveValues, valuesOf } from "./values.js";
 import { createCore, gapsOf } from "./adapter-core.js";
 import { tablesOf } from "../functions/tables.js";
@@ -102,6 +104,8 @@ export interface BuildResult {
   outputs: Record<string, Files>;
   /** One list: the effective levels, in document order, each with its source path and theme label. */
   messages: Message[];
+  /** What the build reports beside `messages` (ADR 0011 decision 10, Q537): `modes.<mode>` with `padded`, `why`, `nonColourTokens` and `rulesReading` (`rulesReading` is a stub until M1.T5: it counts the rules the model holds). Absent with the model. */
+  summary?: BuildSummary;
   /** The stages in the order they were reached, each `ran`, `stub` or `skipped`: for tools and tests that want to know what the stop rule kept from running. Beside C4's `{ model, outputs, messages }`. */
   stages: StageTrace[];
 }
@@ -115,6 +119,8 @@ export interface Grammars {
 }
 
 interface State {
+  /** The build summary, computed once by the values stage (F7). */
+  summary?: BuildSummary;
   input: Dict;
   options: BuildOptions;
   grammar: AnyNode;
@@ -366,12 +372,12 @@ const tokensStage: StageFn = (s) => {
   const r = buildTokens(s.merged as RawThemeInput, s.context!, { grammar: s.grammar, units });
   const ran = runTokens(subs, s.merged!, { grammar: s.grammar, context: s.context!, units, ...(s.fresh && { fresh: s.fresh }) }, r.tokens, r.messages);
   s.tokens = ran.value;
-  emit(s, [...ran.messages, ...checkPrintedNames([...tokenNames(ran.value, s.config?.prefix), ...toggleNames(s.context!.modes, s.config?.prefix)], ran.origins), ...checkKinds(subs, s.merged!, ran.value, s.context!)]);
+  emit(s, [...ran.messages, ...checkPrintedNames([...tokenNames(ran.value, s.config?.prefix), ...toggleNames(s.context!.modes, s.config?.prefix), ...padNames(s.context!.modes, s.config?.prefix)], ran.origins), ...checkKinds(subs, s.merged!, ran.value, s.context!)]);
   for (const b of s.brands) {
     const t = buildTokens(b.theme as RawThemeInput, b.context!, { grammar: s.grammar, units });
     const bran = runTokens(subs, b.theme, { grammar: s.grammar, context: b.context!, units, ...(b.fresh && { fresh: b.fresh }) }, t.tokens, t.messages);
     b.tokens = bran.value;
-    t.messages = [...bran.messages, ...checkPrintedNames([...tokenNames(bran.value, s.config?.prefix), ...toggleNames(b.context!.modes, s.config?.prefix)], bran.origins), ...checkKinds(subs, b.theme, bran.value, b.context!, `brands.${b.name}`), ...checkNameKinds(subs, ran.value, bran.value, `brands.${b.name}`)];
+    t.messages = [...bran.messages, ...checkPrintedNames([...tokenNames(bran.value, s.config?.prefix), ...toggleNames(b.context!.modes, s.config?.prefix), ...padNames(b.context!.modes, s.config?.prefix)], bran.origins), ...checkKinds(subs, b.theme, bran.value, b.context!, `brands.${b.name}`), ...checkNameKinds(subs, ran.value, bran.value, `brands.${b.name}`)];
     emit(s, brandFound(s, b, t.messages));
   }
   return "ran";
@@ -422,6 +428,13 @@ const valuesStage: StageFn = (s) => {
   });
   if (s.model !== undefined) {
     s.model = { ...s.model, tokens: s.tokens };
+    // padding is decided here, once the tokens' own tables are final, over the theme and every brand (ADR 0003 decision 4, Q794); the rules stage builds its model from `s.context`, a brand's model from its own context
+    const tables = tablesOf(subs);
+    const modes = reportModes(s.model, (k) => tables.kindOf(k)?.fold === true, brands.map((b) => b.tokens!));
+    s.summary = { modes: modes.summary };
+    s.context = withPadding(s.context!, modes.padded);
+    s.model = { ...s.model, context: s.context };
+    for (const b of brands) b.context = withPadding(b.context!, modes.padded);
     registerValues(s.model, r.at[0]!, r.query[0]!);
     emit(s, runChecks(s.grammars.subsystems, s.model, r.query[0]!, { theme: s.merged!, brands: s.brands.filter((b) => b.tokens).map((b) => ({ name: b.name, tokens: b.tokens! })) }));
   }
@@ -735,7 +748,7 @@ export function createBuild(subsystems: readonly Subsystem[]): (raw: unknown, co
     }
     const failed = s.messages.some((m) => isError(m) && !isAdapterMessage(s, m));
     return {
-      ...(!failed && s.model !== undefined && { model: s.model }),
+      ...(!failed && s.model !== undefined && { model: s.model, ...(s.summary !== undefined && { summary: s.summary }) }),
       outputs: failed ? {} : s.outputs,
       messages: positioned(s, sortMessages(s.merged ?? s.input, s.messages, s.outside)),
       stages: s.trace,

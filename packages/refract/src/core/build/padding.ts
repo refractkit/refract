@@ -1,0 +1,45 @@
+// Padding and the build summary's mode fields (ADR 0003 decision 4, ADR 0011 decision 10, Q529, Q791-Q794). A mode is padded when `pad: true`, or by default when it is user-flipped (not `flip: false`), is not the
+// theme mode (the one that declares `scheme`), and its own table gives a token of a kind without `fold` (a non-colour token) a value, in the theme or in any brand (the union, Q794); `pad: false` turns it off.
+// The summary lists the user-flipped modes, and a `flip: false` mode that `pad: true` pads (Q-F12).
+import type { Context, ModeInfo, ThemeModel, Token } from "../model/types.js";
+
+export interface ModeReport {
+  /** Whether the mode prints padding. */
+  padded: boolean;
+  /** Why it is padded; absent when it is not: `non-colour` (a non-colour token's own table, the default rule) or `pad` (`pad: true`). */
+  why?: "non-colour" | "pad";
+  /** The tokens of a kind without `fold` whose own table (in the theme or a brand) gives the mode a value. */
+  nonColourTokens: string[];
+  /** The padding declarations the mode prints over its value blocks: n(n-1)/2 for n values (an on/off mode has 1); 0 when not padded. A guard against a long ladder (ADR 0003 decision 4). */
+  padLines: number;
+}
+/** What `build()` reports beside `messages` (ADR 0011 decision 10): the mode fields so far. */
+export interface BuildSummary {
+  modes: Record<string, ModeReport>;
+}
+
+/** The theme mode: the one mode that declares `scheme`. */
+export const isThemeMode = (m: ModeInfo): boolean => m.kind === "values" && m.scheme !== undefined;
+
+/** The modes' reports over the theme's tokens and every brand's; `folds` says whether a kind folds (colours). */
+export function reportModes(model: ThemeModel, folds: (kind: string) => boolean, brands: readonly (readonly Token[])[] = []): { padded: Record<string, ModeReport>; summary: Record<string, ModeReport> } {
+  const padded: Record<string, ModeReport> = {};
+  const summary: Record<string, ModeReport> = {};
+  const all = [model.tokens, ...brands];
+  for (const [name, info] of Object.entries(model.context.modes)) {
+    const nonColour = [...new Set(all.flatMap((ts) => ts.filter((t) => !folds(t.kind) && t.overrides.some((o) => o.condition.mode !== undefined && name in o.condition.mode)).map((t) => t.path)))];
+    const userFlipped = info.flip !== false;
+    const why = info.pad === true ? "pad" : userFlipped && !isThemeMode(info) && info.pad !== false && nonColour.length > 0 ? "non-colour" : undefined;
+    const n = info.kind === "values" ? info.values.length : 2;
+    const report: ModeReport = { padded: why !== undefined, ...(why !== undefined && { why }), nonColourTokens: nonColour, padLines: why !== undefined ? (n * (n - 1)) / 2 : 0 };
+    if (why !== undefined) padded[name] = report;
+    if (userFlipped || why !== undefined) summary[name] = report;
+  }
+  return { padded, summary };
+}
+
+/** The context with `padded` set on the modes that print padding. */
+export function withPadding(context: Context, padded: Readonly<Record<string, ModeReport>>): Context {
+  if (Object.keys(padded).length === 0) return context;
+  return { ...context, modes: Object.fromEntries(Object.entries(context.modes).map(([n, m]) => [n, n in padded ? { ...m, padded: true as const } : m])) };
+}

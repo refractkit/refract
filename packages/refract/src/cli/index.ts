@@ -28,7 +28,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { build, formatMessage, parseJson } from "../build.js";
-import type { Locator } from "../build.js";
+import type { BuildSummary, Locator } from "../build.js";
 import { CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
 import { CORE_COMMANDS, coreClaims, lookup, packageDir } from "./commands.js";
@@ -90,6 +90,17 @@ interface Run {
   command: string;
   out: MainOptions;
 }
+/** The text form of the summary (Q793): one line per padded mode. */
+function paddingLines(summary: BuildSummary, prefix = ""): string[] {
+  return Object.entries(summary.modes)
+    .filter(([, m]) => m.padded)
+    .map(([name, m]) => {
+      const shown = m.nonColourTokens.slice(0, 5).join(", ") + (m.nonColourTokens.length > 5 ? `, and ${m.nonColourTokens.length - 5} more` : "");
+      const because = m.why === "pad" ? "pad: true" : `non-colour tokens: ${shown}`;
+      return `${prefix}${name}: padded (${because}) — speeds up WebKit mode flips`;
+    });
+}
+
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
 function finish(r: Run, code: number, messages: Message[], result?: unknown, summary?: string): number {
   const c = counts(messages);
@@ -301,6 +312,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const chosen = instances.filter((_, i) => wantInstance(i));
   const built = rc.themes.filter((t) => t.kind === "unscoped" && t.out !== undefined && wantTheme(t));
   const seen = new Set(messages.map(keyOf));
+  const summaries: { theme: string; modes: BuildSummary["modes"] }[] = [];
   const results: { theme: ResolvedTheme; outputs: Record<string, Record<string, string | Uint8Array>> }[] = [];
   const toMessage = (m: Message): Message => {
     if (m.code === "adapter.not-installed") {
@@ -343,6 +355,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       messages.push(m);
     }
     results.push({ theme: t, outputs: result.outputs });
+    if (result.summary !== undefined) summaries.push({ theme: t.name, modes: result.summary.modes });
   }
 
   // the files: whatever the instances printed is written, even when another instance failed (ADR 0006 decision 2)
@@ -364,8 +377,9 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const code = messages.some((m) => m.level === "error") ? 1 : 0;
   const outs = built.map((t) => t.out!);
   const out = outs[0] ?? rc.out;
-  const summary = files.length === 0 && code !== 0 ? undefined : `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`;
-  return finish(r, code, messages, { files, out }, summary);
+  const padded = summaries.flatMap((x) => paddingLines({ modes: x.modes }, summaries.length > 1 ? `${x.theme}: ` : ""));
+  const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");
+  return finish(r, code, messages, { files, out, summary: { themes: summaries } }, summaryText);
 }
 
 /** The signals the bin answers: forwarded to a child command, else the run ends with the shell's code for it. */
