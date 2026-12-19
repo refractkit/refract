@@ -1,26 +1,43 @@
 # @theme-registry/refract-json
 
-The **JSON adapter** for [refract](https://www.npmjs.com/package/@theme-registry/refract) — emits
-refract's own richer document (tokens plus rule-sets, keyframes, and composition) as address-keyed JSON.
-Proves the adapter contract is format-generic (`TUnit = object`).
-
-**Docs, live playground & API:** <https://refract.style>
-
-```bash
-npm install @theme-registry/refract @theme-registry/refract-json
-```
+The **JSON adapter** for [refract](https://www.npmjs.com/package/@theme-registry/refract), 0.2, **tokens only**
+(experimental until M2.1; the npm name changes with the rename step). It prints `theme.json`, written against
+`@theme-registry/refract/adapter` only. `registry`, `rules`, responsive values and the JSON Schema come with T6.S7.
 
 ```ts
-import { createTheme } from "@theme-registry/refract";
-import { createJsonAdapter } from "@theme-registry/refract-json";
-
-const theme = createTheme(raw, { adapter: createJsonAdapter() });
-theme.json;   // the Model as data
+import { json } from "@theme-registry/refract-json";
 ```
 
-> For standardized W3C **DTCG** token interchange (Figma / Style Dictionary), use core's `./dtcg`
-> subpath instead — that's property-token interop, not this richer app-facing document.
+## The file
 
-Peer-depends on `@theme-registry/refract`. See the [JSON adapter docs](https://refract.style/adapters/json.html).
+`{ version, rootSize, modes, tokens }`, tokens keyed by path as written (no case change).
 
-MIT © Petyo Stoyanov
+- `version: 0` until M2.1 (experimental). From M2.1, additive changes do not bump it; a removal or a change of meaning does.
+- `rootSize`: px per `rem`.
+- `modes`: `{ <mode>: { values: [...], default } }` in registry order (an on/off mode is `values: [false, true]`, `default: false`).
+- A token: `{ kind, $description?, $extensions?, source, alias? | derivation?, unknown?, value?, values? }`.
+  - The top-level `value`, `alias` and `derivation` are the token **at the defaults** of every mode.
+  - `values` is the full product of the modes the token varies with, one entry per combination:
+    `{ modes: { theme: "dark" }, alias? | derivation?, unknown?, value? }`. Each entry describes itself. An on/off mode is `false`/`true`.
+  - `alias`: the referenced path of a plain reference (the value is still printed).
+  - `derivation`: printed only when it holds a reference, an external or a `var`; literal leaves are bare values.
+    A function is `{ fn, args, params? }`, a reference `{ ref }`, an external `{ external }`, a var `{ var, fallback? }`,
+    a structured value `{ struct, layers }`.
+  - A value that can't be known has no `value`: `unknown` is `"keyword"`, `"external"` or `"var"`, with its derivation
+    (the keyword itself for a keyword).
+- A token with responsive overrides (`at`, `container`) prints its default values here; responsive values return with the registry (T6.S7).
+
+## Value shapes (DTCG 2025.10)
+
+| Kind | Shape | Example |
+|---|---|---|
+| colour | `{ colorSpace: "srgb", components: [r, g, b] (0-1, 4 decimals), alpha, hex }` (`hex` is opaque, alpha is a number) | `{"colorSpace":"srgb","components":[0.2,0.4,0.6],"alpha":1,"hex":"#336699"}` |
+| length | `{ value, unit }` in the slot's unit | `{"value":1,"unit":"rem"}` |
+| time | `{ value, unit: "ms" }` | `{"value":200,"unit":"ms"}` |
+| easing | `cubic-bezier` and the keywords as `[x1, y1, x2, y2]`; `steps(...)` and `linear(...)` as text | `[0.2,0,0,1]` |
+| font family | an array of names | `["Inter","sans-serif"]` |
+| number, text | as itself | `1.5` |
+| shadow | an array of layers; `offsetX`, `offsetY`, `blur`, `spread` are px dimensions, `color` a colour | `[{"offsetX":{"value":0,"unit":"px"},...,"color":{...}}]` |
+| gradient, transition, border, ... | the same rules over their fields (`duration` and `delay` in ms) | `[{"property":"all","duration":{"value":200,"unit":"ms"}}]` |
+
+Peer-depends on `@theme-registry/refract`. MIT (c) Petyo Stoyanov

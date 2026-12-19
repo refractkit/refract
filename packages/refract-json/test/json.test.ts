@@ -1,0 +1,162 @@
+// Step 123 (M1.T4.S14): the token-only JSON adapter, against the golden and a few small themes. Written against the package exports.
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { describe, expect, it } from "vitest";
+import { build } from "@theme-registry/refract/build";
+import { golden } from "@theme-registry/theme-fixtures";
+import { json } from "../src/index.ts";
+
+type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const run = async (theme: R, options: R = {}) => {
+  const r = await build(theme, { prefix: "df", adapters: ["json"] } as never, { adapters: { json }, ...options });
+  const text = r.outputs["json"]?.["theme.json"] as string | undefined;
+  return { r, text, doc: (text === undefined ? {} : JSON.parse(text)) as R };
+};
+const small = (extra: R = {}): R => ({
+  format: 2,
+  modes: { theme: ["light", "dark"], density: ["cozy", "compact"] },
+  colors: {
+    ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } },
+    alias: { ref: "colors.ink" },
+    plain: "#336699",
+    camelCase: "#abcdef",
+  },
+  ...extra,
+});
+
+describe("the JSON token adapter", () => {
+  it("prints the worked example as the golden", async () => {
+    const worked = (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
+    const { r, text } = await run(worked);
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    expect(text).toBe(readFileSync(golden("expected", "json-tokens", "theme.json"), "utf8"));
+  });
+
+  it("version 0 while experimental, rootSize, and a minimal modes block in registry order", async () => {
+    const { doc } = await run(small());
+    expect(doc.version).toBe(0);
+    expect(doc.rootSize).toBe(16);
+    expect(doc.modes).toEqual({ theme: { values: ["light", "dark"], default: "light" }, density: { values: ["cozy", "compact"], default: "cozy" } });
+  });
+
+  it("a colour is a DTCG colour object: components, a numeric alpha that is never quantised, the opaque hex", async () => {
+    const { doc } = await run(small({ colors: { a: "#336699", b: { ref: "colors.a", modifiers: [{ alpha: 0.001 }] } } }));
+    expect(doc.tokens["colors.a"].value).toEqual({ colorSpace: "srgb", components: [0.2, 0.4, 0.6], alpha: 1, hex: "#336699" });
+    expect(doc.tokens["colors.b"].value.alpha).toBe(0.001);
+    expect(doc.tokens["colors.b"].value.hex).toBe("#336699");
+  });
+
+  it("a keyword colour is unknown, with the keyword as its derivation", async () => {
+    const { doc } = await run(small({ colors: { c: "currentColor" } }));
+    expect(doc.tokens["colors.c"]).toEqual({ kind: "color", source: "colors.c", unknown: "keyword", derivation: "currentColor" });
+  });
+
+  it("a token with a mode has a value per combination; two used modes give the full product", async () => {
+    const { doc, r } = await run(small({ colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" }, density: { compact: { base: "#222222", modes: { theme: { dark: "#333333" } } } } } } } }));
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const t = doc.tokens["colors.ink"];
+    expect(t.value.hex).toBe("#111111");
+    expect(t.values.map((v: R) => v.modes)).toEqual([
+      { theme: "light", density: "cozy" }, { theme: "light", density: "compact" }, { theme: "dark", density: "cozy" }, { theme: "dark", density: "compact" },
+    ]);
+    expect(t.values.map((v: R) => v.value.hex)).toEqual(["#111111", "#222222", "#eeeeee", "#333333"]);
+  });
+
+  it("an on/off mode is valued false and true", async () => {
+    const { doc, r } = await run({ format: 2, modes: { contrast: [true] }, colors: { ink: { base: "#111111", modes: { contrast: { true: "#000000" } } } } });
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    expect(doc.modes.contrast).toEqual({ values: [false, true], default: false });
+    expect(doc.tokens["colors.ink"].values.map((v: R) => [v.modes, v.value.hex])).toEqual([[{ contrast: false }, "#111111"], [{ contrast: true }, "#000000"]]);
+  });
+
+  it("an alias keeps its path, each mode entry describes itself, and a literal in a mode carries no alias", async () => {
+    const { doc } = await run(small({ colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, b: { base: { ref: "colors.ink" }, modes: { theme: { dark: "#abcdef" } } } } }));
+    const b = doc.tokens["colors.b"];
+    expect(b.alias).toBe("colors.ink");
+    expect(b.values[0]).toMatchObject({ modes: { theme: "light" }, alias: "colors.ink" });
+    expect(b.values[1].alias).toBeUndefined();
+    expect(b.values[1].value.hex).toBe("#abcdef");
+  });
+
+  it("keys are the path as written: a camelCase path stays camel", async () => {
+    const { doc } = await run(small());
+    expect(Object.keys(doc.tokens)).toContain("colors.camelCase");
+    expect(Object.keys(doc.tokens).some((k) => k.includes("camel-case"))).toBe(false);
+  });
+
+  it("$description and $extensions are printed when written", async () => {
+    const { doc } = await run(small({ colors: { ink: { base: "#111111", $description: "Body text", $extensions: { "com.x": 1 } } } }));
+    expect(doc.tokens["colors.ink"].$description).toBe("Body text");
+    expect(doc.tokens["colors.ink"].$extensions).toEqual({ "com.x": 1 });
+  });
+
+  it("a value over { external } or { var } has no value, only unknown and its derivation, at the top and in a mode entry", async () => {
+    const { doc, r } = await run(small({ colors: { ink: "#111111", ext: { external: "colors.brand" }, v: { var: "--mat-sys-bg" }, m: { base: "#111111", modes: { theme: { dark: { var: "--dark-bg" } } } } } }));
+    for (const [path, kind] of [["colors.ext", "external"], ["colors.v", "var"]] as const) {
+      const e = doc.tokens[path];
+      expect(e.value).toBeUndefined();
+      expect(e.unknown).toBe(kind);
+      expect(e.derivation).toBeDefined();
+      expect(r.messages.some((m) => m.path.startsWith(path))).toBe(true);
+    }
+    const dark = doc.tokens["colors.m"].values[1];
+    expect(dark.value).toBeUndefined();
+    expect(dark.unknown).toBe("var");
+    expect(dark.derivation).toMatchObject({ var: "--dark-bg" });
+  });
+
+  it("a length is { value, unit }, a shadow field is a dimension, a time is { value, unit: ms }", async () => {
+    const { doc } = await run(small({ layout: { gutters: { base: 16 } }, animation: { duration: { base: 200 } }, effects: { shadow: { card: { offsetX: 0, offsetY: 2, blur: 4, spread: 0, color: { ref: "colors.plain" } } } } }));
+    expect(doc.tokens["layout.gutters"].value).toEqual({ value: 16, unit: "px" });
+    expect(doc.tokens["animation.duration"].value).toEqual({ value: 200, unit: "ms" });
+    expect(doc.tokens["effects.shadow.card"].value[0].offsetY).toEqual({ value: 2, unit: "px" });
+    expect(doc.tokens["effects.shadow.card"].value[0].color.hex).toBe("#336699");
+  });
+
+  it("an easing is four numbers or a string, a font family an array", async () => {
+    const { doc } = await run(small({ animation: { easing: { a: "ease", b: "steps(4)", c: "cubic-bezier(0.2, 0, 0, 1)" } }, typography: { fontFamily: { base: "Inter, 'Foo Bar', sans-serif" } } }));
+    expect(doc.tokens["animation.easing.a"].value).toEqual([0.25, 0.1, 0.25, 1]);
+    expect(doc.tokens["animation.easing.b"].value).toBe("steps(4)");
+    expect(doc.tokens["animation.easing.c"].value).toEqual([0.2, 0, 0, 1]);
+    expect(doc.tokens["typography.fontFamily"].value).toEqual(["Inter", "Foo Bar", "sans-serif"]);
+  });
+
+  it("a gradient and a transition print their fields as values, with no internal kind wrappers", async () => {
+    const { doc, r } = await run(small({
+      effects: { gradient: { g: { type: "linear", stops: [{ color: { ref: "colors.plain" }, position: 0 }, { color: { ref: "colors.ink" }, position: 1 }] } } },
+      animation: { transitions: { fade: { property: "all", duration: 200 } } },
+    }));
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const g = doc.tokens["effects.gradient.g"].value[0];
+    expect(g.type).toBe("linear");
+    expect(g.stops[0].color.hex).toBe("#336699");
+    expect(JSON.stringify(doc.tokens["effects.gradient.g"])).not.toContain('"kind":"string"');
+    expect(doc.tokens["animation.transitions.fade"].value[0]).toEqual({ property: "all", duration: { value: 200, unit: "ms" } });
+  });
+
+  it("a derivation prints only with a non-literal node, literal leaves bare", async () => {
+    const { doc } = await run(small({ colors: { plain: "#336699", soft: { ref: "colors.plain", modifiers: [{ alpha: 0.5 }] } } }));
+    expect(doc.tokens["colors.plain"].derivation).toBeUndefined();
+    expect(doc.tokens["colors.soft"].derivation).toEqual({ fn: "alpha", args: [{ ref: "colors.plain" }, 0.5] });
+  });
+
+  it("a brand prints under its own path", async () => {
+    const r = await build(small({ brands: { blue: { colors: { plain: "#112233" } } } }), { prefix: "df", adapters: ["json"] } as never, { adapters: { json } });
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const paths = Object.keys(r.outputs["json"] ?? {}).sort();
+    expect(paths).toContain("theme.json");
+    expect(paths).toContain("brands/blue/theme.json");
+  });
+
+  it("imports the package through ./adapter only, in any import form", () => {
+    const src = readFileSync("src/index.ts", "utf8"); // vitest runs in the package root
+    const specs = [
+      ...[...src.matchAll(/\bfrom\s*(["'])([^"']+)\1/g)].map((m) => m[2]),
+      ...[...src.matchAll(/\bimport\s*(["'])([^"']+)\1/g)].map((m) => m[2]),
+      ...[...src.matchAll(/\bimport\s*\(\s*(["'])([^"']+)\1/g)].map((m) => m[2]),
+      ...[...src.matchAll(/\brequire\s*\(\s*(["'])([^"']+)\1/g)].map((m) => m[2]),
+    ];
+    expect(specs.length).toBeGreaterThan(0);
+    expect(specs.every((x) => x === "@theme-registry/refract/adapter")).toBe(true);
+  });
+});
