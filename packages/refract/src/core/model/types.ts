@@ -485,7 +485,11 @@ export type ModeInfo = {
       selectors?: Readonly<Record<string, string>>;
     }
   /** An on/off mode (`values: [true]`): `data-<mode>` present is on; off by default; no values, default, bind or scheme. */
-  | { kind: "onOff" }
+  | {
+      kind: "onOff";
+      /** The query that turns the mode on while it holds and no attribute of the mode is set (`bind: { true: "(prefers-contrast: more)" }`, Q858). */
+      bind?: BindInfo;
+    }
 );
 /** A state member as the theme wrote it: one key, any member holds (ADR 0004 decision 5). */
 export type StateMember = Readonly<{

@@ -103,6 +103,8 @@ interface ModeRef {
   info: ModeInfo;
 }
 
+/** The query a mode value is bound to: a named value's `bind` entry, an on/off mode's `bind` for `true` (on while the query holds and no attribute is set, Q858). */
+const boundBy = (info: ModeInfo, value: Mode): { feature: string; value: string } | undefined => (info.kind === "values" ? (typeof value === "string" ? info.bind?.[value] : undefined) : value === true ? info.bind : undefined);
 /** A mode's values in the order a block list uses: the default first, the rest in registry order (the padding ladder's order, ADR 0003 decision 4); an on/off mode is off, then on. */
 const blockValues = (info: ModeInfo): Mode[] => (info.kind === "values" ? [info.default, ...info.values.filter((v) => v !== info.default)] : [false, true]);
 /** A mode's values in registry order, for toggle lines and toggle expressions; an on/off mode is `on`, `off`. */
@@ -222,7 +224,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   // the bindings: a bound value's block again, inside its media query, on a root with no attribute of the mode (an attribute always beats a binding)
   for (const mode of ordered)
     for (const value of blockValues(mode.info)) {
-      const b = mode.info.kind === "values" && typeof value === "string" ? mode.info.bind?.[value] : undefined;
+      const b = boundBy(mode.info, value);
       const decls = valueDecls(mode, value);
       if (b !== undefined && decls.length > 0) parts.push(`  @media (${b.feature}: ${b.value}) {\n${rule(bindingSelector(core, prefix, mode.name), decls, 2)}\n  }`);
     }
@@ -232,7 +234,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     const list: DeclRecord[] = [{ value: p.root.value }];
     for (const mode of ordered)
       for (const value of blockValues(mode.info)) {
-        const b = mode.info.kind === "values" && typeof value === "string" ? mode.info.bind?.[value] : undefined;
+        const b = boundBy(mode.info, value);
         const d = p.blocks.get(key(mode.name, value));
         if (b !== undefined && d !== undefined) list.push({ value: d.value, mode: mode.name, modeValue: value, bind: true });
       }

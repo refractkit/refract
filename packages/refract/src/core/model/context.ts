@@ -167,9 +167,22 @@ function buildModes(written: Raw["modes"], implied: ImpliedRegistry["modes"], me
     if (isOnOff(name)) {
       if (values.length > 1 && we?.values) messages.push(msg("build.mode-on-off-mixed", `${path}.values`, "true is mixed with value names: [true] declares an on/off mode alone", "write values: [true], or name every value"));
       if (name === "theme") messages.push(msg("name.reserved", path, '"theme" is the light/dark mode, not an on/off mode', "rename this mode (dense, compact)"));
-      for (const k of ["default", "bind", "scheme"] as const)
-        if (we?.[k] !== undefined) messages.push(msg("build.mode-on-off-key", `${path}.${k}`, `${k} is for a mode with named values: an on/off mode is off by default and has no values to ${k === "default" ? "default to" : k === "bind" ? "bind" : "give a scheme"}`, `remove ${k}, or name the mode's values`));
-      out[name] = { kind: "onOff", order: order++, ...extra };
+      for (const k of ["default", "scheme"] as const)
+        if (we?.[k] !== undefined) messages.push(msg("build.mode-on-off-key", `${path}.${k}`, `${k} is for a mode with named values: an on/off mode is off by default and has no values to ${k === "default" ? "default to" : "give a scheme"}`, `remove ${k}, or name the mode's values`));
+      // bind (Q858): `bind: { true: "(prefers-contrast: more)" }` means on while the query holds and no attribute of the mode is set; an attribute always beats it
+      let onBind: BindInfo | undefined;
+      if (we?.bind && typeof we.bind === "object") {
+        for (const [v, q] of Object.entries(we.bind)) {
+          if (v !== "true") {
+            messages.push(msg("build.mode-value-unknown", `${path}.bind.${v}`, `bind names ${JSON.stringify(v)}, and an on/off mode has one value to bind`, "write bind: { true: \"(query)\" }"));
+            continue;
+          }
+          const d = parseBind(q);
+          if (!d) messages.push(msg("build.mode-bind-query", `${path}.bind.${v}`, `${JSON.stringify(q)} is not a supported bind query`, `write one feature in parentheses: ${BIND_FEATURE_TEXT}`));
+          else onBind = d;
+        }
+      }
+      out[name] = { kind: "onOff", order: order++, ...(onBind !== undefined && { bind: onBind }), ...extra };
       continue;
     }
 

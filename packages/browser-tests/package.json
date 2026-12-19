@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "browser:check": "vitest run"
+    "browser:check": "vitest run",
+    "padding:timing": "node scripts/padding-timing.ts"
   },
   "devDependencies": {
     "@theme-registry/refract": "workspace:*",

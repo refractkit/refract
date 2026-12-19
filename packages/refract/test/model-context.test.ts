@@ -76,11 +76,17 @@ describe("the modes registry", () => {
     expect(build({ modes: { dense: [true] } }).context.modes.dense).toEqual({ kind: "onOff", order: 0 });
     expect(errs({ modes: { dense: [true, "tight"] } }).map((m) => m.code)).toEqual(["build.mode-on-off-mixed"]);
   });
-  it("default, bind or scheme on an on/off mode is an error (the grammar does not catch them)", () => {
-    for (const key of ["default", "bind", "scheme"]) {
-      const e = errs({ modes: { dense: { values: [true], [key]: key === "default" ? "on" : key === "bind" ? { on: "(prefers-contrast: more)" } : { on: "dark" } } } });
+  it("default or scheme on an on/off mode is an error (the grammar does not catch them)", () => {
+    for (const key of ["default", "scheme"]) {
+      const e = errs({ modes: { dense: { values: [true], [key]: key === "default" ? "on" : { on: "dark" } } } });
       expect(e.map((m) => [m.code, m.path]), key).toEqual([["build.mode-on-off-key", `modes.dense.${key}`]]);
     }
+  });
+  it("bind on an on/off mode is allowed (Q858): { true: query } is on while the query holds and no attribute is set; another key or a query that is no feature is an error", () => {
+    const ok = build({ modes: { dense: { values: [true], bind: { true: "(prefers-contrast: more)" } } } }).context.modes;
+    expect(ok.dense).toEqual({ kind: "onOff", order: 0, bind: { feature: "prefers-contrast", value: "more" } });
+    expect(errs({ modes: { dense: { values: [true], bind: { on: "(prefers-contrast: more)" } } } }).map((m) => [m.code, m.path])).toEqual([["build.mode-value-unknown", "modes.dense.bind.on"]]);
+    expect(errs({ modes: { dense: { values: [true], bind: { true: "(nope: more)" } } } }).map((m) => [m.code, m.path])).toEqual([["build.mode-bind-query", "modes.dense.bind.true"]]);
   });
   it("an on/off mode never becomes the theme mode", () => {
     const e = errs({ modes: { theme: { values: [true], scheme: { on: "dark" } } } });

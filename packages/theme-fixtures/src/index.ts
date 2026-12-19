@@ -12,3 +12,4 @@ export function golden(...segments: string[]): string {
 /** The two expected manifest packages: the full build and the CSS-only build. */
 export const GOLDEN_VARIANTS = ["full", "css-only"] as const;
 export * from "./compare/index.ts";
+export * from "./padding-sets.ts";

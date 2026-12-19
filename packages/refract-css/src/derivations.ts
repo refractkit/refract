@@ -19,6 +19,34 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
   const prefix = ctx.prefix;
   const name = (path: string): string => core.variableName(path, { prefix });
   const modes: Json = {};
+  // The generated `brand` mode is not in the data and is named nowhere in it (Q857, ADR 0003 decision 9: `retheme`'s base is always the root theme, at the default brand): its declarations other than the root's are dropped, `dep` lists no
+  // brand, and a cell read at a brand value is dropped, the default brand's cell keeping its other modes. So every mode the data names is in `modes`.
+  const generated = new Set(Object.entries(model.context.modes).filter(([, info]) => info.generated === true).map(([m]) => m));
+  /** A printed expression at the default brand: a leg run `var(--p-brand-default, X) var(--p-brand-a, Y) …` is X (the other legs are the brands', which `retheme` does not print). */
+  const brandToggles = [...generated].flatMap((m) => ((model.context.modes[m] as { values?: readonly string[] }).values ?? []).map((v) => core.toggleName(m, v, { prefix })));
+  const atDefaultBrand = (text: string): string => {
+    const open = (at: number): { name: string; inner: string; end: number } | undefined => {
+      const name = brandToggles.find((n) => text.startsWith(`var(${n}, `, at));
+      if (name === undefined) return undefined;
+      const from = at + name.length + 6;
+      let depth = 1, i = from;
+      for (; i < text.length && depth > 0; i++) depth += text[i] === "(" ? 1 : text[i] === ")" ? -1 : 0;
+      return { name, inner: text.slice(from, i - 1), end: i };
+    };
+    let out = "";
+    for (let i = 0; i < text.length; ) {
+      const first = open(i);
+      if (first === undefined) {
+        out += text[i++];
+        continue;
+      }
+      // the whole run of legs: the first is the default brand's (the registry puts the default first)
+      out += atDefaultBrand(first.inner);
+      i = first.end;
+      for (let next = text[i] === " " ? open(i + 1) : undefined; next !== undefined; next = text[i] === " " ? open(i + 1) : undefined) i = next.end;
+    }
+    return out;
+  };
   for (const [m, info] of Object.entries(model.context.modes).sort((a, b) => a[1].order - b[1].order)) {
     if (info.generated === true) continue;
     modes[m] = {
@@ -48,15 +76,15 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
   for (const [path, t] of Object.entries(d.tokens)) {
     const own = block.decls.get(path);
     if (own === undefined) continue; // a token the sheet leaves out (reported by the css adapter)
-    const records = [...own, ...(islandDecls.get(path) ?? [])];
+    const records = [...own, ...(islandDecls.get(path) ?? [])].filter((r) => r.mode === undefined || !generated.has(r.mode));
     tokens[path] = {
       variable: name(path),
       form: t.form,
       ...(t.seed !== undefined && { seed: t.seed }),
-      dep: [...t.dep],
+      dep: t.dep.filter((m) => !generated.has(m)),
       ...(t.scale !== undefined && { scale: t.scale }),
       decls: records.map((r) => ({
-        ...(t.form === "expression" ? { text: r.value, refs: refsOf(r.value) } : { value: r.value }),
+        ...(t.form === "expression" ? { text: atDefaultBrand(r.value), refs: refsOf(atDefaultBrand(r.value)) } : { value: r.value }),
         ...(r.mode !== undefined && { mode: r.mode, modeValue: r.modeValue }),
         ...(r.bind === true && { bind: true }),
         ...(r.scope !== undefined && { scope: r.scope }),
@@ -66,7 +94,15 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
   const resolved: Json = {};
   for (const [path, r] of Object.entries(d.resolved)) {
     const { cells, ...rest } = r;
-    resolved[path] = { ...rest, cells: cells.map((c) => ({ ...(c.scope !== undefined && { scope: c.scope }), ...(c.modes !== undefined && { modes: c.modes }), chain: [...c.chain], value: core.spell(c.colour, "oklch") })) };
+    // a cell at a brand value other than the default is the brand's; the default brand's is the root's with the brand left out
+    const kept = cells.flatMap((c) => {
+      const brandIn = c.modes === undefined ? undefined : Object.keys(c.modes).find((m) => generated.has(m));
+      if (brandIn === undefined) return [c];
+      if (c.modes![brandIn] !== (model.context.modes[brandIn] as { default?: string }).default) return [];
+      const rest2 = Object.fromEntries(Object.entries(c.modes!).filter(([m]) => m !== brandIn));
+      return [{ ...c, modes: Object.keys(rest2).length === 0 ? undefined : rest2 }];
+    });
+    resolved[path] = { ...rest, cells: kept.map((c) => ({ ...(c.scope !== undefined && { scope: c.scope }), ...(c.modes !== undefined && { modes: c.modes }), chain: [...c.chain], value: core.spell(c.colour, "oklch") })) };
   }
   return {
     data: { prefix, layer: layerNames(1).find((n) => /^refract\.scopes\.runtime$/.test(n))!, rootSize: ctx.rootSize, modes, scopes, seeds: d.seeds, tokens, resolved, ladders: d.ladders, scales: d.scales },
