@@ -40,6 +40,11 @@
       "import": "./dist/index.esm.js",
       "require": "./dist/index.cjs.js"
     },
+    "./first-paint": {
+      "types": "./dist/first-paint.d.ts",
+      "import": "./dist/first-paint.esm.js",
+      "require": "./dist/first-paint.cjs.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

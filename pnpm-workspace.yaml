@@ -18,3 +18,4 @@ packages:
   - "packages/refract-json"
   - "packages/toy-adapter"
   - "packages/adapter-conformance"
+  - "packages/browser-tests"

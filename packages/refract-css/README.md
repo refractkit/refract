@@ -22,4 +22,37 @@ Emit modes (`single` / `split` / `subsystem` / `components`), inline value bakin
 an opt-in cascade `@layer`, and naming overrides — see the [CSS adapter docs](https://refract.style/adapters/css.html).
 Peer-depends on `@theme-registry/refract`.
 
+## First paint: no flash of the wrong theme
+
+An element with **no** theme attribute follows the OS with no script (the sheet binds `dark` to
+`prefers-color-scheme`), and an attribute always beats the OS. For a visitor's own choice, set the attribute
+before the first frame in one of two ways. `firstPaint` (from the subpath `@theme-registry/refract-css/first-paint`,
+so an app's server layout never imports the adapter itself) prints both for your theme. The prefix and the mode's
+values come from the theme's registry: with the build result, `result.model.context.modes.theme.values` (the build result's `model`; absent when the build has an error), and the
+prefix is the one in your config.
+
+```ts
+import { firstPaint } from "@theme-registry/refract-css/first-paint";
+const fp = firstPaint({ prefix: "df", values: result.model.context.modes["theme"].values, nonce });
+fp.scriptTag;                 // 1. the inline script (`nonce` is optional)
+fp.serverAttribute("dark");   // 2. the server form: data-df-theme="dark" (HTML-escaped)
+```
+
+1. **Inline script**, in `<head>` before the stylesheet: sets `data-df-theme` from the stored choice
+   (`localStorage["df-theme"]`, or `refract-theme` with an empty prefix; a value the theme does not declare is
+   ignored). `<` is written `\u003c`, so nothing in it can close the tag. "System" is the absent attribute: a
+   three-way switch writes `light`, `dark`, or removes the attribute and the stored choice.
+
+   ```html
+   <script>(function(){try{var v=localStorage.getItem("df-theme");if(["light","dark"].indexOf(v)>-1)document.documentElement.setAttribute("data-df-theme",v)}catch(e){}})()</script>
+   ```
+
+2. **Server form**: the server writes the attribute into the HTML it sends (the choice read from a cookie):
+   `<html data-df-theme="dark">`.
+
+Pick one place for the choice, storage (script) or cookie (server): mixing them desynchronises. Add
+`<meta name="color-scheme" content="light dark">` so the browser's own page colours match before the sheet loads. In
+React, put `suppressHydrationWarning` on `<html>`: the script changes the attribute before hydration.
+One call prints one mode; an on/off mode and one script for several modes are not covered yet.
+
 MIT © Petyo Stoyanov

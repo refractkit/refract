@@ -1,0 +1,21 @@
+{
+  "name": "@theme-registry/browser-tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Private three-engine browser checks for the CSS output (Chromium, Firefox, WebKit through playwright-core) - a local gate (`pnpm browser:check`), not published and not part of `pnpm test`.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "browser:check": "vitest run"
+  },
+  "devDependencies": {
+    "@theme-registry/refract": "workspace:*",
+    "@theme-registry/refract-css": "workspace:*",
+    "@theme-registry/theme-fixtures": "workspace:*",
+    "@types/node": "^24",
+    "playwright-core": "1.59.1",
+    "postcss": "^8.5.35",
+    "typescript": "^5.4.2",
+    "vitest": "^4.1.10"
+  }
+}

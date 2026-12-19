@@ -64,6 +64,33 @@ importers:
         specifier: ^4.1.10
         version: 4.1.10(@types/node@24.13.3)(vite@8.1.5(@types/node@24.13.3)(terser@5.49.0))
 
+  packages/browser-tests:
+    devDependencies:
+      '@theme-registry/refract':
+        specifier: workspace:*
+        version: link:../refract
+      '@theme-registry/refract-css':
+        specifier: workspace:*
+        version: link:../refract-css
+      '@theme-registry/theme-fixtures':
+        specifier: workspace:*
+        version: link:../theme-fixtures
+      '@types/node':
+        specifier: ^24
+        version: 24.13.3
+      playwright-core:
+        specifier: 1.59.1
+        version: 1.59.1
+      postcss:
+        specifier: ^8.5.35
+        version: 8.5.35
+      typescript:
+        specifier: ^5.4.2
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.10
+        version: 4.1.10(@types/node@24.13.3)(vite@8.1.5(@types/node@24.13.3)(terser@5.49.0))
+
   packages/refract:
     devDependencies:
       '@rollup/plugin-terser':
@@ -1288,6 +1315,11 @@ packages:
   pify@4.0.1:
     resolution: {integrity: sha512-uB80kBFb/tfd68bVleG9T5GGsGPjJrLAUpR5PZIrhBnIaRTQRjqdJSsIKkOP6OAIFbj7GOrcudc5pNjZ+geV2g==}
     engines: {node: '>=6'}
+
+  playwright-core@1.59.1:
+    resolution: {integrity: sha512-HBV/RJg81z5BiiZ9yPzIiClYV/QMsDCKUyogwH9p3MCP6IYjUFu/MActgYAvK0oWyV9NlwM3GLBjADyWgydVyg==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   postcss@8.5.35:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
@@ -2741,6 +2773,8 @@ snapshots:
   picomatch@4.0.5: {}
 
   pify@4.0.1: {}
+
+  playwright-core@1.59.1: {}
 
   postcss@8.5.35:
     dependencies:

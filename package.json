@@ -23,6 +23,8 @@
     "clean": "pnpm -r clean",
     "lint": "eslint \"packages/*/src/**/*.ts\" \"packages/*/test/**/*.ts\"",
     "size": "node scripts/size.mjs",
+    "browser:install": "pnpm --filter @theme-registry/browser-tests exec playwright-core install chromium firefox webkit",
+    "browser:check": "pnpm --filter @theme-registry/browser-tests browser:check",
     "completion:check": "node scripts/completion.mjs",
     "bench": "node -e \"console.error('bench: not on next/0.2 until the CSS printer returns (M1.T4.S2)');process.exit(1)\"",
     "changeset": "changeset",

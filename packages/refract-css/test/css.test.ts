@@ -68,19 +68,19 @@ describe("the token layer, against the golden's", () => {
     expect(Object.keys(r.outputs["css"]!)).toEqual(["theme.css", "derivations.js", "derivations.d.ts"]);
     expect(file.startsWith(layerStatement())).toBe(true);
   });
-  it("is equal per block and per declaration, in order, to the golden's (toggle lines as Q810)", async () => {
+  it("is equal per block and per declaration, in order, to the golden's (toggle lines as Q825)", async () => {
     const { r, file } = await runWithIsland();
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     const got = canonCss(file, { layer: "refract.tokens", statement: false });
     expect(got.length).toBeGreaterThan(250);
     expect(got).toEqual(goldenTokens());
   });
-  it("Q810 (goal 6): adding the island changes nothing in theme.css, byte for byte (bytes reported)", async () => {
+  it("Q825 (goal 6): adding the island changes nothing in theme.css, byte for byte (bytes reported)", async () => {
     const without = (await run(await worked())).file;
     const withIsland = (await runWithIsland()).file;
     expect(withIsland).toBe(without);
     const layer = without.slice(without.indexOf("@layer refract.tokens {"));
-    console.log(`Q810 theme.css tokens layer: ${Buffer.byteLength(layer)} B raw / ${gzipSync(layer, { level: 9 }).length} B gzip -9`);
+    console.log(`Q825 theme.css tokens layer: ${Buffer.byteLength(layer)} B raw / ${gzipSync(layer, { level: 9 }).length} B gzip -9`);
   });
 });
 
@@ -122,7 +122,7 @@ describe("mode blocks (122a)", () => {
     expect(rules.map((x) => x.selector)).toEqual([":root", '[data-df-theme="light"]', '[data-df-theme="dark"]', '[data-df-size="md"]', '[data-df-size="sm"]']);
     for (const x of rules) expect(specificity(x.selector)).toEqual([0, 1, 0]);
     const decls = (sel: string): string[] => rules.find((x) => x.selector === sel)!.nodes.map((d) => d.toString());
-    // the toggle lines print for every mode a token varies by (Q810), here theme and size
+    // the toggle lines print for every mode a token varies by (Q825), here theme and size
     // the alias reads the moded colour by reference, so the invariant re-declares it in every theme block, with its own value
     expect(decls('[data-df-theme="dark"]')).toEqual(["--df-colors-ink: oklch(0.9491 0 0)", "--df-colors-link: var(--df-colors-ink)", "--df-theme-light: var(--_,)", "--df-theme-dark: initial", "color-scheme: dark"]);
     expect(decls('[data-df-theme="light"]')).toEqual(["--df-colors-ink: oklch(0.1776 0 0)", "--df-colors-link: var(--df-colors-ink)", "--df-theme-light: initial", "--df-theme-dark: var(--_,)", "color-scheme: light"]);
@@ -197,7 +197,7 @@ describe("toggle expressions, alternatives and bytes (122b)", () => {
     expect(new Set(leaves('[data-df-a="y"]')).size).toBe(4);
     expect(leaves('[data-df-a="y"]')).not.toContain(root);
   });
-  it("a mode a token varies by prints its toggle lines, read or not (Q810, narrowing Q303.1)", async () => {
+  it("a mode a token varies by prints its toggle lines, read or not (Q825, which widened Q810 and Q303.1)", async () => {
     const { file } = await run({ format: 2, modes: { density: ["cozy", "compact"] }, layout: { spacing: { base: 4, modes: { density: { compact: 2 } } } } });
     const rules = rulesOf(file);
     expect([...rules.keys()]).toEqual([":root", '[data-df-density="cozy"]', '[data-df-density="compact"]']);
@@ -278,7 +278,7 @@ describe("review fixes (122c)", () => {
     expect(specificityOf(":root:not(:where([data-df-theme]))")).toEqual([0, 1, 0]);
     expect(specificityOf("[data-x]:not([data-y])")).toEqual([0, 2, 0]);
   });
-  it("a token that cannot print in one block is left out of the root and every block, reported once, and its toggles do not print (Q778, Q810)", async () => {
+  it("a token that cannot print in one block is left out of the root and every block, reported once, and its toggles do not print (Q778, Q825)", async () => {
     const wrapped = defineAdapter({
       ...css,
       print(model, core, ctx) {
