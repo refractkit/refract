@@ -67,11 +67,10 @@ describe("the extras golden (acceptance 2)", () => {
     const comps = [...new Set(r.model!.rules.filter((x) => x.owner.kind === "part").map((x) => x.owner.path.replace(/^components\./, "")))];
     const lines: string[] = [];
     for (const c of comps) {
-      // not part rules of the model: a `within` read (T5.S6) and a responsive axis's per-breakpoint attribute rules (`data-ex-badge-size-md`, derived from the axis, not in `model.rules`); a rule holding a `mode` prints its
-      // declarations through generated variables (T5.S8), so the golden has no selector for it
-      const notRules = (e: PrintedSelector): boolean => /\[data-ex-[a-z-]+-(sm|md|lg|xl)=/.test(e.selector);
+      // a rule holding a `mode` prints declarations through generated variables (T5.S8), so the golden has no selector for it; a responsive
+      // axis's breakpoint rules (`data-ex-badge-size-md`) are model rules since M1.T5.S13 and match the golden here
       const printed = partRules(r.model!.rules, `components.${c}`).filter((x) => x.condition.mode === undefined).flatMap((x) => printPartRule(x, r.model!.context, "ex") ?? []);
-      const mine = expected.filter((e) => !notRules(e)).filter((e) => new RegExp(`(^|[( ])\\.ex-${c}([^\\w-]|$)`).test(e.selector) || new RegExp(`^\\.ex-${c}-`).test(e.selector));
+      const mine = expected.filter((e) => new RegExp(`(^|[( ])\\.ex-${c}([^\\w-]|$)`).test(e.selector) || new RegExp(`^\\.ex-${c}-`).test(e.selector));
       const want = new Set(mine.map(key));
       const got = new Set(printed.map(key));
       lines.push(`${c}: printed ${got.size}, golden ${want.size}, missing ${[...want].filter((k) => !got.has(k)).join(" ; ")}, extra ${[...got].filter((k) => !want.has(k)).join(" ; ")}`);

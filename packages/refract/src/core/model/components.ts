@@ -33,7 +33,7 @@ export interface Entry {
 export interface Lowered {
   readonly entries: readonly Entry[];
   readonly messages: readonly Message[];
-  /** The `$responsive` keys written (responsive axes are M1.T5.S13's): the build notes each as not supported yet. */
+  /** The `$responsive` keys written; `model/responsive.ts` (M1.T5.S13) lowers them into breakpoint rules. */
   readonly responsive: readonly string[];
 }
 

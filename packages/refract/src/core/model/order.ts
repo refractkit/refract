@@ -144,10 +144,59 @@ function containerOrder(a: Condition, b: Condition, o: OrderContext): { result: 
   return d === 0 ? { result: 0 } : { result: d > 0 ? 1 : -1, pair: d > 0 ? [na[0]!, nb[0]!] : [nb[0]!, na[0]!] };
 }
 
+/**
+ * Responsive axes (S13, Q530): a breakpoint attribute (a generated axis, `AxisInfo.responsive`, Q918) sorts after the plain attribute and after a
+ * smaller breakpoint's, when the two are equal apart from those reads, `at` and container; two responsive axes' breakpoint rules: the larger
+ * breakpoint, then the later axis.
+ */
+function responsiveOrder(a: Condition, b: Condition, owner: string, o: OrderContext): number {
+  const info = o.context.axes[owner];
+  if (!info || !Object.values(info).some((x) => x.responsive)) return 0;
+  const component = owner.slice("components.".length);
+  const bps = o.context.breakpoints.map((x) => x.name);
+  const ra = axisReads(a, component).axes;
+  const rb = axisReads(b, component).axes;
+  // per responsive axis: -1 not read, 0 the plain attribute, 1 + breakpoint index for a breakpoint attribute
+  const rank = (axes: Record<string, string>, base: string): number => {
+    for (const k of Object.keys(axes)) { const r = info[k]?.responsive; if (r?.axis === base) return bps.indexOf(r.breakpoint) + 1; }
+    return base in axes ? 0 : -1;
+  };
+  const rest = (c: Condition, axes: Record<string, string>, drop: (k: string) => boolean): string => {
+    const kept = Object.fromEntries(Object.entries(axes).filter(([k]) => !drop(k)));
+    const others = Object.fromEntries(Object.entries(c).filter(([k]) => k !== "at" && k !== "container" && k !== "axis" && k !== "within"));
+    const w = c.within && !(c.within.part.startsWith(`${component}.`) && Object.keys(c.within).every((k) => k === "part" || k === "axis" || k === "depth")) ? { within: c.within } : {};
+    return conditionKey({ ...others, ...w, ...(Object.keys(kept).length > 0 && { axis: kept }) } as Condition);
+  };
+  const bases = [...new Set(Object.values(info).flatMap((x) => (x.responsive ? [x.responsive.axis] : [])))];
+  for (const base of bases) {
+    const ka = rank(ra, base), kb = rank(rb, base);
+    if (ka < 0 || kb < 0 || ka === kb) continue;
+    const drop = (k: string) => k === base || info[k]?.responsive?.axis === base;
+    if (rest(a, ra, drop) === rest(b, rb, drop)) return ka > kb ? 1 : -1;
+  }
+  // two responsive axes, each side reading another's breakpoint attribute: the larger breakpoint, then the later axis
+  const gen = (axes: Record<string, string>) => Object.keys(axes).filter((k) => info[k]?.responsive);
+  const ga = gen(ra), gb = gen(rb);
+  if (ga.length > 0 && gb.length > 0) {
+    const drop = (k: string) => info[k]?.responsive !== undefined;
+    if (rest(a, ra, drop) === rest(b, rb, drop)) {
+      const top = (ks: string[]) => Math.max(...ks.map((k) => bps.indexOf(info[k]!.responsive!.breakpoint)));
+      const d = top(ga) - top(gb);
+      if (d !== 0) return d > 0 ? 1 : -1;
+      const later = (ks: string[]) => Math.max(...ks.map((k) => info[info[k]!.responsive!.axis]?.order ?? -1));
+      const e = later(ga) - later(gb);
+      if (e !== 0) return e > 0 ? 1 : -1;
+    }
+  }
+  return 0;
+}
+
 /** >0 when `a` must come after `b` inside a tier, <0 before, 0 when no refinement orders them (tied). A note's pair is [winner, loser]. */
 export function refine(a: Condition, b: Condition, owner: string, o: OrderContext): { result: number; note?: { code: Code; pair: [string, string] } } {
   const n = narrower(a, b, o);
   if (n !== 0) return { result: n };
+  const rs = responsiveOrder(a, b, owner, o);
+  if (rs !== 0) return { result: rs };
   const ax = laterAxis(a, b, owner, o);
   if (ax.result !== 0) return { result: ax.result, note: { code: "cascade.axis-tie", pair: ax.pair! } };
   const co = containerOrder(a, b, o);

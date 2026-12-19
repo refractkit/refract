@@ -34,6 +34,7 @@ import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_
 import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
 import { checkMemberSpelling } from "../model/state-spelling.js";
+import { responsive } from "../model/responsive.js";
 import { axesRegistry, checkComponentNames, checkGlobalNames, composeEntries, lowerComponents, lowerGlobals } from "../model/components.js";
 import type { Entry } from "../model/components.js";
 import { findDuplicates, placeParts, pseudoContent } from "../model/places.js";
@@ -723,9 +724,13 @@ const rulesStage: StageFn = (s) => {
   // components and mixins to entries (M1.T5.S1); band, order and the `Rule`s come with T5.S2/S3, so nothing is printed from them yet
   emit(s, checkMemberSpelling(t, s.context!));
   const lowered = lowerComponents(t);
-  emit(s, [...lowered.messages, ...lowered.responsive.map((p) => notYetKey(NOT_YET_KEYS["responsive"]!, p))]);
-  s.entries = [...lowered.entries];
-  s.context = { ...s.context!, axes: axesRegistry(t) };
+  // responsive axes (M1.T5.S13): each breakpoint attribute is a generated axis; its rules are entries on it and `at: { min }`
+  const resp = responsive(t, lowered.entries, s.context!);
+  emit(s, [...lowered.messages, ...resp.messages]);
+  s.entries = [...lowered.entries, ...resp.entries];
+  const registry = axesRegistry(t);
+  for (const [owner, gen] of Object.entries(resp.axes)) registry[owner] = { ...registry[owner], ...gen };
+  s.context = { ...s.context!, axes: registry };
   // each part's composed list (the mixins' contributions folded in, S0 §2); band, order and the overlap error run on it (T5.S2/S3)
   const composed = composeEntries(s.entries, t, s.context, { siteOrder: siteOrder(s.context) });
   emit(s, [...findDuplicates(s.entries, s.context), ...composed.messages, ...checkComponentNames(t, s.context), ...pseudoContent(composed.composed)]);

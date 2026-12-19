@@ -193,9 +193,9 @@ describe("use placement and depth (S0 §1.4, Q553, Q873)", () => {
     const r = await build({ format: 2, components: { menu: { parts: { item: {}, sub: { when: [{ if: { within: { part: "item", state: "expanded", depth: 3 } }, css: { display: "block" } }] } } } } } as never, NONE);
     expect(r.messages.map((m) => [m.code, m.path])).toEqual([["condition.nests-only", "components.menu.parts.sub.when[0].if.within.depth"]]);
   });
-  it("$responsive is noted as not supported yet", async () => {
+  it("$responsive is supported since M1.T5.S13 (no not-yet note; test/responsive-axes.test.ts)", async () => {
     const r = await build({ format: 2, breakpoints: { md: 768 }, components: { b: { axes: { size: { $responsive: true, sm: {}, md: {} } } } } } as never, NONE);
-    expect(r.messages.filter((m) => m.code === "build.not-yet").map((m) => m.path)).toEqual(['components.b.axes.size["$responsive"]']);
+    expect(r.messages.filter((m) => m.code === "build.not-yet")).toEqual([]);
   });
   it("depth outside nests: true is condition.nests-only; with nests: true it is kept beside the condition, not in the identity", () => {
     const when = [{ if: { within: { part: "item", state: "expanded", depth: 3 } }, css: { display: "block" } }];

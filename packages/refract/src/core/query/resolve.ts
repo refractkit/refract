@@ -125,6 +125,13 @@ function pieces(e: Expr): string[] | undefined {
   if (cur) out.push(cur);
   return out;
 }
+/** Every longhand a property sets or resets, through every shorthand level, with its logical/physical other spellings (ADR 0007's override sets). */
+export function longhandsOf(property: string): Set<string> {
+  const x = expand(property, { kind: "literal", value: { kind: "number", value: 0 } } as unknown as Expr);
+  const out = new Set<string>([property]);
+  for (const p of [...x.sets.map(([q]) => q), ...x.resets]) { out.add(p); for (const t of [...twins(p, false), ...twins(p, true)]) out.add(t); }
+  return out;
+}
 /** A value core cannot split, kept as an expression `resolve` reports unresolved. */
 const unsplit = (e: Expr): Expr => ({ kind: "split", expr: e }) as unknown as Expr;
 /** One declaration → longhand declarations and the longhands it resets. */
@@ -335,7 +342,8 @@ export function mergeEntries(model: ThemeModel, part: string, list: readonly Par
     }
   };
   const revert = (property: string, layer: string) => {
-    for (const [p] of expand(property, { kind: "literal", value: { kind: "number", value: 0 } } as unknown as Expr).sets) {
+    const x = expand(property, { kind: "literal", value: { kind: "number", value: 0 } } as unknown as Expr);
+    for (const p of new Set([...x.sets.map(([q]) => q), ...x.resets])) {
       const kept = (stacks.get(p) ?? []).filter((w) => w.layer !== layer);
       if (kept.length > 0) stacks.set(p, kept); else stacks.delete(p);
     }
@@ -348,7 +356,13 @@ export function mergeEntries(model: ThemeModel, part: string, list: readonly Par
     if (!holdsIn(model, part, e.when, ctx, modes, flagsOf(e))) continue;
     const layer = layerOf(e);
     for (const d of e.declarations) {
-      if ("value" in d) { put(d.property, d.value, e.source, layer); continue; }
+      if ("value" in d) {
+        // a written `revert-layer` (a responsive axis's breakpoint rule, Q530) rolls the property back as an unlisted cell does
+        const v = d.value as { kind: string; value?: { kind: string; text?: string } };
+        if (v.kind === "literal" && v.value?.kind === "css" && v.value.text === "revert-layer") revert(d.property, layer);
+        else put(d.property, d.value, e.source, layer);
+        continue;
+      }
       let v: Varying | undefined = d.varying;
       for (let hop = 0; v !== undefined && hop < 16; hop++) {
         const leaf = varyingAt(v, modes as Record<string, string | boolean>);
@@ -404,19 +418,26 @@ const subsets = (xs: readonly string[]): string[][] => xs.reduce<string[][]>((ac
 /** What the rules read of one subject (the part itself, an ancestor, a descendant). */
 class Reads {
   axes = new Map<string, Set<string>>();
+  /** A generated breakpoint axis (`size-md`) → its responsive axis (`size`), from `AxisInfo.responsive` (S13, Q920). */
+  generated = new Map<string, string>();
   states = new Set<string>();
   aria = new Map<string, Set<string>>();
   add(model: ThemeModel, s: Subject | undefined, component: string): void {
     if (s === undefined) return;
     const vocab = model.context.vocabulary.states;
     for (const a of Object.keys(s.axis ?? {})) {
-      if (!this.axes.has(a)) this.axes.set(a, new Set((model.context.axes[`components.${component}`]?.[a]?.values ?? []).map(String)));
+      const info = model.context.axes[`components.${component}`]?.[a];
+      if (!this.axes.has(a)) this.axes.set(a, new Set((info?.values ?? []).map(String)));
+      if (info?.responsive) this.generated.set(a, info.responsive.axis);
     }
     for (const n of [...(s.state?.all ?? []), ...(s.state?.any ?? []), ...(s.state?.not ?? [])]) for (const l of leaves(n, vocab)) this.states.add(l);
     for (const [k, v] of Object.entries(s.aria ?? {})) this.aria.set(k, (this.aria.get(k) ?? new Set<string>()).add(v));
   }
   choices(): Facts[] {
-    const axes = product([...this.axes].map(([a, vs]) => [a, [...vs]] as const));
+    // a responsive axis's breakpoint attributes: none, or one of them with one value (Q920): the widest that applies decides, so the others add no look
+    const plain = product([...this.axes].filter(([a]) => !this.generated.has(a)).map(([a, vs]) => [a, [...vs]] as const));
+    const groups = [...new Set(this.generated.values())].map((base) => [{}, ...[...this.axes].filter(([a]) => this.generated.get(a) === base).flatMap(([a, vs]) => [...vs].map((v) => ({ [a]: v })))]);
+    const axes = groups.reduce<Record<string, unknown>[]>((acc, opts) => acc.flatMap((x) => opts.map((o) => ({ ...x, ...o }))), plain);
     const aria = product([...this.aria].map(([k, vs]) => [k, [undefined, ...vs]] as const));
     const out: Facts[] = [];
     for (const ax of axes) for (const ar of aria) for (const st of subsets([...this.states])) {
