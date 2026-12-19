@@ -2,7 +2,7 @@
 // that printed module and run it, so what is tested is what ships (the same pattern as `FunctionSpec.source`: the build evaluates the text it prints). It is plain JS with no `${` and no backtick, so it sits in a template literal as it is.
 //
 // What it reads: the module's own `data` and `functions` (the table the printer writes just above it: every function the module holds, by name; `normalize` and `parseColour` among them when the theme has a colour seed). What it does not do:
-// `sets` copies (M1.T5.S7) and islands (build-time, ADR 0003 decision 7: they are in `refract.scopes.d1`, after the layer `retheme` writes into, so an island keeps what it re-declares). `retheme.apply` is `retheme-apply-source.ts`.
+// `sets` copies (not yet: a follow-up after M1.T5.S7, context.md; `modes.<mode>.sets` in the derivations data is their input) and islands (build-time, ADR 0003 decision 7: they are in `refract.scopes.d1`, after the layer `retheme` writes into, so an island keeps what it re-declares). `retheme.apply` is `retheme-apply-source.ts`.
 export const RETHEME_SOURCE = String.raw`/**
  * Re-declares the theme's seeds at runtime (ADR 0003 decision 9): seeds is a partial raw theme with a child theme's paths; the result is { css, vars }. css is complete: one rule for the selector (the theme root by default) with the changed tokens and
  * everything that follows from them, then their mode blocks; vars is the subset a page can set inline (live seeds no mode table re-declares).

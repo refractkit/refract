@@ -11,7 +11,7 @@ import type { Message } from "../messages/index.js";
 import type { Entry } from "./components.js";
 import { canonicalize, conditionKey, conditionText } from "./condition.js";
 import { cutCondition } from "./components.js";
-import { findOverlaps } from "./overlap.js";
+import { canBothMatch, findOverlaps } from "./overlap.js";
 import { holds, placeOf, POINTER, textOptions } from "./places.js";
 import type { Placed, PlacedPart } from "./places.js";
 import { BANDS } from "./types.js";
@@ -348,7 +348,35 @@ export function componentRules(parts: readonly PlacedPart[], entries: readonly E
       });
     }
   }
+  messages.push(...setsConflicts(rules, o.context));
   return { rules, messages };
+}
+
+/**
+ * Two conditioned `sets` of one part that fix one mode to different values and can both hold (Q889): the printer puts a mode's conditioned `sets` rules after the
+ * unconditioned ones, one rule per value, so between two conditioned ones nothing decides. A base `sets` with a conditioned one is fine: the condition wins.
+ */
+function setsConflicts(rules: readonly Rule[], context: Context): Message[] {
+  const out: Message[] = [];
+  const setting = rules.filter((r) => r.owner.kind === "part" && r.sets !== undefined && Object.keys(r.condition).length > 0);
+  for (let i = 0; i < setting.length; i++)
+    for (let j = i + 1; j < setting.length; j++) {
+      const a = setting[i]!;
+      const b = setting[j]!;
+      if (a.owner.path !== b.owner.path || a.part !== b.part) continue;
+      const modes = Object.keys(a.sets!).filter((m) => b.sets![m] !== undefined && String(b.sets![m]) !== String(a.sets![m]));
+      if (modes.length === 0 || !canBothMatch(a.condition, b.condition, context, a.owner.path.slice("components.".length))) continue;
+      const m = modes[0]!;
+      out.push(
+        msg(
+          "cascade.sets-conflict",
+          b.source,
+          `${a.owner.path}.${a.part} fixes ${m} to ${String(a.sets![m])} under ${ruleText(a, context)} and to ${String(b.sets![m])} under ${ruleText(b, context)}, and both can hold: nothing orders two conditioned sets`,
+          `make the conditions exclusive (two values of one axis), or fix ${m} in one of them only`,
+        ),
+      );
+    }
+  return out;
 }
 
 /**

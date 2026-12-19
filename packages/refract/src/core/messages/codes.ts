@@ -93,6 +93,7 @@ export const CODES = {
   "cascade.overlap": code("error", "cascade", "overlap"),
   "cascade.container-order": code("note", "cascade", "container-order"),
   "cascade.disabled-paint": code("warning", "cascade", "disabled-paint"),
+  "cascade.sets-conflict": code("error", "cascade", "sets-conflict"),
   "build.mode-bind-default": code("error", "build", "mode-bind-default"),
   "build.mode-bind-overlap": code("note", "build", "mode-bind-overlap"),
   "build.mode-bind-query": code("error", "build", "mode-bind-query"),

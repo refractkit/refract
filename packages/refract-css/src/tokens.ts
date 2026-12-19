@@ -3,7 +3,8 @@
 // value. The number rule is the interface's: a length is kept in px and printed in its slot's unit (`entry.unit`, `model.context.rootSize`), a time is ms, a colour is `core.spell(…, "oklch")`.
 import type { Core, EntryValue, ModeInfo, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
 import { exprText, literalText, NoForm } from "./expression.js";
-import { assertTokenSelector } from "./specificity.js";
+import { printPartRule } from "./selectors.js";
+import { assertTokenSelector, selectorItems, specificityOf } from "./specificity.js";
 import type { Names } from "./expression.js";
 
 const digits = (n: number): string => {
@@ -92,6 +93,8 @@ export interface Block {
   decls: ReadonlyMap<string, readonly DeclRecord[]>;
   /** The brand selectors printed (ADR 0003 decision 7): each brand's own rule repeating its block's declarations, with the rule's bytes. */
   selectors: { brand: string; selector: string; bytes: number }[];
+  /** The `sets` rules printed (ADR 0003 decision 6): per mode value, the selectors of the parts that fix it, in the order the rule lists them. */
+  sets: { mode: string; value: string | boolean; selectors: string[] }[];
   /** Tokens left out, each with why. */
   notYet: { entry: ValueEntry; why: string; noForm: boolean }[];
 }
@@ -246,9 +249,32 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     decls.set(path, list);
   }
   const selectors: Block["selectors"] = [];
+  const setsPrinted: Block["sets"] = [];
+  /**
+   * The selectors of the parts whose `sets` fixes `mode` to `value` (ADR 0003 decision 6), in rule order; `conditioned` picks the rules with a condition (printed after the
+   * unconditioned ones, Q889). A `within` read prints a list: it is split at its top-level commas and each item must be one selector at (0,1,0) (a comma inside `:where()` is fine).
+   */
+  const setters = (mode: ModeRef, value: Mode, conditioned: boolean): string[] => {
+    const items = new Set<string>();
+    for (const r of model.rules) {
+      if (r.owner.kind !== "part" || r.sets === undefined) continue;
+      const fixed = r.sets[mode.name];
+      if (fixed === undefined || String(fixed) !== String(value) || (Object.keys(r.condition).length > 0) !== conditioned) continue;
+      const printed = printPartRule(r, model.context, prefix);
+      // core refuses every condition on a `sets` that would print no selector or at-rules (state, mode, at, env, aria, data, has)
+      if (printed === undefined || printed.some((p) => p.wrappers.length > 0)) throw new Error(`a sets rule of ${r.source} printed no selector or at-rules: core lets only axis and within conditions through`);
+      for (const p of printed)
+        for (const item of selectorItems(p.selector)) {
+          const [a, b, c] = specificityOf(item);
+          if (a !== 0 || b !== 1 || c !== 0) throw new Error(`a sets selector prints at (0,1,0), and ${item} is (${a},${b},${c})`);
+          items.add(item);
+        }
+    }
+    return [...items];
+  };
   for (const mode of ordered) {
     // a brand's configured selector (one class or one attribute, (0,1,0)) is its own rule repeating the brand block's declarations, so the brand applies without its attribute. Equal specificity: the later rule wins, so every
-    // selector rule comes before the first block of the mode and the brand attribute on the same element wins over a class (Q804). The `sets` layers come with M1.T5; M1.T5.S7 moves the rules to the brand mode's `sets` position.
+    // selector rule comes before the first block of the mode and the brand attribute on the same element wins over a class (Q804). They are in the mode's `sets` position, before the part `sets` rules (a part never fixes the brand: `sets: { brand }` is an unknown mode).
     if (mode.info.kind === "values" && mode.info.selectors !== undefined)
       for (const value of blockValues(mode.info)) {
         const own = typeof value === "string" ? mode.info.selectors[value] : undefined;
@@ -258,12 +284,23 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
         parts.push(text);
         selectors.push({ brand: String(value), selector: own, bytes: new TextEncoder().encode(text).length });
       }
+    // the part `sets` rules: one rule per value on the selector list of every part that sets it, with the value's block declarations (toggle lines, colour scheme, padding), before the mode's blocks
+    // the unconditioned rules first, then the conditioned ones, so a part's axis or within `sets` beats its own base `sets` (Q889; two conditioned `sets` that can both hold are core's error)
+    for (const conditioned of [false, true])
+      for (const value of blockValues(mode.info)) {
+        const list = setters(mode, value, conditioned);
+        if (list.length === 0) continue;
+        const decls = valueDecls(mode, value);
+        if (decls.length === 0) continue;
+        parts.push(rule(list.join(",\n  "), decls, 1));
+        setsPrinted.push({ mode: mode.name, value, selectors: list });
+      }
     for (const value of blockValues(mode.info)) {
       const decls = valueDecls(mode, value);
       if (decls.length > 0) parts.push(rule(modeSelector(core, prefix, mode.name, value), decls, 1));
     }
   }
-  return { text: `@layer refract.tokens {\n${parts.join("\n\n")}\n}\n`, decls, notYet, selectors };
+  return { text: `@layer refract.tokens {\n${parts.join("\n\n")}\n}\n`, decls, notYet, selectors, sets: setsPrinted };
 }
 
 export interface ScopeFile {

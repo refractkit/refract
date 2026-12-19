@@ -780,6 +780,8 @@ const holdIf = (h: Held, c: unknown): Held => {
     keys.add(k);
     if (k === "state") states.add("state");
     else if ((k === "within" || k === "has") && plainObj(c[k]) && (c[k] as Record<string, unknown>)["state"] !== undefined) states.add(k);
+    // a state in a `has` inside `within` reaches it too (step 147 review)
+    else if (k === "within" && plainObj(c[k]) && plainObj((c[k] as Record<string, unknown>)["has"]) && ((c[k] as Record<string, unknown>)["has"] as Record<string, unknown>)["state"] !== undefined) states.add(k);
   }
   return { keys, states };
 };

@@ -1,6 +1,6 @@
 // The derivation data in the shape the derivations module holds (ADR 0008 decision 6, Q261), written from core's neutral data (`model.derivations`): names through `core.variableName`, printed forms as the sheets print
 // them (the declarations `tokenBlock` and `scopeBlock` plan, so the data cannot say what the CSS does not), colours spelled as `oklch()`, layer names as the CSS layers. The golden is
-// `packages/theme-fixtures/golden/expected/css-only/derivations.json`; part of `selectors` that only `sets` rules need (M1.T5.S7) is not here yet.
+// `packages/theme-fixtures/golden/expected/css-only/derivations.json`.
 import type { Core, PrintContext, ThemeModel } from "@theme-registry/refract/adapter";
 import { layerNames } from "./layers.js";
 import { hashOf } from "./printed-hash.js";
@@ -57,6 +57,8 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
       toggles: (info.kind === "values" ? [...info.values] : [true, false]).map((w) => [w, core.toggleName(m, w === true ? "on" : w === false ? "off" : w, { prefix })]),
       // the selector of each value's block, as the sheet writes it (a copy of a mode block under a selector is this one under it)
       selectors: (info.kind === "values" ? [...info.values] : [false, true]).map((w) => [w, modeSelector(core, prefix, m, w)]),
+      // the selectors of the parts that fix a value (`sets`, ADR 0003 decision 6), the rule's list: a copy of the rule under another selector is this one under it
+      ...(block.sets.some((x) => x.mode === m) && { sets: block.sets.filter((x) => x.mode === m).map((x) => [x.value, x.selectors]) }),
       ...(info.kind === "values" && info.bind !== undefined && { bind: Object.fromEntries(Object.entries(info.bind).map(([v, b]) => [v, `(${b.feature}: ${b.value})`])) }),
     };
   }
@@ -168,7 +170,7 @@ const DATA_TYPES = [
   "  prefix: string;",
   "  layer: string;",
   "  rootSize: number;",
-  "  modes: Record<string, { attribute: string; values: (string | boolean)[]; default: string | boolean; toggles: [string | boolean, string][]; selectors: [string | boolean, string][]; bind?: Record<string, string> }>;",
+  "  modes: Record<string, { attribute: string; values: (string | boolean)[]; default: string | boolean; toggles: [string | boolean, string][]; selectors: [string | boolean, string][]; sets?: [string | boolean, string[]][]; bind?: Record<string, string> }>;",
   "  scopes: Record<string, { attribute: string; value: string; depth: number }>;",
   "  seeds: Record<string, Seed>;",
   "  tokens: Record<string, TokenData>;",
