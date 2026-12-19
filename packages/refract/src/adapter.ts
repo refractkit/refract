@@ -4,6 +4,10 @@
 // (`compose`, `contexts`, `resolve`) and `canonicalize` and `conditionKey` come with tier 2 (Q747).
 export { defineAdapter, FIRST_PARTY_KINDS } from "./core/output/index.js";
 export { BANDS } from "./core/output/index.js";
+/** The part query types (ADR 0010 decision 10): the functions are on `core`. @experimental */
+export type { PartContext, PartEntry, Resolved } from "./core/query/resolve.js";
+export type { ColourCheck } from "./core/query/checks.js";
+export type { TokenInfo } from "./core/query/library.js";
 export type {
   Adapter, AdapterSpec, AtCondition, Capabilities, Cascade, ColourForm, ColourTyped, ColourValue, ConditionDescriptor, ContainerCondition, Core, EasingValue, EntryValue, File, FirstPartyKind, LengthValue,
   Message, ModeValue, NumberValue, PrintContext, ReportInput, ShadowValue, StringValue, TimeValue, ValueEntry, Visitor, WhenValue,

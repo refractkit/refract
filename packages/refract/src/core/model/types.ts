@@ -436,7 +436,7 @@ export interface Rule {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly condition: Condition;
   /**
-   * The state band of `condition`, computed by core.
+   * The state band of `condition`, computed by core. Informational for a reader of the order: `order` already ranks the bands and the env layer (Q897).
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly band: Band;

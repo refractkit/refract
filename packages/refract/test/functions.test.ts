@@ -15,7 +15,7 @@ import type { EvalContext, FunctionTable } from "../src/core/functions/index";
 import type { FnValue } from "../src/core/subsystem";
 import { colors } from "../src/subsystems/colors/index";
 import { COLOUR_FUNCTIONS } from "../src/subsystems/colors/functions";
-import { apcaLc, rgbOf, wcagRatio } from "../src/subsystems/colors/contrast";
+import { apcaLc, rgbOf, wcagRatio } from "../src/core/colour/contrast";
 import { nearTieMessages } from "../src/subsystems/colors/functions";
 import type { ContrastPick } from "../src/subsystems/colors/functions";
 import { toRgb255 } from "../src/core/colour/gamut";

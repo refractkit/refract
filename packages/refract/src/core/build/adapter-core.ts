@@ -1,5 +1,8 @@
 // The helpers an adapter gets as `core` (docs/output-interface-0.2.md, tier 1), and the checks core runs before `print` (Q727). Core builds one `Core` per print call, so an adapter never
 // reaches a second copy of core (ESM beside CJS, Q725): everything here reads the model the build made and throws on any other.
+import { contexts, entries, mergeEntries, resolve, uncovered } from "../query/resolve.js";
+import { checks } from "../query/checks.js";
+import { parts, tokenInfo } from "../query/library.js";
 import { varyingAt } from "../model/varying.js";
 import { formatHex, formatOklch, formatRgb } from "../colour/spell.js";
 import type { ColourValue } from "../colour/convert.js";
@@ -120,6 +123,15 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
       return t === undefined ? undefined : shaped(t, readerOf(m)(path, modes), css, m.context.rootSize);
     },
     varyingAt,
+    // the queries (step 150): each reads the model the build made (`own`) and throws on any other
+    entries: (model, part) => entries(own(model), part),
+    resolve: (model, part, context) => resolve(own(model), part, context),
+    contexts: (model, part) => contexts(own(model), part),
+    mergeEntries: (model, part, list, context) => mergeEntries(own(model), part, list, context),
+    uncovered: (model, part) => uncovered(own(model), part),
+    checks: (model) => checks(own(model)),
+    tokenInfo: (model, path) => tokenInfo(own(model), path),
+    parts: (model) => parts(own(model)),
     entryAt: (model, path, modes = {}) => {
       const m = own(model);
       const t = m.tokens.find((x) => x.path === path);

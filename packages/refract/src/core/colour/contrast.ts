@@ -1,7 +1,7 @@
-// Contrast, ported from 0.1's audit (`subsystems/colors/audit.ts`): the WCAG 2 ratio and the APCA Lc (0.98G-4g, constants pinned there), over 8-bit sRGB channels. A colour is
+// Contrast, ported from 0.1's audit (0.1 `subsystems/colors/audit.ts`; moved to core for `checks`, step 150b): the WCAG 2 ratio and the APCA Lc (0.98G-4g, constants pinned there), over 8-bit sRGB channels. A colour is
 // judged as the mapped colour the build prints (ADR 0008 decision 3, question 74), as a tuple of whole 0–255 channels, as 0.1 judged its quantized strings.
-import { fitToSrgb, toRgb255 } from "../../core/colour/gamut.js";
-import type { ColourValue } from "../../core/colour/convert.js";
+import { fitToSrgb, toRgb255 } from "./gamut.js";
+import type { ColourValue } from "./convert.js";
 
 export type Rgb = readonly [number, number, number];
 

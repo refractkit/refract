@@ -4,7 +4,10 @@
 import type { ColourValue } from "../colour/convert.js";
 import type { Message } from "../messages/message.js";
 import type { AnyNode } from "../schema/builder.js";
-import type { Expr, ThemeModel, TypedValue, Varying, VaryingLeaf } from "../model/types.js";
+import type { Expr, Source, ThemeModel, TypedValue, Varying, VaryingLeaf } from "../model/types.js";
+import type { PartContext, PartEntry, Resolved } from "../query/resolve.js";
+import type { ColourCheck } from "../query/checks.js";
+import type { TokenInfo } from "../query/library.js";
 
 export type { ColourValue };
 
@@ -190,6 +193,22 @@ export interface Core {
   entryAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>): ValueEntry | undefined;
   /** The leaf of a part rule's `Varying` under a full mode combination (ADR 0003 decision 5, Q890, Q891): a value, the variable it falls back to, or unlisted. @experimental */
   varyingAt(v: Varying, combo: Readonly<Record<string, string | boolean>>): VaryingLeaf;
+  /** A part's entries in order (Q588; `resolve ≡ merge(filter(entries))`); `part` qualified (`button.root`). @experimental */
+  entries(model: ThemeModel, part: string): PartEntry[];
+  /** A part's winners in a context: typed values with sources, `inherited` from ancestor parts (ADR 0010 decision 10). @experimental */
+  resolve(model: ThemeModel, part: string, context?: PartContext): Resolved[];
+  /** Every context a part distinguishes (axes × states × ancestors' states × modes, deduplicated by the rules that hold). @experimental */
+  contexts(model: ThemeModel, part: string): PartContext[];
+  /** Every text/background pairing of every part and context: WCAG 2 ratio and APCA Lc, as data (ADR 0008 decision 3). @experimental */
+  checks(model: ThemeModel): ColourCheck[];
+  /** A token for a tool: source, values per mode combination, reads, dependents (ADR 0001 decision 5). @experimental */
+  tokenInfo(model: ThemeModel, path: string): TokenInfo | undefined;
+  /** Every part of the model, qualified (`button.root`). @experimental */
+  parts(model: ThemeModel): string[];
+  /** Merge entries in a context (filter, then later wins): the winners as expressions with sources; `resolve` is this over `entries`, then values (Q588). @experimental */
+  mergeEntries(model: ThemeModel, part: string, list: readonly PartEntry[], context: PartContext): Map<string, { expr: Expr; source: Source }>;
+  /** What the queries do not model for a part (conditioned mixin entries, Q898), so a tool can say so. @experimental */
+  uncovered(model: ThemeModel, part: string): { source: Source; reason: string }[];
   spell(value: ColourValue | EntryValue, form: ColourForm): string;
   segments(path: string): string[];
   kebab(s: string): string;
