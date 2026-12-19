@@ -302,7 +302,7 @@ export function generate(n, variant = "satisfies-input") {
       parts.root.css.paddingBlock = joinOf([{ local: "pad" }, "px"]);
       parts.root.css.marginInlineStart = joinOf(["calc(-1 * ", { ref: "borders.width.thin" }, ")"]);
       parts.root.when = [
-        { if: andOf(["state", "hover"], ["axis", { kind: "soft" }]), css: { background: ref(`colors.tint${k % (4 * n)}`) } },
+        { if: andOf(["state", "hover"], ["axis", { kind: "outline" }]), css: { background: ref(`colors.tint${k % (4 * n)}`) } }, // not kind=soft: the value map writes soft + hover (a duplicate, step 141)
         { if: andOf(["state", "focusVisible"], ["at", "md"]), css: { boxShadow: ref("effects.shadow.focus") } },
       ];
     }
