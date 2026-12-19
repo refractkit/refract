@@ -50,7 +50,7 @@ const layer = (css: string, name: string): postcss.AtRule =>
   postcss.parse(css).nodes.find((n): n is postcss.AtRule => n.type === "atrule" && n.name === "layer" && n.params === name)!;
 const tokensLayer = layer(read("expected", "css-only", "theme.css"), "refract.tokens");
 const scopesLayer = layer(read("expected", "css-only", "scopes", "blue.css"), data.layer);
-const EXCLUDED = /^--df-(theme|tone)-|^--df-_pad-/;
+const EXCLUDED = /^--df-(theme|tone|size)-|^--df-_pad-/;
 const rootRule = tokensLayer.nodes!.find((n): n is postcss.Rule => n.type === "rule" && n.selector === ":root")!;
 const rootVars = rootRule.nodes.filter((d): d is postcss.Declaration => d.type === "decl" && d.prop.startsWith("--") && !EXCLUDED.test(d.prop));
 
@@ -213,7 +213,7 @@ describe("derivations golden: dep against theme.ts", () => {
 });
 
 describe("derivations golden: refs, units and seed back-links", () => {
-  const toggles = /^--df-(theme|tone)-/;
+  const toggles = /^--df-(theme|tone|size)-/;
   const pathOfVar = new Map(Object.entries(data.tokens).map(([p, t]) => [t.variable, p]));
   it("gives every expression decl `refs`: its var(--df-…) tokens in text order, toggles left out; no other decl has refs", () => {
     let n = 0;

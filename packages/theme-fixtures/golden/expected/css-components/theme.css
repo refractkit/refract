@@ -147,6 +147,9 @@
     --df-tone-accent: initial;
     --df-tone-neutral: var(--_,);
     --df-tone-danger: var(--_,);
+    --df-size-sm: var(--_,);
+    --df-size-md: initial;
+    --df-size-lg: var(--_,);
     color-scheme: light;
   }
 
@@ -302,6 +305,9 @@
     --df-layout-spacing-control-y: var(--df-layout-spacing-xs);
     --df-layout-sizes-control: var(--df-layout-sizes-control-md);
     --df-borders-radius-control: var(--df-borders-radius-md);
+    --df-size-sm: var(--_,);
+    --df-size-md: initial;
+    --df-size-lg: var(--_,);
   }
 
   [data-df-size="sm"] {
@@ -310,6 +316,9 @@
     --df-layout-spacing-control-y: var(--df-layout-spacing-xs);
     --df-layout-sizes-control: var(--df-layout-sizes-control-sm);
     --df-borders-radius-control: var(--df-borders-radius-sm);
+    --df-size-sm: initial;
+    --df-size-md: var(--_,);
+    --df-size-lg: var(--_,);
     /* padding: unread on purpose, see refract docs "Mode padding" */
     --df-_pad-size-1: 0;
   }
@@ -320,6 +329,9 @@
     --df-layout-spacing-control-y: var(--df-layout-spacing-sm);
     --df-layout-sizes-control: var(--df-layout-sizes-control-lg);
     --df-borders-radius-control: var(--df-borders-radius-md);
+    --df-size-sm: var(--_,);
+    --df-size-md: var(--_,);
+    --df-size-lg: initial;
     /* padding: unread on purpose, see refract docs "Mode padding" */
     --df-_pad-size-1: 0;
     --df-_pad-size-2: 0;

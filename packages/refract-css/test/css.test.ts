@@ -68,15 +68,12 @@ describe("the token layer, against the golden's", () => {
     expect(Object.keys(r.outputs["css"]!)).toEqual(["theme.css", "derivations.js", "derivations.d.ts"]);
     expect(file.startsWith(layerStatement())).toBe(true);
   });
-  /** The golden prints a mode's toggle lines only where an island's file reads them; Q810 prints them for every mode a token varies by, so adding an island never changes theme.css. Excluded by name: the `size` mode's (nothing reads it, here or in the island). */
-  const SIZE_TOGGLES = /\| --df-size-(sm|md|lg): /;
-  it("is equal per block and per declaration, in order, to the golden's, but for the size toggle lines Q810 adds (named)", async () => {
+  it("is equal per block and per declaration, in order, to the golden's (toggle lines as Q810)", async () => {
     const { r, file } = await runWithIsland();
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     const got = canonCss(file, { layer: "refract.tokens", statement: false });
     expect(got.length).toBeGreaterThan(250);
-    expect(got.filter((l) => SIZE_TOGGLES.test(l))).toHaveLength(12);
-    expect(got.filter((l) => !SIZE_TOGGLES.test(l))).toEqual(goldenTokens());
+    expect(got).toEqual(goldenTokens());
   });
   it("Q810 (goal 6): adding the island changes nothing in theme.css, byte for byte (bytes reported)", async () => {
     const without = (await run(await worked())).file;
