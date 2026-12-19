@@ -36,6 +36,7 @@ import { buildContext } from "../model/context.js";
 import { axesRegistry, checkComponentNames, composeEntries, lowerComponents } from "../model/components.js";
 import type { Entry } from "../model/components.js";
 import { findDuplicates, placeParts, pseudoContent } from "../model/places.js";
+import { componentRules, orderContext, siteOrder } from "../model/order.js";
 import type { PlacedPart } from "../model/places.js";
 import { BRAND_MODE } from "../model/brand-name.js";
 import { conditionKey } from "../model/condition.js";
@@ -722,10 +723,13 @@ const rulesStage: StageFn = (s) => {
   s.entries = [...lowered.entries];
   s.context = { ...s.context!, axes: axesRegistry(t) };
   // each part's composed list (the mixins' contributions folded in, S0 §2); band, order and the overlap error run on it (T5.S2/S3)
-  const composed = composeEntries(s.entries, t, s.context);
+  const composed = composeEntries(s.entries, t, s.context, { siteOrder: siteOrder(s.context) });
   emit(s, [...findDuplicates(s.entries, s.context), ...composed.messages, ...checkComponentNames(t, s.context), ...pseudoContent(composed.composed)]);
   // each composed entry's band, position and env layer, and `not: ["disabled"]` (T5.S2); the order pass sorts on them (T5.S3)
   s.composed = placeParts(composed.composed, s.context);
+  // the order pass (T5.S3): part and mixin rules beside the structure rules; printers read part rules from T6
+  const ordered = componentRules(s.composed, s.entries, orderContext(s.context, t));
+  emit(s, ordered.messages);
   // a scoped child changes values, not structure (ADR 0001 decision 9): a rule its parent does not have, or one it lacks, is an error at the setting
   if (s.theme!.kind !== "unscoped" && s.stages!.length > 1) {
     const parent = s.stages![s.stages!.length - 2]!;
@@ -781,7 +785,7 @@ const rulesStage: StageFn = (s) => {
       else if (info.kind === "values" && was.kind === "values") for (const v of info.values) if (!values(was).includes(v)) emit(s, [msg("merge.scoped-structure", `modes.${name}`, `a scoped child adds the value ${v} to the mode ${name}`, fix)]);
     }
   }
-  s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: structures.value };
+  s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...ordered.rules] };
   return "stub";
 };
 

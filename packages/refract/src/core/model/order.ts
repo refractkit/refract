@@ -1,0 +1,302 @@
+// The order pass (ADR 0004 d7; plan M1.T5.S3; spec docs/steps/139-m1-t5-s0-components-spec.md §4.2; step 142a): each part's placed composed
+// list is sorted by the key tuple (layer and band, position, kind, count, relation), entries with equal tuples form a tier, and inside a
+// tier three refinements order some pairs (narrower last, the later axis, container order); the rest sorts by identity. The sort is a
+// topological one over the refinements with the smallest identity first, so the order never depends on how the theme was written.
+// The result becomes `Rule`s: a part's own entries (with `use` as data), ordered by their identity's place in the composed list, and each
+// mixin's own entries ordered among themselves (S0 §2, P6). The overlap error on tied pairs is step 142b's.
+import { PSEUDOS } from "../grammar/component.js";
+import { CODES } from "../messages/codes.js";
+import type { Code } from "../messages/codes.js";
+import type { Message } from "../messages/index.js";
+import type { Entry } from "./components.js";
+import { canonicalize, conditionKey, conditionText } from "./condition.js";
+import { placeOf, textOptions } from "./places.js";
+import type { Placed, PlacedPart } from "./places.js";
+import { BANDS } from "./types.js";
+import type { Condition, Context, Declaration, Range, Rule, Subject, Within } from "./types.js";
+
+type Dict = Record<string, unknown>;
+const msg = (code: Code, path: string, problem: string, fix: string): Message => ({ code, level: CODES[code].level, path, problem, fix });
+
+/** The key tuple of S0 §4.2: layer (env after band 4), band, position, kind, count, relation. Lower sorts first. */
+export function keyTuple(e: Pick<Placed, "condition" | "place">): readonly number[] {
+  const c = e.condition;
+  const env = c.env ?? [];
+  const kind = c.has || c.within ? 4 : c.axis || c.mode ? 3 : c.container ? 2 : c.at || env.some((x) => typeof x !== "string" || x === "print") ? 1 : 0;
+  const relation = c.within ? (c.within.has ? 3 : 2) : c.has ? 1 : 0;
+  return [e.place.layer, e.place.band, e.place.position, kind, countOf(c), relation];
+}
+/** S0 §4.2 key 4: each state of `all` and `any`, each map entry, each env item, `at`, `pseudo`; inside a subject also `part` and `within.disabled`; never `depth`. */
+function countOf(c: Condition): number {
+  const subject = (s: Subject | undefined): number =>
+    !s ? 0 : (s.part !== undefined ? 1 : 0) + (s.state?.all?.length ?? 0) + (s.state?.any?.length ?? 0) + Object.keys(s.aria ?? {}).length + Object.keys(s.axis ?? {}).length + ((s as Within).disabled ? 1 : 0) + subject((s as Within).has);
+  return (
+    (c.state?.all?.length ?? 0) + (c.state?.any?.length ?? 0) +
+    (["aria", "data", "axis", "mode", "container"] as const).reduce((n, k) => n + Object.keys(c[k] ?? {}).length, 0) +
+    (c.env?.length ?? 0) + (c.at ? 1 : 0) + (c.pseudo !== undefined ? 1 : 0) + subject(c.has) + subject(c.within)
+  );
+}
+const cmpTuple = (a: readonly number[], b: readonly number[]): number => {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
+  return 0;
+};
+
+// ---- the in-tier refinements
+
+/** What a refinement needs: the px edges of breakpoints and containers, a part's axis order, the containers' order. */
+export interface OrderContext {
+  readonly context: Context;
+  /** A container's rank: declared containers in `containers` order, then `container: true` ones by component name (Q433, P12). */
+  readonly containerRank: (name: string) => number;
+}
+export function orderContext(context: Context, raw: Dict): OrderContext {
+  const declared = Object.keys((raw["containers"] as Dict | undefined) ?? {}).filter((k) => !k.startsWith("$"));
+  const known = context.containers.map((c) => c.name);
+  const own = known.filter((n) => !declared.includes(n)).sort();
+  const ranks = [...declared, ...own];
+  return { context, containerRank: (n) => (ranks.includes(n) ? ranks.indexOf(n) : ranks.length) };
+}
+
+function interval(r: Range, edges: readonly [string, number][]): [number, number] | undefined {
+  const px = (n: string) => edges.find((x) => x[0] === n)?.[1];
+  let lo = 0;
+  let hi = Infinity;
+  if (r.only !== undefined) {
+    const i = edges.findIndex((x) => x[0] === r.only);
+    if (i < 0) return undefined;
+    lo = edges[i]![1];
+    hi = edges[i + 1]?.[1] ?? Infinity;
+  }
+  if (r.min !== undefined) lo = px(r.min) ?? NaN;
+  if (r.max !== undefined) hi = px(r.max) ?? NaN;
+  return Number.isNaN(lo) || Number.isNaN(hi) ? undefined : [lo, hi];
+}
+export const breakpointEdges = (context: Context): [string, number][] => context.breakpoints.map((b) => [b.name, b.px]);
+export const containerEdges = (context: Context, name: string): [string, number][] =>
+  Object.entries(context.containers.find((c) => c.name === name)?.sizes ?? {})
+    .map(([k, l]): [string, number] => [k, l.unit === "px" ? l.value : l.value * context.rootSize])
+    .sort((x, y) => x[1] - y[1]);
+export { interval as rangeInterval };
+
+const without = (c: Condition, drop: (k: string) => boolean): string => conditionKey(Object.fromEntries(Object.entries(c).filter(([k]) => !drop(k))) as Condition);
+
+/** Narrower last (S0 §4.2): equal apart from one `at` range, or one container's range, one containing the other: +1 when `a` is narrower (a after b). */
+function narrower(a: Condition, b: Condition, o: OrderContext): number {
+  const contains = (x: [number, number], y: [number, number]) => x[0] <= y[0] && y[1] <= x[1];
+  const decide = (ra: Range, rb: Range, edges: [string, number][]): number => {
+    const ia = interval(ra, edges);
+    const ib = interval(rb, edges);
+    if (!ia || !ib || (ia[0] === ib[0] && ia[1] === ib[1])) return 0;
+    return contains(ib, ia) ? 1 : contains(ia, ib) ? -1 : 0;
+  };
+  if (a.at && b.at && without(a, (k) => k === "at") === without(b, (k) => k === "at")) return decide(a.at, b.at, breakpointEdges(o.context));
+  if (a.container && b.container) {
+    const names = Object.keys(a.container);
+    const diff = names.filter((n) => JSON.stringify(a.container![n]) !== JSON.stringify(b.container![n]));
+    if (names.length === Object.keys(b.container).length && names.every((n) => n in b.container!) && diff.length === 1 && without(a, (k) => k === "container") === without(b, (k) => k === "container"))
+      return decide(a.container[diff[0]!]!, b.container[diff[0]!]!, containerEdges(o.context, diff[0]!));
+  }
+  return 0;
+}
+
+/** A condition's axis reads (own `axis`, and a `within` of a part of `component` reading only `part` + `axis`), and the condition without them. */
+function axisReads(c: Condition, component: string): { axes: Record<string, string>; rest: string } {
+  const axes: Record<string, string> = { ...(c.axis as Record<string, string> | undefined) };
+  let drop: (k: string) => boolean = (k) => k === "axis";
+  const w = c.within;
+  // a within read of the same axis as an own read is two attributes, not one: left as it is
+  if (w && w.part.startsWith(`${component}.`) && Object.keys(w).every((k) => k === "part" || k === "axis" || k === "depth") && !Object.keys(w.axis ?? {}).some((k) => k in axes)) {
+    Object.assign(axes, w.axis);
+    drop = (k: string) => k === "axis" || k === "within";
+  }
+  return { axes, rest: without(c, drop) };
+}
+/** The later axis (Q288): equal without their axis reads, the reads differ: of the axes not both read, each side's latest in `axes`; later wins. */
+function laterAxis(a: Condition, b: Condition, owner: string, o: OrderContext): { result: number; pair?: [string, string] } {
+  const component = owner.slice("components.".length);
+  const ra = axisReads(a, component);
+  const rb = axisReads(b, component);
+  if (ra.rest !== rb.rest || JSON.stringify(ra.axes) === JSON.stringify(rb.axes)) return { result: 0 };
+  // an axis both read with different values: they never match together, so nothing to order
+  if (Object.keys(ra.axes).some((k) => k in rb.axes && rb.axes[k] !== ra.axes[k])) return { result: 0 };
+  const info = o.context.axes[owner] ?? {};
+  const latest = (mine: Record<string, string>, theirs: Record<string, string>) =>
+    Object.keys(mine).filter((x) => !(x in theirs)).reduce<string | undefined>((best, x) => (best === undefined || (info[x]?.order ?? -1) > (info[best]?.order ?? -1) ? x : best), undefined);
+  const la = latest(ra.axes, rb.axes);
+  const lb = latest(rb.axes, ra.axes);
+  if (la === undefined || lb === undefined) return { result: 0 };
+  const d = (info[la]?.order ?? -1) - (info[lb]?.order ?? -1);
+  return d === 0 ? { result: 0 } : { result: d > 0 ? 1 : -1, pair: d > 0 ? [la, lb] : [lb, la] };
+}
+/** Container order (Q433): equal apart from naming two different containers (one each): the later in the containers' order wins. */
+function containerOrder(a: Condition, b: Condition, o: OrderContext): { result: number; pair?: [string, string] } {
+  const na = Object.keys(a.container ?? {});
+  const nb = Object.keys(b.container ?? {});
+  if (na.length !== 1 || nb.length !== 1 || na[0] === nb[0]) return { result: 0 };
+  if (without(a, (k) => k === "container") !== without(b, (k) => k === "container")) return { result: 0 };
+  const d = o.containerRank(na[0]!) - o.containerRank(nb[0]!);
+  return d === 0 ? { result: 0 } : { result: d > 0 ? 1 : -1, pair: d > 0 ? [na[0]!, nb[0]!] : [nb[0]!, na[0]!] };
+}
+
+/** >0 when `a` must come after `b` inside a tier, <0 before, 0 when no refinement orders them (tied). A note's pair is [winner, loser]. */
+export function refine(a: Condition, b: Condition, owner: string, o: OrderContext): { result: number; note?: { code: Code; pair: [string, string] } } {
+  const n = narrower(a, b, o);
+  if (n !== 0) return { result: n };
+  const ax = laterAxis(a, b, owner, o);
+  if (ax.result !== 0) return { result: ax.result, note: { code: "cascade.axis-tie", pair: ax.pair! } };
+  const co = containerOrder(a, b, o);
+  if (co.result !== 0) return { result: co.result, note: { code: "cascade.container-order", pair: co.pair! } };
+  return { result: 0 };
+}
+
+// ---- the sort
+
+export interface Ordered<E> {
+  readonly entry: E;
+  readonly order: number;
+  readonly tier: number;
+}
+type Sortable = { readonly condition: Condition; readonly place: Placed["place"]; readonly identity: string; readonly declarations: readonly Declaration[]; readonly source: string };
+
+/**
+ * Sorts one owner's entries (S0 §4.2): per box (the part, then each pseudo-element in the closed list's order, P8), by tuple; inside a tier
+ * the refinements first (a topological sort taking the smallest identity whenever several are free), identity second. Returns the order and
+ * tier of each entry, and the notes where a refinement decided a property the two entries set differently.
+ */
+export function orderEntries<E extends Sortable>(entries: readonly E[], owner: string, part: string | undefined, o: OrderContext): { ordered: Ordered<E>[]; messages: Message[] } {
+  const messages: Message[] = [];
+  const noted = new Set<string>();
+  const boxRank = (e: E) => (e.condition.pseudo === undefined ? -1 : (PSEUDOS as readonly string[]).indexOf(e.condition.pseudo));
+  const groups = new Map<number, E[]>();
+  for (const e of entries) groups.set(boxRank(e), [...(groups.get(boxRank(e)) ?? []), e]);
+  const ordered: Ordered<E>[] = [];
+  let tierIndex = 0;
+  for (const box of [...groups.keys()].sort((x, y) => x - y)) {
+    const tuples = new Map(groups.get(box)!.map((e) => [e, keyTuple(e)] as const));
+    const tiers = new Map<string, E[]>();
+    for (const e of groups.get(box)!) {
+      const k = tuples.get(e)!.join(",");
+      tiers.set(k, [...(tiers.get(k) ?? []), e]);
+    }
+    for (const tier of [...tiers.values()].sort((x, y) => cmpTuple(tuples.get(x[0]!)!, tuples.get(y[0]!)!))) {
+      // edges: before[b] holds the entries that must come before b
+      const before = new Map<E, Set<E>>(tier.map((e) => [e, new Set<E>()]));
+      for (let i = 0; i < tier.length; i++)
+        for (let j = i + 1; j < tier.length; j++) {
+          const [a, b] = [tier[i]!, tier[j]!];
+          const r = refine(a.condition, b.condition, owner, o);
+          if (r.result === 0) continue;
+          const [first, later] = r.result > 0 ? [b, a] : [a, b];
+          before.get(later)!.add(first);
+          if (r.note) note(r.note.code, r.note.pair, first, later);
+        }
+      const left = [...tier].sort((x, y) => (x.identity < y.identity ? -1 : x.identity > y.identity ? 1 : 0));
+      while (left.length > 0) {
+        // the smallest identity whose predecessors are placed; each refinement orders one coordinate with the rest equal, so no cycle can form
+        const i = left.findIndex((e) => [...before.get(e)!].every((x) => !left.includes(x)));
+        if (i < 0) throw new Error(`internal: the in-tier refinements of ${owner} form a cycle (${left.map((e) => e.source).join(", ")})`);
+        ordered.push({ entry: left[i]!, order: ordered.length, tier: tierIndex });
+        left.splice(i, 1);
+      }
+      tierIndex++;
+    }
+  }
+  return { ordered, messages };
+
+  function note(code: Code, pair: [string, string], first: E, later: E): void {
+    // the combined entry (a ∧ b) settles it, as it clears the overlap error (P10)
+    const fw = first.condition.within;
+    const lw = later.condition.within;
+    const both = canonicalize({
+      ...first.condition,
+      ...later.condition,
+      ...((first.condition.axis || later.condition.axis) && { axis: { ...first.condition.axis, ...later.condition.axis } }),
+      ...((first.condition.container || later.condition.container) && { container: { ...first.condition.container, ...later.condition.container } }),
+      ...(fw && lw && fw.part === lw.part && { within: { ...fw, ...lw, axis: { ...fw.axis, ...lw.axis } } }),
+    } as Condition);
+    const id = conditionKey(both);
+    const combined = id !== conditionKey(first.condition) && id !== conditionKey(later.condition) ? entries.find((e) => conditionKey(e.condition) === id) : undefined;
+    const props = later.declarations
+      .filter((d) => first.declarations.some((x) => x.property === d.property && JSON.stringify(x.value) !== JSON.stringify(d.value)))
+      .map((d) => d.property)
+      .filter((p) => !combined?.declarations.some((d) => d.property === p));
+    const comp = owner.slice(owner.indexOf(".") + 1) + (part !== undefined ? `.${part}` : "");
+    const texts = textOptions(o.context, owner.startsWith("components.") ? owner.slice("components.".length) : undefined);
+    for (const p of props) {
+      const k = `${code}\u0000${[...pair].sort().join(",")}\u0000${p}`;
+      if (noted.has(k)) continue;
+      noted.add(k);
+      const what = code === "cascade.axis-tie" ? `the axis ${pair[0]} is later in axes than ${pair[1]}` : `the container ${pair[0]} is later in containers than ${pair[1]}`;
+      messages.push(
+        msg(
+          code,
+          later.source,
+          `${conditionText(later.condition, texts)} and ${conditionText(first.condition, texts)} (${first.source}) both set ${p} on ${comp}; ${what}, so ${conditionText(later.condition, texts)} wins`,
+          `set ${p} in only one of them, or add the entry ${conditionText(both, texts)} setting it${code === "cascade.axis-tie" ? ", or reorder axes" : ", or reorder containers"}`,
+        ),
+      );
+    }
+  }
+}
+
+// ---- the Rules
+
+/**
+ * The `Rule`s of the components and mixins (S0 §2, P6): a part's own entries with `use` as data, each at its identity's order and tier in the
+ * part's sorted composed list (its condition with the `not` S2 added); each mixin's own entries, ordered among that mixin's entries.
+ */
+/** The comparator's order of two use sites' own conditions (S0 §2: contributions fold by use site in this order), for `composeEntries`. */
+export function siteOrder(context: Context) {
+  return (a: Condition, b: Condition): number => {
+    const ka = keyTuple({ condition: a, place: placeOf(a, context) });
+    const kb = keyTuple({ condition: b, place: placeOf(b, context) });
+    const ia = conditionKey(a);
+    const ib = conditionKey(b);
+    return cmpTuple(ka, kb) || (ia < ib ? -1 : ia > ib ? 1 : 0);
+  };
+}
+
+export function componentRules(parts: readonly PlacedPart[], entries: readonly Entry[], o: OrderContext): { rules: Rule[]; messages: Message[] } {
+  const rules: Rule[] = [];
+  const messages: Message[] = [];
+  const bandOf = (p: Placed["place"]): Rule["band"] => BANDS[p.band]!;
+  for (const p of parts) {
+    // an own entry with `use` that nothing landed on (dropped from the composed list) still holds `use` as data: it is ordered with no declarations
+    const ids = new Set(p.entries.map((e) => e.identity));
+    const useOnly = entries
+      .filter((e) => e.owner.kind === "part" && e.owner.path === p.owner.path && e.part === p.part && e.use && !ids.has(conditionKey(e.condition)))
+      .map((e): Placed => ({ condition: e.condition, declarations: [], source: e.source, own: true, from: [], place: placeOf(e.condition, o.context), identity: conditionKey(e.condition) }));
+    const { ordered, messages: m } = orderEntries([...p.entries, ...useOnly], p.owner.path, p.part, o);
+    messages.push(...m);
+    const byId = new Map(ordered.map((x) => [x.entry.identity, x] as const));
+    for (const e of entries) {
+      if (e.owner.kind !== "part" || e.owner.path !== p.owner.path || e.part !== p.part) continue;
+      const at = byId.get(conditionKey(e.condition));
+      if (!at) continue;
+      rules.push({
+        owner: e.owner,
+        part: e.part!,
+        ...(e.use && { use: e.use }),
+        condition: at.entry.condition,
+        band: bandOf(at.entry.place),
+        order: at.order,
+        tier: at.tier,
+        declarations: e.declarations,
+        ...(e.sets && { sets: e.sets }),
+        source: e.source,
+      });
+    }
+  }
+  const mixins = new Map<string, Entry[]>();
+  for (const e of entries) if (e.owner.kind === "mixin") mixins.set(e.owner.path, [...(mixins.get(e.owner.path) ?? []), e]);
+  for (const [path, list] of mixins) {
+    const placed = list.map((e) => ({ ...e, place: placeOf(e.condition, o.context), identity: conditionKey(e.condition) }));
+    const { ordered } = orderEntries(placed, path, undefined, o);
+    for (const x of ordered)
+      rules.push({ owner: x.entry.owner, ...(x.entry.use && { use: x.entry.use }), condition: x.entry.condition, band: bandOf(x.entry.place), order: x.order, tier: x.tier, declarations: x.entry.declarations, ...(x.entry.sets && { sets: x.entry.sets }), source: x.entry.source });
+  }
+  return { rules, messages };
+}
+
+/** A rule's short condition string, for messages (C13). */
+export const ruleText = (r: Rule, context: Context): string => conditionText(r.condition, textOptions(context, r.owner.kind === "part" ? r.owner.path.slice("components.".length) : undefined));

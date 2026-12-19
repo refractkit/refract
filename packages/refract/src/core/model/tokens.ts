@@ -200,7 +200,8 @@ function derivation(v: Dict, tk: Tk): Expr {
 /** A join's parts, nested joins flattened; text parts are opaque CSS. */
 function joinParts(parts: unknown, tk: Tk, out: Expr[] = []): Expr[] {
   for (const p of Array.isArray(parts) ? (parts as unknown[]) : []) {
-    if (typeof p === "string") out.push(css(p));
+    // a JSON alias (`"{borders.width.thin}"`) is a reference, as everywhere else; other text is opaque CSS
+    if (typeof p === "string") out.push(parseAlias(p) !== undefined ? { kind: "ref", path: parseAlias(p)! } : css(p));
     else if (isPlain(p) && "join" in p) joinParts(p["join"], tk, out);
     else out.push(operand(p, tk));
   }
@@ -295,7 +296,7 @@ export function cssExpr(v: unknown, local: (name: string) => string = (n) => n):
   if (isPlain(v) && "local" in v) return { kind: "local", path: local(String(v["local"])) };
   // a unitless number written as a string (`"0"`, `"1.5"`) is text as written: its print by property is the catalogue's
   if (typeof v === "string" && /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/.test(v.trim())) return literal({ kind: "string", value: v });
-  if (isPlain(v) && "join" in v) return { kind: "derive", fn: "join", args: (Array.isArray(v["join"]) ? (v["join"] as unknown[]) : []).map((p) => (typeof p === "string" ? css(p) : cssExpr(p, local))) };
+  if (isPlain(v) && "join" in v) return { kind: "derive", fn: "join", args: (Array.isArray(v["join"]) ? (v["join"] as unknown[]) : []).map((p) => (typeof p === "string" ? (parseAlias(p) !== undefined ? { kind: "ref" as const, path: parseAlias(p)! } : css(p)) : cssExpr(p, local))) };
   return expr(v, { path: "", slot: {} as Slot, domain: "", kind: "length" });
 }
 

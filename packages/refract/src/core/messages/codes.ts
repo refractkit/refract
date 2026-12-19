@@ -89,6 +89,8 @@ export const CODES = {
   "condition.use-merge": code("error", "condition", "use-merge"),
   "condition.duplicate": code("error", "condition", "duplicate"),
   "build.pseudo-content": code("error", "build", "pseudo-content"),
+  "cascade.axis-tie": code("note", "cascade", "axis-tie"),
+  "cascade.container-order": code("note", "cascade", "container-order"),
   "build.mode-bind-default": code("error", "build", "mode-bind-default"),
   "build.mode-bind-overlap": code("note", "build", "mode-bind-overlap"),
   "build.mode-bind-query": code("error", "build", "mode-bind-query"),
