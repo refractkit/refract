@@ -20,7 +20,8 @@ import { SUBSYSTEMS } from "../src/subsystems/index";
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const NONE = { adapters: [] } as unknown as RefractConfig;
 const make = async (theme: R, config: RefractConfig = NONE): Promise<{ r: BuildResult; t: Record<string, Token> }> => {
-  const r = await build({ format: 2, ...theme } as never, config);
+  // an `{ external }` path needs the parent's prefix to be named (Q796, value.external-no-prefix): the tests that use one share this
+  const r = await build({ format: 2, external: { prefix: "host" }, ...theme } as never, config);
   return { r, t: Object.fromEntries((r.model?.tokens ?? []).map((x) => [x.path, x])) };
 };
 const errors = (r: BuildResult): string[] => r.messages.filter((m) => m.level === "error").map((m) => `${m.code} ${m.path}`);

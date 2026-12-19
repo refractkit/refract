@@ -91,7 +91,7 @@ describe("the JSON token adapter", () => {
   });
 
   it("a value over { external } or { var } has no value, only unknown and its derivation, at the top and in a mode entry", async () => {
-    const { doc, r } = await run(small({ colors: { ink: "#111111", ext: { external: "colors.brand" }, v: { var: "--mat-sys-bg" }, m: { base: "#111111", modes: { theme: { dark: { var: "--dark-bg" } } } } } }));
+    const { doc, r } = await run(small({ external: { prefix: "host" }, colors: { ink: "#111111", ext: { external: "colors.brand" }, v: { var: "--mat-sys-bg" }, m: { base: "#111111", modes: { theme: { dark: { var: "--dark-bg" } } } } } }));
     for (const [path, kind] of [["colors.ext", "external"], ["colors.v", "var"]] as const) {
       const e = doc.tokens[path];
       expect(e.value).toBeUndefined();

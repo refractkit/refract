@@ -80,7 +80,7 @@ describe("114. the live-tree drift", () => {
     expect(by(await run(tree("#336699", ["kid", [{ alpha: 0.5 }]], ["tame", [{ adjust: { c: 0.5 } }]])), "value.live-drift")).toEqual([]);
   });
   it("every cell is checked: a drift only in the dark cell is found", async () => {
-    const r = await run({ modes: { theme: ["light", "dark"] }, colors: { page: { base: "#999999", modes: { theme: { dark: "#336699" } }, live: true }, kid: { ref: "colors.page", modifiers: [{ adjust: { c: 3 } }] } } });
+    const r = await run({ modes: { tone: { values: ["warm", "cool"], flip: false } }, colors: { page: { base: "#999999", modes: { tone: { cool: "#336699" } }, live: true }, kid: { ref: "colors.page", modifiers: [{ adjust: { c: 3 } }] } } });
     expect(by(r, "value.live-drift")).toHaveLength(1);
   });
   it("a brand reports a drift the theme does not have, and not the theme's own", async () => {

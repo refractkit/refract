@@ -34,6 +34,7 @@ export const externalTheme: Fixture = {
   name: "external",
   theme: {
     format: 2,
+    external: { prefix: "host" },
     modes: { theme: ["light", "dark"] },
     colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, ext: { external: "colors.brand" }, v: { var: "--mat-sys-bg" }, plain: "#336699" },
     layout: { sizes: { fit: "min(100%, 72rem)", boxy: 40 } },

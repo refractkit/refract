@@ -101,6 +101,12 @@ function paddingLines(summary: BuildSummary, prefix = ""): string[] {
     });
 }
 
+/** The text form of the live trees (Q800): one line per theme that has any, each tree by its seed and size. */
+function liveLines(summary: BuildSummary, prefix = ""): string[] {
+  if (summary.live.length === 0) return [];
+  return [`${prefix}live: ${summary.live.map((t) => `${t.seed} (${plural(t.tokens, "token")})`).join(", ")}: printed over the seed's variable, re-resolved by the browser`];
+}
+
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
 function finish(r: Run, code: number, messages: Message[], result?: unknown, summary?: string): number {
   const c = counts(messages);
@@ -312,7 +318,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const chosen = instances.filter((_, i) => wantInstance(i));
   const built = rc.themes.filter((t) => t.kind === "unscoped" && t.out !== undefined && wantTheme(t));
   const seen = new Set(messages.map(keyOf));
-  const summaries: { theme: string; modes: BuildSummary["modes"] }[] = [];
+  const summaries: ({ theme: string } & BuildSummary)[] = [];
   const results: { theme: ResolvedTheme; outputs: Record<string, Record<string, string | Uint8Array>> }[] = [];
   const toMessage = (m: Message): Message => {
     if (m.code === "adapter.not-installed") {
@@ -355,7 +361,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       messages.push(m);
     }
     results.push({ theme: t, outputs: result.outputs });
-    if (result.summary !== undefined) summaries.push({ theme: t.name, modes: result.summary.modes });
+    if (result.summary !== undefined) summaries.push({ theme: t.name, modes: result.summary.modes, live: result.summary.live });
   }
 
   // the files: whatever the instances printed is written, even when another instance failed (ADR 0006 decision 2)
@@ -377,7 +383,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const code = messages.some((m) => m.level === "error") ? 1 : 0;
   const outs = built.map((t) => t.out!);
   const out = outs[0] ?? rc.out;
-  const padded = summaries.flatMap((x) => paddingLines({ modes: x.modes }, summaries.length > 1 ? `${x.theme}: ` : ""));
+  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");
   return finish(r, code, messages, { files, out, summary: { themes: summaries } }, summaryText);
 }

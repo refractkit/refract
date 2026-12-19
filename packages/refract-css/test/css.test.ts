@@ -383,7 +383,7 @@ describe("neutral expressions as CSS (exprText)", () => {
   it("adjust and shift are relative colours (l absolute, c multiplies, h adds; shift moves l by points)", () => {
     expect(exprText({ kind: "derive", fn: "adjust", args: [ref("colors.brand")], params: { l: 62, c: 0.9, h: 4 } } as never, n)).toBe("oklch(from var(--df-colors-brand) 62% calc(c * 0.9) calc(h + 4))");
     expect(exprText({ kind: "derive", fn: "adjust", args: [ref("colors.brand")], params: { h: 30 } } as never, n)).toBe("oklch(from var(--df-colors-brand) l c calc(h + 30))");
-    expect(exprText({ kind: "derive", fn: "shift", args: [ref("colors.brand"), lit({ kind: "number", value: 10 })] } as never, n)).toBe("oklch(from var(--df-colors-brand) calc(l + 10 / 100) c h)");
+    expect(exprText({ kind: "derive", fn: "shift", args: [ref("colors.brand"), lit({ kind: "number", value: 10 })] } as never, n)).toBe("oklch(from var(--df-colors-brand) calc(l + 0.1) c h)");
   });
   it("a literal inside an expression goes through the value printer: a length in the slot's unit, a colour as oklch()", () => {
     const spell = { variableName: (core as { variableName: unknown }).variableName, spell: () => "oklch(0.5 0.1 200)" } as never;
@@ -416,13 +416,75 @@ describe("live trees print expressions (Q745, F2)", () => {
     const sm = t.get("--df-typography-font-size-sm")!;
     expect(sm).toBe("calc(var(--df-typography-font-size) * 0.875)");
     expect(t.get("--df-colors-kid")).toBe("oklch(from var(--df-colors-page) l calc(c * 0.5) h)");
-    expect(t.get("--df-colors-up")).toBe("oklch(from var(--df-colors-page) calc(l + 10 / 100) c h)");
+    expect(t.get("--df-colors-up")).toBe("oklch(from var(--df-colors-page) calc(l + 0.1) c h)");
   });
   it("a bug inside the printer is thrown, not reported as not-yet; the two typed errors are reported", () => {
     const entry = (kind: string, value: unknown): unknown => ({ path: "x.y", kind, value, modes: [], when: [], print: "resolved", source: "x.y" });
     const core = (e: unknown, spell: () => string): never => ({ values: () => [e], spell, variableName: () => "--x-y" }) as never;
     expect(() => tokenBlock(EMPTY, core(entry("color", { kind: "color", value: {} }), () => { throw new TypeError("boom"); }), "", 16)).toThrow(TypeError);
     expect(tokenBlock(EMPTY, core(entry("gradient", { kind: "gradient" }), () => ""), "", 16).notYet).toHaveLength(1);
+  });
+});
+
+describe("the live closure prints as relative colour (M1.T4.S6, ADR 0003 decision 4)", () => {
+  const rootLines = async (t: R): Promise<Map<string, string>> => {
+    const { r, file } = await run({ format: 2, ...t });
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const root = postcss.parse(file).nodes.flatMap((n) => (n.type === "atrule" && n.name === "layer" ? (n.nodes ?? []) : [])).find((n) => n.type === "rule" && n.selector === ":root") as postcss.Rule;
+    return new Map(root.nodes.filter((d): d is postcss.Declaration => d.type === "decl").map((d) => [d.prop, d.value]));
+  };
+  it("a live seed: its alias, a ladder step, a derivation over the alias and one over that, all over the seed's variable", async () => {
+    const t = await rootLines({ colors: { brand: { base: "#0a5", live: true, ladder: true }, alias: { ref: "colors.brand" }, veil: { ref: "colors.alias", modifiers: [{ alpha: 0.5 }] }, veiler: { ref: "colors.veil", modifiers: [{ shift: 5 }] } } });
+    expect(t.get("--df-colors-brand")).toBe("oklch(0.6461 0.1714 151.6362)");
+    expect(t.get("--df-colors-alias")).toBe("var(--df-colors-brand)");
+    expect(t.get("--df-colors-brand-500")).toBe("var(--df-colors-brand)");
+    expect(t.get("--df-colors-brand-300")).toBe("oklch(from var(--df-colors-brand) 82.2831% c h)");
+    expect(t.get("--df-colors-veil")).toBe("oklch(from var(--df-colors-alias) l c h / 0.5)");
+    expect(t.get("--df-colors-veiler")).toBe("oklch(from var(--df-colors-veil) calc(l + 0.05) c h)");
+  });
+  it("a color-mix() join over a seed and a moded fill prints over both variables, re-declared in every mode block; a live seed in it prints the same text, and only the build summary and the live-table rule tell them apart", async () => {
+    const theme = (live: boolean): R => ({
+      format: 2,
+      modes: { theme: ["light", "dark"] },
+      colors: { fill: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, brand: { base: "#0a5", ...(live && { live }) }, mixed: { join: ["color-mix(in oklch, ", { ref: "colors.brand" }, " 50%, ", { ref: "colors.fill" }, ")"] } },
+    });
+    const { r, file } = await run(theme(true));
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const mix = "color-mix(in oklch, var(--df-colors-brand) 50%, var(--df-colors-fill))";
+    expect(file.split("\n").filter((l) => l.includes("--df-colors-mixed:")).map((l) => l.trim())).toEqual([`--df-colors-mixed: ${mix};`, `--df-colors-mixed: ${mix};`, `--df-colors-mixed: ${mix};`, `--df-colors-mixed: ${mix};`]);
+    expect(file).toContain("--df-colors-fill: oklch(0.9491 0 0);");
+    expect((await run(theme(false))).file).toBe(file);
+  });
+  it("a { var } source: its derivations are relative colour over its variable", async () => {
+    const t = await rootLines({ colors: { flat: { var: "--host-ink", fallback: "#123456" }, tinted: { ref: "colors.flat", modifiers: [{ alpha: 0.3 }] }, up: { ref: "colors.tinted", modifiers: [{ adjust: { c: 0.5 } }] } } });
+    expect(t.get("--df-colors-flat")).toBe("var(--host-ink, #123456)");
+    expect(t.get("--df-colors-tinted")).toBe("oklch(from var(--df-colors-flat) l c h / 0.3)");
+    expect(t.get("--df-colors-up")).toBe("oklch(from var(--df-colors-tinted) l calc(c * 0.5) h)");
+  });
+  it("an { external } path source prints the parent's variable under external.prefix, and its derivations are relative colour over the token's own variable", async () => {
+    const t = await rootLines({ external: { prefix: "host" }, colors: { page: { external: "colors.surface" }, veil: { ref: "colors.page", modifiers: [{ alpha: 0.5 }] }, up: { ref: "colors.veil", modifiers: [{ shift: 10 }] } } });
+    expect(t.get("--df-colors-page")).toBe("var(--host-colors-surface)");
+    expect(t.get("--df-colors-veil")).toBe("oklch(from var(--df-colors-page) l c h / 0.5)");
+    expect(t.get("--df-colors-up")).toBe("oklch(from var(--df-colors-veil) calc(l + 0.1) c h)");
+  });
+  it("an { external } path inside a join is prefixed too, and a path with no prefix to name it is a NoForm, not a bad variable", async () => {
+    const t = await rootLines({ external: { prefix: "host" }, colors: { mixed: { join: ["color-mix(in oklch, ", { external: "colors.surface" }, " 50%, #fff)"] } } });
+    expect(t.get("--df-colors-mixed")).toBe("color-mix(in oklch, var(--host-colors-surface) 50%, #fff)");
+    const core = { variableName: (p: string, o: { prefix?: string } = {}): string => `--${o.prefix}-${p.replace(/\./g, "-")}` } as never;
+    const external = { kind: "external", name: "colors.surface" } as never;
+    expect(exprText(external, { core, prefix: "df", rootSize: 16, externalPrefix: "host" })).toBe("var(--host-colors-surface)");
+    expect(() => exprText(external, { core, prefix: "df", rootSize: 16 })).toThrow(NoForm);
+  });
+  it("a live scale prints calc() over the seed, and a derivation of a step stays live", async () => {
+    const t = await rootLines({ layout: { spacing: { base: 4, live: true, scale: { sm: 2, md: 4 } }, sizes: { gap: { ref: "layout.spacing.md", modifiers: [{ add: "2px" }] } } } });
+    expect(t.get("--df-layout-spacing")).toBe("4px");
+    expect(t.get("--df-layout-spacing-sm")).toBe("calc(var(--df-layout-spacing) * 2)");
+    expect(t.get("--df-layout-spacing-md")).toBe("calc(var(--df-layout-spacing) * 4)");
+    expect(t.get("--df-layout-sizes-gap")).toBe("calc(var(--df-layout-spacing-md) + 2px)");
+  });
+  it("nothing outside a live tree changes: a plain colour beside a live tree prints resolved", async () => {
+    const t = await rootLines({ colors: { ink: "#111111", soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] }, brand: { base: "#0a5", live: true } } });
+    expect(t.get("--df-colors-soft")).toBe("oklch(0.1776 0 0 / 0.5)");
   });
 });
 

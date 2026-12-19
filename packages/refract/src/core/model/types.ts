@@ -634,6 +634,11 @@ export interface Context {
    */
   readonly rootSize: number;
   /**
+   * The parent theme's variable prefix (`external: { prefix }`, inherited by a child): what an `{ external: "colors.surface" }` path prints under, as `var(--<prefix>-colors-surface)`. Absent when the theme sets none; a path-form external is then the build error `value.external-no-prefix`.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly external?: { readonly prefix: string };
+  /**
    * The unit media thresholds print in (ADR 0002 decision 13); container thresholds always print px.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */

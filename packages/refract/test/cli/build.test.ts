@@ -307,10 +307,10 @@ describe("6. review fixes (Q768-Q773)", () => {
   });
 
   const SIZED = JSON.stringify({ format: 2, modes: { size: ["md", "sm"] }, layout: { spacing: { base: 4, modes: { size: { sm: 2 } } } } });
-  it("Q791: the --json result.summary is always { themes: [{ theme, modes }] }: one theme, two themes, --only", async () => {
+  it("Q791: the --json result.summary is always { themes: [{ theme, modes, live }] }: one theme, two themes, --only", async () => {
     const one = project({ "refract.config.json": CONFIG, "theme.json": SIZED, "package.json": '{"name":"app"}' });
     const r1 = envelope((await run(one, "build", "--json")).out).result.summary;
-    expect(r1).toEqual({ themes: [{ theme: expect.any(String), modes: { size: { padded: true, why: "non-colour", nonColourTokens: ["layout.spacing"], padLines: 1 } } }] });
+    expect(r1).toEqual({ themes: [{ theme: expect.any(String), modes: { size: { padded: true, why: "non-colour", nonColourTokens: ["layout.spacing"], padLines: 1 } }, live: [] }] });
     const config = JSON.stringify({ themes: [{ name: "a", theme: "./a.json" }, { name: "b", theme: "./b.json" }], adapters: ["css"] });
     const two = project({ "refract.config.json": config, "a.json": SIZED, "b.json": THEME, "package.json": '{"name":"app"}' });
     const r2 = envelope((await run(two, "build", "--json")).out).result.summary;
@@ -321,6 +321,18 @@ describe("6. review fixes (Q768-Q773)", () => {
     expect(only.themes.map((x: { theme: string }) => x.theme)).toEqual(["b"]);
     const bad = project({ "refract.config.json": CONFIG, "theme.json": JSON.stringify({ format: 2, colors: { ink: 12 } }), "package.json": '{"name":"app"}' });
     expect(envelope((await run(bad, "build", "--json")).out).result?.summary ?? { themes: [] }).toEqual({ themes: [] });
+  });
+  it("M1.T4.S6: result.summary.themes[].live lists a theme's live trees beside modes", async () => {
+    const live = JSON.stringify({ format: 2, colors: { brand: { base: "#0a5", live: true }, soft: { ref: "colors.brand", modifiers: [{ alpha: 0.5 }] } } });
+    const dir = project({ "refract.config.json": CONFIG, "theme.json": live, "package.json": '{"name":"app"}' });
+    expect(envelope((await run(dir, "build", "--json")).out).result.summary.themes[0].live).toEqual([{ seed: "colors.brand", tokens: 2 }]);
+  });
+  it("Q800: the text form prints one live line when live trees exist, naming each seed and its size, and none otherwise", async () => {
+    const theme = JSON.stringify({ format: 2, colors: { brand: { base: "#0a5", live: true }, soft: { ref: "colors.brand", modifiers: [{ alpha: 0.5 }] }, one: { base: "#a50", live: true } } });
+    const out = (await run(project({ "refract.config.json": CONFIG, "theme.json": theme, "package.json": '{"name":"app"}' }), "build")).out;
+    expect(out).toContain("live: colors.brand (2 tokens), colors.one (1 token): printed over the seed's variable, re-resolved by the browser");
+    expect(out.indexOf("live: ")).toBeLessThan(out.indexOf("wrote 1 file"));
+    expect((await run(project({ "refract.config.json": CONFIG, "theme.json": THEME, "package.json": '{"name":"app"}' }), "build")).out).not.toContain("live:");
   });
   it("Q793: the text form prints one line per padded mode before the wrote line, and none when nothing is padded", async () => {
     const dir = project({ "refract.config.json": CONFIG, "theme.json": SIZED, "package.json": '{"name":"app"}' });

@@ -5,6 +5,8 @@ import type { Core, Expr, TypedValue } from "@theme-registry/refract/adapter";
 export interface Names {
   core: Core;
   prefix: string;
+  /** The parent theme's variable prefix (`context.external.prefix`), for an `{ external: "colors.surface" }` path; absent when the theme sets none (core reports it as `value.external-no-prefix`). */
+  externalPrefix?: string;
   /** The root font size (px), to write a rem length. */
   rootSize: number;
   /** The slot's unit of the token being printed, when it has one (`rem`): a round step and a bare length are written in it. */
@@ -45,7 +47,10 @@ export function exprText(e: Expr, n: Names): string {
     case "ref":
       return `var(${n.core.variableName(e.path, { prefix: n.prefix })})`;
     case "external":
-      return `var(${e.name})`;
+      // a written variable (`--x`) prints as written; a path prints under the parent's prefix, named as every variable is
+      if (e.name.startsWith("--")) return `var(${e.name})`;
+      if (n.externalPrefix === undefined) throw new NoForm(`{ external: ${JSON.stringify(e.name)} } has no parent prefix to name its variable`);
+      return `var(${n.core.variableName(e.name, { prefix: n.externalPrefix })})`;
     case "var":
       return `var(${e.name}${e.fallback ? `, ${go(e.fallback)}` : ""})`;
     case "derive": {
@@ -79,7 +84,13 @@ export function exprText(e: Expr, n: Names): string {
         }
         case "shift":
           if (a[1] === undefined) throw new NoForm("shift() has no amount to print");
-          return `oklch(from ${a[0]} calc(l + ${a[1]} / 100) c h)`;
+        {
+          // the amount is in points of lightness; a literal one prints as the fraction the browser adds (calc(l + 0.05)), anything else divides
+          const amount = e.args[1];
+          const lit = amount?.kind === "literal" ? (amount.value as { kind: string; value?: unknown }) : undefined;
+          const fraction = lit?.kind === "number" && typeof lit.value === "number" ? digits(Math.round(lit.value * 1e4) / 1e6) : `${a[1]} / 100`;
+          return `oklch(from ${a[0]} calc(l + ${fraction}) c h)`;
+        }
         default:
           throw new NoForm(`the derivation ${e.fn}() has no CSS expression form here yet`);
       }

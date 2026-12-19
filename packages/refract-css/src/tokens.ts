@@ -106,7 +106,7 @@ export function bindingSelector(core: Core, prefix: string, mode: string): strin
  * toggle lines a mode prints are those some printed declaration reads (Q303.1, Q774: reads by island files count when the scopes step prints them). Only the two typed errors leave a token out; anything else is a bug.
  */
 export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number): Block {
-  const n: Names = { core, prefix, rootSize };
+  const n: Names = { core, prefix, rootSize, ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
   const notYet: Block["notYet"] = [];
   const entries = core.values(model);
   const name = (path: string): string => core.variableName(path, { prefix });

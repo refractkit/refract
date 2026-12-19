@@ -53,6 +53,7 @@ import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameKinds } from "./kind-check.js";
+import { externalPaths, liveNotLiteral, liveTables, reportLive } from "./live.js";
 import { reportModes, withPadding } from "./padding.js";
 import type { BuildSummary } from "./padding.js";
 import { readerOf, registerValues, resolveValues, valuesOf } from "./values.js";
@@ -414,6 +415,31 @@ function fluidPaths(raw: Dict, grammar: AnyNode): string[] {
 const notYetKey = (row: NotYet, path: string): Message =>
   msg("build.not-yet", path, `${row.feature} is not supported yet (arrives in ${whenOf(row)})`, "remove it, or keep it: it is skipped until then");
 
+/** A live seed may not have a table on a user-flipped mode (ADR 0003 decision 4): one error per seed, at its first such table, naming the modes and the reason; a brand's values are not a table. */
+const liveTableErrors = (tokens: readonly Token[], context: Context): Message[] =>
+  liveTables(tokens, context).map((t) =>
+    msg(
+      "value.live-table",
+      `${t.path}.modes.${t.modes[0]}`,
+      `${t.path} is a live seed with a table on the mode${t.modes.length > 1 ? "s" : ""} ${t.modes.map((m) => JSON.stringify(m)).join(", ")}: a live tree is re-declared in every block of that mode and isn't covered by the flip-time bar, and its colours are the browser's, so the seed can't change with a mode the user flips`,
+      `set the seed per brand instead (a brand block prints the seed's variable and the tree stays live), or drop live from the seed, or drop its table on ${t.modes.length > 1 ? "those modes" : "that mode"}`,
+    ),
+  );
+
+/** `live` marks a seed with a literal value (ADR 0002 decision 5): a token that reads another is in that token's tree already. */
+const liveLiteralErrors = (tokens: readonly Token[]): Message[] =>
+  liveNotLiteral(tokens).map((p) => msg("value.live-not-literal", p, `${p} is marked live but its base isn't a literal: a live seed holds the colour or the scale base itself`, "put live on the seed it reads"));
+
+/** A path-form `{ external: "colors.surface" }` prints under the parent's variable prefix (Q796): no `external.prefix` is an error at the token. */
+const externalPrefixErrors = (tokens: readonly Token[], context: Context): Message[] =>
+  context.external !== undefined
+    ? []
+    : externalPaths(tokens).map((p) =>
+        msg("value.external-no-prefix", p, `${p} reads a parent theme's token by path, and the theme sets no external prefix to name its variable`, 'set `external: { prefix }`, or write the variable as `{ var: "--…" }`'),
+      );
+
+const liveChecks = (tokens: readonly Token[], context: Context): Message[] => [...liveTableErrors(tokens, context), ...liveLiteralErrors(tokens), ...externalPrefixErrors(tokens, context)];
+
 /** The values (ADR 0008 decision 4, step 7): each token's reads, `vary`, `dep`, form and value per mode combination, over the theme and every brand, then the build-report checks on the finished model. */
 const valuesStage: StageFn = (s) => {
   emit(s, fluidPaths(s.merged!, s.grammar).map((p) => notYetKey(NOT_YET_KEYS["fluid"]!, p)));
@@ -421,17 +447,17 @@ const valuesStage: StageFn = (s) => {
   const brands = s.brands.filter((b) => b.context && b.tokens);
   const r = resolveValues([{ scope: "", tokens: s.tokens!, context: s.context! }, ...brands.map((b) => ({ scope: `brands.${b.name}`, tokens: b.tokens!, context: b.context! }))], tablesOf(subs), s.context!.rootSize);
   s.tokens = r.tokens[0]!;
-  emit(s, r.messages[0]!);
+  emit(s, [...r.messages[0]!, ...liveChecks(s.tokens, s.context!)]);
   brands.forEach((b, i) => {
     b.tokens = r.tokens[i + 1]!;
-    emit(s, brandFound(s, b, r.messages[i + 1]!));
+    emit(s, brandFound(s, b, [...r.messages[i + 1]!, ...liveChecks(b.tokens, b.context!)]));
   });
   if (s.model !== undefined) {
     s.model = { ...s.model, tokens: s.tokens };
     // padding is decided here, once the tokens' own tables are final, over the theme and every brand (ADR 0003 decision 4, Q794); the rules stage builds its model from `s.context`, a brand's model from its own context
     const tables = tablesOf(subs);
     const modes = reportModes(s.model, (k) => tables.kindOf(k)?.fold === true, brands.map((b) => b.tokens!));
-    s.summary = { modes: modes.summary };
+    s.summary = { modes: modes.summary, live: reportLive(s.tokens) };
     s.context = withPadding(s.context!, modes.padded);
     s.model = { ...s.model, context: s.context };
     for (const b of brands) b.context = withPadding(b.context!, modes.padded);

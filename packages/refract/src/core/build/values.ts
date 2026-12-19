@@ -27,24 +27,24 @@ type At = (path: string, modes?: Combo) => Computed | undefined;
 type Derive = Extract<Expr, { kind: "derive" }>;
 const MAX_ALTERNATIVES = 64;
 
-const exprsOf = (t: Token): Expr[] => [t.value, ...t.overrides.map((o) => o.value)];
+export const exprsOf = (t: Token): Expr[] => [t.value, ...t.overrides.map((o) => o.value)];
 /** A `join` is a text of parts, a print form, not a function. */
 const isFn = (e: Expr): e is Derive => e.kind === "derive" && e.fn !== "join";
 /** A colour literal the colour parser gives no colour for (`currentColor`, `inherit`): a source the build cannot know. */
 const keywordColour = (e: Expr): boolean => e.kind === "literal" && e.value.kind === "color" && parseColour(String(e.value.value)).kind !== "colour";
 
-function walk(e: Expr, f: (e: Expr) => void): void {
+export function walk(e: Expr, f: (e: Expr) => void): void {
   f(e);
   if (e.kind === "derive") e.args.forEach((a) => walk(a, f));
   else if (e.kind === "struct") e.layers.forEach((l) => Object.values(l).forEach((x) => walk(x, f)));
   else if (e.kind === "var" && e.fallback) walk(e.fallback, f);
 }
-const refsOf = (e: Expr): string[] => {
+export const refsOf = (e: Expr): string[] => {
   const found: string[] = [];
   walk(e, (x) => void (x.kind === "ref" && found.push(x.path)));
   return found;
 };
-const isOpen = (e: Expr): boolean => {
+export const isOpen = (e: Expr): boolean => {
   let open = false;
   walk(e, (x) => void (open ||= x.kind === "external" || x.kind === "var" || keywordColour(x)));
   return open;

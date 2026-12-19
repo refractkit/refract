@@ -1,6 +1,7 @@
 // Padding and the build summary's mode fields (ADR 0003 decision 4, ADR 0011 decision 10, Q529, Q791-Q794). A mode is padded when `pad: true`, or by default when it is user-flipped (not `flip: false`), is not the
 // theme mode (the one that declares `scheme`), and its own table gives a token of a kind without `fold` (a non-colour token) a value, in the theme or in any brand (the union, Q794); `pad: false` turns it off.
 // The summary lists the user-flipped modes, and a `flip: false` mode that `pad: true` pads (Q-F12).
+import type { LiveTree } from "./live.js";
 import type { Context, ModeInfo, ThemeModel, Token } from "../model/types.js";
 
 export interface ModeReport {
@@ -16,6 +17,8 @@ export interface ModeReport {
 /** What `build()` reports beside `messages` (ADR 0011 decision 10): the mode fields so far. */
 export interface BuildSummary {
   modes: Record<string, ModeReport>;
+  /** The live trees (ADR 0003 decision 4): one per live seed or `{ external }` / `{ var }` source, with the tokens in its closure. */
+  live: LiveTree[];
 }
 
 /** The theme mode: the one mode that declares `scheme`. */

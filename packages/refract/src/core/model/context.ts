@@ -356,6 +356,7 @@ export function buildContext(raw: Raw, implied?: ImpliedRegistry, extras: Partia
     fontFaces: [],
     rootSize,
     queryUnit: raw.queryUnit ?? "px",
+    ...(raw.external?.prefix !== undefined && { external: { prefix: raw.external.prefix } }),
     ...extras,
   };
   return { context, messages };

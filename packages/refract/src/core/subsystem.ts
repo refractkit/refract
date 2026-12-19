@@ -715,7 +715,7 @@ export function brandDomainOf(source: Source, sub: Subsystem, table: SlotTable):
 }
 
 /** The context keys core builds itself: a setting's `context` may not use one. */
-export const CORE_CONTEXT_KEYS: readonly string[] = ["breakpoints", "containers", "modes", "vocabulary", "kinds", "axes", "rootSize", "queryUnit"];
+export const CORE_CONTEXT_KEYS: readonly string[] = ["breakpoints", "containers", "modes", "vocabulary", "kinds", "axes", "rootSize", "queryUnit", "external"];
 
 /** What the settings of the subsystems put in the context (`Setting.context`), from the merged raw theme: the keys the settings name, each from its written value. */
 export function settingsContext(subsystems: readonly Subsystem[], merged: Readonly<Record<string, unknown>>): Partial<Context> {
