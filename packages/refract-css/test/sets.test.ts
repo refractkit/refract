@@ -14,7 +14,8 @@ const run = async (theme: R) => {
 };
 /** The tokens layer's rules as `selector{decls}`, the selector text as printed. */
 const tokensRules = (file: string): { selector: string; body: string }[] => {
-  const layer = file.slice(file.indexOf("@layer refract.tokens {"));
+  const from = file.indexOf("@layer refract.tokens {");
+  const layer = file.slice(from, file.indexOf("\n}\n", from) + 3); // the tokens layer alone: the rules after it (step 165) are not its rules
   return [...layer.matchAll(/\n {2}([^\n{@/][^{]*?) \{\n([\s\S]*?)\n {2}\}/g)].map((m) => ({ selector: m[1]!.replace(/,\n\s+/g, ", "), body: m[2]! }));
 };
 const base = (extra: R, components: R): R => ({
@@ -28,13 +29,12 @@ const base = (extra: R, components: R): R => ({
 describe("the extras golden (acceptance 1)", () => {
   it("its tokens layer, the .ex-toolbar rule included, equals expected/theme.css's", async () => {
     const theme = (await import(pathToFileURL(golden("extras", "theme", "extras.ts")).href)).default as R;
-    const r = await build(theme, { prefix: "ex", adapters: [{ use: "css", skip: ["keyframes", "animation", "transition"] }] } as never, { adapters: { css } });
-    // the css adapter does not print animation tokens yet (keyframes, animations, transitions: `adapter.capability`), so the golden's layer is compared without the lines of those tokens
-    expect(r.messages.filter((m) => m.level === "error" && m.code !== "adapter.capability")).toEqual([]);
+    const r = await build(theme, { prefix: "ex", adapters: [{ use: "css" }] } as never, { adapters: { css } });
+    // the animation tokens print since step 165 (keyframes, animations, transitions): the golden's layer is compared whole
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     const file = r.outputs["css"]!["theme.css"] as string;
-    const unprinted = (l: string): boolean => /animation-(animations|transitions|keyframes)|@keyframes/.test(l);
-    const want = canonCss(readFileSync(golden("extras", "expected", "theme.css"), "utf8"), { layer: "refract.tokens", statement: false }).filter((l) => !unprinted(l));
-    const got = canonCss(file, { layer: "refract.tokens", statement: false }).filter((l) => !unprinted(l));
+    const want = canonCss(readFileSync(golden("extras", "expected", "theme.css"), "utf8"), { layer: "refract.tokens", statement: false });
+    const got = canonCss(file, { layer: "refract.tokens", statement: false });
     expect(want.some((l) => l.includes(".ex-toolbar") && l.includes("--ex-_pad-density-1"))).toBe(true);
     expect(got).toEqual(want);
     const rules = tokensRules(file).map((x) => x.selector);

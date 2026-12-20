@@ -1,9 +1,15 @@
-// The CSS adapter (0.2, thin path: M1.T4.S2): `theme.css` with the layer statement and the `refract.tokens` root block at the defaults. Mode blocks, toggles, components and utilities arrive in later steps; a
-// token it can't print yet is reported once. Written against the output interface only (`defineAdapter`, `core.values()`), no private hooks (ADR 0010 decision 10).
+// The CSS adapter (0.2): `theme.css` (the layer statement, the `refract.tokens` block with every token, mode block, toggle and `@keyframes`, then the `@layer` blocks of the reset, the globals and the component
+// rules) and, for each island, `scopes/<brand>.css`; the instance options `minify` and `banner` (R-IN-8). A token or a rule it can't print is reported once and left out. Written against the output interface only
+// (`defineAdapter`, `core.values()`), no private hooks (ADR 0010 decision 10).
 import { defineAdapter } from "@theme-registry/refract/adapter";
+import type { Core, File, PrintContext, ThemeModel } from "@theme-registry/refract/adapter";
 import { layerStatement } from "./layers.js";
 import { derivationsModule } from "./derivations.js";
 import { scopeBlock, tokenBlock } from "./tokens.js";
+import { ruleBlocks } from "./rules.js";
+import { partDeclarations } from "./parts.js";
+import type { Names } from "./expression.js";
+import { bannerComment } from "./minify.js";
 
 export { cssPropertyName } from "./css-names.js";
 export { exprText } from "./expression.js";
@@ -17,16 +23,23 @@ export { selector } from "./selectors.js";
 export type { PrintedSelector, SelectorOptions } from "./selectors.js";
 export type { StrategyContext, StrategyResult, StrategyRule } from "./strategy.js";
 
-/** The kinds this adapter prints. transition, gradient, animation and keyframes are not here: a theme with one fails the instance by the capability check, naming it, until the step that prints them (`skip` accepts the gap). */
-const KINDS = ["color", "length", "number", "string", "shadow", "strokeStyle", "ratio", "fontFamily", "fontWeight", "lineHeight", "opacity", "time", "easing"];
+/** The kinds this adapter prints: every first-party kind has a CSS form since step 165: a transition, an animation and a gradient print as their shorthand, a keyframes token as an `@keyframes` block (a kind with no form would fail the instance by the capability check, naming it; `skip` accepts the gap). */
+const KINDS = ["color", "length", "number", "string", "shadow", "transition", "gradient", "animation", "keyframes", "strokeStyle", "ratio", "fontFamily", "fontWeight", "lineHeight", "opacity", "time", "easing"];
 
-export const css = defineAdapter({
-  name: "css",
-  capabilities: { kinds: KINDS, cascade: "layers" },
-  print(model, core, ctx) {
+/** The instance's `banner` (a comment at the top of every file it prints, R-IN-8). `minify` is the printer's own way of writing (`emit.ts`), so it is not applied here. */
+function finish(files: readonly File[], ctx: PrintContext): readonly File[] {
+  const banner = ctx.banner === undefined ? "" : bannerComment(ctx.banner);
+  if (banner === "") return files;
+  return files.map((f) => (typeof f.contents !== "string" ? f : { ...f, contents: `${banner}\n${f.contents}` }));
+}
+
+function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly File[] {
+  const min = ctx.minify === true;
+  const sep = min ? "" : "\n\n";
+  {
     const unprinted = (list: ReturnType<typeof tokenBlock>["notYet"], file: string): void => {
       for (const { entry, why, noForm } of list)
-        ctx.report({ code: noForm ? "css.no-form" : "css.not-yet", path: entry.source, level: "warning", problem: `the css adapter does not print ${entry.kind} tokens yet (${why}), so ${entry.path} is left out of ${file}`, fix: "it is printed in a later 0.2 release; remove the token to silence this" });
+        ctx.report({ code: noForm ? "css.no-form" : "css.not-yet", path: entry.source, level: "warning", problem: `the css adapter cannot print the ${entry.kind} token ${entry.path} (${why}), so it is left out of ${file}`, fix: "give it a value the adapter can write, or remove the token to silence this" });
     };
     if (ctx.brand !== undefined) {
       const scope = model.scope;
@@ -37,23 +50,36 @@ export const css = defineAdapter({
       // an island that changes nothing prints no file (core said so: build.scope-empty)
       if (scope.changed.length === 0) return [];
       // an island: its own file in `refract.scopes.dN`, the layer statement as long as the deepest island's depth (ADR 0010 decision 8, C38)
-      const file = scopeBlock(model, core, ctx.prefix, ctx.rootSize);
+      // the island's own scope element carries the page colour (`globals.themeSurface`, Q408); its part rules have no carrier yet (step 162 Open 2): the file keeps the token side and this one rule
+      const surfaceRule = scope.themeSurface === true ? model.rules.find((r) => r.owner.path === "globals.themeSurface") : undefined;
+      const names: Names = { core, prefix: ctx.prefix, rootSize: ctx.rootSize, ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
+      const file = scopeBlock(model, core, ctx.prefix, ctx.rootSize, surfaceRule === undefined ? [] : partDeclarations(surfaceRule, model, core, names), min);
       unprinted(file.notYet, `scopes/${ctx.brand}.css`);
-      if (scope.themeSurface === true)
-        ctx.report({ code: "css.not-yet", path: `brands.${ctx.brand}`, level: "note", problem: `globals.themeSurface applies on the scope element of ${ctx.brand}, and the css adapter prints the globals rules with a later step: ${ctx.brand}.css has no page colour yet`, fix: "nothing to do until then" });
-      return [{ path: `scopes/${ctx.brand}.css`, contents: `${layerStatement(scope.deepest)}\n\n${file.text}` }];
+      if (model.rules.some((r) => r.owner.kind === "part"))
+        ctx.report({ code: "css.not-yet", path: `brands.${ctx.brand}`, level: "note", problem: `the css adapter prints no component rules in ${ctx.brand}.css: an island's rules have no carrier yet, so it holds its token side${surfaceRule === undefined ? "" : " and the page colour of its scope element"}`, fix: "nothing to do: the theme's own rules apply inside the island" });
+      return [{ path: `scopes/${ctx.brand}.css`, contents: `${layerStatement(scope.deepest, min)}${sep}${file.text}` }];
     }
-    const block = tokenBlock(model, core, ctx.prefix, ctx.rootSize);
+    // the derivations module reads the pretty block (its sizes are the sheet as written); the minified sheet is the same structure written without whitespace
+    const readable = tokenBlock(model, core, ctx.prefix, ctx.rootSize);
+    const block = min ? tokenBlock(model, core, ctx.prefix, ctx.rootSize, true) : readable;
+    const block0 = readable;
     unprinted(block.notYet, "theme.css");
     // the brand selectors' bytes, one note per brand (the build's summary lists the tokens a brand changes; what the adapter prints beside them is reported here)
-    for (const { brand, selector, bytes } of block.selectors)
+    for (const { brand, selector, bytes } of block0.selectors)
       ctx.report({ code: "css.brand-selector", path: `brands.${brand}.selector`, level: "note", problem: `the brand ${brand} also prints as its own rule ${selector}, repeating its block: ${bytes} bytes in theme.css`, fix: "nothing to do: it is the cost of applying the brand with a class or an attribute of your own; remove the selector to apply the brand by data-<prefix>-brand only" });
     const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
-    const derivations = ctx.options["derivations"] === false || ctx.first === false ? undefined : derivationsModule(model, core, ctx, block);
+    const rules = ruleBlocks(model, core, ctx, deepest, min);
+    const derivations = ctx.options["derivations"] === false || ctx.first === false ? undefined : derivationsModule(model, core, ctx, readable);
     return [
-      { path: "theme.css", contents: `${layerStatement(deepest)}\n\n${block.text}` },
+      { path: "theme.css", contents: `${layerStatement(deepest, min)}${sep}${block.text}${rules.text === "" ? "" : `${min ? "" : "\n"}${rules.text}`}` },
       ...(derivations === undefined ? [] : [{ path: "derivations.js", contents: derivations.js, role: "derivations" as const }, { path: "derivations.d.ts", contents: derivations.dts }]),
     ];
-  },
+  }
+}
+
+export const css = defineAdapter({
+  name: "css",
+  capabilities: { kinds: KINDS, cascade: "layers" },
+  print: (model, core, ctx) => finish(printFiles(model, core, ctx), ctx),
 });
 export default css;

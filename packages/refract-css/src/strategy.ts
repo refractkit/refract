@@ -26,6 +26,8 @@ export interface StrategyResult {
   readonly rules: readonly StrategyRule[];
   /** Each part (`button.root`, as `core.parts` lists them) → the class string its element carries; axis values never change it (they are attributes, ADR 0005). */
   readonly classMap: Readonly<Record<string, string>>;
+  /** The rules left out because their selector cannot be written yet (a state the context's vocabulary lacks, Q949), each with why: the printer reports them and prints the rest. */
+  readonly skipped: readonly { readonly rule: Rule; readonly why: string }[];
 }
 
 const A11Y = new Set(["reduced-motion", "motion-safe", "forced-colors", "more-contrast"]);
@@ -83,9 +85,9 @@ export type StrategyContext = Pick<PrintContext, "prefix"> & Partial<Pick<PrintC
  * The derived forced-colors fixes in print order within `refract.env.parts` (A0004.7, A0007.6): the rules are sorted with the entries of the theme (a fix before an own `forced-colors` entry of its situation,
  * so the own colour comes after), the edge fixes move before the first `forced-colors` rule, the rings keep their place, and fixes with one body and one wrapper share a selector list.
  */
-function withForcedColors(model: ThemeModel, core: Core, composed: readonly Rule[], ctx: StrategyContext): StrategyRule[] {
+function withForcedColors(model: ThemeModel, core: Core, composed: readonly Rule[], ctx: StrategyContext, skipped: { rule: Rule; why: string }[]): StrategyRule[] {
   const fixes = forcedColorsFixes(model, core, composed, { prefix: ctx.prefix, ...(ctx.rootSize !== undefined && { rootSize: ctx.rootSize }) });
-  const rows = printOrder(model, core, [...composed, ...fixes.map((f) => f.rule)], ctx.prefix, new Map(fixes.map((f) => [f.rule, f.kind])));
+  const rows = printOrder(model, core, [...composed, ...fixes.map((f) => f.rule)], ctx.prefix, new Map(fixes.map((f) => [f.rule, f.kind])), skipped);
   // one selector list for fixes with one body, one wrapper and one cascade key: a ring never moves across keys (Q948), so a per-component file orders alike
   const body = (r: StrategyRule): string => `${r.derived}|${core.cascadeKey(model, r.rule).join(".")}|${r.rule.declarations.map((d) => `${d.property}:${JSON.stringify(d.value)}`).join(";")}|${r.selectors.map((s) => s.wrappers.join(">")).join(",")}`;
   const groups = new Map<string, StrategyRule>();
@@ -115,8 +117,19 @@ export function strategyResult(model: ThemeModel, core: Core, ctx: StrategyConte
   if (strategy !== "composed") throw new Error(`strategy ${JSON.stringify(strategy)} is not printed yet: atomic arrives in a later release (M4.1); use "composed"`);
   const prefix = ctx.prefix;
   const classMap: Record<string, string> = Object.fromEntries(core.parts(model).map((p) => [p, className(p.slice(0, p.indexOf(".")), { prefix, part: p.slice(p.indexOf(".") + 1) })]));
-  const composed = core.compose(model);
-  return { rules: ctx.options?.["forcedColors"] === true ? withForcedColors(model, core, composed, ctx) : printOrder(model, core, composed, prefix), classMap };
+  const skipped: { rule: Rule; why: string }[] = [];
+  // a part rule whose selector cannot be written (a preset's state is not in the vocabulary yet, Q949) is left out before anything is derived from it, and reported by the caller
+  const composed = core.compose(model).filter((r) => {
+    if (r.owner.kind !== "part") return true;
+    try {
+      selector(r, model, core, { prefix });
+      return true;
+    } catch (e) {
+      skipped.push({ rule: r, why: e instanceof Error ? e.message : String(e) });
+      return false;
+    }
+  });
+  return { rules: ctx.options?.["forcedColors"] === true ? withForcedColors(model, core, composed, ctx, skipped) : printOrder(model, core, composed, prefix, undefined, skipped), classMap, skipped };
 }
 
 const cmpText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -127,7 +140,7 @@ const cmpText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  * (`checkLayers`). Internal: `strategyResult` calls it; exported for the identity-order test.
  * @internal
  */
-export function printOrder(model: ThemeModel, core: Core, composed: readonly Rule[], prefix: string, derived?: ReadonlyMap<Rule, "edge" | "ring">): StrategyRule[] {
+export function printOrder(model: ThemeModel, core: Core, composed: readonly Rule[], prefix: string, derived?: ReadonlyMap<Rule, "edge" | "ring">, skipped?: { rule: Rule; why: string }[]): StrategyRule[] {
   const parts = core.parts(model);
   const names = layerNames();
   type Row = StrategyRule & { at: number; key: readonly number[]; layerAt: number };
@@ -135,7 +148,15 @@ export function printOrder(model: ThemeModel, core: Core, composed: readonly Rul
   for (const rule of composed) {
     if (rule.owner.kind !== "part") continue;
     const part = `${rule.owner.path.slice("components.".length)}.${rule.part ?? "root"}`;
-    const selectors = selector(rule, model, core, { prefix });
+    // a rule whose selector cannot be written (a preset's state is not in the vocabulary yet, Q949) is left out and reported by the caller, not thrown
+    let selectors: PrintedSelector[] | undefined;
+    try {
+      selectors = selector(rule, model, core, { prefix });
+    } catch (e) {
+      if (skipped === undefined) throw e;
+      skipped.push({ rule, why: e instanceof Error ? e.message : String(e) });
+      continue;
+    }
     const layer = layerOf(rule, model);
     if (selectors !== undefined) rows.push({ layer, part, selectors, rule: varsFirst(rule), ...(derived?.has(rule) && { derived: derived.get(rule)! }), at: parts.indexOf(part), key: core.cascadeKey(model, rule), layerAt: names.indexOf(layer) });
   }

@@ -13,6 +13,8 @@ export interface Names {
   unit?: string;
   /** The unit of the token a scale step hangs under (`px`, `rem`), for a step whose own value is a bare number. */
   seedUnit?: (path: string) => string | undefined;
+  /** The paths of the tokens of the `name` reference form (keyframes, ADR 0008 decision 3): a reference to one prints the token's name (`df-fade-in`), not `var()`. */
+  nameForm?: ReadonlySet<string>;
 }
 
 /** A function or expression this printer has no CSS form for: the token is reported by name (`css.no-form`), the build goes on. */
@@ -47,6 +49,7 @@ export function exprText(e: Expr, n: Names): string {
     case "literal":
       return literalText(e.value, n);
     case "ref":
+      if (n.nameForm?.has(e.path)) return n.core.keyframesName(e.path.split(".").slice(2).join("-"), { prefix: n.prefix });
       return `var(${n.core.variableName(e.path, { prefix: n.prefix })})`;
     case "external":
       // a written variable (`--x`) prints as written; a path prints under the parent's prefix, named as every variable is

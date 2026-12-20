@@ -4,6 +4,9 @@
 import type { Core, EntryValue, ModeInfo, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
 import { exprText, literalText, NoForm } from "./expression.js";
 import { printPartRule } from "./selectors.js";
+import { emitFor } from "./emit.js";
+import type { Emit } from "./emit.js";
+import { keyframesBlock, STRUCTURED_KINDS, structuredText } from "./structured.js";
 import { assertTokenSelector, selectorItems, specificityOf } from "./specificity.js";
 import type { Names } from "./expression.js";
 
@@ -59,6 +62,12 @@ function shadowText(e: ValueEntry, n: Names): string {
     .join(", ");
 }
 
+/** The paths of the tokens whose references print as a name, not `var()` (the keyframes kind, ADR 0008 decision 3 "Reference form"). */
+export const nameFormOf = (entries: readonly ValueEntry[]): ReadonlySet<string> => new Set(entries.filter((e) => e.kind === "keyframes").map((e) => e.path));
+
+/** An `@layer` block (pretty: closed by a newline, so blocks follow one another after a blank line). */
+export const layerText = (out: Emit, name: string, blocks: readonly string[]): string => `${out.at(`@layer ${name}`, blocks, 0)}${out.min ? "" : "\n"}`;
+
 /** The unit of the token a scale step hangs under (`layout.sizes.xl` -> `layout.sizes`): `px` or `rem`, or undefined when that token has no length value. */
 function seedUnitOf(model: ThemeModel, core: Core, path: string): string | undefined {
   const parent = path.split(".").slice(0, -1).join(".");
@@ -72,11 +81,14 @@ export function declarationValue(e: ValueEntry, n: Names): string {
   // a live scale step's value is a bare number of px; its slot's unit is its seed's (the scale's parent token), so a rounded step can print it back (ADR 0002 decision 9, Q833)
   const unit = (e.value as { unit?: string } | undefined)?.unit ?? (e.kind === "length" ? n.seedUnit?.(e.path) : undefined);
   const at: Names = { ...n, ...(unit !== undefined && { unit }) };
+  // a transition, animation or gradient core cannot resolve (a field over a value it cannot know) still prints from its fields' expressions
+  if (e.value === undefined && e.derivation?.kind === "struct" && STRUCTURED_KINDS.has(e.kind)) return structuredText(e, at);
   if (e.value === undefined || (e.print === "expression" && e.derivation !== undefined && e.derivation.kind !== "struct")) {
     if (e.derivation === undefined) throw new NoForm("a value core can't know has no expression");
     return exprText(e.derivation, at);
   }
   if (e.value.kind === "shadow") return shadowText(e, at);
+  if (STRUCTURED_KINDS.has(e.value.kind)) return structuredText(e, at);
   return valueText(e.value, n.core);
 }
 
@@ -155,10 +167,11 @@ function toggled(model: ThemeModel, core: Core, n: Names, prefix: string, path: 
  * expression in registry order of the values. Planned in full before anything prints: a token that cannot print anywhere (`NotYet`, `NoForm`) is left out of the root and of every block and reported once (Q778), and the
  * toggle lines a mode prints are those of every user-flipped mode a token varies by (Q810, which narrows Q303.1 and Q774: adding an island never changes this file). Only the two typed errors leave a token out; anything else is a bug.
  */
-export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number): Block {
-  const n: Names = { core, prefix, rootSize, seedUnit: (path) => seedUnitOf(model, core, path), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
-  const notYet: Block["notYet"] = [];
+export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, min = false): Block {
+  const out: Emit = emitFor(min);
   const entries = core.values(model);
+  const n: Names = { core, prefix, rootSize, seedUnit: (path) => seedUnitOf(model, core, path), nameForm: nameFormOf(entries), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
+  const notYet: Block["notYet"] = [];
   const name = (path: string): string => core.variableName(path, { prefix });
   const modes = model.context.modes;
   const ordered: ModeRef[] = Object.entries(modes)
@@ -177,8 +190,13 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   }
   const plan = new Map<string, { root: Decl; blocks: Map<string, Decl> }>(); // token path -> its root declaration and its declaration in the block of each mode value
   const key = (mode: string, value: Mode): string => `${mode}\0${String(value)}`;
+  const frames: ValueEntry[] = []; // keyframes tokens: an `@keyframes` block each, no variable
   for (const e of entries) {
     const t = tokenOf.get(e.path)!;
+    if (e.kind === "keyframes") {
+      frames.push(e);
+      continue;
+    }
     try {
       const rootValue = declarationValue(e, n);
       const root: Decl = { text: `${name(e.path)}: ${rootValue};`, value: rootValue, reads: new Set() };
@@ -219,10 +237,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     if (k <= 0) return [];
     return ['/* padding: unread on purpose, see refract docs "Mode padding" */', ...Array.from({ length: k }, (_, i) => `${core.padName(mode.name, i + 1, { prefix })}: 0;`)];
   };
-  const rule = (selector: string, decls: readonly string[], depth: number): string => {
-    const pad = "  ".repeat(depth);
-    return `${pad}${selector} {\n${decls.map((d) => `${pad}  ${d}`).join("\n")}\n${pad}}`;
-  };
+  const rule = (selector: string | readonly string[], decls: readonly string[], depth: number): string => out.rule(selector, decls, depth);
   /** A mode value's declarations: the tokens that vary with the mode (its table, or what they read), the toggle lines, the colour scheme. */
   const valueDecls = (mode: ModeRef, value: Mode): string[] => [
     ...[...plan.values()].flatMap((p) => p.blocks.get(key(mode.name, value))?.text ?? []),
@@ -238,7 +253,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     for (const value of blockValues(mode.info)) {
       const b = boundBy(mode.info, value);
       const decls = valueDecls(mode, value);
-      if (b !== undefined && decls.length > 0) parts.push(`  @media (${b.feature}: ${b.value}) {\n${rule(bindingSelector(core, prefix, mode.name), decls, 2)}\n  }`);
+      if (b !== undefined && decls.length > 0) parts.push(out.at(`@media (${b.feature}: ${b.value})`, [rule(bindingSelector(core, prefix, mode.name), decls, 2)], 1));
     }
   // the structured declarations: the root, the bindings, then the mode value blocks (the brand selectors' repeats are not declarations of their own)
   const decls = new Map<string, DeclRecord[]>();
@@ -301,7 +316,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
         if (list.length === 0) continue;
         const decls = valueDecls(mode, value);
         if (decls.length === 0) continue;
-        parts.push(rule(list.join(",\n  "), decls, 1));
+        parts.push(rule(list, decls, 1));
         setsPrinted.push({ mode: mode.name, value, selectors: list });
       }
     for (const value of blockValues(mode.info)) {
@@ -309,7 +324,16 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
       if (decls.length > 0) parts.push(rule(modeSelector(core, prefix, mode.name, value), decls, 1));
     }
   }
-  return { text: `@layer refract.tokens {\n${parts.join("\n\n")}\n}\n`, decls, notYet, selectors, sets: setsPrinted };
+  // the keyframes last in the layer: a token that cannot print is reported like any other
+  for (const f of frames) {
+    try {
+      parts.push(keyframesBlock(f, n, 1, out));
+    } catch (err) {
+      if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
+      notYet.push({ entry: f, why: err.message, noForm: err instanceof NoForm });
+    }
+  }
+  return { text: layerText(out, "refract.tokens", parts), decls, notYet, selectors, sets: setsPrinted };
 }
 
 export interface ScopeFile {
@@ -324,10 +348,11 @@ export interface ScopeFile {
  * expression over all of its `dep` (no default to fall back on: the island's block is the only place the token is declared at this element), then a copy of each mode block the changed tokens need, under `:where(…)` so the
  * specificity stays (0,1,0). What is printed is `model.scope` (core decided it, once, for every adapter): this function only spells it.
  */
-export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number): ScopeFile {
+export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, surface: readonly string[] = [], min = false): ScopeFile {
+  const out: Emit = emitFor(min);
   const scope = model.scope;
   if (scope === undefined) throw new Error("scopeBlock needs the model of an island's call");
-  const n: Names = { core, prefix, rootSize, seedUnit: (path) => seedUnitOf(model, core, path), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
+  const n: Names = { core, prefix, rootSize, seedUnit: (path) => seedUnitOf(model, core, path), nameForm: nameFormOf(core.values(model)), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
   const modes = model.context.modes;
   const ordered: ModeRef[] = Object.entries(modes)
     .sort((a, b) => a[1].order - b[1].order)
@@ -351,7 +376,7 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
       return undefined;
     }
   };
-  const rule = (selector: string, decls: readonly string[]): string => `  ${selector} {\n${decls.map((d) => `    ${d}`).join("\n")}\n  }`;
+  const rule = (selector: string, decls: readonly string[]): string => out.rule(selector, decls, 1);
   const parts: string[] = [];
   const records: (DeclRecord & { path: string })[] = [];
   const root = scope.changed.flatMap((p) => {
@@ -360,6 +385,8 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     return d?.text ?? [];
   });
   if (root.length > 0) parts.push(rule(own, root));
+  // `globals.themeSurface` on the island's scope element (ADR 0002 decision 13, Q408): the page colour the root and the theme mode's attribute carry in the main sheet; the lines are the rule's, printed by the caller
+  if (surface.length > 0) parts.push(out.comment("globals.themeSurface on the island's scope element (ADR 0002 d13, Q408)", rule(own, surface), 1));
   for (const c of scope.copies) {
     const decls = c.tokens.flatMap((p) => {
       const d = decl(p, { name: c.mode, value: c.value });
@@ -368,7 +395,7 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     });
     if (decls.length > 0) parts.push(rule(assertTokenSelector(`${own} :where(${modeSelector(core, prefix, c.mode, c.value)})`), decls));
   }
-  return { text: `@layer refract.scopes.d${scope.depth} {\n${parts.join("\n\n")}\n}\n`, decls: records, notYet };
+  return { text: layerText(out, `refract.scopes.d${scope.depth}`, parts), decls: records, notYet };
 }
 
 export { literalText };

@@ -203,10 +203,16 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
   };
   const known = new Set(decls.map((x) => x.d.prop));
   const byName = new Map(Object.keys(env.kinds).map((p) => [nameOf(p), p]));
+  // a keyframes token has no variable: it is an `@keyframes <prefix>-<name>` block (the `name` reference form, ADR 0008 decision 3), present when that block is
+  const frames = new Set<string>();
+  root.walkAtRules("keyframes", (a) => void frames.add(a.params.trim()));
+  const frameName = (p: string): string => [env.prefix, p.split(".").slice(2).map(kebab).join("-")].filter((x) => x !== "").join("-");
+  const framed = (p: string): boolean => env.kinds[p] === "keyframes" && frames.has(frameName(p));
   return {
-    names: () => [...known].map((n) => byName.get(n)).filter((p): p is string => p !== undefined),
-    name: (p) => (known.has(nameOf(p)) ? nameOf(p) : undefined),
+    names: () => [...[...known].map((n) => byName.get(n)), ...Object.keys(env.kinds).filter(framed)].filter((p): p is string => p !== undefined),
+    name: (p) => (known.has(nameOf(p)) ? nameOf(p) : framed(p) ? frameName(p) : undefined),
     value(p, combo) {
+      if (framed(p)) return { type: "opaque" };
       const ds = declsFor(combo);
       const raw = ds.get(nameOf(p));
       if (raw === undefined) return undefined;

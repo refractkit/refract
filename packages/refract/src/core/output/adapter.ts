@@ -158,6 +158,16 @@ export interface PrintContext {
   out: string;
   /** The instance's options as written in the config. */
   options: Readonly<Record<string, unknown>>;
+  /**
+   * The instance's `minify`: the adapter prints no whitespace or comments, the same rules (ADR 0006 decision 2, R-IN-8). `false` unless the config says so.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  minify?: boolean;
+  /**
+   * The instance's `banner`: the comment text the adapter puts at the top of the files it prints (R-IN-8); absent when the config sets none.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  banner?: string;
   prefix: string;
   /** The config's `root`: the selector of the theme root (`:root` by default). */
   root?: string;

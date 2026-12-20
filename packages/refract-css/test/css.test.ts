@@ -343,15 +343,16 @@ describe("what a token prints as", () => {
       "    --df-effects-shadow-card: 0 2px 4px var(--df-colors-ink);",
     ]);
   });
-  it("a kind it can't print fails the instance by the capability check, naming the kind; skip accepts the gap and the token is left out", async () => {
+  it("a kind it can't print fails the instance by the capability check, naming the kind; skip accepts the gap and the token is left out (every first-party kind prints since step 165: the adapter is narrowed to make one the gap)", async () => {
     const t = theme({ effects: { gradient: { fade: { angle: 180, stops: [{ color: { ref: "colors.ink" } }, { color: { ref: "colors.alias" }, position: 1 }] } } } });
-    const { r } = await run(t);
+    const narrow = defineAdapter({ ...css, capabilities: { ...css.capabilities, kinds: css.capabilities.kinds.filter((k) => k !== "gradient") } });
+    const r = await build(t, { prefix: "df", adapters: ["css"] } as never, { adapters: { css: narrow } });
     const m = r.messages.filter((x) => x.code === "adapter.capability");
     expect(m).toHaveLength(1);
     expect(m[0]!.problem).toContain("gradient");
     expect(m[0]!.problem).toContain("effects.gradient.fade");
     expect(r.outputs["css"]).toBeUndefined();
-    const skipped = await build(t, { prefix: "df", adapters: [{ use: "css", skip: ["gradient"] }] } as never, { adapters: { css } });
+    const skipped = await build(t, { prefix: "df", adapters: [{ use: "css", skip: ["gradient"] }] } as never, { adapters: { css: narrow } });
     expect(String(skipped.outputs["css"]?.["theme.css"])).not.toContain("gradient");
     expect(skipped.messages.filter((x) => x.level === "error")).toEqual([]);
   });

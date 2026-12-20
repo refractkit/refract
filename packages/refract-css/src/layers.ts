@@ -27,7 +27,8 @@ export function layerNames(depth = 1): string[] {
 }
 
 /** `@layer a, b, c;` wrapped at 120 columns with the continuation indented under the first name, as the golden is written. */
-export function layerStatement(depth = 1): string {
+export function layerStatement(depth = 1, min = false): string {
+  if (min) return `@layer ${layerNames(depth).join(",")};`;
   const lines: string[] = [];
   let line = "@layer";
   for (const [i, n] of layerNames(depth).entries()) {

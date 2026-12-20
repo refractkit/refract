@@ -3,7 +3,7 @@
 The theme is `../theme/extras.ts`, built with `../refract.config.ts` (prefix `ex`, one theme, the CSS adapter with
 its defaults, strategy `composed`). Records are `notes/adr-0.2/` and the conventions spec
 `docs/steps/40-m1-t0-s3-conventions.md` (C-numbers) in the notes repo, as read on 2026-12-16. Line numbers are
-`theme.css` lines. Run 1 covers `theme.css`; run 2 adds `manifest.json` and the JSON form of the theme. Run 3 (M1.T0.S8) adds the
+`theme.css` lines. Run 1 covers `theme.css`; run 2 adds `manifest.json` and the JSON form of the theme. Step 165 re-cut the layer statement with the `.d1` names (8 lines, not 7: the line numbers below that name `theme.css` lines after line 7 are one less than the file's). Run 3 (M1.T0.S8) adds the
 later records' constructs: its rows are in "## Trace: run 3 (M1.T0.S8)" below; the run-1 line numbers were
 renumbered to the run-3 file, and run 1's rows still hold for the blocks they name.
 
@@ -26,7 +26,7 @@ token is `gap`, on `density`; no token's `dep` holds a second mode, so no token 
 
 | Block (lines) | Record |
 |---|---|
-| layer statement (1-7) | C38 (Q498, superseding Q303.1): every name in every build, in A0004.7's order; no `dN` (the theme has no scope); wrapped greedily before 120 columns, 7-space continuation. ADR 0007 d6's "Only the layers in use" still reads Q303.1 (finding F1) |
+| layer statement (1-7) | C38 (Q498, superseding Q303.1): every name in every build, in A0004.7's order, with the `.d1` children (ADR 0007 d6, Q864: one level even when the theme has no scope); wrapped greedily before 120 columns, 7-space continuation. ADR 0007 d6's "Only the layers in use" still reads Q303.1 (finding F1) |
 | `@layer refract.tokens` (9) | A0007.6, A0003.4 "Selectors are bare … inside `@layer refract.tokens`" |
 | `:root` (10-34): every token at its default | A0003.4 "Root" |
 | `--ex-<path>` names | A0010.6 "A token: `--<prefix>-<path>`" |
@@ -74,7 +74,7 @@ Shape and key order are `../../expected/css-only/manifest.json`'s. Records: ADR 
 |---|---|
 | `manifest: 1` | A0005.1 "versioned (`"manifest": 1`)" |
 | `theme`: `extras`, `ex`, `composed`, `:root` | A0005.2 `theme` (prefix, strategy, root, layer names); name and prefix from `../refract.config.ts`; `:root` is the default root |
-| `theme.layers` (25 names) | C38 (Q498): every name in every build, in A0004.7's order, no `dN` (no scope); equal to `theme.css`'s statement (checked by a test). The worked-example golden had the 9-name Q303.1 list; it was re-cut in T0.S8 (step 60c) to this list plus the `.d1` children (finding F1) |
+| `theme.layers` (32 names) | C38 (Q498): every name in every build, in A0004.7's order, with the `.d1` children (Q864); equal to `theme.css`'s statement (checked by a test). The worked-example golden had the 9-name Q303.1 list; it was re-cut in T0.S8 (step 60c) to this list plus the `.d1` children (finding F1) |
 | `modes.density`: `data-ex-density`, `["comfortable","compact"]`, default `comfortable`, no `bind`, no `scheme` | A0005.2 `modes`; A0003.1 the short form: first value is the default, nothing bound, no scheme; attribute `data-<prefix>-<mode>` (A0004.1) |
 | no `fonts` key | A0005.2: `fonts` only for a face with `preload: true`; the theme has none (the css-only golden has none either) |
 | `components` in theme key order; parts in written order | pick P4 (same order rule as `theme.css`) |

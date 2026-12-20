@@ -1,0 +1,130 @@
+// The rules of theme.css (ADR 0010 decision 2, ADR 0007 decisions 1 and 6; M1.T6.S5): every rule the strategy result and the model's global rules give, written as `@layer <leaf> { … }` blocks in the layer
+// statement's order. A rule's selector, wrappers and layer come from `selector` and `layerOf`; its declarations from `partDeclarations` (references as `var(--…)`, a varying declaration as its generated variable).
+// Written against the output interface only. An island's file prints its token side and the page colour of its scope element (`themeSurface`), no part rules: they have no carrier yet (step 162 Open 2).
+// A rule that cannot be written (a selector over a state the context lacks, a value with no CSS form) is reported and left out; the tokens and the other rules still print (Q949).
+import { className } from "@theme-registry/refract/adapter";
+import type { Core, PrintContext, Rule, ThemeModel } from "@theme-registry/refract/adapter";
+import { layerNames } from "./layers.js";
+import { partDeclarations } from "./parts.js";
+import { containerRules } from "./selectors.js";
+import { selector } from "./selectors.js";
+import type { PrintedSelector } from "./selectors.js";
+import { selectorItems } from "./specificity.js";
+import { layerText, nameFormOf } from "./tokens.js";
+import { checkLayers, layerOf, strategyResult } from "./strategy.js";
+import { NoForm } from "./expression.js";
+import type { Names } from "./expression.js";
+import { emitFor } from "./emit.js";
+import type { Emit } from "./emit.js";
+
+type Print = Pick<PrintContext, "prefix" | "rootSize" | "options" | "report"> & Partial<Pick<PrintContext, "root">>;
+
+/** One rule ready to write: its layer, its selectors with their at-rules, and its declaration lines. */
+interface Piece {
+  layer: string;
+  selectors: readonly PrintedSelector[];
+  lines: readonly string[];
+  source: string;
+}
+
+/** One block: the wrappers nested outermost first, then the selector list (one item to a line), the lines. */
+function block(wrappers: readonly string[], items: readonly string[], lines: readonly string[], depth: number, out: Emit): string {
+  const [wrapper, ...rest] = wrappers;
+  return wrapper !== undefined ? out.at(wrapper, [block(rest, items, lines, depth + 1, out)], depth) : out.rule(items, lines, depth);
+}
+
+/** A rule as text: the selectors that share their at-rules are one list; a different wrapper is a block of its own (the hover half). */
+function pieceText(p: Piece, depth: number, out: Emit): string[] {
+  const groups = new Map<string, { wrappers: readonly string[]; items: string[] }>();
+  for (const s of p.selectors) {
+    const key = s.wrappers.join("\0");
+    const g = groups.get(key) ?? { wrappers: s.wrappers, items: [] };
+    for (const i of selectorItems(s.selector)) if (!g.items.includes(i)) g.items.push(i);
+    groups.set(key, g);
+  }
+  return [...groups.values()].map((g) => block(g.wrappers, g.items, p.lines, depth, out));
+}
+
+/** A rule's declaration lines; a value with no CSS form leaves the rule out, reported by the caller (a bug of the printer is thrown, not reported). */
+function lineText(make: () => string[], rule: Rule, skipped: { rule: Rule; why: string }[]): string[] | undefined {
+  try {
+    return make();
+  } catch (e) {
+    if (!(e instanceof NoForm)) throw e;
+    skipped.push({ rule, why: e.message });
+    return undefined;
+  }
+}
+
+export interface RuleSections {
+  /** Per leaf layer in statement order: the blocks of its rules. */
+  layers: { layer: string; blocks: string[] }[];
+  /** What was left out, each with a reason: a rule with no CSS form or no carrier. */
+  skipped: { rule: Rule; why: string }[];
+}
+
+/** The text of the `@layer` blocks of every rule the model has, in the statement's order (`""` when it has none). */
+export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: number, min = false): RuleSections & { text: string } {
+  const prefix = ctx.prefix;
+  const out: Emit = emitFor(min);
+  const n: Names = { core, prefix, rootSize: ctx.rootSize, nameForm: nameFormOf(core.values(model)), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
+  const skipped: RuleSections["skipped"] = [];
+  const pieces: Piece[] = [];
+
+  // the components' part rules, in the strategy's print order (forced-colors fixes behind the option)
+  const strategy = strategyResult(model, core, ctx);
+  const established = new Map<string, string>(); // part class -> its container declaration, written on the part's first base rule
+  const anchors: Piece[] = [];
+  // declared containers' anchors first, then those a component's `container: true` named after itself, in component order (the extras golden's P15)
+  const named = (c: { name: string; establishedBy?: readonly { component: string }[] }): boolean => (c.establishedBy ?? []).length > 0 && (c.establishedBy ?? []).every((e) => e.component === c.name);
+  for (const c of [...model.context.containers].sort((a, b) => Number(named(a)) - Number(named(b)))) {
+    for (const r of containerRules(c, prefix)) {
+      const decl = `${r.declaration};`;
+      const own = (c.establishedBy ?? []).find((e) => `.${className(e.component, { prefix, part: e.part })}` === r.selector);
+      if (own !== undefined) established.set(`${own.component}.${own.part}`, decl);
+      else anchors.push({ layer: "refract.base.parts", selectors: [{ selector: r.selector, wrappers: [] }], lines: [decl], source: `containers.${c.name}` });
+    }
+  }
+  pieces.push(...anchors);
+  skipped.push(...strategy.skipped);
+  for (const r of strategy.rules) {
+    const mine = established.get(r.part);
+    const base = mine !== undefined && r.layer === "refract.base.parts" && Object.keys(r.rule.condition).length === 0;
+    const lines = lineText(() => partDeclarations(r.rule, model, core, n), r.rule, skipped);
+    if (lines === undefined) continue;
+    if (base) established.delete(r.part);
+    pieces.push({ layer: r.layer, selectors: r.selectors, lines: base ? [mine, ...lines] : lines, source: r.rule.source });
+  }
+  // a part that establishes a container and has no base rule: its own rule, so the container still exists
+  for (const [part, decl] of established) pieces.push({ layer: "refract.base.parts", selectors: [{ selector: `.${className(part.slice(0, part.indexOf(".")), { prefix, part: part.slice(part.indexOf(".") + 1) })}`, wrappers: [] }], lines: [decl], source: `containers.${part}` });
+
+  // the globals: the reset, the elements, themeSurface, the accessibility entries and the reduced-motion floor (model order)
+  for (const rule of model.rules) {
+    if (rule.owner.kind !== "global") continue;
+    let printed: PrintedSelector[] | undefined;
+    try {
+      printed = selector(rule, model, core, { prefix, ...(ctx.root !== undefined && { root: ctx.root }) });
+    } catch (e) {
+      skipped.push({ rule, why: e instanceof Error ? e.message : String(e) });
+      continue;
+    }
+    if (printed === undefined) {
+      skipped.push({ rule, why: "it prints through variables" });
+      continue;
+    }
+    const lines = lineText(() => partDeclarations(rule, model, core, n), rule, skipped);
+    if (lines === undefined || lines.length === 0) continue;
+    pieces.push({ layer: layerOf(rule, model), selectors: printed, lines, source: rule.source });
+  }
+  for (const { rule, why } of skipped)
+    ctx.report({ code: "css.not-yet", path: rule.source, level: "warning", problem: `the css adapter does not print the rule ${rule.source}: ${why}`, fix: "it is printed when the state or value reaches what the adapter can write; remove the rule to silence this" });
+  checkLayers(pieces.map((p) => ({ layer: p.layer, rule: { source: p.source } })), deepest);
+
+  const names = layerNames(deepest);
+  const layers = names.flatMap((layer) => {
+    const mine = pieces.filter((p) => p.layer === layer);
+    return mine.length === 0 ? [] : [{ layer, blocks: mine.flatMap((p) => pieceText(p, 1, out)) }];
+  });
+  const text = layers.map((l) => layerText(out, l.layer, l.blocks)).join(out.min ? "" : "\n");
+  return { layers, skipped, text };
+}

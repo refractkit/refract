@@ -27,11 +27,11 @@ const statement = (): string[] => {
 };
 
 describe("extras golden: theme.css", () => {
-  it("parses with canonCss and starts with the layer statement of 25 names (C38)", () => {
+  it("parses with canonCss and starts with the layer statement of 32 names (C38, with the d1 children, Q864)", () => {
     const lines = canonCss(css);
     expect(lines.length).toBeGreaterThan(10);
     expect(lines[0]).toMatch(/^@layer! (?!MISPLACED)/);
-    expect(statement()).toHaveLength(25);
+    expect(statement()).toHaveLength(32);
     expect(lines[0]).toBe(`@layer! ${statement().join(", ")}`);
   });
 });
@@ -153,12 +153,12 @@ describe("extras golden: json form", () => {
 // Review fixes (docs/reviews/2026-12-16-m1-t0-s8-extras-golden.md, M2, M4, m2): checks that derive the expectation
 // from the records or from extras.ts, so a wrong file fails, not only a malformed one.
 describe("extras golden: derived checks", () => {
-  it("prints C38's layer list: every name, in ADR 0004 decision 7's order, no dN (no scope)", () => {
+  it("prints C38's layer list: every name, in ADR 0004 decision 7's order, with the `.d1` children (ADR 0007 d6, Q864)", () => {
     const bands = ["base", "interactive", "selected", "invalid-disabled"];
     const c38 = [
-      "refract.tokens", "refract.reset", "refract.globals.rules", "refract.globals.scopes",
-      ...bands.flatMap((b) => ["parts", "instances", "scopes", "utilities"].map((k) => `refract.${b}.${k}`)),
-      "refract.scopes", "refract.env.floor", "refract.env.globals", "refract.env.parts", "refract.env.utilities",
+      "refract.tokens", "refract.reset", "refract.globals.rules", "refract.globals.scopes", "refract.globals.scopes.d1",
+      ...bands.flatMap((b) => ["parts", "instances", "scopes", "scopes.d1", "utilities"].map((k) => `refract.${b}.${k}`)),
+      "refract.scopes", "refract.scopes.runtime", "refract.scopes.d1", "refract.env.floor", "refract.env.globals", "refract.env.parts", "refract.env.utilities",
     ];
     expect(statement()).toEqual(c38);
   });

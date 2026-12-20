@@ -97,13 +97,16 @@ function agree(a: string | undefined, b: string | undefined): boolean {
   return dE([+x[1]!, +x[2]!, +x[3]!], [+y[1]!, +y[2]!, +y[3]!]) <= 0.05 && Math.abs(+(x[4] ?? 1) - +(y[4] ?? 1)) <= 0.005;
 }
 
+/** The statement and the tokens layer of theme.css: the oracle resolves custom properties, and the rules after the tokens (step 165) hold selectors its resolver does not read. */
+const tokensOf = (file: string): string => file.slice(0, file.indexOf("\n}\n", file.indexOf("@layer refract.tokens {")) + 3);
+
 /** Per mode combination and tree: where `theme.css` + the patch disagrees with the child build (`wrong`), which tokens differ between the parent and the child (`differs`), and which variables the patch declares. */
 function compare(files: Record<string, string>, data: Data, patch: string, child: Record<string, string>, cls?: string, island = false) {
   const isl = (f: Record<string, string>): string[] => (island ? [f["scopes/blue.css"]!] : []);
-  const before = parseSheets(files["theme.css"]!, ...isl(files));
-  const patched = parseSheets(files["theme.css"]!, ...isl(files), patch);
+  const before = parseSheets(tokensOf(files["theme.css"]!), ...isl(files));
+  const patched = parseSheets(tokensOf(files["theme.css"]!), ...isl(files), patch);
   // the island file is the deployed one (the parent's): it was built against the parent, and an island keeps what it re-declares, so the child's own main sheet with that file is what the page shows
-  const wanted = parseSheets(child["theme.css"]!, ...isl(files));
+  const wanted = parseSheets(tokensOf(child["theme.css"]!), ...isl(files));
   const attr = (data as unknown as { scopes: Record<string, { attribute: string }> }).scopes["blue"]?.attribute;
   if (island && attr === undefined) throw new Error("the data has no island");
   const names = Object.values(data.tokens).map((t) => t.variable);

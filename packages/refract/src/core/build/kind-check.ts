@@ -9,6 +9,7 @@ import type { Context, Expr, Token } from "../model/types.js";
 import { isPlain } from "../schema/builder.js";
 import { BASE_KINDS } from "../kinds.js";
 import { slotData } from "../subsystem.js";
+import { keyframesName } from "../names/index.js";
 import type { KindProblem, KindSpec, Subsystem } from "../subsystem.js";
 
 const msg = (code: Code, path: string, problem: string, fix: string): Message => ({ code, level: CODES[code].level, path, problem, fix });
@@ -90,6 +91,28 @@ export function checkNameKinds(subsystems: readonly Subsystem[], base: readonly 
     if (entry?.reference !== "name" || !own.has(t.path)) continue;
     if (own.get(t.path) !== canon(t.value))
       out.push(msg("build.name-kind-revalued", t.source ?? t.path, `${scope === "" ? "" : `${scope}.`}${t.path} is read by its name, and this scope gives it another value than the theme's`, `remove it from the scope.${entry.revaluedFix ? ` ${entry.revaluedFix}` : ""}`));
+  }
+  return out;
+}
+
+/** What a name the page reads as a keyword (CSS-wide, or a word of the `animation` shorthand) would be mistaken for. */
+const KEYWORDS = new Set(["initial", "inherit", "unset", "revert", "revert-layer", "default", "none", "infinite", "normal", "reverse", "alternate", "alternate-reverse", "forwards", "backwards", "both", "running", "paused", "ease", "ease-in", "ease-out", "ease-in-out", "linear", "step-start", "step-end"]);
+
+/**
+ * A token of the `name` reference form prints its name, `<prefix>-<name>` (ADR 0008 d3, Q951): the printed name is an identifier and no keyword, because `animation: none 1s` or `animation-name: infinite`
+ * would read it as the keyword. An error at the token, with the way out: rename it, or set a prefix.
+ */
+export function checkNameForms(subsystems: readonly Subsystem[], tokens: readonly Token[], prefix = ""): Message[] {
+  const out: Message[] = [];
+  for (const t of tokens) {
+    const [domain, key] = t.path.split(".") as [string, string | undefined];
+    const sub = subsystems.find((s) => s.key === domain);
+    const spec = sub && key !== undefined ? sub.schema[key] ?? sub.schema["*"] : undefined;
+    const entry = sub && spec && spec.tag === "token" ? kindEntry(sub, spec.kind) : undefined;
+    if (entry?.reference !== "name") continue;
+    const printed = keyframesName(t.path.split(".").slice(2).join("-"), { prefix });
+    const why = KEYWORDS.has(printed.toLowerCase()) ? `a CSS keyword (${printed})` : !/^-?[A-Za-z_\u0080-\uffff][\w\u0080-\uffff-]*$/.test(printed) ? `not a CSS identifier (${printed})` : undefined;
+    if (why !== undefined) out.push(msg("name.invalid", t.source ?? t.path, `${t.path} is read by its name, which prints as ${printed}: ${why}, and a page would read it as something else`, `rename ${t.path.split(".").slice(2).join(".")}, or set a prefix in the config (prefix: "df" prints df-${printed})`));
   }
   return out;
 }

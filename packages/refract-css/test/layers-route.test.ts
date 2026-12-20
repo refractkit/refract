@@ -167,14 +167,8 @@ describe("item 2: no rule in a layer with sub-layers", () => {
     expect(() => checkLayers(rows, depth)).not.toThrow();
     counts.rules += rows.length;
     for (const x of rows) counts.layers.add(x.layer);
-    // strategyResult runs the check on what it prints; a preset's own state (`closed`) is not in the context's vocabulary yet, so selector() throws there: that gap is not the layers'
-    if (core !== undefined)
-      try {
-        strategyResult(m, core, { prefix: "df" });
-      } catch (e) {
-        expect(String(e)).toMatch(/is not in the context's vocabulary/);
-        counts.vocabulary.push(short(file));
-      }
+    // strategyResult runs the check on what it prints; a preset's own state (`closed`) is not in the context's vocabulary yet, so the rule that reads it is left out and listed in `skipped` (Q949), not thrown
+    if (core !== undefined && strategyResult(m, core, { prefix: "df" }).skipped.length > 0) counts.vocabulary.push(short(file));
   });
   it("the corpus reached every kind of leaf", () => {
     if (dir === undefined) return;

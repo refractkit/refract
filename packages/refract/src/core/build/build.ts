@@ -63,7 +63,7 @@ import { checkPrintedNames, padNames, tokenNames, toggleNames, runChecks, runStr
 import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { settingsContext, unitDefaults } from "../subsystem.js";
-import { checkKinds, checkNameKinds } from "./kind-check.js";
+import { checkKinds, checkNameForms, checkNameKinds } from "./kind-check.js";
 import { externalPaths, liveNotLiteral, liveTables, reportLive } from "./live.js";
 import { reportModes, withPadding } from "./padding.js";
 import type { BrandReport, BuildSummary } from "./padding.js";
@@ -527,7 +527,7 @@ const tokensStage: StageFn = (s) => {
   const r = buildTokens(s.merged as RawThemeInput, s.context!, { grammar: s.grammar, units });
   const ran = runTokens(subs, s.merged!, { grammar: s.grammar, context: s.context!, units, ...(s.fresh && { fresh: s.fresh }) }, r.tokens, r.messages);
   s.tokens = ran.value;
-  emit(s, [...ran.messages, ...checkPrintedNames([...tokenNames(ran.value, s.config?.prefix), ...toggleNames(s.context!.modes, s.config?.prefix), ...padNames(s.context!.modes, s.config?.prefix)], ran.origins), ...checkKinds(subs, s.merged!, ran.value, s.context!)]);
+  emit(s, [...ran.messages, ...checkPrintedNames([...tokenNames(ran.value, s.config?.prefix), ...toggleNames(s.context!.modes, s.config?.prefix), ...padNames(s.context!.modes, s.config?.prefix)], ran.origins), ...checkKinds(subs, s.merged!, ran.value, s.context!), ...checkNameForms(subs, ran.value, s.config?.prefix)]);
   for (const b of s.brands) {
     const t = buildTokens(b.theme as RawThemeInput, b.context!, { grammar: s.grammar, units });
     const bran = runTokens(subs, b.theme, { grammar: s.grammar, context: b.context!, units, ...(b.fresh && { fresh: b.fresh }) }, t.tokens, t.messages);
@@ -722,7 +722,10 @@ const rulesStage: StageFn = (s) => {
   const found: Message[] = [];
   const t = s.merged!;
   if (t["utilities"] === true || (isPlain(t["utilities"]) && Object.keys(t["utilities"]).length > 0)) found.push(notYetKey(NOT_YET_KEYS["utilities"]!, "utilities"));
-  if (isPlain(t["presets"]) && Object.keys(t["presets"]).length > 0) found.push(notYetKey(NOT_YET_KEYS["presets"]!, "presets"));
+  // one warning per preset: its states and members are not in the context's vocabulary yet, so a rule that reads one is not printed (Q949)
+  if (isPlain(t["presets"]))
+    for (const name of Object.keys(t["presets"]))
+      found.push(msg("build.not-yet", `presets.${name}`, `the preset ${name} is not supported yet: its states and selectors are not applied (arrives in ${whenOf(NOT_YET_KEYS["presets"]!)})`, "remove it, or keep it: it is skipped until then"));
   emit(s, found);
   const env = { grammar: s.grammar, context: s.context!, units: unitDefaults(s.grammars.subsystems) };
   const structures = runStructures(s.grammars.subsystems, t, env);
@@ -1032,6 +1035,8 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
       const ctx = {
         out: folder(theme.out ?? config.out, instance.subpath),
         options: instance.options,
+        minify: instance.minify,
+        ...(instance.banner !== undefined && { banner: instance.banner }),
         prefix: config.prefix,
         root: config.root,
         name: instance.name,

@@ -32,12 +32,11 @@ describe("scopes/blue.css against the golden's (the worked example's island)", (
     expect(errors(r)).toEqual([]);
     expect(Object.keys(files(r))).toEqual(["scopes/blue.css", "theme.css", "derivations.js", "derivations.d.ts"]);
   });
-  it("is equal to the golden per parsed rule (selector, declarations in order) but for the rules M1.T5 prints: themeSurface on the scope element", async () => {
+  it("is equal to the golden per parsed rule (selector, declarations in order), the themeSurface rule on the scope element included (step 165)", async () => {
     const got = canonCss(files(await built())["scopes/blue.css"]!);
     const want = canonCss(goldenIsland);
-    expect(want.filter(M1_T5)).toHaveLength(2); // the exclusion is exactly these two declarations: `color` and `background-color` of the themeSurface rule
-    expect(got.filter(M1_T5)).toEqual([]);
-    expect(got).toEqual(want.filter((l) => !M1_T5(l)));
+    expect(want.filter(M1_T5)).toHaveLength(2); // `color` and `background-color` of the themeSurface rule: printed since step 165
+    expect(got).toEqual(want);
     expect(got.length).toBeGreaterThan(20);
   });
   it("the layer statement is the golden's, in the island file and in theme.css alike", async () => {
@@ -48,16 +47,18 @@ describe("scopes/blue.css against the golden's (the worked example's island)", (
   it("every rule is (0,1,0), the root block's selector is the brand attribute, the copies are under :where, and there are no brand toggles", async () => {
     const text = files(await built())["scopes/blue.css"]!;
     const selectors = [...text.matchAll(/^ {2}([^\n{]+) \{$/gm)].map((m) => m[1]!);
-    expect(selectors).toEqual(['[data-df-brand="blue"]', '[data-df-brand="blue"] :where([data-df-theme="light"])', '[data-df-brand="blue"] :where([data-df-theme="dark"])']);
+    // the root block, the themeSurface rule on the same element, then the copies
+    expect(selectors).toEqual(['[data-df-brand="blue"]', '[data-df-brand="blue"]', '[data-df-brand="blue"] :where([data-df-theme="light"])', '[data-df-brand="blue"] :where([data-df-theme="dark"])']);
     for (const s of selectors) expect(specificityOf(s), s).toEqual([0, 1, 0]);
     expect(text).not.toMatch(/--df-brand-/);
     expect(text).toContain("@layer refract.scopes.d1 {");
   });
-  it("the themeSurface rule is a note, once, saying why the island has no page colour yet", async () => {
+  it("the island's component rules are a note, once: they have no carrier yet (step 162 Open 2); the page colour of its scope element is printed", async () => {
     const r = await built();
     const n = r.messages.filter((m) => m.code === "css.not-yet" && m.path === "brands.blue");
     expect(n.map((m) => m.level)).toEqual(["note"]);
-    expect(n[0]!.problem).toContain("themeSurface");
+    expect(n[0]!.problem).toContain("no carrier");
+    expect(n[0]!.problem).toContain("page colour");
   });
   it("bytes of the island file: raw and gzip (reported)", async () => {
     const text = files(await built())["scopes/blue.css"]!;

@@ -14,7 +14,9 @@ import { readCssVariables, readJson } from "../src/readers.ts";
 import { describeConformance } from "../src/vitest.ts";
 import { readToy } from "./toy-reader.ts";
 
-const cssName = (path: string, core: { variableName(p: string, o?: { prefix?: string }): string }, env: { prefix: string }): string => core.variableName(path, { prefix: env.prefix });
+// a keyframes token prints as `@keyframes <prefix>-<name>` (the name reference form), every other token as its variable
+const cssName = (path: string, core: { variableName(p: string, o?: { prefix?: string }): string; keyframesName(n: string, o?: { prefix?: string }): string }, env: { prefix: string }): string =>
+  path.split(".")[1] === "keyframes" ? core.keyframesName(path.split(".").slice(2).join("-"), { prefix: env.prefix }) : core.variableName(path, { prefix: env.prefix });
 
 describeConformance(toy, readToy);
 describeConformance(css, readCssVariables, { expectedName: cssName });
@@ -32,8 +34,8 @@ describe("what the suite looked at", () => {
       expect(r.counts["clash"], a.name).toBe(1);
       for (const k of ["color", "length", "time", "shadow", "easing", "fontFamily", "fontWeight", "lineHeight", "opacity", "ratio", "strokeStyle"]) expect(r.counts[`kind:${k}`], `${a.name} ${k}`).toBeGreaterThan(0);
       expect(r.skipped.some((s) => s.includes("responsive values"))).toBe(true);
-      // gradient, transition, animation, keyframes are presence-only where the adapter lists them: counted, not hidden
-      if (a === json) expect(r.counts["presenceOnly"], a.name).toBeGreaterThanOrEqual(4);
+      // gradient, transition, animation, keyframes are presence-only where the adapter lists them: counted, not hidden (the css adapter lists them since step 165)
+      if (a === json || a === css) expect(r.counts["presenceOnly"], a.name).toBeGreaterThanOrEqual(4);
       else expect(r.skipped.filter((s) => /^kind (gradient|transition|animation|keyframes)/.test(s))).toHaveLength(4);
     }
   }, 120_000);

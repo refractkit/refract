@@ -295,9 +295,6 @@ describe("T6.S4: the examples build with the fix on", () => {
     const spy = defineAdapter({ ...css, print: (m, c, ctx) => ((model = m), (core = c), css.print(m, c, ctx)) });
     await build(structuredClone(t), { prefix: "df", adapters: [{ use: "css", forcedColors: true, skip: ["keyframes", "animation", "transition", "gradient"] }] } as never, { adapters: { css: spy } } as never);
     if (model === undefined || core === undefined) return;
-    // a preset's states the vocabulary lacks stop the plain strategy too (layers-route.test.ts): the same failure, not the fix's
-    const plain = ((): unknown => { try { return strategyResult(model!, core!, { prefix: "df" }); } catch (e) { return e; } })();
-    if (plain instanceof Error) return void expect(() => strategyResult(model!, core!, { prefix: "df", options: { forcedColors: true } })).toThrow(/is not in the context.s vocabulary/);
     const res = strategyResult(model, core, { prefix: "df", options: { forcedColors: true } });
     expect(res.rules.filter((r) => r.derived !== undefined).every((r) => r.layer === "refract.env.parts" && r.selectors.every((s) => s.wrappers.at(-1) === "@media (forced-colors: active)"))).toBe(true);
     all.set(file.replace(/^.*(subsystem-examples|golden)\//, ""), res.rules.filter((r) => (r.rule.condition.env ?? []).includes("forced-colors")).map((r) => `${r.derived ?? "own"}: ${r.selectors.map((s) => ws(s.selector)).join(", ")} { ${r.rule.declarations.map((d) => d.property).join(", ")} }`));
