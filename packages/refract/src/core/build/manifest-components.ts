@@ -76,6 +76,8 @@ interface Env {
   /** Whether a kind's references print its name (no variable): such a reference is no read. */
   readonly named: (kind: string) => boolean;
   readonly lists: ReadonlyMap<string, readonly Item[]>;
+  /** The build's variable namespaces: a token's variable, and a path-form `external` name (Q1022). */
+  readonly namespaces: Readonly<Record<string, string>>;
 }
 
 /** A variable an expression reads, named as the CSS family prints it (a token's, a component variable, an `external`, a `var`); first-seen order. */
@@ -84,11 +86,11 @@ function readsOf(e: Expr, env: Env, out: string[]): void {
   walkExpr(e, (x) => {
     const n = x as Expr;
     if (n.kind === "ref") {
-      if (!env.named(env.tokens.get(n.path)?.kind ?? "")) add(variableName(n.path, { prefix: env.prefix }));
+      if (!env.named(env.tokens.get(n.path)?.kind ?? "")) add(variableName(n.path, { prefix: env.prefix, namespaces: env.namespaces }));
     } else if (n.kind === "local") {
       const p = n.path.split(".");
       add(p[1] === "mixins" ? mixinVarName(p[2]!, p.slice(3).join("."), { prefix: env.prefix }) : componentVarName(p[1]!, p.slice(2).join("."), { prefix: env.prefix }));
-    } else if (n.kind === "external") add(n.name.startsWith("--") ? n.name : variableName(n.name, env.model.context.external === undefined ? {} : { prefix: env.model.context.external.prefix }));
+    } else if (n.kind === "external") add(n.name.startsWith("--") ? n.name : variableName(n.name, env.model.context.external === undefined ? { namespaces: env.namespaces } : { prefix: env.model.context.external.prefix, namespaces: env.namespaces }));
     else if (n.kind === "var") add(n.name);
     return undefined;
   });
@@ -259,9 +261,9 @@ function stateAttributesOf(names: ReadonlySet<string>, context: Context): Record
 }
 
 /** `components` (ADR 0005 decision 2). `classes`: part (`button.root`) to its class string from an adapter, else the anchor. */
-export function componentsOf(model: ThemeModel, raw: Dict, prefix: string, named: (kind: string) => boolean, classes: Readonly<Record<string, string>>, lists: ReadonlyMap<string, readonly Item[]>, varies?: Map<string, Record<string, string[]>>): Dict {
+export function componentsOf(model: ThemeModel, raw: Dict, prefix: string, named: (kind: string) => boolean, classes: Readonly<Record<string, string>>, lists: ReadonlyMap<string, readonly Item[]>, varies?: Map<string, Record<string, string[]>>, namespaces: Readonly<Record<string, string>> = {}): Dict {
   const context = model.context;
-  const env: Env = { model, prefix, tokens: tokensOf(model), named, lists };
+  const env: Env = { model, prefix, tokens: tokensOf(model), named, lists, namespaces };
   const out: Dict = {};
   const comps = isPlain(raw["components"]) ? (raw["components"] as Dict) : {};
   for (const [name, c] of Object.entries(comps)) {
@@ -349,8 +351,8 @@ export function elementsOf(model: ThemeModel, raw: Dict, prefix: string): Dict {
 }
 
 /** `structures.<domain>.<setting>.<name>` (ADR 0005 decision 8): the model's `layout.structures.columns.row` is grouped by kind first; `container` has no name level. */
-export function structuresOf(model: ThemeModel, prefix: string, named: (kind: string) => boolean, lists: ReadonlyMap<string, readonly Item[]>): Dict {
-  const env: Env = { model, prefix, tokens: tokensOf(model), named, lists };
+export function structuresOf(model: ThemeModel, prefix: string, named: (kind: string) => boolean, lists: ReadonlyMap<string, readonly Item[]>, namespaces: Readonly<Record<string, string>> = {}): Dict {
+  const env: Env = { model, prefix, tokens: tokensOf(model), named, lists, namespaces };
   const context = model.context;
   const out: Dict = {};
   const owners = new Map<string, Rule[]>();

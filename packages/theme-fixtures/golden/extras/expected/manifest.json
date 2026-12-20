@@ -50,7 +50,7 @@
             "properties": {
               "container": { "conditions": ["base"], "axes": [], "reads": [] },
               "display": { "conditions": ["base"], "axes": [], "reads": [] },
-              "background": { "conditions": ["base"], "axes": [], "reads": ["--ex-colors-page"] }
+              "background": { "conditions": ["base"], "axes": [], "reads": ["--ex-color-page"] }
             }
           },
           "attributes": ["data-ex-card-size", "data-ex-density"],
@@ -67,9 +67,9 @@
             "aria": [],
             "data": [],
             "properties": {
-              "padding-inline": { "conditions": ["base", "lg", "max-sm"], "axes": [], "reads": ["--ex-card-pad", "--ex-layout-spacing-lg", "--ex-layout-spacing-xs"] },
-              "padding-block": { "conditions": ["base", "mode.density=compact"], "axes": [], "reads": ["--ex-layout-spacing-sm", "--ex-layout-spacing-xs"] },
-              "color": { "conditions": ["within(root/any(hover,focus-within))"], "axes": [], "reads": ["--ex-colors-brand"] },
+              "padding-inline": { "conditions": ["base", "lg", "max-sm"], "axes": [], "reads": ["--ex-card-pad", "--ex-spacing-lg", "--ex-spacing-xs"] },
+              "padding-block": { "conditions": ["base", "mode.density=compact"], "axes": [], "reads": ["--ex-spacing-sm", "--ex-spacing-xs"] },
+              "color": { "conditions": ["within(root/any(hover,focus-within))"], "axes": [], "reads": ["--ex-color-brand"] },
               "font-size": { "conditions": ["within(root/size=sm)"], "axes": ["size"], "reads": [] }
             }
           },
@@ -89,7 +89,7 @@
             "properties": {
               "display": { "conditions": ["base", "md"], "axes": [], "reads": [] },
               "padding": { "conditions": ["base"], "axes": [], "reads": ["--ex-card-pad"] },
-              "gap": { "conditions": ["@panel/md"], "axes": [], "reads": ["--ex-layout-spacing-md"] }
+              "gap": { "conditions": ["@panel/md"], "axes": [], "reads": ["--ex-spacing-md"] }
             }
           },
           "attributes": ["data-ex-density"],
@@ -118,8 +118,8 @@
             "data": [],
             "properties": {
               "display": { "conditions": ["base"], "axes": [], "reads": [] },
-              "background": { "conditions": ["base"], "axes": [], "reads": ["--ex-colors-veil"] },
-              "animation": { "conditions": ["base"], "axes": [], "reads": ["--ex-animation-animations-fade-in"] }
+              "background": { "conditions": ["base"], "axes": [], "reads": ["--ex-color-veil"] },
+              "animation": { "conditions": ["base"], "axes": [], "reads": ["--ex-animate-fade-in"] }
             }
           },
           "attributes": ["data-ex-menu-kind"],
@@ -136,7 +136,7 @@
             "aria": [],
             "data": [],
             "properties": {
-              "padding-inline": { "conditions": ["base", "within(root/kind=inset)"], "axes": ["kind"], "reads": ["--ex-layout-spacing-sm", "--ex-layout-spacing-lg"] }
+              "padding-inline": { "conditions": ["base", "within(root/kind=inset)"], "axes": ["kind"], "reads": ["--ex-spacing-sm", "--ex-spacing-lg"] }
             }
           },
           "attributes": [],
@@ -165,7 +165,7 @@
             "data": [],
             "properties": {
               "display": { "conditions": ["base"], "axes": [], "reads": [] },
-              "gap": { "conditions": ["base"], "axes": [], "reads": ["--ex-layout-spacing-gap"] }
+              "gap": { "conditions": ["base"], "axes": [], "reads": ["--ex-spacing-gap"] }
             }
           },
           "attributes": ["data-ex-density"],
@@ -191,12 +191,12 @@
             "aria": [],
             "data": [],
             "properties": {
-              "padding-inline": { "conditions": ["base"], "axes": [], "reads": ["--ex-layout-spacing-md"] },
-              "background": { "conditions": ["base", "hover", "tone=accent", "tone=accent:hover"], "axes": ["tone"], "reads": ["--ex-colors-brand", "--ex-colors-brand-soft"] },
-              "color": { "conditions": ["base"], "axes": [], "reads": ["--ex-colors-white"] },
-              "font-family": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-font-family"] },
-              "font-weight": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-font-weight-bold"] },
-              "transition": { "conditions": ["base"], "axes": [], "reads": ["--ex-animation-transitions-fade"] },
+              "padding-inline": { "conditions": ["base"], "axes": [], "reads": ["--ex-spacing-md"] },
+              "background": { "conditions": ["base", "hover", "tone=accent", "tone=accent:hover"], "axes": ["tone"], "reads": ["--ex-color-brand", "--ex-color-brand-soft"] },
+              "color": { "conditions": ["base"], "axes": [], "reads": ["--ex-color-white"] },
+              "font-family": { "conditions": ["base"], "axes": [], "reads": ["--ex-font"] },
+              "font-weight": { "conditions": ["base"], "axes": [], "reads": ["--ex-font-weight-bold"] },
+              "transition": { "conditions": ["base"], "axes": [], "reads": ["--ex-transition-fade"] },
               "outline-offset": { "conditions": ["focus-visible"], "axes": [], "reads": [] },
               "opacity": { "conditions": ["disabled"], "axes": [], "reads": [] }
             }
@@ -289,8 +289,8 @@
             "aria": [],
             "data": [],
             "properties": {
-              "font-family": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-font-family-display"] },
-              "padding-inline": { "conditions": ["@sheet/md"], "axes": [], "reads": ["--ex-layout-spacing-md"] }
+              "font-family": { "conditions": ["base"], "axes": [], "reads": ["--ex-font-display"] },
+              "padding-inline": { "conditions": ["@sheet/md"], "axes": [], "reads": ["--ex-spacing-md"] }
             }
           },
           "attributes": [],
@@ -317,8 +317,8 @@
             "data": [],
             "properties": {
               "display": { "conditions": ["base"], "axes": [], "reads": [] },
-              "padding-inline": { "conditions": ["base", "lg", "size=cozy", "md:size=compact", "md:size=cozy", "md:size=roomy", "lg:size=compact", "lg:size=cozy", "lg:size=roomy"], "axes": ["size"], "reads": ["--ex-layout-spacing-sm", "--ex-layout-spacing-lg", "--ex-layout-spacing-md"] },
-              "font-weight": { "conditions": ["size=roomy", "size=roomy:hover", "md:size=compact", "md:size=compact:hover", "md:size=cozy", "md:size=cozy:hover", "md:size=roomy", "md:size=roomy:hover", "lg:size=compact", "lg:size=compact:hover", "lg:size=cozy", "lg:size=cozy:hover", "lg:size=roomy", "lg:size=roomy:hover"], "axes": ["size"], "reads": ["--ex-typography-font-weight-bold", "--ex-typography-font-weight"] }
+              "padding-inline": { "conditions": ["base", "lg", "size=cozy", "md:size=compact", "md:size=cozy", "md:size=roomy", "lg:size=compact", "lg:size=cozy", "lg:size=roomy"], "axes": ["size"], "reads": ["--ex-spacing-sm", "--ex-spacing-lg", "--ex-spacing-md"] },
+              "font-weight": { "conditions": ["size=roomy", "size=roomy:hover", "md:size=compact", "md:size=compact:hover", "md:size=cozy", "md:size=cozy:hover", "md:size=roomy", "md:size=roomy:hover", "lg:size=compact", "lg:size=compact:hover", "lg:size=cozy", "lg:size=cozy:hover", "lg:size=roomy", "lg:size=roomy:hover"], "axes": ["size"], "reads": ["--ex-font-weight-bold", "--ex-font-weight"] }
             }
           },
           "attributes": ["data-ex-badge-size", "data-ex-badge-size-md", "data-ex-badge-size-lg"],
@@ -353,8 +353,8 @@
             "data": [],
             "properties": {
               "display": { "conditions": ["base"], "axes": [], "reads": [] },
-              "padding": { "conditions": ["base", "sm:fit=snug", "sm:fit=airy", "md:fit=snug", "md:fit=airy", "lg:fit=snug", "lg:fit=airy"], "axes": ["fit"], "reads": ["--ex-layout-spacing-sm"] },
-              "padding-inline": { "conditions": ["fit=airy", "sm:fit=airy", "md:fit=airy", "lg:fit=airy"], "axes": ["fit"], "reads": ["--ex-layout-spacing-lg"] }
+              "padding": { "conditions": ["base", "sm:fit=snug", "sm:fit=airy", "md:fit=snug", "md:fit=airy", "lg:fit=snug", "lg:fit=airy"], "axes": ["fit"], "reads": ["--ex-spacing-sm"] },
+              "padding-inline": { "conditions": ["fit=airy", "sm:fit=airy", "md:fit=airy", "lg:fit=airy"], "axes": ["fit"], "reads": ["--ex-spacing-lg"] }
             }
           },
           "attributes": ["data-ex-tag-fit", "data-ex-tag-fit-sm", "data-ex-tag-fit-md", "data-ex-tag-fit-lg"],
@@ -384,28 +384,28 @@
   "structures": {},
   "utilities": {},
   "tokens": {
-    "colors.brand": { "variable": "--ex-colors-brand", "kind": "color" },
-    "colors.brand.soft": { "variable": "--ex-colors-brand-soft", "kind": "color" },
-    "colors.white": { "variable": "--ex-colors-white", "kind": "color" },
-    "colors.ink": { "variable": "--ex-colors-ink", "kind": "color" },
-    "colors.page": { "variable": "--ex-colors-page", "kind": "color" },
-    "colors.veil": { "variable": "--ex-colors-veil", "kind": "color" },
-    "typography.fontFamily": { "variable": "--ex-typography-font-family", "kind": "fontFamily" },
-    "typography.fontFamily.display": { "variable": "--ex-typography-font-family-display", "kind": "fontFamily" },
-    "typography.fontWeight": { "variable": "--ex-typography-font-weight", "kind": "fontWeight" },
-    "typography.fontWeight.bold": { "variable": "--ex-typography-font-weight-bold", "kind": "fontWeight" },
-    "layout.spacing": { "variable": "--ex-layout-spacing", "kind": "length" },
-    "layout.spacing.xs": { "variable": "--ex-layout-spacing-xs", "kind": "length" },
-    "layout.spacing.sm": { "variable": "--ex-layout-spacing-sm", "kind": "length" },
-    "layout.spacing.md": { "variable": "--ex-layout-spacing-md", "kind": "length" },
-    "layout.spacing.lg": { "variable": "--ex-layout-spacing-lg", "kind": "length" },
-    "layout.spacing.gap": { "variable": "--ex-layout-spacing-gap", "kind": "length" },
-    "animation.duration": { "variable": "--ex-animation-duration", "kind": "time" },
-    "animation.duration.fast": { "variable": "--ex-animation-duration-fast", "kind": "time" },
-    "animation.easing": { "variable": "--ex-animation-easing", "kind": "easing" },
+    "colors.brand": { "variable": "--ex-color-brand", "kind": "color" },
+    "colors.brand.soft": { "variable": "--ex-color-brand-soft", "kind": "color" },
+    "colors.white": { "variable": "--ex-color-white", "kind": "color" },
+    "colors.ink": { "variable": "--ex-color-ink", "kind": "color" },
+    "colors.page": { "variable": "--ex-color-page", "kind": "color" },
+    "colors.veil": { "variable": "--ex-color-veil", "kind": "color" },
+    "typography.fontFamily": { "variable": "--ex-font", "kind": "fontFamily" },
+    "typography.fontFamily.display": { "variable": "--ex-font-display", "kind": "fontFamily" },
+    "typography.fontWeight": { "variable": "--ex-font-weight", "kind": "fontWeight" },
+    "typography.fontWeight.bold": { "variable": "--ex-font-weight-bold", "kind": "fontWeight" },
+    "layout.spacing": { "variable": "--ex-spacing", "kind": "length" },
+    "layout.spacing.xs": { "variable": "--ex-spacing-xs", "kind": "length" },
+    "layout.spacing.sm": { "variable": "--ex-spacing-sm", "kind": "length" },
+    "layout.spacing.md": { "variable": "--ex-spacing-md", "kind": "length" },
+    "layout.spacing.lg": { "variable": "--ex-spacing-lg", "kind": "length" },
+    "layout.spacing.gap": { "variable": "--ex-spacing-gap", "kind": "length" },
+    "animation.duration": { "variable": "--ex-duration", "kind": "time" },
+    "animation.duration.fast": { "variable": "--ex-duration-fast", "kind": "time" },
+    "animation.easing": { "variable": "--ex-ease", "kind": "easing" },
     "animation.keyframes.fade-in": { "variable": null, "kind": "keyframes" },
-    "animation.animations.fade-in": { "variable": "--ex-animation-animations-fade-in", "kind": "animation" },
-    "animation.transitions.fade": { "variable": "--ex-animation-transitions-fade", "kind": "transition" }
+    "animation.animations.fade-in": { "variable": "--ex-animate-fade-in", "kind": "animation" },
+    "animation.transitions.fade": { "variable": "--ex-transition-fade", "kind": "transition" }
   },
   "peers": {},
   "outputs": {

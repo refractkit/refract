@@ -51,7 +51,7 @@ describe("1. refract build", () => {
     expect(r.out).toMatch(/^css: \d+\.\d kB, \d+\.\d kB gzip, \d+\.\d kB brotli, \d+ rules?$/m); // one plain line per CSS instance, beside derivations:
     expect(r.code).toBe(0);
     const css = readFileSync(join(dir, "refract", "theme.css"), "utf8");
-    expect(css).toContain("--acme-colors-ink");
+    expect(css).toContain("--acme-color-ink");
     expect(css).toMatch(/--acme-[a-z-]*spacing/);
     expect(r.out).toMatch(/wrote 11 files to \.\/refract/); // theme.css, derivations.js and its types, _runtime.js and its types, index.js and its types, manifest.json, diagnostics.json, raw.js and its types
   });
@@ -566,7 +566,7 @@ describe("5. the built bin (a real node process)", () => {
       const r = await run(dir, "build");
       expect(r.out).toMatch(/island b: depth 1, re-declares \d+ tokens?$/m);
       expect(r.out).not.toContain("scope element");
-      expect(readFileSync(join(dir, "refract", "scopes", "b.css"), "utf8")).toContain("--app-colors-alias:");
+      expect(readFileSync(join(dir, "refract", "scopes", "b.css"), "utf8")).toContain("--app-color-alias:");
     });
 
     it("a themes entry with route: mode becomes a value of the brand mode, with its selector printed beside the attribute block", async () => {
@@ -610,7 +610,7 @@ describe("step 168 (Q961): manifest.json is always written, `--only` included", 
     expect(Object.keys(manifest(dir)["tokens"])).not.toContain("colors.paper");
     writeFileSync(join(dir, "theme.json"), JSON.stringify({ format: 2, colors: { ink: "#111111", paper: "#fafafa" }, layout: { spacing: { base: 4, scale: { md: 4 } } } }));
     expect((await run(dir, "build", "--only", "min")).code).toBe(0);
-    expect(manifest(dir)["tokens"]["colors.paper"]).toEqual({ variable: "--acme-colors-paper", kind: "color" });
+    expect(manifest(dir)["tokens"]["colors.paper"]).toEqual({ variable: "--acme-color-paper", kind: "color" });
   });
   it("a manifest that cannot be written is cli.write-failed at manifest.json", async () => {
     const dir = project({ "refract.config.json": CONFIG, "theme.json": THEME, "package.json": '{"name":"@acme/app"}' });

@@ -10,10 +10,10 @@ export default defineTheme({
     brand: { base: "oklch(62% 0.16 255)", harmony: "complement" },
     "brand-complement": "#d97706",
     // a child of the source named like a member: `colors.info.complement` and the member `colors.info-complement`
-    // both print `--hm-colors-info-complement`
+    // both print `--hm-color-info-complement`
     info: { base: "oklch(65% 0.1 220)", harmony: "complement", complement: "#c2410c" },
     // members renamed to ladder labels: `colors.tri-500` and the ladder step `colors.tri.500` both print
-    // `--hm-colors-tri-500` (likewise 600)
+    // `--hm-color-tri-500` (likewise 600)
     tri: { base: "oklch(60% 0.12 300)", ladder: true, harmony: { triadic: ["500", "600"] } },
   },
 });

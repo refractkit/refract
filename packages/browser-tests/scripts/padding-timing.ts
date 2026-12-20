@@ -49,7 +49,7 @@ async function time(sheet: string, modes: Record<string, string[]>, mode: string
   const [from, to] = [modes[mode]![0]!, modes[mode]![1]!];
   const names = Object.keys(modes);
   const length = names.find((m) => m !== "theme")!;
-  const nodes = Array.from({ length: NODES }, (_, i) => `<div style="background-color:var(--df-colors-${names[i % names.length]}${i % COLOURS});padding-left:var(--df-layout-gutters-${length})">x</div>`).join("");
+  const nodes = Array.from({ length: NODES }, (_, i) => `<div style="background-color:var(--df-color-${names[i % names.length]}${i % COLOURS});padding-left:var(--df-gutter-${length})">x</div>`).join("");
   const page = `<!doctype html><html><head><meta charset="utf-8"><style>${sheet}*{transition:none!important}</style></head><body>${nodes}</body></html>`;
   const firsts: number[] = [], hots: number[] = [];
   for (let p = 0; p < PAGES; p++) {

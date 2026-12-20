@@ -1,4 +1,4 @@
   .ex-badge {
     display: inline-flex;
-    padding-inline: var(--ex-layout-spacing-sm);
+    padding-inline: var(--ex-spacing-sm);
   }

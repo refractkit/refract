@@ -161,9 +161,9 @@ function closure(data: Data, seeds: R): Set<string> {
 
 const SETS: { name: string; seeds: R; pair?: true; same: string[] }[] = [
   // the same lightness as the violet seed: a ladder anchors its curve on the seed's lightness, `retheme` keeps the step lightnesses the build computed (ADR 0003 decision 9, "a tenant seed far from the ladder's anchor stretches the ladder")
-  { name: "the brand colour", seeds: { colors: { violet: { base: "oklch(56% 0.16 200)" } } }, same: ["--df-colors-accent-on", "--df-colors-tone-on-fill"] },
-  { name: "a scale ratio with precision (and the bases of two scales)", seeds: { typography: { fontSize: { base: 18, scale: { ratio: 1.333 } } }, layout: { spacing: { base: 5 } } }, same: ["--df-typography-font-size-xs"] },
-  { name: "a light/dark pair on a moded colour", seeds: { colors: { edge: { base: ["#cc3366", "#ffaacc"] } } }, pair: true, same: ["--df-colors-edge-on"] },
+  { name: "the brand colour", seeds: { colors: { violet: { base: "oklch(56% 0.16 200)" } } }, same: ["--df-color-accent-on", "--df-color-tone-on-fill"] },
+  { name: "a scale ratio with precision (and the bases of two scales)", seeds: { typography: { fontSize: { base: 18, scale: { ratio: 1.333 } } }, layout: { spacing: { base: 5 } } }, same: ["--df-text-xs"] },
+  { name: "a light/dark pair on a moded colour", seeds: { colors: { edge: { base: ["#cc3366", "#ffaacc"] } } }, pair: true, same: ["--df-color-edge-on"] },
 ];
 
 describe("retheme(seeds).css over theme.css equals a child build with the same seeds, per mode combination (the oracle)", () => {
@@ -244,7 +244,7 @@ describe("the oracle can fail", () => {
     expect(compare(files, m["data"] as Data, patch, child).wrong).toEqual([]);
     const rootOnly = patch.slice(0, patch.indexOf("  :root :where(")) + "}\n";
     expect(compare(files, m["data"] as Data, rootOnly, child).wrong.length).toBeGreaterThan(0);
-    const seedOnly = patch.replace(/^ {4}--df-colors-edge-(soft|on|line):.*\n/gm, "");
+    const seedOnly = patch.replace(/^ {4}--df-color-edge-(soft|on|line):.*\n/gm, "");
     expect(seedOnly).not.toBe(patch);
     expect(compare(files, m["data"] as Data, seedOnly, child).wrong.length).toBeGreaterThan(0);
   });
@@ -259,11 +259,11 @@ describe("what css and vars hold", () => {
     expect(patch).not.toContain("@media");
     expect(patch).not.toContain(":not(:where(");
     // the changed seed itself is plain in S's rule (a colour seed with no mode table); a token that varies by the theme is the toggle expression, as the island file prints it
-    expect(patch).toMatch(/--df-colors-violet: oklch\(0\.56 0\.0952 200\);/);
-    expect(patch).toMatch(/--df-colors-accent-subtle: var\(--df-theme-light, var\(--df-colors-violet-100\)\) var\(--df-theme-dark, var\(--df-colors-violet-700\)\);/);
+    expect(patch).toMatch(/--df-color-violet: oklch\(0\.56 0\.0952 200\);/);
+    expect(patch).toMatch(/--df-color-accent-subtle: var\(--df-theme-light, var\(--df-color-violet-100\)\) var\(--df-theme-dark, var\(--df-color-violet-700\)\);/);
     // a copy inside a mode is that mode's value, plain when the token depends on no other mode
     const dark = patch.slice(patch.indexOf(':root :where([data-df-theme="dark"])'));
-    expect(dark).toContain("--df-colors-accent-subtle: var(--df-colors-violet-700);");
+    expect(dark).toContain("--df-color-accent-subtle: var(--df-color-violet-700);");
     // an island is a build-time form: no declaration of it
     expect(patch).not.toContain("data-df-brand");
   });
@@ -282,15 +282,15 @@ describe("what css and vars hold", () => {
     const m = await loadModule(r.outputs["css"] as Record<string, string>);
     const out = m["retheme"]({ colors: { brand: { base: "#cc3366" }, ink: "#222222", edge: { base: ["#cc3366", "#ffaacc"] } }, typography: { fontSize: { base: 18, scale: { ratio: 1.333 } } }, layout: { spacing: { base: 5 } } }) as { css: string; vars: Record<string, string> };
     // live (a live seed has no mode table): the brand seed, the scale's base and its ratio; not the plain ink or spacing seeds, not the moded edge
-    expect(Object.keys(out.vars).sort()).toEqual(["--df-colors-brand", "--df-typography-font-size", "--df-typography-font-size-px", "--df-typography-font-size-ratio"]);
+    expect(Object.keys(out.vars).sort()).toEqual(["--df-color-brand", "--df-text", "--df-text-px", "--df-text-ratio"]);
     // Q842: the unitless px token the rounded steps read moves with the base
-    expect(out.vars["--df-typography-font-size-px"]).toBe("18");
-    expect(out.vars["--df-colors-brand"]).toMatch(/^oklch\(/);
-    expect(out.vars["--df-typography-font-size"]).toBe("1.125rem");
-    expect(out.vars["--df-typography-font-size-ratio"]).toBe("1.333");
+    expect(out.vars["--df-text-px"]).toBe("18");
+    expect(out.vars["--df-color-brand"]).toMatch(/^oklch\(/);
+    expect(out.vars["--df-text"]).toBe("1.125rem");
+    expect(out.vars["--df-text-ratio"]).toBe("1.333");
     for (const [name, value] of Object.entries(out.vars)) expect(out.css, name).toContain(`${name}: ${value};`);
     // a live tree is re-declared as its expression, for the browser to recompute
-    expect(out.css).toMatch(/--df-typography-font-size-lg: calc\(/);
+    expect(out.css).toMatch(/--df-text-lg: calc\(/);
   });
 });
 
@@ -326,7 +326,7 @@ describe("errors", () => {
     expect(() => m["retheme"]({ typography: { fontFamily: { mono: "x; } body { display: none" } } })).toThrow(/cannot hold ; \{ \} < or a line break/);
     expect(() => m["retheme"]({ typography: { fontFamily: { mono: "a</style>" } } })).toThrow(/cannot hold/);
     expect(() => m["retheme"]({ typography: { fontFamily: { mono: "a\nb" } } })).toThrow(/cannot hold/);
-    expect(m["retheme"]({ typography: { fontFamily: { mono: "Georgia, serif" } } }).css).toContain("--df-typography-font-family-mono: Georgia, serif;");
+    expect(m["retheme"]({ typography: { fontFamily: { mono: "Georgia, serif" } } }).css).toContain("--df-font-mono: Georgia, serif;");
   });
   it("Q843: a pair is [the mode's default value, its other value] as the raw theme writes it; the { light, dark } object is a structured value", async () => {
     const m = await loadModule(await run(await withPair()));
@@ -339,10 +339,10 @@ describe("errors", () => {
   it("Q841: a bare value on a moded seed replaces both sides, as a child theme does", async () => {
     const m = await loadModule(await run(await withPair()));
     const { css: patch } = m["retheme"]({ colors: { edge: { base: "#cc3366" } } }) as { css: string };
-    const line = (block: string): string => new RegExp(`${block.replace(/[()[\]"=]/g, "\\$&")} \\{[^}]*?(--df-colors-edge: [^;]*;)`).exec(patch)![1]!;
+    const line = (block: string): string => new RegExp(`${block.replace(/[()[\]"=]/g, "\\$&")} \\{[^}]*?(--df-color-edge: [^;]*;)`).exec(patch)![1]!;
     const light = line(':root :where([data-df-theme="light"])');
     expect(line(':root :where([data-df-theme="dark"])')).toBe(light);
-    expect(light).toMatch(/^--df-colors-edge: oklch\(0\.5[0-9]* /);
+    expect(light).toMatch(/^--df-color-edge: oklch\(0\.5[0-9]* /);
   });
   it("round 2: a dotted key, a key named toString, a pair of three, a ratio of 1 or less and a length of 0 are errors naming the path (Q853, findings 12, 13)", async () => {
     const m = await module();
@@ -385,7 +385,7 @@ describe("the printed module", () => {
     expect(files["derivations.js"]).not.toContain("function normalize");
     const m = await loadModule(files);
     const out = m["retheme"]({ layout: { spacing: { base: 5 } } }) as { css: string };
-    expect(out.css).toContain("--df-layout-spacing: 5px;");
-    expect(out.css).toContain("--df-layout-spacing-lg: 30px;");
+    expect(out.css).toContain("--df-spacing: 5px;");
+    expect(out.css).toContain("--df-spacing-lg: 30px;");
   });
 });

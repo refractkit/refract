@@ -23,6 +23,6 @@ export { isColor, isLength, isNumber, isString } from "./core/output/index.js";
 /** @experimental */
 export type { NameOptions } from "./core/names/index.js";
 export {
-  anchorName, attributeName, camel, containerAnchorName, identifier, className, componentVarName, kebab, keyframesName, mixinVarName, modeAttributeName, partVarName, pxSeedName, segments, toggleName, variableName,
+  anchorName, attributeName, camel, containerAnchorName, identifier, className, componentVarName, kebab, keyframesName, mixinVarName, modeAttributeName, partVarName, segments, toggleName,
 } from "./core/names/index.js";
 export { layerNames } from "./core/names/layers.js";

@@ -35,7 +35,7 @@ describe("the extras golden whole (keyframes, animation and transition tokens)",
     const lines = (t: string): string[] => canonCss(t);
     const want = lines(readFileSync(golden("extras", "expected", "theme.css"), "utf8"));
     expect(want.some((l) => l.includes("@keyframes ex-fade-in"))).toBe(true);
-    expect(want.some((l) => l.includes("--ex-animation-transitions-fade: opacity var(--ex-animation-duration-fast) var(--ex-animation-easing)"))).toBe(true);
+    expect(want.some((l) => l.includes("--ex-transition-fade: opacity var(--ex-duration-fast) var(--ex-ease)"))).toBe(true);
     expect([...lines(file)].sort()).toEqual([...want].sort());
     // the part rules are in the strategy's order (Q940), the golden's is one component at a time; everything else is in the golden's order
     const rest = (l: string[]): string[] => l.filter((x) => !/^@layer refract\.(base|interactive|selected|invalid-disabled|env)\.(parts|instances)/.test(x));
@@ -49,25 +49,25 @@ describe("transition, animation, gradient and keyframes print as CSS", () => {
     const t = await run(theme({ transitions: { fade: { property: "opacity", duration: { ref: "animation.duration.fast" }, timingFunction: { ref: "animation.easing" } }, both: { property: ["opacity", "boxShadow"], duration: 150, delay: 50 }, none: "none" } }));
     expect(t.errors).toEqual([]);
     const r = root(t.file);
-    expect(r.get("--df-animation-transitions-fade")).toBe("opacity var(--df-animation-duration-fast) var(--df-animation-easing)");
-    expect(r.get("--df-animation-transitions-both")).toBe("opacity 150ms 50ms, box-shadow 150ms 50ms");
-    expect(r.get("--df-animation-transitions-none")).toBe("none");
+    expect(r.get("--df-transition-fade")).toBe("opacity var(--df-duration-fast) var(--df-ease)");
+    expect(r.get("--df-transition-both")).toBe("opacity 150ms 50ms, box-shadow 150ms 50ms");
+    expect(r.get("--df-transition-none")).toBe("none");
   });
   it("an animation: the times, the timing function, the keyframes name with the prefix, the count, direction and fill; a delay with no duration is 0ms first", async () => {
     const t = await run(theme({ keyframes: { "fade-in": { from: { opacity: 0 }, to: { opacity: 1 } } }, animations: { a: { keyframes: "fade-in" }, b: { keyframes: "fade-in", duration: 300, timingFunction: "linear", delay: 20, iterationCount: "infinite", direction: "alternate", fillMode: "both" }, c: { keyframes: "fade-in", delay: 40 } } }));
     expect(t.errors).toEqual([]);
     const r = root(t.file);
-    expect(r.get("--df-animation-animations-a")).toBe("var(--df-animation-duration) var(--df-animation-easing) df-fade-in");
-    expect(r.get("--df-animation-animations-b")).toBe("300ms linear 20ms df-fade-in infinite alternate both");
-    expect(r.get("--df-animation-animations-c")).toBe("var(--df-animation-duration) var(--df-animation-easing) 40ms df-fade-in");
+    expect(r.get("--df-animate-a")).toBe("var(--df-duration) var(--df-ease) df-fade-in");
+    expect(r.get("--df-animate-b")).toBe("300ms linear 20ms df-fade-in infinite alternate both");
+    expect(r.get("--df-animate-c")).toBe("var(--df-duration) var(--df-ease) 40ms df-fade-in");
   });
   it("keyframes: an @keyframes block in the tokens layer, no variable; offsets as written, camelCase properties kebab-case, a reference as var(); a reference to the token is its name", async () => {
     const t = await run(theme({ keyframes: { "slide-up": { from: { opacity: 0, transform: { join: ["translateY(", { ref: "layout.spacing.md" }, ")"] } }, to: { opacity: 1, backgroundColor: { ref: "colors.sky" } } }, pulse: { "0%, 100%": { transform: "scale(1)" }, "50%": { transform: "scale(1.06)" } } } }, { components: { panel: { css: { animationName: { ref: "animation.keyframes.pulse" } } } } }));
     expect(t.errors).toEqual([]);
     expect(t.file).not.toContain("--df-animation-keyframes");
     const lines = canonCss(t.file, { layer: "refract.tokens", statement: false }).filter((l) => l.includes("@keyframes"));
-    expect(lines).toContain("@layer refract.tokens > @keyframes df-slide-up | from | transform: translateY(var(--df-layout-spacing-md))");
-    expect(lines).toContain("@layer refract.tokens > @keyframes df-slide-up | to | background-color: var(--df-colors-sky)");
+    expect(lines).toContain("@layer refract.tokens > @keyframes df-slide-up | from | transform: translateY(var(--df-spacing-md))");
+    expect(lines).toContain("@layer refract.tokens > @keyframes df-slide-up | to | background-color: var(--df-color-sky)");
     expect(lines).toContain("@layer refract.tokens > @keyframes df-pulse | 0%, 100% | transform: scale(1)");
     expect(canonCss(t.file).some((l) => l.endsWith("| animation-name: df-pulse"))).toBe(true);
   });
@@ -75,46 +75,46 @@ describe("transition, animation, gradient and keyframes print as CSS", () => {
     const t = await run({ colors: { ink: "#111111", sky: "#3366ff" }, effects: { gradient: { lin: { angle: 135, stops: [{ color: { ref: "colors.ink" } }, { color: { ref: "colors.sky" }, position: 1 }] }, rad: { type: "radial", shape: "circle", position: [50, 40], stops: [{ color: { ref: "colors.ink" }, position: 0.25 }, { color: { ref: "colors.sky" } }] }, con: { type: "conic", angle: 90, stops: [{ color: { ref: "colors.ink" } }, { color: { ref: "colors.sky" } }] } } } });
     expect(t.errors).toEqual([]);
     const r = root(t.file);
-    expect(r.get("--df-effects-gradient-lin")).toBe("linear-gradient(135deg, var(--df-colors-ink), var(--df-colors-sky) 100%)");
-    expect(r.get("--df-effects-gradient-rad")).toBe("radial-gradient(circle at 50% 40%, var(--df-colors-ink) 25%, var(--df-colors-sky))");
-    expect(r.get("--df-effects-gradient-con")).toBe("conic-gradient(from 90deg, var(--df-colors-ink), var(--df-colors-sky))");
+    expect(r.get("--df-gradient-lin")).toBe("linear-gradient(135deg, var(--df-color-ink), var(--df-color-sky) 100%)");
+    expect(r.get("--df-gradient-rad")).toBe("radial-gradient(circle at 50% 40%, var(--df-color-ink) 25%, var(--df-color-sky))");
+    expect(r.get("--df-gradient-con")).toBe("conic-gradient(from 90deg, var(--df-color-ink), var(--df-color-sky))");
   });
 });
 
 describe("ADR 0008 decision 3's both-forms table, in its CSS forms (one test per row)", () => {
   it("row 1: a folding kind, resolved: the resolved value (oklch)", async () => {
     const r = root((await run({ colors: { ink: "#111111", soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } })).file);
-    expect(r.get("--df-colors-soft")).toBe("oklch(0.1776 0 0 / 0.5)");
+    expect(r.get("--df-color-soft")).toBe("oklch(0.1776 0 0 / 0.5)");
   });
   it("row 2: a folding kind in a live seed's tree: the expression, over the seed's variable", async () => {
     const r = root((await run({ colors: { brand: { base: "#0a5", live: true }, soft: { ref: "colors.brand", modifiers: [{ alpha: 0.5 }] } } })).file);
-    expect(r.get("--df-colors-soft")).toBe("oklch(from var(--df-colors-brand) l c h / 0.5)");
+    expect(r.get("--df-color-soft")).toBe("oklch(from var(--df-color-brand) l c h / 0.5)");
   });
   it("row 3: a generator's step outside a live tree, and a bare reference to its seed: the resolved value", async () => {
     const r = root((await run({ layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } }, sizes: { gap: { ref: "layout.spacing" } } } })).file);
-    expect(r.get("--df-layout-spacing-md")).toBe("16px");
-    expect(r.get("--df-layout-sizes-gap")).toBe("var(--df-layout-spacing)");
+    expect(r.get("--df-spacing-md")).toBe("16px");
+    expect(r.get("--df-sizes-gap")).toBe("var(--df-spacing)");
   });
   it("row 4: anything over { external }, { var } or currentColor: the expression", async () => {
     const t = await run({ external: { prefix: "host" }, colors: { page: { external: "colors.surface" }, veil: { ref: "colors.page", modifiers: [{ alpha: 0.5 }] }, mine: { var: "--mine" } } });
     expect(t.errors).toEqual([]);
     const r = root(t.file);
-    expect(r.get("--df-colors-page")).toBe("var(--host-colors-surface)");
-    expect(r.get("--df-colors-veil")).toBe("oklch(from var(--df-colors-page) l c h / 0.5)");
-    expect(r.get("--df-colors-mine")).toBe("var(--mine)");
+    expect(r.get("--df-color-page")).toBe("var(--host-color-surface)");
+    expect(r.get("--df-color-veil")).toBe("oklch(from var(--df-color-page) l c h / 0.5)");
+    expect(r.get("--df-color-mine")).toBe("var(--mine)");
   });
   it("row 5: another kind, through functions with a live form: the expression", async () => {
     const r = root((await run({ layout: { spacing: { base: 4, live: true, scale: { md: 4 } }, sizes: { gap: { ref: "layout.spacing.md", modifiers: [{ add: "2px" }] } } } })).file);
-    expect(r.get("--df-layout-sizes-gap")).toBe("calc(var(--df-layout-spacing-md) + 2px)");
+    expect(r.get("--df-sizes-gap")).toBe("calc(var(--df-spacing-md) + 2px)");
   });
   it("row 6: another kind, through a function with no live form: the resolved value (core sets `print`, the printer follows it; no shipped non-colour function lacks a live form, so the entry is as core would set it)", async () => {
     const { defineAdapter } = await import("@theme-registry/refract/adapter");
     const flipped = defineAdapter({ ...css, print: (m, c, ctx) => css.print(m, { ...c, values: (x) => c.values(x).map((e) => (e.path === "layout.sizes.gap" ? { ...e, print: "resolved" as const } : e)) }, ctx) });
     const theme = { format: 2, layout: { spacing: { base: 4, scale: { md: 4 } }, sizes: { gap: { ref: "layout.spacing.md", modifiers: [{ add: "2px" }] } } } };
     const r = await build(theme as never, { prefix: "df", adapters: ["css"] } as never, { adapters: { css: flipped } } as never);
-    expect(root(r.outputs["css"]!["theme.css"] as string).get("--df-layout-sizes-gap")).toBe("18px");
+    expect(root(r.outputs["css"]!["theme.css"] as string).get("--df-sizes-gap")).toBe("18px");
     // as core sets it: an expression, a live form on `add`
-    expect(root((await run(theme)).file).get("--df-layout-sizes-gap")).toBe("calc(var(--df-layout-spacing-md) + 2px)");
+    expect(root((await run(theme)).file).get("--df-sizes-gap")).toBe("calc(var(--df-spacing-md) + 2px)");
   });
   it("a kind with no CSS form keeps the capability error: a kind the adapter does not list fails the instance, naming it", async () => {
     const { css: base } = await import("../src/index.ts");

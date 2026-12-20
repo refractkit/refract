@@ -1,13 +1,13 @@
   [data-df-tone="danger"] {
-    --df-colors-tone: var(--df-colors-danger);
-    --df-colors-tone-fill-hover: var(--df-colors-danger-hover);
-    --df-colors-tone-fill-pressed: var(--df-colors-danger-pressed);
-    --df-colors-tone-on-fill: var(--df-colors-danger-on);
-    --df-colors-tone-tint: var(--df-colors-danger-subtle);
-    --df-colors-tone-tint-hover: var(--df-colors-danger-subtle-hover);
-    --df-colors-tone-tint-pressed: var(--df-colors-danger-subtle-pressed);
-    --df-colors-tone-text: var(--df-colors-danger-text);
-    --df-colors-tone-line: var(--df-colors-danger);
+    --df-color-tone: var(--df-color-danger);
+    --df-color-tone-fill-hover: var(--df-color-danger-hover);
+    --df-color-tone-fill-pressed: var(--df-color-danger-pressed);
+    --df-color-tone-on-fill: var(--df-color-danger-on);
+    --df-color-tone-tint: var(--df-color-danger-subtle);
+    --df-color-tone-tint-hover: var(--df-color-danger-subtle-hover);
+    --df-color-tone-tint-pressed: var(--df-color-danger-subtle-pressed);
+    --df-color-tone-text: var(--df-color-danger-text);
+    --df-color-tone-line: var(--df-color-danger);
     --df-tone-accent: var(--_,);
     --df-tone-neutral: var(--_,);
     --df-tone-danger: initial;

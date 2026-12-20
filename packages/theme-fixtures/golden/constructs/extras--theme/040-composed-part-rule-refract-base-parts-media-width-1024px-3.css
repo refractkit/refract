@@ -1,24 +1,24 @@
   @media (width >= 1024px) {
     .ex-badge:where([data-ex-badge-size-md="compact"]) {
-      padding-inline: var(--ex-layout-spacing-lg);
+      padding-inline: var(--ex-spacing-lg);
     }
 
     .ex-badge:where([data-ex-badge-size-md="roomy"]) {
-      padding-inline: var(--ex-layout-spacing-lg);
+      padding-inline: var(--ex-spacing-lg);
     }
 
     .ex-badge:where([data-ex-badge-size-lg="compact"]) {
-      padding-inline: var(--ex-layout-spacing-lg);
+      padding-inline: var(--ex-spacing-lg);
       font-weight: revert-layer;
     }
 
     .ex-badge:where([data-ex-badge-size-lg="cozy"]) {
-      padding-inline: var(--ex-layout-spacing-md);
+      padding-inline: var(--ex-spacing-md);
       font-weight: revert-layer;
     }
 
     .ex-badge:where([data-ex-badge-size-lg="roomy"]) {
-      padding-inline: var(--ex-layout-spacing-lg);
-      font-weight: var(--ex-typography-font-weight-bold);
+      padding-inline: var(--ex-spacing-lg);
+      font-weight: var(--ex-font-weight-bold);
     }
   }

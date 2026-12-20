@@ -1,5 +1,5 @@
   :root,
   [data-df-theme] {
-    color: var(--df-colors-text);
-    background-color: var(--df-colors-surface);
+    color: var(--df-color-text);
+    background-color: var(--df-color-surface);
   }

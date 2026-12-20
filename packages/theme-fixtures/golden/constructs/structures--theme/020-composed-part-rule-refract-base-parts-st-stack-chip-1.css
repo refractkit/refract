@@ -1,5 +1,5 @@
   .st-stack-chip {
     display: inline-flex;
     flex-direction: row;
-    gap: var(--st-layout-spacing-xs);
+    gap: var(--st-spacing-xs);
   }

@@ -1,5 +1,5 @@
-// M1.T6.S16 run 2 (ADR 0010 decision 1, R-OUT-4, "the override surface"): a source variable set by hand moves what reads it live and nothing else. Set inline on the root, `--df-colors-brand` moves its alias and the live derived colour over it
-// (relative colour); `--df-layout-spacing` moves the steps of a `live` scale and an alias of one of them; a plain scale's steps (resolved) and a colour resolved from a seed (a ladder step) stay. In three engines; the oracle is the model's value
+// M1.T6.S16 run 2 (ADR 0010 decision 1, R-OUT-4, "the override surface"): a source variable set by hand moves what reads it live and nothing else. Set inline on the root, `--df-color-brand` moves its alias and the live derived colour over it
+// (relative colour); `--df-spacing` moves the steps of a `live` scale and an alias of one of them; a plain scale's steps (resolved) and a colour resolved from a seed (a ladder step) stay. In three engines; the oracle is the model's value
 // (for the scale: the step's factor on the new seed) or the engine's own reading of the literal the variable now holds.
 import { describe, expect, it } from "vitest";
 import { built } from "../src/fixture.ts";
@@ -26,10 +26,10 @@ const NEW_FIXED = "oklch(40% 0.1 20)";
 describe("the override surface: a changed variable moves what reads it live", () => {
   it("prints the forms the check means to test", async () => {
     const sheet = await built(theme, "df");
-    expect(sheet.css).toMatch(/--df-colors-brand-soft: oklch\(from var\(--df-colors-brand\) l c h \/ 0\.5\)/); // a live derived colour
-    expect(sheet.css).toMatch(/--df-layout-spacing-md: calc\(/); // a live step
-    expect(sheet.css).toMatch(/--df-layout-gutters-md: 24px/); // a plain step, resolved (6 x 4)
-    expect(sheet.css).toMatch(/--df-colors-link: var\(--df-colors-brand\)/); // an alias
+    expect(sheet.css).toMatch(/--df-color-brand-soft: oklch\(from var\(--df-color-brand\) l c h \/ 0\.5\)/); // a live derived colour
+    expect(sheet.css).toMatch(/--df-spacing-md: calc\(/); // a live step
+    expect(sheet.css).toMatch(/--df-gutter-md: 24px/); // a plain step, resolved (6 x 4)
+    expect(sheet.css).toMatch(/--df-color-link: var\(--df-color-brand\)/); // an alias
   });
   describe.each(ENGINES)("%s", (engine) => {
     it("the alias, the live derived colour and the live scale steps move; the plain steps and the resolved ladder step stay", async () => {

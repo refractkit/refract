@@ -31,7 +31,7 @@ describe("a bound on/off mode", () => {
     root.walkRules('[data-df-dense]:not(:where([data-df-dense="false"]))', (x) => void (on = x));
     expect(on).toBeDefined();
     expect(decls(rule)).toEqual(decls(on!));
-    expect(decls(rule)).toContain("--df-colors-border: oklch(0 0 0)");
+    expect(decls(rule)).toContain("--df-color-border: oklch(0 0 0)");
     // no other binding: the off block is not bound
     expect(file.match(/@media/g)).toHaveLength(1);
     expect(file.indexOf("@media")).toBeGreaterThan(file.indexOf(":root {"));

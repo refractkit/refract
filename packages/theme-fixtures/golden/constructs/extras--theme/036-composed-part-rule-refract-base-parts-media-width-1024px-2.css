@@ -1,5 +1,5 @@
   @media (width >= 1024px) {
     .ex-badge {
-      padding-inline: var(--ex-layout-spacing-lg);
+      padding-inline: var(--ex-spacing-lg);
     }
   }

@@ -150,10 +150,10 @@ describe("the build's errors for a live tree", () => {
   it("the sheet prints the tree as relative colour over the seed's variable, and the build lists it", async () => {
     const a = await attempt(themeOf(), "lv");
     expect(a.errors).toEqual([]);
-    expect(a.sheet!.css).toContain("--lv-colors-accent-hover: oklch(from var(--lv-colors-accent) calc(l + -0.1) c h);");
-    expect(a.sheet!.css).toContain("--lv-colors-wash: color-mix(in oklch, var(--lv-colors-accent) 50%, var(--lv-colors-surface));");
-    expect(a.sheet!.css).toContain("--lv-colors-second-hover: oklch(0.4432 0.1109 54.1467);"); // a resolved seed prints finished colours
-    expect(a.sheet!.css).toMatch(/\[data-lv-brand="y"\] \{\n {4}--lv-colors-brand: oklch\(0\.4582 0\.1533 255\.4427\);/); // the brand block sets the seed's variable
+    expect(a.sheet!.css).toContain("--lv-color-accent-hover: oklch(from var(--lv-color-accent) calc(l + -0.1) c h);");
+    expect(a.sheet!.css).toContain("--lv-color-wash: color-mix(in oklch, var(--lv-color-accent) 50%, var(--lv-color-surface));");
+    expect(a.sheet!.css).toContain("--lv-color-second-hover: oklch(0.4432 0.1109 54.1467);"); // a resolved seed prints finished colours
+    expect(a.sheet!.css).toMatch(/\[data-lv-brand="y"\] \{\n {4}--lv-color-brand: oklch\(0\.4582 0\.1533 255\.4427\);/); // the brand block sets the seed's variable
   });
 });
 

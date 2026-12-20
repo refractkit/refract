@@ -1,9 +1,9 @@
   [data-df-size="md"] {
-    --df-typography-font-size-control: var(--df-typography-font-size-md);
-    --df-layout-spacing-control-x: var(--df-layout-spacing-md);
-    --df-layout-spacing-control-y: var(--df-layout-spacing-xs);
-    --df-layout-sizes-control: var(--df-layout-sizes-control-md);
-    --df-borders-radius-control: var(--df-borders-radius-md);
+    --df-text-control: var(--df-text-md);
+    --df-spacing-control-x: var(--df-spacing-md);
+    --df-spacing-control-y: var(--df-spacing-xs);
+    --df-sizes-control: var(--df-sizes-control-md);
+    --df-radius-control: var(--df-radius-md);
     --df-size-sm: var(--_,);
     --df-size-md: initial;
     --df-size-lg: var(--_,);

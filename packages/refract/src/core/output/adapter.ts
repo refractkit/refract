@@ -275,6 +275,8 @@ export interface NameOptionsOf {
   prefix?: string;
   part?: string;
   condition?: string;
+  /** The variable namespaces by slot; the build binds its own, so a printer never passes it (an `external` path takes the table too, Q1022). */
+  namespaces?: Readonly<Record<string, string>>;
 }
 
 export interface AdapterSpec {

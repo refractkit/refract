@@ -84,7 +84,7 @@ describe("run 2: globals", () => {
     const r = await cssOnly();
     const island = r.outputs["css"]!["scopes/blue.css"] as string;
     expect(island).not.toMatch(/@layer refract\.(reset|globals|base|env)/);
-    expect(island).toContain("background-color: var(--df-colors-surface)");
+    expect(island).toContain("background-color: var(--df-color-surface)");
     expect(r.messages.some((m) => m.code === "css.not-yet" && m.path === "brands.blue" && m.problem.includes("no carrier"))).toBe(true);
   });
 });

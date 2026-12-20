@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { varName } from "./var-name";
 import { build } from "../src/build";
 import type { RefractConfig } from "../src/config";
 import { printSettingsOf, referenceName, referenceNameProblem, unitDefaults } from "../src/core/index";
@@ -516,11 +517,11 @@ describe("8. the golden's three shadows, from a real build, print what the golde
     },
   };
   const css = readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), "../../theme-fixtures/golden/expected/css-only/theme.css"), "utf8");
-  const asVar = (t: string): string => t.replace(/\{colors\.([a-z0-9.-]+)\}/g, (_, p: string) => `var(--df-colors-${p.replace(/\./g, "-")})`);
+  const asVar = (t: string): string => t.replace(/\{colors\.([a-z0-9.-]+)\}/g, (_, p: string) => `var(${varName(`colors.${p}`, "df")})`);
   it.each([
-    ["effects.shadow", "0 4px 8px -2px {colors.neutral.ink-10}", "--df-effects-shadow"],
-    ["effects.shadow.sm", "0 1px 2px {colors.neutral.ink-6}, 0 1px 3px {colors.neutral.ink-10}", "--df-effects-shadow-sm"],
-    ["effects.shadow.focus", "0 0 0 3px {colors.focus}", "--df-effects-shadow-focus"],
+    ["effects.shadow", "0 4px 8px -2px {colors.neutral.ink-10}", "--df-shadow"],
+    ["effects.shadow.sm", "0 1px 2px {colors.neutral.ink-6}, 0 1px 3px {colors.neutral.ink-10}", "--df-shadow-sm"],
+    ["effects.shadow.focus", "0 0 0 3px {colors.focus}", "--df-shadow-focus"],
   ])("%s prints %s, the line the golden holds", (token, text, variable) => {
     expect(printed(raw, token)).toBe(text);
     expect(css.includes(`${variable}: ${asVar(text)};`), `the golden holds ${variable}`).toBe(true);

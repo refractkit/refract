@@ -1,13 +1,13 @@
   [data-df-tone="accent"] {
-    --df-colors-tone: var(--df-colors-accent);
-    --df-colors-tone-fill-hover: var(--df-colors-accent-hover);
-    --df-colors-tone-fill-pressed: var(--df-colors-accent-pressed);
-    --df-colors-tone-on-fill: var(--df-colors-accent-on);
-    --df-colors-tone-tint: var(--df-colors-accent-subtle);
-    --df-colors-tone-tint-hover: var(--df-colors-accent-subtle-hover);
-    --df-colors-tone-tint-pressed: var(--df-colors-accent-subtle-pressed);
-    --df-colors-tone-text: var(--df-colors-accent-text);
-    --df-colors-tone-line: var(--df-colors-accent);
+    --df-color-tone: var(--df-color-accent);
+    --df-color-tone-fill-hover: var(--df-color-accent-hover);
+    --df-color-tone-fill-pressed: var(--df-color-accent-pressed);
+    --df-color-tone-on-fill: var(--df-color-accent-on);
+    --df-color-tone-tint: var(--df-color-accent-subtle);
+    --df-color-tone-tint-hover: var(--df-color-accent-subtle-hover);
+    --df-color-tone-tint-pressed: var(--df-color-accent-subtle-pressed);
+    --df-color-tone-text: var(--df-color-accent-text);
+    --df-color-tone-line: var(--df-color-accent);
     --df-tone-accent: initial;
     --df-tone-neutral: var(--_,);
     --df-tone-danger: var(--_,);

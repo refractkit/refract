@@ -1,5 +1,5 @@
   body {
     margin: 0;
-    font-family: var(--df-typography-font-family);
-    line-height: var(--df-typography-line-height);
+    font-family: var(--df-font);
+    line-height: var(--df-leading);
   }

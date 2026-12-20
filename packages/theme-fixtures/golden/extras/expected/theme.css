@@ -9,33 +9,33 @@
 
 @layer refract.tokens {
   :root {
-    --ex-colors-brand: oklch(0.55 0.12 160);
-    --ex-colors-brand-soft: oklch(from var(--ex-colors-brand) l c h / 0.15);
-    --ex-colors-white: oklch(1 0 0);
-    --ex-colors-ink: oklch(0.2178 0 0);
-    --ex-colors-page: var(--host-colors-surface);
-    --ex-colors-veil: oklch(from var(--ex-colors-page) l c h / 0.5);
-    --ex-typography-font-family: Inter, system-ui, sans-serif;
-    --ex-typography-font-family-display: 'Inter Display', Inter, system-ui, sans-serif;
-    --ex-typography-font-weight: 400;
-    --ex-typography-font-weight-bold: 700;
-    --ex-layout-spacing: 4px;
-    --ex-layout-spacing-xs: 4px;
-    --ex-layout-spacing-sm: 8px;
-    --ex-layout-spacing-md: 16px;
-    --ex-layout-spacing-lg: 24px;
-    --ex-layout-spacing-gap: var(--ex-layout-spacing-md);
-    --ex-animation-duration: 200ms;
-    --ex-animation-duration-fast: 120ms;
-    --ex-animation-easing: cubic-bezier(0.2, 0, 0, 1);
-    --ex-animation-animations-fade-in: var(--ex-animation-duration) var(--ex-animation-easing) ex-fade-in;
-    --ex-animation-transitions-fade: opacity var(--ex-animation-duration-fast) var(--ex-animation-easing);
+    --ex-color-brand: oklch(0.55 0.12 160);
+    --ex-color-brand-soft: oklch(from var(--ex-color-brand) l c h / 0.15);
+    --ex-color-white: oklch(1 0 0);
+    --ex-color-ink: oklch(0.2178 0 0);
+    --ex-color-page: var(--host-color-surface);
+    --ex-color-veil: oklch(from var(--ex-color-page) l c h / 0.5);
+    --ex-font: Inter, system-ui, sans-serif;
+    --ex-font-display: 'Inter Display', Inter, system-ui, sans-serif;
+    --ex-font-weight: 400;
+    --ex-font-weight-bold: 700;
+    --ex-spacing: 4px;
+    --ex-spacing-xs: 4px;
+    --ex-spacing-sm: 8px;
+    --ex-spacing-md: 16px;
+    --ex-spacing-lg: 24px;
+    --ex-spacing-gap: var(--ex-spacing-md);
+    --ex-duration: 200ms;
+    --ex-duration-fast: 120ms;
+    --ex-ease: cubic-bezier(0.2, 0, 0, 1);
+    --ex-animate-fade-in: var(--ex-duration) var(--ex-ease) ex-fade-in;
+    --ex-transition-fade: opacity var(--ex-duration-fast) var(--ex-ease);
     --ex-density-comfortable: initial;
     --ex-density-compact: var(--_,);
   }
 
   .ex-toolbar {
-    --ex-layout-spacing-gap: var(--ex-layout-spacing-sm);
+    --ex-spacing-gap: var(--ex-spacing-sm);
     --ex-density-comfortable: var(--_,);
     --ex-density-compact: initial;
     /* padding: unread on purpose, see refract docs "Mode padding" */
@@ -43,13 +43,13 @@
   }
 
   [data-ex-density="comfortable"] {
-    --ex-layout-spacing-gap: var(--ex-layout-spacing-md);
+    --ex-spacing-gap: var(--ex-spacing-md);
     --ex-density-comfortable: initial;
     --ex-density-compact: var(--_,);
   }
 
   [data-ex-density="compact"] {
-    --ex-layout-spacing-gap: var(--ex-layout-spacing-sm);
+    --ex-spacing-gap: var(--ex-spacing-sm);
     --ex-density-comfortable: var(--_,);
     --ex-density-compact: initial;
     /* padding: unread on purpose, see refract docs "Mode padding" */
@@ -69,8 +69,8 @@
 
 @layer refract.globals.rules {
   :root {
-    color: var(--ex-colors-ink);
-    background-color: var(--ex-colors-page);
+    color: var(--ex-color-ink);
+    background-color: var(--ex-color-page);
   }
 }
 
@@ -85,14 +85,14 @@
 
   .ex-card {
     container: ex-panel / inline-size;
-    --ex-card-pad: var(--ex-layout-spacing-md);
+    --ex-card-pad: var(--ex-spacing-md);
     display: grid;
-    background: var(--ex-colors-page);
+    background: var(--ex-color-page);
   }
 
   .ex-card-header {
     padding-inline: var(--ex-card-pad);
-    --_ex-card-header-padding-block: var(--ex-density-comfortable, var(--ex-layout-spacing-sm)) var(--ex-density-compact, var(--ex-layout-spacing-xs));
+    --_ex-card-header-padding-block: var(--ex-density-comfortable, var(--ex-spacing-sm)) var(--ex-density-compact, var(--ex-spacing-xs));
     padding-block: var(--_ex-card-header-padding-block);
   }
 
@@ -103,7 +103,7 @@
 
   @media (width < 640px) {
     .ex-card-header {
-      padding-inline: var(--ex-layout-spacing-xs);
+      padding-inline: var(--ex-spacing-xs);
     }
   }
 
@@ -115,18 +115,18 @@
 
   @media (width >= 1024px) {
     .ex-card-header {
-      padding-inline: var(--ex-layout-spacing-lg);
+      padding-inline: var(--ex-spacing-lg);
     }
   }
 
   @container ex-panel (width >= 480px) {
     .ex-card-body {
-      gap: var(--ex-layout-spacing-md);
+      gap: var(--ex-spacing-md);
     }
   }
 
   .ex-card:where([data-ex-card-size="sm"]) {
-    --ex-card-pad: var(--ex-layout-spacing-sm);
+    --ex-card-pad: var(--ex-spacing-sm);
   }
 
   :where(.ex-card[data-ex-card-size="sm"]) .ex-card-header {
@@ -135,36 +135,36 @@
 
   .ex-menu {
     display: grid;
-    background: var(--ex-colors-veil);
-    animation: var(--ex-animation-animations-fade-in);
+    background: var(--ex-color-veil);
+    animation: var(--ex-animate-fade-in);
   }
 
   .ex-menu-item {
-    padding-inline: var(--ex-layout-spacing-sm);
+    padding-inline: var(--ex-spacing-sm);
   }
 
   :where(.ex-menu[data-ex-menu-kind="inset"]) > .ex-menu-item,
   :where(.ex-menu[data-ex-menu-kind="inset"]) > :where(:not(.ex-menu)) > .ex-menu-item,
   :where(.ex-menu[data-ex-menu-kind="inset"]) .ex-menu-item:where(:not(.ex-menu > .ex-menu-item, .ex-menu > :where(:not(.ex-menu)) > .ex-menu-item)) {
-    padding-inline: var(--ex-layout-spacing-lg);
+    padding-inline: var(--ex-spacing-lg);
   }
 
   .ex-toolbar {
     display: flex;
-    gap: var(--ex-layout-spacing-gap);
+    gap: var(--ex-spacing-gap);
   }
 
   .ex-button {
-    padding-inline: var(--ex-layout-spacing-md);
-    background: var(--ex-colors-brand);
-    color: var(--ex-colors-white);
-    font-family: var(--ex-typography-font-family);
-    font-weight: var(--ex-typography-font-weight-bold);
-    transition: var(--ex-animation-transitions-fade);
+    padding-inline: var(--ex-spacing-md);
+    background: var(--ex-color-brand);
+    color: var(--ex-color-white);
+    font-family: var(--ex-font);
+    font-weight: var(--ex-font-weight-bold);
+    transition: var(--ex-transition-fade);
   }
 
   .ex-button:where([data-ex-button-tone="accent"]) {
-    background: var(--ex-colors-brand-soft);
+    background: var(--ex-color-brand-soft);
   }
 
   .ex-rail {
@@ -178,115 +178,115 @@
   }
 
   .ex-sheet-title {
-    font-family: var(--ex-typography-font-family-display);
+    font-family: var(--ex-font-display);
   }
 
   @container ex-sheet (width >= 448px) {
     .ex-sheet-title {
-      padding-inline: var(--ex-layout-spacing-md);
+      padding-inline: var(--ex-spacing-md);
     }
   }
 
   .ex-badge {
     display: inline-flex;
-    padding-inline: var(--ex-layout-spacing-sm);
+    padding-inline: var(--ex-spacing-sm);
   }
 
   @media (width >= 1024px) {
     .ex-badge {
-      padding-inline: var(--ex-layout-spacing-lg);
+      padding-inline: var(--ex-spacing-lg);
     }
   }
 
   .ex-badge:where([data-ex-badge-size="cozy"]) {
-    padding-inline: var(--ex-layout-spacing-md);
+    padding-inline: var(--ex-spacing-md);
   }
 
   .ex-badge:where([data-ex-badge-size="roomy"]) {
-    font-weight: var(--ex-typography-font-weight-bold);
+    font-weight: var(--ex-font-weight-bold);
   }
 
   @media (width >= 768px) {
     .ex-badge:where([data-ex-badge-size-md="compact"]) {
-      padding-inline: var(--ex-layout-spacing-sm);
+      padding-inline: var(--ex-spacing-sm);
       font-weight: revert-layer;
     }
 
     .ex-badge:where([data-ex-badge-size-md="cozy"]) {
-      padding-inline: var(--ex-layout-spacing-md);
+      padding-inline: var(--ex-spacing-md);
       font-weight: revert-layer;
     }
 
     .ex-badge:where([data-ex-badge-size-md="roomy"]) {
-      padding-inline: var(--ex-layout-spacing-sm);
-      font-weight: var(--ex-typography-font-weight-bold);
+      padding-inline: var(--ex-spacing-sm);
+      font-weight: var(--ex-font-weight-bold);
     }
   }
 
   @media (width >= 1024px) {
     .ex-badge:where([data-ex-badge-size-md="compact"]) {
-      padding-inline: var(--ex-layout-spacing-lg);
+      padding-inline: var(--ex-spacing-lg);
     }
 
     .ex-badge:where([data-ex-badge-size-md="roomy"]) {
-      padding-inline: var(--ex-layout-spacing-lg);
+      padding-inline: var(--ex-spacing-lg);
     }
 
     .ex-badge:where([data-ex-badge-size-lg="compact"]) {
-      padding-inline: var(--ex-layout-spacing-lg);
+      padding-inline: var(--ex-spacing-lg);
       font-weight: revert-layer;
     }
 
     .ex-badge:where([data-ex-badge-size-lg="cozy"]) {
-      padding-inline: var(--ex-layout-spacing-md);
+      padding-inline: var(--ex-spacing-md);
       font-weight: revert-layer;
     }
 
     .ex-badge:where([data-ex-badge-size-lg="roomy"]) {
-      padding-inline: var(--ex-layout-spacing-lg);
-      font-weight: var(--ex-typography-font-weight-bold);
+      padding-inline: var(--ex-spacing-lg);
+      font-weight: var(--ex-font-weight-bold);
     }
   }
 
   .ex-tag {
     display: inline-block;
-    padding: var(--ex-layout-spacing-sm);
+    padding: var(--ex-spacing-sm);
   }
 
   .ex-tag:where([data-ex-tag-fit="airy"]) {
-    padding-inline: var(--ex-layout-spacing-lg);
+    padding-inline: var(--ex-spacing-lg);
   }
 
   @media (width >= 640px) {
     .ex-tag:where([data-ex-tag-fit-sm="snug"]) {
-      padding: var(--ex-layout-spacing-sm);
+      padding: var(--ex-spacing-sm);
     }
 
     .ex-tag:where([data-ex-tag-fit-sm="airy"]) {
-      padding: var(--ex-layout-spacing-sm);
-      padding-inline: var(--ex-layout-spacing-lg);
+      padding: var(--ex-spacing-sm);
+      padding-inline: var(--ex-spacing-lg);
     }
   }
 
   @media (width >= 768px) {
     .ex-tag:where([data-ex-tag-fit-md="snug"]) {
-      padding: var(--ex-layout-spacing-sm);
+      padding: var(--ex-spacing-sm);
     }
 
     .ex-tag:where([data-ex-tag-fit-md="airy"]) {
-      padding: var(--ex-layout-spacing-sm);
-      padding-inline: var(--ex-layout-spacing-lg);
+      padding: var(--ex-spacing-sm);
+      padding-inline: var(--ex-spacing-lg);
     }
   }
 
   @media (width >= 1024px) {
     .ex-tag:where([data-ex-tag-fit-lg="snug"]) {
-      padding: var(--ex-layout-spacing-sm);
+      padding: var(--ex-spacing-sm);
     }
 
     .ex-tag:where([data-ex-tag-fit-lg="airy"]) {
-      padding: var(--ex-layout-spacing-sm);
-      padding-inline: var(--ex-layout-spacing-lg);
+      padding: var(--ex-spacing-sm);
+      padding-inline: var(--ex-spacing-lg);
     }
   }
 }
@@ -300,23 +300,23 @@
 @layer refract.interactive.parts {
   @media (hover: hover) {
     :where(.ex-card:hover) .ex-card-header {
-      color: var(--ex-colors-brand);
+      color: var(--ex-color-brand);
     }
   }
 
   :where(.ex-card:focus-within) .ex-card-header {
-    color: var(--ex-colors-brand);
+    color: var(--ex-color-brand);
   }
 
   @media (hover: hover) {
     .ex-button:where(:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
-      background: var(--ex-colors-brand-soft);
+      background: var(--ex-color-brand-soft);
     }
   }
 
   @media (hover: hover) {
     .ex-button:where([data-ex-button-tone="accent"]:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
-      background: var(--ex-colors-brand);
+      background: var(--ex-color-brand);
     }
   }
 
@@ -326,7 +326,7 @@
 
   @media (hover: hover) {
     .ex-badge:where([data-ex-badge-size="roomy"]:hover) {
-      font-weight: var(--ex-typography-font-weight);
+      font-weight: var(--ex-font-weight);
     }
   }
 
@@ -349,7 +349,7 @@
   @media (hover: hover) {
     @media (width >= 768px) {
       .ex-badge:where([data-ex-badge-size-md="roomy"]:hover) {
-        font-weight: var(--ex-typography-font-weight);
+        font-weight: var(--ex-font-weight);
       }
     }
   }
@@ -373,7 +373,7 @@
   @media (hover: hover) {
     @media (width >= 1024px) {
       .ex-badge:where([data-ex-badge-size-lg="roomy"]:hover) {
-        font-weight: var(--ex-typography-font-weight);
+        font-weight: var(--ex-font-weight);
       }
     }
   }

@@ -35,6 +35,8 @@ export interface ReadEnv {
   /** The build's prefix and root font size, as the model has them. */
   prefix: string;
   rootSize: number;
+  /** The CSS variable the build names a token by (`core.variableName` with the build's namespaces and prefix, Q1013): a CSS reader finds a token's declaration by it. */
+  variableName: (path: string) => string;
   /** Every token's path and kind. */
   kinds: Readonly<Record<string, string>>;
   /** The mode registry: each mode's values and its default (booleans for an on/off mode). A reader may read the defaults from its own files instead. */
@@ -225,7 +227,7 @@ export interface Options {
   instance?: Record<string, unknown>;
   /** Replaces the default fixtures (the worked example and the small themes). */
   fixtures?: readonly Fixture[];
-  /** The name the adapter prints for a path, in its spelling; when given, the printed name must equal it (a CSS adapter passes core's `variableName`). */
+  /** The name the adapter prints for a path, in its spelling; when given, the printed name must equal it (a CSS adapter passes `core.variableName`, the one speller of a token's variable). */
   expectedName?: (path: string, core: Core, env: { prefix: string }) => string;
   /** Run only these checks. Default: all. */
   only?: readonly Failure["check"][];
@@ -287,7 +289,7 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
 
     const modes: Record<string, { values: readonly (string | boolean)[]; default: string | boolean }> = {};
     for (const [m, info] of Object.entries(model.context.modes)) modes[m] = info.kind === "values" ? { values: info.values, default: info.default } : { values: [false, true], default: false };
-    const reader = read(out, { prefix, rootSize: hold.rootSize ?? 16, kinds: Object.fromEntries(entries.map((e) => [e.path, e.kind])), modes });
+    const reader = read(out, { prefix, rootSize: hold.rootSize ?? 16, variableName: (p) => core!.variableName(p, { prefix }), kinds: Object.fromEntries(entries.map((e) => [e.path, e.kind])), modes });
     // core's report of an unknowable value ends `(the instance <name>)` (no structured field carries the instance yet)
     const unknowable = new Set(r.messages.filter((m) => m.code === "adapter.unknowable" && m.problem.endsWith(`(the instance ${name})`)).map((m) => m.path));
 
@@ -353,7 +355,7 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
         const brandMode = modes["brand"];
         const brandValues = brandMode === undefined ? [] : brandMode.values.filter((v) => v !== brandMode.default).map(String);
         for (const brandAncestor of [undefined, ...brandValues]) {
-                  const inside = read(out, { prefix, rootSize: hold.rootSize ?? 16, kinds: Object.fromEntries(isle.entries.map((e) => [e.path, e.kind])), modes, scope: isle.chain, ...(brandAncestor !== undefined && { brandAncestor }) });
+                  const inside = read(out, { prefix, rootSize: hold.rootSize ?? 16, variableName: (p) => core!.variableName(p, { prefix }), kinds: Object.fromEntries(isle.entries.map((e) => [e.path, e.kind])), modes, scope: isle.chain, ...(brandAncestor !== undefined && { brandAncestor }) });
         for (const e of isle.entries.filter((x) => kindsOut.includes(x.kind))) {
           if (e.value === undefined) continue;
           const combos: { want: EntryValue; combo: Combo }[] = [{ want: e.value, combo: {} }, ...e.modes.flatMap((m) => { const at = core.entryAt(isle.model, e.path, m.combo)?.value ?? m.value; return at === undefined ? [] : [{ want: at, combo: m.combo }]; })];

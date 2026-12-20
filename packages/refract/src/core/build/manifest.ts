@@ -45,7 +45,7 @@ const inOrder = (all: readonly Container[], order: readonly string[] | undefined
 
 /** The manifest of one theme (ADR 0005): the keys in the order the golden has them. */
 /** `named`: whether a kind's references print its name, so its tokens print no variable (`reference: "name"`, ADR 0008 d3): `variable: null`. */
-export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean, raw: Dict = {}, varies?: Map<string, Record<string, string[]>>): Dict {
+export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean, raw: Dict = {}, varies?: Map<string, Record<string, string[]>>, namespaces: Readonly<Record<string, string>> = {}): Dict {
   const prefix = config.prefix;
   const c = model.context;
   const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
@@ -87,13 +87,13 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
     modes: Object.fromEntries(Object.entries(c.modes).filter(([, m]) => m.generated !== true).map(([k, m]) => [k, mode(k, m, prefix)])),
     breakpoints: Object.fromEntries(c.breakpoints.map((b) => [b.name, { px: b.px, query: `(width >= ${unit(b.px, c.queryUnit)})` }])),
     containers: Object.fromEntries(inOrder(c.containers, c.containerOrder).map((k) => [k.name, container(k, prefix, c.rootSize)])),
-    components: componentsOf(model, raw, prefix, named, writer?.markup?.classes ?? {}, lists, varies),
+    components: componentsOf(model, raw, prefix, named, writer?.markup?.classes ?? {}, lists, varies, namespaces),
     elements: elementsOf(model, raw, prefix),
     scopes,
     presets: {},
-    structures: structuresOf(model, prefix, named, lists),
+    structures: structuresOf(model, prefix, named, lists, namespaces),
     utilities: {},
-    tokens: Object.fromEntries(model.tokens.map((t) => [t.path, { variable: named(t.kind) ? null : variableName(t.path, { prefix }), kind: t.kind, ...(t.description !== undefined && { $description: t.description }), ...(t.extensions !== undefined && { $extensions: t.extensions }) }])),
+    tokens: Object.fromEntries(model.tokens.map((t) => [t.path, { variable: named(t.kind) ? null : variableName(t.path, { prefix, namespaces }), kind: t.kind, ...(t.description !== undefined && { $description: t.description }), ...(t.extensions !== undefined && { $extensions: t.extensions }) }])),
     peers,
     outputs,
   };

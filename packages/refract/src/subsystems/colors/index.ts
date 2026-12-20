@@ -23,6 +23,7 @@ export const colors = defineSubsystem({
   schema: {
     "*": token("colour", {
       name: "Color",
+      namespace: "color",
       steps: {
         needs: "palette",
         problem: "a palette step needs the role's palette",

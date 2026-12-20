@@ -205,7 +205,7 @@ describe.each(ENGINES)("retheme.apply as an API, %s", (engine) => {
     return { dir: fixtureDir(p, ch, extraBody), init };
   };
   const ready = (page: Page) => page.waitForFunction(() => (window as any).rt !== undefined); // eslint-disable-line @typescript-eslint/no-explicit-any
-  const colour = (page: Page, sel: string) => page.evaluate((s) => getComputedStyle(document.querySelector(s)!).getPropertyValue("--df-colors-violet").trim(), sel);
+  const colour = (page: Page, sel: string) => page.evaluate((s) => getComputedStyle(document.querySelector(s)!).getPropertyValue("--df-color-violet").trim(), sel);
 
   it("an element changes only inside itself; the remover restores the original values and the mark; a second apply on one target replaces the first", async () => {
     const { dir } = await fixture(`<div id="a"><p id="in">x</p></div><div id="b">y</div>`);

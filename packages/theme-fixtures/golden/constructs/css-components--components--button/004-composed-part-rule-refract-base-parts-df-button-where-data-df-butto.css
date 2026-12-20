@@ -1,5 +1,5 @@
   .df-button:where([data-df-button-kind="outline"]) {
     background: transparent;
-    border-color: var(--df-colors-tone-line);
-    color: var(--df-colors-tone-text);
+    border-color: var(--df-color-tone-line);
+    color: var(--df-color-tone-text);
   }

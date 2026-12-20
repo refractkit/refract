@@ -54,7 +54,7 @@ describe("sets rules (acceptance 2)", () => {
     const rules = tokensRules(file);
     const loud = rules.filter((x) => x.selector === ".df-a, .df-a-body");
     expect(loud).toHaveLength(1);
-    expect(loud[0]!.body).toContain("--df-colors-ink: ");
+    expect(loud[0]!.body).toContain("--df-color-ink: ");
     expect(loud[0]!.body).toContain("--df-tone-loud: initial;");
     expect(rules.filter((x) => x.selector.includes(".df-a"))).toHaveLength(1);
     const plain = rules.find((x) => x.selector === ".df-b" && x.body.includes("--df-tone-plain: initial;"));

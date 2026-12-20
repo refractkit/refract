@@ -1,4 +1,4 @@
   .df-button:where([data-df-button-position="middle"]) {
     border-radius: 0;
-    margin-inline-start: calc(-1 * var(--df-borders-width-thin));
+    margin-inline-start: calc(-1 * var(--df-border-width-thin));
   }

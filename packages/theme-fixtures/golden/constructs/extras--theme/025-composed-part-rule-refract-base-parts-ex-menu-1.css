@@ -1,5 +1,5 @@
   .ex-menu {
     display: grid;
-    background: var(--ex-colors-veil);
-    animation: var(--ex-animation-animations-fade-in);
+    background: var(--ex-color-veil);
+    animation: var(--ex-animate-fade-in);
   }

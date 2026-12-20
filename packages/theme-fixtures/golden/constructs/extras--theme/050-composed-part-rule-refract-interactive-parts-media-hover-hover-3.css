@@ -1,5 +1,5 @@
   @media (hover: hover) {
     .ex-button:where([data-ex-button-tone="accent"]:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
-      background: var(--ex-colors-brand);
+      background: var(--ex-color-brand);
     }
   }

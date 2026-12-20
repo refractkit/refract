@@ -59,10 +59,10 @@ import { ADAPTER } from "../output/adapter.js";
 import type { Adapter, File, PrintContext } from "../output/adapter.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
-import { checkPrintedNames, padNames, tokenNames, toggleNames, runChecks, runStructures, runTokens } from "./hooks.js";
+import { checkLocalVarNames, checkPrintedNames, padNames, tokenNames, toggleNames, runChecks, runStructures, runTokens } from "./hooks.js";
 import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
-import { settingsContext, unitDefaults } from "../subsystem.js";
+import { namespaceTable, settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameForms, checkNameKinds, kindEntry } from "./kind-check.js";
 import { externalPaths, liveNotLiteral, liveTables, reportLive } from "./live.js";
 import { reportModes, withPadding } from "./padding.js";
@@ -556,12 +556,12 @@ const tokensStage: StageFn = (s) => {
   const r = buildTokens(s.merged as RawThemeInput, s.context!, { grammar: s.grammar, units });
   const ran = runTokens(subs, s.merged!, { grammar: s.grammar, context: s.context!, units, ...(s.fresh && { fresh: s.fresh }) }, r.tokens, r.messages);
   s.tokens = ran.value;
-  emit(s, [...ran.messages, ...checkPrintedNames([...tokenNames(ran.value, s.config?.prefix), ...toggleNames(s.context!.modes, s.config?.prefix), ...padNames(s.context!.modes, s.config?.prefix)], ran.origins), ...checkKinds(subs, s.merged!, ran.value, s.context!), ...checkNameForms(subs, ran.value, s.config?.prefix)]);
+  emit(s, [...ran.messages, ...checkPrintedNames([...tokenNames(ran.value, s.config?.prefix, namespaceTable(subs), namedKind(subs)), ...toggleNames(s.context!.modes, s.config?.prefix), ...padNames(s.context!.modes, s.config?.prefix)], ran.origins), ...checkKinds(subs, s.merged!, ran.value, s.context!), ...checkNameForms(subs, ran.value, s.config?.prefix)]);
   for (const b of s.brands) {
     const t = buildTokens(b.theme as RawThemeInput, b.context!, { grammar: s.grammar, units });
     const bran = runTokens(subs, b.theme, { grammar: s.grammar, context: b.context!, units, ...(b.fresh && { fresh: b.fresh }) }, t.tokens, t.messages);
     b.tokens = bran.value;
-    t.messages = [...bran.messages, ...checkPrintedNames([...tokenNames(bran.value, s.config?.prefix), ...toggleNames(b.context!.modes, s.config?.prefix), ...padNames(b.context!.modes, s.config?.prefix)], bran.origins), ...checkKinds(subs, b.theme, bran.value, b.context!, `brands.${b.name}`), ...checkNameKinds(subs, ran.value, bran.value, `brands.${b.name}`)];
+    t.messages = [...bran.messages, ...checkPrintedNames([...tokenNames(bran.value, s.config?.prefix, namespaceTable(subs), namedKind(subs)), ...toggleNames(b.context!.modes, s.config?.prefix), ...padNames(b.context!.modes, s.config?.prefix)], bran.origins), ...checkKinds(subs, b.theme, bran.value, b.context!, `brands.${b.name}`), ...checkNameKinds(subs, ran.value, bran.value, `brands.${b.name}`)];
     emit(s, brandFound(s, b, t.messages));
   }
   return "ran";
@@ -691,12 +691,13 @@ const valuesStage: StageFn = (s) => {
     s.model = { ...s.model, context: s.context };
     for (const b of brands) b.context = withPadding(b.context!, modes.padded);
     registerValues(s.model, r.at[0]!, r.query[0]!);
+    emit(s, checkLocalVarNames(s.model, s.config?.prefix ?? "", namespaceTable(s.grammars.subsystems), namedKind(s.grammars.subsystems)));
     emit(s, runChecks(s.grammars.subsystems, s.model, r.query[0]!, { theme: s.merged!, brands: s.brands.filter((b) => b.tokens).map((b) => ({ name: b.name, tokens: b.tokens! })) }));
   }
   // a brand's build reports run on its own model (it has no `structures`: those make the theme's rules, not a brand's)
   const islands = brands.filter((b) => b.route === "island");
   const deepest = islands.reduce((n, b) => Math.max(n, b.entry?.depth ?? 1), 0);
-  const core = createCore(new Set(), "layers");
+  const core = createCore(new Set(), "layers", namespaceTable(s.grammars.subsystems));
   const scopes: ScopeInfo[] = [];
   const own = new Map<BrandRun, ThemeModel>();
   const brandChanged = [...new Set((s.summary?.brands ?? []).flatMap((x) => x.tokens))];
@@ -731,7 +732,7 @@ const valuesStage: StageFn = (s) => {
     }
     own.set(b, model);
     if (b.route === "island") s.brandModels.push({ name: b.name, model });
-    emit(s, brandFound(s, b, runChecks(s.grammars.subsystems, model, got.query, { theme: b.theme, brand: b.name })));
+    emit(s, brandFound(s, b, [...checkLocalVarNames(model, s.config?.prefix ?? "", namespaceTable(s.grammars.subsystems), namedKind(s.grammars.subsystems)), ...runChecks(s.grammars.subsystems, model, got.query, { theme: b.theme, brand: b.name })]));
   }
   scopes.sort((x, y) => islands.findIndex((b) => b.name === x.name) - islands.findIndex((b) => b.name === y.name));
   if (s.model !== undefined) {
@@ -868,6 +869,9 @@ const packageOf = (use: string): string => (use.startsWith("@") || use.includes(
  * Copies a finished model deeply (sharing kept: what was one object stays one object across the models given the same `seen`) and freezes the copy (Q761, Q765). The model never holds the
  * caller's objects, so freezing it can't reach the raw theme; an adapter that writes to it throws where it did. Always on: no environment is read.
  */
+/** Whether a kind's references print its name, no variable (`keyframes`): such a token takes no variable name, so the clash pass leaves it out. */
+const namedKind = (subs: readonly Subsystem[]) => (k: string): boolean => subs.some((x) => kindEntry(x, k)?.reference === "name");
+
 export function frozenCopy<T>(value: T, seen: Map<object, unknown> = new Map()): T {
   if (value === null || typeof value !== "object") return value;
   const known = seen.get(value);
@@ -918,7 +922,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         // not run (`--only`): the manifest still lists it, from core's own reading of `exports` and `defaults`; only its `contract` needs a print, so an unrun instance has none (Q961)
         if (isDefined(supplied))
           try {
-            printedBy[instance.name] = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name)), false);
+            printedBy[instance.name] = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems)), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name)), false);
           } catch (e) {
             found.push(msg("adapter.failed", at, `the instance ${instance.name} failed: ${e instanceof Error ? e.message : String(e)}`, "check the adapter's exports hook, or report it to the adapter's author"));
           }
@@ -1020,7 +1024,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   // the manifest: core's own file, once per theme, whatever instances printed (ADR 0005 decision 1); an instance that printed nothing is not listed
   if (s.model !== undefined) {
     const varies = new Map<string, Record<string, string[]>>();
-    const make = (): Record<string, unknown> => manifestOf(s.model!, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged, varies);
+    const make = (): Record<string, unknown> => manifestOf(s.model!, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged, varies, namespaceTable(s.grammars.subsystems));
     let manifest = make();
     // the index and component modules, beside `_runtime.js` in the class side's folder (ADR 0005 decision 4, plan M1.T6.S12). An instance that prints one of those names itself fails alone, and then the manifest is made again, so it lists no instance that is not printed
     if (classSide !== undefined && files[classSide.instance.name] !== undefined) {
@@ -1169,7 +1173,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         },
       };
       last = ctx as unknown as PrintContext;
-      const printed: readonly File[] | undefined = await adapter.print(viewOf(l.model) as never, createCore(skip, caps.cascade), ctx);
+      const printed: readonly File[] | undefined = await adapter.print(viewOf(l.model) as never, createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems)), ctx);
       if (!Array.isArray(printed)) return fail(`the instance ${instance.name} returned ${printed === undefined ? "nothing" : "something that is not a list of files"}`, "return [{ path, contents }] from print()");
       for (const f of printed) {
         const shown = isPlain(f) ? f.path : f;
@@ -1192,7 +1196,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     }
     if (failed()) return { messages };
     // what the manifest lists of the instance (ADR 0005 decision 2): the subpaths it adds, its option defaults and its own contract; the theme's call is the last
-    const info = printedOf(adapter, instance, viewOf(s.model!), createCore(skip, caps.cascade), last!, true);
+    const info = printedOf(adapter, instance, viewOf(s.model!), createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems)), last!, true);
     return { messages, files: out, printed: info, ...(measured !== undefined && { measured }) };
   } catch (e) {
     return fail(`the instance ${instance.name} failed: ${e instanceof Error ? e.message : String(e)}`, "check the instance's options, or report it to the adapter's author");

@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { NAMESPACES } from "./var-name";
 import { defineAdapter, FIRST_PARTY_KINDS } from "../src/adapter";
 import { build } from "../src/build";
 import type { BuildResult } from "../src/build";
@@ -12,7 +13,7 @@ import { canonCss, golden } from "@theme-registry/theme-fixtures";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const errors = (r: BuildResult) => r.messages.filter((m) => m.level === "error");
-const core = createCore();
+const core = createCore(new Set(), "tokens", NAMESPACES);
 
 /** A probe adapter: keeps each call's model (the island calls, then the theme's). */
 const probe = () => {
@@ -130,7 +131,7 @@ describe("the copies of mode blocks", () => {
   it("a token whose text in a mode's block differs gets a copy; one whose text is the parent's does not", async () => {
     const x = await withIsland(base(), { colors: { ink: { base: "#220000", modes: { theme: { dark: "#ddeeff" } } } } });
     const s = x.scope("isle");
-    // ink is resolved in every block: its text differs. link prints var(--colors-ink) in the blocks: same text, resolved on the element, so no copy
+    // ink is resolved in every block: its text differs. link prints var(--color-ink) in the blocks: same text, resolved on the element, so no copy
     expect(s.copies.map((c) => [c.mode, c.value, c.tokens])).toEqual([["theme", "light", ["colors.ink", "colors.soft"]], ["theme", "dark", ["colors.ink", "colors.soft"]]]);
     expect(s.changed).toContain("colors.link");
   });

@@ -143,9 +143,9 @@ describe("nesting: depth decides (ADR 0004 decision 7)", () => {
     expect(f["scopes/c.css"]).toContain("@layer refract.scopes.d2 {");
     expect(f["scopes/c.css"]).not.toContain("@layer refract.scopes.d1 {");
     // C holds B's ink and its own other: right alone and nested
-    expect(f["scopes/c.css"]).toMatch(/--df-colors-ink: var\(--df-theme-light, oklch\(/);
-    expect(f["scopes/c.css"]).toContain("--df-colors-other: oklch(");
-    expect(f["scopes/b.css"]).not.toContain("--df-colors-other");
+    expect(f["scopes/c.css"]).toMatch(/--df-color-ink: var\(--df-theme-light, oklch\(/);
+    expect(f["scopes/c.css"]).toContain("--df-color-other: oklch(");
+    expect(f["scopes/b.css"]).not.toContain("--df-color-other");
     const statement = (t: string): string => t.slice(0, t.indexOf(";") + 1);
     for (const name of ["theme.css", "scopes/b.css", "scopes/c.css"]) expect(statement(f[name]!), name).toBe(statement(layerStatement(2)));
     expect(statement(layerStatement(2))).toContain("refract.scopes.d2");
@@ -170,7 +170,7 @@ describe("the routes: brands: island, a brands entry's route, inherited brands p
     const island = await buildWith(base, [{ name: "main", theme: base }], { brands: "island" });
     expect(errors(island)).toEqual([]);
     expect(Object.keys(files(island)).sort()).toEqual(["_runtime.d.ts", "_runtime.js", "index.d.ts", "index.js", "scopes/dusk.css", "scopes/ocean.css", "theme.css"]);
-    expect(files(island)["scopes/ocean.css"]).toContain("--df-colors-other: oklch(");
+    expect(files(island)["scopes/ocean.css"]).toContain("--df-color-other: oklch(");
     expect(files(island)["theme.css"]).not.toContain("data-df-brand");
     const mode = await buildWith(base, [{ name: "main", theme: base }]);
     expect(Object.keys(files(mode))).toEqual(["theme.css", "derivations.js", "derivations.d.ts", "_runtime.js", "_runtime.d.ts", "index.js", "index.d.ts"]);
@@ -196,9 +196,9 @@ describe("the routes: brands: island, a brands entry's route, inherited brands p
     const admin = files(await own("admin"));
     expect(Object.keys(main).sort()).toEqual(["_runtime.d.ts", "_runtime.js", "index.d.ts", "index.js", "scopes/dusk.css", "scopes/ocean.css", "theme.css"]);
     expect(Object.keys(admin).sort()).toEqual(["_runtime.d.ts", "_runtime.js", "derivations.d.ts", "derivations.js", "index.d.ts", "index.js", "scopes/dusk.css", "scopes/ocean.css", "theme.css"]);
-    expect(admin["scopes/ocean.css"]).toContain("--df-colors-other: oklch(");
+    expect(admin["scopes/ocean.css"]).toContain("--df-color-other: oklch(");
     // the child has a token the parent lacks: it is in the child's theme.css, and not in an island that does not change it
-    expect(admin["theme.css"]).toContain("--df-colors-tint:");
-    expect(main["theme.css"]).not.toContain("--df-colors-tint:");
+    expect(admin["theme.css"]).toContain("--df-color-tint:");
+    expect(main["theme.css"]).not.toContain("--df-color-tint:");
   });
 });

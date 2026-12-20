@@ -1,5 +1,5 @@
   @media (hover: hover) {
     .df-button:where(:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
-      background: var(--df-colors-tone-fill-hover);
+      background: var(--df-color-tone-fill-hover);
     }
   }

@@ -32,7 +32,7 @@ function rulesOf(sheet: string): Map<string, string[][]> {
   });
   return out;
 }
-const toggles = (decls: string[], prefix: string, mode: string): string[] => decls.filter((d) => d.startsWith(`--${prefix}-${mode}-`));
+const toggles = (decls: string[], prefix: string, mode: string): string[] => decls.filter((d) => d.startsWith(`--${prefix}-${mode}-`) && /: (initial|var\(--_,\))$/.test(d)); // a toggle line only: `--df-sizes-control-md` is a layout.sizes token (Q1013)
 
 describe("Q825 on the worked example (every registry mode, whatever a token reads)", () => {
   it("the root and every block of a mode print one toggle line per value of that mode: the block's own value initial, the others var(--_,)", async () => {

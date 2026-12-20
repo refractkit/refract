@@ -3,7 +3,7 @@
     "code": "name.clash",
     "level": "error",
     "path": "colors.brand-complement",
-    "problem": "colors.brand-complement is an authored palette and the name of colors.brand's harmony member complement: both print --hm-colors-brand-complement",
+    "problem": "colors.brand-complement is an authored palette and the name of colors.brand's harmony member complement: both print --hm-color-brand-complement",
     "fix": "rename the member with the object form: harmony: { complement: [\"<name>\"] }, or rename the palette",
     "sources": [{ "path": "colors.brand.harmony" }]
   },
@@ -11,7 +11,7 @@
     "code": "name.clash",
     "level": "error",
     "path": "colors.info.complement",
-    "problem": "colors.info.complement and colors.info's harmony member complement (colors.info-complement) both print --hm-colors-info-complement",
+    "problem": "colors.info.complement and colors.info's harmony member complement (colors.info-complement) both print --hm-color-info-complement",
     "fix": "rename the member with the object form: harmony: { complement: [\"<name>\"] }, or rename the token",
     "sources": [{ "path": "colors.info.harmony" }]
   },
@@ -19,7 +19,7 @@
     "code": "name.clash",
     "level": "error",
     "path": "colors.tri.500",
-    "problem": "the ladder step colors.tri.500 and colors.tri's harmony member 500 (colors.tri-500) both print --hm-colors-tri-500",
+    "problem": "the ladder step colors.tri.500 and colors.tri's harmony member 500 (colors.tri-500) both print --hm-color-tri-500",
     "fix": "rename the member with the object form: harmony: { triadic: [\"<name>\", \"<name>\"] }, with a name that is not a ladder label",
     "sources": [{ "path": "colors.tri.harmony" }]
   },
@@ -27,7 +27,7 @@
     "code": "name.clash",
     "level": "error",
     "path": "colors.tri.600",
-    "problem": "the ladder step colors.tri.600 and colors.tri's harmony member 600 (colors.tri-600) both print --hm-colors-tri-600",
+    "problem": "the ladder step colors.tri.600 and colors.tri's harmony member 600 (colors.tri-600) both print --hm-color-tri-600",
     "fix": "rename the member with the object form: harmony: { triadic: [\"<name>\", \"<name>\"] }, with a name that is not a ladder label",
     "sources": [{ "path": "colors.tri.harmony" }]
   }

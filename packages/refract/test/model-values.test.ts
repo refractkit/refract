@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { varName } from "./var-name";
 import { golden } from "@theme-registry/theme-fixtures";
 import { build } from "../src/build";
 import type { BuildResult } from "../src/build";
@@ -310,7 +311,7 @@ describe("111b. the goldens' values", () => {
   };
   /** Each value a golden's `refract.tokens` layer states (colours as `oklch()`, lengths in px), against the model under that block's modes. */
   const compare = (model: ThemeModel, prefix: string, css: string, states: RegExp): { checked: number; off: string[] } => {
-    const by = new Map(model.tokens.map((t) => [`--${prefix}-${t.path.replace(/\./g, "-")}`, t]));
+    const by = new Map(model.tokens.map((t) => [varName(t.path, prefix), t]));
     let checked = 0;
     const off: string[] = [];
     for (const b of blocks(css)) {
@@ -352,8 +353,8 @@ describe("111b. the goldens' values", () => {
 
   it("the harmony golden: all 37 resolved colours equal expected/theme.css, from the model's computed value", async () => {
     const r = await build((await load("harmony", "theme", "harmony.ts")) as never, { adapters: [], prefix: "hm" } as never);
-    const want = new Map([...read("harmony", "expected", "theme.css").matchAll(/--hm-(colors-[\w-]+): (oklch\([^)]*\));/g)].map((m) => [m[1]!, m[2]!]));
-    const got = new Map(r.model!.tokens.map((t) => [t.path.replace(/\./g, "-"), text(t)]));
+    const want = new Map([...read("harmony", "expected", "theme.css").matchAll(/--hm-(color-[\w-]+): (oklch\([^)]*\));/g)].map((m) => [m[1]!, m[2]!]));
+    const got = new Map(r.model!.tokens.map((t) => [varName(t.path).slice(2), text(t)]));
     expect(want.size).toBe(37);
     expect(r.model!.tokens.filter((t) => t.computed === undefined)).toEqual([]);
     expect([...got]).toEqual([...want]);

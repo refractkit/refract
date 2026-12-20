@@ -4,6 +4,6 @@
     width: 1em;
     height: 1em;
     transition-property: transform;
-    transition-duration: var(--df-animation-duration-fast);
-    transition-timing-function: var(--df-animation-easing);
+    transition-duration: var(--df-duration-fast);
+    transition-timing-function: var(--df-ease);
   }

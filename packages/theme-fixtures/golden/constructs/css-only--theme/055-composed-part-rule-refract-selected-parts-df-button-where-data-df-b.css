@@ -1,4 +1,4 @@
   .df-button:where([data-df-button-kind="soft"][aria-pressed="true"]) {
-    background: var(--df-colors-tone);
-    color: var(--df-colors-tone-on-fill);
+    background: var(--df-color-tone);
+    color: var(--df-color-tone-on-fill);
   }

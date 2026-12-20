@@ -59,12 +59,12 @@ export const typography = defineSubsystem({
   tokens: fontFamilyTokens,
   checks: typographyChecks,
   schema: {
-    fontFamily: token("fontFamily", { reserved }),
-    fontSize: token("length", length),
-    fontWeight: token("fontWeight", { reserved }),
-    lineHeight: token("lineHeight", { reserved }),
-    letterSpacing: token("length", { unit: "em", extras: keys({ unit: ["em", "px"] }), reserved }), // em by default, negatives allowed
-    textTransform: token("textTransform", { reserved }),
+    fontFamily: token("fontFamily", { reserved, namespace: "font" }),
+    fontSize: token("length", { ...length, namespace: "text" }),
+    fontWeight: token("fontWeight", { reserved, namespace: "font-weight" }),
+    lineHeight: token("lineHeight", { reserved, namespace: "leading" }),
+    letterSpacing: token("length", { unit: "em", extras: keys({ unit: ["em", "px"] }), reserved, namespace: "tracking" }), // em by default, negatives allowed
+    textTransform: token("textTransform", { reserved, namespace: "text-transform" }),
     fontFaces: setting(() => opt(fontFaces), { root: true, placement: "shape.face-placement", context: { key: "fontFaces", build: buildFontFaces } }),
   },
 });

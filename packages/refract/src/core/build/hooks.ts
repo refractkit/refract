@@ -13,7 +13,7 @@ import { isPlain } from "../schema/builder.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { CORE_SUBSYSTEM } from "../registry.js";
-import { kebab, toggleName, variableName } from "../names/index.js";
+import { componentVarName, kebab, mixinVarName, toggleName, variableName } from "../names/index.js";
 import { padName } from "../names/pad.js";
 import type { CheckQuery, GeneratorSeed, HookContext, Slice, Subsystem, ValuesQuery } from "../subsystem.js";
 import { slotData } from "../subsystem.js";
@@ -107,16 +107,21 @@ export interface Origin {
 
 /** What the model defines that prints a name: the spelling, the authored path it comes from and its kind. */
 export interface PrintedName {
-  /** The printed spelling, prefix included (`--df-colors-brand`). */
+  /** The printed spelling, prefix included (`--df-color-brand`). */
   name: string;
   /** The authored dotted path (or `mode.value`, `component.var`, ...): each segment is compared in its kebab form. */
   source: string;
   kind: "token" | "toggle" | "component-var" | "mixin-var" | "sequence-name" | "class";
   /** The token, when `kind` is `token` (a generator's clash words read it). */
   token?: Token;
+  /** The slot a token's namespace came from (`typography.fontFamily` prints under `font`), when its name has one. */
+  slot?: { key: string; namespace: string };
 }
-/** The tokens as printed names. */
-export const tokenNames = (tokens: readonly Token[], prefix = ""): PrintedName[] => tokens.map((token) => ({ name: variableName(token.path, { prefix }), source: token.path, kind: "token" as const, token }));
+/** The tokens as printed names. `named` says a kind prints no variable (a keyframes token is an `@keyframes` block): such a token has no name here, so `animation.keyframes.spin` and `animation.animations.spin` (both `--df-animate-spin` by namespace) are no clash. */
+export const tokenNames = (tokens: readonly Token[], prefix = "", namespaces: Readonly<Record<string, string>> = {}, named: (kind: string) => boolean = () => false): PrintedName[] => tokens.filter((token) => !named(token.kind)).map((token) => {
+    const key = Object.keys(namespaces).filter((k) => token.path === k || token.path.startsWith(`${k}.`)).sort((a, b) => b.length - a.length)[0];
+    return { name: variableName(token.path, { prefix, namespaces }), source: token.path, kind: "token" as const, token, ...(key !== undefined && { slot: { key, namespace: namespaces[key]! } }) };
+  });
 /** The toggles of the mode registry as printed names (an on/off mode's `on` and `off`; a values mode's every value). */
 export const toggleNames = (modes: Context["modes"], prefix = ""): PrintedName[] =>
   Object.entries(modes).flatMap(([mode, info]) => (info.kind === "onOff" ? ["on", "off"] : info.values).map((v) => ({ name: toggleName(mode, v, { prefix }), source: `${mode}.${v}`, kind: "toggle" as const })));
@@ -125,6 +130,30 @@ export const padNames = (modes: Context["modes"], prefix = ""): PrintedName[] =>
   Object.entries(modes)
     .filter(([, info]) => info.pad !== false)
     .flatMap(([mode, info]) => Array.from({ length: info.kind === "onOff" ? 1 : info.values.length - 1 }, (_, i) => ({ name: padName(mode, i + 1, { prefix }), source: `_pad.${mode}.${i + 1}`, kind: "toggle" as const })));
+
+/** The component-local and mixin variables the model's rules declare, as printed names (`--components.text.sm` is `--df-text-sm`; a mixin's `--components.mixins.ring.w` is `--df-components-mixins-ring-w`). */
+export const localVarNames = (model: ThemeModel, prefix = ""): PrintedName[] => {
+  const seen = new Set<string>();
+  const out: PrintedName[] = [];
+  for (const r of model.rules)
+    for (const d of r.declarations) {
+      if (!d.property.startsWith("--components.") || seen.has(d.property)) continue;
+      seen.add(d.property);
+      const path = d.property.slice(2);
+      const p = path.split(".");
+      out.push(p[1] === "mixins" ? { name: mixinVarName(p[2]!, p.slice(3).join("."), { prefix }), source: path, kind: "mixin-var" } : { name: componentVarName(p[1]!, p.slice(2).join("."), { prefix }), source: path, kind: "component-var" });
+    }
+  return out;
+};
+/** The clashes a component-local or mixin variable adds to the tokens' (ADR 0001: two names that print the same are a build error, in every kind of name): the token-only groups are reported at the tokens stage already. */
+export function checkLocalVarNames(model: ThemeModel, prefix: string, namespaces: Readonly<Record<string, string>>, named: (kind: string) => boolean): Message[] {
+  const tokens = tokenNames(model.tokens, prefix, namespaces, named);
+  const vars = localVarNames(model, prefix);
+  if (vars.length === 0) return [];
+  const key = (m: Message): string => `${m.path}|${m.problem}`;
+  const before = new Set(checkPrintedNames(tokens, new Map()).map(key));
+  return checkPrintedNames([...tokens, ...vars], new Map()).filter((m) => !before.has(key(m)));
+}
 
 /**
  * One uniqueness pass over every printed name the model defines (C26, Q737, Q763): a group is two or more names that print one spelling (compared case-folded, `_` read as `-`, as Sass does) or share a
@@ -163,7 +192,16 @@ export function checkPrintedNames(items: readonly PrintedName[], origins: Readon
       const spelled = members.map((m) => `${m.source} (${m.name})`);
       const list = spelled.length === 2 ? spelled.join(" and ") : `${spelled.slice(0, -1).join(", ")} and ${spelled[spelled.length - 1]}`;
       const last = members[members.length - 1]!;
-      out.push({ ...msg("name.clash", last.source, `${list} print the same name`, "rename one of them: CSS names are kebab-case, so `brandDark` prints as `brand-dark`"), sources: members.slice(0, -1).map((m) => ({ path: m.source })) });
+      const slots = members.filter((m) => m.slot !== undefined);
+      const aToken = members.find((m) => m.kind === "token");
+      const aToggle = members.find((m) => m.kind === "toggle");
+      const fix =
+        slots.length >= 2 && new Set(slots.map((m) => m.slot!.key)).size > 1
+          ? `the slots' namespaces share a prefix: ${[...new Map(slots.map((m) => [m.slot!.key, m.slot!] as const)).values()].map((x) => `\`${x.key}\` prints under \`${x.namespace}\``).join(" and ")}, so ${members.map((m) => `\`${m.source}\``).join(" and ")} print \`${members[0]!.name}\`: rename one`
+          : aToken !== undefined && aToggle !== undefined
+            ? `the mode's toggle spells the token's name (\`${aToggle.source}\` and \`${aToken.source}\` both print \`${aToken.name}\`): rename the mode value or the token`
+            : "rename one of them: CSS names are kebab-case, so `brandDark` prints as `brand-dark`";
+      out.push({ ...msg("name.clash", last.source, `${list} print the same name`, fix), sources: members.slice(0, -1).map((m) => ({ path: m.source })) });
     }
   }
   return out;

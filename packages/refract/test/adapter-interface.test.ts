@@ -5,6 +5,7 @@ import * as entry from "../src/adapter";
 import { defineAdapter } from "../src/adapter";
 import type { ColourValue, Core, ValueEntry } from "../src/adapter";
 import { build } from "../src/build";
+import { NAMESPACES } from "./var-name";
 import { createCore } from "../src/core/build/adapter-core";
 import { valueAt } from "../src/core/build/values";
 
@@ -99,9 +100,10 @@ describe("helpers come from the build that made the model", () => {
     createCore().walk(e, (n) => (skipped.push(n.kind), n.kind !== "derive"));
     expect(skipped).toEqual(["derive"]);
   });
-  it("the names are on core, the same functions", () => {
-    const core = createCore();
-    expect(core.variableName("colors.brand.600", { prefix: "df" })).toBe("--df-colors-brand-600");
+  it("the names are on core (`variableName` and `pxSeedName` only there, bound to the build's table), the same functions", () => {
+    const core = createCore(new Set(), "tokens", NAMESPACES);
+    expect(core.variableName("colors.brand.600", { prefix: "df" })).toBe("--df-color-brand-600");
+    expect(core.variableName("colors.brand.600", { prefix: "df", namespaces: {} })).toBe("--df-colors-brand-600");
     expect(core.identifier("colors.brand.600")).toBe("colors.brand._600");
     expect(core.segments("a.b")).toEqual(["a", "b"]);
   });
@@ -109,7 +111,7 @@ describe("helpers come from the build that made the model", () => {
 
 describe("the ./adapter entry", () => {
   it("has defineAdapter as its one runtime function besides the names and the guards (and the list of first-party kinds)", () => {
-    const names = ["anchorName", "attributeName", "camel", "className", "componentVarName", "containerAnchorName", "identifier", "kebab", "keyframesName", "layerNames", "mixinVarName", "modeAttributeName", "partVarName", "pxSeedName", "segments", "toggleName", "variableName"];
+    const names = ["anchorName", "attributeName", "camel", "className", "componentVarName", "containerAnchorName", "identifier", "kebab", "keyframesName", "layerNames", "mixinVarName", "modeAttributeName", "partVarName", "segments", "toggleName"];
     const rest = ["BANDS", "CORE_STATE_MEMBERS", "FIRST_PARTY_KINDS", "isColor", "isLength", "isNumber", "isString"];
     expect(Object.keys(entry).sort()).toEqual([...names, ...rest, "defineAdapter"].sort());
     expect(entry.defineAdapter).toBe(defineAdapter);

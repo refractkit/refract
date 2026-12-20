@@ -51,12 +51,22 @@ const layer = (css: string, name: string): postcss.AtRule =>
 const tokensLayer = layer(read("expected", "css-only", "theme.css"), "refract.tokens");
 // the island's rules print in `refract.scopes.d1`; `data.layer` is the layer `retheme` writes into (Q850)
 const scopesLayer = layer(read("expected", "css-only", "scopes", "blue.css"), "refract.scopes.d1");
-const EXCLUDED = /^--df-(theme|tone|size)-|^--df-_pad-/;
+const EXCLUDED = /^--df-(theme-(light|dark)|tone-(neutral|accent|danger)|size-(sm|md|lg))$|^--df-_pad-/; // the mode toggles; `--df-sizes-control-md` is a layout.sizes token (Q1013)
 const rootRule = tokensLayer.nodes!.find((n): n is postcss.Rule => n.type === "rule" && n.selector === ":root")!;
 const rootVars = rootRule.nodes.filter((d): d is postcss.Declaration => d.type === "decl" && d.prop.startsWith("--") && !EXCLUDED.test(d.prop));
 
 const kebabOf = (segment: string) => segment.replace(/[A-Z]/g, (c, i: number) => (i === 0 ? "" : "-") + c.toLowerCase());
-const variableOf = (path: string) => `--${data.prefix}-${path.split(".").map(kebabOf).join("-")}`;
+// ADR 0010 decision 6 (Q1013): a token's variable is `--<prefix>-<namespace>-<rest>`; the slots the worked example uses, spelled out here (the fixtures package reads no subsystem)
+const NAMESPACES: Record<string, string> = {
+  colors: "color", "typography.fontFamily": "font", "typography.fontSize": "text", "typography.fontWeight": "font-weight", "typography.lineHeight": "leading", "typography.letterSpacing": "tracking",
+  "layout.spacing": "spacing", "layout.gutters": "gutter", "layout.sizes": "sizes", "layout.aspectRatio": "aspect", "borders.width": "border-width", "borders.radius": "radius",
+  "effects.shadow": "shadow", "effects.opacity": "opacity", "effects.blur": "blur", "effects.zIndex": "z", "animation.duration": "duration", "animation.easing": "ease",
+};
+const variableOf = (path: string) => {
+  const slot = Object.keys(NAMESPACES).filter((k) => path === k || path.startsWith(`${k}.`)).sort((a, b) => b.length - a.length)[0];
+  if (slot === undefined) return `--${data.prefix}-${path.split(".").map(kebabOf).join("-")}`;
+  return `--${[data.prefix, NAMESPACES[slot], ...path.slice(slot.length + 1).split(".").filter(Boolean).map(kebabOf)].filter(Boolean).join("-")}`;
+};
 const attr = (mode: string) => data.modes[mode]!.attribute;
 /** The selector a decl is printed under, rebuilt from P5's keys (the bind block carries its @media). */
 const selectorOf = (d: Decl): string => {
@@ -214,7 +224,7 @@ describe("derivations golden: dep against theme.ts", () => {
 });
 
 describe("derivations golden: refs, units and seed back-links", () => {
-  const toggles = /^--df-(theme|tone|size)-/;
+  const toggles = /^--df-(theme-(light|dark)|tone-(neutral|accent|danger)|size-(sm|md|lg))$/;
   const pathOfVar = new Map(Object.entries(data.tokens).map(([p, t]) => [t.variable, p]));
   it("gives every expression decl `refs`: its var(--df-…) tokens in text order, toggles left out; no other decl has refs", () => {
     let n = 0;

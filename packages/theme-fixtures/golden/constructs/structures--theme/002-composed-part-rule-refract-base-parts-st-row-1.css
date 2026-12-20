@@ -1,6 +1,6 @@
   .st-row {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    column-gap: var(--st-layout-gutters-md);
-    row-gap: var(--st-layout-gutters-md);
+    column-gap: var(--st-gutter-md);
+    row-gap: var(--st-gutter-md);
   }

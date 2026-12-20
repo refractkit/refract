@@ -12,10 +12,10 @@ renumbered to the run-3 file, and run 1's rows still hold for the blocks they na
 | Token | Own table | Sources | vary | dep | Prints |
 |---|---|---|---|---|---|
 | `colors.brand` | none | none (live seed) | {} | {} | its resolved value, `oklch(0.55 0.12 160)` (in sRGB, so unmapped) |
-| `colors.brand.soft` | none | `colors.brand` (live) | {} | {} | relative colour over `var(--ex-colors-brand)` (live tree) |
+| `colors.brand.soft` | none | `colors.brand` (live) | {} | {} | relative colour over `var(--ex-color-brand)` (live tree) |
 | `colors.white` | none | none | {} | {} | `oklch(1 0 0)` |
-| `colors.page` | none | `{ external: "colors.surface" }` | {} | {} | `var(--host-colors-surface)` |
-| `colors.veil` | none | `colors.page` (external tree) | {} | {} | relative colour over `var(--ex-colors-page)` |
+| `colors.page` | none | `{ external: "colors.surface" }` | {} | {} | `var(--host-color-surface)` |
+| `colors.veil` | none | `colors.page` (external tree) | {} | {} | relative colour over `var(--ex-color-page)` |
 | `layout.spacing` and steps | none | the seed | {} | {} | computed px (Q302) |
 | `layout.spacing.gap` | density | `md`, `sm` | {density} | {density} | alias; re-declared in each density block and the `sets` rule |
 
@@ -30,10 +30,10 @@ token is `gap`, on `density`; no token's `dep` holds a second mode, so no token 
 | `@layer refract.tokens` (9) | A0007.6, A0003.4 "Selectors are bare … inside `@layer refract.tokens`" |
 | `:root` (10-34): every token at its default | A0003.4 "Root" |
 | `--ex-<path>` names | A0010.6 "A token: `--<prefix>-<path>`" |
-| `--ex-colors-brand` resolved `oklch()` at 4 decimals | A0002.5 `live: true` (the seed itself prints its value; its dependents print over its variable); A0008.3 "One rule per output class" |
-| `--ex-colors-brand-soft: oklch(from var(--ex-colors-brand) l c h / 0.15)` | A0003.4 "Exceptions": derivations over a live seed print relative colour; A0008.3 "Live trees are the exception … over the source's variable". The `l c h / a` spelling of `alpha` is pick P6 |
-| `--ex-colors-page: var(--host-colors-surface)` | A0002.6 `external` "printed with `external.prefix`"; A0002.3 top-level `external: { prefix }` |
-| `--ex-colors-veil: oklch(from var(--ex-colors-page) l c h / 0.5)` | A0003.4 "A live tree … the same holds for external and `var` sources": `page` is an alias of an external, so `veil` stays live over `page`'s variable |
+| `--ex-color-brand` resolved `oklch()` at 4 decimals | A0002.5 `live: true` (the seed itself prints its value; its dependents print over its variable); A0008.3 "One rule per output class" |
+| `--ex-color-brand-soft: oklch(from var(--ex-color-brand) l c h / 0.15)` | A0003.4 "Exceptions": derivations over a live seed print relative colour; A0008.3 "Live trees are the exception … over the source's variable". The `l c h / a` spelling of `alpha` is pick P6 |
+| `--ex-color-page: var(--host-color-surface)` | A0002.6 `external` "printed with `external.prefix`"; A0002.3 top-level `external: { prefix }` |
+| `--ex-color-veil: oklch(from var(--ex-color-page) l c h / 0.5)` | A0003.4 "A live tree … the same holds for external and `var` sources": `page` is an alias of an external, so `veil` stays live over `page`'s variable |
 | spacing `4px … 24px` | A0002.9 / A0008.3 "multiples steps print their computed value by default" (Q302) |
 | `gap` alias at its base | A0003.4 "Root": defaults |
 | density toggle lines at the root (32-33) | A0003.4 "Toggle lines": printed because a declaration reads them (the card header's generated variable, lines 94-95); default `initial`, other `var(--_,)` |
@@ -45,10 +45,10 @@ token is `gap`, on `density`; no token's `dep` holds a second mode, so no token 
 | `@layer refract.base.parts` (76) | A0004.7 band 1 (no state anywhere in the theme) |
 | `.ex-cq-panel { container: ex-panel / inline-size; }` (77-79) | A0002.13 "On any element": each container prints an anchor class `<prefix>-cq-<name>`; C19 places it in `refract.base.parts` of the main sheet. Its place first in the layer is pick P1 |
 | `.ex-card` (85-90): `container: ex-panel / inline-size` | A0004.2 `container: "panel"` prints `container: <prefix>-panel / inline-size`; type default `inline-size` (A0002.13) |
-| `--ex-card-pad: var(--ex-layout-spacing-md)` on the root rule | A0004.2 `vars`; A0010.6 "A component-local variable: `--<prefix>-<component>-<name>`" |
+| `--ex-card-pad: var(--ex-spacing-md)` on the root rule | A0004.2 `vars`; A0010.6 "A component-local variable: `--<prefix>-<component>-<name>`" |
 | declaration order inside a part rule: `container`, `vars`, `css` as written | pick P2 |
 | `.ex-card-header` `padding-inline: var(--ex-card-pad)` (93) | A0002.6 `{ local }` reads a variable of the component; set on the ancestor root, so no warning (A0004.4 "Rules recorded from the examples", ADR 0001 §8) |
-| `--_ex-card-header-padding-block: var(--ex-density-comfortable, var(--ex-layout-spacing-sm)) var(--ex-density-compact, var(--ex-layout-spacing-xs))` (94) and `padding-block: var(--_ex-card-header-padding-block)` (95) | A0003.5: a mode-dependent part declaration gets `--_<prefix>-<component>-<part>-<property>` (no other condition, so no suffix; C16), declared on the part's own rule as a toggle expression; one term per value of the mode, `comfortable` unlisted so it takes the base (the part's own `paddingBlock`); A0010.6 generated part variable. The variable printed just before the declaration that reads it is pick P3 |
+| `--_ex-card-header-padding-block: var(--ex-density-comfortable, var(--ex-spacing-sm)) var(--ex-density-compact, var(--ex-spacing-xs))` (94) and `padding-block: var(--_ex-card-header-padding-block)` (95) | A0003.5: a mode-dependent part declaration gets `--_<prefix>-<component>-<part>-<property>` (no other condition, so no suffix; C16), declared on the part's own rule as a toggle expression; one term per value of the mode, `comfortable` unlisted so it takes the base (the part's own `paddingBlock`); A0010.6 generated part variable. The variable printed just before the declaration that reads it is pick P3 |
 | `.ex-card-body` (98-101) | A0004.2 `css`; `padding` reads the local |
 | `@media (width < 640px)` header (103-107) | A0004.4 `at: { max: "sm" }`; C18 "`{ max }` … `(width < 640px)`" (upper-exclusive, Q422); A0002.13 `queryUnit` default px |
 | `@media (width >= 768px)` body (109-113) | C18 `"md"` → `(width >= 768px)` |
@@ -179,21 +179,21 @@ Nothing new is moded and nothing folds per mode; `fluid` is skipped, so the spac
 | Block (lines) | Record |
 |---|---|
 | layer statement (1-7) unchanged | C38 (Q498): every name in every build, so `refract.globals.rules` and `refract.env.floor`, now printed into, change nothing |
-| `--ex-colors-ink` (14) | A0008.3 "One rule per output class": a plain colour prints its resolved `oklch()` |
-| `--ex-typography-font-family…`, `-fontWeight…` (17-20) | A0002.9 "`fontFamily` tokens name the families as before": the stack as written (the worked-example golden prints `'JetBrains Mono', …` as written); A0010.6 names |
+| `--ex-color-ink` (14) | A0008.3 "One rule per output class": a plain colour prints its resolved `oklch()` |
+| `--ex-font…`, `-fontWeight…` (17-20) | A0002.9 "`fontFamily` tokens name the families as before": the stack as written (the worked-example golden prints `'JetBrains Mono', …` as written); A0010.6 names |
 | no `@font-face` in `theme.css` | A0010.2 "the theme's `@font-face` rules print to the document-level `fonts.css` subpath"; A0002.9 "Outputs" (Q482, Q488) |
 | spacing steps unchanged (21-26) | C33 / C60: `fluid` on a length slot is a theme-level key not built yet, skipped with a warning (`messages.json`); "the rest builds" |
-| `--ex-animation-duration: 200ms`, `-fast: 120ms` (27-28) | A0008.3 the time kind: "a number in ms"; catalogue rows "a number prints `ms`" |
-| `--ex-animation-easing` (29) | A0008.3 the easing kind: "as written" (Q395) |
-| `--ex-animation-animations-fade-in` (30) | A0008.3 the animation kind (Q391): "it prints the `animation` shorthand (the keyframes name per the `name` reference form)", `duration` and `timingFunction` "defaulting to the `duration` and `easing` groups' `base`"; a structured value prints as a `join` (A0008.3 "Print"), so its token fields print `var()`. The defaults printed as references, not values, is pick P11; the name `ex-fade-in` is pick P12; field order pick P13 |
-| `--ex-animation-transitions-fade` (31) | A0008.3 the transition kind (Q381, Q392): `{ property?, duration, timingFunction?, delay? }`; refs print `var()`; field order pick P13 |
+| `--ex-duration: 200ms`, `-fast: 120ms` (27-28) | A0008.3 the time kind: "a number in ms"; catalogue rows "a number prints `ms`" |
+| `--ex-ease` (29) | A0008.3 the easing kind: "as written" (Q395) |
+| `--ex-animate-fade-in` (30) | A0008.3 the animation kind (Q391): "it prints the `animation` shorthand (the keyframes name per the `name` reference form)", `duration` and `timingFunction` "defaulting to the `duration` and `easing` groups' `base`"; a structured value prints as a `join` (A0008.3 "Print"), so its token fields print `var()`. The defaults printed as references, not values, is pick P11; the name `ex-fade-in` is pick P12; field order pick P13 |
+| `--ex-transition-fade` (31) | A0008.3 the transition kind (Q381, Q392): `{ property?, duration, timingFunction?, delay? }`; refs print `var()`; field order pick P13 |
 | no variable for `animation.keyframes.fade-in` | A0008.3: "A kind that is an at-rule (`keyframes`) prints as a block: a name and nested declarations"; a keyframes token is a `name` kind, read by its name |
 | `@keyframes ex-fade-in` (58-66) | A0010.2 "`@keyframes` print here" (`theme.css`); A0008.3 flat steps (Q394), declarations as written; its place (last in `refract.tokens`) is pick P14 |
 | `@layer refract.globals.rules { :root {…} }` (69-74) | A0002.13 `themeSurface` (Q307): "sets `color` and `background-color` on the root and on every element that carries the theme mode's attribute … in `refract.globals.rules`"; "A theme with no theme mode prints it on the root only" (`density` declares no `scheme`, so there is none); refs print `var()`; declarations in the record's order |
 | `.ex-cq-sheet` (81-83) | A0002.13 "each container prints an anchor class `<prefix>-cq-<name>`"; C19 "`container: true` names it after the component"; that a `container: true` container also gets one, after the declared ones, is pick P15 |
 | `@media (width >= 1024px)` header (115-119) | A0004.4 the `at` group (Q425, Q448): `at: { lg: { css } }` → `{ if: { at: "lg" }, css }` (A0002.12 table); C18 `"lg"` → `(width >= 1024px)`. A0004.7 key 2: among `at` entries "`min` ranges ascending", so after `md` (109-113); the place of a `max` range against a `min` range is pick P16 |
 | `:where(.ex-card[data-ex-card-size="sm"]) .ex-card-header` (131-133) | A0004.1 per-part content (Q398): "each part's block compiles to an entry on that part reading the root's attribute (`within: { part: "root", axis: { size: "sm" } }`)"; `card` has no `nests`, so the plain ancestor form (A0004.4); relational, last in key 2, after the axis rule (127-129); the `root` block is the root's own value content, as run 1's `vars` |
-| `animation: var(--ex-animation-animations-fade-in)` on `.ex-menu` (138) | A0008.3 catalogue row: `animation` takes the animation kind; the reference prints `var()` (`var` is the default reference form) |
+| `animation: var(--ex-animate-fade-in)` on `.ex-menu` (138) | A0008.3 catalogue row: `animation` takes the animation kind; the reference prints `var()` (`var` is the default reference form) |
 | `.ex-button` `font-family`, `font-weight`, `transition` (160-162) | catalogue rows (font family, font weight, transition kinds); `var()` references |
 | `.ex-button:where([data-ex-button-tone="accent"])` (165-167) | A0004.1 value map (Q286): no `$default`, so the first key `neutral` is the default; its empty content prints nothing; `accent`'s root-form `css` is an `axis` entry (A0004.4 "an attribute selector on the part"); attribute `data-ex-button-tone` (C26) |
 | `.ex-sheet` (174-177) | A0004.2 `container: true` "establishes a container named after the component, using the shared `$sizes`" (Q431), printed `container: ex-sheet / inline-size` (C19, type default); then `css` (P2) |
@@ -232,7 +232,7 @@ Nothing new is moded and nothing folds per mode; `fluid` is skipped, so the spac
 ### Picks (run 3, for skim or veto)
 
 - **P11.** An animation token's defaulted `duration` and `timingFunction` print as references to the groups' `base`
-  (`var(--ex-animation-duration)`), not as their values, so a mode or brand that re-values the base moves them.
+  (`var(--ex-duration)`), not as their values, so a mode or brand that re-values the base moves them.
 - **P12.** A keyframes name prints prefixed, `<prefix>-<name>` (`ex-fade-in`), in `@keyframes` and in every
   reference, as 0.1 does (`dt-spin`), so two themes' keyframes on one page don't collide (finding F7).
 - **P13.** Shorthand field order is CSS's serialisation order: animation `duration timing-function delay
@@ -287,12 +287,12 @@ Q495; `any(…)`; `@<container>/<size>`).
 | `fonts`: one entry, after `theme` and before `modes` | A0005.2 key order; "`preload: true` lists a face in the manifest": `href` is the `src` (`/fonts/inter-var.woff2`), `type` from the extension (`font/woff2`), `family` `Inter`, `crossorigin` `anonymous` (a font preload needs it). `Inter Display` has no `preload`, so it is not listed. No `brands`: the base theme names the face (pick P23) |
 | `tokens` in `:root` order (`theme.css` 11-31) | A0005.2 `tokens`: path → variable and kind. New: `colors.ink` `color`; `typography.fontFamily`, `.display` `fontFamily`; `typography.fontWeight`, `.bold` `fontWeight`; `animation.duration`, `.fast` `time`; `animation.easing` `easing`; `animation.animations.fade-in` `animation`; `animation.transitions.fade` `transition`. Kind names are A0008.3's kinds |
 | `animation.keyframes.fade-in`: `{ "variable": null, "kind": "keyframes" }` | A0008.3: a keyframes token prints an `@keyframes` block, no variable; the entry stays so the path is known (pick P22, finding F9). It sits after `animation.easing` because the theme writes `keyframes` before `animations` (pick P4's order) |
-| `components.card.parts.header` `padding-inline`: `base`, `max-sm`, `lg` | C13: the `at` group's `lg` is the condition `lg` (A0002.12: `at: { lg }` is `{ if: { at: "lg" } }`); order is the order the rules print (`theme.css` 93, 103-107, 115-119); reads gain `--ex-layout-spacing-lg` |
+| `components.card.parts.header` `padding-inline`: `base`, `max-sm`, `lg` | C13: the `at` group's `lg` is the condition `lg` (A0002.12: `at: { lg }` is `{ if: { at: "lg" } }`); order is the order the rules print (`theme.css` 93, 103-107, 115-119); reads gain `--ex-spacing-lg` |
 | header `color`: `within(root/any(hover,focus-within))`, no `base` | C13 `any(<state>,<state>…)` in canonical order, kebab (Q491, Q495) inside `within(<part>/<terms>)`; the property has no base value, so the list has no `base` (as `card.body.gap`) |
 | header `font-size`: `within(root/size=sm)`, `axes: ["size"]` | A0004.1 per-part axis content compiles to a `within` read of the root's axis (Q398); same rule as `menu.item.padding-inline` (pick P9): the axis is named, no attribute is added to the part |
 | header `requires: { within: "root" }` | A0005.2 `requires`: the header now has two `within` reads, both of `root` |
 | header `styles.states: []` | the worked-example golden's `button.icon` (`../../expected/css-only/manifest.json`) reads `within(root/hover)` and lists `states: []`: a state read only through `within` is a condition of the read, not a state the part has; so `any(hover,focus-within)` adds none |
-| `components.menu.parts.root` `animation` (`base`), reads `--ex-animation-animations-fade-in` | A0008.3 catalogue: the property takes the animation kind and reads its token variable |
+| `components.menu.parts.root` `animation` (`base`), reads `--ex-animate-fade-in` | A0008.3 catalogue: the property takes the animation kind and reads its token variable |
 | `components.button`: component `axes.tone` | A0005.2 `axes`: `attribute` `data-ex-button-tone` (C26), `values` in written order, `default` `neutral` (the first key, Q286), `parts: ["root"]` (the part that carries it) |
 | button `root.styles.states`: `hover`, `focus-visible`, `disabled` | A0005.2 `styles.states` in band order (A0004.7 bands 2, 2, 4), kebab case (Q495, C13) |
 | button properties | one per declaration of `theme.css` 156-167 and 207-228, in the order written (`css`, then entries in A0004.7's order): `background` with `base`, `tone=accent`, `hover`, `tone=accent:hover` (C13: axis before state, `:` between terms); `outline-offset` `focus-visible`; `opacity` `disabled`; `font-family`, `font-weight`, `transition` `base`. `axes` of `background` is `["tone"]`; `reads` list each variable once, in first-read order |
@@ -361,12 +361,12 @@ Source: `components.badge` in `theme/extras.ts` (after `sheet`) and `json/extras
 | in each block three rules, `size-<bp>="sm"`, `"md"`, `"lg"`, each declaring both properties | Q534: "for each property any value of the axis sets, every value's breakpoint rule declares it: the value's own, else the base's at that state, else `revert-layer`" |
 | `sm`: `padding-inline: spacing.sm` (the base's), `font-weight: revert-layer` | the empty value sets neither: base for `padding-inline`, nothing in the base for `font-weight` |
 | `md`: `padding-inline: spacing.md` (own), `font-weight: revert-layer` | |
-| `lg`: `padding-inline: spacing.sm` (the base's), `font-weight: var(--ex-typography-font-weight-bold)` (own) | |
+| `lg`: `padding-inline: spacing.sm` (the base's), `font-weight: var(--ex-font-weight-bold)` (own) | |
 | `components.badge.axes.size` | A0005.2 `axes.<axis>`: `attribute`, `values` in source order, `default` `"sm"`, `parts` `["root"]`, and `attributes` breakpoint name → attribute, only `md` and `lg` (as `structures`' `col`, but limited by the list) |
 | `badge.parts.root.attributes` | the axis attribute, then its breakpoint attributes in breakpoint order (`structures` `col`: base then `sm`, `md`, `lg`) |
 | `padding-inline` conditions: `base`, `size=md`, `md:size=sm`, `md:size=md`, `md:size=lg`, `lg:size=sm`, `lg:size=md`, `lg:size=lg` | C13 and A0005.2 (`<bp>:<axis>=<value>`, Q506): print order; every breakpoint rule is a condition of each property it declares; `size=lg` is not one (it sets no `padding-inline`) |
 | `font-weight` conditions: `size=lg` then the six breakpoint rules; no `base` | only `lg` sets it plainly; the base has none |
-| `reads`: `padding-inline` `--ex-layout-spacing-sm`, `--ex-layout-spacing-md`; `font-weight` `--ex-typography-font-weight-bold`; `axes` `["size"]` | first-read order, as P24 |
+| `reads`: `padding-inline` `--ex-spacing-sm`, `--ex-spacing-md`; `font-weight` `--ex-font-weight-bold`; `axes` `["size"]` | first-read order, as P24 |
 
 ### Picks (run 5, for skim or veto)
 

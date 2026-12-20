@@ -112,7 +112,7 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
     });
   };
   walk(root, Number.POSITIVE_INFINITY, []); // unlayered = beats every layer
-  const nameOf = (p: string): string => `--${env.prefix}-${p.split(".").map(kebab).join("-")}`;
+  const nameOf = (p: string): string => env.variableName(p);
   const cache = new Map<string, Map<string, string>>();
   /**
    * Inside islands (`env.scope`, outermost first): one element per level, each nested in the last. The root element (`:root`) carries nothing; a brand-mode value set outside (`env.brandAncestor`) is an element of its own; each island's scope

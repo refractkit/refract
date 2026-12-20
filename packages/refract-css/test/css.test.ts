@@ -8,6 +8,7 @@ import { build } from "@theme-registry/refract/build";
 import { canonCss, golden } from "@theme-registry/theme-fixtures";
 import { defineAdapter } from "@theme-registry/refract/adapter";
 import { css } from "../src/index.ts";
+import { boundVariableName } from "./namespaces.ts";
 import { specificityOf } from "../src/specificity.ts";
 import { exprText, NoForm } from "../src/expression.ts";
 import { layerNames, layerStatement } from "../src/layers.ts";
@@ -124,10 +125,10 @@ describe("mode blocks (122a)", () => {
     const decls = (sel: string): string[] => rules.find((x) => x.selector === sel)!.nodes.map((d) => d.toString());
     // the toggle lines print for every mode a token varies by (Q825), here theme and size
     // the alias reads the moded colour by reference, so the invariant re-declares it in every theme block, with its own value
-    expect(decls('[data-df-theme="dark"]')).toEqual(["--df-colors-ink: oklch(0.9491 0 0)", "--df-colors-link: var(--df-colors-ink)", "--df-theme-light: var(--_,)", "--df-theme-dark: initial", "color-scheme: dark"]);
-    expect(decls('[data-df-theme="light"]')).toEqual(["--df-colors-ink: oklch(0.1776 0 0)", "--df-colors-link: var(--df-colors-ink)", "--df-theme-light: initial", "--df-theme-dark: var(--_,)", "color-scheme: light"]);
+    expect(decls('[data-df-theme="dark"]')).toEqual(["--df-color-ink: oklch(0.9491 0 0)", "--df-color-link: var(--df-color-ink)", "--df-theme-light: var(--_,)", "--df-theme-dark: initial", "color-scheme: dark"]);
+    expect(decls('[data-df-theme="light"]')).toEqual(["--df-color-ink: oklch(0.1776 0 0)", "--df-color-link: var(--df-color-ink)", "--df-theme-light: initial", "--df-theme-dark: var(--_,)", "color-scheme: light"]);
     // a length token under size makes it padded (S5): sm is index 1
-    expect(decls('[data-df-size="sm"]')).toEqual(["--df-layout-spacing: 2px", "--df-size-sm: initial", "--df-size-md: var(--_,)", PADDING_COMMENT, "--df-_pad-size-1: 0"]);
+    expect(decls('[data-df-size="sm"]')).toEqual(["--df-spacing: 2px", "--df-size-sm: initial", "--df-size-md: var(--_,)", PADDING_COMMENT, "--df-_pad-size-1: 0"]);
   });
   it("a binding repeats its value's block inside the media query on :root:not(:where([attr])), at 0,1,0", async () => {
     const { file } = await run(modeTheme({ modes: { theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" }, scheme: { light: "light", dark: "dark" } } } }));
@@ -136,7 +137,7 @@ describe("mode blocks (122a)", () => {
     const rule = media.nodes![0] as postcss.Rule;
     expect(rule.selector).toBe(":root:not(:where([data-df-theme]))");
     expect(specificity(rule.selector)).toEqual([0, 1, 0]);
-    expect(rule.nodes.map((d) => d.toString())).toEqual(["--df-colors-ink: oklch(0.9491 0 0)", "--df-colors-link: var(--df-colors-ink)", "--df-theme-light: var(--_,)", "--df-theme-dark: initial", "color-scheme: dark"]);
+    expect(rule.nodes.map((d) => d.toString())).toEqual(["--df-color-ink: oklch(0.9491 0 0)", "--df-color-link: var(--df-color-ink)", "--df-theme-light: var(--_,)", "--df-theme-dark: initial", "color-scheme: dark"]);
   });
   it("the worked example's mode blocks each compute to 0,1,0", async () => {
     const { file } = await run(await worked());
@@ -175,21 +176,21 @@ describe("toggle expressions, alternatives and bytes (122b)", () => {
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     const rules = rulesOf(file);
     const flat = (d: string): string => d.replace(/oklch\([^)]*\)/g, "N");
-    const t = rules.get('[data-df-a="x"]')!.find((d) => d.startsWith("--df-colors-t:"))!;
-    expect(flat(t)).toBe("--df-colors-t: var(--df-b-p, var(--df-c-m, N) var(--df-c-n, N)) var(--df-b-q, var(--df-c-m, N) var(--df-c-n, N))");
+    const t = rules.get('[data-df-a="x"]')!.find((d) => d.startsWith("--df-color-t:"))!;
+    expect(flat(t)).toBe("--df-color-t: var(--df-b-p, var(--df-c-m, N) var(--df-c-n, N)) var(--df-b-q, var(--df-c-m, N) var(--df-c-n, N))");
     // the block of b nests over a, then c (registry order, not the order they were met); the last of its leaves is where the table's own entry applies
-    const inB = rules.get('[data-df-b="q"]')!.find((d) => d.startsWith("--df-colors-t:"))!;
-    expect(flat(inB)).toBe("--df-colors-t: var(--df-a-x, var(--df-c-m, N) var(--df-c-n, N)) var(--df-a-y, var(--df-c-m, N) var(--df-c-n, N))");
+    const inB = rules.get('[data-df-b="q"]')!.find((d) => d.startsWith("--df-color-t:"))!;
+    expect(flat(inB)).toBe("--df-color-t: var(--df-a-x, var(--df-c-m, N) var(--df-c-n, N)) var(--df-a-y, var(--df-c-m, N) var(--df-c-n, N))");
     // the toggle lines: the two modes the expressions read print, at the root's defaults and in each of their blocks, in registry order
-    expect(rules.get(":root")!.filter((d) => d.startsWith("--df-")).map((d) => d.split(":")[0])).toEqual(["--df-colors-t", "--df-a-x", "--df-a-y", "--df-b-p", "--df-b-q", "--df-c-m", "--df-c-n"]);
+    expect(rules.get(":root")!.filter((d) => d.startsWith("--df-")).map((d) => d.split(":")[0])).toEqual(["--df-color-t", "--df-a-x", "--df-a-y", "--df-b-p", "--df-b-q", "--df-c-m", "--df-c-n"]);
     expect(rules.get(":root")!.slice(-6)).toEqual(["--df-a-x: initial", "--df-a-y: var(--_,)", "--df-b-p: initial", "--df-b-q: var(--_,)", "--df-c-m: initial", "--df-c-n: var(--_,)"]);
     expect(rules.get('[data-df-a="y"]')!.slice(-2)).toEqual(["--df-a-x: var(--_,)", "--df-a-y: initial"]);
   });
   it("a leaf is the value under that combination: the written combination where there is one, the base where there is none", async () => {
     const { file } = await run(three());
     const rules = rulesOf(file);
-    const leaves = (sel: string): string[] => [...rules.get(sel)!.find((d) => d.startsWith("--df-colors-t:"))!.matchAll(/, (oklch\([^)]*\))\)/g)].map((m) => m[1]!);
-    const root = rules.get(":root")!.find((d) => d.startsWith("--df-colors-t:"))!.replace("--df-colors-t: ", "");
+    const leaves = (sel: string): string[] => [...rules.get(sel)!.find((d) => d.startsWith("--df-color-t:"))!.matchAll(/, (oklch\([^)]*\))\)/g)].map((m) => m[1]!);
+    const root = rules.get(":root")!.find((d) => d.startsWith("--df-color-t:"))!.replace("--df-color-t: ", "");
     // the leaves run (b, c) = (p,m) (p,n) (q,m) (q,n): each combination has its own colour, and a = x with b = p, c = m is the base, which is what the root prints
     expect(leaves('[data-df-a="x"]')).toHaveLength(4);
     expect(new Set(leaves('[data-df-a="x"]')).size).toBe(4);
@@ -202,7 +203,7 @@ describe("toggle expressions, alternatives and bytes (122b)", () => {
     const rules = rulesOf(file);
     expect([...rules.keys()]).toEqual([":root", '[data-df-density="cozy"]', '[data-df-density="compact"]']);
     expect(file).toMatch(/--df-density-cozy: initial/);
-    expect(rules.get('[data-df-density="compact"]')).toEqual(["--df-layout-spacing: 2px", "--df-density-cozy: var(--_,)", "--df-density-compact: initial", PADDING_COMMENT, "--df-_pad-density-1: 0"]);
+    expect(rules.get('[data-df-density="compact"]')).toEqual(["--df-spacing: 2px", "--df-density-cozy: var(--_,)", "--df-density-compact: initial", PADDING_COMMENT, "--df-_pad-density-1: 0"]);
   });
   it("more than 64 alternatives in a block's declaration is reported by core, naming the token; one mode alone does not (Q775)", async () => {
     const names = (n: number): string[] => Array.from({ length: n }, (_, i) => `v${i}`);
@@ -217,6 +218,7 @@ describe("toggle expressions, alternatives and bytes (122b)", () => {
     expect(await warned({ format: 2, modes: { big: names(66) }, colors: { t: { base: "#111111", modes: { big: table(66) } } } })).toEqual([]);
   });
   it("R-BAR-2 early read: the worked example's tokens layer, bytes", async () => {
+    // Re-measured at M1.T6.S26 (Q1013: variables on Tailwind v4 namespaces, `--df-color-brand-600` for `--df-colors-brand-600`): 18,426 B raw / 2,017 B gzip -9, against 19,634 / 2,070 (-6.2% raw, -2.6% gzip: the names are shorter).
     // Measured at step 122b (2026-12-19), the worked example's `@layer refract.tokens` block, 0.2 only (no 0.1 build of this theme exists in the repo, `legacy/` is not buildable and the 0.1 grammar differs):
     // Re-measured at 128d (Q810: toggle lines print for every mode a token varies by, so adding an island never changes theme.css): 19,634 B raw / 2,070 B gzip -9 as printed, against 19,038 / 2,007 before (+596 B raw, +63 B gzip: the size mode's twelve toggle lines and the theme mode's, here); the figures the test now holds to 2 %.
     // as printed 19,079 B raw / 1,974 B gzip -9 / 1,679 B brotli; minified (no whitespace, no comments) 17,235 B raw / 1,821 B gzip -9 / 1,539 B brotli. After 122c (the pair-form theme toggle lines no longer print) it is 18,823 B raw / 1,943 B gzip as printed, 17,031 / 1,795 minified, both inside the 2 % this test allows. Re-measured at 125b with the padding lines and their comment (S5): 19,038 B raw / 2,007 B gzip -9 / 1,695 B brotli as printed; minified 17,008 / 1,806 / 1,538 (these are the figures the test now holds to 2 %). No bar here: R-BAR-2's gate is M1.T4's.
@@ -224,8 +226,8 @@ describe("toggle expressions, alternatives and bytes (122b)", () => {
     const layer = file.slice(file.indexOf("@layer refract.tokens {"));
     const body = layer.slice(0, layer.indexOf("\n}\n") + 3);
     const near = (got: number, want: number): boolean => Math.abs(got - want) / want <= 0.02;
-    expect(near(Buffer.byteLength(body), 19_634), `raw ${Buffer.byteLength(body)}`).toBe(true);
-    expect(near(gzipSync(body, { level: 9 }).length, 2_070), `gzip ${gzipSync(body, { level: 9 }).length}`).toBe(true);
+    expect(near(Buffer.byteLength(body), 18_426), `raw ${Buffer.byteLength(body)}`).toBe(true);
+    expect(near(gzipSync(body, { level: 9 }).length, 2_017), `gzip ${gzipSync(body, { level: 9 }).length}`).toBe(true);
   });
 });
 
@@ -246,7 +248,7 @@ describe("review fixes (122c)", () => {
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     const rules = rulesOf(file);
     expect([...rules.keys()]).toEqual([":root", '[data-df-a="y"]', '[data-df-a="x"]', '[data-df-a="z"]', '[data-df-b="p"]', '[data-df-b="q"]']);
-    expect(decl(rules, '[data-df-b="p"]', "--df-colors-t").replace(/oklch\([^)]*\)/g, "N")).toBe("--df-colors-t: var(--df-a-x, N) var(--df-a-y, N) var(--df-a-z, N)");
+    expect(decl(rules, '[data-df-b="p"]', "--df-color-t").replace(/oklch\([^)]*\)/g, "N")).toBe("--df-color-t: var(--df-a-x, N) var(--df-a-y, N) var(--df-a-z, N)");
     expect(rules.get('[data-df-b="p"]')!.slice(-2)).toEqual(["--df-b-p: initial", "--df-b-q: var(--_,)"]);
     expect(rules.get('[data-df-a="x"]')!.filter((d) => d.startsWith("--df-a-"))).toEqual(["--df-a-x: initial", "--df-a-y: var(--_,)", "--df-a-z: var(--_,)"]);
     expect(rules.get(":root")!.filter((d) => d.startsWith("--df-a-"))).toEqual(["--df-a-x: var(--_,)", "--df-a-y: initial", "--df-a-z: var(--_,)"]);
@@ -262,8 +264,8 @@ describe("review fixes (122c)", () => {
     const dense = '[data-df-dense]:not(:where([data-df-dense="false"]))';
     expect([...rules.keys()]).toEqual([":root", '[data-df-tone="calm"]', '[data-df-tone="loud"]', '[data-df-dense="false"]', dense]);
     // in the dense block the declaration reads tone's toggles; in tone's blocks it reads dense's, on first (the order of the registry's values: on, off)
-    expect(decl(rules, dense, "--df-layout-gutters")).toBe("--df-layout-gutters: var(--df-tone-calm, 8px) var(--df-tone-loud, 6px)");
-    expect(decl(rules, '[data-df-tone="loud"]', "--df-layout-gutters")).toBe("--df-layout-gutters: var(--df-dense-on, 6px) var(--df-dense-off, 20px)");
+    expect(decl(rules, dense, "--df-gutter")).toBe("--df-gutter: var(--df-tone-calm, 8px) var(--df-tone-loud, 6px)");
+    expect(decl(rules, '[data-df-tone="loud"]', "--df-gutter")).toBe("--df-gutter: var(--df-dense-on, 6px) var(--df-dense-off, 20px)");
     // each block prints the toggle lines of its own mode, and only because a declaration reads them (the tone blocks read dense's, the dense blocks read tone's)
     // the on block is index 1 of the padded dense mode: its padding follows the toggle lines
     expect(rules.get(dense)!.slice(-4)).toEqual(["--df-dense-on: initial", "--df-dense-off: var(--_,)", PADDING_COMMENT, "--df-_pad-dense-1: 0"]);
@@ -290,10 +292,10 @@ describe("review fixes (122c)", () => {
     const r = await build(theme, { prefix: "df", adapters: ["css"] } as never, { adapters: { css: wrapped } });
     expect(r.messages.filter((x) => x.level === "error")).toEqual([]);
     const file = r.outputs["css"]!["theme.css"] as string;
-    expect(file).not.toContain("--df-colors-t");
+    expect(file).not.toContain("--df-color-t");
     expect(file).not.toMatch(/var\(--df-tone-/); // nothing prints a leg over tone: the token that would have is gone (its toggle lines print all the same, Q822)
     expect(file).toMatch(/--df-tone-calm: initial/);
-    expect(file).toContain("--df-colors-u");
+    expect(file).toContain("--df-color-u");
     const m = r.messages.filter((x) => x.code === "css.no-form");
     expect(m).toHaveLength(1);
     expect(m[0]!.problem).toContain("colors.t");
@@ -314,13 +316,13 @@ describe("review fixes (122c)", () => {
     const rules = rulesOf(file);
     const spell = async (hex: string): Promise<string> => {
       const { file: f } = await run({ format: 2, colors: { c: hex } });
-      return f.match(/--df-colors-c: (oklch\([^)]*\))/)![1]!;
+      return f.match(/--df-color-c: (oklch\([^)]*\))/)![1]!;
     };
     const [base, ay, bq, ayq] = await Promise.all(["#111111", "#aa0000", "#00bb00", "#aa00bb"].map(spell));
     // block a = x: legs b = p (base), b = q (b's entry); block a = y: p -> a's entry, q -> the combination
-    expect(decl(rules, '[data-df-a="x"]', "--df-colors-t")).toBe(`--df-colors-t: var(--df-b-p, ${base}) var(--df-b-q, ${bq})`);
-    expect(decl(rules, '[data-df-a="y"]', "--df-colors-t")).toBe(`--df-colors-t: var(--df-b-p, ${ay}) var(--df-b-q, ${ayq})`);
-    expect(decl(rules, '[data-df-b="q"]', "--df-colors-t")).toBe(`--df-colors-t: var(--df-a-x, ${bq}) var(--df-a-y, ${ayq})`);
+    expect(decl(rules, '[data-df-a="x"]', "--df-color-t")).toBe(`--df-color-t: var(--df-b-p, ${base}) var(--df-b-q, ${bq})`);
+    expect(decl(rules, '[data-df-a="y"]', "--df-color-t")).toBe(`--df-color-t: var(--df-b-p, ${ay}) var(--df-b-q, ${ayq})`);
+    expect(decl(rules, '[data-df-b="q"]', "--df-color-t")).toBe(`--df-color-t: var(--df-a-x, ${bq}) var(--df-a-y, ${ayq})`);
   });
 });
 
@@ -336,11 +338,11 @@ describe("what a token prints as", () => {
   const lines = async (t: R): Promise<string[]> => (await run(t)).file.split("\n").filter((l) => l.startsWith("    --"));
   it("a plain reference is var(), a literal resolved in its slot's unit, a shadow takes its fields' forms", async () => {
     expect(await lines(theme())).toEqual([
-      "    --df-colors-ink: oklch(0.1776 0 0);",
-      "    --df-colors-alias: var(--df-colors-ink);",
-      "    --df-layout-spacing: 4px;",
-      "    --df-typography-font-size: 1rem;",
-      "    --df-effects-shadow-card: 0 2px 4px var(--df-colors-ink);",
+      "    --df-color-ink: oklch(0.1776 0 0);",
+      "    --df-color-alias: var(--df-color-ink);",
+      "    --df-spacing: 4px;",
+      "    --df-text: 1rem;",
+      "    --df-shadow-card: 0 2px 4px var(--df-color-ink);",
     ]);
   });
   it("a kind it can't print fails the instance by the capability check, naming the kind; skip accepts the gap and the token is left out (every first-party kind prints since step 165: the adapter is narrowed to make one the gap)", async () => {
@@ -358,7 +360,7 @@ describe("what a token prints as", () => {
   });
   it("a value core can't know prints as its expression: a css literal as written, a var() with its fallback", async () => {
     const { file } = await run(theme({ layout: { spacing: { base: 4 }, sizes: { fit: "min(100%, 72rem)" } } }));
-    expect(file).toContain("--df-layout-sizes-fit: min(100%, 72rem);");
+    expect(file).toContain("--df-sizes-fit: min(100%, 72rem);");
   });
   it("an island brand prints its own file, scopes/<name>.css, and no note (step 128b)", async () => {
     const { r } = await run(theme({ brands: { ocean: { route: "island", colors: { ink: "#0369a1" } } } }));
@@ -368,20 +370,20 @@ describe("what a token prints as", () => {
 });
 
 describe("neutral expressions as CSS (exprText)", () => {
-  const core = { variableName: (p: string, o: { prefix?: string } = {}): string => `--${o.prefix}-${p.replace(/\./g, "-")}` } as never;
+  const core = { variableName: boundVariableName } as never;
   const n = { core, prefix: "df", rootSize: 16 };
   const lit = (v: unknown) => ({ kind: "literal", value: v }) as never;
   const ref = (p: string) => ({ kind: "ref", path: p }) as never;
   it("references, vars, externals and calc()", () => {
-    expect(exprText(ref("layout.spacing.md"), n)).toBe("var(--df-layout-spacing-md)");
+    expect(exprText(ref("layout.spacing.md"), n)).toBe("var(--df-spacing-md)");
     expect(exprText({ kind: "var", name: "--gap", fallback: lit({ kind: "length", value: 8, unit: "px" }) } as never, n)).toBe("var(--gap, 8px)");
     expect(exprText({ kind: "external", name: "--host-ink" } as never, n)).toBe("var(--host-ink)");
-    expect(exprText({ kind: "derive", fn: "add", args: [ref("layout.spacing.md"), lit({ kind: "length", value: 4, unit: "px" })] } as never, n)).toBe("calc(var(--df-layout-spacing-md) + 4px)");
-    expect(exprText({ kind: "derive", fn: "multiply", args: [ref("layout.spacing"), lit({ kind: "number", value: 3 })] } as never, n)).toBe("calc(var(--df-layout-spacing) * 3)");
+    expect(exprText({ kind: "derive", fn: "add", args: [ref("layout.spacing.md"), lit({ kind: "length", value: 4, unit: "px" })] } as never, n)).toBe("calc(var(--df-spacing-md) + 4px)");
+    expect(exprText({ kind: "derive", fn: "multiply", args: [ref("layout.spacing"), lit({ kind: "number", value: 3 })] } as never, n)).toBe("calc(var(--df-spacing) * 3)");
   });
   it("a colour derivation over a live seed is a relative colour; a join is its parts", () => {
-    expect(exprText({ kind: "derive", fn: "alpha", args: [ref("colors.brand"), lit({ kind: "number", value: 0.5 })] } as never, n)).toBe("oklch(from var(--df-colors-brand) l c h / 0.5)");
-    expect(exprText({ kind: "derive", fn: "join", args: [lit({ kind: "string", value: "0 0 0 " }), ref("layout.spacing")] } as never, n)).toBe("0 0 0 var(--df-layout-spacing)");
+    expect(exprText({ kind: "derive", fn: "alpha", args: [ref("colors.brand"), lit({ kind: "number", value: 0.5 })] } as never, n)).toBe("oklch(from var(--df-color-brand) l c h / 0.5)");
+    expect(exprText({ kind: "derive", fn: "join", args: [lit({ kind: "string", value: "0 0 0 " }), ref("layout.spacing")] } as never, n)).toBe("0 0 0 var(--df-spacing)");
   });
   it("a function with no CSS form here throws the typed error, naming it", () => {
     expect(() => exprText({ kind: "derive", fn: "contrast", args: [] } as never, n)).toThrow(NoForm);
@@ -393,17 +395,17 @@ describe("neutral expressions as CSS (exprText)", () => {
     expect(exprText(e, { ...n, unit: "px" })).toBe("round(var(--df-a), 0.0001px)");
   });
   it("a rounded scale step reads the unitless px seed and gets its unit back: rem `calc(round(…) / rootSize * 1rem)`, px `calc(round(…) * 1px)`, a unitless kind stays bare (Q833)", () => {
-    const step = { kind: "derive", fn: "round", args: [{ kind: "derive", fn: "multiply", args: [ref("typography.font-size.px"), { kind: "derive", fn: "pow", args: [ref("typography.font-size.ratio"), lit({ kind: "number", value: 2 })] }] }, lit({ kind: "number", value: 1 })] } as never;
-    const bare = "round(calc(var(--df-typography-font-size-px) * pow(var(--df-typography-font-size-ratio), 2)), 1)";
+    const step = { kind: "derive", fn: "round", args: [{ kind: "derive", fn: "multiply", args: [ref("typography.fontSize.px"), { kind: "derive", fn: "pow", args: [ref("typography.fontSize.ratio"), lit({ kind: "number", value: 2 })] }] }, lit({ kind: "number", value: 1 })] } as never;
+    const bare = "round(calc(var(--df-text-px) * pow(var(--df-text-ratio), 2)), 1)";
     expect(exprText(step, { ...n, unit: "rem" })).toBe(`calc(${bare} / 16 * 1rem)`);
     expect(exprText(step, { ...n, unit: "px" })).toBe(`calc(${bare} * 1px)`);
     expect(exprText(step, n)).toBe(bare);
     expect(exprText(step, { ...n, rootSize: 10, unit: "rem" })).toBe(`calc(${bare} / 10 * 1rem)`);
   });
   it("adjust and shift are relative colours (l absolute, c multiplies, h adds; shift moves l by points)", () => {
-    expect(exprText({ kind: "derive", fn: "adjust", args: [ref("colors.brand")], params: { l: 62, c: 0.9, h: 4 } } as never, n)).toBe("oklch(from var(--df-colors-brand) 62% calc(c * 0.9) calc(h + 4))");
-    expect(exprText({ kind: "derive", fn: "adjust", args: [ref("colors.brand")], params: { h: 30 } } as never, n)).toBe("oklch(from var(--df-colors-brand) l c calc(h + 30))");
-    expect(exprText({ kind: "derive", fn: "shift", args: [ref("colors.brand"), lit({ kind: "number", value: 10 })] } as never, n)).toBe("oklch(from var(--df-colors-brand) calc(l + 0.1) c h)");
+    expect(exprText({ kind: "derive", fn: "adjust", args: [ref("colors.brand")], params: { l: 62, c: 0.9, h: 4 } } as never, n)).toBe("oklch(from var(--df-color-brand) 62% calc(c * 0.9) calc(h + 4))");
+    expect(exprText({ kind: "derive", fn: "adjust", args: [ref("colors.brand")], params: { h: 30 } } as never, n)).toBe("oklch(from var(--df-color-brand) l c calc(h + 30))");
+    expect(exprText({ kind: "derive", fn: "shift", args: [ref("colors.brand"), lit({ kind: "number", value: 10 })] } as never, n)).toBe("oklch(from var(--df-color-brand) calc(l + 0.1) c h)");
   });
   it("a literal inside an expression goes through the value printer: a length in the slot's unit, a colour as oklch()", () => {
     const spell = { variableName: (core as { variableName: unknown }).variableName, spell: () => "oklch(0.5 0.1 200)" } as never;
@@ -426,24 +428,24 @@ describe("live trees print expressions (Q745, F2)", () => {
   };
   it("a live scale's steps read the seed through calc(); a resolved scale's print their value", async () => {
     const live = await lines(base({ layout: { spacing: { base: 4, live: true, scale: { sm: 2, md: 4 } } } }));
-    expect(live.get("--df-layout-spacing-md")).toMatch(/^calc\(var\(--df-layout-spacing\) \* 4\)$|^round\(/);
-    expect(live.get("--df-layout-spacing-md")).toContain("var(--df-layout-spacing)");
+    expect(live.get("--df-spacing-md")).toMatch(/^calc\(var\(--df-spacing\) \* 4\)$|^round\(/);
+    expect(live.get("--df-spacing-md")).toContain("var(--df-spacing)");
     const flat = await lines(base({ layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } } } }));
-    expect(flat.get("--df-layout-spacing-md")).toBe("16px");
+    expect(flat.get("--df-spacing-md")).toBe("16px");
   });
   it("a rem scale's round keeps the unit; a live colour tree prints adjust and shift as relative colours", async () => {
     const t = await lines(base({ typography: { fontSize: { unit: "rem", base: 16, live: true, scale: { sm: 0.875 } } }, colors: { page: { base: "#999999", live: true }, kid: { ref: "colors.page", modifiers: [{ adjust: { c: 0.5 } }] }, up: { ref: "colors.page", modifiers: [{ shift: 10 }] } } }));
-    const sm = t.get("--df-typography-font-size-sm")!;
-    expect(sm).toBe("calc(var(--df-typography-font-size) * 0.875)");
-    expect(t.get("--df-colors-kid")).toBe("oklch(from var(--df-colors-page) l calc(c * 0.5) h)");
-    expect(t.get("--df-colors-up")).toBe("oklch(from var(--df-colors-page) calc(l + 0.1) c h)");
+    const sm = t.get("--df-text-sm")!;
+    expect(sm).toBe("calc(var(--df-text) * 0.875)");
+    expect(t.get("--df-color-kid")).toBe("oklch(from var(--df-color-page) l calc(c * 0.5) h)");
+    expect(t.get("--df-color-up")).toBe("oklch(from var(--df-color-page) calc(l + 0.1) c h)");
   });
   it("a live modular scale prints each rounded step with its slot's unit: px `calc(round(…) * 1px)`, rem `calc(round(…) / 16 * 1rem)`, a number bare (Q833)", async () => {
     const t = await lines(base({ layout: { sizes: { base: 240, scale: { curve: "modular", ratio: "perfect-fifth", steps: ["sm", "md", "lg"], anchor: "md", precision: 0 }, live: true } }, typography: { fontSize: { unit: "rem", base: 16, scale: "major-third", live: true } }, effects: { opacity: { base: 0.5, scale: { curve: "modular", ratio: 1.1, steps: ["sm", "md", "lg"], anchor: "md" }, live: true } } }));
-    expect(t.get("--df-layout-sizes-lg")).toBe("calc(round(calc(var(--df-layout-sizes-px) * pow(var(--df-layout-sizes-ratio), 1)), 1) * 1px)");
-    expect(t.get("--df-typography-font-size-lg")).toBe("calc(round(calc(var(--df-typography-font-size-px) * pow(var(--df-typography-font-size-ratio), 1)), 1) / 16 * 1rem)");
-    expect(t.get("--df-effects-opacity-lg")).toMatch(/^round\(calc\(var\(--df-effects-opacity\) \* pow\(var\(--df-effects-opacity-ratio\), 1\)\), 0\.01\)$/);
-    expect(t.get("--df-layout-sizes-px")).toBe("240");
+    expect(t.get("--df-sizes-lg")).toBe("calc(round(calc(var(--df-sizes-px) * pow(var(--df-sizes-ratio), 1)), 1) * 1px)");
+    expect(t.get("--df-text-lg")).toBe("calc(round(calc(var(--df-text-px) * pow(var(--df-text-ratio), 1)), 1) / 16 * 1rem)");
+    expect(t.get("--df-opacity-lg")).toMatch(/^round\(calc\(var\(--df-opacity\) \* pow\(var\(--df-opacity-ratio\), 1\)\), 0\.01\)$/);
+    expect(t.get("--df-sizes-px")).toBe("240");
   });
   it("a bug inside the printer is thrown, not reported as not-yet; the two typed errors are reported", () => {
     const entry = (kind: string, value: unknown): unknown => ({ path: "x.y", kind, value, modes: [], when: [], print: "resolved", source: "x.y" });
@@ -462,12 +464,12 @@ describe("the live closure prints as relative colour (M1.T4.S6, ADR 0003 decisio
   };
   it("a live seed: its alias, a ladder step, a derivation over the alias and one over that, all over the seed's variable", async () => {
     const t = await rootLines({ colors: { brand: { base: "#0a5", live: true, ladder: true }, alias: { ref: "colors.brand" }, veil: { ref: "colors.alias", modifiers: [{ alpha: 0.5 }] }, veiler: { ref: "colors.veil", modifiers: [{ shift: 5 }] } } });
-    expect(t.get("--df-colors-brand")).toBe("oklch(0.6461 0.1714 151.6362)");
-    expect(t.get("--df-colors-alias")).toBe("var(--df-colors-brand)");
-    expect(t.get("--df-colors-brand-500")).toBe("var(--df-colors-brand)");
-    expect(t.get("--df-colors-brand-300")).toBe("oklch(from var(--df-colors-brand) 82.2831% c h)");
-    expect(t.get("--df-colors-veil")).toBe("oklch(from var(--df-colors-alias) l c h / 0.5)");
-    expect(t.get("--df-colors-veiler")).toBe("oklch(from var(--df-colors-veil) calc(l + 0.05) c h)");
+    expect(t.get("--df-color-brand")).toBe("oklch(0.6461 0.1714 151.6362)");
+    expect(t.get("--df-color-alias")).toBe("var(--df-color-brand)");
+    expect(t.get("--df-color-brand-500")).toBe("var(--df-color-brand)");
+    expect(t.get("--df-color-brand-300")).toBe("oklch(from var(--df-color-brand) 82.2831% c h)");
+    expect(t.get("--df-color-veil")).toBe("oklch(from var(--df-color-alias) l c h / 0.5)");
+    expect(t.get("--df-color-veiler")).toBe("oklch(from var(--df-color-veil) calc(l + 0.05) c h)");
   });
   it("a color-mix() join over a seed and a moded fill prints over both variables, re-declared in every mode block; a live seed in it prints the same text, and only the build summary and the live-table rule tell them apart", async () => {
     const theme = (live: boolean): R => ({
@@ -477,41 +479,41 @@ describe("the live closure prints as relative colour (M1.T4.S6, ADR 0003 decisio
     });
     const { r, file } = await run(theme(true));
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
-    const mix = "color-mix(in oklch, var(--df-colors-brand) 50%, var(--df-colors-fill))";
-    expect(file.split("\n").filter((l) => l.includes("--df-colors-mixed:")).map((l) => l.trim())).toEqual([`--df-colors-mixed: ${mix};`, `--df-colors-mixed: ${mix};`, `--df-colors-mixed: ${mix};`, `--df-colors-mixed: ${mix};`]);
-    expect(file).toContain("--df-colors-fill: oklch(0.9491 0 0);");
+    const mix = "color-mix(in oklch, var(--df-color-brand) 50%, var(--df-color-fill))";
+    expect(file.split("\n").filter((l) => l.includes("--df-color-mixed:")).map((l) => l.trim())).toEqual([`--df-color-mixed: ${mix};`, `--df-color-mixed: ${mix};`, `--df-color-mixed: ${mix};`, `--df-color-mixed: ${mix};`]);
+    expect(file).toContain("--df-color-fill: oklch(0.9491 0 0);");
     expect((await run(theme(false))).file).toBe(file);
   });
   it("a { var } source: its derivations are relative colour over its variable", async () => {
     const t = await rootLines({ colors: { flat: { var: "--host-ink", fallback: "#123456" }, tinted: { ref: "colors.flat", modifiers: [{ alpha: 0.3 }] }, up: { ref: "colors.tinted", modifiers: [{ adjust: { c: 0.5 } }] } } });
-    expect(t.get("--df-colors-flat")).toBe("var(--host-ink, #123456)");
-    expect(t.get("--df-colors-tinted")).toBe("oklch(from var(--df-colors-flat) l c h / 0.3)");
-    expect(t.get("--df-colors-up")).toBe("oklch(from var(--df-colors-tinted) l calc(c * 0.5) h)");
+    expect(t.get("--df-color-flat")).toBe("var(--host-ink, #123456)");
+    expect(t.get("--df-color-tinted")).toBe("oklch(from var(--df-color-flat) l c h / 0.3)");
+    expect(t.get("--df-color-up")).toBe("oklch(from var(--df-color-tinted) l calc(c * 0.5) h)");
   });
   it("an { external } path source prints the parent's variable under external.prefix, and its derivations are relative colour over the token's own variable", async () => {
     const t = await rootLines({ external: { prefix: "host" }, colors: { page: { external: "colors.surface" }, veil: { ref: "colors.page", modifiers: [{ alpha: 0.5 }] }, up: { ref: "colors.veil", modifiers: [{ shift: 10 }] } } });
-    expect(t.get("--df-colors-page")).toBe("var(--host-colors-surface)");
-    expect(t.get("--df-colors-veil")).toBe("oklch(from var(--df-colors-page) l c h / 0.5)");
-    expect(t.get("--df-colors-up")).toBe("oklch(from var(--df-colors-veil) calc(l + 0.1) c h)");
+    expect(t.get("--df-color-page")).toBe("var(--host-color-surface)");
+    expect(t.get("--df-color-veil")).toBe("oklch(from var(--df-color-page) l c h / 0.5)");
+    expect(t.get("--df-color-up")).toBe("oklch(from var(--df-color-veil) calc(l + 0.1) c h)");
   });
   it("an { external } path inside a join is prefixed too, and a path with no prefix to name it is a NoForm, not a bad variable", async () => {
     const t = await rootLines({ external: { prefix: "host" }, colors: { mixed: { join: ["color-mix(in oklch, ", { external: "colors.surface" }, " 50%, #fff)"] } } });
-    expect(t.get("--df-colors-mixed")).toBe("color-mix(in oklch, var(--host-colors-surface) 50%, #fff)");
-    const core = { variableName: (p: string, o: { prefix?: string } = {}): string => `--${o.prefix}-${p.replace(/\./g, "-")}` } as never;
+    expect(t.get("--df-color-mixed")).toBe("color-mix(in oklch, var(--host-color-surface) 50%, #fff)");
+    const core = { variableName: boundVariableName } as never;
     const external = { kind: "external", name: "colors.surface" } as never;
-    expect(exprText(external, { core, prefix: "df", rootSize: 16, externalPrefix: "host" })).toBe("var(--host-colors-surface)");
+    expect(exprText(external, { core, prefix: "df", rootSize: 16, externalPrefix: "host" })).toBe("var(--host-color-surface)");
     expect(() => exprText(external, { core, prefix: "df", rootSize: 16 })).toThrow(NoForm);
   });
   it("a live scale prints calc() over the seed, and a derivation of a step stays live", async () => {
     const t = await rootLines({ layout: { spacing: { base: 4, live: true, scale: { sm: 2, md: 4 } }, sizes: { gap: { ref: "layout.spacing.md", modifiers: [{ add: "2px" }] } } } });
-    expect(t.get("--df-layout-spacing")).toBe("4px");
-    expect(t.get("--df-layout-spacing-sm")).toBe("calc(var(--df-layout-spacing) * 2)");
-    expect(t.get("--df-layout-spacing-md")).toBe("calc(var(--df-layout-spacing) * 4)");
-    expect(t.get("--df-layout-sizes-gap")).toBe("calc(var(--df-layout-spacing-md) + 2px)");
+    expect(t.get("--df-spacing")).toBe("4px");
+    expect(t.get("--df-spacing-sm")).toBe("calc(var(--df-spacing) * 2)");
+    expect(t.get("--df-spacing-md")).toBe("calc(var(--df-spacing) * 4)");
+    expect(t.get("--df-sizes-gap")).toBe("calc(var(--df-spacing-md) + 2px)");
   });
   it("nothing outside a live tree changes: a plain colour beside a live tree prints resolved", async () => {
     const t = await rootLines({ colors: { ink: "#111111", soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] }, brand: { base: "#0a5", live: true } } });
-    expect(t.get("--df-colors-soft")).toBe("oklch(0.1776 0 0 / 0.5)");
+    expect(t.get("--df-color-soft")).toBe("oklch(0.1776 0 0 / 0.5)");
   });
 });
 
@@ -553,7 +555,7 @@ describe("padding (M1.T4.S5)", () => {
   it("a binding's block carries its value's padding, after the declarations", async () => {
     const { file } = await run({ format: 2, modes: { size: { values: ["md", "sm"], bind: { sm: "(prefers-reduced-motion: reduce)" } } }, layout: { spacing: { base: 4, modes: { size: { sm: 2 } } } } });
     const media = postcss.parse(file).toString().match(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\n {4}\}/)![0];
-    expect(media).toMatch(/--df-layout-spacing: 2px;\s+--df-size-md: var\(--_,\);\s+--df-size-sm: initial;\s+\/\* padding: unread on purpose, see refract docs "Mode padding" \*\/\s+--df-_pad-size-1: 0;/);
+    expect(media).toMatch(/--df-spacing: 2px;\s+--df-size-md: var\(--_,\);\s+--df-size-sm: initial;\s+\/\* padding: unread on purpose, see refract docs "Mode padding" \*\/\s+--df-_pad-size-1: 0;/);
   });
   it("an on/off mode counts true as index 1", async () => {
     const { file } = await run({ format: 2, modes: { dense: [true] }, layout: { spacing: { base: 4, modes: { dense: { true: 2 } } } } });
@@ -596,21 +598,21 @@ describe("M1.T4.S7: the brand mode prints through the mode printer (ADR 0003 dec
     const [def, sun, sea] = brandBlocks(file);
     // ink is changed by sun only and other by sea only: all three blocks declare both; plain, which no brand changes, is in none
     for (const b of [def!, sun!, sea!]) {
-      expect([...b.decls.keys()].filter((k) => k.startsWith("--df-colors"))).toEqual(["--df-colors-ink", "--df-colors-other"]);
+      expect([...b.decls.keys()].filter((k) => k.startsWith("--df-color"))).toEqual(["--df-color-ink", "--df-color-other"]);
     }
     // sea inside sun holds the theme's ink again, and sun inside sea holds the theme's other again: the blocks agree with default where their brand changes nothing
-    expect(sea!.decls.get("--df-colors-ink")).toBe(def!.decls.get("--df-colors-ink"));
-    expect(sun!.decls.get("--df-colors-other")).toBe(def!.decls.get("--df-colors-other"));
-    expect(sun!.decls.get("--df-colors-ink")).not.toBe(def!.decls.get("--df-colors-ink"));
-    expect(sea!.decls.get("--df-colors-other")).not.toBe(def!.decls.get("--df-colors-other"));
+    expect(sea!.decls.get("--df-color-ink")).toBe(def!.decls.get("--df-color-ink"));
+    expect(sun!.decls.get("--df-color-other")).toBe(def!.decls.get("--df-color-other"));
+    expect(sun!.decls.get("--df-color-ink")).not.toBe(def!.decls.get("--df-color-ink"));
+    expect(sea!.decls.get("--df-color-other")).not.toBe(def!.decls.get("--df-color-other"));
   });
   it("a declaration that depends on another mode too is a toggle expression over it, in both directions", async () => {
     const { file } = await run(brandTheme());
     const [def, sun] = brandBlocks(file);
-    expect(sun!.decls.get("--df-colors-ink")).toMatch(/^var\(--df-theme-light, oklch\([^)]*\)\) var\(--df-theme-dark, oklch\([^)]*\)\)$/);
-    expect(def!.decls.get("--df-colors-ink")).toMatch(/^var\(--df-theme-light, /);
+    expect(sun!.decls.get("--df-color-ink")).toMatch(/^var\(--df-theme-light, oklch\([^)]*\)\) var\(--df-theme-dark, oklch\([^)]*\)\)$/);
+    expect(def!.decls.get("--df-color-ink")).toMatch(/^var\(--df-theme-light, /);
     const dark = rules(file).find((x) => x.selector === '[data-df-theme="dark"]')!;
-    expect(dark.decls.get("--df-colors-ink")).toMatch(/^var\(--df-brand-default, [^)]*\)\) var\(--df-brand-sun, [^)]*\)\) var\(--df-brand-sea, [^)]*\)\)$/);
+    expect(dark.decls.get("--df-color-ink")).toMatch(/^var\(--df-brand-default, [^)]*\)\) var\(--df-brand-sun, [^)]*\)\) var\(--df-brand-sea, [^)]*\)\)$/);
     // the brand's toggle lines, so the expressions over brand resolve: the value in force is initial, the others var(--_,)
     expect(sun!.decls.get("--df-brand-sun")).toBe("initial");
     expect(sun!.decls.get("--df-brand-default")).toBe("var(--_,)");
@@ -636,10 +638,10 @@ describe("M1.T4.S7: the brand mode prints through the mode printer (ADR 0003 dec
       const hits = all.filter((x) => x.decls.has(prop) && (x.selector === `.${el.class}` || x.selector === `[data-tenant=${el.class}]` || (el.brand !== undefined && x.selector === `[data-df-brand="${el.brand}"]`)));
       return hits[hits.length - 1]?.selector;
     };
-    expect(win({ class: "sun", brand: "sea" }, "--df-colors-other")).toBe('[data-df-brand="sea"]');
-    expect(win({ class: "sea", brand: "sun" }, "--df-colors-ink")).toBe('[data-df-brand="sun"]'); // a class "sea" and the attribute sun: the attribute wins
-    expect(win({ class: "sun", brand: "default" }, "--df-colors-ink")).toBe('[data-df-brand="default"]'); // the parent inside a class-applied brand
-    expect(win({ class: "sun" }, "--df-colors-ink")).toBe(".sun"); // the class alone applies the brand
+    expect(win({ class: "sun", brand: "sea" }, "--df-color-other")).toBe('[data-df-brand="sea"]');
+    expect(win({ class: "sea", brand: "sun" }, "--df-color-ink")).toBe('[data-df-brand="sun"]'); // a class "sea" and the attribute sun: the attribute wins
+    expect(win({ class: "sun", brand: "default" }, "--df-color-ink")).toBe('[data-df-brand="default"]'); // the parent inside a class-applied brand
+    expect(win({ class: "sun" }, "--df-color-ink")).toBe(".sun"); // the class alone applies the brand
     expect([...all[at(".sun")]!.decls]).toEqual([...all[at('[data-df-brand="sun"]')]!.decls]);
     for (const s of [".sun", "[data-tenant=sea]"]) expect(specificityOf(s)).toEqual([0, 1, 0]);
     const notes = r.messages.filter((m) => m.code === "css.brand-selector");
@@ -664,11 +666,11 @@ describe("M1.T4.S7: the brand mode prints through the mode printer (ADR 0003 dec
     const [def, sun] = brandBlocks(file);
     const root = rules(file).find((x) => x.selector === ":root")!;
     // the theme's seed and the sun block's seed are printed values; the tree reads the variable in both
-    expect(root.decls.get("--df-colors-brand")).toMatch(/^oklch\(/);
-    expect(sun!.decls.get("--df-colors-brand")).toMatch(/^oklch\(/);
-    expect(sun!.decls.get("--df-colors-brand")).not.toBe(def!.decls.get("--df-colors-brand"));
-    expect(sun!.decls.get("--df-colors-soft")).toBe("oklch(from var(--df-colors-brand) l c h / 0.5)");
-    expect(def!.decls.get("--df-colors-soft")).toBe("oklch(from var(--df-colors-brand) l c h / 0.5)");
+    expect(root.decls.get("--df-color-brand")).toMatch(/^oklch\(/);
+    expect(sun!.decls.get("--df-color-brand")).toMatch(/^oklch\(/);
+    expect(sun!.decls.get("--df-color-brand")).not.toBe(def!.decls.get("--df-color-brand"));
+    expect(sun!.decls.get("--df-color-soft")).toBe("oklch(from var(--df-color-brand) l c h / 0.5)");
+    expect(def!.decls.get("--df-color-soft")).toBe("oklch(from var(--df-color-brand) l c h / 0.5)");
   });
   it("an island brand is no value of the brand mode: no brand block in theme.css, a file of its own (step 128b)", async () => {
     const { r, file } = await run({ ...brandTheme(), brands: { ocean: { route: "island", colors: { ink: "#0369a1" } } } });

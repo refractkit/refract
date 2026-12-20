@@ -1,6 +1,6 @@
   [data-df-brand="blue"] :where([data-df-theme="light"]) {
-    --df-colors-accent-subtle: var(--df-colors-blue-100);
-    --df-colors-accent-subtle-hover: var(--df-colors-blue-200);
-    --df-colors-accent-subtle-pressed: var(--df-colors-blue-300);
-    --df-colors-accent-text: var(--df-colors-blue-700);
+    --df-color-accent-subtle: var(--df-color-blue-100);
+    --df-color-accent-subtle-hover: var(--df-color-blue-200);
+    --df-color-accent-subtle-pressed: var(--df-color-blue-300);
+    --df-color-accent-text: var(--df-color-blue-700);
   }

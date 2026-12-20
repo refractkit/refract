@@ -112,7 +112,7 @@ const defaultOf = (context: Context, m: string): string | boolean | undefined =>
 const ENTRIES = new WeakMap<object, Map<string, ValueEntry>>();
 
 /** `skip` lists kinds the instance accepts as gaps: their tokens are left out of `values()`. */
-export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capabilities["cascade"] = "tokens"): Core {
+export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capabilities["cascade"] = "tokens", namespaces: Readonly<Record<string, string>> = {}): Core {
   // an adapter that prints CSS text (`layers`, `resolve`) is given a `css` literal as written; a token adapter never sees one (it is reported, not printed)
   const css = cascade !== "tokens";
   const spell = (value: ColourValue | EntryValue, form: ColourForm): string => {
@@ -184,10 +184,10 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     kebab,
     camel,
     identifier,
-    variableName,
+    variableName: (path, o) => variableName(path, { ...o, namespaces: o?.namespaces ?? namespaces }),
     toggleName,
     padName,
-    pxSeedName,
+    pxSeedName: (path, o) => pxSeedName(path, { ...o, namespaces: o?.namespaces ?? namespaces }),
     componentVarName,
     mixinVarName,
     partVarName,

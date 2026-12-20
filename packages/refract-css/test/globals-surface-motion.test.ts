@@ -95,17 +95,17 @@ describe("item 3 and 4: reset (Q411, Q925) and its headings (Q407)", () => {
   it("a selector list holding a pseudo-element prints bare (a pseudo-element is not valid inside :where()); the others sit in one :where()", async () => {
     const x = await run({ ...scale, globals: { reset: true } });
     expect(out(x, "globals.reset").slice(0, 2)).toEqual(["*, ::before, ::after { box-sizing: border-box; }", ":where(*) { margin: 0; padding: 0; border: 0; font: inherit; vertical-align: baseline; }"]);
-    expect(out(x, "globals.reset")[2]).toBe(":where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: var(--rf-typography-font-weight-bold); }");
+    expect(out(x, "globals.reset")[2]).toBe(":where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: var(--rf-font-weight-bold); }");
     expect(x.rules.every((r) => r.owner.path.startsWith("globals.reset."))).toBe(true);
   });
   it("preflight and normalize are 0.1's sets; normalize maps no heading sizes and does not warn", async () => {
     const p = await run({ ...scale, globals: { reset: "preflight" } });
-    expect(out(p, "globals.reset").slice(0, 3)).toEqual(["*, ::before, ::after { box-sizing: border-box; border-width: 0; border-style: solid; }", ":where(body) { margin: 0; line-height: inherit; }", ":where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: var(--rf-typography-font-weight-bold); margin: 0; }"]);
+    expect(out(p, "globals.reset").slice(0, 3)).toEqual(["*, ::before, ::after { box-sizing: border-box; border-width: 0; border-style: solid; }", ":where(body) { margin: 0; line-height: inherit; }", ":where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: var(--rf-font-weight-bold); margin: 0; }"]);
     const n = await run({ ...scale, globals: { reset: "normalize" } });
     expect(out(n, "globals.reset")).toEqual([
       "*, ::before, ::after { box-sizing: border-box; }",
       ":where(body) { margin: 0; }",
-      ":where(h1, h2, h3, h4, h5, h6) { font-weight: var(--rf-typography-font-weight-bold); }",
+      ":where(h1, h2, h3, h4, h5, h6) { font-weight: var(--rf-font-weight-bold); }",
       ":where(img, picture, video, canvas, svg) { max-width: 100%; }",
     ]);
     expect(n.messages.some((m) => m.code === "build.reset-headings")).toBe(false);
@@ -129,7 +129,7 @@ describe("item 3 and 4: reset (Q411, Q925) and its headings (Q407)", () => {
   });
   it("the heading floor is the step named md (h1 the largest, h5 and h6 at the floor)", async () => {
     const y = await run({ ...scale, globals: { reset: true } });
-    expect(out(y, "globals.reset").filter((l) => /^:where\(h\d\)/.test(l)).map((l) => /font-size-([^)]+)\)/.exec(l)![1])).toEqual(["2xl", "xl", "lg", "md", "md", "md"]);
+    expect(out(y, "globals.reset").filter((l) => /^:where\(h\d\)/.test(l)).map((l) => /--rf-text-([^)]+)\)/.exec(l)![1])).toEqual(["2xl", "xl", "lg", "md", "md", "md"]);
   });
   it("an element's own rule sorts after the reset's rule for the same heading", async () => {
     const x = await run({ ...scale, globals: { reset: true, elements: { h1: { css: { fontSize: 40 } } } } });
@@ -146,7 +146,7 @@ describe("item 3 and 4: reset (Q411, Q925) and its headings (Q407)", () => {
 describe("item 5: themeSurface (Q306-Q311, Q408; subjects from core.surfaceSubjects)", () => {
   const colors = { text: ["#111827", "#f3f4f6"], surface: ["#ffffff", "#0b1020"] };
   const surface = { color: { ref: "colors.text" }, background: { ref: "colors.surface" } };
-  const decl = "{ color: var(--rf-colors-text); background-color: var(--rf-colors-surface); }";
+  const decl = "{ color: var(--rf-color-text); background-color: var(--rf-color-surface); }";
   it("the root, the theme mode's attribute and every part whose sets fixes that mode", async () => {
     const x = await run({ colors, globals: { themeSurface: surface }, components: { panel: { sets: { theme: "dark" }, css: { padding: 16 } } } });
     expect(x.errors).toEqual([]);

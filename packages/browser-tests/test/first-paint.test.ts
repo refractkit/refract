@@ -6,7 +6,7 @@ import { computed, emulateMedia, ENGINES, setAttr, withPage } from "../src/index
 import { pageOf, worked } from "../src/worked.ts";
 import type { Worked } from "../src/worked.ts";
 
-const TOKEN = "--df-colors-surface"; // a colour the theme mode changes (light: neutral-50, dark: neutral-900)
+const TOKEN = "--df-color-surface"; // a colour the theme mode changes (light: neutral-50, dark: neutral-900)
 const readme = readFileSync(new URL("../../refract-css/README.md", import.meta.url), "utf8");
 const value = (w: Worked, mode: "light" | "dark"): string => w.core.spell(w.core.entryAt(w.model, "colors.surface", { theme: mode })!.value!, "oklch");
 const text = (s: string): string => s.replace(/\s+/g, " ");

@@ -65,8 +65,8 @@
             "properties": {
               "display": { "conditions": ["base"], "axes": [], "reads": [] },
               "grid-template-columns": { "conditions": ["base"], "axes": [], "reads": [] },
-              "column-gap": { "conditions": ["base"], "axes": [], "reads": ["--st-layout-gutters-md"] },
-              "row-gap": { "conditions": ["base"], "axes": [], "reads": ["--st-layout-gutters-md"] }
+              "column-gap": { "conditions": ["base"], "axes": [], "reads": ["--st-gutter-md"] },
+              "row-gap": { "conditions": ["base"], "axes": [], "reads": ["--st-gutter-md"] }
             }
           },
           "attributes": [],
@@ -136,7 +136,7 @@
             "properties": {
               "display": { "conditions": ["base"], "axes": [], "reads": [] },
               "grid-template-columns": { "conditions": ["base", "md"], "axes": [], "reads": [] },
-              "gap": { "conditions": ["base"], "axes": [], "reads": ["--st-layout-spacing-md"] }
+              "gap": { "conditions": ["base"], "axes": [], "reads": ["--st-spacing-md"] }
             }
           },
           "attributes": [],
@@ -188,7 +188,7 @@
               "align-items": { "conditions": ["base", "max-sm"], "axes": [], "reads": [] },
               "justify-content": { "conditions": ["base"], "axes": [], "reads": [] },
               "flex-wrap": { "conditions": ["base"], "axes": [], "reads": [] },
-              "gap": { "conditions": ["base"], "axes": [], "reads": ["--st-layout-spacing-md"] }
+              "gap": { "conditions": ["base"], "axes": [], "reads": ["--st-spacing-md"] }
             }
           },
           "attributes": [],
@@ -212,7 +212,7 @@
             "properties": {
               "display": { "conditions": ["base"], "axes": [], "reads": [] },
               "flex-direction": { "conditions": ["base"], "axes": [], "reads": [] },
-              "gap": { "conditions": ["base"], "axes": [], "reads": ["--st-layout-spacing-xs"] }
+              "gap": { "conditions": ["base"], "axes": [], "reads": ["--st-spacing-xs"] }
             }
           },
           "attributes": [],
@@ -238,8 +238,8 @@
             "box-sizing": { "conditions": ["base"], "axes": [], "reads": [] },
             "inline-size": { "conditions": ["base"], "axes": [], "reads": [] },
             "margin-inline": { "conditions": ["base"], "axes": [], "reads": [] },
-            "padding-inline": { "conditions": ["base", "lg"], "axes": [], "reads": ["--st-layout-spacing-md", "--st-layout-spacing-lg"] },
-            "max-inline-size": { "conditions": ["sm", "md", "variant=wide"], "axes": ["variant"], "reads": ["--st-layout-sizes-wide"] }
+            "padding-inline": { "conditions": ["base", "lg"], "axes": [], "reads": ["--st-spacing-md", "--st-spacing-lg"] },
+            "max-inline-size": { "conditions": ["sm", "md", "variant=wide"], "axes": ["variant"], "reads": ["--st-sizes-wide"] }
           }
         },
         "attributes": ["data-st-container-variant"],
@@ -259,14 +259,14 @@
   },
   "utilities": {},
   "tokens": {
-    "layout.spacing": { "variable": "--st-layout-spacing", "kind": "length" },
-    "layout.spacing.xs": { "variable": "--st-layout-spacing-xs", "kind": "length" },
-    "layout.spacing.sm": { "variable": "--st-layout-spacing-sm", "kind": "length" },
-    "layout.spacing.md": { "variable": "--st-layout-spacing-md", "kind": "length" },
-    "layout.spacing.lg": { "variable": "--st-layout-spacing-lg", "kind": "length" },
-    "layout.gutters.sm": { "variable": "--st-layout-gutters-sm", "kind": "length" },
-    "layout.gutters.md": { "variable": "--st-layout-gutters-md", "kind": "length" },
-    "layout.sizes.wide": { "variable": "--st-layout-sizes-wide", "kind": "length" }
+    "layout.spacing": { "variable": "--st-spacing", "kind": "length" },
+    "layout.spacing.xs": { "variable": "--st-spacing-xs", "kind": "length" },
+    "layout.spacing.sm": { "variable": "--st-spacing-sm", "kind": "length" },
+    "layout.spacing.md": { "variable": "--st-spacing-md", "kind": "length" },
+    "layout.spacing.lg": { "variable": "--st-spacing-lg", "kind": "length" },
+    "layout.gutters.sm": { "variable": "--st-gutter-sm", "kind": "length" },
+    "layout.gutters.md": { "variable": "--st-gutter-md", "kind": "length" },
+    "layout.sizes.wide": { "variable": "--st-sizes-wide", "kind": "length" }
   },
   "peers": {},
   "outputs": {

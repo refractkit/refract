@@ -27,15 +27,15 @@ It uses 0.1's gamut map (lightness and hue held, chroma bisected into sRGB) and 
 |---|---|
 | layer statement (1-7) | C38 (Q498): the 25 names, no `dN` |
 | `:root` (10-48) | A0003.4 "Root"; A0010.6 `--<prefix>-<path>`; colours print as `oklch()` at 4 decimals (A0008.3 "Colours print as `oklch()` in every CSS-family print", Q254) |
-| `--hm-colors-brand` and `-50 … -950` (11-22) | A0002.9 `ladder: { at }` "alone is the default curve and labels plus those pins": the `table` curve, labels 50–950 (Q291); anchor k = 500 (T 64 nearest L 62, Q317); the seed exact at 500; pins replace their step |
-| `--hm-colors-brand-100` (13) | the `{ l: 95, c: 0.4 }` pin: `l` absolute, `c` × the seed's chroma, mapped (A0002.9 "`at` hand-places labels") |
-| `--hm-colors-brand-900` (21) | the plain-colour pin `#1e1b4b`: printed as its own value (hue 281.2883), it does not follow the seed |
-| `--hm-colors-brand-complement` (23) | A0002.9 "Each member is promoted to a palette of its own … `colors.<source>-<member>` (Q266), whose base is the source's base with the hue turned (lightness and chroma held, then mapped)"; A0008.3 "`adjust: { h }` by the member's rotation". 0.62 0.16 75 is outside sRGB; mapped to chroma 0.1308 (pick P2) |
-| `--hm-colors-brand-complement-50 … -950` (24-34) | A0002.9 "which takes the source's `ladder` setting, so it gets its own ladder": the table curve over its own seed, anchor 500 (pick P3) |
-| `--hm-colors-brand-complement-100` (25) | A0002.9 "Of the source's pins, the `{ l, c, h }` ones carry (they follow the member's own seed)": `l` 95, `c` 0.4 × 0.1308, hue 75 (pick P5) |
-| `--hm-colors-brand-complement-900` (33) | "a plain-colour pin stays on the source (Q353)": the curve's value, not `#1e1b4b` (pick P4) |
+| `--hm-color-brand` and `-50 … -950` (11-22) | A0002.9 `ladder: { at }` "alone is the default curve and labels plus those pins": the `table` curve, labels 50–950 (Q291); anchor k = 500 (T 64 nearest L 62, Q317); the seed exact at 500; pins replace their step |
+| `--hm-color-brand-100` (13) | the `{ l: 95, c: 0.4 }` pin: `l` absolute, `c` × the seed's chroma, mapped (A0002.9 "`at` hand-places labels") |
+| `--hm-color-brand-900` (21) | the plain-colour pin `#1e1b4b`: printed as its own value (hue 281.2883), it does not follow the seed |
+| `--hm-color-brand-complement` (23) | A0002.9 "Each member is promoted to a palette of its own … `colors.<source>-<member>` (Q266), whose base is the source's base with the hue turned (lightness and chroma held, then mapped)"; A0008.3 "`adjust: { h }` by the member's rotation". 0.62 0.16 75 is outside sRGB; mapped to chroma 0.1308 (pick P2) |
+| `--hm-color-brand-complement-50 … -950` (24-34) | A0002.9 "which takes the source's `ladder` setting, so it gets its own ladder": the table curve over its own seed, anchor 500 (pick P3) |
+| `--hm-color-brand-complement-100` (25) | A0002.9 "Of the source's pins, the `{ l, c, h }` ones carry (they follow the member's own seed)": `l` 95, `c` 0.4 × 0.1308, hue 75 (pick P5) |
+| `--hm-color-brand-complement-900` (33) | "a plain-colour pin stays on the source (Q353)": the curve's value, not `#1e1b4b` (pick P4) |
 | accent, info members (35-40) | one colour each: no `ladder` on the source, so none on the member (A0002.9 "Nothing is generated unless asked") |
-| `--hm-colors-tri-mint`, `-coral` (41-43) | A0002.9 "The object form renames the members in order"; coral mapped to chroma 0.1089 |
+| `--hm-color-tri-mint`, `-coral` (41-43) | A0002.9 "The object form renames the members in order"; coral mapped to chroma 0.1089 |
 | quad members (44-47) | tetradic's middle member is named `complement` (0.1), so `colors.quad-complement`; mapped to chroma 0.0935 |
 | member tokens right after their source | pick P1 |
 | no variable for `harmony` | pick P7 |
@@ -104,7 +104,7 @@ case: its build fails (`clash-messages.json`).
 ### Picks (run 2, for skim or veto)
 
 - **P8.** A harmony member is listed in `tokens` like any token: path `colors.<source>-<member>` (a name with a dash,
-  one segment), variable `--hm-colors-<source>-<member>`, kind `color`. Q511 (review m6): a member's entry (not its
+  one segment), variable `--hm-color-<source>-<member>`, kind `color`. Q511 (review m6): a member's entry (not its
   ladder steps) also carries `"$extensions": { "com.refractkit.profile": { "source": "colors.<source>.harmony" } }`,
   the key components and structures use, so a consumer can tell a member from an authored palette. Records edit:
   A0005.2 `tokens`.

@@ -180,7 +180,7 @@ describe("the JSON token adapter", () => {
     const css = readFileSync(golden("expected", "css-only", "scopes", "blue.css"), "utf8");
     const root = css.slice(css.indexOf('[data-df-brand="blue"] {'), css.indexOf("}", css.indexOf('[data-df-brand="blue"] {')));
     const want = [...root.matchAll(/^\s+--df-([\w-]+):/gm)].map((m) => m[1]!);
-    expect(Object.keys(island.tokens).map((p) => p.replace(/\./g, "-").toLowerCase())).toEqual(want);
+    expect(Object.keys(island.tokens).map((p) => p.replace(/^colors\./, "color.").replace(/^effects\.shadow/, "shadow").replace(/\./g, "-").toLowerCase())).toEqual(want); // the CSS variable of the path: the namespace replaces the domain (Q1013);
     // a token the island changes by a table keeps its values per mode, as the theme's file does
     expect(island.tokens["colors.accent.subtle"].values.map((v: R) => v.modes)).toEqual([{ theme: "light" }, { theme: "dark" }]);
   });

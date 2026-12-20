@@ -4,7 +4,7 @@ export * from "./names/index.js";
 export * as schema from "./schema/index.js";
 export * as messages from "./messages/index.js";
 export * as grammar from "./grammar/index.js";
-export { defineSubsystem, domainOf, HOOKS, keys, kindOf, setting, printSettingsOf, SlotTable, slotData, token, unitDefaults } from "./subsystem.js";
+export { defineSubsystem, domainOf, HOOKS, keys, kindOf, namespaceTable, setting, printSettingsOf, SlotTable, slotData, token, unitDefaults } from "./subsystem.js";
 export { catalogueOf, checkRegistry } from "./registry.js";
 export { colourRow, kw, mergeCatalogue, resolveOverride, rows } from "./catalogue.js";
 export type { Catalogue, MergedEntry, MergedShort } from "./catalogue.js";

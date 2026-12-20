@@ -1,4 +1,4 @@
   .ex-tag {
     display: inline-block;
-    padding: var(--ex-layout-spacing-sm);
+    padding: var(--ex-spacing-sm);
   }

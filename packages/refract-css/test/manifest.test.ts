@@ -222,7 +222,7 @@ describe("components, elements, scopes (step 169)", () => {
   });
   it("a token's $description prints before its $extensions", async () => {
     const { m } = await run(["css"], { ...theme, brands: undefined, colors: { brand: { base: "#0a7f5a", $description: "The brand." }, ink: "#1a1a1a" } });
-    expect(m["tokens"]["colors.brand"]).toEqual({ variable: "--df-colors-brand", kind: "color", $description: "The brand." });
+    expect(m["tokens"]["colors.brand"]).toEqual({ variable: "--df-color-brand", kind: "color", $description: "The brand." });
   });
 });
 

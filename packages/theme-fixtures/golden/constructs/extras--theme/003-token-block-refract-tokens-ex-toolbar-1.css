@@ -1,5 +1,5 @@
   .ex-toolbar {
-    --ex-layout-spacing-gap: var(--ex-layout-spacing-sm);
+    --ex-spacing-gap: var(--ex-spacing-sm);
     --ex-density-comfortable: var(--_,);
     --ex-density-compact: initial;
     /* padding: unread on purpose, see refract docs "Mode padding" */

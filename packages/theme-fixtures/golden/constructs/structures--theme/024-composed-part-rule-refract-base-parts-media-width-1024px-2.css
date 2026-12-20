@@ -1,5 +1,5 @@
   @media (width >= 1024px) {
     .st-container {
-      padding-inline: var(--st-layout-spacing-lg);
+      padding-inline: var(--st-spacing-lg);
     }
   }

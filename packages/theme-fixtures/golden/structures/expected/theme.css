@@ -9,14 +9,14 @@
 
 @layer refract.tokens {
   :root {
-    --st-layout-spacing: 4px;
-    --st-layout-spacing-xs: 4px;
-    --st-layout-spacing-sm: 8px;
-    --st-layout-spacing-md: 16px;
-    --st-layout-spacing-lg: 24px;
-    --st-layout-gutters-sm: 12px;
-    --st-layout-gutters-md: 24px;
-    --st-layout-sizes-wide: 90rem;
+    --st-spacing: 4px;
+    --st-spacing-xs: 4px;
+    --st-spacing-sm: 8px;
+    --st-spacing-md: 16px;
+    --st-spacing-lg: 24px;
+    --st-gutter-sm: 12px;
+    --st-gutter-md: 24px;
+    --st-sizes-wide: 90rem;
   }
 }
 
@@ -24,8 +24,8 @@
   .st-row {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    column-gap: var(--st-layout-gutters-md);
-    row-gap: var(--st-layout-gutters-md);
+    column-gap: var(--st-gutter-md);
+    row-gap: var(--st-gutter-md);
   }
 
   .st-col {
@@ -169,7 +169,7 @@
   .st-grid-cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-    gap: var(--st-layout-spacing-md);
+    gap: var(--st-spacing-md);
   }
 
   @media (width >= 768px) {
@@ -189,7 +189,7 @@
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: var(--st-layout-spacing-md);
+    gap: var(--st-spacing-md);
   }
 
   @media (width < 640px) {
@@ -202,14 +202,14 @@
   .st-stack-chip {
     display: inline-flex;
     flex-direction: row;
-    gap: var(--st-layout-spacing-xs);
+    gap: var(--st-spacing-xs);
   }
 
   .st-container {
     box-sizing: border-box;
     inline-size: 100%;
     margin-inline: auto;
-    padding-inline: var(--st-layout-spacing-md);
+    padding-inline: var(--st-spacing-md);
   }
 
   @media (width >= 640px) {
@@ -226,11 +226,11 @@
 
   @media (width >= 1024px) {
     .st-container {
-      padding-inline: var(--st-layout-spacing-lg);
+      padding-inline: var(--st-spacing-lg);
     }
   }
 
   .st-container:where([data-st-container-variant="wide"]) {
-    max-inline-size: var(--st-layout-sizes-wide);
+    max-inline-size: var(--st-sizes-wide);
   }
 }

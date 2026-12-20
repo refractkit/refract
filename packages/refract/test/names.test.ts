@@ -3,6 +3,7 @@ import * as n from "../src/core/names/index.js";
 import { checkPrintedNames, toggleNames, tokenNames, type PrintedName } from "../src/core/build/hooks.js";
 import type { Token } from "../src/core/model/types.js";
 import * as adapter from "../src/adapter.js";
+import { NAMESPACES } from "./var-name";
 
 const df = { prefix: "df" };
 
@@ -16,6 +17,24 @@ describe("names (ADR 0010 decision 6)", () => {
       ["typography.fontSize", "", "--typography-font-size"],
     ] as const) expect(n.variableName(path, { prefix })).toBe(out);
     expect(n.variableName("a.b")).toBe("--a-b");
+  });
+  it("variableName with the build's table: the namespace replaces the domain and kind key (Q1013); without a table, today's form", () => {
+    const at = (path: string, prefix: string): string => n.variableName(path, { prefix, namespaces: NAMESPACES });
+    for (const [path, prefix, out] of [
+      ["colors.brand.600", "df", "--df-color-brand-600"],
+      ["typography.fontFamily.body", "df", "--df-font-body"],
+      ["typography.fontSize", "df", "--df-text"],
+      ["typography.fontSize.px", "df", "--df-text-px"],
+      ["layout.spacing.md", "df", "--df-spacing-md"],
+      ["effects.zIndex.modal", "df", "--df-z-modal"],
+      ["borders.offset.sm", "df", "--df-outline-offset-sm"],
+      ["colors.brand.600", "", "--color-brand-600"],
+    ] as const) expect(at(path, prefix), path).toBe(out);
+    expect(n.pxSeedName("typography.fontSize", { prefix: "df", namespaces: NAMESPACES })).toBe("--df-text-px");
+    expect(n.variableName("colors.brand.600", df)).toBe("--df-colors-brand-600");
+    expect(n.variableName("typography.fontSize", df)).toBe("--df-typography-font-size");
+    expect(n.variableName("typography.fontSize", { ...df, namespaces: {} })).toBe("--df-typography-font-size");
+    expect(at("typography.transitions.x", "df"), "a slot with no namespace keeps its path").toBe("--df-typography-transitions-x");
   });
   it("toggleName spells mode and value kebab (Q753, Q760), like the attribute", () => {
     expect(n.toggleName("theme", "dark", df)).toBe("--df-theme-dark");
@@ -71,8 +90,10 @@ describe("names (ADR 0010 decision 6)", () => {
     expect(n.camel("1-5")).not.toBe(n.camel("15"));
     expect(n.identifier("colors.brand-complement.600")).toBe("colors.brandComplement._600");
   });
-  it("the adapter entry exports every name", () => {
-    for (const k of Object.keys(n)) expect((adapter as Record<string, unknown>)[k], k).toBe((n as Record<string, unknown>)[k]);
+  it("the adapter entry exports every name but variableName and pxSeedName (core.variableName is the one speller of a token's variable, Q1023)", () => {
+    expect(adapter).not.toHaveProperty("variableName");
+    expect(adapter).not.toHaveProperty("pxSeedName");
+    for (const k of Object.keys(n).filter((x) => x !== "variableName" && x !== "pxSeedName")) expect((adapter as Record<string, unknown>)[k], k).toBe((n as Record<string, unknown>)[k]);
   });
 });
 
@@ -89,6 +110,22 @@ describe("the uniqueness pass (Q737)", () => {
     expect(b.map((m) => m.code)).toEqual(["name.clash"]);
     expect(b[0]!.problem).toContain("--df-colors-brand");
     expect(b[0]!.problem).toContain("--df-colors-brand");
+  });
+  it("a token named like a namespace is no clash (`colors.font.body` is `--df-color-font-body`); two paths under one namespace print one name and clash, naming both", () => {
+    expect(run(tokenNames(tok("colors.font.body", "typography.fontFamily.body"), "df", NAMESPACES))).toEqual([]);
+    expect(tokenNames(tok("colors.font.body"), "df", NAMESPACES)[0]!.name).toBe("--df-color-font-body");
+    const m = run(tokenNames(tok("typography.fontFamily.weight", "typography.fontWeight"), "df", NAMESPACES));
+    expect(m.map((x) => x.code)).toEqual(["name.clash"]);
+    expect(m[0]!.problem).toContain("typography.fontFamily.weight");
+    expect(m[0]!.problem).toContain("typography.fontWeight");
+    expect(m[0]!.problem).toContain("--df-font-weight");
+    // the two animation slots share `animate`, but a keyframes token prints no variable: no clash; two variable slots under one namespace do
+    const kinded = [{ path: "animation.keyframes.spin", kind: "keyframes" }, { path: "animation.animations.spin", kind: "animation" }] as unknown as Token[];
+    expect(run(tokenNames(kinded, "df", NAMESPACES, (k) => k === "keyframes"))).toEqual([]);
+    const both = run(tokenNames(tok("animation.keyframes.spin", "animation.animations.spin"), "df", NAMESPACES));
+    expect(both.map((x) => x.code)).toEqual(["name.clash"]);
+    expect(both[0]!.problem).toContain("animation.keyframes.spin");
+    expect(both[0]!.problem).toContain("animation.animations.spin");
   });
   it("catches iconButton beside icon-button (generated tokens too), and fooBar beside foo.bar (both print --df-a-foo-bar since Q753)", () => {
     expect(run(tokenNames(tok("a.iconButton", "a.icon-button"), "df")).map((m) => m.code)).toEqual(["name.clash"]);

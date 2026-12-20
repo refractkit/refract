@@ -3,13 +3,13 @@
 @layer refract.globals.rules {
   :root,
   [data-df-theme] {
-    color: var(--df-colors-text);
-    background-color: var(--df-colors-surface);
+    color: var(--df-color-text);
+    background-color: var(--df-color-surface);
   }
 
   body {
     margin: 0;
-    font-family: var(--df-typography-font-family);
-    line-height: var(--df-typography-line-height);
+    font-family: var(--df-font);
+    line-height: var(--df-leading);
   }
 }

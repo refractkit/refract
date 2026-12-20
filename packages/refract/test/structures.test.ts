@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it, vi } from "vitest";
+import { varName } from "./var-name";
 import { golden } from "@theme-registry/theme-fixtures";
 import { build } from "../src/build";
 import type { RefractConfig } from "../src/config";
@@ -26,7 +27,7 @@ const rulesOf = async (t: R, cfg: RefractConfig = CFG) => {
 // ---- the rules as the printer writes them (test-local)
 
 const val = (e: Expr): string => {
-  if (e.kind === "ref") return `var(--st-${e.path.replace(/\./g, "-")})`;
+  if (e.kind === "ref") return `var(${varName(e.path, "st")})`;
   if (e.kind !== "literal") return "?";
   const v = e.value as { kind: string; value?: unknown; unit?: string; text?: string };
   return v.kind === "length" ? `${v.value}${v.unit}` : v.kind === "css" ? v.text! : String(v.value);
@@ -91,18 +92,18 @@ describe("110a/110b: the structures golden", () => {
     const { rules } = await rulesOf(mod.default);
     const got = text(rules.filter((x) => !x.owner.path.endsWith("columns.col")));
     expect(got).toEqual([
-      "|.st-row|display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--st-layout-gutters-md); row-gap: var(--st-layout-gutters-md)",
-      "|.st-grid-cards|display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: var(--st-layout-spacing-md)",
+      "|.st-row|display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--st-gutter-md); row-gap: var(--st-gutter-md)",
+      "|.st-grid-cards|display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: var(--st-spacing-md)",
       "(width >= 768px)|.st-grid-cards|grid-template-columns: repeat(3, minmax(0, 1fr))",
       "|.st-stack-column|display: flex; flex-direction: column",
-      "|.st-stack-bar|display: flex; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--st-layout-spacing-md)",
+      "|.st-stack-bar|display: flex; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--st-spacing-md)",
       "(width < 640px)|.st-stack-bar|flex-direction: column; align-items: stretch",
-      "|.st-stack-chip|display: inline-flex; flex-direction: row; gap: var(--st-layout-spacing-xs)",
-      "|.st-container|box-sizing: border-box; inline-size: 100%; margin-inline: auto; padding-inline: var(--st-layout-spacing-md)",
+      "|.st-stack-chip|display: inline-flex; flex-direction: row; gap: var(--st-spacing-xs)",
+      "|.st-container|box-sizing: border-box; inline-size: 100%; margin-inline: auto; padding-inline: var(--st-spacing-md)",
       "(width >= 640px)|.st-container|max-inline-size: 640px",
       "(width >= 768px)|.st-container|max-inline-size: 768px",
-      "(width >= 1024px)|.st-container|padding-inline: var(--st-layout-spacing-lg)",
-      "|.st-container:where([data-st-container-variant=\"wide\"])|max-inline-size: var(--st-layout-sizes-wide)",
+      "(width >= 1024px)|.st-container|padding-inline: var(--st-spacing-lg)",
+      "|.st-container:where([data-st-container-variant=\"wide\"])|max-inline-size: var(--st-sizes-wide)",
     ]);
   });
 
@@ -136,9 +137,9 @@ describe("110a: no setting, no rules; the number form; gaps; the generated conta
   });
   it("gap { x, y } prints each longhand it names; one ref prints both", async () => {
     const a = await rulesOf(mk({ columns: { size: 2, gap: { x: ref("layout.gutters.sm") } } }));
-    expect(text(a.rules)[0]).toBe("|.st-row|display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--st-layout-gutters-sm)");
+    expect(text(a.rules)[0]).toBe("|.st-row|display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--st-gutter-sm)");
     const b = await rulesOf(mk({ columns: { size: 2, gap: { x: ref("layout.gutters.sm"), y: "8px" } } }));
-    expect(text(b.rules)[0]).toContain("column-gap: var(--st-layout-gutters-sm); row-gap: 8px");
+    expect(text(b.rules)[0]).toContain("column-gap: var(--st-gutter-sm); row-gap: 8px");
   });
   it("a stack with `inline`, a `when` entry and a grid keep their declarations in the table's order", async () => {
     const { r, rules } = await rulesOf(mk({ stacks: { s: { inline: true, wrap: "wrap", align: "center", when: [{ if: { at: "md" }, inline: false }, { if: { at: { max: "sm" } }, gap: 4 }] } }, grids: { g: { autoRows: "1fr", templateRows: "auto", alignContent: "end" } } }));

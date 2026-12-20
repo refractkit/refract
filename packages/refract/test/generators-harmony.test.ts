@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { NAMESPACES, varName } from "./var-name";
 import { golden } from "@theme-registry/theme-fixtures";
 import { build } from "../src/build";
 import type { BuildResult } from "../src/build";
@@ -42,7 +43,7 @@ function stage(theme: R, fresh: string[] = []) {
   const units = unitDefaults(SUBSYSTEMS);
   const walked = buildTokens(raw, context, { grammar: RawTheme, units });
   const ran = runTokens(SUBSYSTEMS, raw as Record<string, unknown>, { grammar: RawTheme, context, units, fresh: new Set(fresh) }, walked.tokens, walked.messages);
-  return { tokens: Object.fromEntries(ran.value.map((t) => [t.path, t])) as Record<string, Token>, list: ran.value, messages: [...ran.messages, ...checkPrintedNames(tokenNames(ran.value), ran.origins)] };
+  return { tokens: Object.fromEntries(ran.value.map((t) => [t.path, t])) as Record<string, Token>, list: ran.value, messages: [...ran.messages, ...checkPrintedNames(tokenNames(ran.value, "", NAMESPACES), ran.origins)] };
 }
 const problems = (messages: readonly { level: string }[]) => messages.filter((m) => m.level === "error" || m.level === "warning");
 const colourOf = (text: string): ColourValue => normalizeColour((parseColour(text) as { colour: ColourValue }).colour).colour;
@@ -292,7 +293,7 @@ describe("106b. a printed name clash is an error per clashing variable (Q507)", 
     expect(t.tokens["colors.c-tetradic2"]).toBeDefined();
   });
   it("a member's own step against an authored name, and an authored child against a member's step, both print one variable: one error each", async () => {
-    // the member c-x has a ladder; its step colors.c-x.500 prints --colors-c-x-500, as the authored colors.c-x-500
+    // the member c-x has a ladder; its step colors.c-x.500 prints --color-c-x-500, as the authored colors.c-x-500
     const a = stage({ colors: { c: { base: "#0d9488", ladder: { labels: [500] }, harmony: { complement: ["x"] } }, "c-x-500": "#111111" } });
     expect(a.messages.filter((m) => m.code === "name.clash").map((m) => m.path)).toEqual(["colors.c-x-500"]);
     expect(a.messages.find((m) => m.code === "name.clash")!.problem).toContain("colors.c-x.500");
@@ -304,19 +305,19 @@ describe("106b. a printed name clash is an error per clashing variable (Q507)", 
     const { r } = await make({ colors: { a: { base: "#0d9488", harmony: { complement: ["b-x"] } }, "a-b": { base: "#0d9488", harmony: { complement: ["x"] } } } });
     const clash = r.messages.filter((m) => m.code === "name.clash");
     expect(clash.map((m) => m.path)).toEqual(["colors.a-b-x"]);
-    expect(clash[0]!.problem).toBe("colors.a-b-x and colors.a-b's harmony member x (colors.a-b-x) both print --rf-colors-a-b-x");
+    expect(clash[0]!.problem).toBe("colors.a-b-x and colors.a-b's harmony member x (colors.a-b-x) both print --rf-color-a-b-x");
   });
   it("no prefix given to a hook run on its own: the variable is spelled without one", () => {
     const t = stage({ colors: { c: { base: "#0d9488", harmony: "complement" }, "c-complement": "#d97706" } });
-    expect(t.messages.find((m) => m.code === "name.clash")!.problem).toContain("both print --colors-c-complement");
+    expect(t.messages.find((m) => m.code === "name.clash")!.problem).toContain("both print --color-c-complement");
   });
 });
 
 describe("106b. the harmony golden", () => {
   const read = (...p: string[]): string => readFileSync(golden("harmony", ...p), "utf8");
-  const wantCss = (): Map<string, string> => new Map([...read("expected", "theme.css").matchAll(/--hm-(colors-[\w-]+): (oklch\([^)]*\));/g)].map((m) => [m[1]!, m[2]!]));
+  const wantCss = (): Map<string, string> => new Map([...read("expected", "theme.css").matchAll(/--hm-(color-[\w-]+): (oklch\([^)]*\));/g)].map((m) => [m[1]!, m[2]!]));
   /** A variable's token path: the theme's tokens by their printed name (the printer has not landed). */
-  const printedBy = (tokens: Record<string, Token>): Map<string, Token> => new Map(Object.values(tokens).map((t) => [t.path.replace(/\./g, "-"), t]));
+  const printedBy = (tokens: Record<string, Token>): Map<string, Token> => new Map(Object.values(tokens).map((t) => [varName(t.path).slice(2), t]));
   const ts = async (): Promise<R> => (await import(pathToFileURL(golden("harmony", "theme", "harmony.ts")).href)).default as R;
 
   it("every custom property of expected/theme.css equals the model's resolved value, spelled by oklchText, in the same order (the printer is M1.T4.S2: compared at the model)", async () => {
@@ -345,7 +346,7 @@ describe("106b. the harmony golden", () => {
     const manifest = (JSON.parse(read("expected", "manifest.json")) as { tokens: Record<string, { variable: string; kind: string; $extensions?: unknown }> }).tokens;
     expect(Object.keys(tokens)).toEqual(Object.keys(manifest));
     for (const [path, m] of Object.entries(manifest)) {
-      expect(`--hm-${path.replace(/\./g, "-")}`, path).toBe(m.variable);
+      expect(varName(path, "hm"), path).toBe(m.variable);
       expect(tokens[path]!.kind === "color" ? "color" : tokens[path]!.kind).toBe(m.kind);
       expect(tokens[path]!.extensions, path).toEqual(m.$extensions);
     }

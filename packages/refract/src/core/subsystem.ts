@@ -145,6 +145,8 @@ export interface TokenOptions {
   unit?: string;
   /** The lowest a bare number of the slot may be (`0` where CSS forbids negatives: fontSize, blur, widths, radius, sizes; Q631). Data for the kind's `check`; never part of the types. */
   min?: number;
+  /** The slot's variable namespace: Tailwind v4's (`color`, `font`, `text`, `spacing`, ...), kebab (ADR 0010 decision 6, Q1013). A token prints `--<prefix>-<namespace>-<rest>`; absent: the path (`<subsystem>-<slot>`). */
+  namespace?: string;
 }
 
 /** A token slot: a token (a value, or the token form) of a kind. */
@@ -469,6 +471,13 @@ export function slotData(subsystems: readonly Subsystem[]): Record<string, SlotD
     }
   return out;
 }
+/** The variable namespace of each token slot that names one, by `<key>.<slot>` (`typography.fontSize` → `text`) or `<key>` for a `"*"` slot (`colors` → `color`): core reads it, never a domain's name (goal 4). */
+export function namespaceTable(subsystems: readonly Subsystem[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const sub of subsystems)
+    for (const [k, sp] of Object.entries(sub.schema)) if (sp.tag === "token" && sp.namespace !== undefined) out[k === "*" ? sub.key : `${sub.key}.${k}`] = sp.namespace;
+  return out;
+}
 /** The default unit of each length slot that has one (`typography.fontSize` → `rem`): what the model's token walk reads for a number written with no `unit`. */
 export function unitDefaults(subsystems: readonly Subsystem[]): Record<string, string> {
   return Object.fromEntries(Object.entries(slotData(subsystems)).flatMap(([k, d]) => (d.unit !== undefined ? [[k, d.unit]] : [])));
@@ -545,6 +554,8 @@ export function defineSubsystem<const K extends string, const S extends Schema>(
   slotName(subsystem.key);
   checkHooks(subsystem as unknown as Record<string, unknown>);
   for (const k of Object.keys(subsystem.schema)) if (k !== "*") slotName(k);
+  for (const [k, sp] of Object.entries(subsystem.schema))
+    if (sp.tag === "token" && sp.namespace !== undefined && !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(sp.namespace)) throw new Error(`defineSubsystem: ${subsystem.key}.${k}: the namespace ${JSON.stringify(sp.namespace)} is not kebab-case (lowercase letters, digits and \`-\`, a letter first)`);
   slotData([subsystem]); // a "*" slot with a unit or a min is an error here, not a silent skip
   return subsystem;
 }

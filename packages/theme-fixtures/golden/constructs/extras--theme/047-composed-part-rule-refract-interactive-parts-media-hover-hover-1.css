@@ -1,5 +1,5 @@
   @media (hover: hover) {
     :where(.ex-card:hover) .ex-card-header {
-      color: var(--ex-colors-brand);
+      color: var(--ex-color-brand);
     }
   }

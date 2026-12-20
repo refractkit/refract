@@ -1,5 +1,5 @@
   :where(.ex-menu[data-ex-menu-kind="inset"]) > .ex-menu-item,
   :where(.ex-menu[data-ex-menu-kind="inset"]) > :where(:not(.ex-menu)) > .ex-menu-item,
   :where(.ex-menu[data-ex-menu-kind="inset"]) .ex-menu-item:where(:not(.ex-menu > .ex-menu-item, .ex-menu > :where(:not(.ex-menu)) > .ex-menu-item)) {
-    padding-inline: var(--ex-layout-spacing-lg);
+    padding-inline: var(--ex-spacing-lg);
   }

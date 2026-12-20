@@ -40,7 +40,7 @@ Line numbers are `theme.css` lines. Run 1 (step 61a, in session) covers `theme.c
 ## Picks (for skim or veto)
 
 - **P1.** A structure setting prints no variable: declarations read the referenced token's own variable
-  (`column-gap: var(--st-layout-gutters-md)`) and literals print as written (`repeat(4, …)`). 0.1 printed config
+  (`column-gap: var(--st-gutter-md)`) and literals print as written (`repeat(4, …)`). 0.1 printed config
   tokens (`--…-columns--size`, `--…-columns--gutter`, `--…-container--inset`) and read them; 0.2 has no naming
   row for them (A0010.6), the manifest's `tokens` would have to list them, and the span and offset rules are generated
   from `size` at build, so a variable `size` could not move them.
@@ -105,13 +105,13 @@ Same top-level keys, order and `manifest`/`theme`/`outputs` shape as the extras 
 | each owner: `anchor` = `className` (`st-row`, `st-col`, `st-grid-cards`, `st-stack-<name>`, `st-container`) | A0005.8 anchors; "className stays fixed" (a value is an attribute); composed = the anchor alone (A0007.1) |
 | `styles.states/aria/data`: `[]` | no owner names a state, `aria` or `data` condition |
 | `styles.properties`: one entry per CSS property the owner's rules set, in print order, with its `conditions`, `axes`, `reads` | A0005.2 `styles.properties`; written as the extras manifest writes a part's |
-| `row`: `display`, `grid-template-columns`, `column-gap`, `row-gap` (`base`); the two gaps read `--st-layout-gutters-md` | `theme.css` 23-28; P1 (a declaration reads the referenced token) |
+| `row`: `display`, `grid-template-columns`, `column-gap`, `row-gap` (`base`); the two gaps read `--st-gutter-md` | `theme.css` 23-28; P1 (a declaration reads the referenced token) |
 | `col`: `grid-column-end`: `base`, `span=1…4`, then `sm:span=1…4`, `md:…`, `lg:…`; `grid-column-start`: `offset=0…3` and the same per breakpoint, no `base` | C13 axis term `<axis>=<value>`; ADR 0007 decision 4's `at` term `<bp>` joined with `:`, `at` before axis (P13); order = print order (`theme.css` 30-166) |
 | `grid-column-end` `axes: ["span"]`, `grid-column-start` `axes: ["offset"]` | A0005.2 "the axes it varies it by" |
-| `cards`: `grid-template-columns`: `base`, `md`; `gap` reads `--st-layout-spacing-md` | `theme.css` 168-178; C13 `md` |
+| `cards`: `grid-template-columns`: `base`, `md`; `gap` reads `--st-spacing-md` | `theme.css` 168-178; C13 `md` |
 | `column`: `display`, `flex-direction`. `bar`: `display`, `flex-direction` and `align-items` (`base`, `max-sm`), `justify-content`, `flex-wrap`, `gap` | `theme.css` 180-199; C13 `max-sm` (`{ max: "sm" }`, Q422) |
-| `chip`: `display`, `flex-direction`, `gap` reads `--st-layout-spacing-xs` | `theme.css` 201-205 |
-| `container`: `box-sizing`, `inline-size`, `margin-inline` (`base`); `padding-inline`: `base`, `lg`, reads `md` then `lg` spacing; `max-inline-size`: `sm`, `md`, `variant=wide`, `axes: ["variant"]`, reads `--st-layout-sizes-wide` | `theme.css` 207-234. The two fixed steps are `at` entries (no `base`: P7), the `wide` value an axis value (P10); `reads` once, in first-read order (the extras golden's P24) |
+| `chip`: `display`, `flex-direction`, `gap` reads `--st-spacing-xs` | `theme.css` 201-205 |
+| `container`: `box-sizing`, `inline-size`, `margin-inline` (`base`); `padding-inline`: `base`, `lg`, reads `md` then `lg` spacing; `max-inline-size`: `sm`, `md`, `variant=wide`, `axes: ["variant"]`, reads `--st-sizes-wide` | `theme.css` 207-234. The two fixed steps are `at` entries (no `base`: P7), the `wide` value an axis value (P10); `reads` once, in first-read order (the extras golden's P24) |
 | `attributes`: `row` `[]`; `col` the 8 names, plain then `sm`, `md`, `lg`, span before offset; `container` `["data-st-container-variant"]` | A0005.2 `attributes`: every attribute the part can carry; P11 |
 | `requires: {}`, `element: null`, `stateAttributes: {}` | no structure rule reads another part; structures have no `element` hint |
 | `axes` (`col`, `container`) | shaped like a component's axis entry (A0005.2 `axes.<axis>`): `attribute`, `values`, `default`, plus `breakpoints` (P11); `default: null`: no value applies without the attribute (the base rule is the full-row span, P3) |

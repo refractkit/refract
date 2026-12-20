@@ -179,7 +179,7 @@ describe("the goldens print only what Baseline 2024 holds", () => {
   });
   it("a relative colour on a variable that is not an expression entry is reported", async () => {
     const p = (await printed(await load("theme", "theme.ts"), "df"))!;
-    const bad = [scan("theme.css", ":root { --df-colors-white: oklch(from var(--df-colors-neutral-50) l c h / 0.5); }")];
+    const bad = [scan("theme.css", ":root { --df-color-white: oklch(from var(--df-color-neutral-50) l c h / 0.5); }")];
     expect(problems(bad, p.model, p.core, "df")[0]).toContain("is not in a live tree");
   });
 });

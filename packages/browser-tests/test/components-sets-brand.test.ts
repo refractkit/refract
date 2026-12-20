@@ -104,7 +104,7 @@ describe("a conditioned sets part inside a brand section: the brands key", () =>
 });
 
 // KNOWN GAP (step 147, "islands copying `sets` rules", found, not fixed): the island file holds the brand's token blocks and its mode-attribute copies, but no copy of a part's conditioned `sets`
-// (`[data-df-brand="x"] :where(.df-c:where([data-df-c-kind="soft"]))`). The brand's `--df-layout-spacing-sm` is resolved on the brand element, so a `sets` below it moves no token: inside the island a soft part
+// (`[data-df-brand="x"] :where(.df-c:where([data-df-c-kind="soft"]))`). The brand's `--df-spacing-sm` is resolved on the brand element, so a `sets` below it moves no token: inside the island a soft part
 // reads the PARENT's loud value (16px), not the island model's (20px). This test pins both halves: every cell the sets does not decide equals the island's model; the cells it decides differ exactly there. The day
 // the island prints the copy, the second half fails: flip it to the same equality as the `brands` route.
 describe("the same, with the brand as an island file (known gap: no sets copy in the island)", () => {

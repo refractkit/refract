@@ -31,7 +31,7 @@ describe("the extras golden (acceptance 1)", () => {
     const header = part(model, "components.card", "header", (r) => Object.keys(r.condition).length === 0)[0]!;
     expect(lines(header)).toEqual([
       "padding-inline: var(--ex-card-pad);",
-      "--_ex-card-header-padding-block: var(--ex-density-comfortable, var(--ex-layout-spacing-sm)) var(--ex-density-compact, var(--ex-layout-spacing-xs));",
+      "--_ex-card-header-padding-block: var(--ex-density-comfortable, var(--ex-spacing-sm)) var(--ex-density-compact, var(--ex-spacing-xs));",
       "padding-block: var(--_ex-card-header-padding-block);",
     ]);
     expect(model.rules.some((r) => r.condition.mode !== undefined)).toBe(false);

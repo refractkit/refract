@@ -1,6 +1,6 @@
 // core's naming helper (ADR 0001 §5, ADR 0010 decision 6, Q753, Q755). Two families, the smaller API: the neutral one (`segments`, `kebab`, `camel`, `identifier`) gives the segments of a path and the
 // case functions, and an adapter of any language composes its own names from them; the CSS-family grammar (`variableName`, `toggleName`, ... `keyframesName`) stays here as exported conveniences, and spells every
-// name kebab-case (`--df-typography-font-size`), as CSS, SCSS and HTML do. A camelCase adapter (Swift, Kotlin) spells from `segments` and `camel`, and checks its own clashes. An empty prefix drops its segment.
+// name kebab-case (`--df-text`), as CSS, SCSS and HTML do. A camelCase adapter (Swift, Kotlin) spells from `segments` and `camel`, and checks its own clashes. An empty prefix drops its segment.
 // Exported from `./adapter` as `@experimental` named exports and on `core`.
 import { kebab } from "./kebab.js";
 
@@ -11,6 +11,8 @@ export interface NameOptions {
   prefix?: string;
   part?: string;
   condition?: string;
+  /** The variable namespaces by slot (`typography.fontSize` → `text`, `colors` → `color`; core's `namespaceTable`): `variableName` spells a path under a slot by its namespace. Absent: the path. */
+  namespaces?: Readonly<Record<string, string>>;
 }
 const pre = (prefix: string | undefined): string => (prefix === undefined || prefix === "" ? "" : `${prefix}-`);
 const join = (prefix: string | undefined, ...parts: string[]): string => `${pre(prefix)}${parts.join("-")}`;
@@ -31,10 +33,18 @@ export const camel = (name: string): string => {
 export const identifier = (path: string): string => segments(path).map(camel).join(".");
 
 /**
- * "A token: `--<prefix>-<path>`, path segments joined by `-`, each kebab-case (`--df-colors-brand-600`, `--df-typography-font-size`)" (A0010.6, Q753).
+ * "A token: `--<prefix>-<namespace>-<rest>`" (A0010.6, Q1013): the namespace (`o.namespaces`, by the longest slot key that is the path or a dot-prefix of it) replaces the domain and kind key, `<rest>` is the path below the slot,
+ * every segment kebab-case (`--df-color-brand-600`, `--df-font-body`, `--df-text` for the slot itself, `--df-text-md`). A path under no slot, or no table, keeps its path (`--df-typography-font-size`).
  * The one speller: the uniqueness pass reads it, and a printer reuses it.
  */
-export const variableName = (path: string, o: NameOptions = {}): string => `--${join(o.prefix, ...segments(path).map(kebab))}`;
+export const variableName = (path: string, o: NameOptions = {}): string => {
+  const table = o.namespaces;
+  let slot = "";
+  if (table !== undefined)
+    for (const k of Object.keys(table)) if (k.length > slot.length && (path === k || path.startsWith(`${k}.`))) slot = k;
+  if (slot === "") return `--${join(o.prefix, ...segments(path).map(kebab))}`;
+  return `--${join(o.prefix, table![slot]!, ...segments(path.slice(slot.length + 1)).filter((x) => x !== "").map(kebab))}`;
+};
 
 /**
  * "A toggle: `--<prefix>-<mode>-<value>`" (A0010.6): mode and value kebab (`--df-high-contrast-on`, Q753, Q760); an on/off mode's two are `-on` and `-off` (pass `on`/`off` as the value). `--df-theme-dark`.
@@ -44,7 +54,7 @@ export const containerAnchorName = (name: string, o: Pick<NameOptions, "prefix">
 
 export const toggleName = (mode: string, value: string, o: NameOptions = {}): string => `--${join(o.prefix, kebab(mode), kebab(value))}`;
 
-/** "A rounded scale's unitless seed is a token like any other (`--<prefix>-typography-font-size-px`)" (A0010.6): the token name of the scale's `px` step. */
+/** "A rounded scale's unitless seed is a token like any other (`--<prefix>-text-px`)" (A0010.6): the token name of the scale's `px` step. */
 export const pxSeedName = (scalePath: string, o: NameOptions = {}): string => variableName(`${scalePath}.px`, o);
 
 /** "A component-local variable: `--<prefix>-<component>-<name>` (`iconButton`'s `gapX`: `--df-icon-button-gap-x`)" (A0010.6, Q753): component and name kebab. */

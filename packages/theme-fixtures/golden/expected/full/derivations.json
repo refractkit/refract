@@ -276,7 +276,7 @@
     },
     "tokens": {
       "colors.neutral": {
-        "variable": "--df-colors-neutral",
+        "variable": "--df-color-neutral",
         "form": "seed",
         "seed": "colors.neutral.base",
         "dep": [],
@@ -287,7 +287,7 @@
         ]
       },
       "colors.neutral.50": {
-        "variable": "--df-colors-neutral-50",
+        "variable": "--df-color-neutral-50",
         "form": "value",
         "dep": [],
         "decls": [
@@ -297,7 +297,7 @@
         ]
       },
       "colors.neutral.100": {
-        "variable": "--df-colors-neutral-100",
+        "variable": "--df-color-neutral-100",
         "form": "value",
         "dep": [],
         "decls": [
@@ -307,7 +307,7 @@
         ]
       },
       "colors.neutral.200": {
-        "variable": "--df-colors-neutral-200",
+        "variable": "--df-color-neutral-200",
         "form": "value",
         "dep": [],
         "decls": [
@@ -317,7 +317,7 @@
         ]
       },
       "colors.neutral.300": {
-        "variable": "--df-colors-neutral-300",
+        "variable": "--df-color-neutral-300",
         "form": "value",
         "dep": [],
         "decls": [
@@ -327,7 +327,7 @@
         ]
       },
       "colors.neutral.400": {
-        "variable": "--df-colors-neutral-400",
+        "variable": "--df-color-neutral-400",
         "form": "value",
         "dep": [],
         "decls": [
@@ -337,7 +337,7 @@
         ]
       },
       "colors.neutral.500": {
-        "variable": "--df-colors-neutral-500",
+        "variable": "--df-color-neutral-500",
         "form": "value",
         "dep": [],
         "decls": [
@@ -347,7 +347,7 @@
         ]
       },
       "colors.neutral.600": {
-        "variable": "--df-colors-neutral-600",
+        "variable": "--df-color-neutral-600",
         "form": "value",
         "dep": [],
         "decls": [
@@ -357,7 +357,7 @@
         ]
       },
       "colors.neutral.700": {
-        "variable": "--df-colors-neutral-700",
+        "variable": "--df-color-neutral-700",
         "form": "value",
         "dep": [],
         "decls": [
@@ -367,7 +367,7 @@
         ]
       },
       "colors.neutral.750": {
-        "variable": "--df-colors-neutral-750",
+        "variable": "--df-color-neutral-750",
         "form": "value",
         "dep": [],
         "decls": [
@@ -377,7 +377,7 @@
         ]
       },
       "colors.neutral.800": {
-        "variable": "--df-colors-neutral-800",
+        "variable": "--df-color-neutral-800",
         "form": "value",
         "dep": [],
         "decls": [
@@ -387,7 +387,7 @@
         ]
       },
       "colors.neutral.900": {
-        "variable": "--df-colors-neutral-900",
+        "variable": "--df-color-neutral-900",
         "form": "value",
         "dep": [],
         "decls": [
@@ -397,7 +397,7 @@
         ]
       },
       "colors.neutral.ink-6": {
-        "variable": "--df-colors-neutral-ink-6",
+        "variable": "--df-color-neutral-ink-6",
         "form": "value",
         "dep": [],
         "decls": [
@@ -407,7 +407,7 @@
         ]
       },
       "colors.neutral.ink-10": {
-        "variable": "--df-colors-neutral-ink-10",
+        "variable": "--df-color-neutral-ink-10",
         "form": "value",
         "dep": [],
         "decls": [
@@ -417,7 +417,7 @@
         ]
       },
       "colors.violet": {
-        "variable": "--df-colors-violet",
+        "variable": "--df-color-violet",
         "form": "seed",
         "seed": "colors.violet.base",
         "dep": [],
@@ -428,7 +428,7 @@
         ]
       },
       "colors.violet.50": {
-        "variable": "--df-colors-violet-50",
+        "variable": "--df-color-violet-50",
         "form": "value",
         "dep": [],
         "decls": [
@@ -438,7 +438,7 @@
         ]
       },
       "colors.violet.100": {
-        "variable": "--df-colors-violet-100",
+        "variable": "--df-color-violet-100",
         "form": "value",
         "dep": [],
         "decls": [
@@ -448,7 +448,7 @@
         ]
       },
       "colors.violet.200": {
-        "variable": "--df-colors-violet-200",
+        "variable": "--df-color-violet-200",
         "form": "value",
         "dep": [],
         "decls": [
@@ -458,7 +458,7 @@
         ]
       },
       "colors.violet.300": {
-        "variable": "--df-colors-violet-300",
+        "variable": "--df-color-violet-300",
         "form": "value",
         "dep": [],
         "decls": [
@@ -468,7 +468,7 @@
         ]
       },
       "colors.violet.400": {
-        "variable": "--df-colors-violet-400",
+        "variable": "--df-color-violet-400",
         "form": "value",
         "dep": [],
         "decls": [
@@ -478,7 +478,7 @@
         ]
       },
       "colors.violet.500": {
-        "variable": "--df-colors-violet-500",
+        "variable": "--df-color-violet-500",
         "form": "value",
         "dep": [],
         "decls": [
@@ -488,7 +488,7 @@
         ]
       },
       "colors.violet.600": {
-        "variable": "--df-colors-violet-600",
+        "variable": "--df-color-violet-600",
         "form": "value",
         "dep": [],
         "decls": [
@@ -498,7 +498,7 @@
         ]
       },
       "colors.violet.700": {
-        "variable": "--df-colors-violet-700",
+        "variable": "--df-color-violet-700",
         "form": "value",
         "dep": [],
         "decls": [
@@ -508,7 +508,7 @@
         ]
       },
       "colors.violet.750": {
-        "variable": "--df-colors-violet-750",
+        "variable": "--df-color-violet-750",
         "form": "value",
         "dep": [],
         "decls": [
@@ -518,7 +518,7 @@
         ]
       },
       "colors.violet.800": {
-        "variable": "--df-colors-violet-800",
+        "variable": "--df-color-violet-800",
         "form": "value",
         "dep": [],
         "decls": [
@@ -528,7 +528,7 @@
         ]
       },
       "colors.violet.900": {
-        "variable": "--df-colors-violet-900",
+        "variable": "--df-color-violet-900",
         "form": "value",
         "dep": [],
         "decls": [
@@ -538,7 +538,7 @@
         ]
       },
       "colors.blue": {
-        "variable": "--df-colors-blue",
+        "variable": "--df-color-blue",
         "form": "seed",
         "seed": "colors.blue.base",
         "dep": [],
@@ -549,7 +549,7 @@
         ]
       },
       "colors.blue.50": {
-        "variable": "--df-colors-blue-50",
+        "variable": "--df-color-blue-50",
         "form": "value",
         "dep": [],
         "decls": [
@@ -559,7 +559,7 @@
         ]
       },
       "colors.blue.100": {
-        "variable": "--df-colors-blue-100",
+        "variable": "--df-color-blue-100",
         "form": "value",
         "dep": [],
         "decls": [
@@ -569,7 +569,7 @@
         ]
       },
       "colors.blue.200": {
-        "variable": "--df-colors-blue-200",
+        "variable": "--df-color-blue-200",
         "form": "value",
         "dep": [],
         "decls": [
@@ -579,7 +579,7 @@
         ]
       },
       "colors.blue.300": {
-        "variable": "--df-colors-blue-300",
+        "variable": "--df-color-blue-300",
         "form": "value",
         "dep": [],
         "decls": [
@@ -589,7 +589,7 @@
         ]
       },
       "colors.blue.400": {
-        "variable": "--df-colors-blue-400",
+        "variable": "--df-color-blue-400",
         "form": "value",
         "dep": [],
         "decls": [
@@ -599,7 +599,7 @@
         ]
       },
       "colors.blue.500": {
-        "variable": "--df-colors-blue-500",
+        "variable": "--df-color-blue-500",
         "form": "value",
         "dep": [],
         "decls": [
@@ -609,7 +609,7 @@
         ]
       },
       "colors.blue.600": {
-        "variable": "--df-colors-blue-600",
+        "variable": "--df-color-blue-600",
         "form": "value",
         "dep": [],
         "decls": [
@@ -619,7 +619,7 @@
         ]
       },
       "colors.blue.700": {
-        "variable": "--df-colors-blue-700",
+        "variable": "--df-color-blue-700",
         "form": "value",
         "dep": [],
         "decls": [
@@ -629,7 +629,7 @@
         ]
       },
       "colors.blue.800": {
-        "variable": "--df-colors-blue-800",
+        "variable": "--df-color-blue-800",
         "form": "value",
         "dep": [],
         "decls": [
@@ -639,7 +639,7 @@
         ]
       },
       "colors.blue.900": {
-        "variable": "--df-colors-blue-900",
+        "variable": "--df-color-blue-900",
         "form": "value",
         "dep": [],
         "decls": [
@@ -649,7 +649,7 @@
         ]
       },
       "colors.blue.950": {
-        "variable": "--df-colors-blue-950",
+        "variable": "--df-color-blue-950",
         "form": "value",
         "dep": [],
         "decls": [
@@ -659,7 +659,7 @@
         ]
       },
       "colors.red": {
-        "variable": "--df-colors-red",
+        "variable": "--df-color-red",
         "form": "seed",
         "seed": "colors.red.base",
         "dep": [],
@@ -670,7 +670,7 @@
         ]
       },
       "colors.red.50": {
-        "variable": "--df-colors-red-50",
+        "variable": "--df-color-red-50",
         "form": "value",
         "dep": [],
         "decls": [
@@ -680,7 +680,7 @@
         ]
       },
       "colors.red.100": {
-        "variable": "--df-colors-red-100",
+        "variable": "--df-color-red-100",
         "form": "value",
         "dep": [],
         "decls": [
@@ -690,7 +690,7 @@
         ]
       },
       "colors.red.200": {
-        "variable": "--df-colors-red-200",
+        "variable": "--df-color-red-200",
         "form": "value",
         "dep": [],
         "decls": [
@@ -700,7 +700,7 @@
         ]
       },
       "colors.red.300": {
-        "variable": "--df-colors-red-300",
+        "variable": "--df-color-red-300",
         "form": "value",
         "dep": [],
         "decls": [
@@ -710,7 +710,7 @@
         ]
       },
       "colors.red.400": {
-        "variable": "--df-colors-red-400",
+        "variable": "--df-color-red-400",
         "form": "value",
         "dep": [],
         "decls": [
@@ -720,7 +720,7 @@
         ]
       },
       "colors.red.500": {
-        "variable": "--df-colors-red-500",
+        "variable": "--df-color-red-500",
         "form": "value",
         "dep": [],
         "decls": [
@@ -730,7 +730,7 @@
         ]
       },
       "colors.red.600": {
-        "variable": "--df-colors-red-600",
+        "variable": "--df-color-red-600",
         "form": "value",
         "dep": [],
         "decls": [
@@ -740,7 +740,7 @@
         ]
       },
       "colors.red.700": {
-        "variable": "--df-colors-red-700",
+        "variable": "--df-color-red-700",
         "form": "value",
         "dep": [],
         "decls": [
@@ -750,7 +750,7 @@
         ]
       },
       "colors.red.800": {
-        "variable": "--df-colors-red-800",
+        "variable": "--df-color-red-800",
         "form": "value",
         "dep": [],
         "decls": [
@@ -760,7 +760,7 @@
         ]
       },
       "colors.red.900": {
-        "variable": "--df-colors-red-900",
+        "variable": "--df-color-red-900",
         "form": "value",
         "dep": [],
         "decls": [
@@ -770,7 +770,7 @@
         ]
       },
       "colors.red.950": {
-        "variable": "--df-colors-red-950",
+        "variable": "--df-color-red-950",
         "form": "value",
         "dep": [],
         "decls": [
@@ -780,7 +780,7 @@
         ]
       },
       "colors.white": {
-        "variable": "--df-colors-white",
+        "variable": "--df-color-white",
         "form": "seed",
         "seed": "colors.white",
         "dep": [],
@@ -791,18 +791,18 @@
         ]
       },
       "colors.accent": {
-        "variable": "--df-colors-accent",
+        "variable": "--df-color-accent",
         "form": "expression",
         "dep": [],
         "decls": [
           {
-            "text": "var(--df-colors-violet-400)",
+            "text": "var(--df-color-violet-400)",
             "refs": [
               "colors.violet.400"
             ]
           },
           {
-            "text": "var(--df-colors-blue-400)",
+            "text": "var(--df-color-blue-400)",
             "refs": [
               "colors.blue.400"
             ],
@@ -811,18 +811,18 @@
         ]
       },
       "colors.accent.hover": {
-        "variable": "--df-colors-accent-hover",
+        "variable": "--df-color-accent-hover",
         "form": "expression",
         "dep": [],
         "decls": [
           {
-            "text": "var(--df-colors-violet-300)",
+            "text": "var(--df-color-violet-300)",
             "refs": [
               "colors.violet.300"
             ]
           },
           {
-            "text": "var(--df-colors-blue-300)",
+            "text": "var(--df-color-blue-300)",
             "refs": [
               "colors.blue.300"
             ],
@@ -831,18 +831,18 @@
         ]
       },
       "colors.accent.pressed": {
-        "variable": "--df-colors-accent-pressed",
+        "variable": "--df-color-accent-pressed",
         "form": "expression",
         "dep": [],
         "decls": [
           {
-            "text": "var(--df-colors-violet-200)",
+            "text": "var(--df-color-violet-200)",
             "refs": [
               "colors.violet.200"
             ]
           },
           {
-            "text": "var(--df-colors-blue-200)",
+            "text": "var(--df-color-blue-200)",
             "refs": [
               "colors.blue.200"
             ],
@@ -851,20 +851,20 @@
         ]
       },
       "colors.accent.subtle": {
-        "variable": "--df-colors-accent-subtle",
+        "variable": "--df-color-accent-subtle",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-violet-100)",
+            "text": "var(--df-color-violet-100)",
             "refs": [
               "colors.violet.100"
             ]
           },
           {
-            "text": "var(--df-colors-violet-700)",
+            "text": "var(--df-color-violet-700)",
             "refs": [
               "colors.violet.700"
             ],
@@ -873,7 +873,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-violet-100)",
+            "text": "var(--df-color-violet-100)",
             "refs": [
               "colors.violet.100"
             ],
@@ -881,7 +881,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-violet-700)",
+            "text": "var(--df-color-violet-700)",
             "refs": [
               "colors.violet.700"
             ],
@@ -889,7 +889,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-theme-light, var(--df-colors-blue-100)) var(--df-theme-dark, var(--df-colors-blue-700))",
+            "text": "var(--df-theme-light, var(--df-color-blue-100)) var(--df-theme-dark, var(--df-color-blue-700))",
             "refs": [
               "colors.blue.100",
               "colors.blue.700"
@@ -897,7 +897,7 @@
             "scope": "blue"
           },
           {
-            "text": "var(--df-colors-blue-100)",
+            "text": "var(--df-color-blue-100)",
             "refs": [
               "colors.blue.100"
             ],
@@ -906,7 +906,7 @@
             "scope": "blue"
           },
           {
-            "text": "var(--df-colors-blue-700)",
+            "text": "var(--df-color-blue-700)",
             "refs": [
               "colors.blue.700"
             ],
@@ -917,20 +917,20 @@
         ]
       },
       "colors.accent.subtle-hover": {
-        "variable": "--df-colors-accent-subtle-hover",
+        "variable": "--df-color-accent-subtle-hover",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-violet-200)",
+            "text": "var(--df-color-violet-200)",
             "refs": [
               "colors.violet.200"
             ]
           },
           {
-            "text": "var(--df-colors-violet-600)",
+            "text": "var(--df-color-violet-600)",
             "refs": [
               "colors.violet.600"
             ],
@@ -939,7 +939,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-violet-200)",
+            "text": "var(--df-color-violet-200)",
             "refs": [
               "colors.violet.200"
             ],
@@ -947,7 +947,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-violet-600)",
+            "text": "var(--df-color-violet-600)",
             "refs": [
               "colors.violet.600"
             ],
@@ -955,7 +955,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-theme-light, var(--df-colors-blue-200)) var(--df-theme-dark, var(--df-colors-blue-600))",
+            "text": "var(--df-theme-light, var(--df-color-blue-200)) var(--df-theme-dark, var(--df-color-blue-600))",
             "refs": [
               "colors.blue.200",
               "colors.blue.600"
@@ -963,7 +963,7 @@
             "scope": "blue"
           },
           {
-            "text": "var(--df-colors-blue-200)",
+            "text": "var(--df-color-blue-200)",
             "refs": [
               "colors.blue.200"
             ],
@@ -972,7 +972,7 @@
             "scope": "blue"
           },
           {
-            "text": "var(--df-colors-blue-600)",
+            "text": "var(--df-color-blue-600)",
             "refs": [
               "colors.blue.600"
             ],
@@ -983,20 +983,20 @@
         ]
       },
       "colors.accent.subtle-pressed": {
-        "variable": "--df-colors-accent-subtle-pressed",
+        "variable": "--df-color-accent-subtle-pressed",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-violet-300)",
+            "text": "var(--df-color-violet-300)",
             "refs": [
               "colors.violet.300"
             ]
           },
           {
-            "text": "var(--df-colors-violet-500)",
+            "text": "var(--df-color-violet-500)",
             "refs": [
               "colors.violet.500"
             ],
@@ -1005,7 +1005,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-violet-300)",
+            "text": "var(--df-color-violet-300)",
             "refs": [
               "colors.violet.300"
             ],
@@ -1013,7 +1013,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-violet-500)",
+            "text": "var(--df-color-violet-500)",
             "refs": [
               "colors.violet.500"
             ],
@@ -1021,7 +1021,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-theme-light, var(--df-colors-blue-300)) var(--df-theme-dark, var(--df-colors-blue-500))",
+            "text": "var(--df-theme-light, var(--df-color-blue-300)) var(--df-theme-dark, var(--df-color-blue-500))",
             "refs": [
               "colors.blue.300",
               "colors.blue.500"
@@ -1029,7 +1029,7 @@
             "scope": "blue"
           },
           {
-            "text": "var(--df-colors-blue-300)",
+            "text": "var(--df-color-blue-300)",
             "refs": [
               "colors.blue.300"
             ],
@@ -1038,7 +1038,7 @@
             "scope": "blue"
           },
           {
-            "text": "var(--df-colors-blue-500)",
+            "text": "var(--df-color-blue-500)",
             "refs": [
               "colors.blue.500"
             ],
@@ -1049,20 +1049,20 @@
         ]
       },
       "colors.accent.text": {
-        "variable": "--df-colors-accent-text",
+        "variable": "--df-color-accent-text",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-violet-700)",
+            "text": "var(--df-color-violet-700)",
             "refs": [
               "colors.violet.700"
             ]
           },
           {
-            "text": "var(--df-colors-violet-200)",
+            "text": "var(--df-color-violet-200)",
             "refs": [
               "colors.violet.200"
             ],
@@ -1071,7 +1071,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-violet-700)",
+            "text": "var(--df-color-violet-700)",
             "refs": [
               "colors.violet.700"
             ],
@@ -1079,7 +1079,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-violet-200)",
+            "text": "var(--df-color-violet-200)",
             "refs": [
               "colors.violet.200"
             ],
@@ -1087,7 +1087,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-theme-light, var(--df-colors-blue-700)) var(--df-theme-dark, var(--df-colors-blue-200))",
+            "text": "var(--df-theme-light, var(--df-color-blue-700)) var(--df-theme-dark, var(--df-color-blue-200))",
             "refs": [
               "colors.blue.700",
               "colors.blue.200"
@@ -1095,7 +1095,7 @@
             "scope": "blue"
           },
           {
-            "text": "var(--df-colors-blue-700)",
+            "text": "var(--df-color-blue-700)",
             "refs": [
               "colors.blue.700"
             ],
@@ -1104,7 +1104,7 @@
             "scope": "blue"
           },
           {
-            "text": "var(--df-colors-blue-200)",
+            "text": "var(--df-color-blue-200)",
             "refs": [
               "colors.blue.200"
             ],
@@ -1115,7 +1115,7 @@
         ]
       },
       "colors.accent.on": {
-        "variable": "--df-colors-accent-on",
+        "variable": "--df-color-accent-on",
         "form": "value",
         "dep": [],
         "decls": [
@@ -1125,12 +1125,12 @@
         ]
       },
       "colors.danger": {
-        "variable": "--df-colors-danger",
+        "variable": "--df-color-danger",
         "form": "expression",
         "dep": [],
         "decls": [
           {
-            "text": "var(--df-colors-red-400)",
+            "text": "var(--df-color-red-400)",
             "refs": [
               "colors.red.400"
             ]
@@ -1138,12 +1138,12 @@
         ]
       },
       "colors.danger.hover": {
-        "variable": "--df-colors-danger-hover",
+        "variable": "--df-color-danger-hover",
         "form": "expression",
         "dep": [],
         "decls": [
           {
-            "text": "var(--df-colors-red-300)",
+            "text": "var(--df-color-red-300)",
             "refs": [
               "colors.red.300"
             ]
@@ -1151,12 +1151,12 @@
         ]
       },
       "colors.danger.pressed": {
-        "variable": "--df-colors-danger-pressed",
+        "variable": "--df-color-danger-pressed",
         "form": "expression",
         "dep": [],
         "decls": [
           {
-            "text": "var(--df-colors-red-200)",
+            "text": "var(--df-color-red-200)",
             "refs": [
               "colors.red.200"
             ]
@@ -1164,20 +1164,20 @@
         ]
       },
       "colors.danger.subtle": {
-        "variable": "--df-colors-danger-subtle",
+        "variable": "--df-color-danger-subtle",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-red-100)",
+            "text": "var(--df-color-red-100)",
             "refs": [
               "colors.red.100"
             ]
           },
           {
-            "text": "var(--df-colors-red-700)",
+            "text": "var(--df-color-red-700)",
             "refs": [
               "colors.red.700"
             ],
@@ -1186,7 +1186,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-red-100)",
+            "text": "var(--df-color-red-100)",
             "refs": [
               "colors.red.100"
             ],
@@ -1194,7 +1194,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-red-700)",
+            "text": "var(--df-color-red-700)",
             "refs": [
               "colors.red.700"
             ],
@@ -1204,20 +1204,20 @@
         ]
       },
       "colors.danger.subtle-hover": {
-        "variable": "--df-colors-danger-subtle-hover",
+        "variable": "--df-color-danger-subtle-hover",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-red-200)",
+            "text": "var(--df-color-red-200)",
             "refs": [
               "colors.red.200"
             ]
           },
           {
-            "text": "var(--df-colors-red-600)",
+            "text": "var(--df-color-red-600)",
             "refs": [
               "colors.red.600"
             ],
@@ -1226,7 +1226,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-red-200)",
+            "text": "var(--df-color-red-200)",
             "refs": [
               "colors.red.200"
             ],
@@ -1234,7 +1234,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-red-600)",
+            "text": "var(--df-color-red-600)",
             "refs": [
               "colors.red.600"
             ],
@@ -1244,20 +1244,20 @@
         ]
       },
       "colors.danger.subtle-pressed": {
-        "variable": "--df-colors-danger-subtle-pressed",
+        "variable": "--df-color-danger-subtle-pressed",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-red-300)",
+            "text": "var(--df-color-red-300)",
             "refs": [
               "colors.red.300"
             ]
           },
           {
-            "text": "var(--df-colors-red-500)",
+            "text": "var(--df-color-red-500)",
             "refs": [
               "colors.red.500"
             ],
@@ -1266,7 +1266,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-red-300)",
+            "text": "var(--df-color-red-300)",
             "refs": [
               "colors.red.300"
             ],
@@ -1274,7 +1274,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-red-500)",
+            "text": "var(--df-color-red-500)",
             "refs": [
               "colors.red.500"
             ],
@@ -1284,20 +1284,20 @@
         ]
       },
       "colors.danger.text": {
-        "variable": "--df-colors-danger-text",
+        "variable": "--df-color-danger-text",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-red-700)",
+            "text": "var(--df-color-red-700)",
             "refs": [
               "colors.red.700"
             ]
           },
           {
-            "text": "var(--df-colors-red-200)",
+            "text": "var(--df-color-red-200)",
             "refs": [
               "colors.red.200"
             ],
@@ -1306,7 +1306,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-red-700)",
+            "text": "var(--df-color-red-700)",
             "refs": [
               "colors.red.700"
             ],
@@ -1314,7 +1314,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-red-200)",
+            "text": "var(--df-color-red-200)",
             "refs": [
               "colors.red.200"
             ],
@@ -1324,7 +1324,7 @@
         ]
       },
       "colors.danger.on": {
-        "variable": "--df-colors-danger-on",
+        "variable": "--df-color-danger-on",
         "form": "value",
         "dep": [],
         "decls": [
@@ -1334,20 +1334,20 @@
         ]
       },
       "colors.surface": {
-        "variable": "--df-colors-surface",
+        "variable": "--df-color-surface",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-neutral-50)",
+            "text": "var(--df-color-neutral-50)",
             "refs": [
               "colors.neutral.50"
             ]
           },
           {
-            "text": "var(--df-colors-neutral-900)",
+            "text": "var(--df-color-neutral-900)",
             "refs": [
               "colors.neutral.900"
             ],
@@ -1356,7 +1356,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-neutral-50)",
+            "text": "var(--df-color-neutral-50)",
             "refs": [
               "colors.neutral.50"
             ],
@@ -1364,7 +1364,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-neutral-900)",
+            "text": "var(--df-color-neutral-900)",
             "refs": [
               "colors.neutral.900"
             ],
@@ -1374,20 +1374,20 @@
         ]
       },
       "colors.surface.raised": {
-        "variable": "--df-colors-surface-raised",
+        "variable": "--df-color-surface-raised",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-white)",
+            "text": "var(--df-color-white)",
             "refs": [
               "colors.white"
             ]
           },
           {
-            "text": "var(--df-colors-neutral-800)",
+            "text": "var(--df-color-neutral-800)",
             "refs": [
               "colors.neutral.800"
             ],
@@ -1396,7 +1396,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-white)",
+            "text": "var(--df-color-white)",
             "refs": [
               "colors.white"
             ],
@@ -1404,7 +1404,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-neutral-800)",
+            "text": "var(--df-color-neutral-800)",
             "refs": [
               "colors.neutral.800"
             ],
@@ -1414,20 +1414,20 @@
         ]
       },
       "colors.surface.inverse": {
-        "variable": "--df-colors-surface-inverse",
+        "variable": "--df-color-surface-inverse",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-neutral-800)",
+            "text": "var(--df-color-neutral-800)",
             "refs": [
               "colors.neutral.800"
             ]
           },
           {
-            "text": "var(--df-colors-neutral-50)",
+            "text": "var(--df-color-neutral-50)",
             "refs": [
               "colors.neutral.50"
             ],
@@ -1436,7 +1436,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-neutral-800)",
+            "text": "var(--df-color-neutral-800)",
             "refs": [
               "colors.neutral.800"
             ],
@@ -1444,7 +1444,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-neutral-50)",
+            "text": "var(--df-color-neutral-50)",
             "refs": [
               "colors.neutral.50"
             ],
@@ -1454,20 +1454,20 @@
         ]
       },
       "colors.surface.inverse-hover": {
-        "variable": "--df-colors-surface-inverse-hover",
+        "variable": "--df-color-surface-inverse-hover",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-neutral-700)",
+            "text": "var(--df-color-neutral-700)",
             "refs": [
               "colors.neutral.700"
             ]
           },
           {
-            "text": "var(--df-colors-neutral-100)",
+            "text": "var(--df-color-neutral-100)",
             "refs": [
               "colors.neutral.100"
             ],
@@ -1476,7 +1476,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-neutral-700)",
+            "text": "var(--df-color-neutral-700)",
             "refs": [
               "colors.neutral.700"
             ],
@@ -1484,7 +1484,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-neutral-100)",
+            "text": "var(--df-color-neutral-100)",
             "refs": [
               "colors.neutral.100"
             ],
@@ -1494,20 +1494,20 @@
         ]
       },
       "colors.surface.inverse-pressed": {
-        "variable": "--df-colors-surface-inverse-pressed",
+        "variable": "--df-color-surface-inverse-pressed",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-neutral-600)",
+            "text": "var(--df-color-neutral-600)",
             "refs": [
               "colors.neutral.600"
             ]
           },
           {
-            "text": "var(--df-colors-neutral-200)",
+            "text": "var(--df-color-neutral-200)",
             "refs": [
               "colors.neutral.200"
             ],
@@ -1516,7 +1516,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-neutral-600)",
+            "text": "var(--df-color-neutral-600)",
             "refs": [
               "colors.neutral.600"
             ],
@@ -1524,7 +1524,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-neutral-200)",
+            "text": "var(--df-color-neutral-200)",
             "refs": [
               "colors.neutral.200"
             ],
@@ -1534,20 +1534,20 @@
         ]
       },
       "colors.text": {
-        "variable": "--df-colors-text",
+        "variable": "--df-color-text",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-neutral-900)",
+            "text": "var(--df-color-neutral-900)",
             "refs": [
               "colors.neutral.900"
             ]
           },
           {
-            "text": "var(--df-colors-neutral-50)",
+            "text": "var(--df-color-neutral-50)",
             "refs": [
               "colors.neutral.50"
             ],
@@ -1556,7 +1556,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-neutral-900)",
+            "text": "var(--df-color-neutral-900)",
             "refs": [
               "colors.neutral.900"
             ],
@@ -1564,7 +1564,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-neutral-50)",
+            "text": "var(--df-color-neutral-50)",
             "refs": [
               "colors.neutral.50"
             ],
@@ -1574,20 +1574,20 @@
         ]
       },
       "colors.text.secondary": {
-        "variable": "--df-colors-text-secondary",
+        "variable": "--df-color-text-secondary",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-neutral-600)",
+            "text": "var(--df-color-neutral-600)",
             "refs": [
               "colors.neutral.600"
             ]
           },
           {
-            "text": "var(--df-colors-neutral-200)",
+            "text": "var(--df-color-neutral-200)",
             "refs": [
               "colors.neutral.200"
             ],
@@ -1596,7 +1596,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-neutral-600)",
+            "text": "var(--df-color-neutral-600)",
             "refs": [
               "colors.neutral.600"
             ],
@@ -1604,7 +1604,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-neutral-200)",
+            "text": "var(--df-color-neutral-200)",
             "refs": [
               "colors.neutral.200"
             ],
@@ -1614,20 +1614,20 @@
         ]
       },
       "colors.border": {
-        "variable": "--df-colors-border",
+        "variable": "--df-color-border",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-neutral-200)",
+            "text": "var(--df-color-neutral-200)",
             "refs": [
               "colors.neutral.200"
             ]
           },
           {
-            "text": "var(--df-colors-neutral-700)",
+            "text": "var(--df-color-neutral-700)",
             "refs": [
               "colors.neutral.700"
             ],
@@ -1636,7 +1636,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-neutral-200)",
+            "text": "var(--df-color-neutral-200)",
             "refs": [
               "colors.neutral.200"
             ],
@@ -1644,7 +1644,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-neutral-700)",
+            "text": "var(--df-color-neutral-700)",
             "refs": [
               "colors.neutral.700"
             ],
@@ -1654,20 +1654,20 @@
         ]
       },
       "colors.focus": {
-        "variable": "--df-colors-focus",
+        "variable": "--df-color-focus",
         "form": "expression",
         "dep": [
           "theme"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-accent)",
+            "text": "var(--df-color-accent)",
             "refs": [
               "colors.accent"
             ]
           },
           {
-            "text": "var(--df-colors-accent-hover)",
+            "text": "var(--df-color-accent-hover)",
             "refs": [
               "colors.accent.hover"
             ],
@@ -1676,7 +1676,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-colors-accent)",
+            "text": "var(--df-color-accent)",
             "refs": [
               "colors.accent"
             ],
@@ -1684,7 +1684,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-colors-accent-hover)",
+            "text": "var(--df-color-accent-hover)",
             "refs": [
               "colors.accent.hover"
             ],
@@ -1692,7 +1692,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-theme-light, var(--df-colors-accent)) var(--df-theme-dark, var(--df-colors-accent-hover))",
+            "text": "var(--df-theme-light, var(--df-color-accent)) var(--df-theme-dark, var(--df-color-accent-hover))",
             "refs": [
               "colors.accent",
               "colors.accent.hover"
@@ -1702,20 +1702,20 @@
         ]
       },
       "colors.tone": {
-        "variable": "--df-colors-tone",
+        "variable": "--df-color-tone",
         "form": "expression",
         "dep": [
           "tone"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-accent)",
+            "text": "var(--df-color-accent)",
             "refs": [
               "colors.accent"
             ]
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent)) var(--df-tone-neutral, var(--df-colors-surface-inverse)) var(--df-tone-danger, var(--df-colors-danger))",
+            "text": "var(--df-tone-accent, var(--df-color-accent)) var(--df-tone-neutral, var(--df-color-surface-inverse)) var(--df-tone-danger, var(--df-color-danger))",
             "refs": [
               "colors.accent",
               "colors.surface.inverse",
@@ -1726,7 +1726,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent)) var(--df-tone-neutral, var(--df-colors-surface-inverse)) var(--df-tone-danger, var(--df-colors-danger))",
+            "text": "var(--df-tone-accent, var(--df-color-accent)) var(--df-tone-neutral, var(--df-color-surface-inverse)) var(--df-tone-danger, var(--df-color-danger))",
             "refs": [
               "colors.accent",
               "colors.surface.inverse",
@@ -1736,7 +1736,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent)) var(--df-tone-neutral, var(--df-colors-surface-inverse)) var(--df-tone-danger, var(--df-colors-danger))",
+            "text": "var(--df-tone-accent, var(--df-color-accent)) var(--df-tone-neutral, var(--df-color-surface-inverse)) var(--df-tone-danger, var(--df-color-danger))",
             "refs": [
               "colors.accent",
               "colors.surface.inverse",
@@ -1746,7 +1746,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-colors-accent)",
+            "text": "var(--df-color-accent)",
             "refs": [
               "colors.accent"
             ],
@@ -1754,7 +1754,7 @@
             "modeValue": "accent"
           },
           {
-            "text": "var(--df-colors-surface-inverse)",
+            "text": "var(--df-color-surface-inverse)",
             "refs": [
               "colors.surface.inverse"
             ],
@@ -1762,7 +1762,7 @@
             "modeValue": "neutral"
           },
           {
-            "text": "var(--df-colors-danger)",
+            "text": "var(--df-color-danger)",
             "refs": [
               "colors.danger"
             ],
@@ -1770,7 +1770,7 @@
             "modeValue": "danger"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent)) var(--df-tone-neutral, var(--df-colors-surface-inverse)) var(--df-tone-danger, var(--df-colors-danger))",
+            "text": "var(--df-tone-accent, var(--df-color-accent)) var(--df-tone-neutral, var(--df-color-surface-inverse)) var(--df-tone-danger, var(--df-color-danger))",
             "refs": [
               "colors.accent",
               "colors.surface.inverse",
@@ -1781,20 +1781,20 @@
         ]
       },
       "colors.tone.fill-hover": {
-        "variable": "--df-colors-tone-fill-hover",
+        "variable": "--df-color-tone-fill-hover",
         "form": "expression",
         "dep": [
           "tone"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-accent-hover)",
+            "text": "var(--df-color-accent-hover)",
             "refs": [
               "colors.accent.hover"
             ]
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-hover)) var(--df-tone-neutral, var(--df-colors-surface-inverse-hover)) var(--df-tone-danger, var(--df-colors-danger-hover))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-hover)) var(--df-tone-neutral, var(--df-color-surface-inverse-hover)) var(--df-tone-danger, var(--df-color-danger-hover))",
             "refs": [
               "colors.accent.hover",
               "colors.surface.inverse-hover",
@@ -1805,7 +1805,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-hover)) var(--df-tone-neutral, var(--df-colors-surface-inverse-hover)) var(--df-tone-danger, var(--df-colors-danger-hover))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-hover)) var(--df-tone-neutral, var(--df-color-surface-inverse-hover)) var(--df-tone-danger, var(--df-color-danger-hover))",
             "refs": [
               "colors.accent.hover",
               "colors.surface.inverse-hover",
@@ -1815,7 +1815,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-hover)) var(--df-tone-neutral, var(--df-colors-surface-inverse-hover)) var(--df-tone-danger, var(--df-colors-danger-hover))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-hover)) var(--df-tone-neutral, var(--df-color-surface-inverse-hover)) var(--df-tone-danger, var(--df-color-danger-hover))",
             "refs": [
               "colors.accent.hover",
               "colors.surface.inverse-hover",
@@ -1825,7 +1825,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-colors-accent-hover)",
+            "text": "var(--df-color-accent-hover)",
             "refs": [
               "colors.accent.hover"
             ],
@@ -1833,7 +1833,7 @@
             "modeValue": "accent"
           },
           {
-            "text": "var(--df-colors-surface-inverse-hover)",
+            "text": "var(--df-color-surface-inverse-hover)",
             "refs": [
               "colors.surface.inverse-hover"
             ],
@@ -1841,7 +1841,7 @@
             "modeValue": "neutral"
           },
           {
-            "text": "var(--df-colors-danger-hover)",
+            "text": "var(--df-color-danger-hover)",
             "refs": [
               "colors.danger.hover"
             ],
@@ -1849,7 +1849,7 @@
             "modeValue": "danger"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-hover)) var(--df-tone-neutral, var(--df-colors-surface-inverse-hover)) var(--df-tone-danger, var(--df-colors-danger-hover))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-hover)) var(--df-tone-neutral, var(--df-color-surface-inverse-hover)) var(--df-tone-danger, var(--df-color-danger-hover))",
             "refs": [
               "colors.accent.hover",
               "colors.surface.inverse-hover",
@@ -1860,20 +1860,20 @@
         ]
       },
       "colors.tone.fill-pressed": {
-        "variable": "--df-colors-tone-fill-pressed",
+        "variable": "--df-color-tone-fill-pressed",
         "form": "expression",
         "dep": [
           "tone"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-accent-pressed)",
+            "text": "var(--df-color-accent-pressed)",
             "refs": [
               "colors.accent.pressed"
             ]
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-pressed)) var(--df-tone-neutral, var(--df-colors-surface-inverse-pressed)) var(--df-tone-danger, var(--df-colors-danger-pressed))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-pressed)) var(--df-tone-neutral, var(--df-color-surface-inverse-pressed)) var(--df-tone-danger, var(--df-color-danger-pressed))",
             "refs": [
               "colors.accent.pressed",
               "colors.surface.inverse-pressed",
@@ -1884,7 +1884,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-pressed)) var(--df-tone-neutral, var(--df-colors-surface-inverse-pressed)) var(--df-tone-danger, var(--df-colors-danger-pressed))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-pressed)) var(--df-tone-neutral, var(--df-color-surface-inverse-pressed)) var(--df-tone-danger, var(--df-color-danger-pressed))",
             "refs": [
               "colors.accent.pressed",
               "colors.surface.inverse-pressed",
@@ -1894,7 +1894,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-pressed)) var(--df-tone-neutral, var(--df-colors-surface-inverse-pressed)) var(--df-tone-danger, var(--df-colors-danger-pressed))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-pressed)) var(--df-tone-neutral, var(--df-color-surface-inverse-pressed)) var(--df-tone-danger, var(--df-color-danger-pressed))",
             "refs": [
               "colors.accent.pressed",
               "colors.surface.inverse-pressed",
@@ -1904,7 +1904,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-colors-accent-pressed)",
+            "text": "var(--df-color-accent-pressed)",
             "refs": [
               "colors.accent.pressed"
             ],
@@ -1912,7 +1912,7 @@
             "modeValue": "accent"
           },
           {
-            "text": "var(--df-colors-surface-inverse-pressed)",
+            "text": "var(--df-color-surface-inverse-pressed)",
             "refs": [
               "colors.surface.inverse-pressed"
             ],
@@ -1920,7 +1920,7 @@
             "modeValue": "neutral"
           },
           {
-            "text": "var(--df-colors-danger-pressed)",
+            "text": "var(--df-color-danger-pressed)",
             "refs": [
               "colors.danger.pressed"
             ],
@@ -1928,7 +1928,7 @@
             "modeValue": "danger"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-pressed)) var(--df-tone-neutral, var(--df-colors-surface-inverse-pressed)) var(--df-tone-danger, var(--df-colors-danger-pressed))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-pressed)) var(--df-tone-neutral, var(--df-color-surface-inverse-pressed)) var(--df-tone-danger, var(--df-color-danger-pressed))",
             "refs": [
               "colors.accent.pressed",
               "colors.surface.inverse-pressed",
@@ -1939,20 +1939,20 @@
         ]
       },
       "colors.tone.on-fill": {
-        "variable": "--df-colors-tone-on-fill",
+        "variable": "--df-color-tone-on-fill",
         "form": "expression",
         "dep": [
           "tone"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-accent-on)",
+            "text": "var(--df-color-accent-on)",
             "refs": [
               "colors.accent.on"
             ]
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-on)) var(--df-tone-neutral, var(--df-colors-surface)) var(--df-tone-danger, var(--df-colors-danger-on))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-on)) var(--df-tone-neutral, var(--df-color-surface)) var(--df-tone-danger, var(--df-color-danger-on))",
             "refs": [
               "colors.accent.on",
               "colors.surface",
@@ -1963,7 +1963,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-on)) var(--df-tone-neutral, var(--df-colors-surface)) var(--df-tone-danger, var(--df-colors-danger-on))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-on)) var(--df-tone-neutral, var(--df-color-surface)) var(--df-tone-danger, var(--df-color-danger-on))",
             "refs": [
               "colors.accent.on",
               "colors.surface",
@@ -1973,7 +1973,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-on)) var(--df-tone-neutral, var(--df-colors-surface)) var(--df-tone-danger, var(--df-colors-danger-on))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-on)) var(--df-tone-neutral, var(--df-color-surface)) var(--df-tone-danger, var(--df-color-danger-on))",
             "refs": [
               "colors.accent.on",
               "colors.surface",
@@ -1983,7 +1983,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-colors-accent-on)",
+            "text": "var(--df-color-accent-on)",
             "refs": [
               "colors.accent.on"
             ],
@@ -1991,7 +1991,7 @@
             "modeValue": "accent"
           },
           {
-            "text": "var(--df-colors-surface)",
+            "text": "var(--df-color-surface)",
             "refs": [
               "colors.surface"
             ],
@@ -1999,7 +1999,7 @@
             "modeValue": "neutral"
           },
           {
-            "text": "var(--df-colors-danger-on)",
+            "text": "var(--df-color-danger-on)",
             "refs": [
               "colors.danger.on"
             ],
@@ -2009,20 +2009,20 @@
         ]
       },
       "colors.tone.tint": {
-        "variable": "--df-colors-tone-tint",
+        "variable": "--df-color-tone-tint",
         "form": "expression",
         "dep": [
           "tone"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-accent-subtle)",
+            "text": "var(--df-color-accent-subtle)",
             "refs": [
               "colors.accent.subtle"
             ]
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-subtle)) var(--df-tone-neutral, var(--df-colors-surface-raised)) var(--df-tone-danger, var(--df-colors-danger-subtle))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-subtle)) var(--df-tone-neutral, var(--df-color-surface-raised)) var(--df-tone-danger, var(--df-color-danger-subtle))",
             "refs": [
               "colors.accent.subtle",
               "colors.surface.raised",
@@ -2033,7 +2033,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-subtle)) var(--df-tone-neutral, var(--df-colors-surface-raised)) var(--df-tone-danger, var(--df-colors-danger-subtle))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-subtle)) var(--df-tone-neutral, var(--df-color-surface-raised)) var(--df-tone-danger, var(--df-color-danger-subtle))",
             "refs": [
               "colors.accent.subtle",
               "colors.surface.raised",
@@ -2043,7 +2043,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-subtle)) var(--df-tone-neutral, var(--df-colors-surface-raised)) var(--df-tone-danger, var(--df-colors-danger-subtle))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-subtle)) var(--df-tone-neutral, var(--df-color-surface-raised)) var(--df-tone-danger, var(--df-color-danger-subtle))",
             "refs": [
               "colors.accent.subtle",
               "colors.surface.raised",
@@ -2053,7 +2053,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-colors-accent-subtle)",
+            "text": "var(--df-color-accent-subtle)",
             "refs": [
               "colors.accent.subtle"
             ],
@@ -2061,7 +2061,7 @@
             "modeValue": "accent"
           },
           {
-            "text": "var(--df-colors-surface-raised)",
+            "text": "var(--df-color-surface-raised)",
             "refs": [
               "colors.surface.raised"
             ],
@@ -2069,7 +2069,7 @@
             "modeValue": "neutral"
           },
           {
-            "text": "var(--df-colors-danger-subtle)",
+            "text": "var(--df-color-danger-subtle)",
             "refs": [
               "colors.danger.subtle"
             ],
@@ -2077,7 +2077,7 @@
             "modeValue": "danger"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-subtle)) var(--df-tone-neutral, var(--df-colors-surface-raised)) var(--df-tone-danger, var(--df-colors-danger-subtle))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-subtle)) var(--df-tone-neutral, var(--df-color-surface-raised)) var(--df-tone-danger, var(--df-color-danger-subtle))",
             "refs": [
               "colors.accent.subtle",
               "colors.surface.raised",
@@ -2088,20 +2088,20 @@
         ]
       },
       "colors.tone.tint-hover": {
-        "variable": "--df-colors-tone-tint-hover",
+        "variable": "--df-color-tone-tint-hover",
         "form": "expression",
         "dep": [
           "tone"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-accent-subtle-hover)",
+            "text": "var(--df-color-accent-subtle-hover)",
             "refs": [
               "colors.accent.subtle-hover"
             ]
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-subtle-hover)) var(--df-tone-neutral, var(--df-colors-neutral-100)) var(--df-tone-danger, var(--df-colors-danger-subtle-hover))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-subtle-hover)) var(--df-tone-neutral, var(--df-color-neutral-100)) var(--df-tone-danger, var(--df-color-danger-subtle-hover))",
             "refs": [
               "colors.accent.subtle-hover",
               "colors.neutral.100",
@@ -2112,7 +2112,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-subtle-hover)) var(--df-tone-neutral, var(--df-colors-neutral-100)) var(--df-tone-danger, var(--df-colors-danger-subtle-hover))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-subtle-hover)) var(--df-tone-neutral, var(--df-color-neutral-100)) var(--df-tone-danger, var(--df-color-danger-subtle-hover))",
             "refs": [
               "colors.accent.subtle-hover",
               "colors.neutral.100",
@@ -2122,7 +2122,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-subtle-hover)) var(--df-tone-neutral, var(--df-colors-neutral-100)) var(--df-tone-danger, var(--df-colors-danger-subtle-hover))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-subtle-hover)) var(--df-tone-neutral, var(--df-color-neutral-100)) var(--df-tone-danger, var(--df-color-danger-subtle-hover))",
             "refs": [
               "colors.accent.subtle-hover",
               "colors.neutral.100",
@@ -2132,7 +2132,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-colors-accent-subtle-hover)",
+            "text": "var(--df-color-accent-subtle-hover)",
             "refs": [
               "colors.accent.subtle-hover"
             ],
@@ -2140,7 +2140,7 @@
             "modeValue": "accent"
           },
           {
-            "text": "var(--df-colors-neutral-100)",
+            "text": "var(--df-color-neutral-100)",
             "refs": [
               "colors.neutral.100"
             ],
@@ -2148,7 +2148,7 @@
             "modeValue": "neutral"
           },
           {
-            "text": "var(--df-colors-danger-subtle-hover)",
+            "text": "var(--df-color-danger-subtle-hover)",
             "refs": [
               "colors.danger.subtle-hover"
             ],
@@ -2156,7 +2156,7 @@
             "modeValue": "danger"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-subtle-hover)) var(--df-tone-neutral, var(--df-colors-neutral-100)) var(--df-tone-danger, var(--df-colors-danger-subtle-hover))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-subtle-hover)) var(--df-tone-neutral, var(--df-color-neutral-100)) var(--df-tone-danger, var(--df-color-danger-subtle-hover))",
             "refs": [
               "colors.accent.subtle-hover",
               "colors.neutral.100",
@@ -2167,20 +2167,20 @@
         ]
       },
       "colors.tone.tint-pressed": {
-        "variable": "--df-colors-tone-tint-pressed",
+        "variable": "--df-color-tone-tint-pressed",
         "form": "expression",
         "dep": [
           "tone"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-accent-subtle-pressed)",
+            "text": "var(--df-color-accent-subtle-pressed)",
             "refs": [
               "colors.accent.subtle-pressed"
             ]
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-subtle-pressed)) var(--df-tone-neutral, var(--df-colors-neutral-200)) var(--df-tone-danger, var(--df-colors-danger-subtle-pressed))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-subtle-pressed)) var(--df-tone-neutral, var(--df-color-neutral-200)) var(--df-tone-danger, var(--df-color-danger-subtle-pressed))",
             "refs": [
               "colors.accent.subtle-pressed",
               "colors.neutral.200",
@@ -2191,7 +2191,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-subtle-pressed)) var(--df-tone-neutral, var(--df-colors-neutral-200)) var(--df-tone-danger, var(--df-colors-danger-subtle-pressed))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-subtle-pressed)) var(--df-tone-neutral, var(--df-color-neutral-200)) var(--df-tone-danger, var(--df-color-danger-subtle-pressed))",
             "refs": [
               "colors.accent.subtle-pressed",
               "colors.neutral.200",
@@ -2201,7 +2201,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-subtle-pressed)) var(--df-tone-neutral, var(--df-colors-neutral-200)) var(--df-tone-danger, var(--df-colors-danger-subtle-pressed))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-subtle-pressed)) var(--df-tone-neutral, var(--df-color-neutral-200)) var(--df-tone-danger, var(--df-color-danger-subtle-pressed))",
             "refs": [
               "colors.accent.subtle-pressed",
               "colors.neutral.200",
@@ -2211,7 +2211,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-colors-accent-subtle-pressed)",
+            "text": "var(--df-color-accent-subtle-pressed)",
             "refs": [
               "colors.accent.subtle-pressed"
             ],
@@ -2219,7 +2219,7 @@
             "modeValue": "accent"
           },
           {
-            "text": "var(--df-colors-neutral-200)",
+            "text": "var(--df-color-neutral-200)",
             "refs": [
               "colors.neutral.200"
             ],
@@ -2227,7 +2227,7 @@
             "modeValue": "neutral"
           },
           {
-            "text": "var(--df-colors-danger-subtle-pressed)",
+            "text": "var(--df-color-danger-subtle-pressed)",
             "refs": [
               "colors.danger.subtle-pressed"
             ],
@@ -2235,7 +2235,7 @@
             "modeValue": "danger"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-subtle-pressed)) var(--df-tone-neutral, var(--df-colors-neutral-200)) var(--df-tone-danger, var(--df-colors-danger-subtle-pressed))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-subtle-pressed)) var(--df-tone-neutral, var(--df-color-neutral-200)) var(--df-tone-danger, var(--df-color-danger-subtle-pressed))",
             "refs": [
               "colors.accent.subtle-pressed",
               "colors.neutral.200",
@@ -2246,20 +2246,20 @@
         ]
       },
       "colors.tone.text": {
-        "variable": "--df-colors-tone-text",
+        "variable": "--df-color-tone-text",
         "form": "expression",
         "dep": [
           "tone"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-accent-text)",
+            "text": "var(--df-color-accent-text)",
             "refs": [
               "colors.accent.text"
             ]
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-text)) var(--df-tone-neutral, var(--df-colors-text)) var(--df-tone-danger, var(--df-colors-danger-text))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-text)) var(--df-tone-neutral, var(--df-color-text)) var(--df-tone-danger, var(--df-color-danger-text))",
             "refs": [
               "colors.accent.text",
               "colors.text",
@@ -2270,7 +2270,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-text)) var(--df-tone-neutral, var(--df-colors-text)) var(--df-tone-danger, var(--df-colors-danger-text))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-text)) var(--df-tone-neutral, var(--df-color-text)) var(--df-tone-danger, var(--df-color-danger-text))",
             "refs": [
               "colors.accent.text",
               "colors.text",
@@ -2280,7 +2280,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-text)) var(--df-tone-neutral, var(--df-colors-text)) var(--df-tone-danger, var(--df-colors-danger-text))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-text)) var(--df-tone-neutral, var(--df-color-text)) var(--df-tone-danger, var(--df-color-danger-text))",
             "refs": [
               "colors.accent.text",
               "colors.text",
@@ -2290,7 +2290,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-colors-accent-text)",
+            "text": "var(--df-color-accent-text)",
             "refs": [
               "colors.accent.text"
             ],
@@ -2298,7 +2298,7 @@
             "modeValue": "accent"
           },
           {
-            "text": "var(--df-colors-text)",
+            "text": "var(--df-color-text)",
             "refs": [
               "colors.text"
             ],
@@ -2306,7 +2306,7 @@
             "modeValue": "neutral"
           },
           {
-            "text": "var(--df-colors-danger-text)",
+            "text": "var(--df-color-danger-text)",
             "refs": [
               "colors.danger.text"
             ],
@@ -2314,7 +2314,7 @@
             "modeValue": "danger"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent-text)) var(--df-tone-neutral, var(--df-colors-text)) var(--df-tone-danger, var(--df-colors-danger-text))",
+            "text": "var(--df-tone-accent, var(--df-color-accent-text)) var(--df-tone-neutral, var(--df-color-text)) var(--df-tone-danger, var(--df-color-danger-text))",
             "refs": [
               "colors.accent.text",
               "colors.text",
@@ -2325,20 +2325,20 @@
         ]
       },
       "colors.tone.line": {
-        "variable": "--df-colors-tone-line",
+        "variable": "--df-color-tone-line",
         "form": "expression",
         "dep": [
           "tone"
         ],
         "decls": [
           {
-            "text": "var(--df-colors-accent)",
+            "text": "var(--df-color-accent)",
             "refs": [
               "colors.accent"
             ]
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent)) var(--df-tone-neutral, var(--df-colors-border)) var(--df-tone-danger, var(--df-colors-danger))",
+            "text": "var(--df-tone-accent, var(--df-color-accent)) var(--df-tone-neutral, var(--df-color-border)) var(--df-tone-danger, var(--df-color-danger))",
             "refs": [
               "colors.accent",
               "colors.border",
@@ -2349,7 +2349,7 @@
             "bind": true
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent)) var(--df-tone-neutral, var(--df-colors-border)) var(--df-tone-danger, var(--df-colors-danger))",
+            "text": "var(--df-tone-accent, var(--df-color-accent)) var(--df-tone-neutral, var(--df-color-border)) var(--df-tone-danger, var(--df-color-danger))",
             "refs": [
               "colors.accent",
               "colors.border",
@@ -2359,7 +2359,7 @@
             "modeValue": "light"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent)) var(--df-tone-neutral, var(--df-colors-border)) var(--df-tone-danger, var(--df-colors-danger))",
+            "text": "var(--df-tone-accent, var(--df-color-accent)) var(--df-tone-neutral, var(--df-color-border)) var(--df-tone-danger, var(--df-color-danger))",
             "refs": [
               "colors.accent",
               "colors.border",
@@ -2369,7 +2369,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "var(--df-colors-accent)",
+            "text": "var(--df-color-accent)",
             "refs": [
               "colors.accent"
             ],
@@ -2377,7 +2377,7 @@
             "modeValue": "accent"
           },
           {
-            "text": "var(--df-colors-border)",
+            "text": "var(--df-color-border)",
             "refs": [
               "colors.border"
             ],
@@ -2385,7 +2385,7 @@
             "modeValue": "neutral"
           },
           {
-            "text": "var(--df-colors-danger)",
+            "text": "var(--df-color-danger)",
             "refs": [
               "colors.danger"
             ],
@@ -2393,7 +2393,7 @@
             "modeValue": "danger"
           },
           {
-            "text": "var(--df-tone-accent, var(--df-colors-accent)) var(--df-tone-neutral, var(--df-colors-border)) var(--df-tone-danger, var(--df-colors-danger))",
+            "text": "var(--df-tone-accent, var(--df-color-accent)) var(--df-tone-neutral, var(--df-color-border)) var(--df-tone-danger, var(--df-color-danger))",
             "refs": [
               "colors.accent",
               "colors.border",
@@ -2404,7 +2404,7 @@
         ]
       },
       "typography.fontFamily": {
-        "variable": "--df-typography-font-family",
+        "variable": "--df-font",
         "form": "seed",
         "seed": "typography.fontFamily.base",
         "dep": [],
@@ -2415,7 +2415,7 @@
         ]
       },
       "typography.fontFamily.mono": {
-        "variable": "--df-typography-font-family-mono",
+        "variable": "--df-font-mono",
         "form": "seed",
         "seed": "typography.fontFamily.mono",
         "dep": [],
@@ -2426,7 +2426,7 @@
         ]
       },
       "typography.fontWeight": {
-        "variable": "--df-typography-font-weight",
+        "variable": "--df-font-weight",
         "form": "seed",
         "seed": "typography.fontWeight.base",
         "dep": [],
@@ -2437,7 +2437,7 @@
         ]
       },
       "typography.fontWeight.medium": {
-        "variable": "--df-typography-font-weight-medium",
+        "variable": "--df-font-weight-medium",
         "form": "seed",
         "seed": "typography.fontWeight.medium",
         "dep": [],
@@ -2448,7 +2448,7 @@
         ]
       },
       "typography.fontWeight.semibold": {
-        "variable": "--df-typography-font-weight-semibold",
+        "variable": "--df-font-weight-semibold",
         "form": "seed",
         "seed": "typography.fontWeight.semibold",
         "dep": [],
@@ -2459,7 +2459,7 @@
         ]
       },
       "typography.lineHeight": {
-        "variable": "--df-typography-line-height",
+        "variable": "--df-leading",
         "form": "seed",
         "seed": "typography.lineHeight.base",
         "dep": [],
@@ -2470,7 +2470,7 @@
         ]
       },
       "typography.lineHeight.snug": {
-        "variable": "--df-typography-line-height-snug",
+        "variable": "--df-leading-snug",
         "form": "seed",
         "seed": "typography.lineHeight.snug",
         "dep": [],
@@ -2481,7 +2481,7 @@
         ]
       },
       "typography.fontSize": {
-        "variable": "--df-typography-font-size",
+        "variable": "--df-text",
         "form": "seed",
         "seed": "typography.fontSize.base",
         "dep": [],
@@ -2492,7 +2492,7 @@
         ]
       },
       "typography.fontSize.xs": {
-        "variable": "--df-typography-font-size-xs",
+        "variable": "--df-text-xs",
         "form": "value",
         "dep": [],
         "scale": "typography.fontSize",
@@ -2503,7 +2503,7 @@
         ]
       },
       "typography.fontSize.sm": {
-        "variable": "--df-typography-font-size-sm",
+        "variable": "--df-text-sm",
         "form": "value",
         "dep": [],
         "scale": "typography.fontSize",
@@ -2514,7 +2514,7 @@
         ]
       },
       "typography.fontSize.md": {
-        "variable": "--df-typography-font-size-md",
+        "variable": "--df-text-md",
         "form": "value",
         "dep": [],
         "scale": "typography.fontSize",
@@ -2525,7 +2525,7 @@
         ]
       },
       "typography.fontSize.lg": {
-        "variable": "--df-typography-font-size-lg",
+        "variable": "--df-text-lg",
         "form": "value",
         "dep": [],
         "scale": "typography.fontSize",
@@ -2536,7 +2536,7 @@
         ]
       },
       "typography.fontSize.xl": {
-        "variable": "--df-typography-font-size-xl",
+        "variable": "--df-text-xl",
         "form": "value",
         "dep": [],
         "scale": "typography.fontSize",
@@ -2547,7 +2547,7 @@
         ]
       },
       "typography.fontSize.2xl": {
-        "variable": "--df-typography-font-size-2xl",
+        "variable": "--df-text-2xl",
         "form": "value",
         "dep": [],
         "scale": "typography.fontSize",
@@ -2558,20 +2558,20 @@
         ]
       },
       "typography.fontSize.control": {
-        "variable": "--df-typography-font-size-control",
+        "variable": "--df-text-control",
         "form": "expression",
         "dep": [
           "size"
         ],
         "decls": [
           {
-            "text": "var(--df-typography-font-size-md)",
+            "text": "var(--df-text-md)",
             "refs": [
               "typography.fontSize.md"
             ]
           },
           {
-            "text": "var(--df-typography-font-size-md)",
+            "text": "var(--df-text-md)",
             "refs": [
               "typography.fontSize.md"
             ],
@@ -2579,7 +2579,7 @@
             "modeValue": "md"
           },
           {
-            "text": "var(--df-typography-font-size-sm)",
+            "text": "var(--df-text-sm)",
             "refs": [
               "typography.fontSize.sm"
             ],
@@ -2587,7 +2587,7 @@
             "modeValue": "sm"
           },
           {
-            "text": "var(--df-typography-font-size-md)",
+            "text": "var(--df-text-md)",
             "refs": [
               "typography.fontSize.md"
             ],
@@ -2597,7 +2597,7 @@
         ]
       },
       "layout.spacing": {
-        "variable": "--df-layout-spacing",
+        "variable": "--df-spacing",
         "form": "seed",
         "seed": "layout.spacing.base",
         "dep": [],
@@ -2608,7 +2608,7 @@
         ]
       },
       "layout.spacing.2xs": {
-        "variable": "--df-layout-spacing-2xs",
+        "variable": "--df-spacing-2xs",
         "form": "value",
         "dep": [],
         "scale": "layout.spacing",
@@ -2619,7 +2619,7 @@
         ]
       },
       "layout.spacing.xs": {
-        "variable": "--df-layout-spacing-xs",
+        "variable": "--df-spacing-xs",
         "form": "value",
         "dep": [],
         "scale": "layout.spacing",
@@ -2630,7 +2630,7 @@
         ]
       },
       "layout.spacing.sm": {
-        "variable": "--df-layout-spacing-sm",
+        "variable": "--df-spacing-sm",
         "form": "value",
         "dep": [],
         "scale": "layout.spacing",
@@ -2641,7 +2641,7 @@
         ]
       },
       "layout.spacing.md": {
-        "variable": "--df-layout-spacing-md",
+        "variable": "--df-spacing-md",
         "form": "value",
         "dep": [],
         "scale": "layout.spacing",
@@ -2652,7 +2652,7 @@
         ]
       },
       "layout.spacing.lg": {
-        "variable": "--df-layout-spacing-lg",
+        "variable": "--df-spacing-lg",
         "form": "value",
         "dep": [],
         "scale": "layout.spacing",
@@ -2663,7 +2663,7 @@
         ]
       },
       "layout.spacing.xl": {
-        "variable": "--df-layout-spacing-xl",
+        "variable": "--df-spacing-xl",
         "form": "value",
         "dep": [],
         "scale": "layout.spacing",
@@ -2674,7 +2674,7 @@
         ]
       },
       "layout.spacing.2xl": {
-        "variable": "--df-layout-spacing-2xl",
+        "variable": "--df-spacing-2xl",
         "form": "value",
         "dep": [],
         "scale": "layout.spacing",
@@ -2685,20 +2685,20 @@
         ]
       },
       "layout.spacing.control-x": {
-        "variable": "--df-layout-spacing-control-x",
+        "variable": "--df-spacing-control-x",
         "form": "expression",
         "dep": [
           "size"
         ],
         "decls": [
           {
-            "text": "var(--df-layout-spacing-md)",
+            "text": "var(--df-spacing-md)",
             "refs": [
               "layout.spacing.md"
             ]
           },
           {
-            "text": "var(--df-layout-spacing-md)",
+            "text": "var(--df-spacing-md)",
             "refs": [
               "layout.spacing.md"
             ],
@@ -2706,7 +2706,7 @@
             "modeValue": "md"
           },
           {
-            "text": "var(--df-layout-spacing-sm)",
+            "text": "var(--df-spacing-sm)",
             "refs": [
               "layout.spacing.sm"
             ],
@@ -2714,7 +2714,7 @@
             "modeValue": "sm"
           },
           {
-            "text": "var(--df-layout-spacing-lg)",
+            "text": "var(--df-spacing-lg)",
             "refs": [
               "layout.spacing.lg"
             ],
@@ -2724,20 +2724,20 @@
         ]
       },
       "layout.spacing.control-y": {
-        "variable": "--df-layout-spacing-control-y",
+        "variable": "--df-spacing-control-y",
         "form": "expression",
         "dep": [
           "size"
         ],
         "decls": [
           {
-            "text": "var(--df-layout-spacing-xs)",
+            "text": "var(--df-spacing-xs)",
             "refs": [
               "layout.spacing.xs"
             ]
           },
           {
-            "text": "var(--df-layout-spacing-xs)",
+            "text": "var(--df-spacing-xs)",
             "refs": [
               "layout.spacing.xs"
             ],
@@ -2745,7 +2745,7 @@
             "modeValue": "md"
           },
           {
-            "text": "var(--df-layout-spacing-xs)",
+            "text": "var(--df-spacing-xs)",
             "refs": [
               "layout.spacing.xs"
             ],
@@ -2753,7 +2753,7 @@
             "modeValue": "sm"
           },
           {
-            "text": "var(--df-layout-spacing-sm)",
+            "text": "var(--df-spacing-sm)",
             "refs": [
               "layout.spacing.sm"
             ],
@@ -2763,12 +2763,12 @@
         ]
       },
       "layout.spacing.control-gap": {
-        "variable": "--df-layout-spacing-control-gap",
+        "variable": "--df-spacing-control-gap",
         "form": "expression",
         "dep": [],
         "decls": [
           {
-            "text": "var(--df-layout-spacing-xs)",
+            "text": "var(--df-spacing-xs)",
             "refs": [
               "layout.spacing.xs"
             ]
@@ -2776,7 +2776,7 @@
         ]
       },
       "layout.sizes": {
-        "variable": "--df-layout-sizes",
+        "variable": "--df-sizes",
         "form": "seed",
         "seed": "layout.sizes.base",
         "dep": [],
@@ -2787,7 +2787,7 @@
         ]
       },
       "layout.sizes.control-sm": {
-        "variable": "--df-layout-sizes-control-sm",
+        "variable": "--df-sizes-control-sm",
         "form": "seed",
         "seed": "layout.sizes.control-sm",
         "dep": [],
@@ -2798,7 +2798,7 @@
         ]
       },
       "layout.sizes.control-md": {
-        "variable": "--df-layout-sizes-control-md",
+        "variable": "--df-sizes-control-md",
         "form": "seed",
         "seed": "layout.sizes.control-md",
         "dep": [],
@@ -2809,7 +2809,7 @@
         ]
       },
       "layout.sizes.control-lg": {
-        "variable": "--df-layout-sizes-control-lg",
+        "variable": "--df-sizes-control-lg",
         "form": "seed",
         "seed": "layout.sizes.control-lg",
         "dep": [],
@@ -2820,20 +2820,20 @@
         ]
       },
       "layout.sizes.control": {
-        "variable": "--df-layout-sizes-control",
+        "variable": "--df-sizes-control",
         "form": "expression",
         "dep": [
           "size"
         ],
         "decls": [
           {
-            "text": "var(--df-layout-sizes-control-md)",
+            "text": "var(--df-sizes-control-md)",
             "refs": [
               "layout.sizes.control-md"
             ]
           },
           {
-            "text": "var(--df-layout-sizes-control-md)",
+            "text": "var(--df-sizes-control-md)",
             "refs": [
               "layout.sizes.control-md"
             ],
@@ -2841,7 +2841,7 @@
             "modeValue": "md"
           },
           {
-            "text": "var(--df-layout-sizes-control-sm)",
+            "text": "var(--df-sizes-control-sm)",
             "refs": [
               "layout.sizes.control-sm"
             ],
@@ -2849,7 +2849,7 @@
             "modeValue": "sm"
           },
           {
-            "text": "var(--df-layout-sizes-control-lg)",
+            "text": "var(--df-sizes-control-lg)",
             "refs": [
               "layout.sizes.control-lg"
             ],
@@ -2859,7 +2859,7 @@
         ]
       },
       "borders.radius": {
-        "variable": "--df-borders-radius",
+        "variable": "--df-radius",
         "form": "seed",
         "seed": "borders.radius.base",
         "dep": [],
@@ -2870,7 +2870,7 @@
         ]
       },
       "borders.radius.sm": {
-        "variable": "--df-borders-radius-sm",
+        "variable": "--df-radius-sm",
         "form": "seed",
         "seed": "borders.radius.sm",
         "dep": [],
@@ -2881,7 +2881,7 @@
         ]
       },
       "borders.radius.md": {
-        "variable": "--df-borders-radius-md",
+        "variable": "--df-radius-md",
         "form": "seed",
         "seed": "borders.radius.md",
         "dep": [],
@@ -2892,7 +2892,7 @@
         ]
       },
       "borders.radius.lg": {
-        "variable": "--df-borders-radius-lg",
+        "variable": "--df-radius-lg",
         "form": "seed",
         "seed": "borders.radius.lg",
         "dep": [],
@@ -2903,7 +2903,7 @@
         ]
       },
       "borders.radius.full": {
-        "variable": "--df-borders-radius-full",
+        "variable": "--df-radius-full",
         "form": "seed",
         "seed": "borders.radius.full",
         "dep": [],
@@ -2914,20 +2914,20 @@
         ]
       },
       "borders.radius.control": {
-        "variable": "--df-borders-radius-control",
+        "variable": "--df-radius-control",
         "form": "expression",
         "dep": [
           "size"
         ],
         "decls": [
           {
-            "text": "var(--df-borders-radius-md)",
+            "text": "var(--df-radius-md)",
             "refs": [
               "borders.radius.md"
             ]
           },
           {
-            "text": "var(--df-borders-radius-md)",
+            "text": "var(--df-radius-md)",
             "refs": [
               "borders.radius.md"
             ],
@@ -2935,7 +2935,7 @@
             "modeValue": "md"
           },
           {
-            "text": "var(--df-borders-radius-sm)",
+            "text": "var(--df-radius-sm)",
             "refs": [
               "borders.radius.sm"
             ],
@@ -2943,7 +2943,7 @@
             "modeValue": "sm"
           },
           {
-            "text": "var(--df-borders-radius-md)",
+            "text": "var(--df-radius-md)",
             "refs": [
               "borders.radius.md"
             ],
@@ -2953,7 +2953,7 @@
         ]
       },
       "borders.width": {
-        "variable": "--df-borders-width",
+        "variable": "--df-border-width",
         "form": "seed",
         "seed": "borders.width.base",
         "dep": [],
@@ -2964,7 +2964,7 @@
         ]
       },
       "borders.width.thin": {
-        "variable": "--df-borders-width-thin",
+        "variable": "--df-border-width-thin",
         "form": "seed",
         "seed": "borders.width.thin",
         "dep": [],
@@ -2975,7 +2975,7 @@
         ]
       },
       "borders.width.thick": {
-        "variable": "--df-borders-width-thick",
+        "variable": "--df-border-width-thick",
         "form": "seed",
         "seed": "borders.width.thick",
         "dep": [],
@@ -2986,7 +2986,7 @@
         ]
       },
       "effects.opacity": {
-        "variable": "--df-effects-opacity",
+        "variable": "--df-opacity",
         "form": "seed",
         "seed": "effects.opacity.base",
         "dep": [],
@@ -2997,7 +2997,7 @@
         ]
       },
       "effects.opacity.disabled": {
-        "variable": "--df-effects-opacity-disabled",
+        "variable": "--df-opacity-disabled",
         "form": "seed",
         "seed": "effects.opacity.disabled",
         "dep": [],
@@ -3008,12 +3008,12 @@
         ]
       },
       "effects.shadow": {
-        "variable": "--df-effects-shadow",
+        "variable": "--df-shadow",
         "form": "expression",
         "dep": [],
         "decls": [
           {
-            "text": "0 4px 8px -2px var(--df-colors-neutral-ink-10)",
+            "text": "0 4px 8px -2px var(--df-color-neutral-ink-10)",
             "refs": [
               "colors.neutral.ink-10"
             ]
@@ -3021,12 +3021,12 @@
         ]
       },
       "effects.shadow.sm": {
-        "variable": "--df-effects-shadow-sm",
+        "variable": "--df-shadow-sm",
         "form": "expression",
         "dep": [],
         "decls": [
           {
-            "text": "0 1px 2px var(--df-colors-neutral-ink-6), 0 1px 3px var(--df-colors-neutral-ink-10)",
+            "text": "0 1px 2px var(--df-color-neutral-ink-6), 0 1px 3px var(--df-color-neutral-ink-10)",
             "refs": [
               "colors.neutral.ink-6",
               "colors.neutral.ink-10"
@@ -3035,18 +3035,18 @@
         ]
       },
       "effects.shadow.focus": {
-        "variable": "--df-effects-shadow-focus",
+        "variable": "--df-shadow-focus",
         "form": "expression",
         "dep": [],
         "decls": [
           {
-            "text": "0 0 0 3px var(--df-colors-focus)",
+            "text": "0 0 0 3px var(--df-color-focus)",
             "refs": [
               "colors.focus"
             ]
           },
           {
-            "text": "0 0 0 3px var(--df-colors-focus)",
+            "text": "0 0 0 3px var(--df-color-focus)",
             "refs": [
               "colors.focus"
             ],
@@ -3055,7 +3055,7 @@
             "bind": true
           },
           {
-            "text": "0 0 0 3px var(--df-colors-focus)",
+            "text": "0 0 0 3px var(--df-color-focus)",
             "refs": [
               "colors.focus"
             ],
@@ -3063,7 +3063,7 @@
             "modeValue": "light"
           },
           {
-            "text": "0 0 0 3px var(--df-colors-focus)",
+            "text": "0 0 0 3px var(--df-color-focus)",
             "refs": [
               "colors.focus"
             ],
@@ -3071,7 +3071,7 @@
             "modeValue": "dark"
           },
           {
-            "text": "0 0 0 3px var(--df-colors-focus)",
+            "text": "0 0 0 3px var(--df-color-focus)",
             "refs": [
               "colors.focus"
             ],
@@ -3080,7 +3080,7 @@
         ]
       },
       "animation.duration": {
-        "variable": "--df-animation-duration",
+        "variable": "--df-duration",
         "form": "seed",
         "seed": "animation.duration.base",
         "dep": [],
@@ -3091,7 +3091,7 @@
         ]
       },
       "animation.duration.fast": {
-        "variable": "--df-animation-duration-fast",
+        "variable": "--df-duration-fast",
         "form": "seed",
         "seed": "animation.duration.fast",
         "dep": [],
@@ -3102,7 +3102,7 @@
         ]
       },
       "animation.easing": {
-        "variable": "--df-animation-easing",
+        "variable": "--df-ease",
         "form": "seed",
         "seed": "animation.easing.base",
         "dep": [],

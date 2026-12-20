@@ -50,11 +50,11 @@ export const animation = defineSubsystem({
   // an animation's missing duration and timingFunction read the groups' base (Q391)
   tokens: animationTokens,
   schema: {
-    duration: token("time", { ...scaled, min: 0 }),
-    delay: token("time", scaled),
-    easing: token("easing"),
-    keyframes: token("keyframes"),
-    animations: token("animation"),
-    transitions: token("transition"),
+    duration: token("time", { ...scaled, min: 0, namespace: "duration" }),
+    delay: token("time", { ...scaled, namespace: "delay" }),
+    easing: token("easing", { namespace: "ease" }),
+    keyframes: token("keyframes", { namespace: "animate" }),
+    animations: token("animation", { namespace: "animate" }),
+    transitions: token("transition", { namespace: "transition" }),
   },
 });

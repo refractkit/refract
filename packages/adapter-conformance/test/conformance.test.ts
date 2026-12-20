@@ -89,7 +89,7 @@ describe("what the suite looked at", () => {
       expect(lines(r), a.name).toEqual([]);
     }
     // without the re-declaration the island would hold the brand's value: an island file that lacks the tokens the brand changes is caught
-    const broken = defineAdapter({ ...css, print: async (m, c, x) => { const files = await css.print(m, c, x); return x.brand === undefined ? files : files.map((f) => ({ ...f, contents: String(f.contents).replace(/ +--df-colors-plain:[^\n]*\n/g, "") })); } });
+    const broken = defineAdapter({ ...css, print: async (m, c, x) => { const files = await css.print(m, c, x); return x.brand === undefined ? files : files.map((f) => ({ ...f, contents: String(f.contents).replace(/ +--df-color-plain:[^\n]*\n/g, "") })); } });
     const r = await runTokenConformance({ adapter: broken as AdapterUnderTest, read: readCssVariables as Read, fixtures: [islandBrandTheme], islands: true, expectedName: cssName });
     expect(r.failures.some((f) => f.check === "islands" && f.path === "colors.plain" && f.message.includes("under the brand sun"))).toBe(true);
   }, 60_000);
@@ -198,18 +198,18 @@ describe("the suite finds what it should (each against a deliberately wrong adap
     defineAdapter({ name: base.name, capabilities: base.capabilities, print: async (m, c, x) => (await base.print(m, c, x)).map((f) => (f.path === file ? { path: f.path, contents: change(f.contents as string) } : f)) });
 
   it("the CSS reader sees a changed default, a changed mode block, a changed shadow, and a changed alias target", async () => {
-    const l = await run(tamper(css, "theme.css", (t) => t.replace(/(--df-colors-neutral-50: oklch\()0\.965/, "$10.9").replace(/(--df-animation-duration: )200ms/, "$1300ms").replace(/(\[data-df-theme="dark"\] \{[^}]*--df-colors-surface: )var\(--df-colors-neutral-900\)/, "$1var(--df-colors-neutral-50)").replace(/(--df-effects-shadow: )0 4px/, "$10 5px")), readCssVariables);
+    const l = await run(tamper(css, "theme.css", (t) => t.replace(/(--df-color-neutral-50: oklch\()0\.965/, "$10.9").replace(/(--df-duration: )200ms/, "$1300ms").replace(/(\[data-df-theme="dark"\] \{[^}]*--df-color-surface: )var\(--df-color-neutral-900\)/, "$1var(--df-color-neutral-50)").replace(/(--df-shadow: )0 4px/, "$10 5px")), readCssVariables);
     expect(l).toContain("[default] worked-example colors.neutral.50");
     expect(l).toContain("[default] worked-example animation.duration");
     expect(l).toContain("[modes] worked-example colors.surface");
     expect(l).toContain("[default] worked-example effects.shadow");
   }, 60_000);
   it("the CSS reader follows the cascade: a later :root, a later unlayered :root, a flipped binding", async () => {
-    const later = await run(tamper(css, "theme.css", (t) => `${t}\n@layer refract.tokens { :root { --df-colors-plain-ish: red; } }\n`), readCssVariables);
+    const later = await run(tamper(css, "theme.css", (t) => `${t}\n@layer refract.tokens { :root { --df-color-plain-ish: red; } }\n`), readCssVariables);
     expect(later).not.toContain("[default]"); // an extra, unrelated variable is not a token: no failure
-    const a = await run(tamper(css, "theme.css", (t) => t.replace(/\n {2}\}\n\}/, "\n  }\n  :root { --df-animation-duration: 300ms; }\n}")), readCssVariables);
+    const a = await run(tamper(css, "theme.css", (t) => t.replace(/\n {2}\}\n\}/, "\n  }\n  :root { --df-duration: 300ms; }\n}")), readCssVariables);
     expect(a).toContain("[default] worked-example animation.duration"); // a later rule of equal specificity wins
-    const b = await run(tamper(css, "theme.css", (t) => `${t}\n:root { --df-animation-duration: 300ms; }\n`), readCssVariables);
+    const b = await run(tamper(css, "theme.css", (t) => `${t}\n:root { --df-duration: 300ms; }\n`), readCssVariables);
     expect(b).toContain("[default] worked-example animation.duration"); // unlayered beats layered
     const flipped = tamper(css, "theme.css", (t) => t.replace("(prefers-color-scheme: dark)", "(prefers-color-scheme: light)"));
     const viaMedia = await run(flipped, (f, e) => readCssVariables(f, e, { via: "media" }));

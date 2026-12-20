@@ -3,325 +3,325 @@
 // literal values at the defaults (colours as hex or rgb() with alpha, ADR 0008 decision 3), for Sass colour functions.
 // Emits nothing.
 
-$df-colors-neutral: var(--df-colors-neutral);
-$df-colors-neutral-50: var(--df-colors-neutral-50);
-$df-colors-neutral-100: var(--df-colors-neutral-100);
-$df-colors-neutral-200: var(--df-colors-neutral-200);
-$df-colors-neutral-300: var(--df-colors-neutral-300);
-$df-colors-neutral-400: var(--df-colors-neutral-400);
-$df-colors-neutral-500: var(--df-colors-neutral-500);
-$df-colors-neutral-600: var(--df-colors-neutral-600);
-$df-colors-neutral-700: var(--df-colors-neutral-700);
-$df-colors-neutral-750: var(--df-colors-neutral-750);
-$df-colors-neutral-800: var(--df-colors-neutral-800);
-$df-colors-neutral-900: var(--df-colors-neutral-900);
-$df-colors-neutral-ink-6: var(--df-colors-neutral-ink-6);
-$df-colors-neutral-ink-10: var(--df-colors-neutral-ink-10);
-$df-colors-violet: var(--df-colors-violet);
-$df-colors-violet-50: var(--df-colors-violet-50);
-$df-colors-violet-100: var(--df-colors-violet-100);
-$df-colors-violet-200: var(--df-colors-violet-200);
-$df-colors-violet-300: var(--df-colors-violet-300);
-$df-colors-violet-400: var(--df-colors-violet-400);
-$df-colors-violet-500: var(--df-colors-violet-500);
-$df-colors-violet-600: var(--df-colors-violet-600);
-$df-colors-violet-700: var(--df-colors-violet-700);
-$df-colors-violet-750: var(--df-colors-violet-750);
-$df-colors-violet-800: var(--df-colors-violet-800);
-$df-colors-violet-900: var(--df-colors-violet-900);
-$df-colors-blue: var(--df-colors-blue);
-$df-colors-blue-50: var(--df-colors-blue-50);
-$df-colors-blue-100: var(--df-colors-blue-100);
-$df-colors-blue-200: var(--df-colors-blue-200);
-$df-colors-blue-300: var(--df-colors-blue-300);
-$df-colors-blue-400: var(--df-colors-blue-400);
-$df-colors-blue-500: var(--df-colors-blue-500);
-$df-colors-blue-600: var(--df-colors-blue-600);
-$df-colors-blue-700: var(--df-colors-blue-700);
-$df-colors-blue-800: var(--df-colors-blue-800);
-$df-colors-blue-900: var(--df-colors-blue-900);
-$df-colors-blue-950: var(--df-colors-blue-950);
-$df-colors-red: var(--df-colors-red);
-$df-colors-red-50: var(--df-colors-red-50);
-$df-colors-red-100: var(--df-colors-red-100);
-$df-colors-red-200: var(--df-colors-red-200);
-$df-colors-red-300: var(--df-colors-red-300);
-$df-colors-red-400: var(--df-colors-red-400);
-$df-colors-red-500: var(--df-colors-red-500);
-$df-colors-red-600: var(--df-colors-red-600);
-$df-colors-red-700: var(--df-colors-red-700);
-$df-colors-red-800: var(--df-colors-red-800);
-$df-colors-red-900: var(--df-colors-red-900);
-$df-colors-red-950: var(--df-colors-red-950);
-$df-colors-white: var(--df-colors-white);
-$df-colors-accent: var(--df-colors-accent);
-$df-colors-accent-hover: var(--df-colors-accent-hover);
-$df-colors-accent-pressed: var(--df-colors-accent-pressed);
-$df-colors-accent-subtle: var(--df-colors-accent-subtle);
-$df-colors-accent-subtle-hover: var(--df-colors-accent-subtle-hover);
-$df-colors-accent-subtle-pressed: var(--df-colors-accent-subtle-pressed);
-$df-colors-accent-text: var(--df-colors-accent-text);
-$df-colors-accent-on: var(--df-colors-accent-on);
-$df-colors-danger: var(--df-colors-danger);
-$df-colors-danger-hover: var(--df-colors-danger-hover);
-$df-colors-danger-pressed: var(--df-colors-danger-pressed);
-$df-colors-danger-subtle: var(--df-colors-danger-subtle);
-$df-colors-danger-subtle-hover: var(--df-colors-danger-subtle-hover);
-$df-colors-danger-subtle-pressed: var(--df-colors-danger-subtle-pressed);
-$df-colors-danger-text: var(--df-colors-danger-text);
-$df-colors-danger-on: var(--df-colors-danger-on);
-$df-colors-surface: var(--df-colors-surface);
-$df-colors-surface-raised: var(--df-colors-surface-raised);
-$df-colors-surface-inverse: var(--df-colors-surface-inverse);
-$df-colors-surface-inverse-hover: var(--df-colors-surface-inverse-hover);
-$df-colors-surface-inverse-pressed: var(--df-colors-surface-inverse-pressed);
-$df-colors-text: var(--df-colors-text);
-$df-colors-text-secondary: var(--df-colors-text-secondary);
-$df-colors-border: var(--df-colors-border);
-$df-colors-focus: var(--df-colors-focus);
-$df-colors-tone: var(--df-colors-tone);
-$df-colors-tone-fill-hover: var(--df-colors-tone-fill-hover);
-$df-colors-tone-fill-pressed: var(--df-colors-tone-fill-pressed);
-$df-colors-tone-on-fill: var(--df-colors-tone-on-fill);
-$df-colors-tone-tint: var(--df-colors-tone-tint);
-$df-colors-tone-tint-hover: var(--df-colors-tone-tint-hover);
-$df-colors-tone-tint-pressed: var(--df-colors-tone-tint-pressed);
-$df-colors-tone-text: var(--df-colors-tone-text);
-$df-colors-tone-line: var(--df-colors-tone-line);
-$df-typography-font-family: var(--df-typography-font-family);
-$df-typography-font-family-mono: var(--df-typography-font-family-mono);
-$df-typography-font-weight: var(--df-typography-font-weight);
-$df-typography-font-weight-medium: var(--df-typography-font-weight-medium);
-$df-typography-font-weight-semibold: var(--df-typography-font-weight-semibold);
-$df-typography-line-height: var(--df-typography-line-height);
-$df-typography-line-height-snug: var(--df-typography-line-height-snug);
-$df-typography-font-size: var(--df-typography-font-size);
-$df-typography-font-size-xs: var(--df-typography-font-size-xs);
-$df-typography-font-size-sm: var(--df-typography-font-size-sm);
-$df-typography-font-size-md: var(--df-typography-font-size-md);
-$df-typography-font-size-lg: var(--df-typography-font-size-lg);
-$df-typography-font-size-xl: var(--df-typography-font-size-xl);
-$df-typography-font-size-2xl: var(--df-typography-font-size-2xl);
-$df-typography-font-size-control: var(--df-typography-font-size-control);
-$df-layout-spacing: var(--df-layout-spacing);
-$df-layout-spacing-2xs: var(--df-layout-spacing-2xs);
-$df-layout-spacing-xs: var(--df-layout-spacing-xs);
-$df-layout-spacing-sm: var(--df-layout-spacing-sm);
-$df-layout-spacing-md: var(--df-layout-spacing-md);
-$df-layout-spacing-lg: var(--df-layout-spacing-lg);
-$df-layout-spacing-xl: var(--df-layout-spacing-xl);
-$df-layout-spacing-2xl: var(--df-layout-spacing-2xl);
-$df-layout-spacing-control-x: var(--df-layout-spacing-control-x);
-$df-layout-spacing-control-y: var(--df-layout-spacing-control-y);
-$df-layout-spacing-control-gap: var(--df-layout-spacing-control-gap);
-$df-layout-sizes: var(--df-layout-sizes);
-$df-layout-sizes-control-sm: var(--df-layout-sizes-control-sm);
-$df-layout-sizes-control-md: var(--df-layout-sizes-control-md);
-$df-layout-sizes-control-lg: var(--df-layout-sizes-control-lg);
-$df-layout-sizes-control: var(--df-layout-sizes-control);
-$df-borders-radius: var(--df-borders-radius);
-$df-borders-radius-sm: var(--df-borders-radius-sm);
-$df-borders-radius-md: var(--df-borders-radius-md);
-$df-borders-radius-lg: var(--df-borders-radius-lg);
-$df-borders-radius-full: var(--df-borders-radius-full);
-$df-borders-radius-control: var(--df-borders-radius-control);
-$df-borders-width: var(--df-borders-width);
-$df-borders-width-thin: var(--df-borders-width-thin);
-$df-borders-width-thick: var(--df-borders-width-thick);
-$df-effects-opacity: var(--df-effects-opacity);
-$df-effects-opacity-disabled: var(--df-effects-opacity-disabled);
-$df-effects-shadow: var(--df-effects-shadow);
-$df-effects-shadow-sm: var(--df-effects-shadow-sm);
-$df-effects-shadow-focus: var(--df-effects-shadow-focus);
-$df-animation-duration: var(--df-animation-duration);
-$df-animation-duration-fast: var(--df-animation-duration-fast);
-$df-animation-easing: var(--df-animation-easing);
+$df-color-neutral: var(--df-color-neutral);
+$df-color-neutral-50: var(--df-color-neutral-50);
+$df-color-neutral-100: var(--df-color-neutral-100);
+$df-color-neutral-200: var(--df-color-neutral-200);
+$df-color-neutral-300: var(--df-color-neutral-300);
+$df-color-neutral-400: var(--df-color-neutral-400);
+$df-color-neutral-500: var(--df-color-neutral-500);
+$df-color-neutral-600: var(--df-color-neutral-600);
+$df-color-neutral-700: var(--df-color-neutral-700);
+$df-color-neutral-750: var(--df-color-neutral-750);
+$df-color-neutral-800: var(--df-color-neutral-800);
+$df-color-neutral-900: var(--df-color-neutral-900);
+$df-color-neutral-ink-6: var(--df-color-neutral-ink-6);
+$df-color-neutral-ink-10: var(--df-color-neutral-ink-10);
+$df-color-violet: var(--df-color-violet);
+$df-color-violet-50: var(--df-color-violet-50);
+$df-color-violet-100: var(--df-color-violet-100);
+$df-color-violet-200: var(--df-color-violet-200);
+$df-color-violet-300: var(--df-color-violet-300);
+$df-color-violet-400: var(--df-color-violet-400);
+$df-color-violet-500: var(--df-color-violet-500);
+$df-color-violet-600: var(--df-color-violet-600);
+$df-color-violet-700: var(--df-color-violet-700);
+$df-color-violet-750: var(--df-color-violet-750);
+$df-color-violet-800: var(--df-color-violet-800);
+$df-color-violet-900: var(--df-color-violet-900);
+$df-color-blue: var(--df-color-blue);
+$df-color-blue-50: var(--df-color-blue-50);
+$df-color-blue-100: var(--df-color-blue-100);
+$df-color-blue-200: var(--df-color-blue-200);
+$df-color-blue-300: var(--df-color-blue-300);
+$df-color-blue-400: var(--df-color-blue-400);
+$df-color-blue-500: var(--df-color-blue-500);
+$df-color-blue-600: var(--df-color-blue-600);
+$df-color-blue-700: var(--df-color-blue-700);
+$df-color-blue-800: var(--df-color-blue-800);
+$df-color-blue-900: var(--df-color-blue-900);
+$df-color-blue-950: var(--df-color-blue-950);
+$df-color-red: var(--df-color-red);
+$df-color-red-50: var(--df-color-red-50);
+$df-color-red-100: var(--df-color-red-100);
+$df-color-red-200: var(--df-color-red-200);
+$df-color-red-300: var(--df-color-red-300);
+$df-color-red-400: var(--df-color-red-400);
+$df-color-red-500: var(--df-color-red-500);
+$df-color-red-600: var(--df-color-red-600);
+$df-color-red-700: var(--df-color-red-700);
+$df-color-red-800: var(--df-color-red-800);
+$df-color-red-900: var(--df-color-red-900);
+$df-color-red-950: var(--df-color-red-950);
+$df-color-white: var(--df-color-white);
+$df-color-accent: var(--df-color-accent);
+$df-color-accent-hover: var(--df-color-accent-hover);
+$df-color-accent-pressed: var(--df-color-accent-pressed);
+$df-color-accent-subtle: var(--df-color-accent-subtle);
+$df-color-accent-subtle-hover: var(--df-color-accent-subtle-hover);
+$df-color-accent-subtle-pressed: var(--df-color-accent-subtle-pressed);
+$df-color-accent-text: var(--df-color-accent-text);
+$df-color-accent-on: var(--df-color-accent-on);
+$df-color-danger: var(--df-color-danger);
+$df-color-danger-hover: var(--df-color-danger-hover);
+$df-color-danger-pressed: var(--df-color-danger-pressed);
+$df-color-danger-subtle: var(--df-color-danger-subtle);
+$df-color-danger-subtle-hover: var(--df-color-danger-subtle-hover);
+$df-color-danger-subtle-pressed: var(--df-color-danger-subtle-pressed);
+$df-color-danger-text: var(--df-color-danger-text);
+$df-color-danger-on: var(--df-color-danger-on);
+$df-color-surface: var(--df-color-surface);
+$df-color-surface-raised: var(--df-color-surface-raised);
+$df-color-surface-inverse: var(--df-color-surface-inverse);
+$df-color-surface-inverse-hover: var(--df-color-surface-inverse-hover);
+$df-color-surface-inverse-pressed: var(--df-color-surface-inverse-pressed);
+$df-color-text: var(--df-color-text);
+$df-color-text-secondary: var(--df-color-text-secondary);
+$df-color-border: var(--df-color-border);
+$df-color-focus: var(--df-color-focus);
+$df-color-tone: var(--df-color-tone);
+$df-color-tone-fill-hover: var(--df-color-tone-fill-hover);
+$df-color-tone-fill-pressed: var(--df-color-tone-fill-pressed);
+$df-color-tone-on-fill: var(--df-color-tone-on-fill);
+$df-color-tone-tint: var(--df-color-tone-tint);
+$df-color-tone-tint-hover: var(--df-color-tone-tint-hover);
+$df-color-tone-tint-pressed: var(--df-color-tone-tint-pressed);
+$df-color-tone-text: var(--df-color-tone-text);
+$df-color-tone-line: var(--df-color-tone-line);
+$df-font: var(--df-font);
+$df-font-mono: var(--df-font-mono);
+$df-font-weight: var(--df-font-weight);
+$df-font-weight-medium: var(--df-font-weight-medium);
+$df-font-weight-semibold: var(--df-font-weight-semibold);
+$df-leading: var(--df-leading);
+$df-leading-snug: var(--df-leading-snug);
+$df-text: var(--df-text);
+$df-text-xs: var(--df-text-xs);
+$df-text-sm: var(--df-text-sm);
+$df-text-md: var(--df-text-md);
+$df-text-lg: var(--df-text-lg);
+$df-text-xl: var(--df-text-xl);
+$df-text-2xl: var(--df-text-2xl);
+$df-text-control: var(--df-text-control);
+$df-spacing: var(--df-spacing);
+$df-spacing-2xs: var(--df-spacing-2xs);
+$df-spacing-xs: var(--df-spacing-xs);
+$df-spacing-sm: var(--df-spacing-sm);
+$df-spacing-md: var(--df-spacing-md);
+$df-spacing-lg: var(--df-spacing-lg);
+$df-spacing-xl: var(--df-spacing-xl);
+$df-spacing-2xl: var(--df-spacing-2xl);
+$df-spacing-control-x: var(--df-spacing-control-x);
+$df-spacing-control-y: var(--df-spacing-control-y);
+$df-spacing-control-gap: var(--df-spacing-control-gap);
+$df-sizes: var(--df-sizes);
+$df-sizes-control-sm: var(--df-sizes-control-sm);
+$df-sizes-control-md: var(--df-sizes-control-md);
+$df-sizes-control-lg: var(--df-sizes-control-lg);
+$df-sizes-control: var(--df-sizes-control);
+$df-radius: var(--df-radius);
+$df-radius-sm: var(--df-radius-sm);
+$df-radius-md: var(--df-radius-md);
+$df-radius-lg: var(--df-radius-lg);
+$df-radius-full: var(--df-radius-full);
+$df-radius-control: var(--df-radius-control);
+$df-border-width: var(--df-border-width);
+$df-border-width-thin: var(--df-border-width-thin);
+$df-border-width-thick: var(--df-border-width-thick);
+$df-opacity: var(--df-opacity);
+$df-opacity-disabled: var(--df-opacity-disabled);
+$df-shadow: var(--df-shadow);
+$df-shadow-sm: var(--df-shadow-sm);
+$df-shadow-focus: var(--df-shadow-focus);
+$df-duration: var(--df-duration);
+$df-duration-fast: var(--df-duration-fast);
+$df-ease: var(--df-ease);
 
 $df-tokens: (
   "colors": (
     "neutral": (
-      "DEFAULT": var(--df-colors-neutral),
-      "50": var(--df-colors-neutral-50),
-      "100": var(--df-colors-neutral-100),
-      "200": var(--df-colors-neutral-200),
-      "300": var(--df-colors-neutral-300),
-      "400": var(--df-colors-neutral-400),
-      "500": var(--df-colors-neutral-500),
-      "600": var(--df-colors-neutral-600),
-      "700": var(--df-colors-neutral-700),
-      "750": var(--df-colors-neutral-750),
-      "800": var(--df-colors-neutral-800),
-      "900": var(--df-colors-neutral-900),
-      "ink-6": var(--df-colors-neutral-ink-6),
-      "ink-10": var(--df-colors-neutral-ink-10)
+      "DEFAULT": var(--df-color-neutral),
+      "50": var(--df-color-neutral-50),
+      "100": var(--df-color-neutral-100),
+      "200": var(--df-color-neutral-200),
+      "300": var(--df-color-neutral-300),
+      "400": var(--df-color-neutral-400),
+      "500": var(--df-color-neutral-500),
+      "600": var(--df-color-neutral-600),
+      "700": var(--df-color-neutral-700),
+      "750": var(--df-color-neutral-750),
+      "800": var(--df-color-neutral-800),
+      "900": var(--df-color-neutral-900),
+      "ink-6": var(--df-color-neutral-ink-6),
+      "ink-10": var(--df-color-neutral-ink-10)
     ),
     "violet": (
-      "DEFAULT": var(--df-colors-violet),
-      "50": var(--df-colors-violet-50),
-      "100": var(--df-colors-violet-100),
-      "200": var(--df-colors-violet-200),
-      "300": var(--df-colors-violet-300),
-      "400": var(--df-colors-violet-400),
-      "500": var(--df-colors-violet-500),
-      "600": var(--df-colors-violet-600),
-      "700": var(--df-colors-violet-700),
-      "750": var(--df-colors-violet-750),
-      "800": var(--df-colors-violet-800),
-      "900": var(--df-colors-violet-900)
+      "DEFAULT": var(--df-color-violet),
+      "50": var(--df-color-violet-50),
+      "100": var(--df-color-violet-100),
+      "200": var(--df-color-violet-200),
+      "300": var(--df-color-violet-300),
+      "400": var(--df-color-violet-400),
+      "500": var(--df-color-violet-500),
+      "600": var(--df-color-violet-600),
+      "700": var(--df-color-violet-700),
+      "750": var(--df-color-violet-750),
+      "800": var(--df-color-violet-800),
+      "900": var(--df-color-violet-900)
     ),
     "blue": (
-      "DEFAULT": var(--df-colors-blue),
-      "50": var(--df-colors-blue-50),
-      "100": var(--df-colors-blue-100),
-      "200": var(--df-colors-blue-200),
-      "300": var(--df-colors-blue-300),
-      "400": var(--df-colors-blue-400),
-      "500": var(--df-colors-blue-500),
-      "600": var(--df-colors-blue-600),
-      "700": var(--df-colors-blue-700),
-      "800": var(--df-colors-blue-800),
-      "900": var(--df-colors-blue-900),
-      "950": var(--df-colors-blue-950)
+      "DEFAULT": var(--df-color-blue),
+      "50": var(--df-color-blue-50),
+      "100": var(--df-color-blue-100),
+      "200": var(--df-color-blue-200),
+      "300": var(--df-color-blue-300),
+      "400": var(--df-color-blue-400),
+      "500": var(--df-color-blue-500),
+      "600": var(--df-color-blue-600),
+      "700": var(--df-color-blue-700),
+      "800": var(--df-color-blue-800),
+      "900": var(--df-color-blue-900),
+      "950": var(--df-color-blue-950)
     ),
     "red": (
-      "DEFAULT": var(--df-colors-red),
-      "50": var(--df-colors-red-50),
-      "100": var(--df-colors-red-100),
-      "200": var(--df-colors-red-200),
-      "300": var(--df-colors-red-300),
-      "400": var(--df-colors-red-400),
-      "500": var(--df-colors-red-500),
-      "600": var(--df-colors-red-600),
-      "700": var(--df-colors-red-700),
-      "800": var(--df-colors-red-800),
-      "900": var(--df-colors-red-900),
-      "950": var(--df-colors-red-950)
+      "DEFAULT": var(--df-color-red),
+      "50": var(--df-color-red-50),
+      "100": var(--df-color-red-100),
+      "200": var(--df-color-red-200),
+      "300": var(--df-color-red-300),
+      "400": var(--df-color-red-400),
+      "500": var(--df-color-red-500),
+      "600": var(--df-color-red-600),
+      "700": var(--df-color-red-700),
+      "800": var(--df-color-red-800),
+      "900": var(--df-color-red-900),
+      "950": var(--df-color-red-950)
     ),
-    "white": var(--df-colors-white),
+    "white": var(--df-color-white),
     "accent": (
-      "DEFAULT": var(--df-colors-accent),
-      "hover": var(--df-colors-accent-hover),
-      "pressed": var(--df-colors-accent-pressed),
-      "subtle": var(--df-colors-accent-subtle),
-      "subtle-hover": var(--df-colors-accent-subtle-hover),
-      "subtle-pressed": var(--df-colors-accent-subtle-pressed),
-      "text": var(--df-colors-accent-text),
-      "on": var(--df-colors-accent-on)
+      "DEFAULT": var(--df-color-accent),
+      "hover": var(--df-color-accent-hover),
+      "pressed": var(--df-color-accent-pressed),
+      "subtle": var(--df-color-accent-subtle),
+      "subtle-hover": var(--df-color-accent-subtle-hover),
+      "subtle-pressed": var(--df-color-accent-subtle-pressed),
+      "text": var(--df-color-accent-text),
+      "on": var(--df-color-accent-on)
     ),
     "danger": (
-      "DEFAULT": var(--df-colors-danger),
-      "hover": var(--df-colors-danger-hover),
-      "pressed": var(--df-colors-danger-pressed),
-      "subtle": var(--df-colors-danger-subtle),
-      "subtle-hover": var(--df-colors-danger-subtle-hover),
-      "subtle-pressed": var(--df-colors-danger-subtle-pressed),
-      "text": var(--df-colors-danger-text),
-      "on": var(--df-colors-danger-on)
+      "DEFAULT": var(--df-color-danger),
+      "hover": var(--df-color-danger-hover),
+      "pressed": var(--df-color-danger-pressed),
+      "subtle": var(--df-color-danger-subtle),
+      "subtle-hover": var(--df-color-danger-subtle-hover),
+      "subtle-pressed": var(--df-color-danger-subtle-pressed),
+      "text": var(--df-color-danger-text),
+      "on": var(--df-color-danger-on)
     ),
     "surface": (
-      "DEFAULT": var(--df-colors-surface),
-      "raised": var(--df-colors-surface-raised),
-      "inverse": var(--df-colors-surface-inverse),
-      "inverse-hover": var(--df-colors-surface-inverse-hover),
-      "inverse-pressed": var(--df-colors-surface-inverse-pressed)
+      "DEFAULT": var(--df-color-surface),
+      "raised": var(--df-color-surface-raised),
+      "inverse": var(--df-color-surface-inverse),
+      "inverse-hover": var(--df-color-surface-inverse-hover),
+      "inverse-pressed": var(--df-color-surface-inverse-pressed)
     ),
     "text": (
-      "DEFAULT": var(--df-colors-text),
-      "secondary": var(--df-colors-text-secondary)
+      "DEFAULT": var(--df-color-text),
+      "secondary": var(--df-color-text-secondary)
     ),
-    "border": var(--df-colors-border),
-    "focus": var(--df-colors-focus),
+    "border": var(--df-color-border),
+    "focus": var(--df-color-focus),
     "tone": (
-      "DEFAULT": var(--df-colors-tone),
-      "fill-hover": var(--df-colors-tone-fill-hover),
-      "fill-pressed": var(--df-colors-tone-fill-pressed),
-      "on-fill": var(--df-colors-tone-on-fill),
-      "tint": var(--df-colors-tone-tint),
-      "tint-hover": var(--df-colors-tone-tint-hover),
-      "tint-pressed": var(--df-colors-tone-tint-pressed),
-      "text": var(--df-colors-tone-text),
-      "line": var(--df-colors-tone-line)
+      "DEFAULT": var(--df-color-tone),
+      "fill-hover": var(--df-color-tone-fill-hover),
+      "fill-pressed": var(--df-color-tone-fill-pressed),
+      "on-fill": var(--df-color-tone-on-fill),
+      "tint": var(--df-color-tone-tint),
+      "tint-hover": var(--df-color-tone-tint-hover),
+      "tint-pressed": var(--df-color-tone-tint-pressed),
+      "text": var(--df-color-tone-text),
+      "line": var(--df-color-tone-line)
     )
   ),
   "typography": (
     "fontFamily": (
-      "DEFAULT": var(--df-typography-font-family),
-      "mono": var(--df-typography-font-family-mono)
+      "DEFAULT": var(--df-font),
+      "mono": var(--df-font-mono)
     ),
     "fontWeight": (
-      "DEFAULT": var(--df-typography-font-weight),
-      "medium": var(--df-typography-font-weight-medium),
-      "semibold": var(--df-typography-font-weight-semibold)
+      "DEFAULT": var(--df-font-weight),
+      "medium": var(--df-font-weight-medium),
+      "semibold": var(--df-font-weight-semibold)
     ),
     "lineHeight": (
-      "DEFAULT": var(--df-typography-line-height),
-      "snug": var(--df-typography-line-height-snug)
+      "DEFAULT": var(--df-leading),
+      "snug": var(--df-leading-snug)
     ),
     "fontSize": (
-      "DEFAULT": var(--df-typography-font-size),
-      "xs": var(--df-typography-font-size-xs),
-      "sm": var(--df-typography-font-size-sm),
-      "md": var(--df-typography-font-size-md),
-      "lg": var(--df-typography-font-size-lg),
-      "xl": var(--df-typography-font-size-xl),
-      "2xl": var(--df-typography-font-size-2xl),
-      "control": var(--df-typography-font-size-control)
+      "DEFAULT": var(--df-text),
+      "xs": var(--df-text-xs),
+      "sm": var(--df-text-sm),
+      "md": var(--df-text-md),
+      "lg": var(--df-text-lg),
+      "xl": var(--df-text-xl),
+      "2xl": var(--df-text-2xl),
+      "control": var(--df-text-control)
     )
   ),
   "layout": (
     "spacing": (
-      "DEFAULT": var(--df-layout-spacing),
-      "2xs": var(--df-layout-spacing-2xs),
-      "xs": var(--df-layout-spacing-xs),
-      "sm": var(--df-layout-spacing-sm),
-      "md": var(--df-layout-spacing-md),
-      "lg": var(--df-layout-spacing-lg),
-      "xl": var(--df-layout-spacing-xl),
-      "2xl": var(--df-layout-spacing-2xl),
-      "control-x": var(--df-layout-spacing-control-x),
-      "control-y": var(--df-layout-spacing-control-y),
-      "control-gap": var(--df-layout-spacing-control-gap)
+      "DEFAULT": var(--df-spacing),
+      "2xs": var(--df-spacing-2xs),
+      "xs": var(--df-spacing-xs),
+      "sm": var(--df-spacing-sm),
+      "md": var(--df-spacing-md),
+      "lg": var(--df-spacing-lg),
+      "xl": var(--df-spacing-xl),
+      "2xl": var(--df-spacing-2xl),
+      "control-x": var(--df-spacing-control-x),
+      "control-y": var(--df-spacing-control-y),
+      "control-gap": var(--df-spacing-control-gap)
     ),
     "sizes": (
-      "DEFAULT": var(--df-layout-sizes),
-      "control-sm": var(--df-layout-sizes-control-sm),
-      "control-md": var(--df-layout-sizes-control-md),
-      "control-lg": var(--df-layout-sizes-control-lg),
-      "control": var(--df-layout-sizes-control)
+      "DEFAULT": var(--df-sizes),
+      "control-sm": var(--df-sizes-control-sm),
+      "control-md": var(--df-sizes-control-md),
+      "control-lg": var(--df-sizes-control-lg),
+      "control": var(--df-sizes-control)
     )
   ),
   "borders": (
     "radius": (
-      "DEFAULT": var(--df-borders-radius),
-      "sm": var(--df-borders-radius-sm),
-      "md": var(--df-borders-radius-md),
-      "lg": var(--df-borders-radius-lg),
-      "full": var(--df-borders-radius-full),
-      "control": var(--df-borders-radius-control)
+      "DEFAULT": var(--df-radius),
+      "sm": var(--df-radius-sm),
+      "md": var(--df-radius-md),
+      "lg": var(--df-radius-lg),
+      "full": var(--df-radius-full),
+      "control": var(--df-radius-control)
     ),
     "width": (
-      "DEFAULT": var(--df-borders-width),
-      "thin": var(--df-borders-width-thin),
-      "thick": var(--df-borders-width-thick)
+      "DEFAULT": var(--df-border-width),
+      "thin": var(--df-border-width-thin),
+      "thick": var(--df-border-width-thick)
     )
   ),
   "effects": (
     "opacity": (
-      "DEFAULT": var(--df-effects-opacity),
-      "disabled": var(--df-effects-opacity-disabled)
+      "DEFAULT": var(--df-opacity),
+      "disabled": var(--df-opacity-disabled)
     ),
     "shadow": (
-      "DEFAULT": var(--df-effects-shadow),
-      "sm": var(--df-effects-shadow-sm),
-      "focus": var(--df-effects-shadow-focus)
+      "DEFAULT": var(--df-shadow),
+      "sm": var(--df-shadow-sm),
+      "focus": var(--df-shadow-focus)
     )
   ),
   "animation": (
     "duration": (
-      "DEFAULT": var(--df-animation-duration),
-      "fast": var(--df-animation-duration-fast)
+      "DEFAULT": var(--df-duration),
+      "fast": var(--df-duration-fast)
     ),
-    "easing": var(--df-animation-easing)
+    "easing": var(--df-ease)
   )
 );
 

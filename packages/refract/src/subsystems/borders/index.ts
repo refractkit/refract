@@ -30,9 +30,9 @@ export const borders = defineSubsystem({
   },
   kinds: { strokeStyle: { literal: strokeStyle, check: (v) => keywordProblem(v, STYLES, "a border style"), print: (v) => printText(v) } },
   schema: {
-    width: token("length", { ...length, min: 0 }),
-    radius: token("length", { ...length, min: 0 }),
-    offset: token("length", length),
-    style: token("strokeStyle"),
+    width: token("length", { ...length, min: 0, namespace: "border-width" }),
+    radius: token("length", { ...length, min: 0, namespace: "radius" }),
+    offset: token("length", { ...length, namespace: "outline-offset" }),
+    style: token("strokeStyle", { namespace: "border-style" }),
   },
 });

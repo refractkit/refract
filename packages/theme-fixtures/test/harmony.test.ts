@@ -105,11 +105,11 @@ describe("harmony golden: members", () => {
       for (const [member, rot] of memberNames(p)) {
         const path = `colors.${source}-${member}`;
         expect(manifest.tokens[path], path).toEqual({
-          variable: `--hm-colors-${source}-${member}`,
+          variable: `--hm-color-${source}-${member}`,
           kind: "color",
           $extensions: { "com.refractkit.profile": { source: `colors.${source}.harmony` } },
         });
-        const [ml, , mh] = parse(`--hm-colors-${source}-${member}`);
+        const [ml, , mh] = parse(`--hm-color-${source}-${member}`);
         expect(mh, path).toBeCloseTo((((h + rot) % 360) + 360) % 360, 4);
         expect(ml, path).toBeCloseTo(l, 4);
       }
@@ -122,21 +122,21 @@ describe("harmony golden: members", () => {
   it("keeps the source's ladder step labels on brand-complement and does not carry the plain-colour pin (Q353)", () => {
     const labels = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"];
     expect(labels).toHaveLength(11);
-    for (const l of labels) expect(vars.has(`--hm-colors-brand-complement-${l}`), l).toBe(true);
-    const own = [...vars.keys()].filter((k) => /^--hm-colors-brand-complement-\d+$/.test(k));
+    for (const l of labels) expect(vars.has(`--hm-color-brand-complement-${l}`), l).toBe(true);
+    const own = [...vars.keys()].filter((k) => /^--hm-color-brand-complement-\d+$/.test(k));
     expect(own).toHaveLength(11);
-    expect(vars.get("--hm-colors-brand-complement-900")).not.toBe(vars.get("--hm-colors-brand-900"));
+    expect(vars.get("--hm-color-brand-complement-900")).not.toBe(vars.get("--hm-color-brand-900"));
     // the carried { l, c } pin follows the member's seed: lightness 95, its own hue
-    const [l100, , h100] = parse("--hm-colors-brand-complement-100");
+    const [l100, , h100] = parse("--hm-color-brand-complement-100");
     expect(l100).toBeCloseTo(0.95, 4);
     expect(h100).toBeCloseTo(75, 4);
     // the plain pin stays on brand
-    expect(oklch(vars.get("--hm-colors-brand-900")!)[2]).not.toBeCloseTo(255, 1);
+    expect(oklch(vars.get("--hm-color-brand-900")!)[2]).not.toBeCloseTo(255, 1);
   });
 
   it("gives palettes without a ladder one colour per member (no ladder steps)", () => {
     for (const s of ["accent", "info", "tri", "quad"])
-      expect([...vars.keys()].filter((k) => new RegExp(`^--hm-colors-${s}(-[a-z]+\\d?)*-\\d+$`).test(k))).toEqual([]);
+      expect([...vars.keys()].filter((k) => new RegExp(`^--hm-color-${s}(-[a-z]+\\d?)*-\\d+$`).test(k))).toEqual([]);
   });
 });
 
@@ -166,7 +166,7 @@ describe("harmony golden: messages.json", () => {
       if (!ext || /\.\d+$/.test(path)) continue;
       const source = ext.split(".")[1];
       const c = oklch(vars.get(t.variable!)!)[1];
-      const sc = oklch(vars.get(`--hm-colors-${source}`)!)[1];
+      const sc = oklch(vars.get(`--hm-color-${source}`)!)[1];
       expect(c, path).toBeLessThanOrEqual(sc + 1e-9);
       const note = noted.get(path);
       if (!note) expect(c, path).toBeCloseTo(sc, 4);
@@ -202,7 +202,7 @@ describe("harmony golden: clash-messages.json", () => {
       expect(m.code).toBe("name.clash");
       expect(m.level).toBe("error");
       expect(m.fix).toContain("harmony: {");
-      expect(m.problem).toMatch(/--hm-colors-[\w-]+/);
+      expect(m.problem).toMatch(/--hm-color-[\w-]+/);
     }
   });
   it("puts each path in clash.ts as an authored key or a ladder label of a source with ladder, sourced at its harmony", () => {
@@ -217,7 +217,7 @@ describe("harmony golden: clash-messages.json", () => {
       expect(sp, m.sources[0].path).not.toBeNull();
       expect((colors[sp![1]] as Record<string, unknown>).harmony, m.sources[0].path).toBeDefined();
       // the printed variable named in the problem is what the path and the member both print
-      const v = m.problem.match(/--hm-colors-[\w-]+/)![0];
+      const v = m.problem.match(/--hm-color-[\w-]+/)![0];
       expect(m.problem).toContain(v);
     }
     expect(messages.map((m) => m.path)).toEqual(["colors.brand-complement", "colors.info.complement", "colors.tri.500", "colors.tri.600"]);

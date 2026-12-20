@@ -1,4 +1,4 @@
   .df-button:where([data-df-button-kind="soft"]) {
-    background: var(--df-colors-tone-tint);
-    color: var(--df-colors-tone-text);
+    background: var(--df-color-tone-tint);
+    color: var(--df-color-tone-text);
   }

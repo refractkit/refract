@@ -69,7 +69,7 @@ describe("colour functions: the CSS form against the JS form", () => {
     expect(inputs).toEqual(new Set(["l", "c", "h", "ch", "lch", "alpha", "shift"]));
     expect(casesFor(fixture.cases[0]!.seed).length).toBe(fixture.cases.filter((c) => c.seed === fixture.cases[0]!.seed).length);
     // the build prints every case as relative colour over its seed's variable (not a resolved value)
-    for (const c of fixture.cases) expect(built.css, c.key).toMatch(new RegExp(`--df-colors-${c.key.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}:\\s*oklch\\(from `));
+    for (const c of fixture.cases) expect(built.css, c.key).toMatch(new RegExp(`--df-color-${c.key.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}:\\s*oklch\\(from `));
   });
 
   describe.each(ENGINES)("%s", (engine) => {
@@ -171,7 +171,7 @@ describe("number functions: the CSS form against the model's resolved value", ()
   it("covers multiply, add, pow, round and the scales' calc(), and each prints as an expression over a live seed", () => {
     expect(new Set(fixture.cases.map((c) => c.fn))).toEqual(new Set(["scale", "multiply", "add", "round", "pow"]));
     for (const c of fixture.cases) expect(built.core.entryAt(built.model, c.path, {})!.print, c.path).toBe("expression");
-    expect(built.css).toContain("pow(var(--df-layout-sizes-ratio)");
+    expect(built.css).toContain("pow(var(--df-sizes-ratio)");
     expect(built.css).toContain("round(");
   });
 

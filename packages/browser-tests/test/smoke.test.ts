@@ -4,10 +4,10 @@ import { computed, ENGINES, withPage } from "../src/index.ts";
 import { pageOf, worked } from "../src/worked.ts";
 
 describe.each(ENGINES)("smoke, %s", (engine) => {
-  it("--df-colors-surface read on :root equals the build's resolved value", async () => {
+  it("--df-color-surface read on :root equals the build's resolved value", async () => {
     const w = await worked();
     const want = w.core.spell(w.core.entryAt(w.model, "colors.surface")!.value!, "oklch");
-    const got = await withPage(engine, pageOf(w.css, "<p>x</p>"), (page) => computed(page, ":root", "--df-colors-surface"));
+    const got = await withPage(engine, pageOf(w.css, "<p>x</p>"), (page) => computed(page, ":root", "--df-color-surface"));
     expect(got.replace(/\s+/g, " ")).toBe(want);
   });
 });

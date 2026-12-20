@@ -4,5 +4,5 @@
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: var(--st-layout-spacing-md);
+    gap: var(--st-spacing-md);
   }

@@ -1,5 +1,5 @@
   @container ex-sheet (width >= 448px) {
     .ex-sheet-title {
-      padding-inline: var(--ex-layout-spacing-md);
+      padding-inline: var(--ex-spacing-md);
     }
   }

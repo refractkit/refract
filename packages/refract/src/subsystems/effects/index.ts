@@ -37,10 +37,10 @@ export const effects = defineSubsystem({
     integer: { literal: zIndex, ...subKind(Z_INDEX), rounding: { id: "Integer", text: "whole-number steps, such as zIndex, round to an integer", step: 1 } },
   },
   schema: {
-    shadow: token("shadow"),
-    gradient: token("gradient"),
-    blur: token("length", { ...length, min: 0 }),
-    opacity: token("opacity", scaled),
-    zIndex: token("integer", scaled),
+    shadow: token("shadow", { namespace: "shadow" }),
+    gradient: token("gradient", { namespace: "gradient" }),
+    blur: token("length", { ...length, min: 0, namespace: "blur" }),
+    opacity: token("opacity", { ...scaled, namespace: "opacity" }),
+    zIndex: token("integer", { ...scaled, namespace: "z" }),
   },
 });
