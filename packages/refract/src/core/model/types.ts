@@ -412,6 +412,8 @@ export interface Varying {
   readonly fallback?: string;
   /** Some combination has no value from the part (no cell, nothing below the carrier): the leaf there is `initial` and the declaration reads `var(--_…, revert-layer)` (Q890). */
   readonly unlisted?: true;
+  /** A global element's rule: the hash segment of its generated variable's name, `--_<prefix>-g-<hash>-<property>[-<condition>]` (ADR 0002 decision 13, C27–C29; `partVarName("g", hash, property)` spells it). */
+  readonly hash?: string;
   /** Where the pair (the variable, then the declaration reading it) prints among `declarations`: before the declaration at this index (its length: last). */
   readonly at: number;
 }

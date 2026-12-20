@@ -3,9 +3,9 @@
 //
 // The compound form is C20b's: a key with several alternatives (a state's members, an axis default's "absent or equal") is alone the `:where()` list, and next to other keys one `:is(…)` in the key's place; a one-member
 // key stays bare. Keys in C10's order (data, aria, axis, state, env `:dir()`, has), then the negation (Q238).
-import { attributeName, className, kebab } from "@theme-registry/refract/adapter";
+import { attributeName, className, kebab, modeAttributeName } from "@theme-registry/refract/adapter";
 import { selectorItems } from "./specificity.js";
-import type { Condition, Container, Context, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, Subject, Within } from "@theme-registry/refract/adapter";
+import type { Condition, Container, Context, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, SurfaceSubjects, Subject, Within } from "@theme-registry/refract/adapter";
 
 /**
  * One selector of a printed rule and the at-rules it sits in, outermost first (`"@media (hover: hover)"`, `"@media (width >= 768px)"`, `"@container ex-panel (width >= 480px)"`), each its own block (C20b). The order is fixed: the
@@ -255,10 +255,12 @@ function conditionPieces(c: Condition, context: Context, ownerPath: string, comp
  * `:where(…)` holding the condition (specificity stays what the author wrote) and the pseudo-element. An axis reads `data-<prefix>-<name>-<axis>`, the default value
  * also as the attribute absent. Wrappers and the hover half are a part's. `undefined` for a rule holding `mode` (T5.S8) or `within` (an element has no part).
  */
-export function printGlobalRule(rule: Rule, context: Context, prefix: string): PrintedSelector[] | undefined {
+export function printGlobalRule(rule: Rule, context: Context, prefix: string, extra: GlobalPrintOptions = {}): PrintedSelector[] | undefined {
   const c: Condition = rule.condition;
   if (c.mode !== undefined || c.within !== undefined) return undefined;
-  const list = selectorItems(rule.owner.path.replace(/^globals\.elements\./, "")).filter((x) => x !== "");
+  const kind = /^globals\.(elements|reset|themeSurface|reducedMotion)(\.|$)/.exec(rule.owner.path)?.[1] ?? "elements";
+  const key = rule.owner.path.replace(/^globals\.(elements|reset)\./, "");
+  const list = (kind === "themeSurface" ? surfaceItems(context, prefix, extra) : kind === "reducedMotion" ? floorItems(key === "globals.reducedMotion.scoped", context, prefix, extra) : selectorItems(key)).filter((x) => x !== "");
   const states = context.vocabulary.states;
   const pieces = conditionPieces(c, context, rule.owner.path, rule.owner.name ?? "", prefix);
   const tail = negation(c.state?.not, states);
@@ -270,6 +272,8 @@ export function printGlobalRule(rule: Rule, context: Context, prefix: string): P
     const m = /::[\w-]+(\([^)]*\))?$/.exec(item);
     return m === null ? [item, ""] : [item.slice(0, m.index), m[0]];
   };
+  // the reset has zero specificity (ADR 0001 section 4): the list in one :where(); a pseudo-element is not valid inside it, so a list holding one prints as written (the golden's `*, ::before, ::after`)
+  if (kind === "reset" && pieces.length === 0 && tail === "") return [{ selector: list.some((x) => /::/.test(x)) ? list.join(", ") : `:where(${list.join(", ")})`, wrappers: wrap }];
   if (pieces.length === 0 && tail === "") return [{ selector: list.map((x) => `${x}${pseudo}`).join(", "), wrappers: wrap }];
   const { rest, hover } = halves(pieces);
   const written = (ps: Piece[]): string =>
@@ -283,6 +287,43 @@ export function printGlobalRule(rule: Rule, context: Context, prefix: string): P
   if (rest !== undefined) out.push({ selector: written(rest), wrappers: wrap });
   if (hover !== undefined) out.push({ selector: written(hover), wrappers: [HOVER_MEDIA, ...wrap] });
   return out;
+}
+
+/** What the printer of a global rule reads besides the rule: the subjects core found (`core.surfaceSubjects(model)`), the rules the parts' selectors print from, and the config's root (default `:root`). */
+export interface GlobalPrintOptions {
+  root?: string;
+  subjects?: SurfaceSubjects;
+  scopes?: readonly string[];
+}
+
+/** The scope elements of the brand mode: the bare attribute (every brand, the default too), and the extra selector each value was written with. */
+function brandScopes(subjects: SurfaceSubjects | undefined, prefix: string): string[] {
+  const b = subjects?.brand;
+  return b === undefined ? [] : [`[${modeAttributeName("brand", { prefix })}]`, ...Object.values(b.selectors)];
+}
+
+/**
+ * The selector list of `themeSurface` (Q307, Q408): the root, every element that carries the theme mode's attribute, every part whose `sets` fixes that mode (a conditioned `sets` only under its condition),
+ * and the brand mode's scope elements (an island's own scope element is printed by the island, in its scope layer).
+ */
+function surfaceItems(context: Context, prefix: string, extra: GlobalPrintOptions): string[] {
+  const out = [extra.root ?? ":root"];
+  const subjects = extra.subjects;
+  if (subjects?.themeMode !== undefined) out.push(`[${modeAttributeName(subjects.themeMode.name, { prefix })}]`);
+  for (const r of subjects?.parts ?? [])
+    for (const p of printPartRule(r, context, prefix) ?? []) for (const item of selectorItems(p.selector)) if (p.wrappers.length === 0 && !out.includes(item)) out.push(item);
+  for (const x of brandScopes(subjects, prefix)) if (!out.includes(x)) out.push(x);
+  return out;
+}
+/**
+ * The floor's selector list: every element and pseudo-element, or with `"scoped"` (Q410) the theme root, its scope elements (the islands, the brand mode's) and what is below them, the roots' own
+ * pseudo-elements too.
+ */
+function floorItems(scoped: boolean, context: Context, prefix: string, extra: GlobalPrintOptions): string[] {
+  if (!scoped) return ["*", "::before", "::after"];
+  const roots = [extra.root ?? ":root", ...(extra.subjects?.islands ?? extra.scopes ?? []).map((n) => `[${modeAttributeName("brand", { prefix })}="${n}"]`), ...brandScopes(extra.subjects, prefix)];
+  const w = `:where(${roots.join(", ")})`;
+  return [w, `${w}::before`, `${w}::after`, `${w} *`, `${w} ::before`, `${w} ::after`];
 }
 
 /** The `container` declaration a container prints: its prefixed name and its type (`container: df-card / inline-size`; ADR 0002 decision 13, Q235). */

@@ -13,7 +13,7 @@ import { formatPath } from "../schema/path.js";
 import { canonicalize, conditionKey, ConditionError, parseIf } from "./condition.js";
 import { checkSelectorKey, endsInPseudoElement, splitSelector } from "./selector.js";
 import { cssExpr, ValueError } from "./tokens.js";
-import type { AxisInfo, Condition, Context, Declaration, Env, Mut, Owner, Range, SetsRef, Source, StateSet, Subject, Within } from "./types.js";
+import type { AxisInfo, Condition, Context, Declaration, Env, Mut, Owner, Range, SetsRef, Source, StateSet, Subject, Token, Within } from "./types.js";
 
 type Dict = Record<string, unknown>;
 
@@ -402,12 +402,11 @@ export function lowerComponents(raw: Dict): Lowered {
  * part's do, and the content of each axis value is an entry under that value's `axis` read. The owner is `{ kind: "global", path: "globals.elements.<key>" }`, with
  * the element's `name` when it has one.
  */
-export function lowerGlobals(raw: Dict): { entries: Entry[]; messages: Message[] } {
+export function lowerGlobals(raw: Dict, tokens: readonly Pick<Token, "path" | "rawPath">[] = []): { entries: Entry[]; messages: Message[] } {
   const out: Entry[] = [];
   const messages: Message[] = [];
-  for (const [key, el] of globalElements(raw)) {
-    const src = sub("globals", "elements", key);
-    const owner: Owner = { kind: "global", path: `globals.elements.${key}`, ...(typeof el["name"] === "string" && { name: el["name"] }) };
+  const lower = (path: string, src: string, el: Dict, name?: string): void => {
+    const owner: Owner = { kind: "global", path, ...(name !== undefined && { name }) };
     const ctx: Ctx = { owner, nests: false, out, messages };
     const from = out.length;
     block(el, {}, src, ctx, true);
@@ -419,9 +418,92 @@ export function lowerGlobals(raw: Dict): { entries: Entry[]; messages: Message[]
     // a `has` reads a descendant: on an element it names the component part it reads (Q895)
     for (const e of out.slice(from))
       if (e.condition.has !== undefined && e.condition.has.part === undefined)
-        messages.push(msg("condition.place", e.source, `a has on the element ${q(key)} names no part: it would read a descendant of no component`, "write has: { part: \"card.root\", … } (a part of a component), or read the element itself with state or aria"));
+        messages.push(msg("condition.place", e.source, `a has on the element ${q(path.replace(/^globals\.elements\./, ""))} names no part: it would read a descendant of no component`, "write has: { part: \"card.root\", … } (a part of a component), or read the element itself with state or aria"));
+  };
+  const g = isPlain(raw["globals"]) ? (raw["globals"] as Dict) : {};
+  // the reset (Q411, Q925): 0.1's sets as zero-specificity rules in `refract.reset`, owner `globals.reset.<selector>`
+  const reset = g["reset"];
+  if (reset === true || typeof reset === "string") {
+    const r = resetElements(reset === true ? "reset" : reset, tokens, headingsSized(raw), messages);
+    for (const [key, el] of Object.entries(r)) lower(`globals.reset.${key}`, sub("globals", "reset"), el);
   }
+  // the page surface (Q307, Q408): colour and background; the printer spells the subjects core finds (`core.surfaceSubjects`)
+  if (isPlain(g["themeSurface"])) {
+    const ts = g["themeSurface"] as Dict;
+    lower("globals.themeSurface", sub("globals", "themeSurface"), { css: { color: ts["color"], backgroundColor: ts["background"] } });
+  }
+  // the reduced-motion floor (Q384, Q388, Q410): one accessibility entry, in the floor's sub-layer; `"scoped"` is limited to the theme root and its scopes by the printer
+  const motion = g["reducedMotion"];
+  if (motion === true || motion === "scoped")
+    lower(motion === true ? "globals.reducedMotion" : "globals.reducedMotion.scoped", sub("globals", "reducedMotion"), { when: [{ if: { env: "reduced-motion" }, css: FLOOR }] });
+  for (const [key, el] of globalElements(raw)) lower(`globals.elements.${key}`, sub("globals", "elements", key), el, typeof el["name"] === "string" ? el["name"] : undefined);
   return { entries: out, messages };
+}
+
+/** The floor: every animation and transition near zero, iteration count 1 (Q384; no `!important`, Q388). */
+const FLOOR = { animationDuration: "0.01ms", animationIterationCount: "1", transitionDuration: "0.01ms", scrollBehavior: "auto" };
+
+const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"];
+/** The headings the theme's own element entries give a `fontSize`, directly or through `use`: when all six have one, the reset needs no sizes of its own (Q407). */
+function headingsSized(raw: Dict): boolean {
+  const sized = new Set<string>();
+  for (const [key, el] of globalElements(raw)) {
+    const has = (isPlain(el["css"]) && (el["css"] as Dict)["fontSize"] !== undefined) || (Array.isArray(el["use"]) && el["use"].length > 0);
+    if (has) for (const item of splitSelector(key)) if (HEADINGS.includes(item.trim())) sized.add(item.trim());
+  }
+  return HEADINGS.every((h) => sized.has(h));
+}
+
+type ResetSet = readonly (readonly [string, Dict])[];
+/** 0.1's static sets (`legacy/refract-0.1/src/subsystems/globals/presets.ts`: `RESET_STATIC`, `NORMALIZE_STATIC`, `PREFLIGHT_STATIC`), in order; the headings' weight is written by `resetElements` (Q407). */
+const RESET_SETS: Record<string, (weight: unknown) => ResetSet> = {
+  reset: (w) => [
+    ["*, ::before, ::after", { boxSizing: "border-box" }],
+    ["*", { margin: 0, padding: 0, border: 0, font: "inherit", verticalAlign: "baseline" }],
+    ["h1, h2, h3, h4, h5, h6", { fontSize: "inherit", fontWeight: w }],
+    ["ul, ol", { listStyle: "none" }],
+    ["img, picture, video, canvas, svg", { display: "block", maxWidth: "100%" }],
+  ],
+  normalize: (w) => [
+    ["*, ::before, ::after", { boxSizing: "border-box" }],
+    ["body", { margin: 0 }],
+    ["h1, h2, h3, h4, h5, h6", { fontWeight: w }],
+    ["img, picture, video, canvas, svg", { maxWidth: "100%" }],
+  ],
+  preflight: (w) => [
+    ["*, ::before, ::after", { boxSizing: "border-box", borderWidth: 0, borderStyle: "solid" }],
+    ["body", { margin: 0, lineHeight: "inherit" }],
+    ["h1, h2, h3, h4, h5, h6", { fontSize: "inherit", fontWeight: w, margin: 0 }],
+    ["p, figure, blockquote, dl, dd", { margin: 0 }],
+    ["ul, ol", { listStyle: "none", margin: 0, padding: 0 }],
+    ["img, picture, video, canvas, svg", { display: "block", maxWidth: "100%" }],
+    ["button, input, select, textarea", { font: "inherit", color: "inherit" }],
+    ["a", { color: "inherit", textDecoration: "inherit" }],
+  ],
+};
+
+/**
+ * The reset as raw elements (ADR 0002 decision 13, Q407, Q411, Q925): 0.1's static set of that name, its headings at `typography.fontWeight.bold` (a literal 700 without that token) instead of inherit, then
+ * h1–h6 on the generated `typography.fontSize` steps top-down, never below `md` (h1 the largest; h5 and h6 on a short scale take the floor). `normalize` maps no heading sizes. With no generated steps the
+ * reset sets no sizes and warns, unless the theme's own element entries give all six headings a size.
+ */
+function resetElements(kind: string, tokens: readonly Pick<Token, "path" | "rawPath">[], sized: boolean, messages: Message[]): Record<string, Dict> {
+  const weight = tokens.some((t) => t.path === "typography.fontWeight.bold") ? { ref: "typography.fontWeight.bold" } : 700;
+  const out: Record<string, Dict> = {};
+  for (const [key, css] of (RESET_SETS[kind] ?? RESET_SETS["reset"]!)(weight)) out[key] = { css };
+  if (kind === "normalize") return out;
+  const generated = tokens.filter((t) => t.rawPath === "typography.fontSize.scale").map((t) => t.path).reverse();
+  // the floor is the step named `md`; a scale without one floors at the step in md's usual place (third from the smallest), or its last (Q407, step 157)
+  const md = generated.indexOf("typography.fontSize.md");
+  const floor = md >= 0 ? md : Math.min(generated.length - 1, Math.max(0, generated.length - 1 - 2));
+  const steps = generated.slice(0, floor + 1);
+  if (steps.length === 0 && !sized)
+    messages.push(msg("build.reset-headings", "globals.reset", "the theme has no generated typography.fontSize steps, so the reset sets no heading sizes", "map the headings with globals.elements and use (globals.elements.h1: { use: [\"typography.mixins.text.h1\"] }), give fontSize a scale, or write reset: \"normalize\", which sets none"));
+  if (steps.length > 0)
+    HEADINGS.forEach((h, i) => {
+      out[h] = { css: { fontSize: { ref: steps[Math.min(i, steps.length - 1)] } } };
+    });
+  return out;
 }
 
 /**
@@ -808,6 +890,8 @@ export function checkComponentNames(raw: Dict, context: Context): Message[] {
   const anchors = new Map(context.containers.map((x) => [`cq-${kebab(x.name)}`, x.name]));
   for (const [name, c] of Object.entries(comps)) {
     if (name === "mixins" || !isPlain(c)) continue;
+    // `g` is the segment of a global element's mode variable (`--_<prefix>-g-<hash>-<property>`, C39)
+    if (name === "g") out.push(msg("name.reserved", sub("components", name), "the component name g is reserved: a global element's mode variable is --_<prefix>-g-<hash>-<property>, which a part of g would meet", "name the component something else"));
     const classes: [string, string][] = [[kebab(name), sub("components", name)], ...(isPlain(c["parts"]) ? Object.keys(c["parts"] as Dict).filter((k) => k !== "root").map((k): [string, string] => [`${kebab(name)}-${kebab(k)}`, sub("components", name, "parts", k)]) : [])];
     for (const [cls, path] of classes) {
       const hit = anchors.get(cls);

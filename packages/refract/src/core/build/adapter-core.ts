@@ -4,6 +4,7 @@ import { contexts, entries, mergeEntries, resolve, uncovered } from "../query/re
 import { checks } from "../query/checks.js";
 import { parts, tokenInfo } from "../query/library.js";
 import { varyingAt } from "../model/varying.js";
+import { surfaceSubjects } from "./surface.js";
 import { formatHex, formatOklch, formatRgb } from "../colour/spell.js";
 import type { ColourValue } from "../colour/convert.js";
 import { isColourValue } from "../colour/normalize.js";
@@ -123,6 +124,7 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
       return t === undefined ? undefined : shaped(t, readerOf(m)(path, modes), css, m.context.rootSize);
     },
     varyingAt,
+    surfaceSubjects: (model) => surfaceSubjects(own(model)),
     // the queries (step 150): each reads the model the build made (`own`) and throws on any other
     entries: (model, part) => entries(own(model), part),
     resolve: (model, part, context) => resolve(own(model), part, context),

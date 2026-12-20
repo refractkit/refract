@@ -20,13 +20,14 @@ const nameOf = (property: string): string => {
   return p[1] === "mixins" ? `${p[2]}-${p.slice(3).join("-")}` : p.slice(2).join("-");
 };
 
-/** The lines of a part rule (no indentation), the varying pairs at their places. */
+/** The lines of a part rule or a global element's (no indentation), the varying pairs at their places. */
 export function partDeclarations(rule: Rule, model: ThemeModel, core: Core, n: Names): string[] {
-  const component = rule.owner.path.replace(/^components\./, "");
+  const component = rule.owner.kind === "global" ? "" : rule.owner.path.replace(/^components\./, "");
   const part = rule.part ?? "root";
   const prefix = n.prefix;
   const line = (d: Declaration): string => `${propertyText(d.property, component, prefix)}: ${exprText(d.value, n)};`;
-  const name = (v: Varying, suffix: string): string => partVarName(component, part, nameOf(v.property), { prefix, ...(suffix !== "" && { condition: suffix }) });
+  // a global element's variable is named by the hash of its selector (`--_<prefix>-g-<hash>-<property>`, C27); `g` is a reserved component name, so it cannot meet a part's
+  const name = (v: Varying, suffix: string): string => v.hash !== undefined ? partVarName("g", v.hash, nameOf(v.property), { prefix, ...(suffix !== "" && { condition: suffix }) }) : partVarName(component, part, nameOf(v.property), { prefix, ...(suffix !== "" && { condition: suffix }) });
   const pair = (v: Varying): string[] => {
     const modes: ModeRef[] = v.modes.map((m) => ({ name: m, info: model.context.modes[m]! }));
     const expression = toggleExpression(core, prefix, modes, {}, (combo) => {

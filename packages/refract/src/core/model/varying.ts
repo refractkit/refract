@@ -4,10 +4,12 @@
 // Under a combination no cell covers, the value is what the part sets below the carrier (Q891): the carrier's own declaration; else, for a carrier with a
 // condition, the carrier without its state, then the part's base condition (its variable when that varies, else its value or a used mixin's); else nothing
 // (`unlisted`: the printer's leaf is `initial` and the declaration falls back to `revert-layer`, Q890).
+import { globalHashes } from "../names/hash.js";
 import { partVarName } from "../names/index.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
+import { formatPath } from "../schema/path.js";
 import { canonicalize, conditionKey, conditionText } from "./condition.js";
 import { textOptions } from "./places.js";
 import { cellAt } from "./varying-at.js";
@@ -48,11 +50,19 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
   const order = (m: string): number => context.modes[m]?.order ?? 0;
   const byPart = new Map<string, Rule[]>();
   for (const r of rules) {
-    if (r.owner.kind !== "part") continue;
+    if (r.owner.kind !== "part" && r.owner.kind !== "global") continue;
     const k = `${r.owner.path}\u0000${r.part}`;
     byPart.set(k, [...(byPart.get(k) ?? []), r]);
   }
   const mixinBase = (path: string): readonly Declaration[] => rules.filter((r) => r.owner.kind === "mixin" && r.owner.path === path && Object.keys(r.condition).length === 0).flatMap((r) => r.declarations);
+  // a global element's mode variable is named by the hash of its selector key (ADR 0002 decision 13, C27–C29)
+  const keyOf = (path: string): string => path.replace(/^globals\.elements\./, "");
+  const globalKeys = [...new Set(rules.filter((r) => r.owner.kind === "global" && r.condition.mode !== undefined).map((r) => keyOf(r.owner.path)))];
+  const hashed = globalHashes(globalKeys);
+  for (const [a, b] of hashed.collisions) messages.push(msg("name.hash-collision", formatPath(["globals", "elements", a]), `the selectors ${JSON.stringify(a)} and ${JSON.stringify(b)} hash to the same 12 characters, so their mode variables would be one name`, "change one of the selectors (add a harmless difference such as a space or another item)"));
+  // C29: a name takes a longer hash only when another selector's hash starts alike; the report says which (goal 6)
+  const longer = [...hashed.hashes].filter(([, h]) => h.length > 5).map(([k]) => k);
+  if (longer.length > 0) messages.push(msg("name.hash-lengthened", formatPath(["globals", "elements", longer[0]!]), `${longer.length} global element${longer.length === 1 ? "" : "s"} (${longer.map((k) => JSON.stringify(k)).join(", ")}) take${longer.length === 1 ? "s" : ""} a longer hash in the mode variable's name, because another selector's hash starts with the same 5 characters`, "none needed: the name changes again only when one of these selectors changes or the clashing one goes"));
   const replaced = new Map<Rule, Rule | null>();
   const made: Rule[] = [];
   const perPart: string[] = [];
@@ -66,8 +76,12 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
     const moded = list.filter((r) => r.condition.mode !== undefined);
     if (moded.length === 0) continue;
     const first = list[0]!;
-    const component = first.owner.path.slice("components.".length);
+    const isGlobal = first.owner.kind === "global";
+    const component = isGlobal ? "" : first.owner.path.slice("components.".length);
     const part = first.part ?? "root";
+    const hash = isGlobal ? hashed.hashes.get(keyOf(first.owner.path)) : undefined;
+    const where = isGlobal ? formatPath(["globals", "elements", keyOf(first.owner.path)]) : `${first.owner.path}.${part}`;
+    const what = isGlobal ? "element" : "part";
     const groups = new Map<string, { condition: Condition; rules: Rule[] }>();
     for (const r of moded) {
       const c = without(r.condition, "mode");
@@ -115,14 +129,14 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
         const at = combos(modes, context).map((c) => cellAt(cells, c));
         const unlisted = (base === undefined && fallback === undefined && at.includes(undefined)) || (fallback !== undefined && unlistedBelow && at.includes(undefined));
         if (unlisted && base === undefined && fallback === undefined)
-          messages.push(msg("cascade.mode-unlisted", cells[0]!.source, `${first.owner.path}.${part} sets ${property} under some values of ${modes.join(", ")} only, and nothing below sets it: under the others it falls back to what lower layers set (revert-layer)`, `set ${property} on the part without a mode for the other values, or list every value`));
-        const name = partVarName(component, part, varyingName(property), suffix === "" ? {} : { condition: suffix });
+          messages.push(msg("cascade.mode-unlisted", cells[0]!.source, `${where} sets ${property} under some values of ${modes.join(", ")} only, and nothing below sets it: under the others it falls back to what lower layers set (revert-layer)${isGlobal ? "; other globals.elements entries that match the same element in this layer are dropped too" : ""}`, `set ${property} on the ${what} without a mode for the other values, or list every value`));
+        const name = hash !== undefined ? partVarName("g", hash, varyingName(property), suffix === "" ? {} : { condition: suffix }) : partVarName(component, part, varyingName(property), suffix === "" ? {} : { condition: suffix });
         const clash = names.get(name);
         if (clash !== undefined && clash !== property)
-          messages.push(msg("cascade.mode-name-clash", cells[0]!.source, `${first.owner.path}.${part}: ${property} and ${clash} vary by mode and generate one variable name (${name})`, "rename the component variable, or the breakpoint or axis value in the condition"));
+          messages.push(msg("cascade.mode-name-clash", cells[0]!.source, `${where}: ${property} and ${clash} vary by mode and generate one variable name (${name})`, "rename the component variable, or the breakpoint or axis value in the condition"));
         names.set(name, property);
         const firstAt = Math.min(...ms.map((r) => r.declarations.findIndex((d) => d.property === property)).filter((i) => i >= 0));
-        pending.push({ property, suffix, modes, cells, ...(base !== undefined && { base }), ...(fallback !== undefined && { fallback }), ...(unlisted && { unlisted: true as const }), baseAt, firstAt });
+        pending.push({ property, suffix, modes, cells, ...(hash !== undefined && { hash }), ...(base !== undefined && { base }), ...(fallback !== undefined && { fallback }), ...(unlisted && { unlisted: true as const }), baseAt, firstAt });
         count++;
       }
       // a pair prints where its base declaration was (counted in the declarations that stay), the others after them all in entry order; pairs keep declaration order
@@ -136,7 +150,7 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
         ? { ...own, declarations, varying }
         : {
             owner: lead.owner,
-            part: lead.part!,
+            ...(lead.part !== undefined && { part: lead.part }),
             ...(lead.use && { use: lead.use }),
             condition,
             band: lead.band,
@@ -149,10 +163,12 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
             source: lead.source,
           };
       if (own) replaced.set(own, carrier);
+      // a global element's rules print in the order they sit in: the carrier takes the place of its first moded rule
+      else if (isGlobal) replaced.set(ms[0]!, carrier);
       else made.push(carrier);
-      for (const m of ms) replaced.set(m, null);
+      for (const m of ms) if (replaced.get(m) === undefined) replaced.set(m, null);
     }
-    perPart.push(`${first.owner.path}.${part} (${count})`);
+    perPart.push(`${where} (${count})`);
   }
   const out: Rule[] = [];
   for (const r of rules) {
@@ -161,7 +177,8 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
   }
   out.push(...made);
   const total = perPart.reduce((n, p) => n + Number(/\((\d+)\)$/.exec(p)![1]), 0);
+  const noun = perPart.some((p) => p.startsWith("globals")) ? (perPart.every((p) => p.startsWith("globals")) ? "element" : "part or element") : "part";
   if (total > 0)
-    messages.push(msg("cascade.mode-expression", "components", `${total} part declaration${total === 1 ? " varies" : "s vary"} by mode and print${total === 1 ? "s" : ""} as toggle expressions; per part: ${perPart.join(", ")}`, "none needed: a mode flip re-evaluates these on every element of those parts (ADR 0003 decision 5's cost)"));
+    messages.push(msg("cascade.mode-expression", "components", `${total} ${noun} declaration${total === 1 ? " varies" : "s vary"} by mode and print${total === 1 ? "s" : ""} as toggle expressions; per ${noun === "part" ? "part" : "owner"}: ${perPart.join(", ")}`, "none needed: a mode flip re-evaluates these on every element of those parts (ADR 0003 decision 5's cost)"));
   return { rules: out, messages };
 }

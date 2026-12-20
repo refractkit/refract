@@ -404,7 +404,7 @@ export function componentRules(parts: readonly PlacedPart[], entries: readonly E
 /**
  * The `Rule`s of the global elements (A0004.9, Q894; step 149): an element works as a part does, so its entries are placed like a part's (`placeParts`: the disabled negation, the band), ordered like a mixin's
  * (band, position, key tuple, the in-tier refinements) and checked for overlaps and for a `before` / `after` without `content`, all within one element (never across keys: two elements reaching one
- * element are decided by CSS specificity and order, example 13). An entry holding `mode` is not built yet (`build.not-yet`) and leaves the rules. Rules come out in key order.
+ * element are decided by CSS specificity and order, example 13). An entry holding `mode` stays: `varyingRules` folds it into its carrier (T5.S15). Rules come out in key order.
  */
 export function globalRules(entries: readonly Entry[], o: OrderContext): { rules: Rule[]; messages: Message[] } {
   const rules: Rule[] = [];
@@ -412,10 +412,6 @@ export function globalRules(entries: readonly Entry[], o: OrderContext): { rules
   const by = new Map<string, Entry[]>();
   for (const e of entries) {
     if (e.owner.kind !== "global") continue;
-    if (e.condition.mode !== undefined) {
-      messages.push(msg("build.not-yet", e.source, "a mode condition on a global element is not supported yet (arrives with the generated variables, T5.S15)", "keep it: it is skipped until then"));
-      continue;
-    }
     by.set(e.owner.path, [...(by.get(e.owner.path) ?? []), e]);
   }
   for (const [path, list] of by) {

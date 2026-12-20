@@ -8,6 +8,7 @@ import type { Expr, Source, ThemeModel, TypedValue, Varying, VaryingLeaf } from 
 import type { PartContext, PartEntry, Resolved } from "../query/resolve.js";
 import type { ColourCheck } from "../query/checks.js";
 import type { TokenInfo } from "../query/library.js";
+import type { SurfaceSubjects } from "../build/surface.js";
 
 export type { ColourValue };
 
@@ -155,6 +156,8 @@ export interface PrintContext {
   /** The instance's options as written in the config. */
   options: Readonly<Record<string, unknown>>;
   prefix: string;
+  /** The config's `root`: the selector of the theme root (`:root` by default). */
+  root?: string;
   /** The instance's name (its subpath): two instances of one adapter tell themselves apart by it. */
   name: string;
   /** The root font size in px (`rem` is this many px): a printer converts a px literal inside an expression by it. */
@@ -209,6 +212,8 @@ export interface Core {
   mergeEntries(model: ThemeModel, part: string, list: readonly PartEntry[], context: PartContext): Map<string, { expr: Expr; source: Source }>;
   /** What the queries do not model for a part (conditioned mixin entries, Q898), so a tool can say so. @experimental */
   uncovered(model: ThemeModel, part: string): { source: Source; reason: string }[];
+  /** What `globals.themeSurface` and the scoped reduced-motion floor apply to: the theme mode, the parts that set it (with their conditions), the brand mode's values and the islands (Q408, Q410). A printer spells them. @experimental */
+  surfaceSubjects(model: ThemeModel): SurfaceSubjects;
   spell(value: ColourValue | EntryValue, form: ColourForm): string;
   segments(path: string): string[];
   kebab(s: string): string;
@@ -255,6 +260,7 @@ export interface Adapter extends AdapterSpec {
   readonly [ADAPTER]: true;
 }
 export type { Message };
+export type { SurfaceSubjects };
 
 /** One mark across copies of core (ESM beside CJS): a registered symbol, not a class. */
 export const ADAPTER: unique symbol = Symbol.for("@refractkit/core/adapter");

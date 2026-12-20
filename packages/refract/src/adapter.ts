@@ -8,6 +8,7 @@ export { BANDS } from "./core/output/index.js";
 export type { PartContext, PartEntry, Resolved } from "./core/query/resolve.js";
 export type { ColourCheck } from "./core/query/checks.js";
 export type { TokenInfo } from "./core/query/library.js";
+export type { SurfaceSubjects } from "./core/build/surface.js";
 export type {
   Adapter, AdapterSpec, AtCondition, Capabilities, Cascade, ColourForm, ColourTyped, ColourValue, ConditionDescriptor, ContainerCondition, Core, EasingValue, EntryValue, File, FirstPartyKind, LengthValue,
   Message, ModeValue, NumberValue, PrintContext, ReportInput, ShadowValue, StringValue, TimeValue, ValueEntry, Visitor, WhenValue,

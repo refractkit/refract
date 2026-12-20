@@ -1,5 +1,5 @@
 // Step 149 (M1.T5.S9): globals.elements lowered to rules and printed by printGlobalRule (ADR 0004 decision 9; ADR 0002 decision 13).
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it, vi } from "vitest";
@@ -102,11 +102,11 @@ describe("errors (acceptance 3)", () => {
     const ok = await built({ elements: { a: { when: [{ if: { has: { part: "b.root", state: "checked" } }, css: { color: "red" } }] } } }, {}, comp);
     expect(errors(ok)).toEqual([]);
   });
-  it("a mode entry is not built yet and leaves model.rules", async () => {
+  it("a mode entry folds into its carrier as a generated variable (step 157; printed in globals-surface-motion.test.ts)", async () => {
     const r = await built({ elements: { a: { css: { color: "red" }, when: [{ if: { mode: { theme: "dark" } }, css: { color: "white" } }] } } }, {}, { modes: { theme: ["light", "dark"] } });
     expect(errors(r)).toEqual([]);
-    expect(r.messages.filter((m) => m.code === "build.not-yet").map((m) => m.path)).toEqual(["globals.elements.a.when[0]"]);
-    expect(globalRules(r.model!.rules).map((x) => x.source)).toEqual(["globals.elements.a"]);
+    expect(r.messages.filter((m) => m.code === "build.not-yet")).toEqual([]);
+    expect(globalRules(r.model!.rules).map((x) => [x.source, x.condition.mode, x.varying?.map((v) => v.property)])).toEqual([["globals.elements.a", undefined, ["color"]]]);
   });
 });
 
@@ -185,12 +185,12 @@ describe("the globals examples (acceptance 4)", () => {
   const required = Boolean(process.env["CI"] ?? process.env["REFRACT_EXAMPLES_DIR"]);
   if (!dir && required) it("the examples corpus is found", () => expect.fail("the examples corpus is missing: set REFRACT_EXAMPLES_DIR"));
   const suite = dir ? describe : describe.skip;
-  const files = dir ? ["02-one-element", "06-elements-use-mixins", "08-axes", "10-breakpoint", "11-env", "12-pseudo-elements", "13-selectors", "16-beast-mode"].map((f) => `${f}.ts`).filter((f) => existsSync(join(dir, "globals", f))) : [];
+  const files = dir ? readdirSync(join(dir, "globals")).filter((f) => /^\d\d-.*\.ts$/.test(f)).sort() : [];
   suite("built and printed", () => {
     it.each(files)("%s", async (f) => {
       const theme = ((await import(/* @vite-ignore */ pathToFileURL(join(dir!, "globals", f)).href)) as R)["default"];
       const r = await build(structuredClone(theme), { adapters: [] } as never);
-      expect(errors(r).filter((e) => !e.startsWith("build.not-yet"))).toEqual([]);
+      expect(errors(r)).toEqual([]);
       const rules = globalRules(r.model!.rules);
       const printed = rules.flatMap((x) => printGlobalRule(x, r.model!.context, "rf") ?? []);
       console.log(`${f}: ${rules.length} global rules, ${printed.length} printed`);

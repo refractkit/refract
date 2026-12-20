@@ -745,8 +745,14 @@ const rulesStage: StageFn = (s) => {
   const varied = varyingRules(ordered.rules, s.context);
   emit(s, varied.messages);
   // the global elements (T5.S9): lowered like a part, ordered like a mixin
-  const globals = lowerGlobals(t);
+  const globals = lowerGlobals(t, s.tokens!);
+  // `reducedMotion: "scoped"` limits the floor to the theme root: with the default root (:root) that is the whole page (Q410, Q928)
+  if (isPlain((t["globals"] as Dict | undefined)) && (t["globals"] as Dict)["reducedMotion"] === "scoped" && (s.config?.root ?? ":root") === ":root")
+    emit(s, [msg("build.scoped-root", "globals.reducedMotion", 'reducedMotion: "scoped" limits the floor to the theme root, and the root is :root, so it reaches the whole page', "set root in the config to the theme's own root (root: \".app\"), or write reducedMotion: true")]);
   const globalOrdered = globalRules(globals.entries, orderContext(s.context, t));
+  // a moded global entry becomes a generated variable on its carrier, named by the hash of the selector (T5.S15)
+  const globalVaried = varyingRules(globalOrdered.rules, s.context);
+  emit(s, globalVaried.messages);
   emit(s, [...globals.messages, ...findDuplicates(globals.entries, s.context), ...checkGlobalNames(t, s.config?.prefix), ...globalOrdered.messages]);
   // a scoped child changes values, not structure (ADR 0001 decision 9): a rule its parent does not have, or one it lacks, is an error at the setting
   if (s.theme!.kind !== "unscoped" && s.stages!.length > 1) {
@@ -803,7 +809,7 @@ const rulesStage: StageFn = (s) => {
       else if (info.kind === "values" && was.kind === "values") for (const v of info.values) if (!values(was).includes(v)) emit(s, [msg("merge.scoped-structure", `modes.${name}`, `a scoped child adds the value ${v} to the mode ${name}`, fix)]);
     }
   }
-  s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalOrdered.rules] };
+  s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalVaried.rules] };
   return "stub";
 };
 
@@ -965,6 +971,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         out: folder(theme.out ?? config.out, instance.out),
         options: instance.options,
         prefix: config.prefix,
+        root: config.root,
         name: instance.name,
         first: config.adapters.find((a) => a.use === instance.use) === instance,
         rootSize: l.model.context.rootSize,
