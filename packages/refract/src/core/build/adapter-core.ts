@@ -11,7 +11,8 @@ import { isColourValue } from "../colour/normalize.js";
 import { anchorName, attributeName, camel, className, componentVarName, identifier, kebab, keyframesName, mixinVarName, modeAttributeName, partVarName, pxSeedName, segments, toggleName, variableName } from "../names/index.js";
 import { padName } from "../names/pad.js";
 import { widthOf } from "../model/tokens.js";
-import type { Computed, Container, Context, Expr, Override, Range, ThemeModel, Token } from "../model/types.js";
+import { MODEL_CONDITION_KEYS } from "../model/condition.js";
+import type { Computed, Condition, Container, Context, Expr, Override, Range, ThemeModel, Token } from "../model/types.js";
 import type { Capabilities, ColourForm, ConditionDescriptor, Core, EntryValue, ModeValue, ValueEntry, Visitor, WhenValue } from "../output/adapter.js";
 import { pickOverride, readerOf } from "./values.js";
 
@@ -187,6 +188,11 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
 
 // ---- the checks before print
 
+/** The condition kinds an adapter lists in `capabilities.conditions`: the model's condition keys but `pseudo` (a feature of its own, `pseudoElements`). */
+export const CONDITION_KINDS = MODEL_CONDITION_KEYS.filter((k) => k !== "pseudo") as readonly Exclude<(typeof MODEL_CONDITION_KEYS)[number], "pseudo">[];
+/** Whether `skip` leaves a rule out: `rules` leaves out all, a condition kind the rules that use it, `pseudoElements` the pseudo-element rules. */
+export const ruleSkipped = (c: Condition, skip: ReadonlySet<string>): boolean => skip.has("rules") || CONDITION_KINDS.some((k) => c[k] !== undefined && skip.has(k)) || (c.pseudo !== undefined && skip.has("pseudoElements"));
+
 export interface Gap {
   kind: "capability" | "unknowable";
   /** The token's raw-theme path. */
@@ -223,6 +229,31 @@ export function gapsOf(model: ThemeModel, caps: Capabilities, skip: ReadonlySet<
       out.push({ kind: "capability", path, problem: `${t.path} is a ${t.kind} token, and the adapter prints ${caps.kinds.join(", ") || "no kinds"}`, fix: `list ${t.kind} in the instance's skip to leave these tokens out, or use an adapter that prints ${t.kind}` });
     else if (caps.cascade === "tokens" && hasOpenValue(t))
       out.push({ kind: "unknowable", path, problem: `${t.path} has a value the build can't know (${whyOpen(t)}), so a token adapter leaves its value out`, fix: "write a literal, a reference or a derivation of known values, or list the kind in skip" });
+  }
+  // the rules (a token adapter prints none). The condition kinds are the model's keys (`MODEL_CONDITION_KEYS` but `pseudo`): authored `print` and `dir` are `env` entries, `has` and `within` and `container` keep their names.
+  // A rule that `skip` leaves out is not the adapter's to print and raises nothing. One message per rule and missing kind; `rules: false` gives one per owner; a pseudo-element, one per pseudo part.
+  if (caps.cascade !== "tokens") {
+    const seen = new Set<string>();
+    const gap = (path: string, feature: string, problem: string, fix: string): void => {
+      if (seen.has(`${path}|${feature}`)) return;
+      seen.add(`${path}|${feature}`);
+      out.push({ kind: "capability", path: at(path), problem, fix });
+    };
+    for (const r of model.rules) {
+      if (ruleSkipped(r.condition, skip)) continue;
+      if (caps.rules === false) {
+        gap(r.owner.path, "rules", `${r.owner.path} has rules, which the adapter does not print`, `list rules in the instance's skip to leave the rules out, or use an adapter that prints rules`);
+        continue;
+      }
+      const c = r.condition;
+      for (const k of CONDITION_KINDS)
+        if (c[k] !== undefined && caps.conditions !== undefined && !caps.conditions.includes(k))
+          gap(r.source, k, `${r.source} uses a ${k} condition, which the adapter does not print (it prints ${caps.conditions.join(", ") || "no conditions"})`, `list ${k} in the instance's skip to leave these rules out, or use an adapter that prints ${k}`);
+      if (c.pseudo !== undefined && caps.pseudoElements === false) {
+        const part = /^(.*?\.pseudo\.[^.[]+)/.exec(r.source)?.[1] ?? r.source;
+        gap(part, "pseudoElements", `${part} is a pseudo-element, which the adapter does not print`, "list pseudoElements in the instance's skip to leave these rules out, or use an adapter that prints pseudo-elements");
+      }
+    }
   }
   return out;
 }

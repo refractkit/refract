@@ -80,6 +80,10 @@ export interface ResolvedInstance {
   use: string;
   /** Its subpath: `name`, else the adapter's short name, else the adapter (ADR 0010 decision 11). */
   name: string;
+  /** Whether it is the first instance of its adapter in the whole written list (`--only` does not change it). */
+  first: boolean;
+  /** Where its files sit under its theme's folder: its own `out`, else nothing for the first instance of an adapter and its name for a later one (ADR 0010 decision 11). Normalised. */
+  subpath: string;
   /** The `theme` as written, if it was. */
   theme?: string;
   /** The themes it builds: the one it names, else every unscoped theme that has a folder. */
@@ -310,6 +314,8 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
     return {
       use,
       name: instanceName(use, name),
+      first: false,
+      subpath: "",
       ...(theme !== undefined && { theme }),
       themes: theme !== undefined ? [theme] : withFolder,
       ...(out !== undefined && { out: normalizeFolder(out) }),
@@ -317,6 +323,10 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
       ...(banner !== undefined && { banner }),
       options: rest,
     };
+  });
+  resolvedInstances.forEach((x, i) => {
+    x.first = resolvedInstances.findIndex((y) => y.use === x.use) === i;
+    x.subpath = (x.out ?? (x.first ? "" : x.name)).split("/").filter((p) => p !== "" && p !== ".").join("/");
   });
   // Two instances of one adapter that build one theme and write into one folder would overwrite each other.
   for (let a = 0; a < resolvedInstances.length; a++)

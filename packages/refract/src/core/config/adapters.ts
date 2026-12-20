@@ -53,4 +53,5 @@ export const ADAPTER_OPTIONS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** The name an adapter instance goes by: its `name`, else the short name of a built-in adapter, else the adapter's own (ADR 0010 decision 11). */
-export const instanceName = (use: string, name?: string): string => name ?? shortNameOf(use) ?? use;
+/** A path adapter (`./b.js`) is shown by its file name, without the leading `./`. */
+export const instanceName = (use: string, name?: string): string => name ?? shortNameOf(use) ?? use.replace(/^(\.\/)+/, "");

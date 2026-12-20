@@ -33,7 +33,7 @@ const RADIX = { name: "radix", version: "1.0.0", library: { "radix-ui": "^1.4.0"
 const ALL_KINDS = ["color", "length", "number", "string", "shadow", "transition", "gradient", "animation", "strokeStyle", "ratio", "fontFamily", "duration", "easing", "cubicBezier", "time", "angle", "keyframes", "border"];
 const adapter = (print: (ctx: { theme: string; name: string }) => readonly File[], name = "test"): ReturnType<typeof defineAdapter> =>
   defineAdapter({ name, capabilities: { kinds: ALL_KINDS, cascade: "layers" }, print: (_model, _core, ctx) => print(ctx) });
-const files = adapter((ctx) => [{ path: `${(ctx as { brand?: string }).brand === undefined ? "" : `brands/${(ctx as { brand?: string }).brand}/`}out.txt`, contents: "out" }], "files");
+const files = adapter((ctx) => [{ path: `${(ctx as { brand?: string }).brand === undefined ? "" : `brands/${(ctx as { brand?: string }).brand}/`}out.txt`, contents: "out" }].map((f) => ({ ...f, path: `${(ctx as { name: string }).name}-${f.path}` })), "files");
 
 describe("1. the stages, in order; no Node; the config is optional", () => {
   it("runs the stages in the documented order, the later ones as marked stubs", async () => {
@@ -86,7 +86,7 @@ describe("1. the stages, in order; no Node; the config is optional", () => {
     }
     expect(errors(r)).toEqual([]);
     expect(r.model!.tokens.find((t) => t.path === "colors.ink")).toBeDefined();
-    expect(r.outputs).toEqual({ css: { "out.txt": "out" } });
+    expect(r.outputs).toEqual({ css: { "css-out.txt": "out" } });
   });
 
   it("the code under core/build names no Node global or module", () => {
@@ -116,7 +116,7 @@ describe("1. the stages, in order; no Node; the config is optional", () => {
 
   it("a written config is read in memory; a named adapter comes from options.adapters", async () => {
     const written = await build(theme(), { prefix: "ds", adapters: [{ use: "css", name: "main" }] }, { adapters: { css: files } });
-    expect(written.outputs).toEqual({ main: { "out.txt": "out" } });
+    expect(written.outputs).toEqual({ main: { "main-out.txt": "out" } });
     expect(lines(written)).toEqual([COUNT]);
   });
 
@@ -257,7 +257,7 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
     expect(lines(r)).toEqual(
       expect.arrayContaining(["warning[build.not-yet] config.root", "warning[build.not-yet] config.budget.classAtoms", "warning[build.not-yet] config.adapters[0].shadow", "warning[build.not-yet] config.adapters[0].sourceMap"]),
     );
-    expect(r.outputs).toEqual({ css: { "out.txt": "out" } });
+    expect(r.outputs).toEqual({ css: { "css-out.txt": "out" } });
   });
 
   it("a config that fails its check stops everything and reports the config alone", async () => {

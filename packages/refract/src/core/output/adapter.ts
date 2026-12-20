@@ -114,8 +114,11 @@ export type Cascade = "tokens" | "layers" | "resolve";
 export interface Capabilities {
   kinds: readonly string[];
   cascade: Cascade;
+  /** `false`: the adapter prints no component, mixin or global rules (one message per owner, or `skip: ["rules"]`). */
   rules?: boolean;
+  /** The condition kinds the adapter prints, as the model names them (`state`, `aria`, `axis`, `mode`, `at`, `container`, `data`, `env`, `has`, `within`); an authored `print` or `dir` is `env`. Absent: all. A rule using another kind fails the instance unless `skip` lists the kind (core then leaves those rules out of `model.rules`). */
   conditions?: readonly string[];
+  /** `false`: the adapter prints no pseudo-element rules (one message per pseudo part, or `skip: ["pseudoElements"]`). */
   pseudoElements?: boolean;
   utilities?: boolean;
   instanceParts?: boolean;

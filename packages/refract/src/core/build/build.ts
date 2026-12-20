@@ -73,7 +73,9 @@ import { islandScope } from "./island.js";
 import { SELECTOR } from "../config/schema.js";
 import { derivationData } from "./derivations.js";
 import { readerOf, registerValues, resolveValues, valuesOf } from "./values.js";
-import { createCore, gapsOf } from "./adapter-core.js";
+import { CONDITION_KINDS, createCore, gapsOf, ruleSkipped } from "./adapter-core.js";
+import { FIRST_PARTY_KINDS } from "../output/adapter.js";
+import { nearest } from "../schema/nearest.js";
 import { tablesOf } from "../functions/tables.js";
 import type { Subsystem } from "../subsystem.js";
 import { orderByPosition, placeMessage, writerLayer } from "./json-positions.js";
@@ -98,6 +100,8 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
   load?: (target: ExtendsTarget) => unknown | Promise<unknown>;
   /** The adapters that are installed, by their `use` name (`css`, `@acme/adapter`): the name resolver the CLI or a bundler fills. A named instance that is not here fails alone. An instance may also carry the adapter itself as its `use`. */
   adapters?: Readonly<Record<string, unknown>>;
+  /** The names of the adapter instances to run (the CLI's `--only`); absent runs them all. The config keeps the whole list, so every instance's `first` and subpath, and the check that two instances write one file, read the list as written. */
+  instances?: readonly string[];
   /**
    * Where the theme's own paths are, when it was read from JSON (`parseJson(text, file).locate`): a message about a path the own file wrote gets `file:line:col`. A parent's positions
    * come with the parent: `load` returns `{ theme, format, locate }` for it (a plain theme object keeps paths only). Which layer wrote a path is always worked out (`theme` and
@@ -300,9 +304,10 @@ function prepareAdapters(s: State): { written: RefractConfig | undefined; none: 
   const entries = list.map((e, i) => {
     const adapter = isAdapterLike(e) ? e : isPlain(e) && isAdapterLike((e as Dict)["use"]) ? ((e as Dict)["use"] as Dict) : undefined;
     if (adapter === undefined) return e;
-    // a name the config's own check accepts (package-shaped: a hyphen), unique by position
-    const id = `adapter-${i}`;
-    s.inline[id] = adapter;
+    // a name the config's own check accepts (package-shaped: a hyphen), unique by position; one adapter object in several instances is one `use`, so the later ones are not "first"
+    const installed = s.options.adapters === undefined ? undefined : Object.entries(s.options.adapters).find(([, v]) => v === adapter)?.[0]; // the same object under a name of `options.adapters` is that name's one `use`
+    const id = installed ?? `adapter-${Object.entries(s.inline).find(([, v]) => v === adapter)?.[0].slice(8) ?? i}`;
+    if (installed === undefined) s.inline[id] = adapter;
     const own = isPlain(e) && !isAdapterLike(e) ? (e as Dict) : {};
     return { ...own, use: id, ...(own["name"] === undefined && typeof adapter["name"] === "string" && { name: adapter["name"] }) };
   });
@@ -870,6 +875,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   await Promise.all(
     config.adapters.map(async (instance, i) => {
       if (!instance.themes.includes(theme.name)) return;
+      if (s.options.instances !== undefined && !s.options.instances.includes(instance.name)) return;
       const at = formatPath(["adapters", i]);
       const use = instance.use;
       // a supplied adapter wins over the not-yet table: whoever passes a scss adapter has one
@@ -894,6 +900,29 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       if (result.measured !== undefined) measured[instance.name] = result.measured;
     }),
   );
+  // two instances never write one file (ADR 0010 decision 11, Q936): checked over the whole list as written, in written order. The later of two that meet fails alone; an instance that failed
+  // owns nothing, and an instance is checked whole before it owns any of its files. A path that is another's folder meets it too (a file cannot also be a folder).
+  const taken: { key: string; target: string; i: number }[] = [];
+  config.adapters.forEach((instance, i) => {
+    const mine = files[instance.name];
+    if (mine === undefined) return;
+    const targets = Object.keys(mine).map((p) => folder(instance.subpath, p));
+    for (const target of targets) {
+      const key = target.toLowerCase();
+      const hit = taken.find((t) => t.key === key || key.startsWith(`${t.key}/`) || t.key.startsWith(`${key}/`));
+      if (hit === undefined) continue;
+      const other = config.adapters[hit.i]!;
+      const same = instance.use === other.use;
+      const what = hit.key === key ? `both write ${target}` : `${key.startsWith(`${hit.key}/`) ? hit.target : target} is a file of one and the folder of the other (${key.startsWith(`${hit.key}/`) ? target : hit.target})`;
+      const m = msg("config.shared-output", formatPath(["adapters", i]), `the instance ${instance.name} and the instance ${other.name} ${what}`, same ? "give the later one a name (or an out of its own)" : "set out on one of them, or change the adapter's file names", { sources: [{ path: formatPath(["adapters", hit.i]) }] });
+      order.set(m, i);
+      found.push(m);
+      delete files[instance.name];
+      delete measured[instance.name];
+      return;
+    }
+    for (const target of targets) taken.push({ key: target.toLowerCase(), target, i });
+  });
   // outputs in the order the instances are written, never in the order they finished
   for (const a of config.adapters) if (files[a.name] !== undefined) s.outputs[a.name] = files[a.name]!;
   // the derivations module's size (Q823): the first instance (in written order) that printed a file marked `role: "derivations"`; the gzip size comes from `options.gzipSize` (the CLI's gzip -9) and nowhere else
@@ -922,7 +951,8 @@ const isDefined = (x: unknown): x is Adapter => isPlain(x) && (x as Record<symbo
 /** The kinds an instance accepts as gaps (`skip: ["gradient"]`): a list of kind names; anything else is ignored here (the config's own check reports it). */
 const skipOf = (options: Readonly<Dict>): Set<string> => new Set(Array.isArray(options["skip"]) ? (options["skip"] as unknown[]).filter((k): k is string => typeof k === "string") : []);
 const joinPath = (base: string, p: string): string => (p === "" ? base : p.startsWith("[") ? `${base}${p}` : `${base}.${p}`);
-const folder = (...parts: (string | undefined)[]): string => parts.filter((p): p is string => p !== undefined && p !== "").map((p) => p.replace(/\/+$/, "")).join("/");
+/** Folders and paths joined as the CLI writes them: `/` separators, no empty or `.` segment (`./refract` and `o` give `refract/o`). */
+const folder = (...parts: (string | undefined)[]): string => parts.flatMap((p) => (p ?? "").split("/")).filter((p) => p !== "" && p !== ".").join("/");
 
 /** A file path as the build keeps it: `/` separators with repeated ones collapsed; undefined when it is empty, absolute, holds `\\`, a drive letter, a `.` or `..` segment or ends in `/`. */
 export function normalPath(path: string): string | undefined {
@@ -956,7 +986,32 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     if (adapter.options !== undefined) for (const m of checkShape(adapter.options, instance.options)) messages.push({ ...m, path: joinPath(at, m.path) });
     const skip = skipOf(instance.options);
     for (const k of skip) if (caps.kinds.includes(k)) messages.push(msg("adapter.skip-supported", at, `the instance ${instance.name} skips ${k}, which the adapter prints: its ${k} tokens are left out and anything that references them dangles`, `remove ${k} from skip, or leave it if the gap is intended`));
+    // a skip entry is a token kind, a condition kind or a feature (ADR 0010 decision 10): anything else is a typo, said with the nearest name
+    const known = [...new Set<string>([...FIRST_PARTY_KINDS, ...caps.kinds, ...s.model!.tokens.map((t) => t.kind), ...CONDITION_KINDS, "pseudoElements", "utilities", "instanceParts", "rules"])];
+    for (const k of skip)
+      if (!known.includes(k)) {
+        const near = nearest(k, known);
+        messages.push(msg("adapter.skip-unknown", joinPath(at, "skip"), `the instance ${instance.name} skips ${JSON.stringify(k)}, which is no token kind, condition kind or feature`, near !== undefined ? `did you mean ${JSON.stringify(near)}? the names are ${known.join(", ")}` : `the names are ${known.join(", ")}`));
+      }
+    if (failed()) return { messages };
     const layers = [{ model: s.model!, brand: undefined as string | undefined }, ...s.brandModels.map((b) => ({ model: b.model, brand: b.name }))];
+    // the rules that `skip` leaves out are not in the adapter's view of the model (as `values()` leaves out the token kinds); the view keeps the registered values of the model it copies
+    const views = new Map<readonly Rule[], ThemeModel>();
+    const viewOf = (m: ThemeModel): ThemeModel => {
+      if (!m.rules.some((r) => ruleSkipped(r.condition, skip))) return m;
+      const cached = views.get(m.rules);
+      if (cached !== undefined && cached.tokens === m.tokens) return cached;
+      const view = Object.freeze({ ...m, rules: Object.freeze(m.rules.filter((r) => !ruleSkipped(r.condition, skip))) }) as ThemeModel;
+      registerValues(view, readerOf(m), valuesOf(m));
+      views.set(m.rules, view);
+      return view;
+    };
+    const left = [...s.model!.tokens.filter((t) => skip.has(t.kind)).map((t) => t.source ?? t.path), ...s.model!.rules.filter((r) => ruleSkipped(r.condition, skip)).map((r) => r.source)];
+    if (left.length > 0) {
+      const tokens = s.model!.tokens.filter((t) => skip.has(t.kind)).length;
+      const rules = s.model!.rules.filter((r) => ruleSkipped(r.condition, skip)).length;
+      messages.push({ ...msg("adapter.skipped", at, `the instance ${instance.name} leaves out what its skip names: ${[tokens > 0 ? `${tokens} token${tokens === 1 ? "" : "s"}` : "", rules > 0 ? `${rules} rule${rules === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ")} (${[...skip].join(", ")})`, "nothing to do: it is the gap skip accepts; remove an entry to print it"), sources: [...new Set(left)].map((path) => ({ path })) });
+    }
     const themeGaps = new Set<string>();
     for (const l of layers)
       for (const g of gapsOf(l.model, caps, skip, (p) => (l.brand === undefined ? p : `brands.${l.brand}.${p}`))) {
@@ -973,12 +1028,12 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     for (const l of [...layers.slice(1), layers[0]!]) {
       const under = (p: string): string => (l.brand === undefined || p.startsWith(`brands.${l.brand}`) ? p : p === "" ? `brands.${l.brand}` : `brands.${l.brand}.${p}`);
       const ctx = {
-        out: folder(theme.out ?? config.out, instance.out),
+        out: folder(theme.out ?? config.out, instance.subpath),
         options: instance.options,
         prefix: config.prefix,
         root: config.root,
         name: instance.name,
-        first: config.adapters.find((a) => a.use === instance.use) === instance,
+        first: instance.first,
         rootSize: l.model.context.rootSize,
         theme: theme.name,
         ...(l.brand !== undefined && { brand: l.brand }),
@@ -991,7 +1046,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
           messages.push({ code: r.code, level, path: under(r.path), problem: r.problem, ...(r.fix !== undefined && { fix: r.fix }), ...(r.sources !== undefined && { sources: r.sources.map((x) => ({ path: under(x.path) })) }) });
         },
       };
-      const printed: readonly File[] | undefined = await adapter.print(l.model as never, createCore(skip, caps.cascade), ctx);
+      const printed: readonly File[] | undefined = await adapter.print(viewOf(l.model) as never, createCore(skip, caps.cascade), ctx);
       if (!Array.isArray(printed)) return fail(`the instance ${instance.name} returned ${printed === undefined ? "nothing" : "something that is not a list of files"}`, "return [{ path, contents }] from print()");
       for (const f of printed) {
         const shown = isPlain(f) ? f.path : f;
@@ -1002,6 +1057,15 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         out[name] = f.contents as string | Uint8Array;
         if (f.role === "derivations" && measured === undefined) measured = { path: name, contents: f.contents };
       }
+    }
+    // one instance's files must also coexist on a disk: two names that differ in case only, or a file that is another's folder
+    const keys = new Map<string, string>();
+    for (const n of Object.keys(out)) if (!keys.has(n.toLowerCase())) keys.set(n.toLowerCase(), n);
+    for (const n of Object.keys(out)) {
+      const low = n.toLowerCase();
+      if (keys.get(low) !== n) return fail(`the instance ${instance.name} printed ${keys.get(low)} and ${n}, which are one file on a disk that ignores case`, "give each file a name that differs by more than case");
+      for (let at_ = low.indexOf("/"); at_ >= 0; at_ = low.indexOf("/", at_ + 1))
+        if (keys.has(low.slice(0, at_))) return fail(`the instance ${instance.name} printed ${keys.get(low.slice(0, at_))} as a file and ${n} inside it as a folder`, "give the file and the folder different names");
     }
     return failed() ? { messages } : { messages, files: out, ...(measured !== undefined && { measured }) };
   } catch (e) {

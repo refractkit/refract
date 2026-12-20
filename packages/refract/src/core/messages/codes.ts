@@ -154,6 +154,8 @@ export const CODES = {
   "adapter.capability": code("error", "adapter", "capability"),
   "adapter.unknowable": code("warning", "adapter", "unknowable"),
   "adapter.skip-supported": code("warning", "adapter", "skip-supported"),
+  "adapter.skip-unknown": code("error", "adapter", "skip-unknown"),
+  "adapter.skipped": code("note", "adapter", "skipped"),
   "merge.format-changed": code("error", "merge", "format-changed"),
   "merge.external-changed": code("error", "merge", "external-changed"),
   "merge.extends-cycle": code("error", "merge", "extends-cycle"),

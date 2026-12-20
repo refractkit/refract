@@ -225,6 +225,41 @@ describe("4. an adapter instance that fails fails alone", () => {
   });
 });
 
+describe("step 160: --only reads the whole instance list; a write that fails is one instance's message", () => {
+  const AD = (name: string, body: string) => `import { defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";\nexport default defineAdapter({ name: ${JSON.stringify(name)}, capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers" }, print: (m, c, ctx) => { ${body} } });\n`;
+  it("H2: --only dark keeps dark a later instance (its subfolder, ctx.first false); --only dark with ./b.js sees their clash", async () => {
+    const config = JSON.stringify({ adapters: [{ use: "css" }, { use: "css", name: "dark" }] });
+    const dir = project({ "refract.config.json": config, "theme.json": THEME, "package.json": '{"name":"app"}' });
+    expect((await run(dir, "build", "--only", "dark")).code).toBe(0);
+    expect(existsSync(join(dir, "refract", "dark", "theme.css"))).toBe(true);
+    expect(existsSync(join(dir, "refract", "theme.css"))).toBe(false);
+    const b = project({
+      "refract.config.json": JSON.stringify({ adapters: [{ use: "css" }, { use: "css", name: "dark" }, { use: "./b.mjs" }] }),
+      "b.mjs": AD("b", 'return [{ path: "dark/theme.css", contents: "b" }];'),
+      "theme.json": THEME,
+      "package.json": '{"name":"app","type":"module"}',
+    });
+    const r = await run(b, "build", "--only", "dark", "--only", "b.mjs", "--json");
+    expect(r.code).toBe(1);
+    const m = envelope(r.out).messages.find((x: { code: string }) => x.code === "config.shared-output");
+    expect([m.path, m.problem]).toEqual(["adapters[2]", "the instance b.mjs and the instance dark both write dark/theme.css"]);
+    expect(m.fix).toBe("set out on one of them, or change the adapter's file names");
+    expect(existsSync(join(b, "refract", "dark", "theme.css"))).toBe(true);
+  });
+  it("M1: a file under another instance's file is a message, the other instance is still written, exit 1", async () => {
+    const dir = project({
+      "refract.config.json": JSON.stringify({ adapters: [{ use: "css" }, { use: "./b.mjs" }] }),
+      "b.mjs": AD("b", 'return [{ path: "theme.css/x", contents: "b" }];'),
+      "theme.json": THEME,
+      "package.json": '{"name":"app","type":"module"}',
+    });
+    const r = await run(dir, "build", "--json");
+    expect(r.code).toBe(1);
+    expect(envelope(r.out).messages.find((x: { code: string }) => x.code === "config.shared-output").path).toBe("adapters[1]");
+    expect(readFileSync(join(dir, "refract", "theme.css"), "utf8")).toContain("--");
+  });
+});
+
 describe("6. review fixes (Q768-Q773)", () => {
   const fake = (name: string, bin: string, body: string, declared = ["hello"]) => ({
     [`node_modules/${name}/package.json`]: JSON.stringify({ name, version: "1.0.0", refract: { commands: declared, bin } }),
@@ -387,7 +422,7 @@ describe("6. review fixes (Q768-Q773)", () => {
     const dir = project({ "refract.config.json": config, "theme.json": THEME, "package.json": '{"name":"app"}' });
     const r = await run(dir, "build", "--only", "dark", "--json");
     expect(r.code).toBe(0);
-    expect(envelope(r.out).result.files.map((f: { path: string }) => f.path)).toEqual(["refract/dark/theme.css", "refract/dark/derivations.js", "refract/dark/derivations.d.ts"]);
+    expect(envelope(r.out).result.files.map((f: { path: string }) => f.path)).toEqual(["refract/dark/theme.css"]); // dark is a later instance of css whatever --only says: no derivations module (ctx.first is false)
     expect(existsSync(join(dir, "refract", "theme.css"))).toBe(false);
     const bad = await run(dir, "build", "--only", "nope", "--json");
     expect(bad.code).toBe(1);

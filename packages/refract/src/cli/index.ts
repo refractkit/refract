@@ -338,7 +338,6 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const only = rc.only;
   const wantTheme = (t: ResolvedTheme): boolean => only === undefined || only.themes.length === 0 ? true : only.themes.includes(t.name);
   const wantInstance = (i: number): boolean => only === undefined || only.instances.length === 0 || only.instances.includes(rc.adapters[i]!.name);
-  const chosen = instances.filter((_, i) => wantInstance(i));
   const built = rc.themes.filter((t) => t.kind === "unscoped" && t.out !== undefined && wantTheme(t));
   const seen = new Set(messages.map(keyOf));
   const summaries: ({ theme: string } & BuildSummary)[] = [];
@@ -370,7 +369,8 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       messages.push(...(c?.messages ?? []));
       if (c?.raw !== undefined) scoped[child.name] = { raw: c.raw, json: c.json, ...(c.file !== undefined && { file: c.file }), ...(c.locate !== undefined && { locate: c.locate }) };
     }
-    const result = await build(src.raw, { ...full, adapters: chosen } as RefractConfig, {
+    const result = await build(src.raw, full, {
+      ...(only !== undefined && only.instances.length > 0 && { instances: only.instances }),
       theme: t.name,
       dir: cwd,
       scoped,
@@ -402,12 +402,16 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
     for (const [i, instance] of rc.adapters.entries()) {
       const printed = outputs[instance.name];
       if (printed === undefined || !wantInstance(i)) continue;
-      const first = rc.adapters.findIndex((a) => a.use === instance.use) === i;
-      const under = instance.out ?? (first ? "" : instance.name);
-      for (const [path, contents] of Object.entries(printed)) {
-        const dir = resolve(cwd, theme.out!);
-        const target = join(under, path);
-        files.push({ path: relative(cwd, join(dir, target)).split(sep).join("/"), bytes: write(dir, target, contents) });
+      const under = instance.subpath; // resolved once over the whole list as written, so `--only` does not change it
+      // a write that fails (a file where a folder must go, a folder where a file must) is this instance's message; the other instances are still written
+      try {
+        for (const [path, contents] of Object.entries(printed)) {
+          const dir = resolve(cwd, theme.out!);
+          const target = join(under, path);
+          files.push({ path: relative(cwd, join(dir, target)).split(sep).join("/"), bytes: write(dir, target, contents) });
+        }
+      } catch (e) {
+        messages.push({ code: "adapter.failed", level: "error", path: `adapters[${i}]`, problem: `the instance ${instance.name} could not write its files: ${e instanceof Error ? e.message : String(e)}`, fix: "give each file a path that is not another file's folder, and check the output folder is writable" });
       }
     }
   }

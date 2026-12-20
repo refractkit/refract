@@ -32,7 +32,7 @@ describe("95a. defaults, no config, the prefix rule, strictTokens", () => {
       const c = ok(w);
       expect(c).toMatchObject({ strategy: "composed", root: ":root", out: "./refract", alias: "@refract-theme", strictTokens: true, additions: "note", brands: "mode", content: [], prefix: "acme", prefixFrom: "package" });
       expect(c.themes).toEqual([{ name: "theme", theme: "./theme.ts", kind: "unscoped", include: [], linked: false, additions: "note", brands: "mode", messages: {}, out: "./refract", alias: "@refract-theme" }]);
-      expect(c.adapters).toEqual([{ use: "css", name: "css", themes: ["theme"], minify: false, options: {} }]);
+      expect(c.adapters).toEqual([{ use: "css", name: "css", first: true, subpath: "", themes: ["theme"], minify: false, options: {} }]);
       expect(c).not.toHaveProperty("link");
       expect(c).not.toHaveProperty("package");
       expect(c).not.toHaveProperty("budget");
@@ -284,7 +284,7 @@ describe("95b. short forms and per-instance rows", () => {
         { use: "json", out: "docs" },
       ],
     });
-    expect(c.adapters[0]).toEqual({ use: "css", name: "css", themes: ["theme"], out: "./public", minify: true, banner: "/* Acme web theme */", options: { files: "components", forcedColors: true, readable: true, sourceMap: true, shadow: "inherit", prefix: "x", skip: ["has"] } });
+    expect(c.adapters[0]).toEqual({ use: "css", name: "css", first: true, subpath: "public", themes: ["theme"], out: "./public", minify: true, banner: "/* Acme web theme */", options: { files: "components", forcedColors: true, readable: true, sourceMap: true, shadow: "inherit", prefix: "x", skip: ["has"] } });
     expect(c.adapters[1]).toMatchObject({ out: "./docs", minify: false });
     expect(c.adapters[1]).not.toHaveProperty("banner");
   });
