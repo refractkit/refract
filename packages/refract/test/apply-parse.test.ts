@@ -84,7 +84,6 @@ describe("utility names", () => {
     expect(problem("bg-brand-60").fix).toContain('"bg-brand-600"');
     expect(problem("px-xl").problem).toContain("not a utility");
     expect(problem("!p-md").problem).toContain("important");
-    expect(problem("-mt-md").fix).toContain("mt-[-1rem]");
     expect(problem("bg-brand-600/50").problem).toContain("opacity modifier");
   });
 });
@@ -140,6 +139,20 @@ describe("arbitrary values by kind (Q1016)", () => {
     expect(one("p-[calc(1rem_+_2px)]").declarations).toEqual([{ property: "padding", value: "calc(1rem + 2px)" }]);
     expect(problem("p-[blue]").problem).toContain("not a length");
     expect(problem("bg-[12px]").problem).toContain("not a colour");
+  });
+});
+
+describe("negatives (Q1028)", () => {
+  it("read the token negated as the join the tokens helper writes, for entries the catalogue marks negative", () => {
+    expect(one("-mt-md").declarations).toEqual([{ property: "marginTop", value: { join: ["calc(-1 * ", { ref: "layout.spacing.md" }, ")"] } }]);
+    expect(one("-inset-x-sm").declarations).toEqual([{ property: "insetInline", value: { join: ["calc(-1 * ", { ref: "layout.spacing.sm" }, ")"] } }]);
+    expect(one("-mt-[2px]").declarations).toEqual([{ property: "marginTop", value: "calc(-1 * 2px)" }]);
+    expect(one("md:-mx-lg").condition).toEqual({ at: { min: "md" } });
+  });
+  it("a short whose entry takes no negative, or a keyword, is an error", () => {
+    expect(problem("-p-md").problem).toBe('"-p-md": padding takes no negative');
+    expect(problem("-m-auto").problem).toContain("is a keyword, which has no negative");
+    expect(problem("-mt-huge").problem).toContain("not a utility");
   });
 });
 

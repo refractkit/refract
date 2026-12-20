@@ -341,6 +341,8 @@ export interface CatalogueEntry {
   readonly keywords?: Readonly<Record<string, string>>;
   readonly domains?: readonly string[];
   readonly family?: string;
+  /** Its shorts take a negative (`-mt-md`, `-inset-x-sm`): `apply` reads the value negated, `calc(-1 * …)` (ADR 0008 decision 5, Q1028). */
+  readonly negative?: true;
 }
 
 /** `structures`: owner data from the slice's settings (rules in core's shape, in generation order: core's order pass assigns `order` and `tier` later, M1.T4; until then each rule has its own). Brands do not run it. */

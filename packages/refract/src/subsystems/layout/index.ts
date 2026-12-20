@@ -24,8 +24,8 @@ export const layout = defineSubsystem({
   key: "layout",
   catalogue: {
     ...rows("padding:p paddingInline:px paddingBlock:py paddingTop:pt paddingRight:pr paddingBottom:pb paddingLeft:pl paddingInlineStart:ps paddingInlineEnd:pe gap:gap columnGap:gap-x rowGap:gap-y", { ...SP, family: "spacing" }),
-    ...rows("margin:m marginInline:mx marginBlock:my marginTop:mt marginRight:mr marginBottom:mb marginLeft:ml marginInlineStart:ms marginInlineEnd:me", { ...SP, family: "spacing", keywords: AUTO }),
-    ...rows("inset:inset insetInline:inset-x insetBlock:inset-y top:top right:right bottom:bottom left:left insetInlineStart:start insetInlineEnd:end", { ...SP, family: "layout", keywords: AUTO }),
+    ...rows("margin:m marginInline:mx marginBlock:my marginTop:mt marginRight:mr marginBottom:mb marginLeft:ml marginInlineStart:ms marginInlineEnd:me", { ...SP, family: "spacing", keywords: AUTO, negative: true }),
+    ...rows("inset:inset insetInline:inset-x insetBlock:inset-y top:top right:right bottom:bottom left:left insetInlineStart:start insetInlineEnd:end", { ...SP, family: "layout", keywords: AUTO, negative: true }),
     // `size` sets both axes: listed on the first property (F5)
     width: { ...sized("100vw", "w", "auto", "1-2=50% 1-3=33.333333% 2-3=66.666667% 1-4=25% 3-4=75%"), shorts: ["w", { short: "size", properties: ["width", "height"], keywords: kw(`${BOX} auto`) }] },
     height: sized("100vh", "h"),

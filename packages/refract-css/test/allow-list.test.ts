@@ -199,8 +199,8 @@ describe("the examples corpus prints only what Baseline 2024 holds", () => {
     built++;
     expect(check(p, "ex"), file).toEqual([]);
   });
-  it("the corpus is the size it was pinned at, and 213 of its themes build", () => {
+  it("the corpus is the size it was pinned at, and 214 of its themes build", () => {
     // pinned: a theme that stops building (or one added to the corpus) changes the number and is looked at, not absorbed
-    if (EXAMPLES !== undefined) expect({ files: files.length, built }).toEqual({ files: 224, built: 213 });
+    if (EXAMPLES !== undefined) expect({ files: files.length, built }).toEqual({ files: 225, built: 214 });
   });
 });

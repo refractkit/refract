@@ -299,12 +299,12 @@ describe("T6.S4: the examples build with the fix on", () => {
     expect(res.rules.filter((r) => r.derived !== undefined).every((r) => r.layer === "refract.env.parts" && r.selectors.every((s) => s.wrappers.at(-1) === "@media (forced-colors: active)"))).toBe(true);
     all.set(file.replace(/^.*(subsystem-examples|golden)\//, ""), res.rules.filter((r) => (r.rule.condition.env ?? []).includes("forced-colors")).map((r) => `${r.derived ?? "own"}: ${r.selectors.map((s) => ws(s.selector)).join(", ")} { ${r.rule.declarations.map((d) => d.property).join(", ")} }`));
   });
-  it("the examples the spec names build with the fix on: components/13 (the card's own forced-colors border stays), components/20 (the field root's own colour), build-config/02 (the instance option) and 13; borders/12 and 16 (their mixin's outline needs no fix)", () => {
+  it("the examples the spec names build with the fix on: components/13 (the card's own forced-colors border stays), components/21 (the field root's own colour), build-config/02 (the instance option) and 13; borders/12 and 16 (their mixin's outline needs no fix)", () => {
     if (all.size === 0) return;
     const e = (k: string): string[] => all.get(k) ?? [];
     expect(e("components/13-modes-and-env.ts")).toContain("own: .df-card { borderWidth, borderColor }");
     expect(e("components/13-modes-and-env.ts").some((l) => l.startsWith("edge: ") && l.includes(".df-card"))).toBe(true);
-    expect(e("components/20-beast-mode.ts")).toContain("own: .df-field { borderColor }");
+    expect(e("components/21-beast-mode.ts")).toContain("own: .df-field { borderColor }");
     expect(e("build-config/02-prefix-and-an-adapter-option.ts").some((l) => l.startsWith("edge: .df-button"))).toBe(true);
     expect([...all.keys()]).toEqual(expect.arrayContaining(["borders/12-outlines-and-focus.ts", "borders/16-beast-mode.ts", "build-config/13-accessibility-and-output.ts"]));
   });

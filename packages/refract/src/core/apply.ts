@@ -20,8 +20,8 @@ export interface ApplyCondition {
   /** `reduced-motion:`, `forced-colors:`, … (the condition grammar's environments). */
   readonly env?: readonly string[];
 }
-/** A token read (`{ ref }`, as `ref()` writes it), a variable read (`{ var }`: `[var(--x)]`) or a literal CSS value. */
-export type ApplyValue = { readonly ref: string } | { readonly var: string } | string;
+/** A token read (`{ ref }`, as `ref()` writes it), a variable read (`{ var }`: `[var(--x)]`), a negative's join (`calc(-1 * …)`, Q1028) or a literal CSS value. */
+export type ApplyValue = { readonly ref: string } | { readonly var: string } | { readonly join: readonly (string | { readonly ref: string } | { readonly var: string })[] } | string;
 export interface ApplyDeclaration {
   readonly property: string;
   readonly value: ApplyValue;
@@ -127,6 +127,8 @@ export interface ApplyIndex {
   readonly full: ReadonlyMap<string, string>;
   /** Every class name the index can read, for the nearest-name fix. */
   readonly known: readonly string[];
+  /** The properties whose entry takes a negative (`negative: true` in the catalogue). */
+  readonly negative: ReadonlySet<string>;
   readonly env: ApplyEnv;
 }
 
@@ -162,7 +164,8 @@ export function applyIndex(env: ApplyEnv): ApplyIndex {
     if (env.tokens.includes(d)) known.add(short.short);
     for (const n of names.get(d)?.keys() ?? []) known.add(`${short.short}-${n}`);
   }
-  return { shorts, bare, names, full, known: [...known].sort(), env };
+  const negative = new Set(Object.values(env.catalogue.entries).filter((e) => e.negative === true).map((e) => e.property));
+  return { shorts, bare, names, full, known: [...known].sort(), negative, env };
 }
 
 type Read = readonly ApplyDeclaration[] | { problem: string; fix: string };
@@ -181,9 +184,17 @@ function fits(ix: ApplyIndex, kind: string | undefined, v: string): boolean | un
 function readUtility(name: string, ix: ApplyIndex): Read {
   const shortOf = (n: string): ShortRow | undefined => ix.shorts.find((s) => n === s.short.short || n.startsWith(`${s.short.short}-`));
   if (name.startsWith("!")) return { problem: `${q(name)} is an important utility`, fix: "drop the !: an apply entry takes the part's layer and order like css" };
+  // a negative (Q1028): the utility read, each value negated as the `tokens` helper writes it by hand (`calc(-1 * …)`), for entries the catalogue marks negative
   if (/^-[a-z]/.test(name)) {
-    const s = shortOf(name.slice(1));
-    return { problem: `${q(name)} is a negative utility, not supported yet`, fix: `write an arbitrary value (${s ? `${s.short.short}-[-1rem]` : "mt-[-1rem]"}), or the declaration in css` };
+    const pos = readUtility(name.slice(1), ix);
+    if (isProblem(pos)) return pos;
+    const out: ApplyDeclaration[] = [];
+    for (const d of pos) {
+      if (!ix.negative.has(d.property)) return { problem: `${q(name)}: ${d.property} takes no negative`, fix: "negatives are for margins and inset; write the value in css (tokens`calc(-1 * ${ref(…)})`)" };
+      if (typeof d.value === "string" && !name.includes("-[")) return { problem: `${q(name)}: ${q(d.value)} is a keyword, which has no negative`, fix: `write ${name.slice(1)}` };
+      out.push({ property: d.property, value: typeof d.value === "string" ? `calc(-1 * ${d.value})` : "join" in d.value ? d.value : { join: ["calc(-1 * ", d.value, ")"] } });
+    }
+    return out;
   }
   if (/\/\d+$/.test(name)) return { problem: `${q(name)} has an opacity modifier`, fix: "write a colour token with its alpha (a colour's alpha variant), or an arbitrary value (bg-[oklch(60%_0.1_250_/_50%)])" };
   const hits = new Map<string, { decls: readonly ApplyDeclaration[]; kind?: string; literal?: string; arbitrary?: true }>();

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { build } from "@theme-registry/refract/build";
 import { canonCss } from "@theme-registry/theme-fixtures";
-import { ref } from "@theme-registry/refract";
+import { ref, tokens } from "@theme-registry/refract";
 import { css } from "../src/index.ts";
 
 vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
@@ -130,6 +130,15 @@ describe("child themes override one utility by path (Q1025)", () => {
   it("a child's null removes it, and a child's apply changes only what it names", async () => {
     expect(await sheet({ format: 2, extends: parent, components: { button: { css: { paddingInline: null } } } })).toEqual(await sheet(whole({ css: { backgroundColor: ref("colors.brand.600") }, states: { hover: { css: { backgroundColor: ref("colors.brand.700") } } } })));
     expect(await sheet({ format: 2, extends: parent, components: { button: { apply: "px-lg" } } })).toEqual(await sheet(whole({ apply: "px-lg bg-brand-600 hover:bg-brand-700" })));
+  });
+});
+
+describe("negatives (Q1028)", () => {
+  it("-mt-md prints what the hand-written tokens join prints: calc(-1 * var(…))", async () => {
+    const a = await sheet({ ...foundations, components: { b: { apply: "-mt-md md:-mx-lg" } } });
+    const b = await sheet({ ...foundations, components: { b: { css: { marginTop: tokens`calc(-1 * ${ref("layout.spacing.md")})` }, at: { md: { css: { marginInline: tokens`calc(-1 * ${ref("layout.spacing.lg")})` } } } } } });
+    expect(a).toEqual(b);
+    expect((a as unknown as string[]).some((l) => l.endsWith("margin-top: calc(-1 * var(--df-spacing-md))"))).toBe(true);
   });
 });
 
