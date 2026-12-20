@@ -39,6 +39,9 @@ export const variableName = (path: string, o: NameOptions = {}): string => `--${
 /**
  * "A toggle: `--<prefix>-<mode>-<value>`" (A0010.6): mode and value kebab (`--df-high-contrast-on`, Q753, Q760); an on/off mode's two are `-on` and `-off` (pass `on`/`off` as the value). `--df-theme-dark`.
  */
+/** The class that establishes a named container on any element: `<prefix>-cq-<name>` (Q429; the manifest's `containers.<name>.anchor` and the CSS free anchor). @experimental */
+export const containerAnchorName = (name: string, o: Pick<NameOptions, "prefix"> = {}): string => join(o.prefix, "cq", kebab(name));
+
 export const toggleName = (mode: string, value: string, o: NameOptions = {}): string => `--${join(o.prefix, kebab(mode), kebab(value))}`;
 
 /** "A rounded scale's unitless seed is a token like any other (`--<prefix>-typography-font-size-px`)" (A0010.6): the token name of the scale's `px` step. */

@@ -191,6 +191,8 @@ const registryOf = (model: ThemeModel): Record<string, Json> => {
 export const json = defineAdapter({
   name: "json",
   capabilities: { kinds: FIRST_PARTY_KINDS, cascade: "tokens" },
+  // the manifest's `outputs.<instance>` (ADR 0005 decision 2): the theme's file, and the islands' files when they print
+  exports: (model) => ({ "./theme.json": "theme.json", ...((model.scopes ?? []).some((x) => x.changed.length > 0) && { "./scopes/*.json": "scopes/*.json" }) }),
   print(model, core, ctx) {
     const tokenOf = new Map(model.tokens.map((t) => [t.path, t]));
     const modes = Object.fromEntries(Object.entries(model.context.modes).sort(([, a], [, b]) => a.order - b.order).map(([name, info]) => [name, info.kind === "values" ? { values: [...info.values], default: info.default } : { values: [false, true], default: false }]));

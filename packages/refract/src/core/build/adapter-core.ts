@@ -13,7 +13,7 @@ import { surfaceSubjects } from "./surface.js";
 import { formatHex, formatOklch, formatRgb } from "../colour/spell.js";
 import type { ColourValue } from "../colour/convert.js";
 import { isColourValue } from "../colour/normalize.js";
-import { anchorName, attributeName, camel, className, componentVarName, identifier, kebab, keyframesName, mixinVarName, modeAttributeName, partVarName, pxSeedName, segments, toggleName, variableName } from "../names/index.js";
+import { anchorName, attributeName, camel, className, componentVarName, containerAnchorName, identifier, kebab, keyframesName, mixinVarName, modeAttributeName, partVarName, pxSeedName, segments, toggleName, variableName } from "../names/index.js";
 import { padName } from "../names/pad.js";
 import { widthOf } from "../model/tokens.js";
 import { MODEL_CONDITION_KEYS } from "../model/condition.js";
@@ -196,6 +196,7 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     attributeName,
     modeAttributeName,
     keyframesName,
+    containerAnchorName,
     walk: walkExpr,
   };
 }

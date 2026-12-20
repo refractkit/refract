@@ -1,0 +1,73 @@
+// `manifest.json`, the contract part (ADR 0005 decisions 1 and 2; plan M1.T6.S8): written once per theme by core from the model and the naming helper, whatever adapters are configured. This step owns
+// `manifest`, `theme`, `fonts`, `modes`, `breakpoints`, `containers`, `tokens`, `peers` and `outputs`; `components`, `elements`, `scopes`, `presets`, `structures` and `utilities` print `{}` until M1.T6.S9.
+// The class side (class strings, helper modules) is each class-based adapter's, through its `contract` hook; a build without one lists no class string here.
+import type { ResolvedConfig, ResolvedInstance, ResolvedTheme } from "../config/resolve.js";
+import { containerAnchorName, kebab, modeAttributeName, variableName } from "../names/index.js";
+import { layerNames } from "../names/layers.js";
+import type { Container, ModeInfo, ThemeModel } from "../model/types.js";
+
+type Dict = Record<string, unknown>;
+/** What one printed instance tells the manifest: its adapter, its subpaths (main first, the instance's folder in front) and its contract. */
+export interface Printed {
+  instance: ResolvedInstance;
+  adapter: string;
+  exports: readonly string[];
+  defaults: Readonly<Dict>;
+  contract?: unknown;
+}
+
+const unit = (px: number, u: string): string => (u === "px" ? `${px}px` : `${px / 16}${u}`);
+const query = (b: { feature: string; value: string }): string => `(${b.feature}: ${b.value})`;
+/** A mode's entry: the values, the default and the keys of `bind` and `scheme` in the spelling the attribute and the toggles print (kebab: `high-contrast`, Q962); an on/off mode as the JSON printer has it (Q963). */
+const mode = (name: string, m: ModeInfo, prefix: string): Dict => {
+  const attribute = modeAttributeName(name, { prefix });
+  if (m.kind === "onOff") return { attribute, values: [false, true], default: false, ...(m.bind !== undefined && { bind: { true: query(m.bind) } }) };
+  const keyed = <T>(o: Readonly<Record<string, T>>, f: (v: T) => unknown): Dict => Object.fromEntries(Object.entries(o).map(([v, x]) => [kebab(v), f(x)]));
+  return { attribute, values: m.values.map(kebab), default: kebab(m.default), ...(m.bind !== undefined && { bind: keyed(m.bind, query) }), ...(m.scheme !== undefined && { scheme: keyed(m.scheme, (x) => x) }) };
+};
+const container = (c: Container, prefix: string, rootSize: number): Dict => ({
+  anchor: containerAnchorName(c.name, { prefix }),
+  type: c.type,
+  sizes: Object.fromEntries(Object.entries(c.sizes).map(([k, v]) => [k, v.unit === "px" ? v.value : v.value * rootSize])),
+});
+
+/** The containers in the order a container refinement ranks them (Q433), else as written. */
+const inOrder = (all: readonly Container[], order: readonly string[] | undefined): Container[] => (order === undefined ? [...all] : order.flatMap((n) => all.filter((k) => k.name === n)));
+
+/** The manifest of one theme (ADR 0005): the keys in the order the golden has them. */
+/** `named`: whether a kind's references print its name, so its tokens print no variable (`reference: "name"`, ADR 0008 d3): `variable: null`. */
+export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean): Dict {
+  const prefix = config.prefix;
+  const c = model.context;
+  const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
+  const outputs: Dict = {};
+  const peers: Dict = {};
+  for (const p of printed) {
+    const folder = p.instance.subpath;
+    // `.` is the instance's folder, any other subpath sits under it
+    const subpaths = p.exports.map((k) => (folder === "" ? k : k === "." ? `./${folder}` : `./${folder}/${k.slice(2)}`));
+    outputs[p.instance.name] = {
+      adapter: p.adapter,
+      ...(subpaths.length > 0 && { subpath: subpaths[0], subpaths }),
+      options: { ...p.defaults, ...p.instance.options, ...(p.instance.minify && { minify: true }) },
+      ...(p.contract !== undefined && { contract: p.contract }),
+    };
+  }
+  return {
+    manifest: 1,
+    theme: { name: theme.name, prefix, strategy: config.strategy, root: config.root, layers: layerNames(deepest) },
+    fonts: [],
+    modes: Object.fromEntries(Object.entries(c.modes).filter(([, m]) => m.generated !== true).map(([k, m]) => [k, mode(k, m, prefix)])),
+    breakpoints: Object.fromEntries(c.breakpoints.map((b) => [b.name, { px: b.px, query: `(width >= ${unit(b.px, c.queryUnit)})` }])),
+    containers: Object.fromEntries(inOrder(c.containers, c.containerOrder).map((k) => [k.name, container(k, prefix, c.rootSize)])),
+    components: {},
+    elements: {},
+    scopes: {},
+    presets: {},
+    structures: {},
+    utilities: {},
+    tokens: Object.fromEntries(model.tokens.map((t) => [t.path, { variable: named(t.kind) ? null : variableName(t.path, { prefix }), kind: t.kind, ...(t.extensions !== undefined && { $extensions: t.extensions }) }])),
+    peers,
+    outputs,
+  };
+}

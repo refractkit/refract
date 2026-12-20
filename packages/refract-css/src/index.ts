@@ -87,5 +87,12 @@ export const css = defineAdapter({
   name: "css",
   capabilities: { kinds: KINDS, cascade: "layers" },
   print: (model, core, ctx) => finish(printFiles(model, core, ctx), ctx),
+  // the manifest's `outputs.<instance>` (ADR 0005 decision 2): the main sheet, then the islands' files and the component files when they print; `./fonts.css` joins with the font faces (M1.T6.S21)
+  defaults: { files: "single", values: "live", forcedColors: false },
+  exports: (model, _core, ctx) => ({
+    "./theme.css": "theme.css",
+    ...((model.scopes ?? []).some((x) => x.changed.length > 0) && { "./scopes/*.css": "scopes/*.css" }),
+    ...(ctx.options["files"] === "components" && { "./components/*.css": "components/*.css" }),
+  }),
 });
 export default css;

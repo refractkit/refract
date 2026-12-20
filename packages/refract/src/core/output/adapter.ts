@@ -266,6 +266,8 @@ export interface Core {
   attributeName(component: string, axis: string, o?: NameOptionsOf): string;
   modeAttributeName(mode: string, o?: Pick<NameOptionsOf, "prefix">): string;
   keyframesName(name: string, o?: Pick<NameOptionsOf, "prefix">): string;
+  /** The class that establishes a named container: `<prefix>-cq-<name>`. */
+  containerAnchorName(name: string, o?: Pick<NameOptionsOf, "prefix">): string;
   /** Visits an expression as data, parents first: a literal, a reference, a function node, then its arguments. Return `false` to skip a node's children. */
   walk(expr: Expr, visitor: Visitor): void;
 }
@@ -283,9 +285,19 @@ export interface AdapterSpec {
   options?: AnyNode;
   /** Called once per layer: each brand (`ctx.brand`), then the theme last (Q758). */
   print(model: ThemeModel, core: Core, ctx: PrintContext): readonly File[] | Promise<readonly File[]>;
-  /** Subpaths for the generated package.json. */
-  exports?(ctx: PrintContext): Record<string, string>;
-  /** The adapter's markup or type contract, for manifest.json. */
+  /**
+   * The subpaths the instance adds to the package's `exports` (ADR 0005 decision 2): subpath (`.`, or `./theme.css`, `./scopes/*.css`: main first) to the file or pattern it reaches, both relative to the instance's
+   * folder; any other key is an error. Called once with the theme's model, in `print`'s argument order, and also for an instance `--only` leaves out, so it reads the model and the options only. Core puts the
+   * instance's folder in front of each subpath for the manifest (`.` becomes the folder).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  exports?(model: ThemeModel, core: Core, ctx: PrintContext): Record<string, string>;
+  /**
+   * The defaults of the instance options the manifest lists beside the ones the config wrote (`files: "single"`), in the order they are listed.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  defaults?: Readonly<Record<string, unknown>>;
+  /** The adapter's markup or type contract, for manifest.json (`outputs.<instance>.contract`). */
   contract?(model: ThemeModel, core: Core): unknown;
 }
 

@@ -56,19 +56,21 @@ import { validateLiterals } from "../model/validate-literals.js";
 import { validateReferences } from "../model/validate-refs.js";
 import { checkShape, formatPath, isPlain } from "../schema/index.js";
 import { ADAPTER } from "../output/adapter.js";
-import type { Adapter, File } from "../output/adapter.js";
+import type { Adapter, File, PrintContext } from "../output/adapter.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { checkPrintedNames, padNames, tokenNames, toggleNames, runChecks, runStructures, runTokens } from "./hooks.js";
 import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { settingsContext, unitDefaults } from "../subsystem.js";
-import { checkKinds, checkNameForms, checkNameKinds } from "./kind-check.js";
+import { checkKinds, checkNameForms, checkNameKinds, kindEntry } from "./kind-check.js";
 import { externalPaths, liveNotLiteral, liveTables, reportLive } from "./live.js";
 import { reportModes, withPadding } from "./padding.js";
 import type { BrandReport, BuildSummary } from "./padding.js";
 import { brandChanges, withBrandMode } from "./brand-mode.js";
 import { islandScope } from "./island.js";
+import { manifestOf } from "./manifest.js";
+import type { Printed } from "./manifest.js";
 
 import { SELECTOR } from "../config/schema.js";
 import { derivationData } from "./derivations.js";
@@ -139,6 +141,8 @@ export interface BuildResult {
   model?: ThemeModel;
   /** Each adapter instance's files by its name; an instance that failed is missing. */
   outputs: Record<string, Files>;
+  /** Core's own files, at the root of the theme's folder (`manifest.json` now; `raw` and the derivations module later, ADR 0005 decision 2): an adapter's files are in `outputs`, by instance. Empty when the build stopped. */
+  files: Files;
   /** One list: the effective levels, in document order, each with its source path and theme label. */
   messages: Message[];
   /** What the build reports beside `messages` (ADR 0011 decision 10, Q537): `modes.<mode>` with `padded`, `why`, `nonColourTokens` and `rulesReading` (`rulesReading` is a stub until M1.T5: it counts the rules the model holds). Absent with the model. */
@@ -192,6 +196,8 @@ interface State {
   /** Each brand's own model (its full token set, no rules), registered with the values stage: what a token adapter prints for a brand. */
   brandModels: { name: string; model: ThemeModel }[];
   outputs: Record<string, Files>;
+  /** The files core writes itself, beside the instances' folders (`manifest.json`). */
+  files?: Files;
   trace: StageTrace[];
   /** Set by a shape or merge error (or a config error): the model stages and the adapters do not run. */
   stopped: boolean;
@@ -876,15 +882,25 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   if (atomic) found.push(msg("adapter.not-yet", "strategy", `${NOT_YET_ATOMIC.feature} is not supported yet (arrives in ${whenOf(NOT_YET_ATOMIC)}): the class-based adapter instances write nothing`, "remove strategy for now, or keep the instances that print no classes (json, dtcg)"));
   const files: Record<string, Files> = {};
   const measured: Record<string, { path: string; contents: string | Uint8Array }> = {};
+  const printedBy: Record<string, Printed> = {};
   const order = new Map<Message, number>(); // a message about a token the instance can't print sorts with its instance, not at the top
   await Promise.all(
     config.adapters.map(async (instance, i) => {
       if (!instance.themes.includes(theme.name)) return;
-      if (s.options.instances !== undefined && !s.options.instances.includes(instance.name)) return;
       const at = formatPath(["adapters", i]);
       const use = instance.use;
       // a supplied adapter wins over the not-yet table: whoever passes a scss adapter has one
       const supplied = (Object.prototype.hasOwnProperty.call(s.inline, use) ? s.inline[use] : undefined) ?? (s.options.adapters !== undefined && Object.prototype.hasOwnProperty.call(s.options.adapters, use) ? s.options.adapters[use] : undefined);
+      if (s.options.instances !== undefined && !s.options.instances.includes(instance.name)) {
+        // not run (`--only`): the manifest still lists it, from core's own reading of `exports` and `defaults`; only its `contract` needs a print, so an unrun instance has none (Q961)
+        if (isDefined(supplied))
+          try {
+            printedBy[instance.name] = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name)), false);
+          } catch (e) {
+            found.push(msg("adapter.failed", at, `the instance ${instance.name} failed: ${e instanceof Error ? e.message : String(e)}`, "check the adapter's exports hook, or report it to the adapter's author"));
+          }
+        return;
+      }
       const notYet = Object.prototype.hasOwnProperty.call(NOT_YET_ADAPTERS, use) ? NOT_YET_ADAPTERS[use]! : undefined;
       if (supplied === undefined && notYet !== undefined) return void found.push(msg("adapter.not-yet", at, `${notYet.feature} is not supported yet (arrives in ${whenOf(notYet)}): the instance ${instance.name} writes nothing`, "remove the instance for now"));
       const values = instance.options["values"];
@@ -903,6 +919,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       found.push(...result.messages);
       if (result.files !== undefined) files[instance.name] = result.files;
       if (result.measured !== undefined) measured[instance.name] = result.measured;
+      if (result.printed !== undefined) printedBy[instance.name] = result.printed;
     }),
   );
   // two instances never write one file (ADR 0010 decision 11, Q936): checked over the whole list as written, in written order. The later of two that meet fails alone; an instance that failed
@@ -924,12 +941,16 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       found.push(m);
       delete files[instance.name];
       delete measured[instance.name];
+      delete printedBy[instance.name];
       return;
     }
     for (const target of targets) taken.push({ key: target.toLowerCase(), target, i });
   });
   // outputs in the order the instances are written, never in the order they finished
   for (const a of config.adapters) if (files[a.name] !== undefined) s.outputs[a.name] = files[a.name]!;
+  const subsystems = [...s.grammars.subsystems, CORE_SUBSYSTEM];
+  // the manifest: core's own file, once per theme, whatever instances printed (ADR 0005 decision 1); an instance that printed nothing is not listed
+  if (s.model !== undefined) s.files = { "manifest.json": `${JSON.stringify(manifestOf(s.model, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name")), null, 2)}\n` };
   // the derivations module's size (Q823): the first instance (in written order) that printed a file marked `role: "derivations"`; the gzip size comes from `options.gzipSize` (the CLI's gzip -9) and nowhere else
   const first = config.adapters.find((a) => measured[a.name] !== undefined);
   if (first !== undefined && s.summary !== undefined) {
@@ -980,7 +1001,7 @@ const REPORT_LEVELS = ["error", "warning", "note"];
  * reported with its path; a brand reports only what the theme did not), then `print` once per layer (the theme, then each brand with `ctx.brand`). An error from the checks, from `ctx.report` or from a throw
  * leaves the instance with no files (C4); a warning does not. A file's path is the adapter's own: core adds no folder for a brand (Q746), and a path printed twice across the calls fails the instance.
  */
-async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, at: string): Promise<{ messages: Message[]; files?: Files; measured?: { path: string; contents: string | Uint8Array } }> {
+async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, at: string): Promise<{ messages: Message[]; files?: Files; measured?: { path: string; contents: string | Uint8Array }; printed?: Printed }> {
   const messages: Message[] = [];
   const failed = (): boolean => messages.some(isError);
   const fail = (problem: string, fix: string): { messages: Message[] } => (messages.push(msg("adapter.failed", at, problem, fix)), { messages });
@@ -1028,6 +1049,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     if (failed()) return { messages };
     const out: Files = {};
     let measured: { path: string; contents: string | Uint8Array } | undefined;
+    let last: PrintContext | undefined;
     const prefix = adapter.name + ".";
     // the brands print first and the theme last, with `ctx.brands` (Q758); the gap checks above went theme first
     for (const l of [...layers.slice(1), layers[0]!]) {
@@ -1053,6 +1075,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
           messages.push({ code: r.code, level, path: under(r.path), problem: r.problem, ...(r.fix !== undefined && { fix: r.fix }), ...(r.sources !== undefined && { sources: r.sources.map((x) => ({ path: under(x.path) })) }) });
         },
       };
+      last = ctx as unknown as PrintContext;
       const printed: readonly File[] | undefined = await adapter.print(viewOf(l.model) as never, createCore(skip, caps.cascade), ctx);
       if (!Array.isArray(printed)) return fail(`the instance ${instance.name} returned ${printed === undefined ? "nothing" : "something that is not a list of files"}`, "return [{ path, contents }] from print()");
       for (const f of printed) {
@@ -1074,11 +1097,37 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
       for (let at_ = low.indexOf("/"); at_ >= 0; at_ = low.indexOf("/", at_ + 1))
         if (keys.has(low.slice(0, at_))) return fail(`the instance ${instance.name} printed ${keys.get(low.slice(0, at_))} as a file and ${n} inside it as a folder`, "give the file and the folder different names");
     }
-    return failed() ? { messages } : { messages, files: out, ...(measured !== undefined && { measured }) };
+    if (failed()) return { messages };
+    // what the manifest lists of the instance (ADR 0005 decision 2): the subpaths it adds, its option defaults and its own contract; the theme's call is the last
+    const info = printedOf(adapter, instance, viewOf(s.model!), createCore(skip, caps.cascade), last!, true);
+    return { messages, files: out, printed: info, ...(measured !== undefined && { measured }) };
   } catch (e) {
     return fail(`the instance ${instance.name} failed: ${e instanceof Error ? e.message : String(e)}`, "check the instance's options, or report it to the adapter's author");
   }
 }
+/** What the manifest lists of one instance (ADR 0005 decision 2): its subpaths (`.` or `./…`, main first), its option defaults, and with `withContract` its own contract (a print-time hook: an instance that did not run has none). A bad subpath throws. */
+function printedOf(adapter: Adapter, instance: ResolvedInstance, model: ThemeModel, core: ReturnType<typeof createCore>, ctx: PrintContext, withContract: boolean): Printed {
+  const exported = adapter.exports === undefined ? [] : Object.keys(adapter.exports(model as never, core as never, ctx));
+  const bad = exported.find((k) => k !== "." && !k.startsWith("./"));
+  if (bad !== undefined) throw new Error(`exports lists ${JSON.stringify(bad)}: a subpath is "." or starts with "./"`);
+  const contract = withContract && adapter.contract !== undefined ? adapter.contract(model as never, core as never) : undefined;
+  return { instance, adapter: adapter.name, exports: exported, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }) };
+}
+/** The print context of an instance that does not print (`--only`), for `exports` alone: no report, no brand. */
+const unrunCtx = (instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, model: ThemeModel, brands: readonly string[]): PrintContext => ({
+  out: folder(theme.out ?? config.out, instance.subpath),
+  options: instance.options,
+  minify: instance.minify,
+  ...(instance.banner !== undefined && { banner: instance.banner }),
+  prefix: config.prefix,
+  root: config.root,
+  name: instance.name,
+  first: instance.first,
+  rootSize: model.context.rootSize,
+  theme: theme.name,
+  ...(brands.length > 0 && { brands }),
+  report: () => undefined,
+});
 const adapterIndex = (path: string): number => {
   const m = /^adapters\[(\d+)\]/.exec(path);
   return m ? Number(m[1]) : -1;
@@ -1189,6 +1238,7 @@ export function createBuild(subsystems: readonly Subsystem[]): (raw: unknown, co
     return {
       ...(!failed && s.model !== undefined && { model: s.model, ...(s.summary !== undefined && { summary: s.summary }) }),
       outputs: failed ? {} : s.outputs,
+      files: failed ? {} : s.files ?? {},
       messages: positioned(s, sortMessages(s.merged ?? s.input, s.messages, s.outside)),
       stages: s.trace,
     };

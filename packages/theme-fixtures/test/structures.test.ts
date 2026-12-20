@@ -39,11 +39,11 @@ const layer = (name: string): postcss.AtRule =>
   postcss.parse(css).nodes.find((n): n is postcss.AtRule => n.type === "atrule" && n.name === "layer" && n.params === name)!;
 
 describe("structures golden: theme.css", () => {
-  it("parses with canonCss and starts with the layer statement of 25 names (C38)", () => {
+  it("parses with canonCss and starts with the layer statement of 32 names (C38)", () => {
     const lines = canonCss(css);
     expect(lines.length).toBeGreaterThan(10);
     expect(lines[0]).toMatch(/^@layer! (?!MISPLACED)/);
-    expect(statement()).toHaveLength(25);
+    expect(statement()).toHaveLength(32);
     expect(lines[0]).toBe(`@layer! ${statement().join(", ")}`);
   });
 });

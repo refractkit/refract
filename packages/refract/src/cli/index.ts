@@ -341,7 +341,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const built = rc.themes.filter((t) => t.kind === "unscoped" && t.out !== undefined && wantTheme(t));
   const seen = new Set(messages.map(keyOf));
   const summaries: ({ theme: string } & BuildSummary)[] = [];
-  const results: { theme: ResolvedTheme; outputs: Record<string, Record<string, string | Uint8Array>> }[] = [];
+  const results: { theme: ResolvedTheme; outputs: Record<string, Record<string, string | Uint8Array>>; files: Record<string, string | Uint8Array> }[] = [];
   const toMessage = (m: Message): Message => {
     if (m.code === "adapter.not-installed") {
       const use = (/the adapter "([^"]+)"/.exec(m.problem) ?? [])[1];
@@ -392,13 +392,13 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       seen.add(k);
       messages.push(m);
     }
-    results.push({ theme: t, outputs: result.outputs });
+    results.push({ theme: t, outputs: result.outputs, files: result.files });
     if (result.summary !== undefined) summaries.push({ theme: t.name, ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
 
   // the files: whatever the instances printed is written, even when another instance failed (ADR 0006 decision 2)
   const files: { path: string; bytes: number }[] = [];
-  for (const { theme, outputs } of results) {
+  for (const { theme, outputs, files: own } of results) {
     for (const [i, instance] of rc.adapters.entries()) {
       const printed = outputs[instance.name];
       if (printed === undefined || !wantInstance(i)) continue;
@@ -413,6 +413,13 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       } catch (e) {
         messages.push({ code: "adapter.failed", level: "error", path: `adapters[${i}]`, problem: `the instance ${instance.name} could not write its files: ${e instanceof Error ? e.message : String(e)}`, fix: "give each file a path that is not another file's folder, and check the output folder is writable" });
       }
+    }
+    // core's own files (`manifest.json`) list every instance of the config, the ones `--only` leaves out included (their entry is core's reading, without a contract), so they are always written
+    try {
+      const dir = resolve(cwd, theme.out!);
+      for (const [path, contents] of Object.entries(own)) files.push({ path: relative(cwd, join(dir, path)).split(sep).join("/"), bytes: write(dir, path, contents) });
+    } catch (e) {
+      messages.push({ code: "cli.write-failed", level: "error", path: "manifest.json", problem: `could not write manifest.json: ${e instanceof Error ? e.message : String(e)}`, fix: "check the output folder is writable, and that no folder is named manifest.json" });
     }
   }
   const ms = Math.round(performance.now() - t0);

@@ -14,7 +14,7 @@ import type { KindProblem, KindSpec, Subsystem } from "../subsystem.js";
 
 const msg = (code: Code, path: string, problem: string, fix: string): Message => ({ code, level: CODES[code].level, path, problem, fix });
 
-const kindEntry = (sub: Subsystem, kind: string): KindSpec | undefined => {
+export const kindEntry = (sub: Subsystem, kind: string): KindSpec | undefined => {
   const own = sub.kinds && Object.prototype.hasOwnProperty.call(sub.kinds, kind) ? sub.kinds[kind] : undefined;
   return own ?? (Object.prototype.hasOwnProperty.call(BASE_KINDS, kind) ? (BASE_KINDS as Record<string, KindSpec>)[kind] : undefined);
 };
