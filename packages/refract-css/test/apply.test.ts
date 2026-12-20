@@ -9,10 +9,10 @@ vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"))
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const run = async (theme: R) => build(theme as never, { prefix: "df", adapters: [{ use: "css" }] } as never, { adapters: { css } } as never);
-const sheet = async (theme: R): Promise<string> => {
+const sheet = async (theme: R): Promise<string[]> => {
   const r = await run(theme);
   expect(r.messages.filter((m) => m.level === "error").map((m) => `${m.path}: ${m.problem}`)).toEqual([]);
-  return canonCss(((r.outputs["css"] ?? {}) as Record<string, string>)["theme.css"]!) as unknown as string;
+  return canonCss(((r.outputs["css"] ?? {}) as Record<string, string>)["theme.css"]!) as unknown as string[];
 };
 const problems = async (theme: R): Promise<string[]> => (await run(theme)).messages.filter((m) => m.level === "error").map((m) => `${m.code} ${m.path}: ${m.problem}`);
 
@@ -82,7 +82,7 @@ describe("apply beside css", () => {
 
 describe("order: css last, a shorthand before its longhands", () => {
   // canonCss gives one "layer | selector | declaration" line per declaration
-  const lines = async (theme: R): Promise<string[]> => ((await sheet(theme)) as unknown as string[]).filter((l) => l.includes("| .df-b |")).map((l) => l.split(" | ")[2]!.split(":")[0]!);
+  const lines = async (theme: R): Promise<string[]> => (await sheet(theme)).filter((l) => l.includes("| .df-b |")).map((l) => l.split(" | ")[2]!.split(":")[0]!);
   it("apply's declarations print before css, so a css longhand wins over an apply shorthand", async () => {
     expect(await lines({ ...foundations, components: { b: { apply: "p-md", css: { paddingInline: "2rem" } } } })).toEqual(["padding", "padding-inline"]);
   });
@@ -138,7 +138,16 @@ describe("negatives (Q1028)", () => {
     const a = await sheet({ ...foundations, components: { b: { apply: "-mt-md md:-mx-lg" } } });
     const b = await sheet({ ...foundations, components: { b: { css: { marginTop: tokens`calc(-1 * ${ref("layout.spacing.md")})` }, at: { md: { css: { marginInline: tokens`calc(-1 * ${ref("layout.spacing.lg")})` } } } } } });
     expect(a).toEqual(b);
-    expect((a as unknown as string[]).some((l) => l.endsWith("margin-top: calc(-1 * var(--df-spacing-md))"))).toBe(true);
+    expect(a.some((l) => l.endsWith("margin-top: calc(-1 * var(--df-spacing-md))"))).toBe(true);
+  });
+  it("arbitrary negatives print valid CSS: signs flipped, functions wrapped", async () => {
+    const a = await sheet({ ...foundations, components: { b: { apply: "-m-[1rem_2rem] -inset-[0] hover:-mt-[var(--x)]" } } });
+    expect(a.filter((l) => l.includes("| .df-b")).map((l) => l.split(" | ").pop())).toEqual(["margin: -1rem -2rem", "inset: 0", "margin-top: calc(-1 * var(--x))"]);
+  });
+  it("a child theme overrides a parent's negative by path", async () => {
+    const parent: R = { ...foundations, components: { b: { apply: "-mt-md px-md" } } };
+    const child = await sheet({ format: 2, extends: parent, components: { b: { apply: "-mt-sm" } } });
+    expect(child).toEqual(await sheet({ ...foundations, components: { b: { apply: "-mt-sm px-md" } } }));
   });
 });
 

@@ -41,7 +41,7 @@ export const typography = defineSubsystem({
     fontFamily: { ...font, kind: "fontFamily", shorts: ["font"], domains: ["typography.fontFamily"] },
     fontWeight: { ...font, kind: "fontWeight", shorts: ["font"], domains: ["typography.fontWeight"] },
     lineHeight: { ...font, kind: "lineHeight", shorts: ["leading"], domains: ["typography.lineHeight"] },
-    letterSpacing: { ...font, kind: "length", shorts: ["tracking"], domains: ["typography.letterSpacing"] },
+    letterSpacing: { ...font, kind: "length", shorts: ["tracking"], domains: ["typography.letterSpacing"], negative: true },
     textTransform: { ...font, kind: "textTransform", domains: ["typography.textTransform"], keywords: kw("uppercase lowercase capitalize normal-case=none") },
     textAlign: { ...font, keywords: kw("text-left=left text-center=center text-right=right text-start=start text-end=end text-justify=justify") },
     fontStyle: { ...font, keywords: kw("italic not-italic=normal") },

@@ -6,6 +6,7 @@ import { kebab } from "./names/kebab.js";
 import { nearest } from "./schema/nearest.js";
 import { BASE_KINDS } from "./kinds.js";
 import type { KindSpec, Subsystem } from "./subsystem.js";
+import type { CssJoin } from "./types/raw-theme.generated.js";
 
 /** What a prefix list asks for, in the raw `if` vocabulary (ADR 0004 decision 4). Prefixes stack in any order (Q1026). */
 export interface ApplyCondition {
@@ -21,7 +22,7 @@ export interface ApplyCondition {
   readonly env?: readonly string[];
 }
 /** A token read (`{ ref }`, as `ref()` writes it), a variable read (`{ var }`: `[var(--x)]`), a negative's join (`calc(-1 * …)`, Q1028) or a literal CSS value. */
-export type ApplyValue = { readonly ref: string } | { readonly var: string } | { readonly join: readonly (string | { readonly ref: string } | { readonly var: string })[] } | string;
+export type ApplyValue = { readonly ref: string } | { readonly var: string } | { readonly join: readonly (string | CssJoin["join"][number])[] } | string;
 export interface ApplyDeclaration {
   readonly property: string;
   readonly value: ApplyValue;
@@ -184,15 +185,28 @@ function fits(ix: ApplyIndex, kind: string | undefined, v: string): boolean | un
 function readUtility(name: string, ix: ApplyIndex): Read {
   const shortOf = (n: string): ShortRow | undefined => ix.shorts.find((s) => n === s.short.short || n.startsWith(`${s.short.short}-`));
   if (name.startsWith("!")) return { problem: `${q(name)} is an important utility`, fix: "drop the !: an apply entry takes the part's layer and order like css" };
-  // a negative (Q1028): the utility read, each value negated as the `tokens` helper writes it by hand (`calc(-1 * …)`), for entries the catalogue marks negative
+  // a negative (Q1028): the utility read, then each value negated. A token or a variable becomes the join the `tokens` helper writes by hand,
+  // `calc(-1 * …)`; an arbitrary value flips each plain number's sign as text (`2px` → `-2px`, `0` stays `0`) and wraps each function word
+  // (`calc(-1 * min(…))`); a keyword, bracketed or not, has no negative. Only entries the catalogue marks `negative` take one.
   if (/^-[a-z]/.test(name)) {
     const pos = readUtility(name.slice(1), ix);
-    if (isProblem(pos)) return pos;
+    if (isProblem(pos)) return { problem: pos.problem.split(q(name.slice(1))).join(q(name)), fix: pos.fix.replace(/did you mean "([^"]+)"\?/, (_m, n: string) => `did you mean "-${n}"?`).replace(/^write its full path: /, "write its full path: -") };
+    const takes = [...new Set(ix.shorts.filter((r) => ix.negative.has(r.property)).map((r) => r.short.short))].sort();
     const out: ApplyDeclaration[] = [];
     for (const d of pos) {
-      if (!ix.negative.has(d.property)) return { problem: `${q(name)}: ${d.property} takes no negative`, fix: "negatives are for margins and inset; write the value in css (tokens`calc(-1 * ${ref(…)})`)" };
-      if (typeof d.value === "string" && !name.includes("-[")) return { problem: `${q(name)}: ${q(d.value)} is a keyword, which has no negative`, fix: `write ${name.slice(1)}` };
-      out.push({ property: d.property, value: typeof d.value === "string" ? `calc(-1 * ${d.value})` : "join" in d.value ? d.value : { join: ["calc(-1 * ", d.value, ")"] } });
+      if (!ix.negative.has(d.property)) return { problem: `${q(name)}: ${d.property} takes no negative`, fix: `negatives are for ${takes.join(", ")}` };
+      if (typeof d.value !== "string") {
+        out.push({ property: d.property, value: { join: ["calc(-1 * ", d.value as CssJoin["join"][number], ")"] } });
+        continue;
+      }
+      const flipped: string[] = [];
+      for (const w of words(d.value)) {
+        const n = /^([+-]?)(\d*\.?\d+)([a-z%]*)$/i.exec(w);
+        if (n) flipped.push(Number(n[2]) === 0 ? w.replace(/^[+-]/, "") : `${n[1] === "-" ? "" : "-"}${n[2]}${n[3]}`);
+        else if (/^[a-z-]+\(.*\)$/i.test(w)) flipped.push(`calc(-1 * ${w})`);
+        else return { problem: `${q(name)}: ${q(w)} is a keyword, which has no negative`, fix: `write ${name.slice(1)}` };
+      }
+      out.push({ property: d.property, value: flipped.join(" ") });
     }
     return out;
   }
@@ -337,6 +351,7 @@ function readPrefix(p: string, env: ApplyEnv, into: Into): { problem: string; fi
     into.mode = { ...into.mode, [m]: vs.find((v) => kebab(String(v)) === p)! };
     return undefined;
   }
+  if (p.startsWith("-")) return { problem: `${q(p)} is not a prefix`, fix: `a negative's dash goes on the utility, after the prefixes (${p.slice(1)}:-mx-md)` };
   if (/^[a-z]+[A-Z]/.test(p)) return { problem: `${q(p)} is camelCase`, fix: `prefixes are kebab-case: ${q(kebab(p))}:` };
   if (/^(?:group|peer)-/.test(p)) return { problem: `${q(p)} reads another element`, fix: "write a when entry with a within read (when: [{ if: { within: { part: …, state: … } }, apply: … }])" };
   if (/^(?:aria|data)-/.test(p)) return { problem: `${q(p)} is an attribute, not a state`, fix: "write the core state or a declared alias that holds it (busy:), or a when entry with aria / data" };

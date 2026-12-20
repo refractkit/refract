@@ -18,7 +18,7 @@ export const borders = defineSubsystem({
     ...rows("borderWidth:border borderTopWidth:border-t borderRightWidth:border-r borderBottomWidth:border-b borderLeftWidth:border-l borderInlineWidth:border-x borderBlockWidth:border-y outlineWidth:outline", {
       kind: "length", domains: ["borders.width"], family: "borders",
     }),
-    outlineOffset: { kind: "length", shorts: ["outline-offset"], domains: ["borders.offset"], family: "borders" },
+    outlineOffset: { kind: "length", shorts: ["outline-offset"], domains: ["borders.offset"], family: "borders", negative: true },
     borderStyle: { kind: "strokeStyle", domains: ["borders.style"], family: "borders", keywords: kw("border-solid=solid border-dashed=dashed border-dotted=dotted border-none=none") },
     outlineStyle: { kind: "strokeStyle", domains: ["borders.style"], family: "borders" },
     ...rows("borderRadius:rounded", RADIUS),

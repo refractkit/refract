@@ -143,16 +143,41 @@ describe("arbitrary values by kind (Q1016)", () => {
 });
 
 describe("negatives (Q1028)", () => {
-  it("read the token negated as the join the tokens helper writes, for entries the catalogue marks negative", () => {
-    expect(one("-mt-md").declarations).toEqual([{ property: "marginTop", value: { join: ["calc(-1 * ", { ref: "layout.spacing.md" }, ")"] } }]);
-    expect(one("-inset-x-sm").declarations).toEqual([{ property: "insetInline", value: { join: ["calc(-1 * ", { ref: "layout.spacing.sm" }, ")"] } }]);
-    expect(one("-mt-[2px]").declarations).toEqual([{ property: "marginTop", value: "calc(-1 * 2px)" }]);
-    expect(one("md:-mx-lg").condition).toEqual({ at: { min: "md" } });
+  const neg = (path: string) => ({ join: ["calc(-1 * ", { ref: path }, ")"] });
+  it("a token or a variable reads negated as the join the tokens helper writes", () => {
+    expect(one("-mt-md").declarations).toEqual([{ property: "marginTop", value: neg("layout.spacing.md") }]);
+    expect(one("-inset-x-sm").declarations).toEqual([{ property: "insetInline", value: neg("layout.spacing.sm") }]);
+    expect(one("md:-mx-lg")).toMatchObject({ condition: { at: { min: "md" } }, declarations: [{ property: "marginInline", value: neg("layout.spacing.lg") }] });
+    expect(one("-mt-[var(--x)]").declarations).toEqual([{ property: "marginTop", value: { join: ["calc(-1 * ", { var: "--x" }, ")"] } }]);
   });
-  it("a short whose entry takes no negative, or a keyword, is an error", () => {
-    expect(problem("-p-md").problem).toBe('"-p-md": padding takes no negative');
-    expect(problem("-m-auto").problem).toContain("is a keyword, which has no negative");
-    expect(problem("-mt-huge").problem).toContain("not a utility");
+  it("an arbitrary value flips each number's sign as text and wraps each function", () => {
+    expect(one("-mt-[2px]").declarations).toEqual([{ property: "marginTop", value: "-2px" }]);
+    expect(one("-mt-[-2px]").declarations).toEqual([{ property: "marginTop", value: "2px" }]);
+    expect(one("-mt-[0]").declarations).toEqual([{ property: "marginTop", value: "0" }]);
+    expect(one("-m-[1rem_2rem]").declarations).toEqual([{ property: "margin", value: "-1rem -2rem" }]);
+    expect(one("-m-[1rem_min(2px,1vw)]").declarations).toEqual([{ property: "margin", value: "-1rem calc(-1 * min(2px,1vw))" }]);
+  });
+  it("Tailwind's negative shorts beyond margins and inset: z, outline-offset, tracking", () => {
+    const e: ApplyEnv = { ...env, tokens: [...env.tokens, "effects.zIndex.modal", "borders.offset.sm", "typography.letterSpacing.tight"] };
+    const x = applyIndex(e);
+    const read = (t: string) => parseApply(t, x).utilities[0]!.declarations;
+    expect(read("-z-modal")).toEqual([{ property: "zIndex", value: neg("effects.zIndex.modal") }]);
+    expect(read("-outline-offset-sm")).toEqual([{ property: "outlineOffset", value: neg("borders.offset.sm") }]);
+    expect(read("-tracking-tight")).toEqual([{ property: "letterSpacing", value: neg("typography.letterSpacing.tight") }]);
+  });
+  it("a short whose entry takes no negative, or a keyword (bracketed too), is an error naming what was written", () => {
+    const p = problem("-p-md");
+    expect(p.problem).toBe('"-p-md": padding takes no negative');
+    expect(p.fix).toBe("negatives are for bottom, end, inset, inset-x, inset-y, left, m, mb, me, ml, mr, ms, mt, mx, my, outline-offset, right, start, top, tracking, z");
+    expect(problem("-m-auto").problem).toBe('"-m-auto": "auto" is a keyword, which has no negative');
+    expect(problem("-mt-[auto]").problem).toBe('"-mt-[auto]": "auto" is a keyword, which has no negative');
+    expect(problem("-flex").problem).toBe('"-flex": display takes no negative');
+  });
+  it("a name error quotes the negative and suggests one", () => {
+    expect(problem("-mt-huge").problem).toBe('"-mt-huge" is not a utility of this theme');
+    expect(problem("-mt-m").fix).toBe('did you mean "-mt-md"?');
+    expect(problem("-mt-sm-x").problem).toContain('"-mt-sm-x"');
+    expect(problem("-md:mx-lg").fix).toContain("md:-mx-md");
   });
 });
 
