@@ -58,7 +58,10 @@ export type Expr =
 
 // ---- conditions
 
-/** A breakpoint or container range; `"md"` is `{ min: "md" }` (ADR 0002 decision 13). Names are the theme's, not resolved here. */
+/**
+ * A breakpoint or container range; `"md"` is `{ min: "md" }` (ADR 0002 decision 13). Names are the theme's, not resolved here. A breakpoint bound is a
+ * name or a px width (`"700px"`: the model writes every literal width as px, `"40rem"` is `"640px"`); `boundPx` and `rangePx` read both.
+ */
 export interface Range {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly min?: string;

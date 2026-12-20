@@ -14,6 +14,7 @@ import { parseApply } from "../apply.js";
 import type { ApplyCondition, ApplyDeclaration, ApplyIndex } from "../apply.js";
 import { conditionKey, parseIf } from "./condition.js";
 import { longhandsOf, overlaps } from "./longhands.js";
+import { maxKeyBound } from "../grammar/width-key.js";
 
 type Dict = Record<string, unknown>;
 /** A deep copy of plain data (no structuredClone: the build runs in an empty context, step 96b). */
@@ -78,7 +79,8 @@ const keyOf = (cond: unknown, component: string | undefined): string | undefined
 };
 const atKeyIf = (k: string): Dict => {
   const m = /^@([^/]+)\/(.+)$/.exec(k);
-  return m ? { container: { [m[1]!]: m[2]! } } : { at: k };
+  const max = maxKeyBound(k);
+  return m ? { container: { [m[1]!]: m[2]! } } : max !== undefined ? { at: { max } } : { at: k };
 };
 /** A shorthand before its longhands, else as written (`px-lg p-md` prints padding, then padding-inline): each goes in before the first one it covers. */
 function shorthandsFirst(ds: readonly ApplyDeclaration[]): ApplyDeclaration[] {

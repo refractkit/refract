@@ -105,8 +105,13 @@ describe("prefixes", () => {
     expect(one("md:hover:bg-brand-700").condition).toEqual({ state: ["hover"], at: { min: "md" } });
     expect(one("hover:md:bg-brand-700").condition).toEqual({ state: ["hover"], at: { min: "md" } }); // any order (Q1026)
   });
-  it("refuses literal widths until M1.T6.S28, and points other forms at the Refract one", () => {
-    expect(problem("min-[700px]:px-lg").fix).toContain("S28");
+  it("reads literal widths (M1.T6.S28), and points other forms at the Refract one", () => {
+    expect(one("min-[700px]:px-lg").condition).toEqual({ at: { min: "700px" } });
+    expect(one("max-[700px]:px-lg").condition).toEqual({ at: { max: "700px" } });
+    expect(one("md:max-[50rem]:px-lg").condition).toEqual({ at: { min: "md", max: "50rem" } }); // as written: the model writes it as px (Q1029)
+    expect(problem("min-[wide]:px-lg").problem).toContain("min-[wide]");
+    expect(problem("max-[700]:px-lg").problem).toContain("max-[700]");
+    expect(problem("min-[700px]:min-[800px]:px-lg").problem).toContain("two breakpoints");
     expect(problem("before:px-lg").fix).toContain("pseudo");
     expect(problem("group-hover:px-lg").fix).toContain("within");
     expect(problem("aria-busy:px-lg").fix).toContain("busy:");

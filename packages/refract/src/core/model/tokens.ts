@@ -28,6 +28,7 @@ import type { Message } from "../messages/index.js";
 import { isPlain, nearest, testHolds } from "../schema/builder.js";
 import type { AnyNode, ObjNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
+import { rangePx } from "./range-px.js";
 import { canonicalize, conditionKey, ConditionError, parseIf } from "./condition.js";
 import type { Condition, Context, Expr, GeneratorUse, LengthUnit, Override, Range, Token, TypedValue, Mut } from "./types.js";
 
@@ -306,28 +307,7 @@ const fluidOf = (v: unknown, source: string): GeneratorUse[] => (isPlain(v) && "
 // ---- widths and condition text
 
 /** A breakpoint range as the px interval it covers, or undefined when a name is unknown. */
-export function widthOf(at: Range, context: Context): [number, number] | undefined {
-  const px = (n: string): number | undefined => context.breakpoints.find((b) => b.name === n)?.px;
-  let lo = 0;
-  let hi = Infinity;
-  if (at.only !== undefined) {
-    const i = context.breakpoints.findIndex((b) => b.name === at.only);
-    if (i < 0) return undefined;
-    lo = context.breakpoints[i]!.px;
-    hi = context.breakpoints[i + 1]?.px ?? Infinity;
-  }
-  if (at.min !== undefined) {
-    const v = px(at.min);
-    if (v === undefined) return undefined;
-    lo = v;
-  }
-  if (at.max !== undefined) {
-    const v = px(at.max);
-    if (v === undefined) return undefined;
-    hi = v;
-  }
-  return [lo, hi];
-}
+export const widthOf = (at: Range, context: Context): [number, number] | undefined => rangePx(at, context);
 const modeText = (m: ModeMap): string => Object.entries(m).map(([k, v]) => `${k} ${v === true ? "on" : v}`).join(" and ");
 function condText(c: Condition): string {
   const parts = [...(c.mode ? [modeText(c.mode as ModeMap)] : []), ...(c.at ? [`at ${Object.entries(c.at).map(([k, v]) => `${k} ${v}`).join(" ")}`] : []), ...(c.container ? [`container ${JSON.stringify(c.container)}`] : [])];

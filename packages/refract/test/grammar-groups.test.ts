@@ -82,10 +82,12 @@ describe("2. rejected", () => {
     expect(rejected(part({ at: { md: {} } }))).toContain("shape.empty | an empty breakpoint block");
   });
   it("an at key that is a range or a width names the when form", () => {
-    expect(rejected(part({ at: { "max-md": css } }))).toContain('when: [{ if: { at: { max: "md" } }');
-    expect(rejected(part({ at: { "768px": css } }))).toContain("breakpoints: { md: 768 }");
+    // a maximum is a key since Q1031 ("max-md", "max-[700px]"); only-… and min-… are not
+    expect(rejected(part({ at: { "only-md": css } }))).toContain('when: [{ if: { at: { only: "md" } }');
+    // a literal width is a key since M1.T6.S28 (Q1016): a unitless one is the error
+    expect(rejected(part({ at: { "768": css } }))).toContain('write "768px"');
     expect(rejected(part({ at: { "min-md": css } }))).toContain('write "md"');
-    expect(rejected(part({ at: { 768: css } }))).toContain("breakpoints: { md: 768 }");
+    expect(rejected(part({ at: { "max-[768]": css } }))).toContain("max-[699px]");
     expect(rejected(part({ at: { "@card": css } }))).toContain("@<container>/<size>");
   });
   it("sets is not state content; a foundation mixin's state block takes no vars", () => {
@@ -107,7 +109,7 @@ describe("2. rejected", () => {
   it("at keys: the container half is guarded too; a range-named breakpoint says so", () => {
     expect(rejected(part({ at: { "@card/max-md": css } }))).toContain("a breakpoint may not be named so");
     expect(rejected(part({ at: { "@card/768": css } }))).toContain("is a width");
-    expect(rejected(part({ at: { "max-md": css } }))).toContain("a breakpoint may not be named so");
+    expect(rejected(part({ at: { "only-md": css } }))).toContain("a breakpoint may not be named so");
   });
   it("container: false is an error that says to leave it out", () => {
     expect(rejected(part({ container: false }))).toContain("leave container out");

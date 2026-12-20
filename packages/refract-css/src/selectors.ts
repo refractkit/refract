@@ -3,7 +3,7 @@
 //
 // The compound form is C20b's: a key with several alternatives (a state's members, an axis default's "absent or equal") is alone the `:where()` list, and next to other keys one `:is(…)` in the key's place; a one-member
 // key stays bare. Keys in C10's order (data, aria, axis, state, env `:dir()`, has), then the negation (Q238).
-import { attributeName, className, containerAnchorName, CORE_STATE_MEMBERS, kebab, modeAttributeName } from "@theme-registry/refract/adapter";
+import { attributeName, className, containerAnchorName, CORE_STATE_MEMBERS, kebab, modeAttributeName, boundPx } from "@theme-registry/refract/adapter";
 import { selectorItems } from "./specificity.js";
 import type { Condition, Container, Context, Core, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, SurfaceSubjects, Subject, ThemeModel, Within } from "@theme-registry/refract/adapter";
 
@@ -187,7 +187,7 @@ function wrappersOf(c: Condition, context: Context, prefix: string): string[] {
     const sorted = [...context.breakpoints].sort((a, b) => a.px - b.px);
     const find = (n: string) => sorted.find((b) => b.name === n) ?? bad(`the breakpoint ${n}`);
     const unit = (px: number): string => (context.queryUnit === "px" ? `${px}px` : `${px / 16}${context.queryUnit}`);
-    const t = rangeText(c.at, (n) => find(n).px, (n) => sorted.find((b) => b.px > find(n).px)?.px, unit);
+    const t = rangeText(c.at, (n) => boundPx(n, context) ?? bad(`the breakpoint ${n}`), (n) => sorted.find((b) => b.px > find(n).px)?.px, unit);
     if (t !== undefined) out.push(`@media ${t}`);
   }
   for (const [name, range] of Object.entries(c.container ?? {})) {

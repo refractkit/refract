@@ -5,6 +5,7 @@
 // modes where it sits among the rule's declarations (`at`): a value; a fallback reads the lower carrier's variable (its leaf, recursively); `unlisted` is
 // `revert-layer`: every winner of the property from the same cascade layer goes (Q890). A non-root part sits in its component's root (Q900).
 import { valueAt } from "../build/readers.js";
+import { boundPx } from "../model/bound-px.js";
 import { varyingAt } from "../model/varying-at.js";
 import { descendants, SHORTHANDS, twinsOf } from "../model/longhands.js";
 import type { Band, Computed, Condition, Expr, Rule, Source, StateInfo, Subject, ThemeModel, Varying } from "../model/types.js";
@@ -205,7 +206,7 @@ export function holdsIn(model: ThemeModel, part: string, when: Condition, ctx: P
   if (when.at !== undefined) {
     if (ctx.width === undefined) return false;
     const bp = [...model.context.breakpoints].sort((a, b) => a.px - b.px);
-    const px = (n: string) => bp.find((b) => b.name === n)?.px ?? Infinity;
+    const px = (n: string) => boundPx(n, model.context) ?? Infinity;
     if (!inRange(when.at, px, (n) => bp.find((b) => b.px > px(n))?.px, ctx.width)) return false;
   }
   for (const [name, r] of Object.entries(when.container ?? {})) {
@@ -435,6 +436,7 @@ export function contexts(model: ThemeModel, part: string): PartContext[] {
   const within = new Map<string, Reads>(), has = new Map<string, Reads>();
   const data = new Map<string, Set<string>>(), env = new Set<string>(), pseudo = new Set<string>();
   let dir = false, at = false;
+  const literalEdges = new Set<number>();
   const containers = new Set<string>(), modes = new Set<string>(), reads = new Set<string>();
   const walk = (e: Expr): void => {
     if (e.kind === "ref") reads.add(e.path);
@@ -447,7 +449,10 @@ export function contexts(model: ThemeModel, part: string): PartContext[] {
     own.add(model, { axis: c.axis, aria: c.aria, state: c.state } as Subject, component);
     for (const [k, v] of Object.entries(c.data ?? {})) data.set(k, (data.get(k) ?? new Set<string>()).add(v));
     for (const e of c.env ?? []) if (typeof e === "string") env.add(e); else dir = true;
-    if (c.at !== undefined) at = true;
+    if (c.at !== undefined) {
+      at = true;
+      for (const b of [c.at.min, c.at.max]) if (b !== undefined) literalEdges.add(boundPx(b, model.context) || 0); // a literal's edge; a name's is a breakpoint's already
+    }
     for (const n of Object.keys(c.container ?? {})) containers.add(n);
     if (c.pseudo !== undefined) pseudo.add(c.pseudo);
     for (const m of Object.keys(c.mode ?? {})) modes.add(m);
@@ -463,7 +468,7 @@ export function contexts(model: ThemeModel, part: string): PartContext[] {
   if (rs.some((r) => (r.condition.state?.all ?? []).includes("disabled")) && [...own.states].some((s) => POINTER.includes(s))) own.states.add("disabled");
   const root = `${component}.root`;
   if (partOf(part) !== "root" && !within.has(root)) within.set(root, new Reads());
-  const widths = at ? [0, ...[...model.context.breakpoints].map((b) => b.px)].sort((a, b) => a - b) : [undefined];
+  const widths = at ? [...new Set([0, ...model.context.breakpoints.map((b) => b.px), ...literalEdges])].sort((a, b) => a - b) : [undefined];
   const sizes = [...containers].map((n) => [n, [0, ...Object.values(containerSizes(model, n) ?? {})]] as const);
   const dims: (readonly [string, readonly unknown[]])[] = [
     ["own", own.choices()],

@@ -182,9 +182,14 @@ describe("76b. review fixes", () => {
     const [b] = fail(theme({ layout: { gutters: { base: 16, at: { base: 16 } } } }));
     expect(b).toMatchObject({ code: "name.reserved" });
     expect(b!.fix).toContain("base: … beside at");
-    for (const k of [">=lg", "<sm", "768px", "48rem", "768"]) {
+    for (const k of [">=lg", "<sm"]) {
       const [m] = fail(theme({ layout: { gutters: { base: 16, at: { [k]: 24 } } } }));
       expect(m!.fix, k).toContain("when:");
+    }
+    // a width is declared as a breakpoint (Q1030)
+    for (const k of ["768px", "48rem", "768"]) {
+      const [m] = fail(theme({ layout: { gutters: { base: 16, at: { [k]: 24 } } } }));
+      expect(m!.fix, k).toContain("declare it: breakpoints: { tablet: 700 }, then at: { tablet: … }");
     }
     pass(theme({ layout: { gutters: { base: 16, at: { "2xl": 24, md: 20 } } } }));
   });

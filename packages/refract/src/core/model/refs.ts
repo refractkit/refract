@@ -7,6 +7,8 @@ import { CORE_STATES } from "../grammar/conditions.js";
 import { isPlain, testHolds } from "../schema/builder.js";
 import type { AnyNode, ObjNode } from "../schema/index.js";
 import { STANDARD_BREAKPOINTS } from "./context.js";
+import { isWidth } from "../grammar/width.js";
+import { maxKeyBound } from "../grammar/width-key.js";
 
 type Seg = string | number;
 type Dict = Record<string, unknown>;
@@ -57,14 +59,18 @@ function collect(kind: NonNullable<AnyNode["reads"]>, v: unknown, path: Seg[], k
       if (typeof v === "string") push({ kind: "mixin", target: v });
       return;
     case "breakpoint":
-      if (typeof v === "string") push({ kind: "breakpoint", target: v });
+      // a literal width is no name: nothing to resolve (ADR 0002 decision 13)
+      if (typeof v === "string" && !isWidth(v)) push({ kind: "breakpoint", target: v });
       return;
     case "at-key": {
       if (typeof v !== "string") return;
       if (v.startsWith("@")) {
         const [container, size] = v.slice(1).split("/");
         if (container) push({ kind: "container", target: container, ...(size !== undefined && { part: size }) });
-      } else push({ kind: "breakpoint", target: v });
+      } else {
+        const bound = maxKeyBound(v) ?? v;
+        if (!isWidth(bound)) push({ kind: "breakpoint", target: bound });
+      }
       return;
     }
     case "container-size": {

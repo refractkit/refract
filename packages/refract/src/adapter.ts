@@ -26,3 +26,6 @@ export {
   anchorName, attributeName, camel, containerAnchorName, identifier, className, componentVarName, kebab, keyframesName, mixinVarName, modeAttributeName, partVarName, segments, toggleName,
 } from "./core/names/index.js";
 export { layerNames } from "./core/names/layers.js";
+/** A range bound (a breakpoint name or a px width) in px, and a range as its px interval: how an adapter reads an `at` range (ADR 0002 decision 13, Q1029). @experimental */
+export { boundPx } from "./core/model/bound-px.js";
+export { rangePx } from "./core/model/range-px.js";

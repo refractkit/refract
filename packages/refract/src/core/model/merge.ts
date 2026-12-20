@@ -28,6 +28,7 @@ import { STANDARD_BREAKPOINTS } from "./context.js";
 import { factsOf, hasPath, referencesOf, resolves } from "./refs.js";
 import type { Reference } from "./refs.js";
 import { near } from "./validate-refs.js";
+import { maxKeyBound } from "../grammar/width-key.js";
 
 type Dict = Record<string, unknown>;
 type Seg = PathSegment;
@@ -283,7 +284,8 @@ function condOf(kind: "states" | "at", name: string): Dict {
     const [container, size] = name.slice(1).split("/");
     return { container: { [container ?? ""]: size ?? "" } };
   }
-  return { at: name };
+  const max = maxKeyBound(name);
+  return max !== undefined ? { at: { max } } : { at: name };
 }
 function andOf(a: Dict, b: Dict): Dict | undefined {
   try {

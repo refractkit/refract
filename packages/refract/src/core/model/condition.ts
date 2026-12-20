@@ -6,6 +6,7 @@ import type { Message } from "../messages/index.js";
 import type { Condition as RawIf, TokenCondition as RawTokenIf } from "../types/raw-theme.generated.js";
 import type { Condition, Env, Range, StateSet, Subject, Within, Mut } from "./types.js";
 import { isObj } from "../is-obj.js";
+import { canonBound } from "../grammar/width-key.js";
 
 /** The key order of a canonical condition: the grammar's `if` keys (checked against `grammar/conditions.ts` by a test), then `pseudo`. */
 export const MODEL_CONDITION_KEYS = ["state", "aria", "axis", "mode", "at", "container", "data", "env", "has", "within", "pseudo"] as const;
@@ -50,8 +51,10 @@ function canonRange(path: string, r: Range): Range {
   checkKeys(path, r, ["only", "min", "max"]);
   const out: Mut<Range> = {};
   if (r.only !== undefined) out.only = r.only;
-  if (r.min !== undefined) out.min = r.min;
-  if (r.max !== undefined) out.max = r.max;
+  // a literal width is written as px, whatever it was written as (Q1029): one condition for one width
+  const bound = (b: string): string => (path === "if.at" ? canonBound(b) : b);
+  if (r.min !== undefined) out.min = bound(r.min);
+  if (r.max !== undefined) out.max = bound(r.max);
   return out;
 }
 const envKey = (e: Env): string => (typeof e === "string" ? e : `dir:${e.dir}`);

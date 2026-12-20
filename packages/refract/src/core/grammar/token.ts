@@ -106,7 +106,9 @@ const atKey = reads("at-key", str({
     v.startsWith("@")
       ? { problem: `${JSON.stringify(v)} is a container query, and a token's at map holds breakpoints only`, fix: `a container query lives on a part (at: { ${JSON.stringify(v)}: … } on a part)`, code: "name.invalid" }
       : /^[<>]/.test(v) || /^[0-9.]+(?:px|rem|em|vw)?$/.test(v)
-        ? { ...WHEN_RANGE, problem: `${JSON.stringify(v)} is a range or a length, and an at key is a breakpoint name` }
+        ? /^[0-9.]+(?:px|rem|em|vw)?$/.test(v)
+          ? { problem: `${JSON.stringify(v)} is a width, and a token's at key is a breakpoint name`, fix: "declare it: breakpoints: { tablet: 700 }, then at: { tablet: … }", code: "name.invalid" }
+          : { ...WHEN_RANGE, problem: `${JSON.stringify(v)} is a range, and an at key is a breakpoint name` }
         : invalid(v),
 }));
 

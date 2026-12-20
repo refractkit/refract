@@ -45,12 +45,19 @@ const sameWidth = (v: Record<string, unknown>): RefineIssue[] => {
   }
   return out;
 };
+const plainName = name();
+/** A breakpoint's name is not shaped like a width: `"40em"` in an `at` key would be the width, so the name would never be read (Q1016). */
+const bpName = str({
+  ...plainName.opts,
+  pattern: /^(?!\d*\.?\d+(?:px|rem|em)$)[A-Za-z0-9][A-Za-z0-9_-]*$/,
+  patternMsg: (v): IssueText => (/^\d*\.?\d+(?:px|rem|em)$/.test(v) ? { problem: `${JSON.stringify(v)} is shaped like a width, so an at key would read it as one`, fix: `name it for what it is (breakpoints: { tablet: ${JSON.stringify(parseFloat(v) * (v.endsWith("px") ? 1 : 16))} })`, code: "name.invalid" } : plainName.opts.patternMsg!(v)),
+});
 /** `breakpoints`: name → min-width. */
 export const BREAKPOINTS = def("Breakpoints", () =>
   choice(
     [
       [{ type: "boolean" }, lit(true, { msg: () => ({ problem: "breakpoints: false is not a form", fix: "write true (Tailwind's set), the widths (breakpoints: { md: 768 }), or remove it" }) })],
-      [{ type: "object" }, rec(name(), width, { what: "breakpoints (name → min-width)", kebabUnique: true, absenceMeans: true, minProps: EMPTY("breakpoints", "write the widths (breakpoints: { md: 768 }), or remove it"), refine: sameWidth })],
+      [{ type: "object" }, rec(bpName, width, { what: "breakpoints (name → min-width)", kebabUnique: true, absenceMeans: true, minProps: EMPTY("breakpoints", "write the widths (breakpoints: { md: 768 }), or remove it"), refine: sameWidth })],
     ],
     { expect: "true (Tailwind's set) or the widths (name → min-width)" },
   ),

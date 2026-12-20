@@ -6,7 +6,7 @@
 // for every part, ADR 0007 decision 6); ties across parts by the `at` range's edges, then part order (P4); inside one part two rules with one key reading the same axes with different
 // values (never on one element together) follow the `at` edges, then the values as written; else the part's `Rule.order`. A rule's hover-media selector comes before its plain one.
 // Inside a rule the component variables print first (`--…`, the golden's), then the declarations in composed order; `compose` itself keeps the authored order.
-import { className } from "@theme-registry/refract/adapter";
+import { boundPx, className } from "@theme-registry/refract/adapter";
 import type { Core, PrintContext, Rule, ThemeModel } from "@theme-registry/refract/adapter";
 import { forcedColorsFixes } from "./forced-colors.js";
 import { layerNames } from "./layers.js";
@@ -196,7 +196,7 @@ export function printOrder(model: ThemeModel, core: Core, composed: readonly Rul
   const edges = (r: Rule): [number, number] => {
     const at = r.condition.at;
     if (at === undefined) return [-1, -1];
-    const px = (n: string | undefined, d: number): number => (n === undefined ? d : (bps.find((b) => b.name === n)?.px ?? d));
+    const px = (n: string | undefined, d: number): number => (n === undefined ? d : (boundPx(n, model.context) ?? d));
     const next = (n: string): number => bps[bps.findIndex((b) => b.name === n) + 1]?.px ?? Infinity;
     return at.only !== undefined ? [px(at.only, 0), next(at.only)] : [px(at.min, 0), px(at.max, Infinity)];
   };

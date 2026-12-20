@@ -4,6 +4,7 @@
 import type { Catalogue, MergedShort } from "./catalogue.js";
 import { kebab } from "./names/kebab.js";
 import { nearest } from "./schema/nearest.js";
+import { isWidth } from "./grammar/width.js";
 import { BASE_KINDS } from "./kinds.js";
 import type { KindSpec, Subsystem } from "./subsystem.js";
 import type { CssJoin } from "./types/raw-theme.generated.js";
@@ -294,7 +295,14 @@ interface Into {
 /** One prefix into the condition it adds, or the reason it is not one. */
 function readPrefix(p: string, env: ApplyEnv, into: Into): { problem: string; fix: string } | undefined {
   const onOff = env.onOff ?? [];
-  if (/^(?:min|max)-\[.+\]$/.test(p)) return { problem: `${q(p)} is a literal width, not supported yet`, fix: "use a breakpoint (md:, max-md:) until literal widths arrive (M1.T6.S28)" };
+  const literal = /^(min|max)-\[(.*)\]$/.exec(p);
+  if (literal) {
+    const [, side, width] = literal as unknown as [string, "min" | "max", string];
+    if (!isWidth(width)) return { problem: `${q(p)} is not a width`, fix: `write ${side}-[700px]: a number and px, rem or em (a breakpoint is ${side === "min" ? "md:" : "max-md:"})` };
+    if (into.at?.[side] !== undefined) return { problem: side === "min" ? `two breakpoints in one utility (${into.at.min} and ${width})` : `two max breakpoints in one utility`, fix: "keep one" };
+    into.at = { ...into.at, [side]: width };
+    return undefined;
+  }
   const maxBp = /^max-([A-Za-z0-9_-]+)$/.exec(p);
   if (maxBp && env.breakpoints.includes(maxBp[1]!)) {
     if (into.at?.max !== undefined) return { problem: `two max breakpoints in one utility`, fix: "keep one" };

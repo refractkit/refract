@@ -13,6 +13,8 @@ import { formatPath } from "../schema/path.js";
 import { canonicalize, conditionKey, ConditionError, parseIf } from "./condition.js";
 import { checkSelectorKey, endsInPseudoElement, splitSelector } from "./selector.js";
 import { cssExpr, ValueError } from "./tokens.js";
+import { widthPx } from "../grammar/width.js";
+import { canonBound, maxKeyBound } from "../grammar/width-key.js";
 import type { AxisInfo, Condition, Context, Declaration, Env, Mut, Owner, Range, SetsRef, Source, StateSet, Subject, Token, Within } from "./types.js";
 
 type Dict = Record<string, unknown>;
@@ -244,7 +246,8 @@ const setsOf = (v: unknown): SetsRef | undefined =>
 /** `@card/md` → the container condition; anything else is a breakpoint name (a minimum). */
 const atKey = (k: string): Condition => {
   const m = /^@([^/]+)\/(.+)$/.exec(k);
-  return m ? { container: { [m[1]!]: { min: m[2]! } } } : { at: { min: k } };
+  const max = maxKeyBound(k);
+  return m ? { container: { [m[1]!]: { min: m[2]! } } } : max !== undefined ? { at: { max } } : { at: { min: canonBound(k) } };
 };
 
 /** The `cascade.has-nesting` note of a condition read in a `nests: true` component (Q908): a `has` or a `within.has` matches through any nested instance, whatever part it reads. */
@@ -575,7 +578,7 @@ type Cut = Condition | "drop" | { readonly clash: string };
 
 /** A range as its px interval, with the names it can be written with; undefined when a name is unknown. */
 function interval(r: Range, names: readonly [string, number][]): [number, number] | undefined {
-  const px = (n: string): number | undefined => names.find((x) => x[0] === n)?.[1];
+  const px = (n: string): number | undefined => widthPx(n) ?? names.find((x) => x[0] === n)?.[1];
   let lo = 0;
   let hi = Infinity;
   if (r.only !== undefined) {
@@ -601,7 +604,8 @@ function cutRange(a: Range, b: Range, names: readonly [string, number][]): Range
   const at = names.findIndex((x) => x[1] === lo);
   // one band is written { only } (Q497), so it folds with an own { only } entry
   if (at >= 0 && names[at + 1]?.[1] === hi) return { only: names[at]![0] };
-  const name = (v: number): string | undefined => names.find((x) => x[1] === v)?.[0];
+  const literal = (v: number): string | undefined => [a.min, a.max, b.min, b.max].find((x) => x !== undefined && widthPx(x) === v);
+  const name = (v: number): string | undefined => names.find((x) => x[1] === v)?.[0] ?? literal(v);
   return { ...(lo > 0 && { min: name(lo)! }), ...(hi < Infinity && { max: name(hi)! }) };
 }
 type Map1 = Readonly<Record<string, string | true>>;

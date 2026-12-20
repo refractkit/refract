@@ -9,6 +9,7 @@ import { arr, atomic, bool, choice, def, lit, nil, num, obj, oneOf, opt, reads, 
 import type { AnyNode, ArrNode, Case, DefNode, IssueText, ObjNode, Prop, RefineIssue, RefineRule } from "../schema/builder.js";
 import { kebab } from "../names/index.js";
 import { name } from "./names.js";
+import { isWidth, WIDTH_SOURCE } from "./width.js";
 
 /** The core states by state band (ADR 0004 decision 7), each band in its position order (conventions section 3). camelCase (Q281). One source: `CORE_STATES` and the model's bands come from it. */
 export const CORE_BANDS = {
@@ -367,12 +368,30 @@ const MODE = def("ModeCondition", () =>
 );
 
 /** A range over named widths (ADR 0002 decision 13, Q422): a name (= min), `{ max }`, `{ only }`, `{ min, max }`; `{ min }` alone is the name. */
-const range = (what: string, example: string) => {
-  const nm = () => (what === "breakpoint" ? reads("breakpoint", name()) : name());
+const range = (what: string, example: string, literals = true) => {
+  // a breakpoint bound may be a literal width (Q1016); `only` is a name, a literal has no next breakpoint
+  const plain = name();
+  const tokenWidth = (v: string): IssueText => ({ problem: `${JSON.stringify(v)} is a width, and a token's at holds breakpoint names`, fix: "declare it: breakpoints: { tablet: 700 }, then at: { tablet: … }", code: "name.invalid" });
+  const nm = () =>
+    what !== "breakpoint"
+      ? name()
+      : literals
+        ? reads("breakpoint", str({ ...plain.opts, pattern: new RegExp(`^(?:${WIDTH_SOURCE}|[A-Za-z0-9][A-Za-z0-9_-]*)$`) }))
+        : reads("breakpoint", str({ ...plain.opts, pattern: new RegExp(`^(?!${WIDTH_SOURCE}$)[A-Za-z0-9][A-Za-z0-9_-]*$`), patternMsg: (v): IssueText => (isWidth(v) ? tokenWidth(v) : plain.opts.patternMsg!(v)) }));
+  const only = () =>
+    what === "breakpoint"
+      ? reads("breakpoint", str({
+          ...plain.opts,
+          pattern: new RegExp(`^(?!${WIDTH_SOURCE}$)[A-Za-z0-9][A-Za-z0-9_-]*$`),
+          patternMsg: (v): IssueText => (isWidth(v)
+            ? !literals ? tokenWidth(v) : { problem: `only takes a breakpoint name: ${JSON.stringify(v)} is a width, and a width has no next breakpoint`, fix: `write a name ({ only: "md" }), or a range of widths ({ min: ${JSON.stringify(v)}, max: "900px" })`, code: "name.invalid" }
+            : plain.opts.patternMsg!(v)),
+        }))
+      : name();
   return choice(
     [
       [{ type: "string" }, nm()],
-      [{ has: ["only"] }, obj({ only: req(nm()) }, { what: `{ only: <${what}> }`, where: "{ only } (no other key)" })],
+      [{ has: ["only"] }, obj({ only: req(only()) }, { what: `{ only: <${what}> }`, where: "{ only } (no other key)" })],
       [
         { has: ["min"] },
         obj(
@@ -409,6 +428,8 @@ const range = (what: string, example: string) => {
   );
 };
 const AT = range("breakpoint", '"md"');
+/** A token's and a structure's `at`: names only; a width is declared as a breakpoint (Q1030). */
+const TOKEN_AT = range("breakpoint", '"md"', false);
 const CONTAINER = reads("container", rec(name(), range("container size", '"md"'), {
   what: "container → size",
   typeHint: (v) => (typeof v === "string" ? `name the container: container: { card: "${v}" }` : undefined),
@@ -624,7 +645,7 @@ export const TOKEN_CONDITION = def(
   "TokenCondition",
   () =>
     obj(
-      { at: opt(AT) },
+      { at: opt(TOKEN_AT) },
       {
         what: "a token condition",
         where: "a token's condition (key: at)",
@@ -656,7 +677,7 @@ export const STRUCTURE_CONDITION = def(
   "StructureCondition",
   () =>
     obj(
-      { at: opt(AT) },
+      { at: opt(TOKEN_AT) },
       {
         what: "a structure condition",
         where: "a structure's condition (key: at)",
@@ -1279,22 +1300,29 @@ const SHAPE_EMPTY = (what: string, fix: string): { n: 1; msg: IssueText; inParti
 const NAME_RE = "[A-Za-z0-9][A-Za-z0-9_-]*";
 
 const RANGE_GUARD = "(?!(?:max|min|only)-|\\d+(?:px|rem|em)?$)";
+const LITERAL_KEY = `${WIDTH_SOURCE}|max-\\[${WIDTH_SOURCE}\\]|max-${NAME_RE}`;
 const atName = name();
-/** A key of an `at` group: a breakpoint name (the `name()` rule, = min) or `@<container>/<size>`. Ranges are `when` entries. */
+/** A key of an `at` group: a minimum (a breakpoint name, the `name()` rule, or a width), a maximum (`max-md`, `max-[700px]`) or `@<container>/<size>`. Other ranges are `when` entries. */
 const atKey = reads("at-key", str({
   ...atName.opts,
   what: "a breakpoint name or @<container>/<size>",
-  pattern: new RegExp(`^(?:${RANGE_GUARD}${NAME_RE}|@${NAME_RE}/${RANGE_GUARD}${NAME_RE})$`),
+  pattern: new RegExp(`^(?:${LITERAL_KEY}|${RANGE_GUARD}${NAME_RE}|@${NAME_RE}/${RANGE_GUARD}${NAME_RE})$`),
   patternMsg(v): IssueText {
     const w = JSON.stringify(v);
     const size = v.startsWith("@") ? (v.split("/")[1] ?? "") : v;
     const entry = (cond: string) => `write a when entry: when: [{ if: { ${v.startsWith("@") ? `container: { ${v.slice(1).split("/")[0]}: ` : "at: "}${cond}${v.startsWith("@") ? " }" : ""} }, css: { … } }]`;
+    if (!v.startsWith("@")) {
+      if (/^\d*\.?\d+$/.test(v)) return { problem: `${w} is a width with no unit`, fix: `write ${JSON.stringify(`${v}px`)} (px, rem or em)` };
+      if (/^max-\[.*\]$/.test(v)) return { problem: `${w} is not a width`, fix: 'write max-[699px] (a number and px, rem or em)' };
+      const min = /^min-\[(.*)\]$/.exec(v);
+      if (min) return { problem: `${w} is a range; a width in an at group is already a min`, fix: `write ${JSON.stringify(min[1])}` };
+    }
     const range = /^(max|min|only)-(.+)$/.exec(size);
     if (range) {
       if (range[1] === "min") return { problem: `${w} is a range; a name in an at group is already a min (a breakpoint may not be named so)`, fix: `write ${JSON.stringify(v.startsWith("@") ? `${v.split("/")[0]}/${range[2]}` : range[2])}` };
-      return { problem: `${w} is a range; an at group holds minimums only (a breakpoint may not be named so)`, fix: entry(`{ ${range[1]}: ${JSON.stringify(range[2])} }`) };
+      return { problem: v.startsWith("@") ? `${w} is a range; an at group holds minimums only (a breakpoint may not be named so)` : `${w} is a range; an at group holds a minimum ("md", "700px") or a maximum ("max-md", "max-[700px]"), not ${range[1]} (a breakpoint may not be named so)`, fix: entry(`{ ${range[1]}: ${JSON.stringify(range[2])} }`) };
     }
-    if (/^\d+(?:px|rem|em)?$/.test(size)) return { problem: `${w} is a width; an at group is keyed by breakpoint name`, fix: "name the width where breakpoints are declared (breakpoints: { md: 768 }) and write at: { md: { … } }" };
+    if (/^\d+(?:px|rem|em)?$/.test(size)) return { problem: `${w} is a width; a container's at key is a size name`, fix: "declare the width as a size in the container's sizes (containers: { card: { sizes: { wide: 700 } } }) and write @card/wide" };
     if (v.startsWith("@")) return { problem: `${w} is not a container breakpoint`, fix: 'write @<container>/<size> ("@card/md")' };
     return atName.opts.patternMsg!(v);
   },

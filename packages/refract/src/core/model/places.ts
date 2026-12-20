@@ -3,6 +3,8 @@
 // `env`), `not: ["disabled"]` on the hover and active entries of a part that has a disabled entry (Q238, Q870), two authored entries of
 // one identity (`condition.duplicate`) and a `before` / `after` with no `content` (A0004.2). The order pass (T5.S3) sorts on these keys.
 import { STATE_ARIA } from "../grammar/conditions.js";
+import { widthPx } from "../grammar/width.js";
+import { boundPx } from "./bound-px.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
@@ -143,6 +145,36 @@ export function findDuplicates(entries: readonly Entry[], context: Context): Mes
     const text = conditionText(e.condition, textOptions(context, component));
     const depth = e.condition.within?.depth !== first.condition.within?.depth ? " (they differ only in within.depth, a print setting that is not part of the condition)" : "";
     out.push({ ...msg("condition.duplicate", e.source, `this entry (${text}) is the same entry as ${first.source}: one condition, written twice${depth}`, `merge the two into ${first.source}`), sources: [{ path: first.source }] });
+  }
+  return out;
+}
+
+/**
+ * The checks of an entry's width range that need the theme's breakpoints (ADR 0002 decision 13, Q1016): a literal width equal to a declared breakpoint is a note
+ * naming it; a range whose min is not below its max, or `max` 0, matches no width (`condition.range-empty`); a min of 0 holds everywhere (a note). A bound is read in px.
+ */
+export function rangeChecks(entries: readonly Entry[], context: Context, applied: ReadonlyMap<string, unknown> = new Map()): Message[] {
+  const out: Message[] = [];
+  for (const e of entries) {
+    const at = e.condition.at;
+    if (at === undefined) continue;
+    // an entry `apply` wrote: the note says the prefix to write (`md:`), not the key
+    const inApply = [...applied.keys()].some((p) => e.source === p || e.source.startsWith(`${p}.`) || e.source.startsWith(`${p}[`));
+    const lo = at.min === undefined ? undefined : boundPx(at.min, context);
+    const hi = at.max === undefined ? undefined : boundPx(at.max, context);
+    const written = conditionText(e.condition, textOptions(context));
+    if (hi === 0 || (lo !== undefined && hi !== undefined && lo >= hi)) {
+      out.push(msg("condition.range-empty", e.source, `${written}: the range matches no width (${at.min !== undefined && at.max !== undefined ? `min ${JSON.stringify(at.min)} is not below max ${JSON.stringify(at.max)}` : `max ${JSON.stringify(at.max)} is 0`}); a max is exclusive`, "write a min below the max"));
+      continue;
+    }
+    if (at.min !== undefined && lo === 0 && widthPx(at.min) !== undefined) out.push(msg("condition.literal-width-zero", e.source, `${JSON.stringify(at.min)} as a minimum holds at every width`, "write the declarations in css"));
+    for (const side of ["min", "max"] as const) {
+      const w = at[side];
+      const bp = w === undefined || widthPx(w) === undefined ? undefined : context.breakpoints.find((b) => b.px === widthPx(w));
+      if (bp === undefined) continue;
+      const name = side === "min" ? (inApply ? `${bp.name}:` : JSON.stringify(bp.name)) : inApply ? `max-${bp.name}:` : JSON.stringify(`max-${bp.name}`);
+      out.push(msg("condition.literal-width-is-breakpoint", e.source, `${JSON.stringify(w)} is the width of the breakpoint ${JSON.stringify(bp.name)}`, `write ${name}`));
+    }
   }
   return out;
 }

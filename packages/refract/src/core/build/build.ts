@@ -37,7 +37,7 @@ import { checkMemberSpelling } from "../model/state-spelling.js";
 import { responsive } from "../model/responsive.js";
 import { axesRegistry, checkComponentNames, checkGlobalNames, composeEntries, lowerComponents, lowerGlobals } from "../model/components.js";
 import type { Entry } from "../model/components.js";
-import { findDuplicates, placeParts, pseudoContent } from "../model/places.js";
+import { findDuplicates, rangeChecks, placeParts, pseudoContent } from "../model/places.js";
 import { componentRules, orderFacts, globalRules, orderContext, siteOrder } from "../model/order.js";
 import { varyingRules } from "../model/varying.js";
 import { disabledPaint } from "../model/paint.js";
@@ -856,7 +856,7 @@ const rulesStage: StageFn = (s) => {
   s.context = { ...s.context, ...orderFacts(s.context, t) };
   // each part's composed list (the mixins' contributions folded in, S0 §2); band, order and the overlap error run on it (T5.S2/S3)
   const composed = composeEntries(s.entries, t, s.context, { siteOrder: siteOrder(s.context) });
-  emit(s, [...findDuplicates(s.entries, s.context), ...composed.messages, ...checkComponentNames(t, s.context), ...pseudoContent(composed.composed)]);
+  emit(s, [...findDuplicates(s.entries, s.context), ...rangeChecks(s.entries, s.context, s.applyOrigins), ...composed.messages, ...checkComponentNames(t, s.context), ...pseudoContent(composed.composed)]);
   // each composed entry's band, position and env layer, and `not: ["disabled"]` (T5.S2); the order pass sorts on them (T5.S3)
   s.composed = placeParts(composed.composed, s.context);
   // the order pass (T5.S3): part and mixin rules beside the structure rules; printers read part rules from T6
@@ -880,7 +880,7 @@ const rulesStage: StageFn = (s) => {
   emit(s, globalVaried.messages);
   // the same two checks on the global elements (Q931)
   emit(s, statePaint(placeParts(elementParts(globals.entries), s.context), s.context));
-  emit(s, [...globals.messages, ...findDuplicates(globals.entries, s.context), ...checkGlobalNames(t, s.config?.prefix), ...globalOrdered.messages]);
+  emit(s, [...globals.messages, ...findDuplicates(globals.entries, s.context), ...rangeChecks(globals.entries, s.context, s.applyOrigins), ...checkGlobalNames(t, s.config?.prefix), ...globalOrdered.messages]);
   // a scoped child changes values, not structure (ADR 0001 decision 9): a rule its parent does not have, or one it lacks, is an error at the setting
   if (s.theme!.kind !== "unscoped" && s.stages!.length > 1) {
     const parent = s.stages![s.stages!.length - 2]!;

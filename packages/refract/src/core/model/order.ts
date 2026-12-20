@@ -15,6 +15,7 @@ import { canBothMatch, findOverlaps } from "./overlap.js";
 import { holds, placeOf, placeParts, POINTER, pseudoContent, textOptions } from "./places.js";
 import type { Placed, PlacedPart } from "./places.js";
 import { BANDS } from "./types.js";
+import { widthPx } from "../grammar/width.js";
 import type { Condition, Context, Declaration, Range, ReadForm, Rule, Subject, Within } from "./types.js";
 
 type Dict = Record<string, unknown>;
@@ -74,7 +75,7 @@ export function orderContextOf(context: Context): OrderContext {
 }
 
 function interval(r: Range, edges: readonly [string, number][]): [number, number] | undefined {
-  const px = (n: string) => edges.find((x) => x[0] === n)?.[1];
+  const px = (n: string) => widthPx(n) ?? edges.find((x) => x[0] === n)?.[1];
   let lo = 0;
   let hi = Infinity;
   if (r.only !== undefined) {

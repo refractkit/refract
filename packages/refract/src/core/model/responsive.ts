@@ -14,6 +14,7 @@ import { formatPath } from "../schema/path.js";
 import { horizontalOf, isLeaf, overlapsHorizontal } from "./longhands.js";
 import { canonicalize, conditionKey } from "./condition.js";
 import type { Entry } from "./components.js";
+import { boundPx } from "./bound-px.js";
 import type { AxisInfo, Condition, Context, Declaration, Range } from "./types.js";
 
 type Dict = Record<string, unknown>;
@@ -70,13 +71,14 @@ const axisValue = (c: Condition, a: string): string | undefined => {
 };
 const stripped = (c: Condition): Condition => { const { at: _a, container: _c, ...rest } = c as Dict; return rest as Condition; };
 
-/** `r ∩ [bp, ∞)` over the breakpoints in order; undefined when empty. */
-function intersect(r: (Range & { only?: string }) | undefined, bp: string, order: readonly string[]): Range | undefined {
-  const i = order.indexOf(bp);
+/** `r ∩ [bp, ∞)` by px (a bound is a breakpoint name or a literal width); undefined when empty. */
+function intersect(r: (Range & { only?: string }) | undefined, bp: string, context: Pick<Context, "breakpoints">): Range | undefined {
+  const at = boundPx(bp, context) ?? 0;
+  const px = (n: string): number => boundPx(n, context) ?? 0;
   if (r === undefined) return { min: bp };
-  if (r.only !== undefined) return order.indexOf(r.only) >= i ? r : undefined;
-  const min = r.min !== undefined && order.indexOf(r.min) > i ? r.min : bp;
-  if (r.max !== undefined && order.indexOf(r.max) <= order.indexOf(min)) return undefined;
+  if (r.only !== undefined) return px(r.only) >= at ? r : undefined;
+  const min = r.min !== undefined && px(r.min) > at ? r.min : bp;
+  if (r.max !== undefined && px(r.max) <= px(min)) return undefined;
   return { ...r, min };
 }
 
@@ -149,7 +151,7 @@ export function responsive(raw: Dict, entries: readonly Entry[], context: Pick<C
             };
             // the generated axis read: on the part itself when it carries the axis, else through a `within` on the carrier
             const read = (cc: Condition): Condition | undefined => {
-              const at = intersect(cc.at as Range | undefined, bp, order);
+              const at = intersect(cc.at as Range | undefined, bp, context);
               if (at === undefined) return undefined;
               const r: Dict = { ...cc, at };
               if (s.within === undefined) r["axis"] = { ...(cc.axis ?? {}), [g]: v };
@@ -157,7 +159,7 @@ export function responsive(raw: Dict, entries: readonly Entry[], context: Pick<C
               else return undefined;
               return r as Condition;
             };
-            const atWeight = (cc: Condition): number => (cc.at?.min !== undefined ? order.indexOf(cc.at.min) + 1 : (cc.at as { only?: string } | undefined)?.only !== undefined ? order.indexOf((cc.at as { only: string }).only) + 1 : 0);
+            const atWeight = (cc: Condition): number => (cc.at?.min !== undefined ? (boundPx(cc.at.min, context) ?? 0) + 1 : (cc.at as { only?: string } | undefined)?.only !== undefined ? (boundPx((cc.at as { only: string }).only, context) ?? 0) + 1 : 0);
             const key = conditionKey(s.rest);
             const mine = valued.filter((e) => e.part === s.part && axisValue(e.condition, ax.name) === v && conditionKey(stripped(withoutAxis(e.condition, ax.name))) === key);
             const baseSet = own.filter((e) => e.part === s.part && axisValue(e.condition, ax.name) === undefined && conditionKey(stripped(e.condition)) === key);
