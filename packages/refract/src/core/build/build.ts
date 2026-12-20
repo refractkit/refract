@@ -70,6 +70,7 @@ import type { BrandReport, BuildSummary } from "./padding.js";
 import { brandChanges, withBrandMode } from "./brand-mode.js";
 import { islandScope } from "./island.js";
 import { classWriter, manifestOf } from "./manifest.js";
+import { RUNTIME_SOURCE } from "./runtime.js";
 import { diagnosticsOf } from "./diagnostics.js";
 import type { Printed } from "./manifest.js";
 
@@ -923,6 +924,21 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       if (result.printed !== undefined) printedBy[instance.name] = result.printed;
     }),
   );
+  // the runtime the helper modules share: printed once, by the class side's writer, into its folder (ADR 0005 decision 4, Q261). Added before the shared-output check below, so a clash with another instance's file is caught there;
+  // an adapter that prints its own `_runtime.js` clashes with it and fails alone. It is listed in no `outputs` (the golden manifest has none). A build with no class side (json, styled-components only) prints none (Q980).
+  const classSide = classWriter(config.adapters.flatMap((x) => (printedBy[x.name] === undefined || files[x.name] === undefined ? [] : [printedBy[x.name]!])));
+  if (classSide !== undefined) {
+    const mine = files[classSide.instance.name]!;
+    if (Object.prototype.hasOwnProperty.call(mine, "_runtime.js")) {
+      const i = config.adapters.indexOf(classSide.instance);
+      const m = msg("config.shared-output", formatPath(["adapters", i]), `the instance ${classSide.instance.name} prints its own _runtime.js, the name of the runtime the build writes for the class side`, "rename the file in the adapter");
+      order.set(m, i);
+      found.push(m);
+      delete files[classSide.instance.name];
+      delete measured[classSide.instance.name];
+      delete printedBy[classSide.instance.name];
+    } else mine["_runtime.js"] = RUNTIME_SOURCE;
+  }
   // two instances never write one file (ADR 0010 decision 11, Q936): checked over the whole list as written, in written order. The later of two that meet fails alone; an instance that failed
   // owns nothing, and an instance is checked whole before it owns any of its files. A path that is another's folder meets it too (a file cannot also be a folder).
   const taken: { key: string; target: string; i: number }[] = [];

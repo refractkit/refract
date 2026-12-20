@@ -65,7 +65,7 @@ describe("the token layer, against the golden's", () => {
   it("builds the worked example with no error and prints theme.css", async () => {
     const { r, file } = await run(await worked());
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
-    expect(Object.keys(r.outputs["css"]!)).toEqual(["theme.css", "derivations.js", "derivations.d.ts"]);
+    expect(Object.keys(r.outputs["css"]!)).toEqual(["theme.css", "derivations.js", "derivations.d.ts", "_runtime.js"]);
     expect(file.startsWith(layerStatement())).toBe(true);
   });
   it("is equal per block and per declaration, in order, to the golden's (toggle lines as Q825)", async () => {
@@ -362,7 +362,7 @@ describe("what a token prints as", () => {
   });
   it("an island brand prints its own file, scopes/<name>.css, and no note (step 128b)", async () => {
     const { r } = await run(theme({ brands: { ocean: { route: "island", colors: { ink: "#0369a1" } } } }));
-    expect(Object.keys(r.outputs["css"]!)).toEqual(["scopes/ocean.css", "theme.css"]);
+    expect(Object.keys(r.outputs["css"]!)).toEqual(["scopes/ocean.css", "theme.css", "_runtime.js"]);
     expect(r.messages.find((m) => m.path === "brands.ocean" && m.code === "css.not-yet")).toBeUndefined();
   });
 });

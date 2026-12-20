@@ -52,7 +52,7 @@ describe("1. refract build", () => {
     const css = readFileSync(join(dir, "refract", "theme.css"), "utf8");
     expect(css).toContain("--acme-colors-ink");
     expect(css).toMatch(/--acme-[a-z-]*spacing/);
-    expect(r.out).toMatch(/wrote 5 files to \.\/refract/); // theme.css, derivations.js and its types, manifest.json, diagnostics.json
+    expect(r.out).toMatch(/wrote 6 files to \.\/refract/); // theme.css, derivations.js and its types, _runtime.js, manifest.json, diagnostics.json
   });
 
   it("with no config file and a theme.json the defaults build it", async () => {
@@ -85,7 +85,7 @@ describe("2. --json, exit codes", () => {
     expect(r.code).toBe(0);
     expect(e).toMatchObject({ command: "build", ok: true, counts: { error: 0 }, findings: [], result: { out: "./refract" } });
     expect(typeof e["refract"]).toBe("string");
-    expect(e["result"].files).toEqual([{ path: "refract/theme.css", bytes: expect.any(Number) }, { path: "refract/derivations.js", bytes: expect.any(Number) }, { path: "refract/derivations.d.ts", bytes: expect.any(Number) }, { path: "refract/manifest.json", bytes: expect.any(Number) }, { path: "refract/diagnostics.json", bytes: expect.any(Number) }]);
+    expect(e["result"].files).toEqual([{ path: "refract/theme.css", bytes: expect.any(Number) }, { path: "refract/derivations.js", bytes: expect.any(Number) }, { path: "refract/derivations.d.ts", bytes: expect.any(Number) }, { path: "refract/_runtime.js", bytes: expect.any(Number) }, { path: "refract/manifest.json", bytes: expect.any(Number) }, { path: "refract/diagnostics.json", bytes: expect.any(Number) }]);
   });
 
   it("a theme error is exit 1 with the message in `messages`, and ok is false", async () => {
@@ -212,7 +212,7 @@ describe("4. an adapter instance that fails fails alone", () => {
     expect(e["ok"]).toBe(false);
     expect(e["messages"].some((m: { code: string }) => m.code === "adapter.not-installed")).toBe(true);
     expect(existsSync(join(dir, "refract", "theme.css"))).toBe(true);
-    expect(e["result"].files.map((f: { path: string }) => f.path)).toEqual(["refract/theme.css", "refract/derivations.js", "refract/derivations.d.ts", "refract/manifest.json", "refract/diagnostics.json"]);
+    expect(e["result"].files.map((f: { path: string }) => f.path)).toEqual(["refract/theme.css", "refract/derivations.js", "refract/derivations.d.ts", "refract/_runtime.js", "refract/manifest.json", "refract/diagnostics.json"]);
   });
 
   it("a second instance of one adapter prints under its name", async () => {
@@ -338,7 +338,7 @@ describe("6. review fixes (Q768-Q773)", () => {
     const dir = project({ "refract.config.json": config, "a.json": THEME, "b.json": THEME, "package.json": '{"name":"app"}' });
     const r = await run(dir, "build");
     expect(r.code).toBe(0);
-    expect(r.out).toMatch(/wrote 10 files to \.\/refract, \.\/refract-b/);
+    expect(r.out).toMatch(/wrote 12 files to \.\/refract, \.\/refract-b/);
     expect(existsSync(join(dir, "refract-b", "theme.css"))).toBe(true);
   });
 
@@ -378,7 +378,7 @@ describe("6. review fixes (Q768-Q773)", () => {
     const theme = JSON.stringify({ format: 2, colors: { brand: { base: "#0a5", live: true }, soft: { ref: "colors.brand", modifiers: [{ alpha: 0.5 }] }, one: { base: "#a50", live: true } } });
     const out = (await run(project({ "refract.config.json": CONFIG, "theme.json": theme, "package.json": '{"name":"app"}' }), "build")).out;
     expect(out).toContain("live: colors.brand (2 tokens), colors.one (1 token): printed over the seed's variable, re-resolved by the browser");
-    expect(out.indexOf("live: ")).toBeLessThan(out.indexOf("wrote 5 files"));
+    expect(out.indexOf("live: ")).toBeLessThan(out.indexOf("wrote 6 files"));
     expect((await run(project({ "refract.config.json": CONFIG, "theme.json": THEME, "package.json": '{"name":"app"}' }), "build")).out).not.toContain("live:");
   });
   it("Q820: the text form and the summary name the derivations module with its raw and gzip bytes, and none when no module is printed", async () => {
@@ -404,7 +404,7 @@ describe("6. review fixes (Q768-Q773)", () => {
     const dir = project({ "refract.config.json": CONFIG, "theme.json": SIZED, "package.json": '{"name":"app"}' });
     const out = (await run(dir, "build")).out;
     expect(out).toContain("size: padded (non-colour tokens: layout.spacing) \u2014 speeds up WebKit mode flips");
-    expect(out.indexOf("size: padded")).toBeLessThan(out.indexOf("wrote 5 files"));
+    expect(out.indexOf("size: padded")).toBeLessThan(out.indexOf("wrote 6 files"));
     const plain = project({ "refract.config.json": CONFIG, "theme.json": THEME, "package.json": '{"name":"app"}' });
     expect((await run(plain, "build")).out).not.toContain("padded");
   });
@@ -422,7 +422,7 @@ describe("6. review fixes (Q768-Q773)", () => {
     const dir = project({ "refract.config.json": config, "theme.json": THEME, "package.json": '{"name":"app"}' });
     const r = await run(dir, "build", "--only", "dark", "--json");
     expect(r.code).toBe(0);
-    expect(envelope(r.out).result.files.map((f: { path: string }) => f.path)).toEqual(["refract/dark/theme.css", "refract/manifest.json", "refract/diagnostics.json"]); // dark is a later instance of css whatever --only says: no derivations module (ctx.first is false)
+    expect(envelope(r.out).result.files.map((f: { path: string }) => f.path)).toEqual(["refract/dark/theme.css", "refract/dark/_runtime.js", "refract/manifest.json", "refract/diagnostics.json"]); // dark is a later instance of css whatever --only says: no derivations module (ctx.first is false)
     expect(existsSync(join(dir, "refract", "theme.css"))).toBe(false);
     const bad = await run(dir, "build", "--only", "nope", "--json");
     expect(bad.code).toBe(1);
