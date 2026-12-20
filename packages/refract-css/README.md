@@ -22,6 +22,13 @@ Emit modes (`single` / `split` / `subsystem` / `components`), inline value bakin
 an opt-in cascade `@layer`, and naming overrides — see the [CSS adapter docs](https://refract.style/adapters/css.html).
 Peer-depends on `@theme-registry/refract`.
 
+## Browser targets
+
+The contract is three version floors: **Chrome and Edge 125, Safari 18, Firefox 128** (the label is Baseline 2024; ADR 0010 decision 1, R-OUT-5). Chrome 125 is set by `round()`. SCSS and styled-components print the same CSS and inherit these targets. For older
+browsers print with `values: "baked"`. The printed CSS never uses `@scope`, and uses relative colour syntax (`oklch(from ...)`) and `color-mix()` only in live trees (a live seed, or a source over `{ external }` or `{ var }`).
+`test/allow-list.test.ts` checks every file the adapter prints for the goldens and the examples corpus against lists of at-rules, functions (in values and in at-rule parameters), pseudo-classes and pseudo-elements, and that relative colour stays in live trees.
+Properties and values are not checked there; the three-engine browser gate (`pnpm browser:check`) reads the computed styles in Chromium, Firefox and WebKit.
+
 ## First paint: no flash of the wrong theme
 
 An element with **no** theme attribute follows the OS with no script (the sheet binds `dark` to

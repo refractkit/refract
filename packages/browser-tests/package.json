@@ -10,6 +10,7 @@
     "padding:timing": "node scripts/padding-timing.ts"
   },
   "devDependencies": {
+    "@theme-registry/adapter-conformance": "workspace:*",
     "@theme-registry/refract": "workspace:*",
     "@theme-registry/refract-css": "workspace:*",
     "@theme-registry/theme-fixtures": "workspace:*",

@@ -246,3 +246,20 @@ describe("checks: the fix round", () => {
     expect(checksOf(m, "card.grad")).toEqual([]);
   });
 });
+
+describe("resolve() refuses a name the model does not know (Q995)", async () => {
+  const theme = (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
+  const m = await model(theme);
+  it("an unknown state, naming the names the model has (the manifest's `focus-visible` is the model's `focusVisible`)", () => {
+    expect(() => resolve(m, "button.root", { states: ["focus-visible"] })).toThrow(/unknown state "focus-visible".*"focusVisible"/);
+    expect(() => resolve(m, "button.root", { states: ["focusVisible"] })).not.toThrow();
+  });
+  it("an unknown axis (of this component) and an unknown mode", () => {
+    expect(() => resolve(m, "button.root", { axes: { colour: "soft" } })).toThrow(/unknown axis "colour".*component button.*"kind"/);
+    expect(() => resolve(m, "button.root", { modes: { mood: "dark" } })).toThrow(/unknown mode "mood".*"theme"/);
+  });
+  it("the same inside an ancestor's facts", () => {
+    expect(() => resolve(m, "button.icon", { ancestors: [{ part: "button.root", states: ["hovr"] }] })).toThrow(/unknown state "hovr" in the ancestor button.root/);
+    expect(() => resolve(m, "button.icon", { ancestors: [{ part: "button.root", states: ["hover"], axes: { kind: "soft" } }] })).not.toThrow();
+  });
+});

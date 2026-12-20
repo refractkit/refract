@@ -9,26 +9,10 @@ import type { Sheet } from "../src/fixture.ts";
 import { build } from "@theme-registry/refract/build";
 import { css } from "@theme-registry/refract-css";
 import { ENGINES, withPage } from "../src/index.ts";
-import { partsSheet, readAll, wanted } from "../src/parts-sheet.ts";
+import { readAll, wanted } from "../src/parts-oracle.ts";
+import { delta, parent, withBrands } from "@theme-registry/adapter-conformance";
 import { pageOf } from "../src/worked.ts";
 
-const spacing = (a: number, b: number) => ({ layout: { spacing: { sm: { base: a, modes: { tone: { loud: b } } } } } });
-const parent = {
-  format: 2,
-  modes: { tone: ["plain", "loud"] },
-  ...spacing(8, 16),
-  components: {
-    c: {
-      axes: { kind: ["solid", "soft"] },
-      parts: {
-        root: { css: { paddingLeft: { ref: "layout.spacing.sm" } }, when: [{ if: { axis: { kind: "soft" } }, sets: { tone: "loud" } }] },
-        child: { css: { paddingTop: { ref: "layout.spacing.sm" } } },
-      },
-    },
-  },
-};
-const withBrands = { ...parent, brands: { x: spacing(10, 20) } };
-const delta = { format: 2, extends: parent, ...spacing(10, 20) };
 const PROPS = ["paddingLeft", "paddingTop"];
 
 interface Cell {
@@ -105,7 +89,7 @@ describe("a conditioned sets part inside a brand section: the brands key", () =>
   describe.each(ENGINES)("%s", (engine) => {
     it("every brand x tone x kind, with a tone attribute on the part's element and between it and its child, equals the model", async () => {
       const sheet = await built(withBrands, "df");
-      const { bad, got } = await mismatches(engine, { html: pageOf(sheet.css + partsSheet(sheet), markup(sheet, "x")) }, sheet, () => sheet, (c) => c.brand);
+      const { bad, got } = await mismatches(engine, { html: pageOf(sheet.css, markup(sheet, "x")) }, sheet, () => sheet, (c) => c.brand);
       expect(bad).toEqual([]);
       const px = (c: Cell, part = "child", p = "paddingTop"): string => got[idOf(c, part)]![p]!;
       expect(px({ brand: "default", tone: "plain", kind: "solid" })).toBe("8px");
@@ -132,7 +116,7 @@ describe("the same, with the brand as an island file (known gap: no sets copy in
   describe.each(ENGINES)("%s", (engine) => {
     it("the cells the sets does not decide equal the island as its own root theme; the cells it decides read the parent's loud value", async () => {
       const r = await islandBuild();
-      const html = pageOf(r.parent.css + partsSheet(r.parent), markup(r.parent, "x"), `<style>${r.island}</style>`);
+      const html = pageOf(r.parent.css, markup(r.parent, "x"), `<style>${r.island}</style>`);
       // inside the island the island's model is the oracle; a default-brand cell is outside it (the parent's)
       const { bad, got } = await mismatches(engine, { html }, r.parent, (c) => (c.brand === "x" ? r.child : r.parent), () => undefined);
       const undecided = bad.filter((l) => !/^x-[a-z]+-soft-/.test(l));

@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./readers": "./src/readers.ts",
-    "./vitest": "./src/vitest.ts"
+    "./vitest": "./src/vitest.ts",
+    "./playwright": "./src/playwright.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -25,9 +26,16 @@
     "@theme-registry/toy-adapter": "workspace:*",
     "@types/node": "^24",
     "typescript": "^5.4.2",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "playwright-core": "1.59.1"
   },
   "peerDependencies": {
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "playwright-core": "1.59.1"
+  },
+  "peerDependenciesMeta": {
+    "playwright-core": {
+      "optional": true
+    }
   }
 }

@@ -1,11 +1,11 @@
 // M1.T5.S11 item 1 (ADR 0004 open points, question 87): self-nesting `has` reads. A menu (`nests: true`) whose `item` is styled when it `has` a checked `check`. The DOM nests an inner menu in an outer item; only the inner
 // item holds the checked part. The ADR predicts a leak: `.item:has(.check[checked])` matches the outer item through the inner instance. The model's `resolve` for the outer item (no `has` descendant of its own) is the
-// no-leak answer, so the outer item must differ from it exactly on the `has` entry's property (paddingTop); every other element equals the model. The three engines must read alike. The sheet's part rules are printed by the
-// test helper `parts-sheet.ts` (replaced by M1.T6.S5's printer); the oracle is the model.
+// no-leak answer, so the outer item must differ from it exactly on the `has` entry's property (paddingTop); every other element equals the model. The three engines must read alike. The part rules are the real printer's own, in `theme.css`
+// (M1.T6.S5); the oracle is the model.
 import { describe, expect, it } from "vitest";
 import { built } from "../src/fixture.ts";
 import { ENGINES, withPage } from "../src/index.ts";
-import { partsSheet, readAll, wanted } from "../src/parts-sheet.ts";
+import { readAll, wanted } from "../src/parts-oracle.ts";
 import { pageOf } from "../src/worked.ts";
 
 const theme = {
@@ -50,7 +50,7 @@ describe("a has read in a nests: true component (question 87)", () => {
     expect(sheet.model.rules.some((r) => r.owner.kind === "part" && r.condition.has !== undefined)).toBe(true);
     const table: Record<string, Record<string, Record<string, string>>> = {};
     for (const engine of ENGINES)
-      table[engine] = await withPage(engine, pageOf(sheet.css + partsSheet(sheet), BODY), async (page) => readAll(page, ["baseline", ...Object.keys(ELEMENTS)], PROPS));
+      table[engine] = await withPage(engine, pageOf(sheet.css, BODY), async (page) => readAll(page, ["baseline", ...Object.keys(ELEMENTS)], PROPS));
     for (const engine of ENGINES.slice(1)) expect(table[engine], `${engine} reads as ${ENGINES[0]}`).toEqual(table[ENGINES[0]]);
     const got = table[ENGINES[0]]!;
     const baseline = got["baseline"]!;

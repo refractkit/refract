@@ -1,9 +1,8 @@
-// M1.T5.S14 (step 156): a container query matches in all three engines. A component whose root says `container: true` (declaration printed by `containerRules`, via the test helper `parts-sheet.ts`, replaced by M1.T6.S5's
-// printer) holds a body whose `@panel/md` rule applies only when the container is at least 480px wide; the anchor class `df-cq-panel` establishes it on hand-written markup the same way.
+// M1.T5.S14 (step 156): a container query matches in all three engines. A component whose root says `container: true` (declaration printed by the real printer, M1.T6.S5) holds a body whose `@panel/md` rule applies only when the container is at least 480px wide; the anchor class `df-cq-panel` establishes it on hand-written markup the same way.
 import { describe, expect, it } from "vitest";
 import { built } from "../src/fixture.ts";
 import { ENGINES, withPage } from "../src/index.ts";
-import { partsSheet, readAll } from "../src/parts-sheet.ts";
+import { readAll } from "../src/parts-oracle.ts";
 import { pageOf } from "../src/worked.ts";
 
 const theme = {
@@ -22,7 +21,7 @@ describe("@container rules", () => {
   it("apply when the container is wide enough and not otherwise, in every engine", async () => {
     const sheet = await built(theme, "df");
     for (const engine of ENGINES) {
-      const got = await withPage(engine, pageOf(sheet.css + partsSheet(sheet), BODY), (page) => readAll(page, ["wide", "narrow", "anchor-wide", "anchor-narrow"], ["paddingTop"]));
+      const got = await withPage(engine, pageOf(sheet.css, BODY), (page) => readAll(page, ["wide", "narrow", "anchor-wide", "anchor-narrow"], ["paddingTop"]));
       expect(Object.fromEntries(Object.entries(got).map(([k, v]) => [k, v["paddingTop"]])), engine).toEqual({ wide: "9px", narrow: "1px", "anchor-wide": "9px", "anchor-narrow": "1px" });
     }
   });

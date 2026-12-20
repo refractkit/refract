@@ -344,10 +344,33 @@ function valueOf(model: ThemeModel, w: Scoped, vars: (path: string) => Scoped | 
 }
 
 /**
+ * A name the context holds that the model does not know is a mistake of the caller (`focus-visible` for `focusVisible`, an axis of another component): it would read as "nothing holds" and the answer would be quietly the default. Throws, naming the
+ * name, the place and the names the model has (Q995). Values are not checked here: only names.
+ */
+export function checkContext(model: ThemeModel, part: string, ctx: PartContext): void {
+  const states = new Set(model.context.vocabulary.states.map((x) => x.name));
+  const modes = Object.keys(model.context.modes);
+  const fail = (what: string, name: string, where: string, known: Iterable<string>): never => {
+    throw new Error(`resolve(${part}): unknown ${what} "${name}" in ${where}; the model has ${[...known].map((k) => `"${k}"`).join(", ") || "none"}`);
+  };
+  const facts = (f: PartFacts | PartContext, where: string, component: string): void => {
+    const axes = model.context.axes[`components.${component}`] ?? {};
+    for (const a of Object.keys(f.axes ?? {})) if (!(a in axes)) fail("axis", a, `${where} (component ${component})`, Object.keys(axes));
+    for (const x of f.states ?? []) if (!states.has(x)) fail("state", x, where, states);
+  };
+  for (const m of Object.keys(ctx.modes ?? {})) if (!modes.includes(m)) fail("mode", m, "modes", modes);
+  facts(ctx, "the context", componentOf(part));
+  for (const a of ctx.ancestors ?? []) facts(a, `the ancestor ${a.part}`, componentOf(a.part));
+  for (const d of ctx.has ?? []) facts(d, `the descendant ${d.part}`, componentOf(d.part));
+}
+
+/**
  * The winners of a part in a context (ADR 0010 decision 10): typed values with sources. Inherited properties (and component variables) come from the
  * nearest ancestor part that sets them, evaluated under that ancestor's modes; a non-root part sits in its root (Q900).
  */
 export function resolve(model: ThemeModel, part: string, context: PartContext = {}): Resolved[] {
+  rulesOf(model, part);
+  checkContext(model, part, context);
   const ctx = withRoot(part, context);
   const modes = modesIn(model, part, ctx);
   const all = new Map<string, Scoped>([...mergeEntries(model, part, entries(model, part), ctx)].map(([p, w]) => [p, { ...w, modes }]));

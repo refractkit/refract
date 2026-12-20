@@ -72,3 +72,5 @@ export async function setAttr(page: Page, selector: string, name: string, value:
 export async function emulateMedia(page: Page, colorScheme: "light" | "dark"): Promise<void> {
   await page.emulateMedia({ colorScheme });
 }
+
+export { layersRunner } from "@theme-registry/adapter-conformance/playwright";

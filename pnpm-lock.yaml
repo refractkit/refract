@@ -57,6 +57,9 @@ importers:
       '@types/node':
         specifier: ^24
         version: 24.13.3
+      playwright-core:
+        specifier: 1.59.1
+        version: 1.59.1
       typescript:
         specifier: ^5.4.2
         version: 5.9.3
@@ -66,6 +69,9 @@ importers:
 
   packages/browser-tests:
     devDependencies:
+      '@theme-registry/adapter-conformance':
+        specifier: workspace:*
+        version: link:../adapter-conformance
       '@theme-registry/refract':
         specifier: workspace:*
         version: link:../refract
