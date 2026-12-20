@@ -5,6 +5,7 @@ export type {
   AxisInfo, BindInfo, Band, Breakpoint, Condition, Container, Context, CoreDeriveFn, Declaration, DeriveFn, Env, Expr, LengthUnit, ModeInfo, Override, Owner, Range, Rule,
   SetsRef, Source, StateInfo, StateMember, StateSet, Subject, ThemeModel, Token, TypedValue, Within,
 } from "../model/types.js";
+export { CORE_STATE_MEMBERS } from "../model/state-members.js";
 export { isColor, isLength, isNumber, isString } from "../model/values.js";
 export { canonicalize, conditionKey, ConditionError, parseIf } from "../model/condition.js";
 export type { CanonicalOptions } from "../model/condition.js";

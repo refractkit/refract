@@ -1,7 +1,7 @@
 {
   "name": "@theme-registry/refract-json",
   "version": "0.1.66",
-  "description": "The JSON output adapter for @theme-registry/refract (0.2, tokens only, experimental until M2.1): theme.json with version and tokens, written against the output interface.",
+  "description": "The JSON output adapter for @theme-registry/refract (0.2, experimental until M2.1): theme.json with version, modes, registry, tokens and rules, and its JSON Schema, written against the output interface.",
   "keywords": [
     "refract",
     "design-tokens",
@@ -29,7 +29,8 @@
   "module": "./dist/index.esm.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "/dist"
+    "/dist",
+    "/schema"
   ],
   "sideEffects": false,
   "exports": {
@@ -38,7 +39,8 @@
       "import": "./dist/index.esm.js",
       "require": "./dist/index.cjs.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./theme.schema.json": "./schema/theme.schema.json"
   },
   "scripts": {
     "build": "rimraf dist && rollup -c",

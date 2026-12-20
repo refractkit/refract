@@ -110,7 +110,7 @@ describe("helpers come from the build that made the model", () => {
 describe("the ./adapter entry", () => {
   it("has defineAdapter as its one runtime function besides the names and the guards (and the list of first-party kinds)", () => {
     const names = ["anchorName", "attributeName", "camel", "className", "componentVarName", "identifier", "kebab", "keyframesName", "mixinVarName", "modeAttributeName", "partVarName", "pxSeedName", "segments", "toggleName", "variableName"];
-    const rest = ["BANDS", "FIRST_PARTY_KINDS", "isColor", "isLength", "isNumber", "isString"];
+    const rest = ["BANDS", "CORE_STATE_MEMBERS", "FIRST_PARTY_KINDS", "isColor", "isLength", "isNumber", "isString"];
     expect(Object.keys(entry).sort()).toEqual([...names, ...rest, "defineAdapter"].sort());
     expect(entry.defineAdapter).toBe(defineAdapter);
   });

@@ -5,7 +5,7 @@ import { checks } from "../query/checks.js";
 import { parts, tokenInfo } from "../query/library.js";
 import { varyingAt } from "../model/varying.js";
 import { compose } from "../model/compose.js";
-import { keyTuple } from "../model/order.js";
+import { keyTuple, ruleText } from "../model/order.js";
 import { bare } from "../model/paint.js";
 import { placeOf } from "../model/places.js";
 import { longhandsOf, overlaps, twinsOf } from "../model/longhands.js";
@@ -138,6 +138,10 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     mergeEntries: (model, part, list, context) => mergeEntries(own(model), part, list, context),
     uncovered: (model, part) => uncovered(own(model), part),
     compose: (model) => compose(own(model)),
+    conditionOf: (model, rule) => {
+      const condition = bare(rule.condition);
+      return { key: ruleText({ ...rule, condition }, own(model).context), condition, negatesDisabled: rule.negatesDisabled === true || rule.condition.state?.not !== undefined };
+    },
     cascadeKey: (model, rule) => keyTuple({ condition: rule.condition, place: placeOf(bare(rule.condition), own(model).context) }),
     longhandsOf,
     overlaps,

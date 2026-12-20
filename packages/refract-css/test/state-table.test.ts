@@ -3,7 +3,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { build } from "@theme-registry/refract/build";
 import type { Condition, Rule } from "@theme-registry/refract/adapter";
-import { printGlobalRule, printPartRule, CORE_STATE_MEMBERS } from "../src/selectors.ts";
+import { CORE_STATE_MEMBERS } from "@theme-registry/refract/adapter";
+import { printGlobalRule, printPartRule } from "../src/selectors.ts";
 
 vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 

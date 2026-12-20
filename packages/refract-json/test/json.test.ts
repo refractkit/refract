@@ -25,11 +25,12 @@ const small = (extra: R = {}): R => ({
 });
 
 describe("the JSON token adapter", () => {
-  it("prints the worked example as the golden", async () => {
+  it("prints the worked example's token half as the token golden (the rules half has its own golden, rules.test.ts)", async () => {
     const worked = (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
-    const { r, text } = await run(worked);
+    const { r, doc } = await run(worked);
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
-    expect(text).toBe(readFileSync(golden("expected", "json-tokens", "theme.json"), "utf8"));
+    const { version, rootSize, modes, tokens } = doc;
+    expect(JSON.stringify({ version, rootSize, modes, tokens }, null, 2) + "\n").toBe(readFileSync(golden("expected", "json-tokens", "theme.json"), "utf8"));
   });
 
   it("version 0 while experimental, rootSize, and a minimal modes block in registry order", async () => {

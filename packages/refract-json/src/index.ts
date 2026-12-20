@@ -1,7 +1,8 @@
 // The 0.2 JSON adapter, token part (ADR 0010 decisions 5 and 10): `theme.json` = `{ version, rootSize, modes, tokens }`, keyed by path as written (Q760). Values follow DTCG 2025.10's shapes (Q779).
-// Written against `@theme-registry/refract/adapter` only. Experimental until M2.1 (`version: 0`). Responsive values return with the registry (T6.S7, Q782).
-import { defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
-import type { Core, EntryValue, Expr, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
+// The rules half (step 167, T6.S7; step 159 §1): `registry` (what a custom renderer needs to rebuild a selector) and `rules` (`core.compose(model)`: every owner's rules, canonical conditions, bands, no class strings).
+// Written against `@theme-registry/refract/adapter` only. Experimental until M2.1 (`version: 0`). A token's responsive (`at`, `container`) entries are not printed yet: only defaults (follow-up, ADR 0010 decision 5, Q782).
+import { CORE_STATE_MEMBERS, defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
+import type { Core, EntryValue, Expr, Rule, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
 
 type Combo = Record<string, string | boolean>;
 type Json = unknown;
@@ -45,6 +46,7 @@ const plain = (core: Core, v: EntryValue, field?: string, kind?: string): Json =
   if (kind === "fontFamily" && typeof raw(v) === "string") return families(raw(v) as string);
   switch (v.kind) {
     case "color": return colour(core, v);
+    case "css": return { css: (v as { text: string }).text }; // opaque CSS text (F1, D4): calc(), clamp(), a join's text part
     case "length": case "time": return { value: v.value, unit: (v as { unit: string }).unit };
     case "number": return field !== undefined && PX_FIELDS.has(field) ? { value: v.value, unit: "px" } : field !== undefined && MS_FIELDS.has(field) ? { value: v.value, unit: "ms" } : v.value;
     case "easing": {
@@ -108,6 +110,84 @@ const combos = (model: ThemeModel, path: string, vary: readonly string[]): Combo
   return out;
 };
 
+// ---- rules and registry (step 159 §1)
+
+const dimension = (v: { value: number; unit: string }): Json => ({ value: v.value, unit: v.unit });
+/** Every combination of a list of modes, registry order, first mode slowest (an on/off mode: false, then true). */
+const productOf = (model: ThemeModel, modes: readonly string[]): Combo[] => combos(model, "a varying declaration", modes);
+const defaultsOf = (model: ThemeModel, modes: readonly string[]): Combo => Object.fromEntries(modes.map((m) => { const i = model.context.modes[m]!; return [m, i.kind === "values" ? i.default : false]; }));
+
+const ruleEntry = (model: ThemeModel, core: Core, r: Rule): Record<string, Json> => {
+  const { key, condition, negatesDisabled } = core.conditionOf(model, r);
+  const property = (p: string): string => (p.startsWith("--") ? p : core.camel(p)); // a structural rule holds kebab names; every owner prints the camelCase the others do
+  const cell = (v: NonNullable<Rule["varying"]>[number], combo: Combo): Json => {
+    const leaf = core.varyingAt(v, combo);
+    return leaf.kind === "value" ? { modes: combo, value: exprData(core, leaf.value) } : { modes: combo, set: false };
+  };
+  // a varying declaration prints at its place (`at`: before the declaration at that index, the length: last), the full product of its modes, and the cell at every mode's default as its own `value` (D5)
+  const varying = (v: NonNullable<Rule["varying"]>[number]): Json => {
+    const at = cell(v, defaultsOf(model, v.modes)) as Record<string, Json>;
+    return { property: property(v.property), modes: [...v.modes], ...("value" in at ? { value: at["value"] } : { set: false }), values: productOf(model, v.modes).map((c) => cell(v, c)), source: v.cells[0]?.source ?? r.source };
+  };
+  const declarations: Json[] = [];
+  const vs = r.varying ?? [];
+  r.declarations.forEach((d, i) => {
+    for (const v of vs) if (v.at === i) declarations.push(varying(v));
+    declarations.push({ property: property(d.property), value: exprData(core, d.value), source: d.source });
+  });
+  for (const v of vs) if (v.at >= r.declarations.length) declarations.push(varying(v));
+  return {
+    key,
+    condition,
+    band: r.band,
+    order: r.order,
+    ...(r.use !== undefined && r.use.length > 0 && { use: [...r.use] }),
+    ...(r.sets !== undefined && { sets: { ...r.sets } }),
+    ...(negatesDisabled && { negatesDisabled: true }),
+    ...(r.read !== undefined && { read: r.read }),
+    declarations,
+    source: r.source,
+  };
+};
+
+/** `rules` (D1): keyed by owner path in model order; a component's parts under `parts.<part>`, every other owner a flat `rules` list; each list sorted by `order` (later wins). */
+const rulesOf = (model: ThemeModel, core: Core): Record<string, Json> => {
+  const out: Record<string, Json> = {};
+  const owners = new Map<string, Rule[]>();
+  for (const r of core.compose(model)) owners.set(r.owner.path, [...(owners.get(r.owner.path) ?? []), r]);
+  for (const [path, list] of owners) {
+    const o = list[0]!.owner;
+    const byOrder = (xs: Rule[]): Json[] => xs.map((r, i) => [r, i] as const).sort(([a, i], [b, j]) => a.order - b.order || i - j).map(([r]) => ruleEntry(model, core, r));
+    const responsive = o.responsive !== undefined && o.responsive.length > 0 ? { responsive: [...o.responsive] } : {};
+    if (o.kind === "part") {
+      const parts: Record<string, Json> = {};
+      for (const r of list) parts[r.part!] ??= [];
+      for (const part of Object.keys(parts)) parts[part] = byOrder(list.filter((r) => r.part === part));
+      const name = path.slice("components.".length);
+      const instances = Object.fromEntries(Object.entries(model.context.instances ?? {}).filter(([k]) => k.startsWith(`${name}.`)).map(([k, v]) => [k.slice(name.length + 1), v])); // every instance part of the component, with or without rules
+      out[path] = { kind: "component", parts, ...(Object.keys(instances).length > 0 && { instances }), ...responsive };
+    } else out[path] = { kind: o.kind, ...(o.name !== undefined && { name: o.name }), ...responsive, rules: byOrder(list) };
+  }
+  return out;
+};
+
+/** `registry` (D21): what a renderer needs beside `rules` to rebuild a selector. The modes are the top-level `modes`; breakpoints, containers, the state vocabulary (members, guard, native) and the component axes are the model's. */
+const registryOf = (model: ThemeModel): Record<string, Json> => {
+  const c = model.context;
+  return {
+    queryUnit: c.queryUnit,
+    breakpoints: c.breakpoints.map((b) => ({ name: b.name, min: dimension(b.min), px: b.px })),
+    containers: c.containers.map((k) => ({
+      name: k.name,
+      type: k.type,
+      sizes: Object.fromEntries(Object.entries(k.sizes).map(([n, v]) => [n, dimension(v)])),
+      ...(k.establishedBy !== undefined && { establishedBy: k.establishedBy.map((e) => ({ component: e.component, part: e.part })) }),
+    })),
+    states: c.vocabulary.states.map((s) => ({ name: s.name, core: s.core, band: s.band, position: s.position, ...(s.as !== undefined && { as: s.as }), ...(s.core && CORE_STATE_MEMBERS[s.name] !== undefined && { selectors: [...CORE_STATE_MEMBERS[s.name]!] }), ...(s.guard !== undefined && { guard: s.guard }), ...(s.native !== undefined && { native: s.native }), ...(s.members !== undefined && { members: s.members }) })),
+    axes: Object.fromEntries(Object.entries(c.axes).map(([owner, axes]) => [owner, Object.fromEntries(Object.entries(axes).sort(([, a], [, b]) => a.order - b.order).map(([n, a]) => [n, { values: a.values.map(String), ...(a.default !== undefined && { default: String(a.default) }), ...(a.responsive !== undefined && { responsive: a.responsive }) }]))])),
+  };
+};
+
 export const json = defineAdapter({
   name: "json",
   capabilities: { kinds: FIRST_PARTY_KINDS, cascade: "tokens" },
@@ -136,6 +216,9 @@ export const json = defineAdapter({
       tokens[t.path] = entry;
     }
     const scope = model.scope === undefined ? {} : { route: "island", name: model.scope.name, depth: model.scope.depth };
-    return [{ path: ctx.brand === undefined ? "theme.json" : `scopes/${ctx.brand}.json`, contents: `${JSON.stringify({ version: 0, ...scope, rootSize: ctx.rootSize, modes, tokens }, null, 2)}\n` }];
+    // the theme's file carries `registry` and `rules`; an island's file carries neither: the model holds no per-island rule difference to print (D7, step 162 Open 2), and the registry is the theme's
+    const rest = model.scope === undefined ? { registry: registryOf(model), rules: rulesOf(model, core) } : {};
+    const { registry, ...afterTokens } = rest;
+    return [{ path: ctx.brand === undefined ? "theme.json" : `scopes/${ctx.brand}.json`, contents: `${JSON.stringify({ version: 0, ...scope, rootSize: ctx.rootSize, modes, ...(registry !== undefined && { registry }), tokens, ...afterTokens }, null, 2)}\n` }];
   },
 });

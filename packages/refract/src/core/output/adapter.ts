@@ -4,7 +4,7 @@
 import type { ColourValue } from "../colour/convert.js";
 import type { Message } from "../messages/message.js";
 import type { AnyNode } from "../schema/builder.js";
-import type { Expr, Rule, Source, ThemeModel, TypedValue, Varying, VaryingLeaf } from "../model/types.js";
+import type { Condition, Expr, Rule, Source, ThemeModel, TypedValue, Varying, VaryingLeaf } from "../model/types.js";
 import type { PartContext, PartEntry, Resolved } from "../query/resolve.js";
 import type { ColourCheck } from "../query/checks.js";
 import type { TokenInfo } from "../query/library.js";
@@ -233,6 +233,11 @@ export interface Core {
    * condition, so one order holds for every part (ADR 0007 decision 6); inside one part `Rule.order` is the full rank. @experimental
    */
   cascadeKey(model: ThemeModel, rule: Rule): readonly number[];
+  /**
+   * A rule's condition for a reader of rules as data: `key` is its C13 short string (`kind=soft:hover`, `base` for none; the manifest's spelling, the part's own names unqualified), `condition` the canonical object without the disabled
+   * negation the build added, and `negatesDisabled` whether a printer negates `disabled` on the hover and active alternatives (the rule's own flag, or the negation the build put on the condition). @experimental
+   */
+  conditionOf(model: ThemeModel, rule: Rule): { key: string; condition: Condition; negatesDisabled: boolean };
   /** Every longhand a property sets or resets, through every shorthand level, with each one's logical/physical spellings in any writing mode (step 159 §3, D20). @experimental */
   longhandsOf(property: string): ReadonlySet<string>;
   /** Whether two properties set a common longhand in some writing mode (`padding` and `paddingInline` do, `outline` and `outlineOffset` do not). @experimental */

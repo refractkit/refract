@@ -3,7 +3,7 @@
 // The helpers an adapter may call (`values`, `valueAt`, `spell`, `walk`) come through the `core` argument of `print`, never from here (Q725); they are conveniences over the same model. The tier-2 helpers
 // (`compose`, `contexts`, `resolve`) and `canonicalize` and `conditionKey` come with tier 2 (Q747).
 export { defineAdapter, FIRST_PARTY_KINDS } from "./core/output/index.js";
-export { BANDS } from "./core/output/index.js";
+export { BANDS, CORE_STATE_MEMBERS } from "./core/output/index.js";
 /** The part query types (ADR 0010 decision 10): the functions are on `core`. @experimental */
 export type { PartContext, PartEntry, Resolved } from "./core/query/resolve.js";
 export type { ColourCheck } from "./core/query/checks.js";

@@ -3,7 +3,8 @@
 // border or outline: a transparent 1px edge. The fixes are rules of the `forced-colors` env: `layerOf` routes them to `refract.env.parts`. A part's own `forced-colors` entry replaces the derived
 // declarations for the properties it sets (E13). Values are read at the mode defaults; anything unknown counts as painting, as 0.1's unresolved `var()` did.
 import type { Condition, Core, EntryValue, Expr, Rule, StateInfo, ThemeModel } from "@theme-registry/refract/adapter";
-import { CORE_STATE_MEMBERS, selector } from "./selectors.js";
+import { CORE_STATE_MEMBERS } from "@theme-registry/refract/adapter";
+import { selector } from "./selectors.js";
 import type { PrintedSelector } from "./selectors.js";
 
 /** A derived fix: its kind decides the print order (edges first, rings last) and which fixes share a selector list; `rule` is the entry's own rule with the `forced-colors` env added and the derived declarations. */

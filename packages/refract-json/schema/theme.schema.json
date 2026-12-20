@@ -1,0 +1,1061 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "theme.v0.schema.json",
+  "title": "Refract theme.json (version 0, experimental until M2.1)",
+  "description": "The JSON adapter's file, version 0 (experimental until M2.1): a theme file (version, rootSize, modes, registry, tokens, rules) or an island file (scopes/<name>.json: route, name, depth, no registry, no rules).",
+  "$defs": {
+    "scalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        }
+      ]
+    },
+    "mode": {
+      "type": "object",
+      "required": [
+        "values",
+        "default"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scalar"
+          }
+        },
+        "default": {
+          "$ref": "#/$defs/scalar"
+        }
+      }
+    },
+    "modeCombination": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/scalar"
+      }
+    },
+    "dimension": {
+      "type": "object",
+      "required": [
+        "value",
+        "unit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        }
+      }
+    },
+    "colour": {
+      "type": "object",
+      "required": [
+        "colorSpace",
+        "components",
+        "alpha",
+        "hex"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "colorSpace": {
+          "type": "string"
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "alpha": {
+          "type": "number"
+        },
+        "hex": {
+          "type": "string"
+        }
+      }
+    },
+    "expr": {
+      "description": "A value as data (ADR 0010 decision 5): a literal leaf bare, or one of the tagged forms. A rule's literals are typed as the model holds them: a colour or a time written in a declaration may be a string (`\"#111111\"`, `\"0ms\"`), not the token notation's colour object or `{ value, unit }`.",
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        {
+          "type": "array"
+        },
+        {
+          "$ref": "#/$defs/dimension"
+        },
+        {
+          "$ref": "#/$defs/colour"
+        },
+        {
+          "type": "object",
+          "required": [
+            "css"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "css": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "ref"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "ref": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "local"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "local": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "external"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "external": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "var"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "var": {
+              "type": "string"
+            },
+            "fallback": {
+              "$ref": "#/$defs/expr"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "fn",
+            "args"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "fn": {
+              "type": "string"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              }
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/scalar"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "struct",
+            "layers"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "struct": {
+              "type": "string"
+            },
+            "layers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/expr"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "token": {
+      "type": "object",
+      "required": [
+        "kind",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "$description": {
+          "type": "string"
+        },
+        "$extensions": {
+          "type": "object"
+        },
+        "source": {
+          "type": "string"
+        },
+        "alias": {
+          "type": "string"
+        },
+        "derivation": {
+          "$ref": "#/$defs/expr"
+        },
+        "unknown": {
+          "enum": [
+            "keyword",
+            "external",
+            "var"
+          ]
+        },
+        "value": true,
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "modes"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "modes": {
+                "$ref": "#/$defs/modeCombination"
+              },
+              "alias": {
+                "type": "string"
+              },
+              "derivation": {
+                "$ref": "#/$defs/expr"
+              },
+              "unknown": {
+                "enum": [
+                  "keyword",
+                  "external",
+                  "var"
+                ]
+              },
+              "value": true
+            }
+          }
+        }
+      }
+    },
+    "stateMember": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "type": "string"
+        },
+        "aria": true,
+        "data": true,
+        "class": {
+          "type": "string"
+        }
+      }
+    },
+    "registry": {
+      "description": "What a custom renderer needs beside `rules` to rebuild a selector. The modes are the top-level `modes`; a core state's native selector is the renderer's own (core holds no selector strings).",
+      "type": "object",
+      "required": [
+        "queryUnit",
+        "breakpoints",
+        "containers",
+        "states",
+        "axes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "queryUnit": {
+          "enum": [
+            "px",
+            "em",
+            "rem"
+          ]
+        },
+        "breakpoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "min",
+              "px"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "min": {
+                "$ref": "#/$defs/dimension"
+              },
+              "px": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "containers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "type",
+              "sizes"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "inline-size",
+                  "size"
+                ]
+              },
+              "sizes": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/dimension"
+                }
+              },
+              "establishedBy": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "component",
+                    "part"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "component": {
+                      "type": "string"
+                    },
+                    "part": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "core",
+              "band",
+              "position"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "core": {
+                "type": "boolean"
+              },
+              "band": {
+                "$ref": "#/$defs/band"
+              },
+              "position": {
+                "type": "integer"
+              },
+              "as": {
+                "type": "string"
+              },
+              "guard": {
+                "$ref": "#/$defs/stateMember"
+              },
+              "native": {
+                "const": "outside"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/stateMember"
+                }
+              },
+              "selectors": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "A core state's own selectors (core's table: pseudo-classes and WAI-ARIA forms); a member a theme or preset added is in `members`."
+              }
+            }
+          }
+        },
+        "axes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "values"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/scalar"
+                  }
+                },
+                "default": {
+                  "$ref": "#/$defs/scalar"
+                },
+                "responsive": {
+                  "type": "object",
+                  "required": [
+                    "axis",
+                    "breakpoint"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "axis": {
+                      "type": "string"
+                    },
+                    "breakpoint": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "band": {
+      "enum": [
+        "base",
+        "interactive",
+        "selected",
+        "invalid-disabled"
+      ]
+    },
+    "condition": {
+      "description": "The canonical condition (ADR 0001 decision 2), keys in the model's order, without the disabled negation (that is `negatesDisabled`).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/stateBare"
+        },
+        "aria": {
+          "$ref": "#/$defs/stringMap"
+        },
+        "axis": {
+          "$ref": "#/$defs/stringMap"
+        },
+        "mode": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "const": true
+              }
+            ]
+          }
+        },
+        "at": {
+          "$ref": "#/$defs/range"
+        },
+        "container": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/range"
+          }
+        },
+        "data": {
+          "$ref": "#/$defs/stringMap"
+        },
+        "env": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "dir": {
+                    "enum": [
+                      "ltr",
+                      "rtl"
+                    ]
+                  }
+                },
+                "required": [
+                  "dir"
+                ]
+              }
+            ]
+          }
+        },
+        "has": {
+          "$ref": "#/$defs/subject"
+        },
+        "within": {
+          "$ref": "#/$defs/within"
+        },
+        "pseudo": {
+          "type": "string"
+        }
+      }
+    },
+    "cell": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "modes": {
+              "$ref": "#/$defs/modeCombination"
+            },
+            "value": {
+              "$ref": "#/$defs/expr"
+            }
+          },
+          "required": [
+            "modes",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "modes": {
+              "$ref": "#/$defs/modeCombination"
+            },
+            "set": {
+              "const": false
+            }
+          },
+          "required": [
+            "modes",
+            "set"
+          ]
+        }
+      ]
+    },
+    "declaration": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "property": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/expr"
+            },
+            "source": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "property",
+            "value",
+            "source"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "property": {
+              "type": "string"
+            },
+            "modes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/cell"
+              },
+              "minItems": 1
+            },
+            "source": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/expr"
+            }
+          },
+          "required": [
+            "property",
+            "modes",
+            "value",
+            "values",
+            "source"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "property": {
+              "type": "string"
+            },
+            "modes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/cell"
+              },
+              "minItems": 1
+            },
+            "source": {
+              "type": "string"
+            },
+            "set": {
+              "const": false
+            }
+          },
+          "required": [
+            "property",
+            "modes",
+            "set",
+            "values",
+            "source"
+          ]
+        }
+      ]
+    },
+    "entry": {
+      "type": "object",
+      "required": [
+        "key",
+        "condition",
+        "band",
+        "order",
+        "declarations",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "condition": {
+          "$ref": "#/$defs/condition"
+        },
+        "band": {
+          "$ref": "#/$defs/band"
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "use": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sets": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "const": true
+              }
+            ]
+          }
+        },
+        "negatesDisabled": {
+          "const": true,
+          "description": "Negate `disabled` on the pointer alternatives of this rule's state: `hover` and `active`, an alias that holds one of them, and an `any` list's such members; never on the others (`checked`). One flag, whether the model set it or the build negated the condition."
+        },
+        "read": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "form",
+                "excludeDisabled"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "form": {
+                  "const": "plain"
+                },
+                "excludeDisabled": {
+                  "type": "boolean"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "form",
+                "depth",
+                "excludeDisabled"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "form": {
+                  "const": "chain"
+                },
+                "depth": {
+                  "type": "integer"
+                },
+                "excludeDisabled": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
+        },
+        "declarations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/declaration"
+          }
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    },
+    "owner": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "parts"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "component"
+            },
+            "parts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/entry"
+                }
+              }
+            },
+            "instances": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "responsive": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "rules"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "mixin",
+                "global",
+                "structural"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "responsive": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/entry"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "stringList": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stringMap": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "stateBare": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "all": {
+          "$ref": "#/$defs/stringList"
+        },
+        "any": {
+          "$ref": "#/$defs/stringList"
+        }
+      }
+    },
+    "stateSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "all": {
+          "$ref": "#/$defs/stringList"
+        },
+        "any": {
+          "$ref": "#/$defs/stringList"
+        },
+        "not": {
+          "$ref": "#/$defs/stringList"
+        }
+      }
+    },
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "type": "string"
+        },
+        "max": {
+          "type": "string"
+        },
+        "only": {
+          "type": "string"
+        }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "part": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/stateSet"
+        },
+        "aria": {
+          "$ref": "#/$defs/stringMap"
+        },
+        "axis": {
+          "$ref": "#/$defs/stringMap"
+        }
+      }
+    },
+    "within": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "part": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/stateSet"
+        },
+        "aria": {
+          "$ref": "#/$defs/stringMap"
+        },
+        "axis": {
+          "$ref": "#/$defs/stringMap"
+        },
+        "has": {
+          "$ref": "#/$defs/subject"
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "disabled": {
+          "const": true
+        }
+      },
+      "required": [
+        "part"
+      ]
+    }
+  },
+  "anyOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 0
+        },
+        "rootSize": {
+          "type": "number"
+        },
+        "modes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/mode"
+          }
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/token"
+          }
+        },
+        "registry": {
+          "$ref": "#/$defs/registry"
+        },
+        "rules": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/owner"
+          }
+        }
+      },
+      "required": [
+        "version",
+        "rootSize",
+        "modes",
+        "registry",
+        "tokens",
+        "rules"
+      ],
+      "description": "The theme's file: tokens, registry and rules together."
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 0
+        },
+        "rootSize": {
+          "type": "number"
+        },
+        "modes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/mode"
+          }
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/token"
+          }
+        },
+        "route": {
+          "const": "island"
+        },
+        "name": {
+          "type": "string"
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "version",
+        "route",
+        "name",
+        "depth",
+        "rootSize",
+        "modes",
+        "tokens"
+      ],
+      "description": "An island's file (scopes/<name>.json): route, name and depth, tokens, and neither registry nor rules."
+    }
+  ]
+}

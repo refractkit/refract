@@ -3,7 +3,7 @@
 //
 // The compound form is C20b's: a key with several alternatives (a state's members, an axis default's "absent or equal") is alone the `:where()` list, and next to other keys one `:is(…)` in the key's place; a one-member
 // key stays bare. Keys in C10's order (data, aria, axis, state, env `:dir()`, has), then the negation (Q238).
-import { attributeName, className, kebab, modeAttributeName } from "@theme-registry/refract/adapter";
+import { attributeName, className, CORE_STATE_MEMBERS, kebab, modeAttributeName } from "@theme-registry/refract/adapter";
 import { selectorItems } from "./specificity.js";
 import type { Condition, Container, Context, Core, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, SurfaceSubjects, Subject, ThemeModel, Within } from "@theme-registry/refract/adapter";
 
@@ -43,42 +43,6 @@ function rangeText(range: Range, edge: (name: string) => number, next: (name: st
   if (hi !== undefined) return `(width < ${unit(hi)})`;
   return undefined;
 }
-
-/**
- * What each core state matches (ADR 0004 decision 7, Q442, Q447): its CSS pseudo-class and its WAI-ARIA form where the platform has one. Core holds no selector strings, so the table is this package's; M1.T5.S12 grows it
- * (child member lists, namespace rules). A member a theme or preset adds is joined to these by `printPartRule`.
- */
-export const CORE_STATE_MEMBERS: Readonly<Record<string, readonly string[]>> = {
-  first: [":first-child"],
-  last: [":last-child"],
-  only: [":only-child"],
-  odd: [":nth-child(odd)"],
-  even: [":nth-child(even)"],
-  empty: [":empty"],
-  link: [":any-link"],
-  visited: [":visited"],
-  target: [":target"],
-  placeholderShown: [":placeholder-shown"],
-  required: [":required", '[aria-required="true"]'],
-  optional: [":optional"],
-  autofill: [":autofill"],
-  hover: [":hover"],
-  focus: [":focus"],
-  focusVisible: [":focus-visible"],
-  focusWithin: [":focus-within"],
-  active: [":active"],
-  current: ['[aria-current]:not([aria-current="false"])'],
-  checked: [":checked", '[aria-checked="true"]'],
-  indeterminate: [":indeterminate", '[aria-checked="mixed"]'],
-  selected: ['[aria-selected="true"]', "option:checked"],
-  expanded: ['[aria-expanded="true"]'],
-  open: ["[open]", ":popover-open"],
-  pressed: ['[aria-pressed="true"]'],
-  invalid: [":invalid", '[aria-invalid]:not([aria-invalid="false"])'],
-  userInvalid: [":user-invalid"],
-  readOnly: ["[readonly]", '[aria-readonly="true"]'],
-  disabled: [":disabled", "[disabled]", '[aria-disabled="true"]'],
-};
 
 interface Alt {
   sel: string;
