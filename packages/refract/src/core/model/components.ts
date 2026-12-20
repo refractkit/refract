@@ -44,7 +44,7 @@ const sub = (base: string, ...keys: (string | number)[]): string => base + forma
 
 /** The keys of a part, a mixin and a content block that are not condition groups; `pseudo` is a part's and a mixin's only. */
 const COMPONENT_OWN = ["axes", "nests", "parts", "$description", "$extensions"];
-const MIXIN_KEYS = ["css", "use", "when", "vars", "pseudo", "states", "at", "$description", "$extensions"];
+const MIXIN_KEYS = ["css", "apply", "use", "when", "vars", "pseudo", "states", "at", "$description", "$extensions"];
 /** Keys of a `components` block or a domain slice that are not components or slots. */
 const NOT_DOMAINS = new Set(["format", "extends", "brands", "modes", "states", "breakpoints", "containers", "components", "globals", "utilities", "presets", "rootSize", "external", "name", "$description", "$extensions", "$schema"]);
 

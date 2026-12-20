@@ -97,7 +97,7 @@ describe("F5 fix texts", () => {
   it("a part beside the root part's keys names parts", () => {
     bad(theme({ components: { card: { root: { css: {} }, label: { css: {} } } } }), /label is not a key of a one-part component[\s\S]*parts: \{ root: \{…\}, label: \{…\} \}/, "shape.unknown-key");
     const ms = ts(theme({ components: { card: { color: "red" } } }));
-    expect(ms.map((m) => m.problem)).toEqual(["unknown key in a component (keys: axes, nests, parts, use, css, vars, sets, element, when, pseudo, instance, states, at, container)"]);
+    expect(ms.map((m) => m.problem)).toEqual(["unknown key in a component (keys: axes, nests, parts, use, css, apply, vars, sets, element, when, pseudo, instance, states, at, container)"]);
   });
 });
 

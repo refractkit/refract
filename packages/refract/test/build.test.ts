@@ -40,9 +40,9 @@ describe("1. the stages, in order; no Node; the config is optional", () => {
     const r = await build(theme(), NONE);
     expect(r.stages.map((s) => s.name)).toEqual([...STAGE_NAMES]);
     // ADR 0008 decision 4: shape, merge, context (the implied registry with it), tokens, owners (rules), validation (references, literals), the model (values), adapters
-    expect([...STAGE_NAMES]).toEqual(["config", "shape", "merge", "implied", "context", "tokens", "rules", "references", "literals", "values", "adapters"]);
+    expect([...STAGE_NAMES]).toEqual(["config", "shape", "merge", "implied", "context", "tokens", "apply", "rules", "references", "literals", "values", "adapters"]);
     expect(Object.fromEntries(r.stages.map((s) => [s.name, s.status]))).toEqual({
-      config: "ran", shape: "ran", merge: "ran", implied: "ran", context: "ran", tokens: "ran", rules: "stub", references: "ran", literals: "ran", values: "ran", adapters: "ran",
+      config: "ran", shape: "ran", merge: "ran", implied: "ran", context: "ran", tokens: "ran", apply: "ran", rules: "stub", references: "ran", literals: "ran", values: "ran", adapters: "ran",
     });
     expect(errors(r)).toEqual([]);
     expect(r.model).toBeDefined();
@@ -68,7 +68,7 @@ describe("1. the stages, in order; no Node; the config is optional", () => {
   it("the stages before and after: a shape error runs shape and merge's gate, and nothing after", async () => {
     const r = await build(theme({ colors: { ink: 12 } }), NONE);
     expect(Object.fromEntries(r.stages.map((s) => [s.name, s.status]))).toEqual({
-      config: "ran", shape: "ran", merge: "skipped", implied: "skipped", context: "skipped", tokens: "skipped", rules: "skipped", references: "skipped", literals: "skipped", values: "skipped", adapters: "skipped",
+      config: "ran", shape: "ran", merge: "skipped", implied: "skipped", context: "skipped", tokens: "skipped", apply: "skipped", rules: "skipped", references: "skipped", literals: "skipped", values: "skipped", adapters: "skipped",
     });
   });
 
@@ -170,7 +170,7 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
     const r = await build({ extends: { extends: "x" } as never, colors: { ink: "#222222" } }, NONE);
     expect(errors(r)).toEqual(["error[merge.extends-unresolved] extends"]);
     expect(r.stages.map((s) => `${s.name}:${s.status}`)).toEqual([
-      "config:ran", "shape:ran", "merge:ran", "implied:skipped", "context:skipped", "tokens:skipped", "rules:skipped", "references:skipped", "literals:skipped", "values:skipped", "adapters:skipped",
+      "config:ran", "shape:ran", "merge:ran", "implied:skipped", "context:skipped", "tokens:skipped", "apply:skipped", "rules:skipped", "references:skipped", "literals:skipped", "values:skipped", "adapters:skipped",
     ]);
     expect(r.model).toBeUndefined();
   });
@@ -494,7 +494,7 @@ describe("5. the review's fixes (step 96b)", () => {
       })()`,
       ctx,
     )) as string;
-    expect(JSON.parse(out)).toEqual({ errors: [], tokens: ["colors.ink"], outputs: { a: { "a.txt": "a" } }, stages: "ran,ran,ran,ran,ran,ran,stub,ran,ran,ran,ran" });
+    expect(JSON.parse(out)).toEqual({ errors: [], tokens: ["colors.ink"], outputs: { a: { "a.txt": "a" } }, stages: "ran,ran,ran,ran,ran,ran,ran,stub,ran,ran,ran,ran" });
   });
 
   it("shape.near-key warns only when the value fits the near key: a number is not a scale object", async () => {

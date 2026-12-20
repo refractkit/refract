@@ -104,15 +104,17 @@ const setList = def("Sets", () => reads("mode", rec(name(), setValue, { what: "m
 
 type Content = Record<string, Prop>;
 /** A part's and a part's `when` entry's content. */
-const partContent = memo((s): Content => ({ css: opt(declarations(s)), vars: opt(variables(s)), use: opt(useList), sets: opt(setList) }));
+/** `apply` (ADR 0004 decision 2, Q1014): utility names, space-separated, read against the catalogue after the tokens are known (`core/apply.ts`). */
+export const applyList = str({ what: "utility names", pattern: /\S/, patternMsg: () => ({ problem: "an empty apply", fix: 'write utility names ("px-md hover:bg-brand-700"), or remove it' }) });
+const partContent = memo((s): Content => ({ css: opt(declarations(s)), apply: opt(applyList), vars: opt(variables(s)), use: opt(useList), sets: opt(setList) }));
 /** A component mixin's. */
-const componentMixinContent = memo((s): Content => ({ css: opt(declarations(s)), vars: opt(variables(s)), use: opt(useList) }));
+const componentMixinContent = memo((s): Content => ({ css: opt(declarations(s)), apply: opt(applyList), vars: opt(variables(s)), use: opt(useList) }));
 /** A foundation mixin's. */
-const foundationMixinContent = memo((s): Content => ({ css: opt(declarations(s)), use: opt(useList) }));
+const foundationMixinContent = memo((s): Content => ({ css: opt(declarations(s)), apply: opt(applyList), use: opt(useList) }));
 /** What a state or breakpoint block of a part holds: a part's content without `sets` (A0004.4). */
-const partGroupContent = memo((s): Content => ({ css: opt(declarations(s)), vars: opt(variables(s)), use: opt(useList) }));
+const partGroupContent = memo((s): Content => ({ css: opt(declarations(s)), apply: opt(applyList), vars: opt(variables(s)), use: opt(useList) }));
 /** A pseudo block's. */
-const pseudoContent = memo((s): Content => ({ css: opt(declarations(s)) }));
+const pseudoContent = memo((s): Content => ({ css: opt(declarations(s)), apply: opt(applyList) }));
 
 /** The content sets by place (for `whenList` callers and tests). */
 export const CONTENT = {
@@ -157,7 +159,7 @@ const pseudoOf = (place: ConditionPlace) =>
   memo((s) =>
     def(`Pseudo${place.global ? "Global" : ""}${place.component ? "" : "NoAxis"}`, () => {
       const block = def(`PseudoBlock${place.global ? "Global" : ""}${place.component ? "" : "NoAxis"}`, () =>
-        obj({ css: opt(declarations(s)), when: opt(whenList(place, pseudoContent(s), "Pseudo")) }, { what: "a pseudo block", where: "a pseudo block (keys: css, when)" }),
+        obj({ css: opt(declarations(s)), apply: opt(applyList), when: opt(whenList(place, pseudoContent(s), "Pseudo")) }, { what: "a pseudo block", where: "a pseudo block (keys: css, when)" }),
       );
       return obj(Object.fromEntries(PSEUDOS.map((n) => [n, opt(block)])), {
         what: "pseudo-element → block",
@@ -189,6 +191,7 @@ const partGroups = memo((s) => groups("Part", partGroupContent(s), whenList({ co
 const partKeys = (s: Source): Content => ({
   use: opt(useList),
   css: opt(declarations(s)),
+  apply: opt(applyList),
   vars: opt(variables(s)),
   sets: opt(setList),
   element: opt(element),
@@ -199,7 +202,7 @@ const partKeys = (s: Source): Content => ({
   at: opt(partGroups(s).at),
   container: opt(container),
 });
-const PART_KEYS = ["use", "css", "vars", "sets", "element", "when", "pseudo", "instance", "states", "at", "container"] as const;
+const PART_KEYS = ["use", "css", "apply", "vars", "sets", "element", "when", "pseudo", "instance", "states", "at", "container"] as const;
 
 /** A key on a part that is a state or a breakpoint is a slip for the group (A0004.4): the text names the group. */
 const groupSlip = (k: string): IssueText | undefined =>
@@ -478,9 +481,9 @@ export const component = memo((s) =>
 
 // ---- mixins
 
-const MIXIN_KEYS = ["css", "use", "when", "vars", "pseudo", "states", "at", "$description", "$extensions"];
+const MIXIN_KEYS = ["css", "apply", "use", "when", "vars", "pseudo", "states", "at", "$description", "$extensions"];
 /** A mixin's content keys can't name a mixin or a group (F4): a group holding one would read as a mixin. */
-const CONTENT_KEYS = ["css", "use", "when", "vars", "pseudo", "states", "at"];
+const CONTENT_KEYS = ["css", "apply", "use", "when", "vars", "pseudo", "states", "at"];
 const MIXIN_KEY_ROW: ReservedRow = {
   names: CONTENT_KEYS,
   why: "a mixin key",

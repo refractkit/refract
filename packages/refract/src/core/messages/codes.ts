@@ -95,6 +95,7 @@ export const CODES = {
   "build.axis-unknown": code("error", "build", "axis-unknown"),
   "condition.use-merge": code("error", "condition", "use-merge"),
   "condition.duplicate": code("error", "condition", "duplicate"),
+  "value.unknown-utility": code("error", "value", "unknown-utility"),
   "build.pseudo-content": code("error", "build", "pseudo-content"),
   "cascade.axis-tie": code("note", "cascade", "axis-tie"),
   "cascade.overlap": code("error", "cascade", "overlap"),

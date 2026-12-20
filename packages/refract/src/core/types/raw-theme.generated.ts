@@ -3539,13 +3539,14 @@ export type FoundationMixinGroup = {
   [k: string]: FoundationMixinOrGroup;
 };
 /** a mixin ({ css, use, when, … }) or a group of mixins */
-export type FoundationMixinOrGroup = FoundationMixin | FoundationMixinGroup & { css?: never; use?: never; when?: never; vars?: never; pseudo?: never; states?: never; at?: never; $description?: never; $extensions?: never };
+export type FoundationMixinOrGroup = FoundationMixin | FoundationMixinGroup & { css?: never; apply?: never; use?: never; when?: never; vars?: never; pseudo?: never; states?: never; at?: never; $description?: never; $extensions?: never };
 /**
  * a mixin
- * a foundation mixin (keys: css, use, when, pseudo, states, at)
+ * a foundation mixin (keys: css, apply, use, when, pseudo, states, at)
  */
 export type FoundationMixin = {
   css?: Declarations;
+  apply?: string;
   use?: Use;
   when?: readonly WhenEntryNoAxisFoundationMixin[];
   pseudo?: PseudoNoAxis;
@@ -3574,12 +3575,13 @@ export type Declarations = {
 export type Use = readonly `${string}.mixins.${string}`[];
 /**
  * a when entry
- * a when entry (keys: if, css, use, when)
+ * a when entry (keys: if, css, apply, use, when)
  */
 export type WhenEntryNoAxisFoundationMixin = {
   /** write the condition (if: { state: "hover" }) */
   if: ConditionNoAxis;
   css?: Declarations;
+  apply?: string;
   use?: Use;
   when?: readonly WhenEntryNoAxisFoundationMixin[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
@@ -3710,16 +3712,18 @@ export type PseudoNoAxis = {
  */
 export type PseudoBlockNoAxis = {
   css?: Declarations;
+  apply?: string;
   when?: readonly WhenEntryNoAxisPseudo[];
 };
 /**
  * a when entry
- * a when entry (keys: if, css, when)
+ * a when entry (keys: if, css, apply, when)
  */
 export type WhenEntryNoAxisPseudo = {
   /** write the condition (if: { state: "hover" }) */
   if: ConditionNoAxis;
   css?: Declarations;
+  apply?: string;
   when?: readonly WhenEntryNoAxisPseudo[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
@@ -3762,10 +3766,11 @@ export type StatesFoundationMixin = {
 };
 /**
  * a state's block
- * a state's block (keys: css, use, when, states, at)
+ * a state's block (keys: css, apply, use, when, states, at)
  */
 export type GroupEntryFoundationMixin = {
   css?: Declarations;
+  apply?: string;
   use?: Use;
   when?: readonly WhenEntryNoAxisFoundationMixin[];
   states?: StatesFoundationMixin;
@@ -3780,10 +3785,11 @@ export type AtFoundationMixin = {
 };
 /**
  * a breakpoint's block
- * a breakpoint's block (keys: css, when, states, at)
+ * a breakpoint's block (keys: css, apply, when, states, at)
  */
 export type AtEntryFoundationMixin = {
   css?: Declarations;
+  apply?: string;
   when?: readonly WhenEntryNoAxisFoundationMixin[];
   states?: StatesFoundationMixin;
   at?: AtFoundationMixin;
@@ -6394,13 +6400,14 @@ export type ComponentMixinGroup = {
   [k: string]: ComponentMixinOrGroup;
 };
 /** a mixin ({ css, use, when, … }) or a group of mixins */
-export type ComponentMixinOrGroup = ComponentMixin | ComponentMixinGroup & { css?: never; use?: never; when?: never; vars?: never; pseudo?: never; states?: never; at?: never; $description?: never; $extensions?: never };
+export type ComponentMixinOrGroup = ComponentMixin | ComponentMixinGroup & { css?: never; apply?: never; use?: never; when?: never; vars?: never; pseudo?: never; states?: never; at?: never; $description?: never; $extensions?: never };
 /**
  * a mixin
- * a component mixin (keys: css, vars, use, when, pseudo, states, at)
+ * a component mixin (keys: css, apply, vars, use, when, pseudo, states, at)
  */
 export type ComponentMixin = {
   css?: Declarations;
+  apply?: string;
   vars?: Vars;
   use?: Use;
   when?: readonly WhenEntryComponentMixin[];
@@ -6418,12 +6425,13 @@ export type Vars = {
 };
 /**
  * a when entry
- * a when entry (keys: if, css, vars, use, when)
+ * a when entry (keys: if, css, apply, vars, use, when)
  */
 export type WhenEntryComponentMixin = {
   /** write the condition (if: { state: "hover" }) */
   if: Condition;
   css?: Declarations;
+  apply?: string;
   vars?: Vars;
   use?: Use;
   when?: readonly WhenEntryComponentMixin[];
@@ -6508,16 +6516,18 @@ export type Pseudo = {
  */
 export type PseudoBlock = {
   css?: Declarations;
+  apply?: string;
   when?: readonly WhenEntryPseudo[];
 };
 /**
  * a when entry
- * a when entry (keys: if, css, when)
+ * a when entry (keys: if, css, apply, when)
  */
 export type WhenEntryPseudo = {
   /** write the condition (if: { state: "hover" }) */
   if: Condition;
   css?: Declarations;
+  apply?: string;
   when?: readonly WhenEntryPseudo[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
@@ -6560,10 +6570,11 @@ export type StatesComponentMixin = {
 };
 /**
  * a state's block
- * a state's block (keys: css, vars, use, when, states, at)
+ * a state's block (keys: css, apply, vars, use, when, states, at)
  */
 export type GroupEntryComponentMixin = {
   css?: Declarations;
+  apply?: string;
   vars?: Vars;
   use?: Use;
   when?: readonly WhenEntryComponentMixin[];
@@ -6579,10 +6590,11 @@ export type AtComponentMixin = {
 };
 /**
  * a breakpoint's block
- * a breakpoint's block (keys: css, vars, when, states, at)
+ * a breakpoint's block (keys: css, apply, vars, when, states, at)
  */
 export type AtEntryComponentMixin = {
   css?: Declarations;
+  apply?: string;
   vars?: Vars;
   when?: readonly WhenEntryComponentMixin[];
   states?: StatesComponentMixin;
@@ -6606,6 +6618,8 @@ export type Component = {
   /** the one-part shorthand may not also have parts; move it under parts.root, or drop parts */
   readonly css?: never;
   /** the one-part shorthand may not also have parts; move it under parts.root, or drop parts */
+  readonly apply?: never;
+  /** the one-part shorthand may not also have parts; move it under parts.root, or drop parts */
   readonly vars?: never;
   /** the one-part shorthand may not also have parts; move it under parts.root, or drop parts */
   readonly sets?: never;
@@ -6628,6 +6642,7 @@ export type Component = {
   nests?: boolean;
   use?: Use;
   css?: Declarations;
+  apply?: string;
   vars?: Vars;
   sets?: Sets;
   element?: Element;
@@ -6686,10 +6701,11 @@ export type AxisDefault = string | number | true;
 export type AxisMapValue = AxisValue;
 /**
  * an axis value
- * an axis value (keys: css, vars, use, when, states, at, sets, parts)
+ * an axis value (keys: css, apply, vars, use, when, states, at, sets, parts)
  */
 export type AxisValue = {
   css?: Declarations;
+  apply?: string;
   vars?: Vars;
   use?: Use;
   when?: readonly WhenEntryPart[];
@@ -6700,12 +6716,13 @@ export type AxisValue = {
 };
 /**
  * a when entry
- * a when entry (keys: if, css, vars, use, sets, when)
+ * a when entry (keys: if, css, apply, vars, use, sets, when)
  */
 export type WhenEntryPart = {
   /** write the condition (if: { state: "hover" }) */
   if: Condition;
   css?: Declarations;
+  apply?: string;
   vars?: Vars;
   use?: Use;
   sets?: Sets;
@@ -6755,10 +6772,11 @@ export type StatesPart = {
 };
 /**
  * a state's block
- * a state's block (keys: css, vars, use, when, states, at)
+ * a state's block (keys: css, apply, vars, use, when, states, at)
  */
 export type GroupEntryPart = {
   css?: Declarations;
+  apply?: string;
   vars?: Vars;
   use?: Use;
   when?: readonly WhenEntryPartState[];
@@ -6767,12 +6785,13 @@ export type GroupEntryPart = {
 };
 /**
  * a when entry
- * a when entry (keys: if, css, vars, use, when)
+ * a when entry (keys: if, css, apply, vars, use, when)
  */
 export type WhenEntryPartState = {
   /** write the condition (if: { state: "hover" }) */
   if: Condition;
   css?: Declarations;
+  apply?: string;
   vars?: Vars;
   use?: Use;
   when?: readonly WhenEntryPartState[];
@@ -6788,10 +6807,11 @@ export type AtPart = {
 };
 /**
  * a breakpoint's block
- * a breakpoint's block (keys: css, vars, when, states, at)
+ * a breakpoint's block (keys: css, apply, vars, when, states, at)
  */
 export type AtEntryPart = {
   css?: Declarations;
+  apply?: string;
   vars?: Vars;
   when?: readonly WhenEntryPartState[];
   states?: StatesPart;
@@ -6808,10 +6828,11 @@ export type AxisParts = {
 };
 /**
  * a part's block
- * a part's block (keys: css, vars, use, when, states, at, sets)
+ * a part's block (keys: css, apply, vars, use, when, states, at, sets)
  */
 export type AxisPartBlock = {
   css?: Declarations;
+  apply?: string;
   vars?: Vars;
   use?: Use;
   when?: readonly WhenEntryPart[];
@@ -6828,11 +6849,12 @@ export type Parts = {
 };
 /**
  * a part
- * a part (keys: use, css, vars, sets, element, when, pseudo, instance, states, at, container)
+ * a part (keys: use, css, apply, vars, sets, element, when, pseudo, instance, states, at, container)
  */
 export type Part = {
   use?: Use;
   css?: Declarations;
+  apply?: string;
   vars?: Vars;
   sets?: Sets;
   element?: Element;
@@ -6887,6 +6909,7 @@ export type GlobalElementAxes = {
   name: string;
   axes: AxesElement;
   css?: Declarations;
+  apply?: string;
   use?: Use;
   pseudo?: PseudoGlobal;
   states?: StatesElementAxes;
@@ -6931,10 +6954,11 @@ export type AxisValueMapElement = {
 export type AxisMapValueElement = AxisValueElement;
 /**
  * an axis value
- * an axis value (keys: css, use, when, states, at)
+ * an axis value (keys: css, apply, use, when, states, at)
  */
 export type AxisValueElement = {
   css?: Declarations;
+  apply?: string;
   use?: Use;
   when?: readonly WhenEntryGlobalElement[];
   states?: StatesElementAxes;
@@ -6942,12 +6966,13 @@ export type AxisValueElement = {
 };
 /**
  * a when entry
- * a when entry (keys: if, css, use, when)
+ * a when entry (keys: if, css, apply, use, when)
  */
 export type WhenEntryGlobalElement = {
   /** write the condition (if: { state: "hover" }) */
   if: ConditionGlobal;
   css?: Declarations;
+  apply?: string;
   use?: Use;
   when?: readonly WhenEntryGlobalElement[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
@@ -7047,10 +7072,11 @@ export type StatesElementAxes = {
 };
 /**
  * a state's block
- * a state's block (keys: css, use, when, states, at)
+ * a state's block (keys: css, apply, use, when, states, at)
  */
 export type GroupEntryElementAxes = {
   css?: Declarations;
+  apply?: string;
   use?: Use;
   when?: readonly WhenEntryGlobalElement[];
   states?: StatesElementAxes;
@@ -7065,10 +7091,11 @@ export type AtElementAxes = {
 };
 /**
  * a breakpoint's block
- * a breakpoint's block (keys: css, when, states, at)
+ * a breakpoint's block (keys: css, apply, when, states, at)
  */
 export type AtEntryElementAxes = {
   css?: Declarations;
+  apply?: string;
   when?: readonly WhenEntryGlobalElement[];
   states?: StatesElementAxes;
   at?: AtElementAxes;
@@ -7098,16 +7125,18 @@ export type PseudoGlobal = {
  */
 export type PseudoBlockGlobal = {
   css?: Declarations;
+  apply?: string;
   when?: readonly WhenEntryGlobalPseudo[];
 };
 /**
  * a when entry
- * a when entry (keys: if, css, when)
+ * a when entry (keys: if, css, apply, when)
  */
 export type WhenEntryGlobalPseudo = {
   /** write the condition (if: { state: "hover" }) */
   if: ConditionGlobal;
   css?: Declarations;
+  apply?: string;
   when?: readonly WhenEntryGlobalPseudo[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
@@ -7119,6 +7148,7 @@ export type WhenEntryGlobalPseudo = {
 export type GlobalElement = {
   name?: string;
   css?: Declarations;
+  apply?: string;
   use?: Use;
   pseudo?: PseudoGlobalNoAxis;
   states?: StatesElement;
@@ -7152,16 +7182,18 @@ export type PseudoGlobalNoAxis = {
  */
 export type PseudoBlockGlobalNoAxis = {
   css?: Declarations;
+  apply?: string;
   when?: readonly WhenEntryGlobalNoAxisPseudo[];
 };
 /**
  * a when entry
- * a when entry (keys: if, css, when)
+ * a when entry (keys: if, css, apply, when)
  */
 export type WhenEntryGlobalNoAxisPseudo = {
   /** write the condition (if: { state: "hover" }) */
   if: ConditionGlobalNoAxis;
   css?: Declarations;
+  apply?: string;
   when?: readonly WhenEntryGlobalNoAxisPseudo[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
@@ -7261,10 +7293,11 @@ export type StatesElement = {
 };
 /**
  * a state's block
- * a state's block (keys: css, use, when, states, at)
+ * a state's block (keys: css, apply, use, when, states, at)
  */
 export type GroupEntryElement = {
   css?: Declarations;
+  apply?: string;
   use?: Use;
   when?: readonly WhenEntryGlobalNoAxisElement[];
   states?: StatesElement;
@@ -7272,12 +7305,13 @@ export type GroupEntryElement = {
 };
 /**
  * a when entry
- * a when entry (keys: if, css, use, when)
+ * a when entry (keys: if, css, apply, use, when)
  */
 export type WhenEntryGlobalNoAxisElement = {
   /** write the condition (if: { state: "hover" }) */
   if: ConditionGlobalNoAxis;
   css?: Declarations;
+  apply?: string;
   use?: Use;
   when?: readonly WhenEntryGlobalNoAxisElement[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
@@ -7292,10 +7326,11 @@ export type AtElement = {
 };
 /**
  * a breakpoint's block
- * a breakpoint's block (keys: css, when, states, at)
+ * a breakpoint's block (keys: css, apply, when, states, at)
  */
 export type AtEntryElement = {
   css?: Declarations;
+  apply?: string;
   when?: readonly WhenEntryGlobalNoAxisElement[];
   states?: StatesElement;
   at?: AtElement;
@@ -7733,13 +7768,14 @@ export type FoundationMixinGroupPartial = {
   [k: string]: null | FoundationMixinOrGroupPartial;
 };
 /** a mixin ({ css, use, when, … }) or a group of mixins */
-export type FoundationMixinOrGroupPartial = FoundationMixinPartial | FoundationMixinGroupPartial & { css?: never; use?: never; when?: never; vars?: never; pseudo?: never; states?: never; at?: never; $description?: never; $extensions?: never };
+export type FoundationMixinOrGroupPartial = FoundationMixinPartial | FoundationMixinGroupPartial & { css?: never; apply?: never; use?: never; when?: never; vars?: never; pseudo?: never; states?: never; at?: never; $description?: never; $extensions?: never };
 /**
  * a mixin
- * a foundation mixin (keys: css, use, when, pseudo, states, at)
+ * a foundation mixin (keys: css, apply, use, when, pseudo, states, at)
  */
 export type FoundationMixinPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   use?: UsePartial;
   when?: readonly WhenEntryNoAxisFoundationMixinInChild[];
   pseudo?: PseudoNoAxisPartial;
@@ -7779,12 +7815,13 @@ export type WhenEntryNoAxisFoundationMixinInChild = {
 } | WhenEntryNoAxisFoundationMixinPartial & { remove?: never };
 /**
  * a when entry
- * a when entry (keys: if, css, use, when)
+ * a when entry (keys: if, css, apply, use, when)
  */
 export type WhenEntryNoAxisFoundationMixinPartial = {
   /** write the condition (if: { state: "hover" }) */
   if: ConditionNoAxis;
   css?: DeclarationsPartial;
+  apply?: string;
   use?: UsePartial;
   when?: readonly WhenEntryNoAxisFoundationMixinInChild[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
@@ -7813,6 +7850,7 @@ export type PseudoNoAxisPartial = {
  */
 export type PseudoBlockNoAxisPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   when?: readonly WhenEntryNoAxisPseudoInChild[];
 };
 /** a when entry */
@@ -7822,12 +7860,13 @@ export type WhenEntryNoAxisPseudoInChild = {
 } | WhenEntryNoAxisPseudoPartial & { remove?: never };
 /**
  * a when entry
- * a when entry (keys: if, css, when)
+ * a when entry (keys: if, css, apply, when)
  */
 export type WhenEntryNoAxisPseudoPartial = {
   /** write the condition (if: { state: "hover" }) */
   if: ConditionNoAxis;
   css?: DeclarationsPartial;
+  apply?: string;
   when?: readonly WhenEntryNoAxisPseudoInChild[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
@@ -7870,10 +7909,11 @@ export type StatesFoundationMixinPartial = {
 };
 /**
  * a state's block
- * a state's block (keys: css, use, when, states, at)
+ * a state's block (keys: css, apply, use, when, states, at)
  */
 export type GroupEntryFoundationMixinPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   use?: UsePartial;
   when?: readonly WhenEntryNoAxisFoundationMixinInChild[];
   states?: StatesFoundationMixinPartial;
@@ -7888,10 +7928,11 @@ export type AtFoundationMixinPartial = {
 };
 /**
  * a breakpoint's block
- * a breakpoint's block (keys: css, when, states, at)
+ * a breakpoint's block (keys: css, apply, when, states, at)
  */
 export type AtEntryFoundationMixinPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   when?: readonly WhenEntryNoAxisFoundationMixinInChild[];
   states?: StatesFoundationMixinPartial;
   at?: AtFoundationMixinPartial;
@@ -8172,13 +8213,14 @@ export type ComponentMixinGroupPartial = {
   [k: string]: null | ComponentMixinOrGroupPartial;
 };
 /** a mixin ({ css, use, when, … }) or a group of mixins */
-export type ComponentMixinOrGroupPartial = ComponentMixinPartial | ComponentMixinGroupPartial & { css?: never; use?: never; when?: never; vars?: never; pseudo?: never; states?: never; at?: never; $description?: never; $extensions?: never };
+export type ComponentMixinOrGroupPartial = ComponentMixinPartial | ComponentMixinGroupPartial & { css?: never; apply?: never; use?: never; when?: never; vars?: never; pseudo?: never; states?: never; at?: never; $description?: never; $extensions?: never };
 /**
  * a mixin
- * a component mixin (keys: css, vars, use, when, pseudo, states, at)
+ * a component mixin (keys: css, apply, vars, use, when, pseudo, states, at)
  */
 export type ComponentMixinPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   vars?: VarsPartial;
   use?: UsePartial;
   when?: readonly WhenEntryComponentMixinInChild[];
@@ -8203,12 +8245,13 @@ export type WhenEntryComponentMixinInChild = {
 } | WhenEntryComponentMixinPartial & { remove?: never };
 /**
  * a when entry
- * a when entry (keys: if, css, vars, use, when)
+ * a when entry (keys: if, css, apply, vars, use, when)
  */
 export type WhenEntryComponentMixinPartial = {
   /** write the condition (if: { state: "hover" }) */
   if: Condition;
   css?: DeclarationsPartial;
+  apply?: string;
   vars?: VarsPartial;
   use?: UsePartial;
   when?: readonly WhenEntryComponentMixinInChild[];
@@ -8238,6 +8281,7 @@ export type PseudoPartial = {
  */
 export type PseudoBlockPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   when?: readonly WhenEntryPseudoInChild[];
 };
 /** a when entry */
@@ -8247,12 +8291,13 @@ export type WhenEntryPseudoInChild = {
 } | WhenEntryPseudoPartial & { remove?: never };
 /**
  * a when entry
- * a when entry (keys: if, css, when)
+ * a when entry (keys: if, css, apply, when)
  */
 export type WhenEntryPseudoPartial = {
   /** write the condition (if: { state: "hover" }) */
   if: Condition;
   css?: DeclarationsPartial;
+  apply?: string;
   when?: readonly WhenEntryPseudoInChild[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
@@ -8295,10 +8340,11 @@ export type StatesComponentMixinPartial = {
 };
 /**
  * a state's block
- * a state's block (keys: css, vars, use, when, states, at)
+ * a state's block (keys: css, apply, vars, use, when, states, at)
  */
 export type GroupEntryComponentMixinPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   vars?: VarsPartial;
   use?: UsePartial;
   when?: readonly WhenEntryComponentMixinInChild[];
@@ -8314,10 +8360,11 @@ export type AtComponentMixinPartial = {
 };
 /**
  * a breakpoint's block
- * a breakpoint's block (keys: css, vars, when, states, at)
+ * a breakpoint's block (keys: css, apply, vars, when, states, at)
  */
 export type AtEntryComponentMixinPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   vars?: VarsPartial;
   when?: readonly WhenEntryComponentMixinInChild[];
   states?: StatesComponentMixinPartial;
@@ -8343,6 +8390,8 @@ export type ComponentPartial = {
   /** the one-part shorthand may not also have parts; move it under parts.root, or drop parts */
   readonly css?: never;
   /** the one-part shorthand may not also have parts; move it under parts.root, or drop parts */
+  readonly apply?: never;
+  /** the one-part shorthand may not also have parts; move it under parts.root, or drop parts */
   readonly vars?: never;
   /** the one-part shorthand may not also have parts; move it under parts.root, or drop parts */
   readonly sets?: never;
@@ -8365,6 +8414,7 @@ export type ComponentPartial = {
   nests?: boolean;
   use?: UsePartial;
   css?: DeclarationsPartial;
+  apply?: string;
   vars?: VarsPartial;
   sets?: SetsPartial;
   element?: ElementPartial;
@@ -8425,10 +8475,11 @@ export type AxisDefaultPartial = string | number | true;
 export type AxisMapValuePartial = AxisValuePartial;
 /**
  * an axis value
- * an axis value (keys: css, vars, use, when, states, at, sets, parts)
+ * an axis value (keys: css, apply, vars, use, when, states, at, sets, parts)
  */
 export type AxisValuePartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   vars?: VarsPartial;
   use?: UsePartial;
   when?: readonly WhenEntryPartInChild[];
@@ -8446,12 +8497,13 @@ export type WhenEntryPartInChild = {
 } | WhenEntryPartPartial & { remove?: never };
 /**
  * a when entry
- * a when entry (keys: if, css, vars, use, sets, when)
+ * a when entry (keys: if, css, apply, vars, use, sets, when)
  */
 export type WhenEntryPartPartial = {
   /** write the condition (if: { state: "hover" }) */
   if: Condition;
   css?: DeclarationsPartial;
+  apply?: string;
   vars?: VarsPartial;
   use?: UsePartial;
   sets?: SetsPartial;
@@ -8501,10 +8553,11 @@ export type StatesPartPartial = {
 };
 /**
  * a state's block
- * a state's block (keys: css, vars, use, when, states, at)
+ * a state's block (keys: css, apply, vars, use, when, states, at)
  */
 export type GroupEntryPartPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   vars?: VarsPartial;
   use?: UsePartial;
   when?: readonly WhenEntryPartStateInChild[];
@@ -8518,12 +8571,13 @@ export type WhenEntryPartStateInChild = {
 } | WhenEntryPartStatePartial & { remove?: never };
 /**
  * a when entry
- * a when entry (keys: if, css, vars, use, when)
+ * a when entry (keys: if, css, apply, vars, use, when)
  */
 export type WhenEntryPartStatePartial = {
   /** write the condition (if: { state: "hover" }) */
   if: Condition;
   css?: DeclarationsPartial;
+  apply?: string;
   vars?: VarsPartial;
   use?: UsePartial;
   when?: readonly WhenEntryPartStateInChild[];
@@ -8539,10 +8593,11 @@ export type AtPartPartial = {
 };
 /**
  * a breakpoint's block
- * a breakpoint's block (keys: css, vars, when, states, at)
+ * a breakpoint's block (keys: css, apply, vars, when, states, at)
  */
 export type AtEntryPartPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   vars?: VarsPartial;
   when?: readonly WhenEntryPartStateInChild[];
   states?: StatesPartPartial;
@@ -8559,10 +8614,11 @@ export type AxisPartsPartial = {
 };
 /**
  * a part's block
- * a part's block (keys: css, vars, use, when, states, at, sets)
+ * a part's block (keys: css, apply, vars, use, when, states, at, sets)
  */
 export type AxisPartBlockPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   vars?: VarsPartial;
   use?: UsePartial;
   when?: readonly WhenEntryPartInChild[];
@@ -8579,11 +8635,12 @@ export type PartsPartial = {
 };
 /**
  * a part
- * a part (keys: use, css, vars, sets, element, when, pseudo, instance, states, at, container)
+ * a part (keys: use, css, apply, vars, sets, element, when, pseudo, instance, states, at, container)
  */
 export type PartPartial = {
   use?: UsePartial;
   css?: DeclarationsPartial;
+  apply?: string;
   vars?: VarsPartial;
   sets?: SetsPartial;
   element?: ElementPartial;
@@ -8637,6 +8694,7 @@ export type GlobalElementAxesPartial = {
   name?: string;
   axes?: AxesElementPartial;
   css?: DeclarationsPartial;
+  apply?: string;
   use?: UsePartial;
   pseudo?: PseudoGlobalPartial;
   states?: StatesElementAxesPartial;
@@ -8681,10 +8739,11 @@ export type AxisValueMapElementPartial = {
 export type AxisMapValueElementPartial = AxisValueElementPartial;
 /**
  * an axis value
- * an axis value (keys: css, use, when, states, at)
+ * an axis value (keys: css, apply, use, when, states, at)
  */
 export type AxisValueElementPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   use?: UsePartial;
   when?: readonly WhenEntryGlobalElementInChild[];
   states?: StatesElementAxesPartial;
@@ -8699,12 +8758,13 @@ export type WhenEntryGlobalElementInChild = {
 } | WhenEntryGlobalElementPartial & { remove?: never };
 /**
  * a when entry
- * a when entry (keys: if, css, use, when)
+ * a when entry (keys: if, css, apply, use, when)
  */
 export type WhenEntryGlobalElementPartial = {
   /** write the condition (if: { state: "hover" }) */
   if: ConditionGlobal;
   css?: DeclarationsPartial;
+  apply?: string;
   use?: UsePartial;
   when?: readonly WhenEntryGlobalElementInChild[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
@@ -8748,10 +8808,11 @@ export type StatesElementAxesPartial = {
 };
 /**
  * a state's block
- * a state's block (keys: css, use, when, states, at)
+ * a state's block (keys: css, apply, use, when, states, at)
  */
 export type GroupEntryElementAxesPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   use?: UsePartial;
   when?: readonly WhenEntryGlobalElementInChild[];
   states?: StatesElementAxesPartial;
@@ -8766,10 +8827,11 @@ export type AtElementAxesPartial = {
 };
 /**
  * a breakpoint's block
- * a breakpoint's block (keys: css, when, states, at)
+ * a breakpoint's block (keys: css, apply, when, states, at)
  */
 export type AtEntryElementAxesPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   when?: readonly WhenEntryGlobalElementInChild[];
   states?: StatesElementAxesPartial;
   at?: AtElementAxesPartial;
@@ -8799,6 +8861,7 @@ export type PseudoGlobalPartial = {
  */
 export type PseudoBlockGlobalPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   when?: readonly WhenEntryGlobalPseudoInChild[];
 };
 /** a when entry */
@@ -8808,12 +8871,13 @@ export type WhenEntryGlobalPseudoInChild = {
 } | WhenEntryGlobalPseudoPartial & { remove?: never };
 /**
  * a when entry
- * a when entry (keys: if, css, when)
+ * a when entry (keys: if, css, apply, when)
  */
 export type WhenEntryGlobalPseudoPartial = {
   /** write the condition (if: { state: "hover" }) */
   if: ConditionGlobal;
   css?: DeclarationsPartial;
+  apply?: string;
   when?: readonly WhenEntryGlobalPseudoInChild[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
@@ -8825,6 +8889,7 @@ export type WhenEntryGlobalPseudoPartial = {
 export type GlobalElementPartial = {
   name?: string;
   css?: DeclarationsPartial;
+  apply?: string;
   use?: UsePartial;
   pseudo?: PseudoGlobalNoAxisPartial;
   states?: StatesElementPartial;
@@ -8858,6 +8923,7 @@ export type PseudoGlobalNoAxisPartial = {
  */
 export type PseudoBlockGlobalNoAxisPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   when?: readonly WhenEntryGlobalNoAxisPseudoInChild[];
 };
 /** a when entry */
@@ -8867,12 +8933,13 @@ export type WhenEntryGlobalNoAxisPseudoInChild = {
 } | WhenEntryGlobalNoAxisPseudoPartial & { remove?: never };
 /**
  * a when entry
- * a when entry (keys: if, css, when)
+ * a when entry (keys: if, css, apply, when)
  */
 export type WhenEntryGlobalNoAxisPseudoPartial = {
   /** write the condition (if: { state: "hover" }) */
   if: ConditionGlobalNoAxis;
   css?: DeclarationsPartial;
+  apply?: string;
   when?: readonly WhenEntryGlobalNoAxisPseudoInChild[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
   readonly remove?: never;
@@ -8915,10 +8982,11 @@ export type StatesElementPartial = {
 };
 /**
  * a state's block
- * a state's block (keys: css, use, when, states, at)
+ * a state's block (keys: css, apply, use, when, states, at)
  */
 export type GroupEntryElementPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   use?: UsePartial;
   when?: readonly WhenEntryGlobalNoAxisElementInChild[];
   states?: StatesElementPartial;
@@ -8931,12 +8999,13 @@ export type WhenEntryGlobalNoAxisElementInChild = {
 } | WhenEntryGlobalNoAxisElementPartial & { remove?: never };
 /**
  * a when entry
- * a when entry (keys: if, css, use, when)
+ * a when entry (keys: if, css, apply, use, when)
  */
 export type WhenEntryGlobalNoAxisElementPartial = {
   /** write the condition (if: { state: "hover" }) */
   if: ConditionGlobalNoAxis;
   css?: DeclarationsPartial;
+  apply?: string;
   use?: UsePartial;
   when?: readonly WhenEntryGlobalNoAxisElementInChild[];
   /** remove: true drops a parent's entry: it is written in a child theme; remove the entry instead */
@@ -8951,10 +9020,11 @@ export type AtElementPartial = {
 };
 /**
  * a breakpoint's block
- * a breakpoint's block (keys: css, when, states, at)
+ * a breakpoint's block (keys: css, apply, when, states, at)
  */
 export type AtEntryElementPartial = {
   css?: DeclarationsPartial;
+  apply?: string;
   when?: readonly WhenEntryGlobalNoAxisElementInChild[];
   states?: StatesElementPartial;
   at?: AtElementPartial;

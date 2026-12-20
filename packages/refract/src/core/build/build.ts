@@ -46,7 +46,7 @@ import type { PlacedPart } from "../model/places.js";
 import { BRAND_MODE } from "../model/brand-name.js";
 import { conditionKey } from "../model/condition.js";
 import type { ImpliedRegistry } from "../model/context.js";
-import { buildMerged } from "../model/merge.js";
+import { buildMerged, mergeBrands, mergeTheme } from "../model/merge.js";
 import type { BrandMerge, Layer } from "../model/merge.js";
 import type { ExtendsTarget } from "../model/merge.js";
 import { impliedRegistry } from "../model/registry.js";
@@ -62,6 +62,10 @@ import type { RawThemeInput } from "../types/index.js";
 import { checkLocalVarNames, checkPrintedNames, padNames, tokenNames, toggleNames, runChecks, runStructures, runTokens } from "./hooks.js";
 import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
+import { applyIndex, kindReads } from "../apply.js";
+import type { ApplyEnv } from "../apply.js";
+import { expandApply, remapApply } from "../model/apply-expand.js";
+import type { Expanded } from "../model/apply-expand.js";
 import { namespaceTable, settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameForms, checkNameKinds, kindEntry } from "./kind-check.js";
 import { externalPaths, liveNotLiteral, liveTables, reportLive } from "./live.js";
@@ -84,6 +88,7 @@ import { FIRST_PARTY_KINDS } from "../output/adapter.js";
 import { nearest } from "../schema/nearest.js";
 import { tablesOf } from "../functions/tables.js";
 import type { Subsystem } from "../subsystem.js";
+import { ENV } from "../grammar/conditions.js";
 import { orderByPosition, placeMessage, writerLayer } from "./json-positions.js";
 import type { Locator } from "./json-positions.js";
 import { dedupe, effectiveLevels, levelMap, messageKey, sortMessages } from "./levels.js";
@@ -182,6 +187,8 @@ export interface Grammars {
 }
 
 interface State {
+  /** The paths `apply` wrote, for pointing a later message back at the utility (M1.T6.S27). */
+  applyOrigins?: Expanded["origins"];
   /** The build summary, computed once by the values stage (F7). */
   summary?: BuildSummary;
   /** The lowered component and mixin entries (M1.T5.S1), before band and order. */
@@ -255,7 +262,7 @@ const quote = (s: string): string => JSON.stringify(s);
 
 /** Add one stage's messages: the label and the file, the level rules, then the one list deduped (the same fault from two stages appears once). */
 function emit(s: State, found: readonly Message[], place: Place = "theme"): Message[] {
-  const tagged = found.map((m) => ({
+  const tagged = found.map((m) => (s.applyOrigins === undefined ? m : remapApply(m, s.applyOrigins))).map((m) => ({
     ...m,
     ...(place === "theme" && m.theme === undefined && { theme: s.label }),
     ...(s.options.file !== undefined && m.file === undefined && { file: s.options.file }),
@@ -564,6 +571,81 @@ const tokensStage: StageFn = (s) => {
     t.messages = [...bran.messages, ...checkPrintedNames([...tokenNames(bran.value, s.config?.prefix, namespaceTable(subs), namedKind(subs)), ...toggleNames(b.context!.modes, s.config?.prefix), ...padNames(b.context!.modes, s.config?.prefix)], bran.origins), ...checkKinds(subs, b.theme, bran.value, b.context!, `brands.${b.name}`), ...checkNameKinds(subs, ran.value, bran.value, `brands.${b.name}`)];
     emit(s, brandFound(s, b, t.messages));
   }
+  return "ran";
+};
+
+/** The value at a formatted path (`components.b.when[0].css.padding`), or undefined. */
+const valueAt = (root: unknown, path: string): unknown =>
+  path.split(/\.|(?=\[)/).reduce<unknown>((o, seg) => {
+    if (o === undefined || o === null || typeof o !== "object") return undefined;
+    const i = /^\[(\d+|".*")\]$/.exec(seg); // an index, or a quoted key (`["@card/md"]`)
+    return i ? (o as Dict)[String(JSON.parse(i[1]!))] : (o as Dict)[seg];
+  }, root);
+
+/**
+ * `apply` to the content it stands for (ADR 0004 decision 2, Q1014): after the tokens, before every pass that reads components. Each theme layer is expanded on its
+ * own and the layers merged again (Q1025), so a child overrides one utility of its parent by path as it overrides `css`; the names read against the built theme's
+ * tokens. The brands are merged again over the result; a scoped child's run (a file of its own) is expanded whole.
+ */
+const applyStage: StageFn = (s) => {
+  const has = (x: unknown): boolean => JSON.stringify(x ?? null).includes('"apply"');
+  if (!has(s.merged) && !s.brands.some((b) => has(b.theme))) return "ran";
+  const subs = s.grammars.subsystems;
+  const catalogue = catalogueOf(subs);
+  const environments = [...ENV, "rtl", "ltr"];
+  const env = (tokens: readonly Token[], context: Context): ApplyEnv => ({
+    catalogue,
+    tokens: tokens.map((t) => t.path),
+    breakpoints: context.breakpoints.map((b) => b.name),
+    containers: Object.fromEntries(context.containers.map((c) => [c.name, Object.keys(c.sizes)])),
+    modes: Object.fromEntries(Object.entries(context.modes).map(([m, i]) => [m, "values" in i ? i.values : [true, false]])),
+    onOff: Object.entries(context.modes).filter(([, i]) => !("values" in i)).map(([m]) => m),
+    states: context.vocabulary.states.map((x) => x.name),
+    environments,
+    isKind: (kind, text) => kindReads(subs, kind, text),
+  });
+  const mainIx = applyIndex(env(s.tokens!, s.context!));
+  const brandIx = new Map(s.brands.filter((b) => b.tokens !== undefined && b.context !== undefined).map((b) => [b.name, applyIndex(env(b.tokens!, b.context!))] as const));
+  const origins = new Map<string, { path: string; utility: string }>();
+  const messages: Message[] = [];
+  const keep = (x: Expanded, prefix: string, theme?: string): Dict => {
+    const at = (p: string): string => (prefix === "" ? p : `${prefix}.${p}`);
+    // a path this layer writes is its own: an earlier layer's utility there no longer names it
+    for (const k of [...origins.keys()]) if (valueAt(x.theme, k) !== undefined && !x.origins.has(k)) origins.delete(k);
+    for (const [k, v] of x.origins) origins.set(at(k), { path: at(v.path), utility: v.utility });
+    messages.push(...x.messages.map((m) => ({ ...m, path: at(m.path), ...(theme !== undefined && { theme }) })));
+    return x.theme;
+  };
+  /** One layer's own `apply` (a brand holds values only, so its entries hold none). */
+  const layer = (t: Dict, label?: string): Dict => (has(t) ? keep(expandApply(t, mainIx), "", label) : t);
+  const layers = s.layers ?? [];
+  const own = layers.length - 1;
+  if (layers.length > 1 && layers.some((l) => has(l.theme))) {
+    // merged again root first, as the merge stage did; its messages were said there
+    const theme = s.theme!;
+    let acc = layer(layers[0]!.theme as Dict, layers[0]!.label);
+    for (const [i, l] of layers.slice(1).entries())
+      acc = mergeTheme(acc, layer(l.theme as Dict, i + 1 === own ? undefined : l.label), {
+        grammar: s.grammar,
+        layer: l.label,
+        ...(i + 1 === own && { ...(theme.kind !== "unscoped" && { route: theme.kind, name: theme.name }), ...(theme.additions && { additions: theme.additions }) }),
+      }).theme;
+    s.merged = acc;
+  } else s.merged = layer(s.merged!);
+  // the brands merged again over the expanded theme from their expanded entries
+  const again = new Map(mergeBrands(s.merged, { grammar: s.grammar, ...(s.theme!.brands && { brands: s.theme!.brands }) }).brands.map((b) => [b.name, b.theme] as const));
+  for (const b of s.brands) if (b.entry === undefined && again.has(b.name)) b.theme = again.get(b.name)!;
+  for (const b of s.brands) {
+    if (b.entry !== undefined || !has(b.theme)) continue;
+    // a scoped child, or a brand the theme's own layer wrote: expanded whole, its messages under the brand
+    const x = expandApply(b.theme, brandIx.get(b.name) ?? mainIx);
+    b.theme = x.theme;
+    const found = x.messages;
+    for (const [k, v] of x.origins) origins.set(`brands.${b.name}.${k}`, { path: `brands.${b.name}.${v.path}`, utility: v.utility });
+    emit(s, brandFound(s, b, found));
+  }
+  if (origins.size > 0) s.applyOrigins = origins;
+  emit(s, messages);
   return "ran";
 };
 
@@ -1254,7 +1336,7 @@ const adapterIndex = (path: string): number => {
   return m ? Number(m[1]) : -1;
 };
 
-export const STAGE_NAMES = ["config", "shape", "merge", "implied", "context", "tokens", "rules", "references", "literals", "values", "adapters"] as const;
+export const STAGE_NAMES = ["config", "shape", "merge", "implied", "context", "tokens", "apply", "rules", "references", "literals", "values", "adapters"] as const;
 export type StageName = (typeof STAGE_NAMES)[number];
 
 const stagesFor = (grammarOf: (s: State) => { full: AnyNode; partial: AnyNode }): Stage[] => [
@@ -1264,6 +1346,7 @@ const stagesFor = (grammarOf: (s: State) => { full: AnyNode; partial: AnyNode })
   { name: "implied", gate: "model", run: impliedStage },
   { name: "context", gate: "model", run: contextStage },
   { name: "tokens", gate: "model", run: tokensStage },
+  { name: "apply", gate: "model", run: applyStage },
   { name: "rules", gate: "model", run: rulesStage },
   { name: "references", gate: "model", run: referencesStage },
   { name: "literals", gate: "model", run: literalsStage },

@@ -89,7 +89,7 @@ describe("2. rejected", () => {
     expect(rejected(part({ at: { "@card": css } }))).toContain("@<container>/<size>");
   });
   it("sets is not state content; a foundation mixin's state block takes no vars", () => {
-    expect(rejected(part({ states: { hover: { sets: { theme: "dark" } } } }))).toContain("keys: css, vars, use, when, states, at");
+    expect(rejected(part({ states: { hover: { sets: { theme: "dark" } } } }))).toContain("keys: css, apply, vars, use, when, states, at");
     rejected(theme({ colors: { mixins: { control: { states: { hover: { vars: { a: "1" } } } } } } }));
     rejected(theme({ globals: { elements: { a: { states: { hover: { vars: { a: "1" } } } } } } }));
   });

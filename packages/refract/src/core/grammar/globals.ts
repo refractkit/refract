@@ -6,7 +6,7 @@
 // and the printing are the build's / M1.T2's; a value map's rules and `$part` carriers are checked in component.ts (step 75b).
 import { bool, choice, def, obj, oneOf, opt, rec, req, str } from "../schema/builder.js";
 import type { DefNode, IssueText, Prop } from "../schema/builder.js";
-import { declarations, elementAxes, globalPseudo, useList } from "./component.js";
+import { applyList, declarations, elementAxes, globalPseudo, useList } from "./component.js";
 import { groups, whenList, whenRules } from "./conditions.js";
 import type { Props } from "./conditions.js";
 import { META } from "./meta.js";
@@ -50,7 +50,7 @@ const motionNode = choice(
 const NAME_FIRST: IssueText = { problem: "an element with axes is named", fix: 'add name (name: "link"); the axes are written as its attributes' };
 
 type Content = Record<string, Prop>;
-const content = memo((s): Content => ({ css: opt(declarations(s)), use: opt(useList) }));
+const content = memo((s): Content => ({ css: opt(declarations(s)), apply: opt(applyList), use: opt(useList) }));
 
 /** An element: with `axes` (and its `name`) its `when` may read `axis`; without, it may not. */
 const element = memo((s) => {

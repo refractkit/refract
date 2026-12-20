@@ -1,0 +1,365 @@
+// `apply` (ADR 0004 decision 2, ADR 0008 decision 5, ADR 0007 decision 4's value rules; Q1014, Q1016, Q1026; M1.T6.S27): a space-separated list of utility names,
+// each read against the published catalogue into the declarations `css` would hold and the condition its prefixes name. Pure: the catalogue, the token paths, the
+// context and the kinds' text readers are given, so core names no domain and no kind (goal 4). `expandApply` (model/apply-expand.ts) places the result.
+import type { Catalogue, MergedShort } from "./catalogue.js";
+import { kebab } from "./names/kebab.js";
+import { nearest } from "./schema/nearest.js";
+import { BASE_KINDS } from "./kinds.js";
+import type { KindSpec, Subsystem } from "./subsystem.js";
+
+/** What a prefix list asks for, in the raw `if` vocabulary (ADR 0004 decision 4). Prefixes stack in any order (Q1026). */
+export interface ApplyCondition {
+  /** Core states and aliases, camelCase (`focus-visible:` is `focusVisible`). */
+  readonly state?: readonly string[];
+  /** A breakpoint by name: `md:` is `{ min: "md" }`, `max-md:` is `{ max: "md" }`. */
+  readonly at?: { readonly min?: string; readonly max?: string };
+  /** `@card/md:` → `{ card: "md" }`. */
+  readonly container?: Readonly<Record<string, string>>;
+  /** `dark:` or `theme=dark:` → `{ theme: "dark" }`; an on/off mode's `dense:` → `{ dense: true }`. */
+  readonly mode?: Readonly<Record<string, string | number | boolean>>;
+  /** `reduced-motion:`, `forced-colors:`, … (the condition grammar's environments). */
+  readonly env?: readonly string[];
+}
+/** A token read (`{ ref }`, as `ref()` writes it), a variable read (`{ var }`: `[var(--x)]`) or a literal CSS value. */
+export type ApplyValue = { readonly ref: string } | { readonly var: string } | string;
+export interface ApplyDeclaration {
+  readonly property: string;
+  readonly value: ApplyValue;
+}
+export interface ParsedUtility {
+  /** The utility as written, prefixes included. */
+  readonly text: string;
+  readonly declarations: readonly ApplyDeclaration[];
+  readonly condition: ApplyCondition;
+}
+export interface ApplyProblem {
+  readonly text: string;
+  readonly problem: string;
+  readonly fix: string;
+}
+export interface ApplyEnv {
+  readonly catalogue: Catalogue;
+  /** Every token path of the theme (generated steps included). */
+  readonly tokens: readonly string[];
+  readonly breakpoints: readonly string[];
+  /** Container name → its size names. */
+  readonly containers: Readonly<Record<string, readonly string[]>>;
+  /** Mode name → its values (an on/off mode: `[true, false]`). */
+  readonly modes: Readonly<Record<string, readonly (string | number | boolean)[]>>;
+  /** The on/off modes (ADR 0003 decision 1): `dense:` alone means on. */
+  readonly onOff?: readonly string[];
+  /** The state vocabulary (core states and declared aliases), camelCase. */
+  readonly states: readonly string[];
+  /** The environments a condition takes (the condition grammar's list). */
+  readonly environments: readonly string[];
+  /** The pseudo-elements a part may style (`before`, `placeholder`): named in the fix for `before:`. */
+  readonly pseudoElements?: readonly string[];
+  /** Whether a text is a value of a kind (the kind's own reader): `undefined` when the kind has no text reader. */
+  readonly isKind?: (kind: string, text: string) => boolean | undefined;
+}
+
+/** Whether a written text is a value of a kind, by the kind's own check (a numeric text read as its number); `undefined` when the kind has no check (goal 4: core names no kind). */
+export function kindReads(subs: readonly Subsystem[], kind: string, text: string): boolean | undefined {
+  const own = subs.map((x) => x.kinds?.[kind]).find((k) => k !== undefined);
+  const spec: KindSpec | undefined = own ?? (Object.prototype.hasOwnProperty.call(BASE_KINDS, kind) ? BASE_KINDS[kind as keyof typeof BASE_KINDS] : undefined);
+  if (spec?.check === undefined) return undefined;
+  const v = /^-?(?:\d+|\d*\.\d+)$/.test(text) ? Number(text) : text;
+  return spec.check(v) === undefined;
+}
+
+const q = (s: string): string => JSON.stringify(s);
+/** The hint words an arbitrary value may carry (`text-[color:red]`, `text-[length:14px]`), as Tailwind: the word names a kind, `color` for `colour`. */
+const HINT_ALIASES: Readonly<Record<string, string>> = { color: "colour" };
+
+/** Splits on `:` outside brackets (`md:p-[calc(1px_+_2px)]`, `text-[color:red]`). */
+function splitPrefixes(text: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of text) {
+    if (ch === "[") depth++;
+    if (ch === "]") depth--;
+    if (ch === ":" && depth === 0) {
+      out.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+/** The top-level words of a value: spaces inside parentheses stay (`calc(1rem + 2px) 4px` is two words). */
+const words = (v: string): string[] => {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of v) {
+    if (ch === "(") depth++;
+    if (ch === ")") depth--;
+    if (ch === " " && depth === 0) {
+      if (cur !== "") out.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  if (cur !== "") out.push(cur);
+  return out;
+};
+/** `[a_b]` → `a b` (an escaped `\_` stays `_`), with its hint when it opens with `<word>:` (`[color:red]`). */
+const arbitrary = (s: string): { value: string; hint?: string } | undefined => {
+  if (!/^\[.+\]$/.test(s)) return undefined;
+  const inner = s.slice(1, -1).split("\\_").map((x) => x.replace(/_/g, " ")).join("_");
+  const h = /^([a-z][a-z-]*):(.+)$/.exec(inner);
+  return h && !/^(?:https?|data)$/.test(h[1]!) ? { value: h[2]!, hint: HINT_ALIASES[h[1]!] ?? h[1]! } : { value: inner };
+};
+
+interface ShortRow {
+  readonly short: MergedShort;
+  readonly property: string;
+  readonly kind?: string;
+}
+/** The index the parser reads, built once per theme. */
+export interface ApplyIndex {
+  readonly shorts: readonly ShortRow[];
+  /** A bare class (`flex`, `hidden`) → the declarations it sets, one per property that lists it. */
+  readonly bare: ReadonlyMap<string, readonly ApplyDeclaration[]>;
+  /** Domain → (the name a class writes for a token under it, the token path): ADR 0007 decision 4 value rule 2. */
+  readonly names: ReadonlyMap<string, ReadonlyMap<string, string>>;
+  /** A token's full path as a class writes it (`layout-spacing-md`) → the path: value rule 3. */
+  readonly full: ReadonlyMap<string, string>;
+  /** Every class name the index can read, for the nearest-name fix. */
+  readonly known: readonly string[];
+  readonly env: ApplyEnv;
+}
+
+/** The class name of a token path below a prefix: kebab segments joined by `-` (`brand.600` → `brand-600`). */
+const classPath = (path: string): string => path.split(".").map(kebab).join("-");
+
+export function applyIndex(env: ApplyEnv): ApplyIndex {
+  const shorts: ShortRow[] = [];
+  const bare = new Map<string, ApplyDeclaration[]>();
+  const domains = new Set<string>();
+  for (const e of Object.values(env.catalogue.entries)) {
+    for (const s of e.shorts) {
+      shorts.push({ short: s, property: e.property, ...(e.kind !== undefined && { kind: e.kind }) });
+      if (s.domains[0] !== undefined) domains.add(s.domains[0]);
+    }
+    if (e.shorts.length === 0 && e.keywords !== undefined)
+      for (const [cls, value] of Object.entries(e.keywords)) bare.set(cls, [...(bare.get(cls) ?? []), { property: e.property, value }]);
+  }
+  // longest short first, so `gap-x-md` is read as `gap-x` before `gap`
+  shorts.sort((a, b) => b.short.short.length - a.short.short.length);
+  const names = new Map<string, Map<string, string>>();
+  for (const d of domains) {
+    const m = new Map<string, string>();
+    for (const p of env.tokens) if (p.startsWith(`${d}.`)) m.set(classPath(p.slice(d.length + 1)), p);
+    names.set(d, m);
+  }
+  const full = new Map(env.tokens.map((p) => [classPath(p), p] as const));
+  const known = new Set<string>(bare.keys());
+  for (const { short } of shorts) {
+    for (const k of Object.keys(short.keywords ?? {})) known.add(`${short.short}-${k}`);
+    const d = short.domains[0];
+    if (d === undefined) continue;
+    if (env.tokens.includes(d)) known.add(short.short);
+    for (const n of names.get(d)?.keys() ?? []) known.add(`${short.short}-${n}`);
+  }
+  return { shorts, bare, names, full, known: [...known].sort(), env };
+}
+
+type Read = readonly ApplyDeclaration[] | { problem: string; fix: string };
+const isProblem = (r: Read): r is { problem: string; fix: string } => !Array.isArray(r);
+
+/** Whether `v` is a value of `kind`, word by word for a shorthand (`1rem 2px`): `undefined` when the kind has no reader. */
+function fits(ix: ApplyIndex, kind: string | undefined, v: string): boolean | undefined {
+  if (kind === undefined || ix.env.isKind === undefined) return undefined;
+  const whole = ix.env.isKind(kind, v);
+  if (whole !== false) return whole;
+  const ws = words(v);
+  return ws.length > 1 && ws.every((w) => ix.env.isKind!(kind, w) === true);
+}
+
+/** The declarations of one utility name (no prefixes), or the reason it reads nothing. */
+function readUtility(name: string, ix: ApplyIndex): Read {
+  const shortOf = (n: string): ShortRow | undefined => ix.shorts.find((s) => n === s.short.short || n.startsWith(`${s.short.short}-`));
+  if (name.startsWith("!")) return { problem: `${q(name)} is an important utility`, fix: "drop the !: an apply entry takes the part's layer and order like css" };
+  if (/^-[a-z]/.test(name)) {
+    const s = shortOf(name.slice(1));
+    return { problem: `${q(name)} is a negative utility, not supported yet`, fix: `write an arbitrary value (${s ? `${s.short.short}-[-1rem]` : "mt-[-1rem]"}), or the declaration in css` };
+  }
+  if (/\/\d+$/.test(name)) return { problem: `${q(name)} has an opacity modifier`, fix: "write a colour token with its alpha (a colour's alpha variant), or an arbitrary value (bg-[oklch(60%_0.1_250_/_50%)])" };
+  const hits = new Map<string, { decls: readonly ApplyDeclaration[]; kind?: string; literal?: string; arbitrary?: true }>();
+  const clashes: string[] = [];
+  const bareHit = ix.bare.get(name);
+  if (bareHit) hits.set(`bare:${name}`, { decls: bareHit });
+  for (const { short, property, kind } of ix.shorts) {
+    const props = short.properties.length > 0 ? short.properties : [property];
+    const key = `${short.short}:${props.join(",")}`;
+    const decls = (value: ApplyValue): ApplyDeclaration[] => props.map((p) => ({ property: p, value: short.wrap === undefined || typeof value !== "string" ? value : `${short.wrap}(${value})` }));
+    const domain = short.domains[0];
+    if (name === short.short) {
+      if (domain !== undefined && ix.env.tokens.includes(domain)) hits.set(key, { decls: decls({ ref: domain }), ...(kind !== undefined && { kind }) });
+      continue;
+    }
+    if (!name.startsWith(`${short.short}-`)) continue;
+    const rest = name.slice(short.short.length + 1);
+    const lit = arbitrary(rest);
+    if (lit !== undefined) {
+      if (lit.hint !== undefined && lit.hint !== kind) continue;
+      // `[var(--x)]` is a variable read, any kind (the css form `{ var: "--x" }`)
+      const v = /^var\((--[A-Za-z0-9_-]+)\)$/.exec(lit.value);
+      if (v) hits.set(key, { decls: decls({ var: v[1]! }), ...(kind !== undefined && { kind }), arbitrary: true });
+      else hits.set(key, { decls: decls(lit.value), ...(kind !== undefined && { kind }), literal: lit.value, arbitrary: true });
+      continue;
+    }
+    // value rules (ADR 0007 decision 4): a keyword; a token in the short's one domain; any other token by its full path. A keyword and a short-domain token with one name is the error naming both (ADR 0008 decision 5)
+    const keyword = short.keywords?.[rest];
+    const own = domain === undefined ? undefined : ix.names.get(domain)?.get(rest);
+    if (keyword !== undefined && own !== undefined) {
+      clashes.push(`${q(name)} is both the keyword ${q(keyword)} and the token ${own}: write the token's full path (${short.short}-${classPath(own)}) or the keyword's value in css`);
+      continue;
+    }
+    if (keyword !== undefined) hits.set(key, { decls: decls(keyword), ...(kind !== undefined && { kind }) });
+    else if (own !== undefined) hits.set(key, { decls: decls({ ref: own }), ...(kind !== undefined && { kind }) });
+    else if (ix.full.has(rest)) hits.set(key, { decls: decls({ ref: ix.full.get(rest)! }), ...(kind !== undefined && { kind }) });
+  }
+  if (clashes.length > 0) return { problem: clashes[0]!, fix: "a keyword and a token can't share a utility name" };
+  // arbitrary values on a short two properties share: the value's kind picks (Tailwind's rule); a hint (`text-[color:red]`) names it
+  if (hits.size > 1 && [...hits.values()].every((h) => h.literal !== undefined))
+    for (const [k, h] of hits) if (fits(ix, h.kind, h.literal!) === false) hits.delete(k);
+  if (hits.size === 1) {
+    const h = [...hits.values()][0]!;
+    if (h.literal !== undefined && fits(ix, h.kind, h.literal) === false) return { problem: `${q(h.literal)} is not a ${h.kind} value`, fix: `write a ${h.kind} (${name.slice(0, name.indexOf("-["))}-[…])` };
+    return h.decls;
+  }
+  if (hits.size > 1) {
+    const what = [...hits.values()].map((h) => h.decls.map((x) => x.property).join(" and ")).join(", ");
+    const hs = [...hits.values()];
+    const hint = (k: string | undefined): string => (k === "colour" ? "color" : (k ?? "length"));
+    const at = name.indexOf("-[");
+    return {
+      problem: `${q(name)} reads more than one property: ${what}`,
+      fix: hs.every((h) => h.arbitrary) && at > 0 ? `name the kind: ${[...new Set(hs.map((h) => hint(h.kind)))].map((k) => q(`${name.slice(0, at)}-[${k}:${name.slice(at + 2)}`)).join(" or ")}` : "write it in css, which names the property",
+    };
+  }
+  const s = shortOf(name);
+  // ADR 0007 decision 4 value rule 3: a token outside the short's one domain takes its full path, so adding a token never renames a utility
+  if (s !== undefined && name.startsWith(`${s.short.short}-`)) {
+    const rest = name.slice(s.short.short.length + 1);
+    for (const d of s.short.domains.slice(1)) {
+      const path = ix.env.tokens.find((p) => p.startsWith(`${d}.`) && classPath(p.slice(d.length + 1)) === rest);
+      if (path !== undefined) return { problem: `${q(name)} names ${path}, outside ${s.short.short}'s domain ${s.short.domains[0]}`, fix: `write its full path: ${s.short.short}-${classPath(path)}` };
+    }
+  }
+  const near = nearest(name, ix.known);
+  if (near !== undefined) return { problem: `${q(name)} is not a utility of this theme`, fix: `did you mean ${q(near)}?` };
+  const d = s?.short.domains[0];
+  if (s !== undefined && d !== undefined) {
+    const list = [...(ix.names.get(d)?.keys() ?? [])];
+    return { problem: `${q(name)} is not a utility of this theme`, fix: list.length > 0 ? `${s.short.short} reads ${d}: ${list.slice(0, 10).join(", ")}${list.length > 10 ? ", …" : ""}` : `${s.short.short} reads ${d}, which has no tokens: add one, or write an arbitrary value (${s.short.short}-[…])` };
+  }
+  return { problem: `${q(name)} is not a utility of this theme`, fix: "write the declaration in css" };
+}
+
+interface Into {
+  state: string[];
+  at?: { min?: string; max?: string };
+  container?: Record<string, string>;
+  mode?: Record<string, string | number | boolean>;
+  env: string[];
+}
+/** One prefix into the condition it adds, or the reason it is not one. */
+function readPrefix(p: string, env: ApplyEnv, into: Into): { problem: string; fix: string } | undefined {
+  const onOff = env.onOff ?? [];
+  if (/^(?:min|max)-\[.+\]$/.test(p)) return { problem: `${q(p)} is a literal width, not supported yet`, fix: "use a breakpoint (md:, max-md:) until literal widths arrive (M1.T6.S28)" };
+  const maxBp = /^max-([A-Za-z0-9_-]+)$/.exec(p);
+  if (maxBp && env.breakpoints.includes(maxBp[1]!)) {
+    if (into.at?.max !== undefined) return { problem: `two max breakpoints in one utility`, fix: "keep one" };
+    into.at = { ...into.at, max: maxBp[1]! };
+    return undefined;
+  }
+  const cont = /^@([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)$/.exec(p);
+  if (cont) {
+    const sizes = env.containers[cont[1]!];
+    if (sizes === undefined) return { problem: `${q(cont[1]!)} is not a container`, fix: `containers: ${Object.keys(env.containers).join(", ") || "none declared"}` };
+    if (!sizes.includes(cont[2]!)) return { problem: `${q(cont[2]!)} is not a size of the container ${cont[1]}`, fix: `sizes: ${sizes.join(", ")}` };
+    into.container = { ...into.container, [cont[1]!]: cont[2]! };
+    return undefined;
+  }
+  if (env.environments.includes(p)) {
+    into.env.push(p);
+    return undefined;
+  }
+  const eq = /^([A-Za-z0-9_-]+)=([A-Za-z0-9_-]+)$/.exec(p);
+  if (eq) {
+    const mode = Object.keys(env.modes).find((m) => kebab(m) === eq[1] || m === eq[1]);
+    if (mode !== undefined && onOff.includes(mode)) {
+      const v = ["on", "true"].includes(eq[2]!) ? true : ["off", "false"].includes(eq[2]!) ? false : undefined;
+      if (v === undefined) return { problem: `${q(p)}: ${mode} is an on/off mode`, fix: `write ${kebab(mode)}: (on) or ${kebab(mode)}=off:` };
+      into.mode = { ...into.mode, [mode]: v };
+      return undefined;
+    }
+    const val = mode === undefined ? undefined : env.modes[mode]!.find((v) => kebab(String(v)) === eq[2] || String(v) === eq[2]);
+    if (mode === undefined || val === undefined) return { problem: `${q(p)} is no mode value`, fix: `modes: ${Object.entries(env.modes).map(([m, v]) => `${m} (${v.join(", ")})`).join("; ") || "none"}` };
+    into.mode = { ...into.mode, [mode]: val };
+    return undefined;
+  }
+  const state = env.states.find((s) => kebab(s) === p);
+  const bp = env.breakpoints.includes(p);
+  const flag = Object.keys(env.modes).find((m) => onOff.includes(m) && kebab(m) === p);
+  const modes = Object.entries(env.modes).filter(([m, vs]) => !onOff.includes(m) && vs.map((v) => kebab(String(v))).includes(p));
+  const meanings = [state !== undefined && "a state", bp && "a breakpoint", flag !== undefined && `the on/off mode ${flag}`, ...modes.map(([m]) => `a value of the mode ${m}`)].filter((x): x is string => typeof x === "string");
+  if (meanings.length > 1) return { problem: `${q(p)} is ${meanings.join(" and ")}`, fix: modes.length > 0 ? `write ${modes.map(([m]) => q(`${kebab(m)}=${p}`)).join(" or ")} for the mode` : "rename one" };
+  if (state !== undefined) {
+    into.state.push(state);
+    return undefined;
+  }
+  if (bp) {
+    if (into.at?.min !== undefined) return { problem: `two breakpoints in one utility (${into.at.min} and ${p})`, fix: "keep one; a range is md:max-lg:" };
+    into.at = { ...into.at, min: p };
+    return undefined;
+  }
+  if (flag !== undefined) {
+    into.mode = { ...into.mode, [flag]: true };
+    return undefined;
+  }
+  if (modes.length === 1) {
+    const [m, vs] = modes[0]!;
+    into.mode = { ...into.mode, [m]: vs.find((v) => kebab(String(v)) === p)! };
+    return undefined;
+  }
+  if (/^[a-z]+[A-Z]/.test(p)) return { problem: `${q(p)} is camelCase`, fix: `prefixes are kebab-case: ${q(kebab(p))}:` };
+  if (/^(?:group|peer)-/.test(p)) return { problem: `${q(p)} reads another element`, fix: "write a when entry with a within read (when: [{ if: { within: { part: …, state: … } }, apply: … }])" };
+  if (/^(?:aria|data)-/.test(p)) return { problem: `${q(p)} is an attribute, not a state`, fix: "write the core state or a declared alias that holds it (busy:), or a when entry with aria / data" };
+  if ((env.pseudoElements ?? []).includes(p) || ["before", "after"].includes(p)) return { problem: `${q(p)} is a pseudo-element`, fix: `write it in a pseudo block: pseudo: { ${p}: { apply: … } }` };
+  const near = nearest(p, [...env.states.map(kebab), ...env.breakpoints, ...Object.values(env.modes).flat().map((v) => kebab(String(v))), ...env.environments]);
+  return { problem: `${q(p)} is not a state, breakpoint, container, mode value or environment`, fix: near ? `did you mean ${q(near)}?` : "states (hover:, focus-visible:), breakpoints (md:, max-md:), containers (@card/md:), modes (dark:, density=compact:)" };
+}
+
+/** Reads an `apply` string: each utility's declarations and condition, and a problem per utility that reads nothing. */
+export function parseApply(text: string, ix: ApplyIndex): { utilities: ParsedUtility[]; problems: ApplyProblem[] } {
+  const utilities: ParsedUtility[] = [];
+  const problems: ApplyProblem[] = [];
+  for (const u of text.split(/\s+/).filter((x) => x !== "")) {
+    const parts = splitPrefixes(u);
+    const name = parts.pop()!;
+    const into: Into = { state: [], env: [] };
+    const bad = parts.map((p) => readPrefix(p, ix.env, into)).find((x) => x !== undefined);
+    if (bad) {
+      problems.push({ text: u, ...bad });
+      continue;
+    }
+    const read = readUtility(name, ix);
+    if (isProblem(read)) {
+      problems.push({ text: u, ...read });
+      continue;
+    }
+    const condition: ApplyCondition = {
+      ...(into.state.length > 0 && { state: [...new Set(into.state)] }),
+      ...(into.at !== undefined && { at: into.at }),
+      ...(into.container !== undefined && { container: into.container }),
+      ...(into.mode !== undefined && { mode: into.mode }),
+      ...(into.env.length > 0 && { env: [...new Set(into.env)] }),
+    };
+    utilities.push({ text: u, declarations: read, condition });
+  }
+  return { utilities, problems };
+}
