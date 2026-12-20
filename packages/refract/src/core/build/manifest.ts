@@ -19,6 +19,10 @@ export interface Printed {
   markup?: { classes?: Readonly<Record<string, string>>; scopes?: Readonly<Record<string, string>> };
 }
 
+/** The class side's one writer (ADR 0005 decision 1, Q261): the instance that uses the css adapter when it prints the parts' class strings, else the first instance, in config order, that does (a CSS-family adapter), else the first with a `markup` hook. */
+export const classWriter = (printed: readonly Printed[]): Printed | undefined =>
+  printed.find((p) => p.instance.use === "css" && p.markup?.classes !== undefined) ?? printed.find((p) => p.markup?.classes !== undefined) ?? printed.find((p) => p.markup !== undefined);
+
 const unit = (px: number, u: string): string => (u === "px" ? `${px}px` : `${px / 16}${u}`);
 const query = (b: { feature: string; value: string }): string => `(${b.feature}: ${b.value})`;
 /** A mode's entry: the values, the default and the keys of `bind` and `scheme` in the spelling the attribute and the toggles print (kebab: `high-contrast`, Q962); an on/off mode as the JSON printer has it (Q963). */
@@ -56,8 +60,7 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
       ...(p.contract !== undefined && { contract: p.contract }),
     };
   }
-  // the class side comes from one writer (Q261): the first instance, in config order, whose adapter prints the parts' class strings (a CSS-family adapter), else the first with a `markup` hook
-  const writer = printed.find((p) => p.markup?.classes !== undefined) ?? printed.find((p) => p.markup !== undefined);
+  const writer = classWriter(printed);
   const lists = listsOf(model);
   const inFolder = (p: Printed, k: string): string => (p.instance.subpath === "" ? k : `./${p.instance.subpath}/${k.slice(2)}`);
   const brand = modeAttributeName("brand", { prefix });

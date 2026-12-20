@@ -6,9 +6,8 @@ import { describe, expect, it } from "vitest";
 import { build } from "@theme-registry/refract/build";
 import { defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
 import type { Core, Rule, ThemeModel } from "@theme-registry/refract/adapter";
-import { golden } from "@theme-registry/theme-fixtures";
+import { golden, validateSchema as validate } from "@theme-registry/theme-fixtures";
 import { json } from "../src/index.ts";
-import { validate } from "./schema-check.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const schema = JSON.parse(readFileSync("schema/theme.schema.json", "utf8")) as R; // vitest runs in the package root

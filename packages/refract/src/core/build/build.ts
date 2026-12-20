@@ -69,7 +69,8 @@ import { reportModes, withPadding } from "./padding.js";
 import type { BrandReport, BuildSummary } from "./padding.js";
 import { brandChanges, withBrandMode } from "./brand-mode.js";
 import { islandScope } from "./island.js";
-import { manifestOf } from "./manifest.js";
+import { classWriter, manifestOf } from "./manifest.js";
+import { diagnosticsOf } from "./diagnostics.js";
 import type { Printed } from "./manifest.js";
 
 import { SELECTOR } from "../config/schema.js";
@@ -946,11 +947,32 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
     }
     for (const target of targets) taken.push({ key: target.toLowerCase(), target, i });
   });
+  // one class string per part, in every class-based output (ADR 0005 decision 3, Q261): the manifest's `className` is the writer's, so an instance whose `markup` names another class for a part fails alone
+  const writer = classWriter(config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])));
+  if (writer?.markup?.classes !== undefined) {
+    const wrote = writer.markup.classes;
+    config.adapters.forEach((instance, i) => {
+      const mine = printedBy[instance.name]?.markup?.classes;
+      if (mine === undefined || instance === writer.instance) return;
+      const bad = Object.entries(mine).filter(([k, v]) => wrote[k] !== undefined && wrote[k] !== v);
+      if (bad.length === 0) return;
+      const list = bad.slice(0, 3).map(([k, v]) => `${k}: ${JSON.stringify(v)} (not ${JSON.stringify(wrote[k])})`).join("; ") + (bad.length > 3 ? ` and ${bad.length - 3} more` : "");
+      const m = msg("adapter.failed", formatPath(["adapters", i]), `the instance ${instance.name} gives other class strings than the instance ${writer.instance.name}, which writes the manifest's: ${list}`, "make both adapters print the strategy's class strings (the shared goldens hold them equal), or drop one of the instances");
+      order.set(m, i);
+      found.push(m);
+      delete files[instance.name];
+      delete measured[instance.name];
+      delete printedBy[instance.name];
+    });
+  }
   // outputs in the order the instances are written, never in the order they finished
   for (const a of config.adapters) if (files[a.name] !== undefined) s.outputs[a.name] = files[a.name]!;
   const subsystems = [...s.grammars.subsystems, CORE_SUBSYSTEM];
   // the manifest: core's own file, once per theme, whatever instances printed (ADR 0005 decision 1); an instance that printed nothing is not listed
-  if (s.model !== undefined) s.files = { "manifest.json": `${JSON.stringify(manifestOf(s.model, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged), null, 2)}\n` };
+  if (s.model !== undefined) {
+    const manifest = manifestOf(s.model, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged);
+    s.files = { "manifest.json": `${JSON.stringify(manifest, null, 2)}\n`, "diagnostics.json": `${JSON.stringify(diagnosticsOf(s.model, manifest["components"] as Record<string, unknown>, manifest["elements"] as Record<string, unknown>), null, 2)}\n` };
+  }
   // the derivations module's size (Q823): the first instance (in written order) that printed a file marked `role: "derivations"`; the gzip size comes from `options.gzipSize` (the CLI's gzip -9) and nowhere else
   const first = config.adapters.find((a) => measured[a.name] !== undefined);
   if (first !== undefined && s.summary !== undefined) {

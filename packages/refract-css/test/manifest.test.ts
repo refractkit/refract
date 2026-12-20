@@ -50,7 +50,7 @@ describe("the manifest against the css-only golden", () => {
   });
   it("manifest.json is the build's own file, one per theme, whatever the adapters print", async () => {
     const { r } = await worked([{ use: "css", forcedColors: true }]);
-    expect(Object.keys(r.files)).toEqual(["manifest.json"]);
+    expect(Object.keys(r.files)).toEqual(["manifest.json", "diagnostics.json"]);
     expect(Object.keys(r.outputs["css"]!)).not.toContain("manifest.json");
   });
 });
@@ -308,11 +308,13 @@ describe("the fix round of step 169", () => {
     expect(JSON.parse(r.files["manifest.json"] as string)["components"]["card"]["parts"]["root"]["className"]).toBe("df-card extra");
   });
 
-  it("the class-side writer is the first instance whose adapter prints classes, whatever its name (L6)", async () => {
+  it("the class-side writer is the css instance when configured, else the first instance whose adapter prints classes, whatever its name (L6, ADR 0005 d1)", async () => {
     const first = defineAdapter({ name: "x-classes", capabilities: { kinds: FIRST_PARTY_KINDS, cascade: "tokens" }, markup: () => ({ classes: { "card.root": "mine" } }), print: (_m, _c, ctx) => (ctx.brand === undefined ? [{ path: "x.txt", contents: "" }] : []) });
     const t = { ...base, components: { card: { css: { display: "block" } } } };
+    const alone = await build(t as never, { prefix: "df", adapters: ["x-classes"] } as never, { adapters: { "x-classes": first } } as never);
+    expect(JSON.parse(alone.files["manifest.json"] as string)["components"]["card"]["parts"]["root"]["className"]).toBe("mine");
     const r = await build(t as never, { prefix: "df", adapters: ["x-classes", "css"] } as never, { adapters: { "x-classes": first, css } } as never);
-    expect(JSON.parse(r.files["manifest.json"] as string)["components"]["card"]["parts"]["root"]["className"]).toBe("mine");
+    expect(JSON.parse(r.files["manifest.json"] as string)["components"]["card"]["parts"]["root"]["className"]).toBe("df-card"); // css wins; the disagreeing x-classes fails alone
   });
 
   it("a brand-mode brand with an attribute selector lists the attribute too; any other selector prints selector (L4)", async () => {

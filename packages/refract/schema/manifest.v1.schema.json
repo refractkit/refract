@@ -1,0 +1,879 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "manifest.v1.schema.json",
+  "title": "Refract manifest.json (version 1)",
+  "description": "The markup contract every build writes beside its outputs (ADR 0005 decision 2): the theme, its modes, components, elements, scopes, structures and tokens, and the outputs the build printed. Every top-level key is always present; `{}` and `[]` are valid. Closed objects refuse unknown keys: a new key is a new manifest version.",
+  "$defs": {
+    "extensions": {
+      "type": "object",
+      "properties": {
+        "com.refractkit.profile": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "description": "The raw-theme path the entry comes from."
+            },
+            "name": {
+              "type": "string"
+            },
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "com.refractkit.profile"
+      ],
+      "additionalProperties": true,
+      "description": "The entry's `$extensions`: its source id under `com.refractkit.profile` (ADR 0002 decision 4); other vendors' keys pass through."
+    },
+    "axis": {
+      "type": "object",
+      "properties": {
+        "attribute": {
+          "type": "string",
+          "description": "The attribute the markup sets, prefixed (`data-df-button-kind`)."
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          }
+        },
+        "default": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The default value, or null for an optional axis."
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The parts that carry the attribute."
+        },
+        "responsive": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Breakpoint to the attribute that sets the axis from that breakpoint."
+        }
+      },
+      "required": [
+        "attribute",
+        "values",
+        "default"
+      ],
+      "additionalProperties": false
+    },
+    "property": {
+      "type": "object",
+      "properties": {
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The conditions the property is set under (`base`, `hover`, `kind=soft`, `sm:kind=soft`)."
+        },
+        "axes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The axes its conditions read."
+        },
+        "reads": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The variables its values read, as the CSS family names them."
+        },
+        "setBy": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string"
+                },
+                "condition": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "part",
+                "condition"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "description": "For a component variable: where it is set under a state."
+        }
+      },
+      "required": [
+        "conditions",
+        "axes",
+        "reads"
+      ],
+      "additionalProperties": false
+    },
+    "styles": {
+      "type": "object",
+      "properties": {
+        "states": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "aria": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/property"
+          }
+        }
+      },
+      "required": [
+        "states",
+        "aria",
+        "data",
+        "properties"
+      ],
+      "additionalProperties": false,
+      "description": "What the part's rules ask of the markup: the states, aria and data attributes they name, and each property with its conditions."
+    },
+    "element": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "import": {
+              "type": "string"
+            },
+            "export": {
+              "type": "string"
+            },
+            "component": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "import",
+            "export",
+            "component"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "The element the part renders: a tag, null, or a library component (`{ import, export, component }`, ADR 0012)."
+    },
+    "part": {
+      "type": "object",
+      "properties": {
+        "anchor": {
+          "type": "string",
+          "description": "One class, the same in every strategy (`df-badge-dot`)."
+        },
+        "className": {
+          "type": "string",
+          "description": "The part's class string from the class-side writer (the anchor under `composed`)."
+        },
+        "styles": {
+          "$ref": "#/$defs/styles"
+        },
+        "attributes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The attributes the part's markup sets: its axes, then the modes it reacts to."
+        },
+        "requires": {
+          "type": "object",
+          "properties": {
+            "within": {
+              "type": "string"
+            },
+            "has": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "description": "What the part needs around it."
+        },
+        "element": {
+          "$ref": "#/$defs/element"
+        },
+        "stateAttributes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "The attributes the part reads through states and presets, with the values they take."
+        },
+        "$extensions": {
+          "$ref": "#/$defs/extensions"
+        },
+        "instance": {
+          "type": "string",
+          "description": "The child part this instance part styles."
+        },
+        "$description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "anchor",
+        "className",
+        "styles",
+        "attributes",
+        "requires",
+        "element",
+        "stateAttributes",
+        "$extensions"
+      ],
+      "additionalProperties": false
+    },
+    "structure": {
+      "type": "object",
+      "properties": {
+        "anchor": {
+          "type": "string",
+          "description": "One class, the same in every strategy (`df-badge-dot`)."
+        },
+        "className": {
+          "type": "string",
+          "description": "The part's class string from the class-side writer (the anchor under `composed`)."
+        },
+        "styles": {
+          "$ref": "#/$defs/styles"
+        },
+        "attributes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The attributes the part's markup sets: its axes, then the modes it reacts to."
+        },
+        "requires": {
+          "type": "object",
+          "properties": {
+            "within": {
+              "type": "string"
+            },
+            "has": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "description": "What the part needs around it."
+        },
+        "element": {
+          "$ref": "#/$defs/element"
+        },
+        "stateAttributes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "The attributes the part reads through states and presets, with the values they take."
+        },
+        "$extensions": {
+          "$ref": "#/$defs/extensions"
+        },
+        "axes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/axis"
+          }
+        }
+      },
+      "required": [
+        "anchor",
+        "className",
+        "styles",
+        "attributes",
+        "requires",
+        "element",
+        "stateAttributes",
+        "axes",
+        "$extensions"
+      ],
+      "additionalProperties": false
+    },
+    "component": {
+      "type": "object",
+      "properties": {
+        "$description": {
+          "type": "string"
+        },
+        "$extensions": {
+          "$ref": "#/$defs/extensions"
+        },
+        "parts": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/part"
+          }
+        },
+        "axes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/axis"
+          }
+        },
+        "modes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            }
+          },
+          "description": "The registry modes the component reacts to, with their values."
+        },
+        "sets": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "const": true
+                }
+              ]
+            }
+          },
+          "description": "The component variables a part sets, by part."
+        },
+        "containers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "The containers a part establishes, by part."
+        }
+      },
+      "required": [
+        "$extensions",
+        "parts",
+        "axes",
+        "modes",
+        "sets",
+        "containers"
+      ],
+      "additionalProperties": false
+    },
+    "element-entry": {
+      "type": "object",
+      "properties": {
+        "selector": {
+          "type": "string"
+        },
+        "attributes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "axes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/axis"
+          }
+        },
+        "$description": {
+          "type": "string"
+        },
+        "$extensions": {
+          "$ref": "#/$defs/extensions"
+        }
+      },
+      "required": [
+        "selector",
+        "attributes",
+        "axes",
+        "$extensions"
+      ],
+      "additionalProperties": false
+    },
+    "mode": {
+      "type": "object",
+      "properties": {
+        "attribute": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "minItems": 1
+        },
+        "default": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "bind": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Value to the media condition that sets it (`dark`: `(prefers-color-scheme: dark)`)."
+        },
+        "scheme": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Value to its `color-scheme`."
+        }
+      },
+      "required": [
+        "attribute",
+        "values",
+        "default"
+      ],
+      "additionalProperties": false
+    },
+    "scope": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "route": {
+              "const": "island"
+            },
+            "attributes": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "depth": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "file": {
+              "type": "string",
+              "description": "The island's stylesheet, a subpath."
+            }
+          },
+          "required": [
+            "route",
+            "attributes",
+            "depth"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "route": {
+              "const": "mode"
+            },
+            "attributes": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "class": {
+              "type": "string"
+            },
+            "selector": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "route",
+            "attributes"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "A brand scope: an island (its own file, set with the brand attribute) or a mode value of the generated `brand` mode."
+    },
+    "token": {
+      "type": "object",
+      "properties": {
+        "variable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The CSS variable, or null for a kind whose references print its name."
+        },
+        "kind": {
+          "type": "string",
+          "description": "The token's kind: a first-party kind (color, length, number, string, shadow, transition, gradient, animation, keyframes, strokeStyle, ratio, fontFamily, fontWeight, lineHeight, opacity, time, easing) or one a subsystem registers. Open on purpose: a new kind is no new manifest version."
+        },
+        "$description": {
+          "type": "string"
+        },
+        "$extensions": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "variable",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "adapter": {
+          "type": "string"
+        },
+        "subpath": {
+          "type": "string",
+          "description": "The main subpath."
+        },
+        "subpaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "options": {
+          "type": "object",
+          "description": "The instance's options as resolved; open, each adapter has its own."
+        },
+        "contract": {
+          "description": "The adapter's own contract for a non-class output; open, each adapter has its own."
+        }
+      },
+      "required": [
+        "adapter",
+        "subpath",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "font": {
+      "type": "object",
+      "properties": {
+        "href": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "family": {
+          "type": "string"
+        },
+        "crossorigin": {
+          "const": "anonymous"
+        },
+        "brands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The brands whose family tokens name the face; absent when the base does."
+        }
+      },
+      "required": [
+        "href",
+        "type",
+        "family",
+        "crossorigin"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The schema's URL, for editors; core does not write it."
+    },
+    "manifest": {
+      "const": 1,
+      "description": "The manifest's version."
+    },
+    "theme": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "prefix": {
+          "type": "string",
+          "description": "The one prefix of classes, attributes and variables."
+        },
+        "strategy": {
+          "enum": [
+            "composed",
+            "atomic"
+          ]
+        },
+        "root": {
+          "type": "string",
+          "description": "The theme root selector (`:root` or `:host`)."
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "The layer names, in cascade order."
+        }
+      },
+      "required": [
+        "name",
+        "prefix",
+        "strategy",
+        "root",
+        "layers"
+      ],
+      "additionalProperties": false,
+      "description": "The theme: its name, prefix, strategy, root and layer names."
+    },
+    "fonts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/font"
+      },
+      "description": "Each face with `preload: true`, for the framework's `<link rel=\"preload\">`."
+    },
+    "modes": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/mode"
+      },
+      "description": "Each registry mode: attribute, values, default, media binding."
+    },
+    "breakpoints": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "px": {
+            "type": "number"
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "px",
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Each breakpoint in order: px and its media condition."
+    },
+    "containers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "anchor": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "inline-size",
+              "size"
+            ]
+          },
+          "sizes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "anchor",
+          "type",
+          "sizes"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Each named container: its establishing class, containment and sizes in px."
+    },
+    "components": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/component"
+      },
+      "description": "Each component: parts, axes, modes, sets, containers."
+    },
+    "elements": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/element-entry"
+      },
+      "description": "The global elements that name themselves and have axes."
+    },
+    "scopes": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/scope"
+      },
+      "description": "Each brand scope, by name."
+    },
+    "presets": {
+      "type": "object",
+      "description": "Each preset the theme uses. Open until M3 shapes it."
+    },
+    "structures": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/structure"
+            },
+            {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/structure"
+              }
+            }
+          ]
+        }
+      },
+      "description": "Generated structures: domain, then kind, then name (`container` has no name level)."
+    },
+    "utilities": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "description": "Family to name to class string."
+    },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/token"
+      },
+      "description": "Every token by path: its variable, kind and description."
+    },
+    "peers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "The packages the outputs import, with their ranges."
+    },
+    "outputs": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/output"
+      },
+      "description": "What each adapter instance printed."
+    }
+  },
+  "required": [
+    "manifest",
+    "theme",
+    "fonts",
+    "modes",
+    "breakpoints",
+    "containers",
+    "components",
+    "elements",
+    "scopes",
+    "presets",
+    "structures",
+    "utilities",
+    "tokens",
+    "peers",
+    "outputs"
+  ],
+  "additionalProperties": false
+}

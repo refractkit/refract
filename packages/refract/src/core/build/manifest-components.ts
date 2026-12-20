@@ -94,7 +94,7 @@ function readsOf(e: Expr, env: Env, out: string[]): void {
 }
 
 /** A condition as the manifest's C13 string: a breakpoint value of a responsive axis reads `<bp>:<axis>=<value>` (the generated `size-md` is the attribute, not the axis; Q506). */
-function textOf(c: Condition, owner: string, context: Context): string {
+export function textOf(c: Condition, owner: string, context: Context): string {
   const component = owner.startsWith("components.") ? owner.slice("components.".length) : undefined;
   const info = Object.entries(c.axis ?? {}).flatMap(([k, v]) => (context.axes[owner]?.[k]?.responsive === undefined ? [] : [[k, v, context.axes[owner]![k]!.responsive!] as const]))[0];
   if (info === undefined) return conditionText(c, textOptions(context, component));

@@ -1,9 +1,11 @@
 // A small JSON Schema checker for the published schema (no validator is a dependency of the repo): the keywords `schema/theme.schema.json` uses, and no more.
-// type, const, enum, properties, required, additionalProperties (boolean or schema), items, minItems, minimum, anyOf, oneOf, $ref ("#/$defs/<name>"), and `true`.
+// type, const, enum, properties, required, additionalProperties (boolean or schema), items, minItems, minimum, anyOf, oneOf, $ref ("#/$defs/<name>"), and `true`; $schema, $id, $defs, title and description are annotations.
+const KNOWN = new Set(["type", "const", "enum", "properties", "required", "additionalProperties", "items", "minItems", "minimum", "anyOf", "oneOf", "$ref", "$schema", "$id", "$defs", "title", "description"]);
 type S = boolean | { [k: string]: unknown };
 const typeOf = (v: unknown): string => (v === null ? "null" : Array.isArray(v) ? "array" : Number.isInteger(v) ? "integer" : typeof v);
 const isType = (v: unknown, t: string): boolean => (t === "number" ? typeof v === "number" : t === "integer" ? Number.isInteger(v) : typeOf(v) === t);
 
+/** The errors of `doc` against `root`, each `$.path: what`; none when it validates. */
 export function validate(root: S, doc: unknown): string[] {
   const out: string[] = [];
   const defs = (root as { $defs: Record<string, S> }).$defs;
@@ -11,6 +13,7 @@ export function validate(root: S, doc: unknown): string[] {
     if (schema === true) return [];
     if (schema === false) return [`${at}: not allowed`];
     const s = schema as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    for (const k of Object.keys(s)) if (!KNOWN.has(k)) throw new Error(`schema-check: the keyword ${k} is not supported (at ${at})`);
     const errs: string[] = [];
     if (s["$ref"] !== undefined) return check(defs[(s["$ref"] as string).replace("#/$defs/", "")]!, v, at);
     for (const key of ["anyOf", "oneOf"] as const) {

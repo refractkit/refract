@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "diagnostics.v1.schema.json",
+  "title": "Refract diagnostics.json (version 1)",
+  "description": "What the manifest leaves out (ADR 0005 decision 2): rule identities by owner path, and the parts, axis values and utilities no rule names. Selectors are an adapter's print and are not here.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The schema's URL, for editors; core does not write it."
+    },
+    "diagnostics": {
+      "const": 1,
+      "description": "The file's version."
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "part",
+              "mixin",
+              "global",
+              "structural"
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "condition": {
+                  "type": "string",
+                  "description": "The rule's condition as the manifest writes it."
+                },
+                "source": {
+                  "type": "string",
+                  "description": "The raw-theme path of the rule."
+                },
+                "via": {
+                  "type": "string",
+                  "description": "The mixin the rule comes from, when the part reaches it through `use`."
+                }
+              },
+              "required": [
+                "condition",
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "rules"
+        ],
+        "additionalProperties": false
+      },
+      "description": "By owner path (a part's ends in its part): the rules that style it, a part's with its mixins' rules."
+    },
+    "noRules": {
+      "type": "object",
+      "properties": {
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Owner paths of parts no rule styles."
+        },
+        "axisValues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "owner": {
+                "type": "string"
+              },
+              "axis": {
+                "type": "string"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "owner",
+              "axis",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Non-default axis values no rule names."
+        },
+        "utilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Utilities no rule uses."
+        }
+      },
+      "required": [
+        "parts",
+        "axisValues",
+        "utilities"
+      ],
+      "additionalProperties": false,
+      "description": "What has no rule."
+    }
+  },
+  "required": [
+    "diagnostics",
+    "rules",
+    "noRules"
+  ],
+  "additionalProperties": false
+}

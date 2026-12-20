@@ -13,3 +13,4 @@ export function golden(...segments: string[]): string {
 export const GOLDEN_VARIANTS = ["full", "css-only"] as const;
 export * from "./compare/index.ts";
 export * from "./padding-sets.ts";
+export { validate as validateSchema } from "./schema-check.ts";

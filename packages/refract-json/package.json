@@ -40,7 +40,8 @@
       "require": "./dist/index.cjs.js"
     },
     "./package.json": "./package.json",
-    "./theme.schema.json": "./schema/theme.schema.json"
+    "./theme.schema.json": "./schema/theme.schema.json",
+    "./theme.v0.schema.json": "./schema/theme.schema.json"
   },
   "scripts": {
     "build": "rimraf dist && rollup -c",

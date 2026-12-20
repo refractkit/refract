@@ -69,6 +69,10 @@
       "import": "./dist/query.esm.js",
       "require": "./dist/query.cjs.js"
     },
+    "./manifest.schema.json": "./schema/manifest.v1.schema.json",
+    "./manifest.v1.schema.json": "./schema/manifest.v1.schema.json",
+    "./diagnostics.schema.json": "./schema/diagnostics.v1.schema.json",
+    "./diagnostics.v1.schema.json": "./schema/diagnostics.v1.schema.json",
     "./package.json": "./package.json"
   },
   "scripts": {

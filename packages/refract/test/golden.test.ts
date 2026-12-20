@@ -13,7 +13,6 @@ describe("golden: worked example", () => {
   it.todo("M1.T4.S4 the tokens layer (mode blocks) equal");
   it.todo("M1.T4.S5 the OS binding and padding equal");
   it.todo("M1.T6.S5 CSS-only theme.css and scopes/blue.css equal per parsed rule");
-  it.todo("M1.T6.S10 the whole golden manifest.json equal");
   it.todo("M1.T6.S11 _runtime.js equal in behaviour");
   it.todo("M1.T6.S12 components/button.js and .d.ts equal");
   it.todo("M1.T6.S13 index.js and index.d.ts equal");
