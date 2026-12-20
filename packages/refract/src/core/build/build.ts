@@ -992,8 +992,8 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
     const varies = new Map<string, Record<string, string[]>>();
     const make = (): Record<string, unknown> => manifestOf(s.model!, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged, varies);
     let manifest = make();
-    // the component modules, beside `_runtime.js` in the class side's folder (ADR 0005 decision 4, plan M1.T6.S12). An instance that prints one of those names itself fails alone, and then the manifest is made again, so it lists no instance that is not printed
-    if (classSide !== undefined && files[classSide.instance.name] !== undefined && Object.keys(manifest["components"] as object).length > 0) {
+    // the index and component modules, beside `_runtime.js` in the class side's folder (ADR 0005 decision 4, plan M1.T6.S12). An instance that prints one of those names itself fails alone, and then the manifest is made again, so it lists no instance that is not printed
+    if (classSide !== undefined && files[classSide.instance.name] !== undefined) {
       const modules = modulesOf(manifest, varies);
       for (const path of Object.keys(modules)) if (files[classSide.instance.name] !== undefined) shared(path, modules[path]!);
       if (files[classSide.instance.name] === undefined) {

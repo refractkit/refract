@@ -48,6 +48,21 @@ const onOff = (a: { values: Value[] }): boolean => a.values.length > 0 && a.valu
 /** A literal union; a numeric-looking value also as a number (it is stringified at run time). */
 const union = (xs: readonly Value[]): string => (xs.length === 0 ? "never" : xs.flatMap((x) => (typeof x === "string" && /^-?\d+(\.\d+)?$/.test(x) ? [q(x), x] : [q(x)])).join(" | "));
 
+/** An axis as an object entry in a module's JS (`parts` for a component's axis; a responsive one lists its breakpoints' attributes). */
+const axisJs = (k: string, a: Axis, withParts: boolean): string => `${key(k)}: { attribute: ${q(a.attribute)}, values: ${list(a.values)}, default: ${q(a.default)}${withParts ? `, parts: ${list(a.parts)}` : ""}${a.responsive === undefined ? "" : `, responsive: ${inline(Object.entries(a.responsive).map(([b, at]) => `${key(b)}: ${q(at)}`))}`} }`;
+/** An axis as a prop of a part's props interface, its value type named `type`. */
+const propLine = (k: string, type: string, a: Axis): string => `  ${key(k)}?: ${a.responsive === undefined ? type : `Responsive<${type}, ${Object.keys(a.responsive).map((b) => q(b)).join(" | ")}>`} | undefined;`;
+/** The nested export of owners by their `path`: `leaf` prints a one-owner entry, `open` and `close` bracket a group. */
+function tree<Row extends { path: string[] }>(rows: readonly Row[], depth: number, indent: string, leaf: (row: Row, head: string) => string, open: (head: string) => string, close: string): string[] {
+  const lines: string[] = [];
+  for (const h of [...new Set(rows.map((r) => r.path[depth]!))]) {
+    const mine = rows.filter((r) => r.path[depth] === h);
+    if (mine.length === 1 && mine[0]!.path.length === depth + 1) lines.push(`${indent}${leaf(mine[0]!, h)}`);
+    else lines.push(`${indent}${open(h)}`, ...tree(mine, depth + 1, `${indent}  `, leaf, open, close), `${indent}${close}`);
+  }
+  return lines;
+}
+
 /** The two files of one component. `varies`: its parts' varied properties (theme part name to property to the states and axes). `targets`: the components that have an instance part sitting on it, as `component.part`. */
 function moduleOf(name: string, c: Component, registry: Record<string, Mode>, varies: Record<string, Record<string, string[]>>, targets: readonly string[], instances: Record<string, string>): { js: string; types: string } {
   const C = up(camel(name));
@@ -57,8 +72,7 @@ function moduleOf(name: string, c: Component, registry: Record<string, Mode>, va
   const root = parts.find((p) => p.name === "root");
 
   // the JS
-  const axisLine = ([k, , a]: (typeof axes)[number]): string => `${key(k)}: { attribute: ${q(a.attribute)}, values: ${list(a.values)}, default: ${q(a.default)}, parts: ${list(a.parts)}${a.responsive === undefined ? "" : `, responsive: ${inline(Object.entries(a.responsive).map(([b, at]) => `${key(b)}: ${q(at)}`))}`} }`;
-  const js = [`import { ${root === undefined ? "lookup, makePart" : "callable, lookup, makePart"} } from "../_runtime.js";`, "", `const axes = ${object(axes.map(axisLine))};`, `const modes = ${object(modes.map(([k, m]) => `${key(k)}: { attribute: ${q(m.attribute)}, values: ${list(m.values)}, default: ${q(m.default)} }`))};`, ""];
+  const js = [`import { ${root === undefined ? "lookup, makePart" : "callable, lookup, makePart"} } from "../_runtime.js";`, "", `const axes = ${object(axes.map(([k, , a]) => axisJs(k, a, true)))};`, `const modes = ${object(modes.map(([k, m]) => `${key(k)}: { attribute: ${q(m.attribute)}, values: ${list(m.values)}, default: ${q(m.default)} }`))};`, ""];
   let noted = false;
   for (const p of parts) {
     const own = p.own.length === axes.length ? "axes" : p.own.length === 0 ? "axes: {}" : `axes: ${object(p.own.map(([k]) => `${key(k)}: ${access("axes", k)}`))}`;
@@ -86,7 +100,7 @@ function moduleOf(name: string, c: Component, registry: Record<string, Mode>, va
     body.push(`export interface ${props(p)} extends PartProps {`);
     for (const [k, , a] of p.own) {
       if (a.responsive !== undefined) used.add("Responsive");
-      body.push(`  ${key(k)}?: ${a.responsive === undefined ? T(k) : `Responsive<${T(k)}, ${Object.keys(a.responsive).map((b) => q(b)).join(" | ")}>`} | undefined;`);
+      body.push(propLine(k, T(k), a));
     }
     body.push("}");
   }
@@ -114,7 +128,8 @@ function runtimeTypes(registry: Record<string, Mode>): string {
     "// The types the component modules share, printed once beside `_runtime.js` (ADR 0005 decision 4).",
     ...modes.map(([k, m]) => `export type ${modeAlias(k)} = ${onOff(m) ? "boolean" : union(m.values)};`),
     "",
-    ...(modes.length === 0 ? [] : ["/** The registry modes: set with the `scope({ … })` spread, not on a helper. */", "export interface ModeValues {", ...modes.map(([k]) => `  ${key(k)}?: ${modeAlias(k)} | undefined;`), "}"]),
+    "/** The registry modes: set with the `scope({ … })` spread, not on a helper. */",
+    ...(modes.length === 0 ? ["export interface ModeValues {}"] : ["export interface ModeValues {", ...modes.map(([k]) => `  ${key(k)}?: ${modeAlias(k)} | undefined;`), "}"]),
     "/** Props any part helper takes: its axes. Registry modes go in the `scope({ … })` spread. */",
     "export interface PartProps {",
     "  /** Added after the part's own classes. */",
@@ -135,7 +150,197 @@ function runtimeTypes(registry: Record<string, Mode>): string {
     "/** An instance part: no props; its class is typed for the child it sits on. */",
     "export type InstanceHelper<Class> = { (props?: PartProps | null): PartResult & { readonly className: Class } } & PartHelper<PartProps, never>;",
     "",
+    "// The functions `index.js` re-exports or `createHelpers` returns.",
+    "/** A part's helper as `createHelpers` builds it from data: the props are not typed (the data is read at run time). */",
+    "export interface DataPart { (props?: { readonly [prop: string]: unknown } | null, overrides?: { instance?: string | { readonly className: string } | undefined }): PartResult; readonly anchor: string; readonly className: string; readonly attributes: readonly string[]; selector(props?: { readonly [prop: string]: unknown } | null): string }",
+    "/** A component from data: callable as its root; the parts, `$axes`, `$modes` and `$part` are on it. */",
+    "// eslint-disable-next-line @typescript-eslint/no-explicit-any",
+    "export type DataComponent = DataPart & { readonly [part: string]: any };",
+    "/** What `portalProps` and `apply` need of a DOM element (a real `Element` fits; no DOM lib is required). */",
+    "/** What `portalProps` reads of the trigger: the nearest element with an attribute. */",
+    "export interface Trigger {",
+    "  closest(selector: string): { getAttribute(name: string): string | null } | null;",
+    "}",
+    "export interface Host extends Trigger {",
+    "  closest(selector: string): Host | null;",
+    "  getAttribute(name: string): string | null;",
+    "  readonly classList: { add(...names: string[]): void };",
+    "  setAttribute(name: string, value: string): void;",
+    "  removeAttribute(name: string): void;",
+    "}",
+    "/** What `scope()`, `elements.<name>()` and a part helper return: an optional class and `data-*` attributes; `toAttrs`, `toHtml` and `apply` take it. */",
+    "export type ScopeAttributes = { readonly className?: string } & { readonly [attribute: `data-${string}`]: string };",
+    "/** `scope` from data: a brand name, or an object of `brand` and mode values (not typed: the data is read at run time). */",
+    "export type DataScopeInput = string | { readonly [name: string]: string | boolean | undefined };",
+    "/** A structure's helper (ADR 0005 decision 8): props only, no overrides and no `varies`. */",
+    "export interface StructureHelper<Props> {",
+    "  (props?: Props | null): PartResult;",
+    "  readonly anchor: string;",
+    "  readonly className: string;",
+    "  readonly attributes: readonly string[];",
+    "  selector(props?: Props | null): string;",
+    "}",
+    "export interface Helpers {",
+    "  readonly components: { readonly [component: string]: DataComponent };",
+    "  scope(input?: DataScopeInput): ScopeAttributes;",
+    "  portalHost(options?: { scope?: string | undefined; modes?: DataScopeInput | undefined }): ScopeAttributes;",
+    "  portalProps(trigger: Trigger | null): ScopeAttributes;",
+    "  lookup<T>(map: { readonly [name: string]: T }, name: string): T | undefined;",
+    "  selector(helper: DataPart, props?: { readonly [prop: string]: unknown } | null): string;",
+    "  toAttrs(result: ScopeAttributes): { class?: string } & { readonly [attribute: `data-${string}`]: string };",
+    "  toHtml(result: ScopeAttributes): string;",
+    "  apply(element: Host, result: ScopeAttributes): void;",
+    "}",
+    "/** The same helpers from the data of `manifest.json` (ADR 0005 decision 5), for script tags, several themes in one bundle and micro-frontends. */",
+    "export declare const createHelpers: (manifest: object) => Helpers;",
+    "export declare const lookup: Helpers[\"lookup\"];",
+    "export declare const toAttrs: Helpers[\"toAttrs\"];",
+    "export declare const toHtml: Helpers[\"toHtml\"];",
+    "export declare const apply: Helpers[\"apply\"];",
+    "",
   ].join("\n");
+}
+
+/** Lines wrapped greedily at 120 columns, each indented. */
+const fill = (items: readonly string[], indent: string): string => {
+  const lines: string[] = [];
+  let line = "";
+  for (const item of items) {
+    const next = line === "" ? item : `${line} ${item}`;
+    if (line !== "" && indent.length + next.length > 120) {
+      lines.push(line);
+      line = item;
+    } else line = next;
+  }
+  if (line !== "") lines.push(line);
+  return lines.map((l) => `${indent}${l}`).join("\n");
+};
+
+/** `index.js` and `index.d.ts` (ADR 0005 decision 4): the theme data, `scope`, `elements`, the portal helpers and the `createHelpers` re-export. Tokens stay in the JSON. */
+function indexOf(manifest: Dict): { js: string; types: string } {
+  const theme = manifest["theme"] as { name: string; prefix: string; strategy: string; root: string; layers: string[] };
+  const registry = Object.entries((manifest["modes"] ?? {}) as Record<string, Mode>).map(([k, m]) => [camel(k), m] as const);
+  const scopes = Object.entries((manifest["scopes"] ?? {}) as Record<string, { route: string; attributes: Dict; class?: string }>);
+  const elements = Object.entries((manifest["elements"] ?? {}) as Record<string, { selector: string; attributes: string[]; axes: Record<string, Axis> }>);
+  const hasClass = scopes.some(([, s]) => s.class !== undefined);
+  const scopeEntry = (s: (typeof scopes)[number][1]): string => `{ route: ${q(s.route)}, attributes: ${inline(Object.entries(s.attributes).map(([a, v]) => `${key(a)}: ${q(v)}`))}${s.class === undefined ? "" : `, class: ${q(s.class)}`} }`;
+  const js = [
+    `import { ${["scopeHelpers", elements.length > 0 ? "makePart" : ""].filter(Boolean).join(", ")} } from "./_runtime.js";`,
+    "",
+    "export const theme = {",
+    `  name: ${q(theme.name)},`,
+    `  prefix: ${q(theme.prefix)},`,
+    `  strategy: ${q(theme.strategy)},`,
+    `  root: ${q(theme.root)},`,
+    "  layers: [",
+    fill(theme.layers.map((l) => `${q(l)},`), "    "),
+    "  ],",
+    "};",
+    registry.length === 0 ? "const registry = {};" : `const registry = {\n${registry.map(([k, m]) => `  ${key(k)}: { attribute: ${q(m.attribute)}, values: ${list(m.values)}, default: ${q(m.default)} },`).join("\n")}\n};`,
+    scopes.length === 0 ? "const scopes = {};" : `const scopes = ${object(scopes.map(([n, s]) => `${key(n)}: ${scopeEntry(s)}`))};`,
+    "",
+    "/** The one markup helper, for any element: `<main {...scope({ theme: \"dark\" })}>`, `<section {...scope(\"blue\")}>` (the brand",
+    " *  shorthand), `scope({ brand: \"blue\", tone: \"danger\" })`. A brand's markup form is the same for an island and a brand-mode child. */",
+    "const { scope, portalHost, portalProps } = scopeHelpers(scopes, registry);",
+    "export { scope, portalHost, portalProps };",
+  ];
+  if (elements.length === 0) js.push("/** Global elements with attributes of their own: none in this theme. */", "export const elements = {};");
+  else {
+    js.push(
+      "/** An element's attributes only (an element has no class of its own). */",
+      "const element = (def) => {",
+      '  const part = makePart({ ...def, component: "elements", className: "", modes: {} });',
+      "  const helper = (props) => ((({ className, ...attributes }) => attributes)(part(props)));",
+      "  helper.attributes = part.attributes;",
+      "  return helper;",
+      "};",
+      "/** Global elements with attributes of their own: `elements.<name>({ axis: value })` writes the attributes. */",
+      "export const elements = {",
+      ...elements.map(([n, e]) => `  ${key(camel(n))}: element({ part: ${q(n)}, anchor: ${q(e.selector)}, axes: ${object(Object.entries(e.axes).map(([a, x]) => axisJs(camel(a), x, false)), "  ")}, attributes: ${list(e.attributes)} }),`),
+      "};",
+    );
+  }
+  js.push(
+    "/** The same helpers from the data of `manifest.json`, for script tags and several themes in one bundle (ADR 0005 decision 5). */",
+    'export { apply, createHelpers, toAttrs, toHtml } from "./_runtime.js";',
+    "",
+  );
+
+  const names = scopes.map(([n]) => q(n)).join(" | ");
+  const elementProps = (n: string): string => `${up(camel(n))}ElementProps`;
+  const types = [
+    `import type { ${registry.length === 0 ? "Trigger" : "ModeValues, Trigger"} } from "./_runtime.js";`,
+    "",
+    "export interface ThemeData {",
+    "  readonly name: string;",
+    `  readonly prefix: ${q(theme.prefix)};`,
+    '  readonly strategy: "composed" | "atomic";',
+    '  readonly root: ":root" | ":host";',
+    "  readonly layers: readonly string[];",
+    "}",
+    "export declare const theme: ThemeData;",
+    "",
+    `export type ScopeName = ${names === "" ? "never" : names};`,
+    hasClass ? "export type Attributes = { readonly className?: string } & { readonly [attribute: `data-${string}`]: string };" : "export type Attributes = { readonly [attribute: `data-${string}`]: string };",
+    "",
+    "/** The one markup helper: a brand name, or an object of `brand` and registry modes (ADR 0005 decision 4, Q345). */",
+    registry.length === 0 ? "export type ScopeInput = ScopeName | { readonly brand?: ScopeName | undefined };" : "export type ScopeInput = ScopeName | ({ readonly brand?: ScopeName | undefined } & ModeValues);",
+    "export declare const scope: (input?: ScopeInput) => Attributes;",
+  ];
+  if (elements.length === 0) types.push("export declare const elements: {};");
+  else {
+    for (const [n, e] of elements) types.push(`export interface ${elementProps(n)} {`, ...Object.entries(e.axes).map(([a, x]) => `  ${key(camel(a))}?: ${onOff(x) ? "boolean" : union(x.values)} | undefined;`), "}");
+    types.push("export declare const elements: {", ...elements.map(([n]) => `  readonly ${key(camel(n))}: { (props?: ${elementProps(n)} | null): Attributes; readonly attributes: readonly string[] };`), "};");
+  }
+  types.push(
+    `export declare const portalHost: (options?: { scope?: ScopeName | undefined; modes?: ${registry.length === 0 ? "{ readonly [mode: string]: never }" : "ModeValues"} | undefined }) => Attributes;`,
+    "export declare const portalProps: (trigger: Trigger | null) => Attributes;",
+    'export { apply, createHelpers, toAttrs, toHtml } from "./_runtime.js";',
+    "",
+  );
+  return { js: js.join("\n"), types: types.join("\n") };
+}
+
+interface Structure {
+  anchor: string;
+  className: string;
+  attributes: string[];
+  axes: Record<string, Axis>;
+}
+const isStructure = (x: unknown): x is Structure => typeof x === "object" && x !== null && typeof (x as Dict)["anchor"] === "string";
+
+/** `structures/<domain>.js` and `.d.ts` (ADR 0005 decision 8): `layout.columns.row()`, `layout.columns.col({ span: 6 })`, `layout.stacks.<name>()`, `layout.grids.<name>()`, `layout.container()`. Each is a part helper with no states: an anchor, a class and the attribute axes (a responsive one takes the Q979 form: a value or `{ base?, <breakpoint>? }`). */
+function structureOf(domain: string, settings: Record<string, unknown>): { js: string; types: string } {
+  const D = up(camel(domain));
+  // one entry per owner, `path` its keys in the default export: ["columns", "col"], ["container"]
+  const owners: { path: string[]; v: string; owner: Structure }[] = [];
+  for (const [setting, value] of Object.entries(settings))
+    if (isStructure(value)) owners.push({ path: [camel(setting)], v: camel(setting), owner: value });
+    else for (const [name, owner] of Object.entries(value as Dict)) if (isStructure(owner)) owners.push({ path: [camel(setting), camel(name)], v: `${camel(setting)}${up(camel(name))}`, owner });
+  const axisType = (o: { path: string[] }, a: string): string => `${D}${o.path.map(up).join("")}${up(camel(a))}`;
+  const js = [`import { makePart } from "../_runtime.js";`, ""];
+  for (const { path, v, owner } of owners) {
+    const axes = Object.entries(owner.axes).map(([a, x]) => axisJs(camel(a), x, false));
+    js.push(`const ${v} = /*#__PURE__*/ makePart({`, `  component: ${q(camel(domain))}, part: ${q(path.join("."))}, anchor: ${q(owner.anchor)}, className: ${q(owner.className)}, axes: ${object(axes, "  ")}, modes: {},`, `  attributes: ${list(owner.attributes)},`, "});");
+  }
+  js.push("", "export default {", ...tree(owners, 0, "  ", (r, h) => `${r.v === h ? h : `${key(h)}: ${r.v}`},`, (h) => `${key(h)}: {`, "},"), "};", "");
+
+  const responsive = owners.some((o) => Object.values(o.owner.axes).some((x) => x.responsive !== undefined));
+  const types: string[] = [`import type { PartProps, StructureHelper${responsive ? ", Responsive" : ""} } from "../_runtime.js";`, ""];
+  const propsOf = (o: (typeof owners)[number]): string => (Object.keys(o.owner.axes).length === 0 ? "PartProps" : `${D}${o.path.map(up).join("")}Props`);
+  for (const o of owners) {
+    const entries = Object.entries(o.owner.axes);
+    if (entries.length === 0) continue;
+    for (const [a, x] of entries) {
+      if (!onOff(x) && x.values.some((v) => typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v))) types.push(`/** A number as the value: data-driven numbers need a cast (\`n as ${axisType(o, a)}\`), a literal is checked. */`);
+      types.push(`export type ${axisType(o, a)} = ${onOff(x) ? "boolean" : union(x.values)};`);
+    }
+    types.push(`export interface ${propsOf(o)} extends PartProps {`);
+    for (const [a, x] of entries) types.push(propLine(camel(a), axisType(o, a), x));
+    types.push("}");
+  }
+  types.push(`declare const ${variable(camel(domain))}: {`, ...tree(owners, 0, "  ", (r) => `readonly ${key(r.path[r.path.length - 1]!)}: StructureHelper<${propsOf(r)}>;`, (h) => `readonly ${key(h)}: {`, "};"), "};", `export default ${variable(camel(domain))};`, "");
+  return { js: js.join("\n"), types: types.join("\n") };
 }
 
 /** The files of every component: `components/<kebab>.js` and `.d.ts`, keyed by that path. `manifest`: the manifest data; `varies`: `component.part` to the part's varied properties (core gathers it with the manifest). */
@@ -150,13 +355,19 @@ export function modulesOf(manifest: Dict, varies: ReadonlyMap<string, Record<str
         instances[`${name}.${p}`] = part.instance;
         (targets[part.instance] ??= []).push(`${camel(name)}.${camel(p)}`);
       }
-  const out: Record<string, string> = Object.keys(components).length === 0 ? {} : { "_runtime.d.ts": runtimeTypes(registry) };
+  const index = indexOf(manifest);
+  const out: Record<string, string> = { "_runtime.d.ts": runtimeTypes(registry), "index.js": index.js, "index.d.ts": index.types };
   for (const [name, c] of Object.entries(components)) {
     const own: Record<string, Record<string, string[]>> = {};
     for (const p of Object.keys(c.parts)) own[p] = varies.get(`${name}.${p}`) ?? {};
     const { js, types } = moduleOf(name, c, registry, own, targets[name] ?? [], instances);
     out[`components/${kebab(name)}.js`] = js;
     out[`components/${kebab(name)}.d.ts`] = types;
+  }
+  for (const [domain, settings] of Object.entries((manifest["structures"] ?? {}) as Record<string, Record<string, unknown>>)) {
+    const { js, types } = structureOf(domain, settings);
+    out[`structures/${kebab(domain)}.js`] = js;
+    out[`structures/${kebab(domain)}.d.ts`] = types;
   }
   return out;
 }

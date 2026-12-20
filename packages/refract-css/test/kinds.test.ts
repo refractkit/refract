@@ -166,7 +166,7 @@ describe("the instance options minify and banner", () => {
   it("banner: a comment first in every file the instance prints; text already a comment is as written, a closing mark inside is broken", async () => {
     const a = await run({ colors: { ink: "#111111" } }, { use: "css", banner: "Acme web theme" });
     expect(a.file.startsWith("/* Acme web theme */\n@layer refract.tokens")).toBe(true);
-    expect(Object.entries(a.r.outputs["css"]!).filter(([n]) => n !== "_runtime.js").every(([, c]) => String(c).startsWith("/* Acme web theme */\n"))).toBe(true);
+    expect(Object.entries(a.r.outputs["css"]!).filter(([n]) => !/^(_runtime|index)\./.test(n)).every(([, c]) => String(c).startsWith("/* Acme web theme */\n"))).toBe(true);
     const b = await run({ colors: { ink: "#111111" } }, { use: "css", banner: "/* Acme */" });
     expect(b.file.startsWith("/* Acme */\n@layer")).toBe(true);
     const c = await run({ colors: { ink: "#111111" } }, { use: "css", banner: "a */ b" });

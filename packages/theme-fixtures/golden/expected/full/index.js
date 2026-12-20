@@ -1,4 +1,4 @@
-import { portalAttributes, scopeAttributes } from "./_runtime.js";
+import { scopeHelpers } from "./_runtime.js";
 
 export const theme = {
   name: "diffract",
@@ -13,8 +13,8 @@ export const theme = {
     "refract.selected.parts", "refract.selected.instances", "refract.selected.scopes", "refract.selected.scopes.d1",
     "refract.selected.utilities", "refract.invalid-disabled.parts", "refract.invalid-disabled.instances",
     "refract.invalid-disabled.scopes", "refract.invalid-disabled.scopes.d1", "refract.invalid-disabled.utilities",
-    "refract.scopes", "refract.scopes.runtime", "refract.scopes.d1", "refract.env.floor", "refract.env.globals", "refract.env.parts",
-    "refract.env.utilities",
+    "refract.scopes", "refract.scopes.runtime", "refract.scopes.d1", "refract.env.floor", "refract.env.globals",
+    "refract.env.parts", "refract.env.utilities",
   ],
 };
 const registry = {
@@ -26,11 +26,9 @@ const scopes = { blue: { route: "island", attributes: { "data-df-brand": "blue" 
 
 /** The one markup helper, for any element: `<main {...scope({ theme: "dark" })}>`, `<section {...scope("blue")}>` (the brand
  *  shorthand), `scope({ brand: "blue", tone: "danger" })`. A brand's markup form is the same for an island and a brand-mode child. */
-export const scope = (input) => scopeAttributes(scopes, registry, input);
+const { scope, portalHost, portalProps } = scopeHelpers(scopes, registry);
+export { scope, portalHost, portalProps };
 /** Global elements with attributes of their own: none in this theme. */
 export const elements = {};
-/** Attributes for a portal host: the scope's markup form and the modes given. */
-export const portalHost = ({ scope: name, modes: given } = {}) => ({ ...(name ? scope(name) : {}), ...scope(given) });
-/** Attributes that give portalled content the trigger's scope and mode values. */
-export const portalProps = (trigger) =>
-  portalAttributes([...Object.values(registry).map((mode) => mode.attribute), ...Object.values(scopes).flatMap((s) => Object.keys(s.attributes))], trigger);
+/** The same helpers from the data of `manifest.json`, for script tags and several themes in one bundle (ADR 0005 decision 5). */
+export { apply, createHelpers, toAttrs, toHtml } from "./_runtime.js";

@@ -245,7 +245,7 @@ describe("what prints the module (Q820)", () => {
   const t = { format: 2, colors: { ink: "#336699", soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } };
   it("the option derivations: false turns it off; a second css instance does not write it again", async () => {
     const off = await build(t as never, { prefix: "df", adapters: [{ use: "css", derivations: false }] } as never, { adapters: { css } } as never);
-    expect(Object.keys(off.outputs["css"] as object)).toEqual(["theme.css", "_runtime.js"]);
+    expect(Object.keys(off.outputs["css"] as object)).toEqual(["theme.css", "_runtime.js", "_runtime.d.ts", "index.js", "index.d.ts"]);
     const two = await build(t as never, { prefix: "df", adapters: [{ use: "css" }, { use: "css", name: "second", out: "b" }] } as never, { adapters: { css } } as never);
     expect(Object.keys(two.outputs["css"] as object)).toContain("derivations.js");
     expect(Object.keys(two.outputs["second"] as object)).toEqual(["theme.css"]);
@@ -256,7 +256,7 @@ describe("what prints the module (Q820)", () => {
     expect(files["derivations.js"]).not.toContain('\n  "');
     expect(files["derivations.d.ts"]).toContain("export declare const data: Data;");
     const plain = await build({ format: 2, colors: { ink: "#336699" } } as never, { prefix: "df", adapters: ["css"] } as never, { adapters: { css } } as never);
-    expect(Object.keys(plain.outputs["css"] as object)).toEqual(["theme.css", "_runtime.js"]);
+    expect(Object.keys(plain.outputs["css"] as object)).toEqual(["theme.css", "_runtime.js", "_runtime.d.ts", "index.js", "index.d.ts"]);
   });
 });
 

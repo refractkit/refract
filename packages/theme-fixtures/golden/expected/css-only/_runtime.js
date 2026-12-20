@@ -16,19 +16,21 @@ export const scopeAttributes = (scopes, registry, input, owner = "scope") => {
   for (const [name, value] of Object.entries(props)) {
     if (value === undefined) continue;
     if (name === "brand") {
-      const entry = lookup(scopes, value);
+      const entry = Object.prototype.hasOwnProperty.call(scopes, value) ? scopes[value] : undefined;
       if (entry) Object.assign(out, entry.attributes, entry.class ? { className: entry.class } : {});
+      else warn(`${owner}: unknown brand "${value}" (known: ${Object.keys(scopes).join(", ")})`);
       continue;
     }
     const mode = registry[name];
     if (!mode) { warn(`${owner}: unknown mode "${name}" (known: brand, ${Object.keys(registry).join(", ")})`); continue; }
-    if (!mode.values.includes(value)) { warn(`${owner}: "${value}" is not a value of mode "${name}" (${mode.values.join(", ")})`); continue; }
-    out[mode.attribute] = value === true ? "" : String(value); // an on/off mode: true writes "", false writes "false" (it turns the mode off under an ancestor that turned it on)
+    const given = typeof value === "number" ? String(value) : value;
+    if (!mode.values.includes(given)) { warn(`${owner}: "${value}" is not a value of mode "${name}" (${mode.values.join(", ")})`); continue; }
+    out[mode.attribute] = given === true ? "" : String(given); // on/off: true writes "", false "false"
   }
   return out;
 };
 
-/** What a portalled element needs from its trigger: the nearest scope and the nearest value of every mode. */
+/** The nearest scope and mode values of a portal's trigger. */
 export const portalAttributes = (names, trigger) => {
   const out = {};
   for (const attribute of names) {
@@ -36,6 +38,16 @@ export const portalAttributes = (names, trigger) => {
     if (host) out[attribute] = host.getAttribute(attribute);
   }
   return out;
+};
+
+/** `scope`, `portalHost`, `portalProps`: `index.js` and `createHelpers` share them. */
+export const scopeHelpers = (scopes, registry) => {
+  const scope = (input) => scopeAttributes(scopes, registry, input);
+  return {
+    scope,
+    portalHost: ({ scope: name, modes: given } = {}) => ({ ...(name ? scope(name) : {}), ...scope(given) }),
+    portalProps: (trigger) => portalAttributes([...Object.values(registry).map((mode) => mode.attribute), ...Object.values(scopes).flatMap((s) => Object.keys(s.attributes))], trigger),
+  };
 };
 
 const isOnOff = (axis) => axis.values.every((v) => typeof v === "boolean");
@@ -66,14 +78,14 @@ export const makePart = (def) => {
           const attribute = at === "base" ? axis.attribute : axis.responsive?.[at];
           if (v == null) continue;
           if (!attribute) warn(`${component}.${part}: "${at}" is not a breakpoint of "${name}"`);
-          else if (typeof v === "boolean" && axis.values.every((x) => typeof x === "boolean")) { if (at !== "base") out[attribute] = String(v); else if (v) out[attribute] = ""; } // on/off: a breakpoint writes "true" or "false"; the base true "", false nothing
+          else if (typeof v === "boolean" && axis.values.every((x) => typeof x === "boolean")) { if (at !== "base") out[attribute] = String(v); else if (v) out[attribute] = ""; }
           else if (!axis.values.includes(String(v))) warn(`${component}.${part}: "${v}" is not a value of axis "${name}" (${axis.values.join(", ")})`);
           else if (at !== "base" || String(v) !== axis.default) out[attribute] = String(v);
         }
       } else if (modes[name]) warn(`${component}.${part}: "${name}" is a mode; set it through scope({ ${name}: ... })`);
       else warn(`${component}.${part}: unknown prop "${name}"`);
     }
-    const instance = overrides?.instance; // a class string, or the result of an instance part's helper (`{ instance: rail.item() }`)
+    const instance = overrides?.instance;
     if (instance) out.className += ` ${typeof instance === "string" ? instance : instance.className}`;
     Object.defineProperty(out, ATTRIBUTES, { value: attributes });
     return out;
@@ -108,7 +120,7 @@ const camel = (name) => name.replace(/-+([a-zA-Z])/g, (_, c) => c.toUpperCase())
 /** A map that warns on an unknown key (in dev) and answers with `fallback` instead of throwing. */
 const open = (target, label, fallback) => new Proxy(target, { get: (t, key) => (typeof key !== "string" || key in t || key === "then" ? t[key] : (warn(`unknown ${label} "${key}" (known: ${Object.keys(t).filter((k) => k[0] !== "$").join(", ")})`), fallback(key))) });
 
-/** The same helpers from data (ADR 0005 decision 5), for script tags, several unscoped themes in one bundle and micro-frontends: `components.<component>.<part>`, camelCase, as the modules have them. */
+/** The same helpers from data (ADR 0005 decision 5), camelCase as the modules have them. */
 export const createHelpers = (manifest) => {
   if (manifest === null || typeof manifest !== "object" || manifest.manifest !== 1) {
     if (DEV) throw new TypeError(`createHelpers needs the data of manifest.json (manifest: 1), got ${manifest === null ? "null" : typeof manifest === "object" ? `manifest: ${manifest.manifest}` : typeof manifest}`);
@@ -133,12 +145,9 @@ export const createHelpers = (manifest) => {
     }
     components[camel(component)] = open(callable(parts["root"], { ...parts, $axes: axes, $modes: Object.fromEntries(Object.entries(modes).map(([k, m]) => [k, m.values])), $part: (name) => lookup(named, name) }), `part of ${component}`, () => STUB);
   }
-  const scope = (input) => scopeAttributes(scopes, registry, input);
   return {
     components: open(components, "component", (name) => open({}, `part of ${name}`, () => STUB)),
-    scope,
-    portalHost: ({ scope: name, modes: given } = {}) => ({ ...(name ? scope(name) : {}), ...scope(given) }),
-    portalProps: (trigger) => portalAttributes([...Object.values(registry).map((mode) => mode.attribute), ...Object.values(scopes).flatMap((s) => Object.keys(s.attributes))], trigger),
+    ...scopeHelpers(scopes, registry),
     lookup,
     selector: (helper, props) => helper.selector(props),
     toAttrs,
