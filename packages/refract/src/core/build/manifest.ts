@@ -13,6 +13,8 @@ export interface Printed {
   instance: ResolvedInstance;
   adapter: string;
   exports: readonly string[];
+  /** The `exports` hook's result as written: subpath to file or pattern, relative to the instance's folder. */
+  targets: Readonly<Record<string, string>>;
   defaults: Readonly<Dict>;
   contract?: unknown;
   /** The class side this instance prints (its adapter's `markup` hook), subpaths as `exports` spells them (`./scopes/blue.css`), the instance's folder not yet in front. */

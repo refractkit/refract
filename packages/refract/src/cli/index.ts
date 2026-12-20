@@ -22,14 +22,14 @@
 //    package declares. Stdio is passed through; SIGINT and SIGTERM are forwarded to the child and the run ends with its code (128 + the signal when it dies of one).
 //    A package that declares a command core runs itself gets a `cli.usage` warning and is not dispatched to.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { gzipSync } from "node:zlib";
-import { build, formatMessage, parseJson } from "../build.js";
-import type { BuildSummary, Locator } from "../build.js";
+import { build, formatMessage, packageFiles, parseJson } from "../build.js";
+import type { BuildResult, BuildSummary, Locator } from "../build.js";
 import { CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
 import { CORE_COMMANDS, coreClaims, lookup, packageDir } from "./commands.js";
@@ -127,7 +127,7 @@ function scopeLines(summary: BuildSummary, prefix = ""): string[] {
 /** The text form of the derivations module: its file and size, raw and gzip. */
 function derivationLines(summary: BuildSummary, prefix = ""): string[] {
   const d = summary.derivations;
-  return d === undefined ? [] : [`${prefix}derivations: ${d.file}, ${d.raw} bytes${d.gzip === undefined ? "" : ` (${d.gzip} gzip)`}`];
+  return d === undefined ? [] : [`${prefix}derivations: ${d.file.replace(/^[^/]+\//, "")}, ${d.raw} bytes${d.gzip === undefined ? "" : ` (${d.gzip} gzip)`}`];
 }
 
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
@@ -176,6 +176,37 @@ const readPackageName = (cwd: string): { name?: string } | undefined => {
     return typeof v.name === "string" ? { name: v.name } : {};
   } catch {
     return undefined;
+  }
+};
+
+/** The `package.json` of a folder, when it has one that is an object. */
+const readJson = (file: string): Record<string, unknown> | undefined => {
+  try {
+    const v: unknown = JSON.parse(readFileSync(file, "utf8"));
+    return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+/** The file a build keeps in its folder: the paths it wrote, one a line (Q990). */
+const LEDGER = ".refract-files";
+const readLedger = (dir: string): Set<string> => {
+  try {
+    // only paths inside the folder: a ledger someone edited never reaches a file outside it
+    return new Set(readFileSync(join(dir, LEDGER), "utf8").split("\n").filter((p) => p !== "" && p !== LEDGER && !isAbsolute(p) && !p.split("/").some((x) => x === ".." || x === "." || x === "")));
+  } catch {
+    return new Set();
+  }
+};
+/** Removes a file the ledger names, then the folders that file emptied (never the folder itself). A file already gone, or a folder that is not empty, is left. */
+const removeFile = (dir: string, rel: string): void => {
+  try {
+    const file = resolve(dir, rel);
+    if (!statSync(file).isFile()) return;
+    unlinkSync(file);
+    for (let d = dirname(file); d !== resolve(dir) && d.startsWith(resolve(dir) + sep) && readdirSync(d).length === 0; d = dirname(d)) rmdirSync(d);
+  } catch {
+    // already gone
   }
 };
 
@@ -333,15 +364,24 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   if (resolved.config === undefined) return finish(r, 1, [...messages, ...resolved.messages]);
   const rc: ResolvedConfig = resolved.config;
   const { adapters, failed } = await loadAdapters(cwd, usesOf(instances), messages);
+  // an instance that builds a theme with no folder of its own (`theme: "native"`) is not built yet: it would print into the first theme's folder
+  rc.adapters.forEach((instance, i) => {
+    const target = instance.theme === undefined ? undefined : rc.themes.find((t) => t.name === instance.theme);
+    if (target === undefined || target.kind !== "unscoped" || target.out !== undefined) return;
+    if (adapters[instance.use] === undefined && !failed.has(instance.use)) {
+      messages.push({ code: "adapter.not-installed", level: "error", path: `adapters[${i}]`, problem: `the adapter "${instance.use}" is not installed (the package is ${adapterPackages(instance.use)[0]}): the instance ${instance.name} writes nothing`, fix: `install it: npm install -D ${installable(instance.use)}; or remove the instance` });
+      return;
+    }
+    messages.push({ code: "build.not-yet", level: "warning", path: `adapters[${i}].theme`, problem: `the instance ${instance.name} builds the theme ${target.name}, which has no folder: not built yet`, fix: `give the theme ${target.name} an out, or remove the instance for now` });
+  });
 
   // `--only`: the themes named (all when only instances are named) and the instances named (all when only themes are named)
   const only = rc.only;
   const wantTheme = (t: ResolvedTheme): boolean => only === undefined || only.themes.length === 0 ? true : only.themes.includes(t.name);
-  const wantInstance = (i: number): boolean => only === undefined || only.instances.length === 0 || only.instances.includes(rc.adapters[i]!.name);
   const built = rc.themes.filter((t) => t.kind === "unscoped" && t.out !== undefined && wantTheme(t));
   const seen = new Set(messages.map(keyOf));
   const summaries: ({ theme: string } & BuildSummary)[] = [];
-  const results: { theme: ResolvedTheme; outputs: Record<string, Record<string, string | Uint8Array>>; files: Record<string, string | Uint8Array> }[] = [];
+  const results: { theme: ResolvedTheme; result: BuildResult }[] = [];
   const toMessage = (m: Message): Message => {
     if (m.code === "adapter.not-installed") {
       const use = (/the adapter "([^"]+)"/.exec(m.problem) ?? [])[1];
@@ -392,39 +432,48 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       seen.add(k);
       messages.push(m);
     }
-    results.push({ theme: t, outputs: result.outputs, files: result.files });
+    results.push({ theme: t, result });
     if (result.summary !== undefined) summaries.push({ theme: t.name, ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
 
-  // the files: whatever the instances printed is written, even when another instance failed (ADR 0006 decision 2)
+  // the files: the package writer places them (core's modules and the derivations module at the folder root, each instance's files under its folder, `raw.js`, and `package.json` under `link` or `package`);
+  // whatever the instances printed is written, even when another instance failed (ADR 0006 decision 2). A build that stopped has no layout and writes nothing: the last good output stays.
+  // A ledger (`.refract-files`) lists what a build wrote, so the next one removes only its own stale files (Q990).
   const files: { path: string; bytes: number }[] = [];
-  for (const { theme, outputs, files: own } of results) {
-    for (const [i, instance] of rc.adapters.entries()) {
-      const printed = outputs[instance.name];
-      if (printed === undefined || !wantInstance(i)) continue;
-      const under = instance.subpath; // resolved once over the whole list as written, so `--only` does not change it
-      // a write that fails (a file where a folder must go, a folder where a file must) is this instance's message; the other instances are still written
+  const wroteTo: string[] = [];
+  for (const { theme, result } of results) {
+    if (result.layout === undefined) continue;
+    const dir = resolve(cwd, theme.packageDir ?? theme.out!);
+    const partial = only !== undefined && only.instances.length > 0;
+    const before = readLedger(dir);
+    const existing = theme.package === undefined || theme.linked ? undefined : readJson(join(dir, "package.json"));
+    const placed = packageFiles(result, rc, theme, { ...(partial && { instances: only.instances, keep: before }), ...(existing !== undefined && { existing }) });
+    messages.push(...placed.messages);
+    const wrote: string[] = [];
+    for (const [path, contents] of Object.entries(placed.files)) {
+      // a write that fails (a file where a folder must go, a folder where a file must) is its own message; the other files are still written
       try {
-        for (const [path, contents] of Object.entries(printed)) {
-          const dir = resolve(cwd, theme.out!);
-          const target = join(under, path);
-          files.push({ path: relative(cwd, join(dir, target)).split(sep).join("/"), bytes: write(dir, target, contents) });
-        }
+        files.push({ path: relative(cwd, join(dir, path)).split(sep).join("/"), bytes: write(dir, path, contents) });
+        wrote.push(path);
       } catch (e) {
-        messages.push({ code: "adapter.failed", level: "error", path: `adapters[${i}]`, problem: `the instance ${instance.name} could not write its files: ${e instanceof Error ? e.message : String(e)}`, fix: "give each file a path that is not another file's folder, and check the output folder is writable" });
+        messages.push({ code: "cli.write-failed", level: "error", path, problem: `could not write ${path}: ${e instanceof Error ? e.message : String(e)}`, fix: "check the output folder is writable, and that no file of the build is another's folder" });
       }
     }
-    // core's own files (`manifest.json`) list every instance of the config, the ones `--only` leaves out included (their entry is core's reading, without a contract), so they are always written
-    try {
-      const dir = resolve(cwd, theme.out!);
-      for (const [path, contents] of Object.entries(own)) files.push({ path: relative(cwd, join(dir, path)).split(sep).join("/"), bytes: write(dir, path, contents) });
-    } catch (e) {
-      messages.push({ code: "cli.write-failed", level: "error", path: "manifest.json", problem: `could not write manifest.json: ${e instanceof Error ? e.message : String(e)}`, fix: "check the output folder is writable, and that no folder is named manifest.json" });
+    // the files the last build wrote and this one did not (a removed component, an instance moved to another folder); `--only` leaves the others' files alone
+    if (!partial) for (const stale of before) if (!(stale in placed.files)) removeFile(dir, stale);
+    const next = partial ? [...new Set([...before, ...wrote])] : wrote;
+    if (next.length > 0) {
+      try {
+        write(dir, LEDGER, `${next.sort().join("\n")}\n`);
+      } catch {
+        // the ledger is bookkeeping: without it the next build removes nothing
+      }
     }
+    if (wrote.length > 0) wroteTo.push(theme.packageDir ?? theme.out!);
   }
   const ms = Math.round(performance.now() - t0);
   const code = messages.some((m) => m.level === "error") ? 1 : 0;
-  const outs = built.map((t) => t.out!);
+  const outs = wroteTo;
   const out = outs[0] ?? rc.out;
   const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");

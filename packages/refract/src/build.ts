@@ -5,7 +5,7 @@ import { createBuild } from "./core/build/build.js";
 import { SUBSYSTEMS } from "./subsystems/index.js";
 
 export const build = createBuild(SUBSYSTEMS);
-export type { BuildAdapter, BuildOptions, BuildResult, Files, StageTrace } from "./core/build/build.js";
+export type { BuildAdapter, BuildLayout, BuildOptions, BuildResult, Files, StageTrace } from "./core/build/build.js";
 export type { BuildSummary, ModeReport, ScopeReport } from "./core/build/padding.js";
 export type { LiveTree } from "./core/build/live.js";
 export type { Message } from "./core/messages/index.js";
@@ -13,3 +13,5 @@ export { formatMessage } from "./core/messages/index.js";
 export { parseJson } from "./core/build/json-positions.js";
 export type { Locator, ParsedJson, Range } from "./core/build/json-positions.js";
 export type { LoadedLayer } from "./core/model/merge.js";
+export { packageFiles } from "./core/build/package.js";
+export type { PackageOptions } from "./core/build/package.js";

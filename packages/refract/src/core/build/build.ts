@@ -90,6 +90,15 @@ import type { MessageLevel } from "./levels.js";
 import { VERSION } from "../version.js";
 
 type Dict = Record<string, unknown>;
+/** The class side's module paths and the instances' export targets, as the package writer reads them. */
+export interface BuildLayout {
+  /** The files core printed into the class side's folder (`_runtime.js`, `index.js`, `components/*.js`, `structures/*.js` and their types): the package writer puts them at the package root. */
+  modules: string[];
+  /** The instance that holds `modules`; none when no instance prints a class side. */
+  classSide?: string;
+  /** Each instance's `exports` as written (subpath to file or pattern, relative to its folder), by instance name; an instance `--only` leaves out is listed too (its files stay on disk). */
+  exports: Record<string, Record<string, string>>;
+}
 /** An adapter instance's files: path to text. */
 export type Files = Record<string, string | Uint8Array>;
 
@@ -144,6 +153,10 @@ export interface BuildResult {
   model?: ThemeModel;
   /** Each adapter instance's files by its name; an instance that failed is missing. */
   outputs: Record<string, Files>;
+  /** What the package writer needs beside the files (ADR 0006 decision 3, `packageFiles`): the paths of core's modules inside the class side's folder, and each instance's `exports` targets. Absent when the build stopped. */
+  layout?: BuildLayout;
+  /** The raw theme the package was built from: the merged form, `extends` resolved (`raw.js`, ADR 0010 decision 12). Absent when the build stopped. */
+  raw?: Dict;
   /** Core's own files, at the root of the theme's folder (`manifest.json` now; `raw` and the derivations module later, ADR 0005 decision 2): an adapter's files are in `outputs`, by instance. Empty when the build stopped. */
   files: Files;
   /** One list: the effective levels, in document order, each with its source path and theme label. */
@@ -183,6 +196,7 @@ interface State {
   outside: { config: Set<string>; adapters: Set<string> };
   shape: Message[];
   merged?: Dict;
+  layout?: BuildLayout;
   /** The `extends` chain, root first: each layer's label, kind, format, positions and what it wrote. */
   layers?: Layer[];
   /** The theme after each layer of the chain, root first. */
@@ -929,6 +943,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   // an adapter that prints its own `_runtime.js` clashes with it and fails alone. It is listed in no `outputs` (the golden manifest has none). A build with no class side (json, styled-components only) prints none (Q980).
   const classSide = classWriter(config.adapters.flatMap((x) => (printedBy[x.name] === undefined || files[x.name] === undefined ? [] : [printedBy[x.name]!])));
   // a file core writes into the class side's folder; the instance that prints that name itself fails alone
+  const modulePaths: string[] = [];
   const shared = (path: string, text: string): void => {
     const mine = files[classSide!.instance.name]!;
     if (Object.prototype.hasOwnProperty.call(mine, path)) {
@@ -939,7 +954,10 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       delete files[classSide!.instance.name];
       delete measured[classSide!.instance.name];
       delete printedBy[classSide!.instance.name];
-    } else mine[path] = text;
+    } else {
+      mine[path] = text;
+      modulePaths.push(path);
+    }
   };
   if (classSide !== undefined) shared("_runtime.js", RUNTIME_SOURCE);
   // two instances never write one file (ADR 0010 decision 11, Q936): checked over the whole list as written, in written order. The later of two that meet fails alone; an instance that failed
@@ -984,6 +1002,12 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       delete printedBy[instance.name];
     });
   }
+  // the package writer's input: the module paths in the class side's folder, and every printed instance's export targets
+  s.layout = {
+    modules: classSide !== undefined && files[classSide.instance.name] !== undefined ? modulePaths : [],
+    ...(classSide !== undefined && files[classSide.instance.name] !== undefined && { classSide: classSide.instance.name }),
+    exports: Object.fromEntries(config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [[a.name, { ...printedBy[a.name]!.targets }] as const]))),
+  };
   // outputs in the order the instances are written, never in the order they finished
   for (const a of config.adapters) if (files[a.name] !== undefined) s.outputs[a.name] = files[a.name]!;
   const subsystems = [...s.grammars.subsystems, CORE_SUBSYSTEM];
@@ -1180,13 +1204,14 @@ function checkMarkup(m: unknown, model: ThemeModel): void {
 }
 /** What the manifest lists of one instance (ADR 0005 decision 2): its subpaths (`.` or `./…`, main first), its option defaults, and with `withContract` its own contract (a print-time hook: an instance that did not run has none). A bad subpath throws. */
 function printedOf(adapter: Adapter, instance: ResolvedInstance, model: ThemeModel, core: ReturnType<typeof createCore>, ctx: PrintContext, withContract: boolean): Printed {
-  const exported = adapter.exports === undefined ? [] : Object.keys(adapter.exports(model as never, core as never, ctx));
+  const targets = adapter.exports === undefined ? {} : adapter.exports(model as never, core as never, ctx);
+  const exported = Object.keys(targets);
   const bad = exported.find((k) => k !== "." && !k.startsWith("./"));
   if (bad !== undefined) throw new Error(`exports lists ${JSON.stringify(bad)}: a subpath is "." or starts with "./"`);
   const contract = withContract && adapter.contract !== undefined ? adapter.contract(model as never, core as never) : undefined;
   const markup = adapter.markup?.(model as never, core as never, ctx);
   if (markup !== undefined) checkMarkup(markup, model);
-  return { instance, adapter: adapter.name, exports: exported, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }), ...(markup !== undefined && { markup }) };
+  return { instance, adapter: adapter.name, exports: exported, targets, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }), ...(markup !== undefined && { markup }) };
 }
 /** The print context of an instance that does not print (`--only`), for `exports` alone: no report, no brand. */
 const unrunCtx = (instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, model: ThemeModel, brands: readonly string[]): PrintContext => ({
@@ -1314,6 +1339,8 @@ export function createBuild(subsystems: readonly Subsystem[]): (raw: unknown, co
       ...(!failed && s.model !== undefined && { model: s.model, ...(s.summary !== undefined && { summary: s.summary }) }),
       outputs: failed ? {} : s.outputs,
       files: failed ? {} : s.files ?? {},
+      ...(!failed && s.layout !== undefined && { layout: s.layout }),
+      ...(!failed && s.merged !== undefined && { raw: s.merged }),
       messages: positioned(s, sortMessages(s.merged ?? s.input, s.messages, s.outside)),
       stages: s.trace,
     };

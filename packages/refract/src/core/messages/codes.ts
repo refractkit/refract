@@ -195,6 +195,7 @@ export const CODES = {
   "config.legacy-option": code("error", "config", "legacy-option"),
   "cli.usage": code("error", "cli", "usage"),
   "cli.write-failed": code("error", "cli", "write-failed"),
+  "cli.package-version": code("warning", "cli", "package-version"),
   "cli.internal": code("error", "cli", "internal"),
   "cli.not-yet": code("error", "cli", "not-yet"),
 } as const satisfies Record<string, CodeInfo>;
