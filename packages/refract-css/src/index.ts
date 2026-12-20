@@ -1,7 +1,7 @@
 // The CSS adapter (0.2): `theme.css` (the layer statement, the `refract.tokens` block with every token, mode block, toggle and `@keyframes`, then the `@layer` blocks of the reset, the globals and the component
 // rules) and, for each island, `scopes/<brand>.css`; the instance options `minify` and `banner` (R-IN-8). A token or a rule it can't print is reported once and left out. Written against the output interface only
 // (`defineAdapter`, `core.values()`), no private hooks (ADR 0010 decision 10).
-import { defineAdapter } from "@theme-registry/refract/adapter";
+import { defineAdapter, kebab } from "@theme-registry/refract/adapter";
 import type { Core, File, PrintContext, ThemeModel } from "@theme-registry/refract/adapter";
 import { layerStatement } from "./layers.js";
 import { derivationsModule } from "./derivations.js";
@@ -68,10 +68,16 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
     for (const { brand, selector, bytes } of block0.selectors)
       ctx.report({ code: "css.brand-selector", path: `brands.${brand}.selector`, level: "note", problem: `the brand ${brand} also prints as its own rule ${selector}, repeating its block: ${bytes} bytes in theme.css`, fix: "nothing to do: it is the cost of applying the brand with a class or an attribute of your own; remove the selector to apply the brand by data-<prefix>-brand only" });
     const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
-    const rules = ruleBlocks(model, core, ctx, deepest, min);
+    const split = ctx.options["files"] === "components";
+    const rules = ruleBlocks(model, core, ctx, deepest, min, split);
     const derivations = ctx.options["derivations"] === false || ctx.first === false ? undefined : derivationsModule(model, core, ctx, readable);
+    const head = layerStatement(deepest, min) + sep;
+    // theme.css loads before the component files (the anchor classes in it and the parts' own rules tie in refract.base.parts; the part wins when it comes later). A component with no printable rule still gets
+    // its file, the statement alone, so an import of it never fails (Q955); the file name is the printed kebab name, so core's name.clash covers case and dash clashes (Q954).
+    const perComponent = [...rules.components].map(([name, text]) => ({ path: `components/${kebab(name)}.css`, contents: `${head}${text}` }));
     return [
       { path: "theme.css", contents: `${layerStatement(deepest, min)}${sep}${block.text}${rules.text === "" ? "" : `${min ? "" : "\n"}${rules.text}`}` },
+      ...perComponent,
       ...(derivations === undefined ? [] : [{ path: "derivations.js", contents: derivations.js, role: "derivations" as const }, { path: "derivations.d.ts", contents: derivations.dts }]),
     ];
   }

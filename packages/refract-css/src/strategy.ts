@@ -114,6 +114,15 @@ function withForcedColors(model: ThemeModel, core: Core, composed: readonly Rule
 }
 
 export function strategyResult(model: ThemeModel, core: Core, ctx: StrategyContext, strategy: "composed" | "atomic" = "composed"): StrategyResult {
+  return strategySplit(model, core, ctx, strategy, false)[0]!.result;
+}
+
+/**
+ * The strategy result for `files: "components"` (M1.T6.S6): the rules composed once, then partitioned by owner path, each component's part rules run through the strategy alone, so what is derived from
+ * them (a forced-colors fix) and grouped (one body, one selector list) stays within the component (step 159 E12). One entry per component of `core.parts`, in its order; the `classMap` is shared.
+ * With `split` false it is one entry (`component: undefined`) holding everything.
+ */
+export function strategySplit(model: ThemeModel, core: Core, ctx: StrategyContext, strategy: "composed" | "atomic" = "composed", split = true, extra: readonly string[] = []): { component: string | undefined; result: StrategyResult }[] {
   if (strategy !== "composed") throw new Error(`strategy ${JSON.stringify(strategy)} is not printed yet: atomic arrives in a later release (M4.1); use "composed"`);
   const prefix = ctx.prefix;
   const classMap: Record<string, string> = Object.fromEntries(core.parts(model).map((p) => [p, className(p.slice(0, p.indexOf(".")), { prefix, part: p.slice(p.indexOf(".") + 1) })]));
@@ -129,7 +138,14 @@ export function strategyResult(model: ThemeModel, core: Core, ctx: StrategyConte
       return false;
     }
   });
-  return { rules: ctx.options?.["forcedColors"] === true ? withForcedColors(model, core, composed, ctx, skipped) : printOrder(model, core, composed, prefix, undefined, skipped), classMap, skipped };
+  const one = (list: readonly Rule[], own: { rule: Rule; why: string }[]): StrategyResult => ({ rules: ctx.options?.["forcedColors"] === true ? withForcedColors(model, core, list, ctx, own) : printOrder(model, core, list, prefix, undefined, own), classMap, skipped: own });
+  if (!split) return [{ component: undefined, result: one(composed, skipped) }];
+  // `extra`: components the rules do not list (one that only establishes a container has no rule of its own, but still has a file)
+  const names = [...new Set([...core.parts(model).map((p) => p.slice(0, p.indexOf("."))), ...extra])];
+  return names.map((c) => {
+    const own = skipped.filter((x) => x.rule.owner.path === `components.${c}`);
+    return { component: c, result: one(composed.filter((r) => r.owner.kind === "part" && r.owner.path === `components.${c}`), own) };
+  });
 }
 
 const cmpText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

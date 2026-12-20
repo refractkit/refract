@@ -11,7 +11,7 @@ import { selector } from "./selectors.js";
 import type { PrintedSelector } from "./selectors.js";
 import { selectorItems } from "./specificity.js";
 import { layerText, nameFormOf } from "./tokens.js";
-import { checkLayers, layerOf, strategyResult } from "./strategy.js";
+import { checkLayers, layerOf, strategySplit } from "./strategy.js";
 import { NoForm } from "./expression.js";
 import type { Names } from "./expression.js";
 import { emitFor } from "./emit.js";
@@ -25,6 +25,8 @@ interface Piece {
   selectors: readonly PrintedSelector[];
   lines: readonly string[];
   source: string;
+  /** The component whose file holds it under `files: "components"`; absent: `theme.css`. */
+  component?: string;
 }
 
 /** One block: the wrappers nested outermost first, then the selector list (one item to a line), the lines. */
@@ -61,10 +63,12 @@ export interface RuleSections {
   layers: { layer: string; blocks: string[] }[];
   /** What was left out, each with a reason: a rule with no CSS form or no carrier. */
   skipped: { rule: Rule; why: string }[];
+  /** With `split`: the text of each component's `@layer` blocks (a component with no rule has none), by component name, in the order of `core.parts`. */
+  components: Map<string, string>;
 }
 
 /** The text of the `@layer` blocks of every rule the model has, in the statement's order (`""` when it has none). */
-export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: number, min = false): RuleSections & { text: string } {
+export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: number, min = false, split = false): RuleSections & { text: string } {
   const prefix = ctx.prefix;
   const out: Emit = emitFor(min);
   const n: Names = { core, prefix, rootSize: ctx.rootSize, nameForm: nameFormOf(core.values(model)), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
@@ -72,9 +76,14 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
   const pieces: Piece[] = [];
 
   // the components' part rules, in the strategy's print order (forced-colors fixes behind the option)
-  const strategy = strategyResult(model, core, ctx);
+  const partComponent = (part: string): string => part.slice(0, part.indexOf("."));
+  // split: each component's rules come from the strategy over its own rules alone (composed once, partitioned by owner), so what is derived (a forced-colors fix, grouped by one body) never joins two components' selectors (step 159 E12)
+  const strategies = strategySplit(model, core, ctx, "composed", split, model.context.containers.flatMap((c) => (c.establishedBy ?? []).map((e) => e.component)));
   const established = new Map<string, string>(); // part class -> its container declaration, written on the part's first base rule
   const anchors: Piece[] = [];
+  // every free anchor class (`.cq-<name>`) stays in theme.css (Q953, ADR 0007 d1: a component file holds only its own part rules); only a part's own `container:` declaration travels with the part. theme.css loads before
+  // the component files: the anchor and the establishing part tie in refract.base.parts, and the part, later, wins (a follow-up for the manifest and the docs, L3)
+  // Structural rules do not print yet; when they do they keep a `component === undefined` pass, so they stay in theme.css (L7).
   // declared containers' anchors first, then those a component's `container: true` named after itself, in component order (the extras golden's P15)
   const named = (c: { name: string; establishedBy?: readonly { component: string }[] }): boolean => (c.establishedBy ?? []).length > 0 && (c.establishedBy ?? []).every((e) => e.component === c.name);
   for (const c of [...model.context.containers].sort((a, b) => Number(named(a)) - Number(named(b)))) {
@@ -86,17 +95,17 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
     }
   }
   pieces.push(...anchors);
-  skipped.push(...strategy.skipped);
-  for (const r of strategy.rules) {
+  for (const { result } of strategies) skipped.push(...result.skipped);
+  for (const r of strategies.flatMap((x) => x.result.rules)) {
     const mine = established.get(r.part);
     const base = mine !== undefined && r.layer === "refract.base.parts" && Object.keys(r.rule.condition).length === 0;
     const lines = lineText(() => partDeclarations(r.rule, model, core, n), r.rule, skipped);
     if (lines === undefined) continue;
     if (base) established.delete(r.part);
-    pieces.push({ layer: r.layer, selectors: r.selectors, lines: base ? [mine, ...lines] : lines, source: r.rule.source });
+    pieces.push({ layer: r.layer, selectors: r.selectors, lines: base ? [mine, ...lines] : lines, source: r.rule.source, ...(split && { component: partComponent(r.part) }) });
   }
   // a part that establishes a container and has no base rule: its own rule, so the container still exists
-  for (const [part, decl] of established) pieces.push({ layer: "refract.base.parts", selectors: [{ selector: `.${className(part.slice(0, part.indexOf(".")), { prefix, part: part.slice(part.indexOf(".") + 1) })}`, wrappers: [] }], lines: [decl], source: `containers.${part}` });
+  for (const [part, decl] of established) pieces.push({ layer: "refract.base.parts", selectors: [{ selector: `.${className(part.slice(0, part.indexOf(".")), { prefix, part: part.slice(part.indexOf(".") + 1) })}`, wrappers: [] }], lines: [decl], source: `containers.${part}`, ...(split && { component: partComponent(part) }) });
 
   // the globals: the reset, the elements, themeSurface, the accessibility entries and the reduced-motion floor (model order)
   for (const rule of model.rules) {
@@ -121,10 +130,14 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
   checkLayers(pieces.map((p) => ({ layer: p.layer, rule: { source: p.source } })), deepest);
 
   const names = layerNames(deepest);
-  const layers = names.flatMap((layer) => {
-    const mine = pieces.filter((p) => p.layer === layer);
-    return mine.length === 0 ? [] : [{ layer, blocks: mine.flatMap((p) => pieceText(p, 1, out)) }];
-  });
-  const text = layers.map((l) => layerText(out, l.layer, l.blocks)).join(out.min ? "" : "\n");
-  return { layers, skipped, text };
+  const sections = (list: Piece[]): { layer: string; blocks: string[] }[] =>
+    names.flatMap((layer) => {
+      const mine = list.filter((p) => p.layer === layer);
+      return mine.length === 0 ? [] : [{ layer, blocks: mine.flatMap((p) => pieceText(p, 1, out)) }];
+    });
+  const textOf = (ls: { layer: string; blocks: string[] }[]): string => ls.map((l) => layerText(out, l.layer, l.blocks)).join(out.min ? "" : "\n");
+  const layers = sections(pieces.filter((p) => p.component === undefined));
+  const components = new Map<string, string>();
+  for (const c of split ? strategies.flatMap((x) => (x.component === undefined ? [] : [x.component])) : []) components.set(c, textOf(sections(pieces.filter((p) => p.component === c))));
+  return { layers, skipped, text: textOf(layers), components };
 }
