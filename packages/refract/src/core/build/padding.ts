@@ -2,6 +2,7 @@
 // theme mode (the one that declares `scheme`), and its own table gives a token of a kind without `fold` (a non-colour token) a value, in the theme or in any brand (the union, Q794); `pad: false` turns it off.
 // The summary lists the user-flipped modes, and a `flip: false` mode that `pad: true` pads (Q-F12).
 import type { LiveTree } from "./live.js";
+import type { CssSummary } from "./size.js";
 import type { Context, ModeInfo, ThemeModel, Token } from "../model/types.js";
 
 export interface ModeReport {
@@ -27,6 +28,8 @@ export interface BuildSummary {
   brandRebuildsMain?: true;
   /** The derivations module the build printed (core measures the file an adapter marks `role: "derivations"`): its file as `<instance>/<path>`, raw bytes, and gzip bytes when the caller gave `gzipSize` (the CLI does, gzip -9). Absent when no instance printed one. */
   derivations?: { file: string; raw: number; gzip?: number };
+  /** Each CSS instance's main sheet (`theme.css` and the component files): rules, raw bytes, and gzip and brotli when the caller counts them. Absent when no instance printed CSS. */
+  css?: CssSummary[];
 }
 
 /** One island's report (its file's data: `ThemeModel.scope` holds the rest). */

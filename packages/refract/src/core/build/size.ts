@@ -1,0 +1,279 @@
+// The size report (ADR 0007 decision 9, ADR 0003 decisions 4 and 7, plan M1.T6.S15): what each printed CSS file costs, by file, by layer and by component file, the tokens layer's blocks (declarations per block, alternatives per
+// declaration), the budget, and goal 6's three standing facts in one place. Read from the printed text, so it holds for an adapter that prints CSS the way the CSS adapter does (top-level `@layer name { … }` blocks, a leading
+// `@layer a, b;` statement); nothing here reads application files. What `diagnostics.json` holds is rules and raw bytes only: deterministic, so a committed `./refract` does not churn. The compressed sizes (gzip, brotli) are
+// worked out for each instance's main sheet from the counters the caller passes (core takes no node built-in; the CLI pins gzip level 9 and brotli quality 11) and go to `summary.css`, never to the file.
+import type { Context, ThemeModel } from "../model/types.js";
+import type { BuildSummary } from "./padding.js";
+import { MAX_ALTERNATIVES, worstAlternatives } from "./values.js";
+
+/** How the caller counts compressed bytes; each figure is absent without its counter. */
+export interface Counters {
+  gzip?: (bytes: Uint8Array) => number;
+  brotli?: (bytes: Uint8Array) => number;
+}
+/** One measured text: its raw bytes and the number of CSS rules in it. */
+export interface Measure {
+  rules: number;
+  raw: number;
+}
+/** What the build summary says of an instance's main sheet (`theme.css` and the component files): the rules and raw bytes the report holds, and the compressed sizes when counted. */
+export interface CssSummary {
+  instance: string;
+  rules: number;
+  raw: number;
+  gzip?: number;
+  brotli?: number;
+}
+export interface TokenBlock {
+  file: string;
+  /** The wrapping at-rules and the selector list, on one line. */
+  selector: string;
+  declarations: number;
+  raw: number;
+}
+export interface InstanceSize {
+  /** Every printed `.css` file, by path. */
+  files: Record<string, Measure>;
+  /** By layer name over all the instance's files: `(unlayered)` for what sits outside an `@layer`, `(statement)` for everything outside the blocks (the `@layer` order statement, a banner, the gaps), so the rows add up to the files' bytes. */
+  layers: Record<string, Measure>;
+  /** By component, from `components/<name>.css`: present only when the instance prints a file per component. */
+  components: Record<string, Measure>;
+  /** `theme.css` plus every `components/*.css`: what `budget.css` counts, each copy of the order statement included. */
+  total: Measure;
+  /** The blocks of the `refract.tokens` layer and of the islands' `refract.scopes.dN` layers, in print order, in every file. */
+  tokens: TokenBlock[];
+}
+export interface SizeReport {
+  instances: Record<string, InstanceSize>;
+  /** The tokens layer's alternatives per declaration (ADR 0003 decision 4): the worst block of each token that has more than one, most first, at most 20 listed. */
+  alternatives: { limit: number; count: number; max: number; tokens: { token: string; mode: string; alternatives: number }[] };
+  /** Goal 6's three exceptions, in one place. They are standing facts about this theme (data, true on every build that has the feature), not events of this build. */
+  goal6: { brandRebuildsMain?: { brands: number }; deepestDepth?: { depth: number; islands: string[] }; paddingRenumbers?: { mode: string; padLines: number; values: number }[] };
+}
+
+interface Block {
+  head: string;
+  start: number;
+  end: number;
+  children: Block[];
+}
+
+/** The blocks of a CSS text: each with its head (the text before `{`, comments left out), its place, and the blocks inside it. A string and a comment are skipped whole. */
+function parse(text: string): Block[] {
+  let i = 0;
+  const level = (): Block[] => {
+    const out: Block[] = [];
+    let head = "";
+    let from = i;
+    while (i < text.length) {
+      const c = text[i]!;
+      if (c === '"' || c === "'") {
+        const q = c;
+        head += c;
+        i++;
+        while (i < text.length && text[i] !== q) {
+          if (text[i] === "\\") head += text[i++]!;
+          head += text[i++] ?? "";
+        }
+        head += text[i++] ?? "";
+      } else if (c === "/" && text[i + 1] === "*") {
+        const j = text.indexOf("*/", i + 2);
+        i = j < 0 ? text.length : j + 2;
+        if (head.trim() === "") from = i;
+      } else if (c === "{") {
+        const start = from;
+        const name = head.trim().replace(/\s+/g, " ");
+        i++;
+        const children = level();
+        out.push({ head: name, start, end: i, children });
+        head = "";
+        from = i;
+      } else if (c === "}") {
+        i++;
+        return out;
+      } else if (c === ";") {
+        head = "";
+        i++;
+        from = i;
+      } else {
+        if (head === "" && /\s/.test(c)) from = i + 1;
+        else head += c;
+        i++;
+      }
+    }
+    return out;
+  };
+  return level();
+}
+
+/** An at-rule that holds rules (`@layer`, `@media`, `@container`, `@supports`, `@scope`); any other at-rule is one rule of its own. */
+const GROUPING = /^@(layer|media|container|supports|scope)\b/;
+const OPAQUE = (b: Block): boolean => b.head.startsWith("@") && !GROUPING.test(b.head);
+/** The rules in a block: a plain leaf is one, an at-rule that holds no rules (a keyframes or face block) is one, a grouping at-rule is the rules inside it. */
+const rulesIn = (b: Block): number => (OPAQUE(b) ? 1 : b.children.length === 0 ? (b.head.startsWith("@") ? 0 : 1) : b.children.reduce((n, c) => n + rulesIn(c), 0));
+
+/** The declarations of a leaf rule's body: the `;`-separated items with a colon, outside strings and brackets. */
+function declarations(body: string): number {
+  let n = 0;
+  let depth = 0;
+  let item = "";
+  const flush = (): void => {
+    if (item.includes(":")) n++;
+    item = "";
+  };
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i]!;
+    if (c === '"' || c === "'") {
+      const j = body.indexOf(c, i + 1);
+      item += body.slice(i, j < 0 ? body.length : j + 1);
+      i = j < 0 ? body.length : j;
+    } else if (c === "(") {
+      depth++;
+      item += c;
+    }
+    else if (c === ")") {
+      depth--;
+      item += c;
+    }
+    else if (c === ";" && depth === 0) flush();
+    else item += c;
+  }
+  flush();
+  return n;
+}
+
+const bytes = (t: string): Uint8Array => new TextEncoder().encode(t);
+const sum = (a: Measure, b: Measure): Measure => ({ rules: a.rules + b.rules, raw: a.raw + b.raw });
+const measure = (text: string, rules: number): Measure => ({ rules, raw: bytes(text).length });
+/** The compressed size of a text, or undefined without a counter or when it fails (a counter that throws leaves the figure out). */
+function counted(f: ((x: Uint8Array) => number) | undefined, text: string): number | undefined {
+  if (f === undefined) return undefined;
+  try {
+    const n = f(bytes(text));
+    return typeof n === "number" && Number.isFinite(n) ? n : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const isMain = (path: string): boolean => path === "theme.css" || (path.startsWith("components/") && path.endsWith(".css"));
+
+/** Walks the tokens layer for its blocks: one per leaf rule, a wrapper (`@media …`) in front of its selector. */
+function tokenBlocks(file: string, text: string, blocks: readonly Block[], wrap: string[], out: TokenBlock[]): void {
+  for (const b of blocks) {
+    if (b.children.length > 0 && !OPAQUE(b)) tokenBlocks(file, text, b.children, [...wrap, b.head], out);
+    else if (!b.head.startsWith("@"))
+      out.push({ file, selector: [...wrap, b.head].join(" > ").replace(/\s*,\s*/g, ", ").slice(0, 120), declarations: declarations(text.slice(text.indexOf("{", b.start) + 1, b.end - 1)), raw: bytes(text.slice(b.start, b.end)).length });
+  }
+}
+
+/** One entry of the budget's ranking: a layer of `theme.css` or a component file, with what dominates it (`tokens`, `parts`, or `other`). */
+export interface Cost {
+  name: string;
+  kind: "tokens" | "parts" | "other";
+  raw: number;
+}
+interface Sized {
+  size: InstanceSize;
+  rank: Cost[];
+  gzip?: number;
+  brotli?: number;
+}
+
+/** The sized files of one instance: its `.css` texts, measured. */
+function instanceSize(files: Readonly<Record<string, string | Uint8Array>>, counters: Counters): Sized | undefined {
+  const out: InstanceSize = { files: {}, layers: {}, components: {}, total: { rules: 0, raw: 0 }, tokens: [] };
+  const layerText = new Map<string, { raw: number; rules: number }>();
+  const rank: Cost[] = [];
+  let main: Measure | undefined;
+  let gzip: number | undefined;
+  let brotli: number | undefined;
+  const add = (map: Map<string, { raw: number; rules: number }>, k: string, raw: number, rules: number): void => {
+    const m = map.get(k) ?? { raw: 0, rules: 0 };
+    map.set(k, { raw: m.raw + raw, rules: m.rules + rules });
+  };
+  for (const [path, contents] of Object.entries(files)) {
+    if (!path.endsWith(".css") || typeof contents !== "string") continue;
+    const blocks = parse(contents);
+    const rules = blocks.reduce((n, b) => n + rulesIn(b), 0);
+    const m = measure(contents, rules);
+    out.files[path] = m;
+    const isComponent = path.startsWith("components/");
+    if (isComponent) out.components[path.slice("components/".length, -".css".length)] = m;
+    if (isMain(path)) {
+      main = main === undefined ? m : sum(main, m);
+      const g = counted(counters.gzip, contents);
+      const b = counted(counters.brotli, contents);
+      gzip = g === undefined ? gzip : (gzip ?? 0) + g;
+      brotli = b === undefined ? brotli : (brotli ?? 0) + b;
+      if (isComponent) rank.push({ name: `component ${path.slice("components/".length, -".css".length)}`, kind: "parts", raw: m.raw });
+    }
+    let inBlocks = 0;
+    for (const b of blocks) {
+      const layer = b.head.startsWith("@layer ") ? b.head.slice(7).trim() : "(unlayered)";
+      const raw = bytes(contents.slice(b.start, b.end)).length;
+      inBlocks += raw;
+      add(layerText, layer, raw, rulesIn(b));
+      if (layer === "refract.tokens" || layer.startsWith("refract.scopes")) tokenBlocks(path, contents, b.children, [], out.tokens);
+      // a component file's blocks are ranked as one component; the main sheet's layers one by one
+      if (path === "theme.css") rank.push({ name: `layer ${layer}`, kind: layer === "refract.tokens" ? "tokens" : layer.endsWith(".parts") ? "parts" : "other", raw });
+    }
+    add(layerText, "(statement)", m.raw - inBlocks, 0);
+  }
+  if (Object.keys(out.files).length === 0) return undefined;
+  for (const [layer, v] of layerText) out.layers[layer] = { rules: v.rules, raw: v.raw };
+  if (main !== undefined) out.total = main;
+  return { size: out, rank, ...(gzip !== undefined && { gzip }), ...(brotli !== undefined && { brotli }) };
+}
+
+/** The size report of a build: the instances' CSS, the tokens layer's alternatives, goal 6's exceptions. `undefined` when no instance printed a CSS file. */
+export function sizeReport(outputs: Readonly<Record<string, Readonly<Record<string, string | Uint8Array>>>>, model: ThemeModel, summary: BuildSummary | undefined, counters: Counters): { report: SizeReport; css: CssSummary[]; rank: Record<string, Cost[]> } | undefined {
+  const instances: Record<string, InstanceSize> = {};
+  const css: CssSummary[] = [];
+  const rank: Record<string, Cost[]> = {};
+  for (const [name, files] of Object.entries(outputs)) {
+    const s = instanceSize(files, counters);
+    if (s === undefined) continue;
+    instances[name] = s.size;
+    rank[name] = s.rank;
+    css.push({ instance: name, rules: s.size.total.rules, raw: s.size.total.raw, ...(s.gzip !== undefined && { gzip: s.gzip }), ...(s.brotli !== undefined && { brotli: s.brotli }) });
+  }
+  if (css.length === 0) return undefined;
+  const count = (c: Context) => (m: string): number => {
+    const info = c.modes[m];
+    return info === undefined ? 0 : info.kind === "values" ? info.values.length : 2;
+  };
+  const per = model.tokens.flatMap((t) => {
+    const w = worstAlternatives(t.dep ?? [], t.vary ?? [], count(model.context));
+    return w.n > 1 ? [{ token: t.path, mode: w.mode, alternatives: w.n }] : [];
+  });
+  per.sort((a, b) => b.alternatives - a.alternatives || (a.token < b.token ? -1 : 1));
+  const islands = summary?.scopes ?? [];
+  const padded = Object.entries(summary?.modes ?? {}).filter(([, r]) => r.padded);
+  const goal6: SizeReport["goal6"] = {
+    ...(summary?.brandRebuildsMain === true && { brandRebuildsMain: { brands: summary.brands.length } }),
+    ...(islands.length > 0 && { deepestDepth: { depth: Math.max(...islands.map((x) => x.depth)), islands: islands.map((x) => x.name) } }),
+    ...(padded.length > 0 && { paddingRenumbers: padded.map(([mode, r]) => ({ mode, padLines: r.padLines, values: count(model.context)(mode) })) }),
+  };
+  return { report: { instances, alternatives: { limit: MAX_ALTERNATIVES, count: per.length, max: per[0]?.alternatives ?? 0, tokens: per.slice(0, 20) }, goal6 }, css, rank };
+}
+
+const bytesText = (n: number): string => `${n.toLocaleString("en-US")} B`;
+
+/** The `budget.css` check: per instance, the main sheet against the budget (kB = 1000 B). The message ranks `theme.css`'s layers and the component files together and picks the fix by what dominates; `all` lists the whole ranking (strict), else the top 3. */
+export function budgetOver(r: SizeReport, rank: Readonly<Record<string, readonly Cost[]>>, budget: string, all: boolean): { problem: string; fix: string }[] {
+  const limit = Number.parseFloat(budget) * 1000;
+  return Object.entries(r.instances).flatMap(([instance, s]) => {
+    if (s.total.raw <= limit) return [];
+    const ranked = [...(rank[instance] ?? [])].sort((a, b) => b.raw - a.raw || (a.name < b.name ? -1 : 1));
+    const shown = (all ? ranked : ranked.slice(0, 3)).map((c) => `${c.name} (${bytesText(c.raw)})`).join(", ");
+    const by = (k: Cost["kind"]): number => ranked.filter((c) => c.kind === k).reduce((n, c) => n + c.raw, 0);
+    const fix =
+      by("tokens") > by("parts")
+        ? "the tokens dominate: print fewer tokens, or put their mode tables on fewer modes"
+        : by("parts") > 0
+          ? "the parts dominate: split the costly parts, drop their rarely used variants, or change the theme's strategy"
+          : "reduce what the theme prints, or raise the budget if the size is wanted";
+    return [{ problem: `${instance} prints ${bytesText(s.total.raw)} of CSS in theme.css and the component files, ${bytesText(s.total.raw - limit)} over ${budget}; the costliest are ${shown}`, fix }];
+  });
+}

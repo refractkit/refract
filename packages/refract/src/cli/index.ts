@@ -27,9 +27,9 @@ import { constants as osConstants } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
-import { gzipSync } from "node:zlib";
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import { build, formatMessage, packageFiles, parseJson } from "../build.js";
-import type { BuildResult, BuildSummary, Locator } from "../build.js";
+import type { BuildResult, BuildSummary, CssSummary, Locator } from "../build.js";
 import { CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
 import { CORE_COMMANDS, coreClaims, lookup, packageDir } from "./commands.js";
@@ -128,6 +128,13 @@ function scopeLines(summary: BuildSummary, prefix = ""): string[] {
 function derivationLines(summary: BuildSummary, prefix = ""): string[] {
   const d = summary.derivations;
   return d === undefined ? [] : [`${prefix}derivations: ${d.file.replace(/^[^/]+\//, "")}, ${d.raw} bytes${d.gzip === undefined ? "" : ` (${d.gzip} gzip)`}`];
+}
+
+/** The text form of each CSS instance's main sheet: `css: 26.1 kB, 3.3 kB gzip, 2.8 kB brotli, 45 rules`. */
+const kB = (n: number): string => `${(n / 1000).toFixed(1)} kB`;
+const cssLine = (c: CssSummary): string => `${c.instance}: ${kB(c.raw)}${c.gzip !== undefined ? `, ${kB(c.gzip)} gzip` : ""}${c.brotli !== undefined ? `, ${kB(c.brotli)} brotli` : ""}, ${plural(c.rules, "rule")}`;
+function cssLines(summary: BuildSummary, prefix = ""): string[] {
+  return (summary.css ?? []).map((c) => `${prefix}${cssLine(c)}`);
 }
 
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
@@ -418,6 +425,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       json: src.json,
       strict: flags.strict,
       gzipSize: (bytes) => gzipSync(bytes, { level: 9 }).length,
+      brotliSize: (bytes) => brotliCompressSync(bytes, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } }).length,
       ...(defaultTheme !== undefined && { defaultTheme }),
       ...(src.file !== undefined && { file: src.file }),
       ...(src.locate !== undefined && { locate: src.locate }),
@@ -433,7 +441,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       messages.push(m);
     }
     results.push({ theme: t, result });
-    if (result.summary !== undefined) summaries.push({ theme: t.name, ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
+    if (result.summary !== undefined) summaries.push({ theme: t.name, ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
 
   // the files: the package writer places them (core's modules and the derivations module at the folder root, each instance's files under its folder, `raw.js`, and `package.json` under `link` or `package`);
@@ -475,7 +483,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const code = messages.some((m) => m.level === "error") ? 1 : 0;
   const outs = wroteTo;
   const out = outs[0] ?? rc.out;
-  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
+  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");
   return finish(r, code, messages, { files, out, summary: { themes: summaries } }, summaryText);
 }

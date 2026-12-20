@@ -519,7 +519,7 @@
         "css": {
           "type": "string",
           "pattern": "^\\d+(?:\\.\\d+)?kB$",
-          "description": "The largest size of the main CSS output, in kB (\"120kB\")."
+          "description": "The largest size of the main CSS output (theme.css and every component file), in kB (\"120kB\"); a kB is 1000 bytes."
         },
         "classAtoms": {
           "type": "integer",

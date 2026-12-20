@@ -7,6 +7,7 @@ import { SUBSYSTEMS } from "./subsystems/index.js";
 export const build = createBuild(SUBSYSTEMS);
 export type { BuildAdapter, BuildLayout, BuildOptions, BuildResult, Files, StageTrace } from "./core/build/build.js";
 export type { BuildSummary, ModeReport, ScopeReport } from "./core/build/padding.js";
+export type { CssSummary } from "./core/build/size.js";
 export type { LiveTree } from "./core/build/live.js";
 export type { Message } from "./core/messages/index.js";
 export { formatMessage } from "./core/messages/index.js";

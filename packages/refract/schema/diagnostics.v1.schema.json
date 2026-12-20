@@ -116,6 +116,259 @@
       ],
       "additionalProperties": false,
       "description": "What has no rule."
+    },
+    "size": {
+      "type": "object",
+      "description": "Optional (added to version 1 by the size report): the printed CSS by instance, file, layer and component (rules and raw bytes only, so a committed folder does not churn; the compressed sizes are on the CLI line), the tokens layer's alternatives per declaration, and goal 6's facts. Absent when no instance printed CSS.",
+      "properties": {
+        "instances": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "files": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "rules": {
+                      "type": "integer"
+                    },
+                    "raw": {
+                      "type": "integer"
+                    },
+                    "gzip": {
+                      "type": "integer"
+                    },
+                    "brotli": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "rules",
+                    "raw"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "layers": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "rules": {
+                      "type": "integer"
+                    },
+                    "raw": {
+                      "type": "integer"
+                    },
+                    "gzip": {
+                      "type": "integer"
+                    },
+                    "brotli": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "rules",
+                    "raw"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "By layer name; (unlayered) is what sits outside an @layer, (statement) everything outside the blocks (the layer order statement, a banner, gaps), so the rows add up to the files."
+              },
+              "components": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "rules": {
+                      "type": "integer"
+                    },
+                    "raw": {
+                      "type": "integer"
+                    },
+                    "gzip": {
+                      "type": "integer"
+                    },
+                    "brotli": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "rules",
+                    "raw"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "total": {
+                "type": "object",
+                "properties": {
+                  "rules": {
+                    "type": "integer"
+                  },
+                  "raw": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "rules",
+                  "raw"
+                ],
+                "additionalProperties": false
+              },
+              "tokens": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    },
+                    "selector": {
+                      "type": "string"
+                    },
+                    "declarations": {
+                      "type": "integer"
+                    },
+                    "raw": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "file",
+                    "selector",
+                    "declarations",
+                    "raw"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The blocks of the refract.tokens layer and of the islands' refract.scopes.dN layers in print order: the root, binding blocks, each mode value, each island."
+              }
+            },
+            "required": [
+              "files",
+              "layers",
+              "components",
+              "total",
+              "tokens"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "alternatives": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            },
+            "tokens": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string"
+                  },
+                  "alternatives": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "token",
+                  "mode",
+                  "alternatives"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "limit",
+            "count",
+            "max",
+            "tokens"
+          ],
+          "additionalProperties": false
+        },
+        "goal6": {
+          "type": "object",
+          "properties": {
+            "brandRebuildsMain": {
+              "type": "object",
+              "properties": {
+                "brands": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "brands"
+              ],
+              "additionalProperties": false
+            },
+            "deepestDepth": {
+              "type": "object",
+              "properties": {
+                "depth": {
+                  "type": "integer"
+                },
+                "islands": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "depth",
+                "islands"
+              ],
+              "additionalProperties": false
+            },
+            "paddingRenumbers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string"
+                  },
+                  "padLines": {
+                    "type": "integer"
+                  },
+                  "values": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "mode",
+                  "padLines",
+                  "values"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false,
+          "description": "Standing facts about the theme (data, true on every build that has the feature), not events of this build: a brand-mode brand rebuilds the main sheet, the deepest island depth sets every file's layer statement, a padded mode's padding lines are renumbered when a value is added to it."
+        }
+      },
+      "required": [
+        "instances",
+        "alternatives",
+        "goal6"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

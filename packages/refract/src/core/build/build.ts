@@ -73,6 +73,7 @@ import { classWriter, manifestOf } from "./manifest.js";
 import { modulesOf } from "./manifest-modules.js";
 import { RUNTIME_SOURCE } from "./runtime.js";
 import { diagnosticsOf } from "./diagnostics.js";
+import { budgetOver, sizeReport } from "./size.js";
 import type { Printed } from "./manifest.js";
 
 import { SELECTOR } from "../config/schema.js";
@@ -134,6 +135,11 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
    * @internal the CLI fills it
    */
   gzipSize?: (bytes: Uint8Array) => number;
+  /**
+   * The brotli size of a file, for the size report (`diagnostics.json` `size`): the CLI passes the quality 11 count. Without it the report has no brotli figures.
+   * @internal the CLI fills it
+   */
+  brotliSize?: (bytes: Uint8Array) => number;
   /**
    * The raw themes of the scoped `themes` entries (`route: "island"` and `route: "mode"`) whose `theme` is a path, by entry name: what the CLI read from the files, with its format and positions. An entry whose `theme` is an object
    * needs none; a path entry with none is read through `load`, else it is not built.
@@ -1025,7 +1031,18 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         manifest = make();
       }
     }
-    s.files = { "manifest.json": `${JSON.stringify(manifest, null, 2)}\n`, "diagnostics.json": `${JSON.stringify(diagnosticsOf(s.model, manifest["components"] as Record<string, unknown>, manifest["elements"] as Record<string, unknown>), null, 2)}\n` };
+    // the size report (ADR 0007 decision 9): the printed CSS by file, layer and component, the tokens layer, goal 6's facts (rules and raw bytes only: deterministic); the compressed sizes of each main sheet go to `summary.css` for the CLI line
+    const sized = sizeReport(s.outputs, s.model, s.summary, { ...(s.options.gzipSize !== undefined && { gzip: s.options.gzipSize }), ...(s.options.brotliSize !== undefined && { brotli: s.options.brotliSize }) });
+    const size = sized?.report;
+    if (sized !== undefined && s.summary !== undefined) s.summary = { ...s.summary, css: sized.css };
+    const budget = config.budget?.css;
+    if (budget !== undefined) {
+      // a model-only build (no adapter written, ADR 0001 decision 12) has nothing to measure and says nothing
+      if (sized === undefined) {
+        if (config.adapters.length > 0 && config.adapters.every((a) => a.use !== "css")) emit(s, [msg("build.budget", "config.budget.css", "no CSS output to measure: budget.css counts the CSS adapter's theme.css and component files (SCSS is not measured yet)", "add a css adapter, or remove budget.css")]);
+      } else emit(s, budgetOver(sized.report, sized.rank, budget, config.budget?.strict === true).map((o) => msg("build.budget", "config.budget.css", o.problem, o.fix)));
+    }
+    s.files = { "manifest.json": `${JSON.stringify(manifest, null, 2)}\n`, "diagnostics.json": `${JSON.stringify(diagnosticsOf(s.model, manifest["components"] as Record<string, unknown>, manifest["elements"] as Record<string, unknown>, size), null, 2)}\n` };
   }
   // the derivations module's size (Q823): the first instance (in written order) that printed a file marked `role: "derivations"`; the gzip size comes from `options.gzipSize` (the CLI's gzip -9) and nowhere else
   const first = config.adapters.find((a) => measured[a.name] !== undefined);

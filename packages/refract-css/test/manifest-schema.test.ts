@@ -144,7 +144,7 @@ describe("diagnostics.json", () => {
   it("is written beside manifest.json: version 1, rules by owner path and part, what has no rule", async () => {
     const { r, diagnostics: d } = await worked([{ use: "css", forcedColors: true }]);
     expect(Object.keys(r.files)).toEqual(["manifest.json", "diagnostics.json"]);
-    expect(Object.keys(d!)).toEqual(["diagnostics", "rules", "noRules"]);
+    expect(Object.keys(d!)).toEqual(["diagnostics", "rules", "noRules", "size"]);
     expect(d!["diagnostics"]).toBe(1);
     const root = d!["rules"]["components.button.root"];
     expect(root.kind).toBe("part");

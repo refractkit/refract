@@ -27,7 +27,17 @@ type Mode = string | boolean;
 type Combo = Readonly<Record<string, Mode>>;
 type At = (path: string, modes?: Combo) => Computed | undefined;
 type Derive = Extract<Expr, { kind: "derive" }>;
-const MAX_ALTERNATIVES = 64;
+export const MAX_ALTERNATIVES = 64;
+/** The worst block of a token's alternatives (ADR 0003 decision 4): for each mode it varies with, the product of the value counts of the other modes it depends on; `n` 0 when it depends on none. The size report reads the same figure. */
+export function worstAlternatives(dep: readonly string[], varies: readonly string[], count: (mode: string) => number): { n: number; mode: string } {
+  let worst = { n: 0, mode: "" };
+  if (dep.length > 0)
+    for (const a of varies) {
+      const n = dep.filter((m) => m !== a).reduce((acc, m) => acc * count(m), 1);
+      if (n > worst.n) worst = { n, mode: a };
+    }
+  return worst;
+}
 
 export const exprsOf = (t: Token): Expr[] => [t.value, ...t.overrides.map((o) => o.value)];
 /** A `join` is a text of parts, a print form, not a function. */
@@ -380,12 +390,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       });
       // the alternatives a declaration prints in a block (ADR 0003 decision 4, Q775): in the block of mode A it is a toggle expression with one leg per combination of the values of the other modes it depends on,
       // so the product of their value counts over `dep \ {A}`; the worst block of the modes the value varies with is the count (the root prints the defaults, no legs)
-      let worst = { n: 0, mode: "" };
-      if (modes.length > 0)
-        for (const a of vary.get(t.path) ?? []) {
-          const n = modes.filter((m) => m !== a).reduce((acc, m) => acc * modeValues(m).length, 1);
-          if (n > worst.n) worst = { n, mode: a };
-        }
+      const worst = worstAlternatives(modes, vary.get(t.path) ?? [], (m) => modeValues(m).length);
       if (worst.n > MAX_ALTERNATIVES)
         messages[li]!.push(message("value.alternatives", t.source ?? t.path, `${t.path} prints ${worst.n} alternatives in the block of ${worst.mode} (one for each combination of the values of ${modes.filter((m) => m !== worst.mode).join(", ")}), above ${MAX_ALTERNATIVES}`, `make it depend on fewer modes, or fewer values of ${modes.filter((m) => m !== worst.mode).join(", ")}: every mode it depends on multiplies the alternatives printed in the blocks of the others`));
       const reads: Read[] = [...(nodes.get(t.path)?.edges ?? [])].filter(([p]) => nodes.has(p)).map(([path, by]) => ({ path, by }));

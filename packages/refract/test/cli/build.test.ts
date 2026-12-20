@@ -48,6 +48,7 @@ describe("1. refract build", () => {
     const ms = Math.round(performance.now() - t0);
     console.log(`refract build (in memory, temp project): ${ms} ms`);
     expect(r.err).toBe("");
+    expect(r.out).toMatch(/^css: \d+\.\d kB, \d+\.\d kB gzip, \d+\.\d kB brotli, \d+ rules?$/m); // one plain line per CSS instance, beside derivations:
     expect(r.code).toBe(0);
     const css = readFileSync(join(dir, "refract", "theme.css"), "utf8");
     expect(css).toContain("--acme-colors-ink");
@@ -346,7 +347,7 @@ describe("6. review fixes (Q768-Q773)", () => {
   it("Q791: the --json result.summary is always { themes: [{ theme, modes, live, brands, scopes }] }: one theme, two themes, --only", async () => {
     const one = project({ "refract.config.json": CONFIG, "theme.json": SIZED, "package.json": '{"name":"app"}' });
     const r1 = envelope((await run(one, "build", "--json")).out).result.summary;
-    expect(r1).toEqual({ themes: [{ theme: expect.any(String), modes: { size: { padded: true, why: "non-colour", nonColourTokens: ["layout.spacing"], padLines: 1 } }, live: [], brands: [], scopes: [], derivations: { file: expect.stringMatching(/derivations\.js$/), raw: expect.any(Number), gzip: expect.any(Number) } }] });
+    expect(r1).toEqual({ themes: [{ theme: expect.any(String), modes: { size: { padded: true, why: "non-colour", nonColourTokens: ["layout.spacing"], padLines: 1 } }, live: [], brands: [], scopes: [], css: [{ instance: "css", rules: expect.any(Number), raw: expect.any(Number), gzip: expect.any(Number), brotli: expect.any(Number) }], derivations: { file: expect.stringMatching(/derivations\.js$/), raw: expect.any(Number), gzip: expect.any(Number) } }] });
     const config = JSON.stringify({ themes: [{ name: "a", theme: "./a.json" }, { name: "b", theme: "./b.json" }], adapters: ["css"] });
     const two = project({ "refract.config.json": config, "a.json": SIZED, "b.json": THEME, "package.json": '{"name":"app"}' });
     const r2 = envelope((await run(two, "build", "--json")).out).result.summary;

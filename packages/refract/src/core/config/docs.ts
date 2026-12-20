@@ -53,7 +53,7 @@ const ADAPTER: Record<string, string> = {
   prefix: "A prefix for this instance's output (a shadow: isolated sheet needs its own).",
 };
 const BUDGET: Record<string, string> = {
-  css: "The largest size of the main CSS output, in kB (\"120kB\").",
+  css: "The largest size of the main CSS output (theme.css and every component file), in kB (\"120kB\"); a kB is 1000 bytes.",
   classAtoms: "The most atoms a part may have under atomic.",
   strict: "Make every budget a build failure.",
 };
