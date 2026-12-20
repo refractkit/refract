@@ -30,7 +30,7 @@ describe("scopes/blue.css against the golden's (the worked example's island)", (
   it("builds with no error and prints theme.css and scopes/blue.css", async () => {
     const r = await built();
     expect(errors(r)).toEqual([]);
-    expect(Object.keys(files(r))).toEqual(["scopes/blue.css", "theme.css", "derivations.js", "derivations.d.ts", "_runtime.js"]);
+    expect(Object.keys(files(r))).toEqual(["scopes/blue.css", "theme.css", "derivations.js", "derivations.d.ts", "_runtime.js", "_runtime.d.ts", "components/button.js", "components/button.d.ts"]);
   });
   it("is equal to the golden per parsed rule (selector, declarations in order), the themeSurface rule on the scope element included (step 165)", async () => {
     const got = canonCss(files(await built())["scopes/blue.css"]!);

@@ -43,7 +43,7 @@ describe("several components, instance parts, forced colors", () => {
     const split = await run(theme, { ...EXTRAS, forcedColors: true, files: "components" }, "ex");
     expect(errors(split)).toEqual([]);
     const f = files(split);
-    const comps = Object.keys(f).filter((k) => k.startsWith("components/"));
+    const comps = Object.keys(f).filter((k) => k.startsWith("components/") && k.endsWith(".css"));
     expect(comps.length).toBeGreaterThan(1);
     const all = canonCss(files(one)["theme.css"]!);
     const stmt = statement(files(one)["theme.css"]!);
@@ -102,7 +102,7 @@ describe("names, empty components, anchors", () => {
   it("a component file uses the printed kebab name", async () => {
     const r = await run(comp(), { files: "components" });
     expect(errors(r)).toEqual([]);
-    expect(Object.keys(files(r)).filter((k) => k.startsWith("components/"))).toEqual(["components/icon-button.css"]);
+    expect(Object.keys(files(r)).filter((k) => k.startsWith("components/") && k.endsWith(".css"))).toEqual(["components/icon-button.css"]);
   });
   it("two components whose printed names meet (iconButton, IconButton) are core's name.clash, so no two files meet", async () => {
     const r = await run(comp({ IconButton: { parts: { root: { element: "button", css: { display: "block" } } } } }), { files: "components" });
@@ -111,13 +111,13 @@ describe("names, empty components, anchors", () => {
   it("iconButton and iconbutton print different names, so two files", async () => {
     const r = await run(comp({ iconbutton: { parts: { root: { element: "button", css: { display: "block" } } } } }), { files: "components" });
     expect(errors(r)).toEqual([]);
-    expect(Object.keys(files(r)).filter((k) => k.startsWith("components/")).sort()).toEqual(["components/icon-button.css", "components/iconbutton.css"]);
+    expect(Object.keys(files(r)).filter((k) => k.startsWith("components/") && k.endsWith(".css")).sort()).toEqual(["components/icon-button.css", "components/iconbutton.css"]);
   });
   it("a component with no printable rule still gets a file (one that only establishes a container)", async () => {
     const r = await run({ format: 2, containers: { card: {} }, components: { quiet: { parts: { root: { element: "div", container: "card" } } }, loud: { parts: { root: { element: "div", css: { display: "flex" } } } } } }, { files: "components" });
     expect(errors(r)).toEqual([]);
     const f = files(r);
-    expect(Object.keys(f).filter((k) => k.startsWith("components/")).sort()).toEqual(["components/loud.css", "components/quiet.css"]);
+    expect(Object.keys(f).filter((k) => k.startsWith("components/") && k.endsWith(".css")).sort()).toEqual(["components/loud.css", "components/quiet.css"]);
     // it only establishes a container: the declaration is a rule of its own part, so the file is not empty; a component with nothing at all is not in the model
     expect(f["components/quiet.css"]!).toMatch(/container/);
   });
@@ -180,7 +180,7 @@ describe("corpus: split files equal the single file", () => {
         const one = files(await run(t, { ...SKIP, forcedColors }));
         const sp = files(await run(t, { ...SKIP, forcedColors, files: "components" }));
         if (one["theme.css"] === undefined) continue;
-        const comps = Object.keys(sp).filter((k) => k.startsWith("components/"));
+        const comps = Object.keys(sp).filter((k) => k.startsWith("components/") && k.endsWith(".css"));
         const A = explode(one["theme.css"], "one");
         const B = ["theme.css", ...comps].flatMap((k) => explode(sp[k]!, k));
         const count = (ls: Line[]): string[] => ls.map(key).sort();

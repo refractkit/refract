@@ -2,10 +2,11 @@
 // Written by core from the model, the raw theme and the naming helper, whatever adapters are configured: the class side (a part's class string) comes from an adapter's `markup` hook when one prints it, else it is
 // the anchor (composed, ADR 0005 decision 3). Every list is in the composed list's entry order (the mixins' contributions, then the part's own blocks in step 139 §1.2's expansion order), never the cascade's.
 import { isPlain } from "../schema/builder.js";
-import { attributeName, className, componentVarName, kebab, mixinVarName, modeAttributeName, variableName } from "../names/index.js";
+import { attributeName, camel, className, componentVarName, kebab, mixinVarName, modeAttributeName, variableName } from "../names/index.js";
 import { structureName } from "../names/structure.js";
 import { composeEntries, readAxis } from "../model/components.js";
 import { conditionKey, conditionText } from "../model/condition.js";
+import { longhandsOf } from "../model/longhands.js";
 import { bare } from "../model/paint.js";
 import { siteOrder } from "../model/order.js";
 import { stateRank, textOptions } from "../model/places.js";
@@ -116,13 +117,15 @@ interface Style {
 }
 
 /** `styles` of one part or structure from its composed list, and what it asked of the markup (`read`). `setters`: the component variables set under a state, by path, for `setBy` (D8). */
-function styleOf(items: readonly Item[], owner: string, env: Env, read: Read, setters: ReadonlyMap<string, { part: string; condition: string }[]>, extra: string[] = []): Style {
+function styleOf(items: readonly Item[], owner: string, env: Env, read: Read, setters: ReadonlyMap<string, { part: string; condition: string }[]>, extra: string[] = [], varies?: Record<string, string[]>): Style {
   const context = env.model.context;
   const rank = stateRank(context);
   const states = new Set<string>();
   const aria = new Set<string>();
   const data = new Set<string>();
   const props = new Map<string, { conditions: string[]; axes: Set<string>; reads: string[]; locals: Set<string> }>();
+  // what a part varies each property by, for the component module (ADR 0005 decision 4): the states (a `within`/`has` condition whole) and the axes, in the order the composed list first sets the property under one
+  const by = new Map<string, { on: string[]; axes: Set<string> }>();
   for (const it of items) {
     const c = it.condition;
     for (const s of [...(c.state?.all ?? []), ...(c.state?.any ?? []), ...(c.state?.not ?? [])]) {
@@ -145,7 +148,17 @@ function styleOf(items: readonly Item[], owner: string, env: Env, read: Read, se
       const p = props.get(kebab(property)) ?? { conditions: [], axes: new Set<string>(), reads: [], locals: new Set<string>() };
       props.set(kebab(property), p);
       if (!p.conditions.includes(cond)) p.conditions.push(cond);
-      for (const a of axesIn(c, owner, context)) p.axes.add(a);
+      const ax = axesIn(c, owner, context);
+      for (const a of ax) p.axes.add(a);
+      const on = c.within !== undefined || c.has !== undefined ? [text] : [...(c.state?.all ?? []), ...(c.state?.any ?? []), ...(c.state?.not ?? [])].map(kebab);
+      // the axes the part itself carries: one it reads from another part is in the condition form (`within(root/size=sm)`) and never bare
+      const own = Object.keys(c.axis ?? {}).map((a) => context.axes[owner]?.[a]?.responsive?.axis ?? a);
+      if (on.length + own.length > 0) {
+        const v = by.get(kebab(property)) ?? { on: [], axes: new Set<string>() };
+        by.set(kebab(property), v);
+        for (const t of on) if (!v.on.includes(t)) v.on.push(t);
+        for (const a of own) v.axes.add(a);
+      }
       for (const e of exprs) {
         readsOf(e, env, p.reads);
         walkExpr(e, (x) => {
@@ -183,6 +196,14 @@ function styleOf(items: readonly Item[], owner: string, env: Env, read: Read, se
       if (by !== undefined && by.length > 0) setBy[componentVarName(p2[1]!, p2.slice(2).join("."), { prefix: env.prefix })] = by;
     }
     properties[k] = { conditions: p.conditions, axes: orderedAxes(p.axes, owner, context), reads: p.reads, ...(Object.keys(setBy).length > 0 && { setBy }) };
+  }
+  if (varies !== undefined) {
+    // in the composed entry order, as the manifest has them (Q969); a property whose longhands an equally varying overlapping property covers is left out (D9): the warning compares by longhand sets
+    const all = [...props.keys()].filter((k) => by.has(k)).map((k): [string, string[]] => [k, [...by.get(k)!.on, ...orderedAxes(by.get(k)!.axes, owner, context)]]);
+    const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x) => b.includes(x));
+    const covered = (k: string, l: readonly string[], i: number): boolean =>
+      all.some(([o, m], j) => j !== i && same(l, m) && [...longhandsOf(camel(k))].every((x) => longhandsOf(camel(o)).has(x)) && (longhandsOf(camel(o)).size > longhandsOf(camel(k)).size || j < i));
+    all.forEach(([k, l], i) => void (covered(k, l, i) || (varies[k] = l)));
   }
   return { states: [...states].sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1)).map(kebab), aria: [...aria], data: [...data], properties };
 }
@@ -238,7 +259,7 @@ function stateAttributesOf(names: ReadonlySet<string>, context: Context): Record
 }
 
 /** `components` (ADR 0005 decision 2). `classes`: part (`button.root`) to its class string from an adapter, else the anchor. */
-export function componentsOf(model: ThemeModel, raw: Dict, prefix: string, named: (kind: string) => boolean, classes: Readonly<Record<string, string>>, lists: ReadonlyMap<string, readonly Item[]>): Dict {
+export function componentsOf(model: ThemeModel, raw: Dict, prefix: string, named: (kind: string) => boolean, classes: Readonly<Record<string, string>>, lists: ReadonlyMap<string, readonly Item[]>, varies?: Map<string, Record<string, string[]>>): Dict {
   const context = model.context;
   const env: Env = { model, prefix, tokens: tokensOf(model), named, lists };
   const out: Dict = {};
@@ -276,7 +297,9 @@ export function componentsOf(model: ThemeModel, raw: Dict, prefix: string, named
       const items = env.lists.get(keyOf(owner, p)) ?? [];
       const read: Read = { modes, within: [], has: [], states: new Set() };
       const mine = establishes.filter(([part]) => part === p).map(([, k]) => k);
-      const style = styleOf(items, owner, env, read, setters, mine.length > 0 ? ["container"] : []);
+      const vary: Record<string, string[]> = {};
+      const style = styleOf(items, owner, env, read, setters, mine.length > 0 ? ["container"] : [], vary);
+      varies?.set(`${name}.${p}`, vary);
       if (mine.length > 0) containers[p] = mine;
       const setting = items.flatMap((it) => (it.sets === undefined ? [] : [it.sets]));
       if (setting.length > 0) sets[p] = Object.fromEntries(setting.flatMap((s) => Object.entries(s)).map(([k, v]) => [k, v === true ? true : kebab(String(v))]));

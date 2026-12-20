@@ -173,7 +173,7 @@ describe("behaviour equal to the golden component modules", () => {
 
 describe("the extras, harmony and synthetic manifests", () => {
   const helpersOf = async (manifest: R): Promise<R> => (await importText(await runtimeOf()))["createHelpers"](manifest) as R;
-  it("extras: instance parts, part-filtered axes, h2 instance overrides, the responsive form warns", async () => {
+  it("extras: instance parts, part-filtered axes, h2 instance overrides, the responsive form", async () => {
     const m = gold("extras", "expected", "manifest.json");
     const h = await helpersOf(m);
     spy();
@@ -186,8 +186,8 @@ describe("the extras, harmony and synthetic manifests", () => {
     expect(h["components"]["button"]["root"]({ tone: "accent" }, { instance: item }).className).toBe(`ex-button ${item.className}`);
     expect(h["components"]["button"]["root"]({}, { instance: "ex-rail-item" }).className).toBe("ex-button ex-rail-item");
     expect(warnings).toEqual([]);
-    h["components"]["badge"]["root"]({ size: { base: "compact", md: "roomy" } });
-    expect(warnings).toEqual([expect.stringContaining("responsive")]);
+    expect(h["components"]["badge"]["root"]({ size: { base: "cozy", md: "roomy" } })).toEqual({ className: "ex-badge", "data-ex-badge-size": "cozy", "data-ex-badge-size-md": "roomy" }); // Q979: base the plain attribute, a breakpoint its own
+    expect(warnings).toEqual([]);
     expect(h["scope"]({ density: "compact" })).toEqual({ "data-ex-density": "compact" });
   });
   it("harmony: a manifest with no components", async () => {

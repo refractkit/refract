@@ -70,6 +70,7 @@ import type { BrandReport, BuildSummary } from "./padding.js";
 import { brandChanges, withBrandMode } from "./brand-mode.js";
 import { islandScope } from "./island.js";
 import { classWriter, manifestOf } from "./manifest.js";
+import { modulesOf } from "./manifest-modules.js";
 import { RUNTIME_SOURCE } from "./runtime.js";
 import { diagnosticsOf } from "./diagnostics.js";
 import type { Printed } from "./manifest.js";
@@ -927,18 +928,20 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   // the runtime the helper modules share: printed once, by the class side's writer, into its folder (ADR 0005 decision 4, Q261). Added before the shared-output check below, so a clash with another instance's file is caught there;
   // an adapter that prints its own `_runtime.js` clashes with it and fails alone. It is listed in no `outputs` (the golden manifest has none). A build with no class side (json, styled-components only) prints none (Q980).
   const classSide = classWriter(config.adapters.flatMap((x) => (printedBy[x.name] === undefined || files[x.name] === undefined ? [] : [printedBy[x.name]!])));
-  if (classSide !== undefined) {
-    const mine = files[classSide.instance.name]!;
-    if (Object.prototype.hasOwnProperty.call(mine, "_runtime.js")) {
-      const i = config.adapters.indexOf(classSide.instance);
-      const m = msg("config.shared-output", formatPath(["adapters", i]), `the instance ${classSide.instance.name} prints its own _runtime.js, the name of the runtime the build writes for the class side`, "rename the file in the adapter");
+  // a file core writes into the class side's folder; the instance that prints that name itself fails alone
+  const shared = (path: string, text: string): void => {
+    const mine = files[classSide!.instance.name]!;
+    if (Object.prototype.hasOwnProperty.call(mine, path)) {
+      const i = config.adapters.indexOf(classSide!.instance);
+      const m = msg("config.shared-output", formatPath(["adapters", i]), `the instance ${classSide!.instance.name} prints its own ${path}, the name of a file the build writes for the class side`, "rename the file in the adapter");
       order.set(m, i);
       found.push(m);
-      delete files[classSide.instance.name];
-      delete measured[classSide.instance.name];
-      delete printedBy[classSide.instance.name];
-    } else mine["_runtime.js"] = RUNTIME_SOURCE;
-  }
+      delete files[classSide!.instance.name];
+      delete measured[classSide!.instance.name];
+      delete printedBy[classSide!.instance.name];
+    } else mine[path] = text;
+  };
+  if (classSide !== undefined) shared("_runtime.js", RUNTIME_SOURCE);
   // two instances never write one file (ADR 0010 decision 11, Q936): checked over the whole list as written, in written order. The later of two that meet fails alone; an instance that failed
   // owns nothing, and an instance is checked whole before it owns any of its files. A path that is another's folder meets it too (a file cannot also be a folder).
   const taken: { key: string; target: string; i: number }[] = [];
@@ -986,7 +989,18 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   const subsystems = [...s.grammars.subsystems, CORE_SUBSYSTEM];
   // the manifest: core's own file, once per theme, whatever instances printed (ADR 0005 decision 1); an instance that printed nothing is not listed
   if (s.model !== undefined) {
-    const manifest = manifestOf(s.model, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged);
+    const varies = new Map<string, Record<string, string[]>>();
+    const make = (): Record<string, unknown> => manifestOf(s.model!, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged, varies);
+    let manifest = make();
+    // the component modules, beside `_runtime.js` in the class side's folder (ADR 0005 decision 4, plan M1.T6.S12). An instance that prints one of those names itself fails alone, and then the manifest is made again, so it lists no instance that is not printed
+    if (classSide !== undefined && files[classSide.instance.name] !== undefined && Object.keys(manifest["components"] as object).length > 0) {
+      const modules = modulesOf(manifest, varies);
+      for (const path of Object.keys(modules)) if (files[classSide.instance.name] !== undefined) shared(path, modules[path]!);
+      if (files[classSide.instance.name] === undefined) {
+        delete s.outputs[classSide.instance.name];
+        manifest = make();
+      }
+    }
     s.files = { "manifest.json": `${JSON.stringify(manifest, null, 2)}\n`, "diagnostics.json": `${JSON.stringify(diagnosticsOf(s.model, manifest["components"] as Record<string, unknown>, manifest["elements"] as Record<string, unknown>), null, 2)}\n` };
   }
   // the derivations module's size (Q823): the first instance (in written order) that printed a file marked `role: "derivations"`; the gzip size comes from `options.gzipSize` (the CLI's gzip -9) and nowhere else

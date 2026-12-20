@@ -65,7 +65,7 @@ describe("the token layer, against the golden's", () => {
   it("builds the worked example with no error and prints theme.css", async () => {
     const { r, file } = await run(await worked());
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
-    expect(Object.keys(r.outputs["css"]!)).toEqual(["theme.css", "derivations.js", "derivations.d.ts", "_runtime.js"]);
+    expect(Object.keys(r.outputs["css"]!)).toEqual(["theme.css", "derivations.js", "derivations.d.ts", "_runtime.js", "_runtime.d.ts", "components/button.js", "components/button.d.ts"]);
     expect(file.startsWith(layerStatement())).toBe(true);
   });
   it("is equal per block and per declaration, in order, to the golden's (toggle lines as Q825)", async () => {

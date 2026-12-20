@@ -286,6 +286,7 @@ describe("4. core names no interchange format and no domain for these kinds", ()
     const hits: string[] = [];
     for (const f of walk(SRC)) {
       if (/\.generated\.ts$/.test(f)) continue; // generated from the grammars: they name every slot
+      if (/build\/manifest-modules\.ts$/.test(f)) continue; // prints the shared .d.ts text, whose ADR 0005 wording has the word "spread" (the scope spread)
       const own = /kinds-structured\.ts$|build\/kind-check\.ts$/.test(f);
       readFileSync(f, "utf8").split("\n").forEach((line, i) => {
         const text = own ? line : code(line);
