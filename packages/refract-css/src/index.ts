@@ -11,9 +11,11 @@ export { layerNames, layerStatement } from "./layers.js";
 export { derivationData, derivationsModule } from "./derivations.js";
 export { scopeBlock, tokenBlock } from "./tokens.js";
 export { checkLayers, layerOf, strategyResult } from "./strategy.js";
+export { forcedColorsFixes } from "./forced-colors.js";
+export type { Fix } from "./forced-colors.js";
 export { selector } from "./selectors.js";
 export type { PrintedSelector, SelectorOptions } from "./selectors.js";
-export type { StrategyResult, StrategyRule } from "./strategy.js";
+export type { StrategyContext, StrategyResult, StrategyRule } from "./strategy.js";
 
 /** The kinds this adapter prints. transition, gradient, animation and keyframes are not here: a theme with one fails the instance by the capability check, naming it, until the step that prints them (`skip` accepts the gap). */
 const KINDS = ["color", "length", "number", "string", "shadow", "strokeStyle", "ratio", "fontFamily", "fontWeight", "lineHeight", "opacity", "time", "easing"];

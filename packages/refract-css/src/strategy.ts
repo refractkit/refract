@@ -8,6 +8,7 @@
 // Inside a rule the component variables print first (`--…`, the golden's), then the declarations in composed order; `compose` itself keeps the authored order.
 import { className } from "@theme-registry/refract/adapter";
 import type { Core, PrintContext, Rule, ThemeModel } from "@theme-registry/refract/adapter";
+import { forcedColorsFixes } from "./forced-colors.js";
 import { layerNames } from "./layers.js";
 import { selector } from "./selectors.js";
 import type { PrintedSelector } from "./selectors.js";
@@ -18,6 +19,8 @@ export interface StrategyRule {
   readonly part: string;
   readonly selectors: readonly PrintedSelector[];
   readonly rule: Rule;
+  /** Set on a derived forced-colors fix (A0004.7): an `edge` (a transparent outline where a background has no border) or a focus `ring`; absent on the theme's own rules. */
+  readonly derived?: "edge" | "ring";
 }
 export interface StrategyResult {
   readonly rules: readonly StrategyRule[];
@@ -73,11 +76,47 @@ function varsFirst(r: Rule): Rule {
   return { ...r, declarations: order.map((i) => r.declarations[i]!), ...(r.varying && { varying: r.varying.map((v) => ({ ...v, at: at(v.at) })) }) };
 }
 
-export function strategyResult(model: ThemeModel, core: Core, ctx: Pick<PrintContext, "prefix">, strategy: "composed" | "atomic" = "composed"): StrategyResult {
+/** What `strategyResult` reads of the print context: the prefix, and for the forced-colors fix `options.forcedColors` and the root size (`rem` spreads). */
+export type StrategyContext = Pick<PrintContext, "prefix"> & Partial<Pick<PrintContext, "rootSize" | "options">>;
+
+/**
+ * The derived forced-colors fixes in print order within `refract.env.parts` (A0004.7, A0007.6): the rules are sorted with the entries of the theme (a fix before an own `forced-colors` entry of its situation,
+ * so the own colour comes after), the edge fixes move before the first `forced-colors` rule, the rings keep their place, and fixes with one body and one wrapper share a selector list.
+ */
+function withForcedColors(model: ThemeModel, core: Core, composed: readonly Rule[], ctx: StrategyContext): StrategyRule[] {
+  const fixes = forcedColorsFixes(model, core, composed, { prefix: ctx.prefix, ...(ctx.rootSize !== undefined && { rootSize: ctx.rootSize }) });
+  const rows = printOrder(model, core, [...composed, ...fixes.map((f) => f.rule)], ctx.prefix, new Map(fixes.map((f) => [f.rule, f.kind])));
+  // one selector list for fixes with one body, one wrapper and one cascade key: a ring never moves across keys (Q948), so a per-component file orders alike
+  const body = (r: StrategyRule): string => `${r.derived}|${core.cascadeKey(model, r.rule).join(".")}|${r.rule.declarations.map((d) => `${d.property}:${JSON.stringify(d.value)}`).join(";")}|${r.selectors.map((s) => s.wrappers.join(">")).join(",")}`;
+  const groups = new Map<string, StrategyRule>();
+  const rest: StrategyRule[] = [];
+  const edges: StrategyRule[] = [];
+  for (const row of rows) {
+    if (row.derived === undefined) {
+      rest.push(row);
+      continue;
+    }
+    const first = groups.get(body(row));
+    if (first !== undefined) {
+      (first.selectors as PrintedSelector[]).push(...row.selectors.filter((s) => !first.selectors.some((x) => x.selector === s.selector)));
+      continue;
+    }
+    const group: StrategyRule = { ...row, selectors: [...row.selectors] };
+    groups.set(body(row), group);
+    (row.derived === "edge" ? edges : rest).push(group);
+  }
+  const at = rest.findIndex((r) => (r.rule.condition.env ?? []).includes("forced-colors"));
+  const out = at < 0 ? [...rest, ...edges] : [...rest.slice(0, at), ...edges, ...rest.slice(at)];
+  checkLayers(out);
+  return out;
+}
+
+export function strategyResult(model: ThemeModel, core: Core, ctx: StrategyContext, strategy: "composed" | "atomic" = "composed"): StrategyResult {
   if (strategy !== "composed") throw new Error(`strategy ${JSON.stringify(strategy)} is not printed yet: atomic arrives in a later release (M4.1); use "composed"`);
   const prefix = ctx.prefix;
   const classMap: Record<string, string> = Object.fromEntries(core.parts(model).map((p) => [p, className(p.slice(0, p.indexOf(".")), { prefix, part: p.slice(p.indexOf(".") + 1) })]));
-  return { rules: printOrder(model, core, core.compose(model), prefix), classMap };
+  const composed = core.compose(model);
+  return { rules: ctx.options?.["forcedColors"] === true ? withForcedColors(model, core, composed, ctx) : printOrder(model, core, composed, prefix), classMap };
 }
 
 const cmpText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -88,7 +127,7 @@ const cmpText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  * (`checkLayers`). Internal: `strategyResult` calls it; exported for the identity-order test.
  * @internal
  */
-export function printOrder(model: ThemeModel, core: Core, composed: readonly Rule[], prefix: string): StrategyRule[] {
+export function printOrder(model: ThemeModel, core: Core, composed: readonly Rule[], prefix: string, derived?: ReadonlyMap<Rule, "edge" | "ring">): StrategyRule[] {
   const parts = core.parts(model);
   const names = layerNames();
   type Row = StrategyRule & { at: number; key: readonly number[]; layerAt: number };
@@ -98,7 +137,7 @@ export function printOrder(model: ThemeModel, core: Core, composed: readonly Rul
     const part = `${rule.owner.path.slice("components.".length)}.${rule.part ?? "root"}`;
     const selectors = selector(rule, model, core, { prefix });
     const layer = layerOf(rule, model);
-    if (selectors !== undefined) rows.push({ layer, part, selectors, rule: varsFirst(rule), at: parts.indexOf(part), key: core.cascadeKey(model, rule), layerAt: names.indexOf(layer) });
+    if (selectors !== undefined) rows.push({ layer, part, selectors, rule: varsFirst(rule), ...(derived?.has(rule) && { derived: derived.get(rule)! }), at: parts.indexOf(part), key: core.cascadeKey(model, rule), layerAt: names.indexOf(layer) });
   }
   // the axes a rule reads (own, and a `within` of its own component) as [axis order, value index], in axis order
   const axesOf = (r: Rule): [number, number][] => {

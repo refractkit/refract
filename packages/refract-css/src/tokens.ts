@@ -42,8 +42,10 @@ function shadowText(e: ValueEntry, n: Names): string {
   const layers = (e.value as { value: readonly Record<string, EntryValue>[] }).value;
   const written = e.derivation?.kind === "struct" ? e.derivation.layers : [];
   const len = (f: EntryValue | undefined): string => {
-    const x = f as { kind: string; value: number; unit?: string } | undefined;
+    const x = f as { kind: string; value: number | string; unit?: string } | undefined;
     if (x === undefined || x.value === 0) return "0";
+    // a length written as a string (`"0.25rem"`) prints as written
+    if (typeof x.value === "string") return x.value;
     return x.kind === "length" ? valueText(f!, n.core) : `${digits(x.value)}px`;
   };
   return layers
