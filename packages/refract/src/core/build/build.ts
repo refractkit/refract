@@ -41,6 +41,7 @@ import { findDuplicates, placeParts, pseudoContent } from "../model/places.js";
 import { componentRules, globalRules, orderContext, siteOrder } from "../model/order.js";
 import { varyingRules } from "../model/varying.js";
 import { disabledPaint } from "../model/paint.js";
+import { elementParts, statePaint } from "../model/state-paint.js";
 import type { PlacedPart } from "../model/places.js";
 import { BRAND_MODE } from "../model/brand-name.js";
 import { conditionKey } from "../model/condition.js";
@@ -741,6 +742,8 @@ const rulesStage: StageFn = (s) => {
   emit(s, ordered.messages);
   // a disabled entry that sets paint while a selected entry sets paint it doesn't (T5.S4)
   emit(s, disabledPaint(s.composed, s.context));
+  // a value that inherits a state's paint, and a base-band entry hover overrides (S16)
+  emit(s, statePaint(s.composed, s.context));
   // a moded part declaration becomes a generated variable on its carrier rule (T5.S8, ADR 0003 decision 5)
   const varied = varyingRules(ordered.rules, s.context);
   emit(s, varied.messages);
@@ -753,6 +756,8 @@ const rulesStage: StageFn = (s) => {
   // a moded global entry becomes a generated variable on its carrier, named by the hash of the selector (T5.S15)
   const globalVaried = varyingRules(globalOrdered.rules, s.context);
   emit(s, globalVaried.messages);
+  // the same two checks on the global elements (Q931)
+  emit(s, statePaint(placeParts(elementParts(globals.entries), s.context), s.context));
   emit(s, [...globals.messages, ...findDuplicates(globals.entries, s.context), ...checkGlobalNames(t, s.config?.prefix), ...globalOrdered.messages]);
   // a scoped child changes values, not structure (ADR 0001 decision 9): a rule its parent does not have, or one it lacks, is an error at the setting
   if (s.theme!.kind !== "unscoped" && s.stages!.length > 1) {

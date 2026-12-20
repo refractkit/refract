@@ -155,7 +155,7 @@ describe("an element works as a part does (Q894)", () => {
     const mine = (own: string) => r.messages.filter((m) => /^(cascade|build\.pseudo)/.test(m.code) && m.path.startsWith(own)).map((m) => [m.code, m.problem.replace(own, "X").replace(/\bb\.root|\bsection\b|\bb\b/g, "X")]);
     const part = mine("components.b");
     const el = mine("globals.elements.section");
-    expect(part.map((x) => x[0]).sort()).toEqual(["build.pseudo-content", "cascade.overlap"]);
+    expect(part.map((x) => x[0]).sort()).toEqual(["build.pseudo-content", "cascade.hover-loses", "cascade.hover-loses", "cascade.overlap"]);
     expect(el.map((x) => x[0]).sort()).toEqual(part.map((x) => x[0]).sort());
     const overlap = (own: string) => r.messages.find((m) => m.code === "cascade.overlap" && m.path.startsWith(own))!;
     expect(overlap("globals.elements.section").problem).toContain("globals.elements.section");

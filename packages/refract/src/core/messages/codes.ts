@@ -103,6 +103,8 @@ export const CODES = {
   "cascade.container-height": code("warning", "cascade", "container-height"),
   "cascade.has-nesting": code("note", "cascade", "has-nesting"),
   "cascade.disabled-paint": code("warning", "cascade", "disabled-paint"),
+  "cascade.value-state-paint": code("warning", "cascade", "value-state-paint"),
+  "cascade.hover-loses": code("warning", "cascade", "hover-loses"),
   "cascade.sets-conflict": code("error", "cascade", "sets-conflict"),
   "cascade.mode-unlisted": code("note", "cascade", "mode-unlisted"),
   "cascade.mode-expression": code("note", "cascade", "mode-expression"),

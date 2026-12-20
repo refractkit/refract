@@ -83,6 +83,8 @@ const ALLOWED_WARNINGS = [
   { code: "build.not-yet", path: "typography.fontSize.fluid" },
   // `utilities` is written on purpose: the probe `utilities.colors: { |` completes inside it; the build skips the block until utilities ship
   { code: "build.not-yet", path: "utilities" },
+  // the generated components are a scale probe: their axis values paint without their own state entries, so the F4 warning (step 158) fires on each; any path
+  { code: "cascade.value-state-paint" },
 ];
 // `own`: the most diagnostics the probe's inserted text may add over the probe-less file (an unfinished key or value is an error until it is written);
 // `expectOnly`: the exact set of entry names (for small lists), beside `expect`
@@ -264,7 +266,7 @@ try {
     const warnings = built.messages.filter((m) => m.level === "warning");
     console.log(`${n}x/${variant}: build() ran with 0 errors, ${warnings.length} warnings`);
     for (const m of warnings) console.log(`  warning ${m.code} ${m.path ?? ""}`);
-    const unexpected = warnings.filter((m) => !ALLOWED_WARNINGS.some((a) => a.code === m.code && a.path === m.path));
+    const unexpected = warnings.filter((m) => !ALLOWED_WARNINGS.some((a) => a.code === m.code && (a.path === undefined || a.path === m.path)));
     if (unexpected.length) {
       console.error(`completion: the generated ${n}x theme builds with ${unexpected.length} warnings outside the allow-list:`);
       for (const m of unexpected.slice(0, 10)) console.error("  ", m.code ?? "", m.path ?? "", m.problem ?? "");

@@ -615,7 +615,7 @@ describe("the examples (build-config, child-themes, brands, states)", () => {
     "states/11-beast-mode.ts": { says: ["stale"], cases: [["default", [COUNT, "warning[build.not-yet] utilities"]]] },
     "states/09-utilities-and-globals.ts": { says: ["utilities"], cases: [["default", [COUNT, "warning[build.not-yet] utilities"]]] },
     "states/10-brands-and-child-themes.ts": { says: ["highlighted"], cases: [["default", [COUNT]], ["child", [COUNT, "note[merge.removed-condition] components.option.states.highlighted"]]] },
-    "child-themes/07-scoped-and-unscoped.ts": { says: ["`presets`"], cases: [["default", ["warning[build.not-yet] presets", COUNT]], ["rebuilt", [COUNT]]] },
+    "child-themes/07-scoped-and-unscoped.ts": { says: ["`presets`"], cases: [["default", ["warning[build.not-yet] presets", COUNT]], ["rebuilt", [COUNT]]] }, // S16: card's tone=brand has its own hover since step 158 (ADR 0004 d2)
   };
 
   suite("every example theme builds with no error where its comments promise none", () => {

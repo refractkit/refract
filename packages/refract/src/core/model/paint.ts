@@ -37,11 +37,11 @@ const PAINT = new Set([
   "color", "backgroundColor", "backgroundImage", "outlineColor", "boxShadow", "textShadow", "fill", "stroke", "textDecorationColor", "caretColor",
   "accentColor", ...Object.keys(COVERS), ...SIDES.map((s) => `border${s}Color`),
 ]);
-const camel = (p: string): string => p.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+export const camel = (p: string): string => p.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 /** Whether a CSS property paints (S0 §5): a colour, background, border colour, shadow or outline, or a shorthand holding one. `opacity` and `cursor` never do. */
 export const isPaint = (property: string): boolean => PAINT.has(camel(property));
 /** The properties a property sets, itself included, through every shorthand level. */
-const expand = (p: string): string[] => [p, ...(COVERS[p] ?? []).flatMap(expand)];
+export const expand = (p: string): string[] => [p, ...(COVERS[p] ?? []).flatMap(expand)];
 /** `q` shows under disabled unless disabled sets it, a shorthand of it, or every paint longhand of it. */
 function covered(q: string, disabled: ReadonlySet<string>): boolean {
   const set = new Set([...disabled].flatMap(expand));
@@ -51,9 +51,9 @@ function covered(q: string, disabled: ReadonlySet<string>): boolean {
 }
 
 const SELECTED = BANDS.indexOf("selected");
-const paintOf = (e: Placed): string[] => e.declarations.map((d) => camel(d.property)).filter(isPaint);
+export const paintOf = (e: Placed): string[] => e.declarations.map((d) => camel(d.property)).filter(isPaint);
 /** The condition without its `state.not` (the disabled negation the builder adds). */
-const bare = (c: Condition): Condition => {
+export const bare = (c: Condition): Condition => {
   if (!c.state?.not) return c;
   const { not: _not, ...state } = c.state;
   const { state: _s, ...rest } = c;
@@ -62,7 +62,7 @@ const bare = (c: Condition): Condition => {
 type Map1 = Readonly<Record<string, unknown>> | undefined;
 const mapIn = (x: Map1, y: Map1) => Object.entries(x ?? {}).every(([k, v]) => y !== undefined && JSON.stringify(y[k]) === JSON.stringify(v));
 /** Every key of `c` holds in `of` (maps by name, the state list as a set, other keys equal; `env` must be equal: another layer, review minor 8). */
-function subset(c: Condition, of: Condition): boolean {
+export function subset(c: Condition, of: Condition): boolean {
   for (const k of Object.keys(c) as (keyof Condition)[]) {
     if (k === "state") continue;
     if (k === "axis" || k === "mode" || k === "aria" || k === "data") {
