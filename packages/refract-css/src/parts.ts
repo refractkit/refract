@@ -7,6 +7,14 @@ import type { Names } from "./expression.js";
 import { toggleExpression } from "./tokens.js";
 import type { ModeRef } from "./tokens.js";
 
+/** The properties a floor needs prefixed (Chrome and Edge 125, Safari 18, Firefox 128; Q1001), by the prefix. The list is what Lightning CSS 1.32 adds at those targets for the properties a theme can set (`user-select` for Safari, `print-color-adjust` and `box-decoration-break` for Chrome/Safari, `text-size-adjust` for Firefox); the allow-list test flags a property from this table printed without its prefixed twin. */
+export const PREFIXED: Readonly<Record<string, string>> = { "user-select": "-webkit-", "print-color-adjust": "-webkit-", "box-decoration-break": "-webkit-", "text-size-adjust": "-moz-" };
+/** A property's lines: the prefixed twin first (the unprefixed one wins where both are known), then the property. */
+const withPrefix = (property: string, value: string): string[] => {
+  const prefix = PREFIXED[property];
+  return prefix === undefined ? [`${property}: ${value};`] : [`${prefix}${property}: ${value};`, `${property}: ${value};`];
+};
+
 /** A declaration's printed property: a component variable (`--components.card.pad`) by `componentVarName`, a mixin's (`--components.mixins.box.line`) by `mixinVarName`, a CSS property in kebab case. */
 function propertyText(property: string, component: string, prefix: string): string {
   if (!property.startsWith("--")) return kebab(property);
@@ -25,7 +33,7 @@ export function partDeclarations(rule: Rule, model: ThemeModel, core: Core, n: N
   const component = rule.owner.kind === "global" ? "" : rule.owner.path.replace(/^components\./, "");
   const part = rule.part ?? "root";
   const prefix = n.prefix;
-  const line = (d: Declaration): string => `${propertyText(d.property, component, prefix)}: ${exprText(d.value, n)};`;
+  const line = (d: Declaration): string[] => withPrefix(propertyText(d.property, component, prefix), exprText(d.value, n));
   // a global element's variable is named by the hash of its selector (`--_<prefix>-g-<hash>-<property>`, C27); `g` is a reserved component name, so it cannot meet a part's
   const name = (v: Varying, suffix: string): string => v.hash !== undefined ? partVarName("g", v.hash, nameOf(v.property), { prefix, ...(suffix !== "" && { condition: suffix }) }) : partVarName(component, part, nameOf(v.property), { prefix, ...(suffix !== "" && { condition: suffix }) });
   const pair = (v: Varying): string[] => {
@@ -36,13 +44,13 @@ export function partDeclarations(rule: Rule, model: ThemeModel, core: Core, n: N
       return leaf.kind === "value" ? exprText(leaf.value, n) : leaf.kind === "fallback" ? `var(${name(v, leaf.suffix)})` : "initial";
     });
     const variable = name(v, v.suffix);
-    return [`${variable}: ${expression};`, `${propertyText(v.property, component, prefix)}: var(${variable}${v.unlisted ? ", revert-layer" : ""});`];
+    return [`${variable}: ${expression};`, ...withPrefix(propertyText(v.property, component, prefix), `var(${variable}${v.unlisted ? ", revert-layer" : ""})`)];
   };
   const out: string[] = [];
   const varying = rule.varying ?? [];
   rule.declarations.forEach((d, i) => {
     for (const v of varying) if (v.at === i) out.push(...pair(v));
-    out.push(line(d));
+    out.push(...line(d));
   });
   for (const v of varying) if (v.at >= rule.declarations.length) out.push(...pair(v));
   return out;

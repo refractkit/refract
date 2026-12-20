@@ -29,6 +29,27 @@ browsers print with `values: "baked"`. The printed CSS never uses `@scope`, and 
 `test/allow-list.test.ts` checks every file the adapter prints for the goldens and the examples corpus against lists of at-rules, functions (in values and in at-rule parameters), pseudo-classes and pseudo-elements, and that relative colour stays in live trees.
 Properties and values are not checked there; the three-engine browser gate (`pnpm browser:check`) reads the computed styles in Chromium, Firefox and WebKit.
 
+## Toolchains
+
+The printed CSS was run through three minifiers at the three floors above (Lightning CSS 1.32 with `minify` and `targets`, cssnano 10.2 with its default preset, esbuild 0.28 with the `css` loader, `minify` and `target`), for the worked example and its island, the same with `files: "components"`, extras, harmony and the number functions (`pow()`, `round()`). After each tool, the computed values of the properties the theme declares equal the model's (Chromium, Firefox and WebKit for Lightning CSS; Chromium for cssnano and esbuild; `packages/browser-tests/test/toolchain.test.ts`). The layers keep their order in every file, and `pow()`, `round()`, `mod()` and `oklch()` are kept (`calc()` is reduced where it wraps an argument of another math function, `round(calc(a * 2), 1px)` as `round(a * 2, 1px)`: the same value). A static `pow(1.2, 3)` or `round(up, 13.3px, 1px)` is folded to its number by Lightning CSS and cssnano, which is what they should do.
+
+| Tool | The `@layer` statement | Rule order | Numbers |
+| --- | --- | --- | --- |
+| esbuild (css loader) | kept, first in every file | kept | as written |
+| cssnano (default preset) | kept, first in every file | not kept in `theme.css` and `components/button.css`: its merge joins rules with one body that were not neighbours and moves them. Safe for Refract's output, which prints no legacy aliases (the same property under two names), so the moved rules never change a computed value; it is not safe for hand-written CSS in the same layer. | as written |
+| Lightning CSS | split over the layer blocks, with the same order in every file (ADR 0007 decision 6 allows this form); nothing to do | kept | read as 32-bit floats, so about 6 significant digits (`281.2883` is printed `281.287994`); it writes a `background` shorthand's position as `0 0` (`0px 0px`, the same place as `0% 0%`) |
+
+- cssnano with hand-written CSS in the same layer: `cssnano({ options: { merge: { rules: false } } })` keeps the order (cssnano 10 syntax; the cssnano 9 forms `{ mergeRules: false }` and `{ preset: ["default", ...] }` throw a `TypeError` in 10).
+- Keep the statement first in every file you serve if you can: it makes the layer order independent of load order. The components files, the island files and `theme.css` read the same in any load order after each tool (checked: button, island, theme against theme, button, island).
+
+Per stack, from the versions installed in this repository (check your version for anything marked so):
+
+| Stack | What minifies the CSS | To do |
+| --- | --- | --- |
+| Vite 8.1.5 | Lightning CSS for a client build when `build.cssMinify` is not set (`cssMinify` defaults to `!!build.minify`; the Lightning branch runs unless it is `"esbuild"`), with `build.cssTarget` defaulting to `build.target`, `baseline-widely-available` = Chrome and Edge 111, Firefox 114, Safari 16.4 (checked statically: the layers' order, rule order and functions are kept at that target) | nothing |
+| Next (Turbopack, webpack) | not installed here: check your version | nothing expected; run the toolchain check on your build |
+| PostCSS with cssnano | cssnano's default preset, as tested | nothing; opt out of rule merging only for hand-written CSS in the same layer |
+
 ## First paint: no flash of the wrong theme
 
 An element with **no** theme attribute follows the OS with no script (the sheet binds `dark` to

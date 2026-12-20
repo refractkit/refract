@@ -12,6 +12,7 @@ import type { Core, ThemeModel } from "@theme-registry/refract/adapter";
 import { build } from "@theme-registry/refract/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
+import { PREFIXED } from "../src/parts.ts";
 
 vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
@@ -51,12 +52,14 @@ interface Seen {
   attrs: string[];
   /** Declarations holding a relative colour or color-mix(): the property and its value. */
   relative: { prop: string; value: string }[];
+  /** A property the floors need prefixed (`PREFIXED`), written without its prefixed twin in the same rule (Q1001). */
+  unprefixed: string[];
 }
 const strip = (v: string): string => v.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""').replace(/\/\*[\s\S]*?\*\//g, "");
 
 /** What one printed file uses. */
 export function scan(file: string, text: string): Seen {
-  const seen: Seen = { file, atRules: [], functions: [], paramFunctions: [], pseudoClasses: [], pseudoElements: [], attrs: [], relative: [] };
+  const seen: Seen = { file, atRules: [], functions: [], paramFunctions: [], pseudoClasses: [], pseudoElements: [], attrs: [], relative: [], unprefixed: [] };
   postcss.parse(text).walk((n) => {
     if (n.type === "atrule") {
       seen.atRules.push(n.name.toLowerCase());
@@ -69,6 +72,8 @@ export function scan(file: string, text: string): Seen {
     if (n.type !== "decl") return;
     const v = strip(n.value);
     for (const m of v.matchAll(/([a-zA-Z][\w-]*)\(/g)) (m[1]!.toLowerCase() === "attr" ? (n.prop.toLowerCase() === "content" ? [] : seen.attrs) : seen.functions).push(m[1]!.toLowerCase());
+    const need = PREFIXED[n.prop.toLowerCase()];
+    if (need !== undefined && !(n.parent?.nodes ?? []).some((x) => x.type === "decl" && x.prop.toLowerCase() === `${need}${n.prop.toLowerCase()}`)) seen.unprefixed.push(n.prop);
     if (RELATIVE.test(v) || MIX.test(v)) seen.relative.push({ prop: n.prop, value: n.value });
   });
   return seen;
@@ -86,6 +91,7 @@ export function problems(seen: Seen[], model: ThemeModel, core: Core, prefix: st
     if (s.attrs.length > 0) out.push(`${s.file}: attr() outside content`);
     for (const k of new Set(s.pseudoClasses)) if (!(PSEUDO_CLASSES as readonly string[]).includes(k) && !k.startsWith("-")) out.push(`${s.file}: :${k} is outside the allow-list`);
     for (const k of new Set(s.pseudoElements)) if (!(PSEUDO_ELEMENTS as readonly string[]).includes(k) && !k.startsWith("-")) out.push(`${s.file}: ::${k} is outside the allow-list`);
+    for (const k of new Set(s.unprefixed)) out.push(`${s.file}: ${k} is printed without ${PREFIXED[k]}${k}, which the floors need (Q1001)`);
     for (const r of s.relative) if (!live.has(r.prop)) out.push(`${s.file}: ${r.prop} holds a relative colour or color-mix() but is not in a live tree: ${r.value}`);
   }
   return out;
@@ -128,6 +134,26 @@ describe("the scanner and the allow-list", () => {
   });
   it("a string holding a function name is not a function", () => {
     expect(scan("x.css", '.a { content: "scale(" ; font-family: "calc(" }').functions).toEqual([]);
+  });
+});
+
+describe("properties the floors need prefixed (Q1001)", () => {
+  it("the table is the list Lightning CSS 1.32 adds at Chrome/Edge 125, Safari 18, Firefox 128 for the properties a theme can set", () => {
+    expect(PREFIXED).toEqual({ "user-select": "-webkit-", "print-color-adjust": "-webkit-", "box-decoration-break": "-webkit-", "text-size-adjust": "-moz-" });
+  });
+  it("an unprefixed one is flagged, with its twin it is not, a hand-written -webkit- twin counts", async () => {
+    const p = (await printed(await load("theme", "theme.ts"), "df"))!;
+    const bad = scan("x.css", ".a { user-select: none; print-color-adjust: exact }\n.b { -webkit-user-select: none; user-select: none }\n.c { user-select: none; -webkit-user-select: none }");
+    expect(bad.unprefixed).toEqual(["user-select", "print-color-adjust"]);
+    expect(problems([bad], p.model, p.core, "df")).toEqual([
+      "x.css: user-select is printed without -webkit-user-select, which the floors need (Q1001)",
+      "x.css: print-color-adjust is printed without -webkit-print-color-adjust, which the floors need (Q1001)",
+    ]);
+  });
+  it("the printer writes the prefixed twin first, for a plain declaration and for a mode-varying one", async () => {
+    const p = (await printed(await load("theme", "theme.ts"), "df"))!;
+    const text = p.files.map(([, t]) => t).join("\n");
+    expect(text).toMatch(/-webkit-user-select: none;\s+user-select: none;/);
   });
 });
 

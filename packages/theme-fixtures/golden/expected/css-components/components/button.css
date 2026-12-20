@@ -28,6 +28,7 @@
     background: var(--df-colors-tone);
     color: var(--df-colors-tone-on-fill);
     cursor: pointer;
+    -webkit-user-select: none;
     user-select: none;
     white-space: nowrap;
     text-decoration: none;

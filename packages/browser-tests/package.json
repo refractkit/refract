@@ -7,7 +7,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "browser:check": "vitest run",
-    "padding:timing": "node scripts/padding-timing.ts"
+    "padding:timing": "node scripts/padding-timing.ts",
+    "layers:devtools": "node scripts/layers-devtools.ts"
   },
   "devDependencies": {
     "@theme-registry/adapter-conformance": "workspace:*",
@@ -15,6 +16,9 @@
     "@theme-registry/refract-css": "workspace:*",
     "@theme-registry/theme-fixtures": "workspace:*",
     "@types/node": "^24",
+    "cssnano": "10.2.0",
+    "esbuild": "0.28.2",
+    "lightningcss": "1.32.0",
     "playwright-core": "1.59.1",
     "postcss": "^8.5.35",
     "typescript": "^5.4.2",

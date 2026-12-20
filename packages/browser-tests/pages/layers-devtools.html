@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Refract layers in devtools (manual check)</title>
+<link rel="stylesheet" href="layers-devtools.css">
+<style>
+  /* unlayered page chrome only: it must not use the .df- classes */
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 2rem; max-width: 60rem; }
+  ol { padding-left: 1.2rem; }
+  section { margin: 1rem 0; padding: 1rem; border: 1px dashed #888; }
+</style>
+</head>
+<body>
+<h1>Refract layers in devtools</h1>
+<p>Open this file straight from disk (<code>packages/browser-tests/pages/layers-devtools.html</code>) in Firefox and in Safari, open the inspector on each element below and look at the rules the element matches.</p>
+<ol>
+  <li>The <code>@layer</code> statement opens <code>layers-devtools.css</code>: 32 names, <code>refract.tokens</code> first, <code>refract.env.utilities</code> last. Firefox: Inspector, Rules panel, the layer name shows above each rule block (and the Style Editor lists the sheet). Safari: Elements, Styles sidebar, the layer shows in the rule's header.</li>
+  <li>Each rule carries its own layer (<code>refract.base.parts</code>, <code>refract.interactive.parts</code>, ...), not the statement's whole list.</li>
+  <li>The order shown is the cascade's: the rule from <code>refract.interactive.parts</code> (hover, focus-visible) sits above the one from <code>refract.base.parts</code> when both set one property, and the struck-through one is the lower layer.</li>
+  <li>Inside the blue island, the rule from <code>refract.scopes.d1</code> overrides the token from <code>refract.tokens</code>.</li>
+</ol>
+<section>
+  <p>The root theme: a button (hover it, then Tab to it for <code>:focus-visible</code>), a disabled one, and a pressed one.</p>
+  <button class="df-button">Button</button>
+  <button class="df-button" disabled>Disabled</button>
+  <button class="df-button" aria-pressed="true">Pressed</button>
+</section>
+<section data-df-brand="blue">
+  <p>The blue island (<code>data-df-brand="blue"</code>): the same button, tokens from <code>refract.scopes.d1</code>.</p>
+  <button class="df-button">Button in the island</button>
+</section>
+<section data-df-theme="dark">
+  <p>Dark by attribute (<code>data-df-theme="dark"</code>): the token values move; the layers stay.</p>
+  <button class="df-button">Button, dark</button>
+</section>
+</body>
+</html>
