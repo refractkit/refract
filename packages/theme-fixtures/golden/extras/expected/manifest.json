@@ -67,7 +67,7 @@
             "aria": [],
             "data": [],
             "properties": {
-              "padding-inline": { "conditions": ["base", "max-sm", "lg"], "axes": [], "reads": ["--ex-card-pad", "--ex-layout-spacing-xs", "--ex-layout-spacing-lg"] },
+              "padding-inline": { "conditions": ["base", "lg", "max-sm"], "axes": [], "reads": ["--ex-card-pad", "--ex-layout-spacing-lg", "--ex-layout-spacing-xs"] },
               "padding-block": { "conditions": ["base", "mode.density=compact"], "axes": [], "reads": ["--ex-layout-spacing-sm", "--ex-layout-spacing-xs"] },
               "color": { "conditions": ["within(root/any(hover,focus-within))"], "axes": [], "reads": ["--ex-colors-brand"] },
               "font-size": { "conditions": ["within(root/size=sm)"], "axes": ["size"], "reads": [] }
@@ -192,7 +192,7 @@
             "data": [],
             "properties": {
               "padding-inline": { "conditions": ["base"], "axes": [], "reads": ["--ex-layout-spacing-md"] },
-              "background": { "conditions": ["base", "tone=accent", "hover", "tone=accent:hover"], "axes": ["tone"], "reads": ["--ex-colors-brand", "--ex-colors-brand-soft"] },
+              "background": { "conditions": ["base", "hover", "tone=accent", "tone=accent:hover"], "axes": ["tone"], "reads": ["--ex-colors-brand", "--ex-colors-brand-soft"] },
               "color": { "conditions": ["base"], "axes": [], "reads": ["--ex-colors-white"] },
               "font-family": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-font-family"] },
               "font-weight": { "conditions": ["base"], "axes": [], "reads": ["--ex-typography-font-weight-bold"] },
@@ -318,7 +318,7 @@
             "properties": {
               "display": { "conditions": ["base"], "axes": [], "reads": [] },
               "padding-inline": { "conditions": ["base", "lg", "size=cozy", "md:size=compact", "md:size=cozy", "md:size=roomy", "lg:size=compact", "lg:size=cozy", "lg:size=roomy"], "axes": ["size"], "reads": ["--ex-layout-spacing-sm", "--ex-layout-spacing-lg", "--ex-layout-spacing-md"] },
-              "font-weight": { "conditions": ["size=roomy", "md:size=compact", "md:size=cozy", "md:size=roomy", "lg:size=compact", "lg:size=cozy", "lg:size=roomy", "size=roomy:hover", "md:size=compact:hover", "md:size=cozy:hover", "md:size=roomy:hover", "lg:size=compact:hover", "lg:size=cozy:hover", "lg:size=roomy:hover"], "axes": ["size"], "reads": ["--ex-typography-font-weight-bold", "--ex-typography-font-weight"] }
+              "font-weight": { "conditions": ["size=roomy", "size=roomy:hover", "md:size=compact", "md:size=compact:hover", "md:size=cozy", "md:size=cozy:hover", "md:size=roomy", "md:size=roomy:hover", "lg:size=compact", "lg:size=compact:hover", "lg:size=cozy", "lg:size=cozy:hover", "lg:size=roomy", "lg:size=roomy:hover"], "axes": ["size"], "reads": ["--ex-typography-font-weight-bold", "--ex-typography-font-weight"] }
             }
           },
           "attributes": ["data-ex-badge-size", "data-ex-badge-size-md", "data-ex-badge-size-lg"],

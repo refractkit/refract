@@ -1,0 +1,367 @@
+// `manifest.json`: components, elements and structures (ADR 0005 decision 2, `components.<name>` and `elements`; decision 8, `structures`; step 159 §2 for `styles.properties`; plan M1.T6.S9).
+// Written by core from the model, the raw theme and the naming helper, whatever adapters are configured: the class side (a part's class string) comes from an adapter's `markup` hook when one prints it, else it is
+// the anchor (composed, ADR 0005 decision 3). Every list is in the composed list's entry order (the mixins' contributions, then the part's own blocks in step 139 §1.2's expansion order), never the cascade's.
+import { isPlain } from "../schema/builder.js";
+import { attributeName, className, componentVarName, kebab, mixinVarName, modeAttributeName, variableName } from "../names/index.js";
+import { structureName } from "../names/structure.js";
+import { composeEntries, readAxis } from "../model/components.js";
+import { conditionKey, conditionText } from "../model/condition.js";
+import { bare } from "../model/paint.js";
+import { siteOrder } from "../model/order.js";
+import { stateRank, textOptions } from "../model/places.js";
+import type { AxisInfo, Condition, Context, Declaration, Expr, Rule, SetsRef, ThemeModel, Token, Varying } from "../model/types.js";
+import { walkExpr } from "./adapter-core.js";
+
+type Dict = Record<string, unknown>;
+const PROFILE = "com.refractkit.profile";
+
+/** One entry of a part's composed list: its condition, its declarations (the mixins' first) and the declarations that depend on a mode, each at its place among them. */
+export interface Item {
+  readonly condition: Condition;
+  readonly declarations: readonly Declaration[];
+  readonly varying: readonly Varying[];
+  readonly sets?: SetsRef;
+}
+const tokensOf = (model: ThemeModel): Map<string, Token> => new Map(model.tokens.map((t) => [t.path, t]));
+const keyOf = (path: string, part: string | undefined): string => `${path}\u0000${part ?? ""}`;
+
+/** Every part's and structure's composed list, by owner path and part: as the model holds them, with each `use` folded in as `compose` folds it, but in the composed list's order (not sorted by the cascade). */
+export function listsOf(model: ThemeModel): Map<string, Item[]> {
+  const groups = new Map<string, Rule[]>();
+  for (const r of model.rules) if (r.owner.kind === "part" || r.owner.kind === "structural") groups.set(keyOf(r.owner.path, r.part), [...(groups.get(keyOf(r.owner.path, r.part)) ?? []), r]);
+  const plain = (r: Rule): Item => ({ condition: bare(r.condition), declarations: r.declarations, varying: r.varying ?? [], ...(r.sets && { sets: r.sets }) });
+  const composed = new Map<string, readonly { condition: Condition; declarations: readonly Declaration[] }[]>();
+  if (model.rules.some((r) => r.use !== undefined && r.owner.kind === "part")) {
+    const entries = model.rules.filter((r) => r.owner.kind === "mixin" || r.owner.kind === "part").map((r) => ({ owner: r.owner, ...(r.part !== undefined && { part: r.part }), condition: bare(r.condition), declarations: r.declarations, ...(r.use && { use: r.use }), ...(r.sets && { sets: r.sets }), source: r.source }));
+    for (const p of composeEntries(entries, {}, model.context, { siteOrder: siteOrder(model.context) }).composed) if (p.owner.kind === "part") composed.set(keyOf(p.owner.path, p.part), p.entries);
+  }
+  const out = new Map<string, Item[]>();
+  for (const [k, rules] of groups) {
+    const es = rules.some((r) => r.use !== undefined) ? composed.get(k) : undefined;
+    if (es === undefined) {
+      out.set(k, rules.map(plain));
+      continue;
+    }
+    const byId = new Map(rules.map((r) => [conditionKey(bare(r.condition)), r] as const));
+    const seen = new Set<string>();
+    const items = es.map((e): Item => {
+      const id = conditionKey(e.condition);
+      const r = byId.get(id);
+      seen.add(id);
+      if (r === undefined) return { condition: bare(e.condition), declarations: e.declarations, varying: [] };
+      // the mixins' declarations first (those the part's own do not replace), then the part's own; a varying keeps its place among them (as `compose` folds)
+      const replaced = new Set([...r.declarations.map((d) => d.property), ...(r.varying ?? []).filter((v) => v.base !== undefined).map((v) => v.property)]);
+      const mixed = e.declarations.filter((d) => !r.declarations.includes(d) && !replaced.has(d.property));
+      return { condition: bare(r.condition), declarations: [...mixed, ...r.declarations], varying: (r.varying ?? []).map((v) => ({ ...v, at: v.at + mixed.length })), ...(r.sets && { sets: r.sets }) };
+    });
+    out.set(k, [...items, ...rules.filter((r) => !seen.has(conditionKey(bare(r.condition)))).map(plain)]);
+  }
+  return out;
+}
+
+/** What a part reads, a part's `requires`, and the modes it reacts to, gathered while its properties are listed. */
+interface Read {
+  readonly modes: Set<string>;
+  readonly within: string[];
+  readonly has: string[];
+  /** The states the part's own conditions name, as written. */
+  readonly states: Set<string>;
+}
+
+interface Env {
+  readonly model: ThemeModel;
+  readonly prefix: string;
+  readonly tokens: ReadonlyMap<string, Token>;
+  /** Whether a kind's references print its name (no variable): such a reference is no read. */
+  readonly named: (kind: string) => boolean;
+  readonly lists: ReadonlyMap<string, readonly Item[]>;
+}
+
+/** A variable an expression reads, named as the CSS family prints it (a token's, a component variable, an `external`, a `var`); first-seen order. */
+function readsOf(e: Expr, env: Env, out: string[]): void {
+  const add = (v: string): void => void (out.includes(v) || out.push(v));
+  walkExpr(e, (x) => {
+    const n = x as Expr;
+    if (n.kind === "ref") {
+      if (!env.named(env.tokens.get(n.path)?.kind ?? "")) add(variableName(n.path, { prefix: env.prefix }));
+    } else if (n.kind === "local") {
+      const p = n.path.split(".");
+      add(p[1] === "mixins" ? mixinVarName(p[2]!, p.slice(3).join("."), { prefix: env.prefix }) : componentVarName(p[1]!, p.slice(2).join("."), { prefix: env.prefix }));
+    } else if (n.kind === "external") add(n.name.startsWith("--") ? n.name : variableName(n.name, env.model.context.external === undefined ? {} : { prefix: env.model.context.external.prefix }));
+    else if (n.kind === "var") add(n.name);
+    return undefined;
+  });
+}
+
+/** A condition as the manifest's C13 string: a breakpoint value of a responsive axis reads `<bp>:<axis>=<value>` (the generated `size-md` is the attribute, not the axis; Q506). */
+function textOf(c: Condition, owner: string, context: Context): string {
+  const component = owner.startsWith("components.") ? owner.slice("components.".length) : undefined;
+  const info = Object.entries(c.axis ?? {}).flatMap(([k, v]) => (context.axes[owner]?.[k]?.responsive === undefined ? [] : [[k, v, context.axes[owner]![k]!.responsive!] as const]))[0];
+  if (info === undefined) return conditionText(c, textOptions(context, component));
+  const { at: _at, ...rest } = c;
+  const axis: Record<string, string> = { ...rest.axis };
+  delete axis[info[0]];
+  axis[info[2].axis] = info[1];
+  return `${info[2].breakpoint}:${conditionText({ ...rest, axis }, textOptions(context, component))}`;
+}
+/** The axes (by their written name) a condition reads: its own and its `within`'s. */
+const axesIn = (c: Condition, owner: string, context: Context): string[] =>
+  [...Object.keys(c.axis ?? {}), ...Object.keys(c.within?.axis ?? {})].map((k) => context.axes[owner]?.[k]?.responsive?.axis ?? k);
+
+interface Style {
+  states: string[];
+  aria: string[];
+  data: string[];
+  properties: Record<string, { conditions: string[]; axes: string[]; reads: string[]; setBy?: Record<string, { part: string; condition: string }[]> }>;
+}
+
+/** `styles` of one part or structure from its composed list, and what it asked of the markup (`read`). `setters`: the component variables set under a state, by path, for `setBy` (D8). */
+function styleOf(items: readonly Item[], owner: string, env: Env, read: Read, setters: ReadonlyMap<string, { part: string; condition: string }[]>, extra: string[] = []): Style {
+  const context = env.model.context;
+  const rank = stateRank(context);
+  const states = new Set<string>();
+  const aria = new Set<string>();
+  const data = new Set<string>();
+  const props = new Map<string, { conditions: string[]; axes: Set<string>; reads: string[]; locals: Set<string> }>();
+  for (const it of items) {
+    const c = it.condition;
+    for (const s of [...(c.state?.all ?? []), ...(c.state?.any ?? []), ...(c.state?.not ?? [])]) {
+      states.add(s);
+      read.states.add(s);
+    }
+    for (const k of Object.keys(c.aria ?? {})) aria.add(`aria-${k}`);
+    for (const k of Object.keys(c.data ?? {})) data.add(`data-${k}`);
+    for (const m of Object.keys(c.mode ?? {})) read.modes.add(m);
+    if (c.within?.part !== undefined) read.within.push(c.within.part);
+    if (c.has?.part !== undefined) read.has.push(c.has.part);
+    for (const k of Object.keys(it.sets ?? {})) read.modes.add(k);
+    const text = textOf(c, owner, context);
+    const add = (property: string, cond: string, exprs: readonly Expr[]): void => {
+      // a component variable's value is no property, but what it reads still makes the part react to a mode
+      if (property.startsWith("--")) {
+        for (const e of exprs) walkExpr(e, (x) => (((x as Expr).kind === "ref" && (env.tokens.get((x as { path: string }).path)?.vary ?? []).forEach((m) => read.modes.add(m))), undefined));
+        return;
+      }
+      const p = props.get(kebab(property)) ?? { conditions: [], axes: new Set<string>(), reads: [], locals: new Set<string>() };
+      props.set(kebab(property), p);
+      if (!p.conditions.includes(cond)) p.conditions.push(cond);
+      for (const a of axesIn(c, owner, context)) p.axes.add(a);
+      for (const e of exprs) {
+        readsOf(e, env, p.reads);
+        walkExpr(e, (x) => {
+          const n = x as Expr;
+          if (n.kind === "local") p.locals.add(n.path);
+          if (n.kind === "ref") for (const m of env.tokens.get(n.path)?.vary ?? []) read.modes.add(m);
+          return undefined;
+        });
+      }
+    };
+    // the properties in the composed order, a varying one at its place; a varying's base is its plain value, each cell its own mode condition
+    const at = (i: number): void => {
+      for (const v of it.varying)
+        if (v.at === i) {
+          if (v.base !== undefined) add(v.property, text, [v.base]);
+          for (const cell of v.cells) add(v.property, textOf({ ...c, mode: cell.mode }, owner, context), [cell.value]);
+          for (const m of v.modes) read.modes.add(m);
+        }
+    };
+    it.declarations.forEach((d, i) => {
+      at(i);
+      add(d.property, text, [d.value]);
+    });
+    at(it.declarations.length);
+  }
+  for (const e of extra) if (!props.has(e)) props.set(e, { conditions: ["base"], axes: new Set(), reads: [], locals: new Set() });
+  const properties: Style["properties"] = {};
+  const first = [...extra, ...[...props.keys()].filter((k) => !extra.includes(k))];
+  for (const k of first) {
+    const p = props.get(k)!;
+    const setBy: Record<string, { part: string; condition: string }[]> = {};
+    for (const l of p.locals) {
+      const by = setters.get(l);
+      const p2 = l.split(".");
+      if (by !== undefined && by.length > 0) setBy[componentVarName(p2[1]!, p2.slice(2).join("."), { prefix: env.prefix })] = by;
+    }
+    properties[k] = { conditions: p.conditions, axes: orderedAxes(p.axes, owner, context), reads: p.reads, ...(Object.keys(setBy).length > 0 && { setBy }) };
+  }
+  return { states: [...states].sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1)).map(kebab), aria: [...aria], data: [...data], properties };
+}
+const orderedAxes = (names: ReadonlySet<string>, owner: string, context: Context): string[] =>
+  [...names].sort((a, b) => (context.axes[owner]?.[a]?.order ?? 0) - (context.axes[owner]?.[b]?.order ?? 0));
+
+const profile = (source: string, raw: unknown): Dict => {
+  const ext = isPlain(raw) ? (raw as Dict) : {};
+  const mine = isPlain(ext[PROFILE]) ? (ext[PROFILE] as Dict) : {};
+  const { source: _s, ...rest } = mine;
+  return { ...ext, [PROFILE]: { source, ...rest } };
+};
+const described = (raw: Dict): Dict => (typeof raw["$description"] === "string" ? { $description: raw["$description"] } : {});
+const valueOf = (v: string | number | boolean): string | boolean => (typeof v === "boolean" ? v : String(v));
+
+/** An axis of a component or an element: its attribute, values, default and, with `carriers`, the parts that carry it; a responsive one lists its breakpoints' attributes (Q541). */
+function axisEntry(name: string, info: AxisInfo, component: string, axes: Readonly<Record<string, AxisInfo>>, prefix: string, carriers?: readonly string[]): Dict {
+  const responsive = Object.entries(axes).filter(([, a]) => a.responsive?.axis === name).map(([k, a]) => [a.responsive!.breakpoint, attributeName(component, k, { prefix })] as const);
+  return {
+    attribute: attributeName(component, name, { prefix }),
+    values: info.values.map(valueOf),
+    default: info.default === undefined ? null : valueOf(info.default),
+    ...(carriers !== undefined && { parts: carriers }),
+    ...(responsive.length > 0 && { responsive: Object.fromEntries(responsive) }),
+  };
+}
+const ownAxes = (axes: Readonly<Record<string, AxisInfo>> | undefined): [string, AxisInfo][] =>
+  Object.entries(axes ?? {}).filter(([, a]) => a.responsive === undefined).sort(([, a], [, b]) => a.order - b.order);
+/** A carrier's attributes: each axis it carries, then each breakpoint's attribute of the responsive ones (the axes in order inside a breakpoint). */
+function attributesOf(axes: readonly (readonly [string, Dict])[]): string[] {
+  const bps = [...new Set(axes.flatMap(([, a]) => Object.keys((a["responsive"] as Dict | undefined) ?? {})))];
+  return [...axes.map(([, a]) => a["attribute"] as string), ...bps.flatMap((bp) => axes.flatMap(([, a]) => ((a["responsive"] as Dict | undefined)?.[bp] === undefined ? [] : [(a["responsive"] as Dict)[bp] as string])))];
+}
+
+/** The attributes a part reads through the theme's own attribute states (Q968): each alias it names, member by member, as attribute to the values it may carry (`aria: "busy"` is `aria-busy="true"`; a presence-only `data` member has none). Core states stay out; a preset's come with presets. */
+function stateAttributesOf(names: ReadonlySet<string>, context: Context): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  const put = (attribute: string, value?: string): void => {
+    const list = (out[attribute] ??= []);
+    if (value !== undefined && !list.includes(value)) list.push(value);
+  };
+  for (const st of context.vocabulary.states) {
+    if (st.core || !names.has(st.name)) continue;
+    for (const m of st.members ?? [])
+      for (const [kind, v] of [["aria", m.aria], ["data", m.data]] as const) {
+        if (v === undefined) continue;
+        if (typeof v === "string") put(`${kind}-${v}`, kind === "aria" ? "true" : undefined);
+        else if (Array.isArray(v)) for (const n of v as string[]) put(`${kind}-${n}`, kind === "aria" ? "true" : undefined);
+        else for (const [n, x] of Object.entries(v as Record<string, string | undefined>)) put(`${kind}-${n}`, x ?? (kind === "aria" ? "true" : undefined));
+      }
+  }
+  return out;
+}
+
+/** `components` (ADR 0005 decision 2). `classes`: part (`button.root`) to its class string from an adapter, else the anchor. */
+export function componentsOf(model: ThemeModel, raw: Dict, prefix: string, named: (kind: string) => boolean, classes: Readonly<Record<string, string>>, lists: ReadonlyMap<string, readonly Item[]>): Dict {
+  const context = model.context;
+  const env: Env = { model, prefix, tokens: tokensOf(model), named, lists };
+  const out: Dict = {};
+  const comps = isPlain(raw["components"]) ? (raw["components"] as Dict) : {};
+  for (const [name, c] of Object.entries(comps)) {
+    if (name === "mixins" || !isPlain(c)) continue;
+    const owner = `components.${name}`;
+    const base = owner;
+    const own = ["axes", "nests", "parts", "$description", "$extensions"];
+    const parts: [string, Dict, string][] = isPlain(c["parts"]) ? Object.entries(c["parts"] as Dict).filter((e): e is [string, Dict] => isPlain(e[1])).map(([p, v]) => [p, v, `${base}.parts.${p}`]) : [["root", Object.fromEntries(Object.entries(c).filter(([k]) => !own.includes(k))), base]];
+    // the component variables set under a state, by part: `setBy` (D8, Q967): in a declaration or a varying one, under an entry whose condition holds a state (its own, a `within`'s or a `has`'s)
+    const setters = new Map<string, { part: string; condition: string }[]>();
+    const setter = (path: string, part: string, condition: string): void => void setters.set(path, [...(setters.get(path) ?? []), { part, condition }]);
+    for (const [p] of parts)
+      for (const it of env.lists.get(keyOf(owner, p)) ?? []) {
+        const c = it.condition;
+        if (![c.state, c.within?.state, c.has?.state, c.within?.has?.state].some((x) => (x?.all?.length ?? 0) + (x?.any?.length ?? 0) > 0)) continue;
+        const own = (d: string): boolean => d.startsWith("--") && d.split(".")[1] !== "mixins";
+        for (const d of it.declarations) if (own(d.property)) setter(d.property.slice(2), p, textOf(c, owner, context));
+        for (const v of it.varying)
+          if (own(v.property)) {
+            if (v.base !== undefined) setter(v.property.slice(2), p, textOf(c, owner, context));
+            for (const cell of v.cells) setter(v.property.slice(2), p, textOf({ ...c, mode: cell.mode }, owner, context));
+          }
+      }
+    const axes = ownAxes(context.axes[owner]);
+    const axisRaw = isPlain(c["axes"]) ? (c["axes"] as Dict) : {};
+    const carriersOf = (a: string): string[] => readAxis(axisRaw[a]).carriers;
+    const modes = new Set<string>();
+    const partsOut: Dict = {};
+    const containers: Dict = {};
+    const sets: Dict = {};
+    const establishes = context.containers.flatMap((k) => (k.establishedBy ?? []).filter((e) => e.component === name || e.component === owner).map((e) => [e.part, k.name] as const));
+    for (const [p, rawPart, source] of parts) {
+      const items = env.lists.get(keyOf(owner, p)) ?? [];
+      const read: Read = { modes, within: [], has: [], states: new Set() };
+      const mine = establishes.filter(([part]) => part === p).map(([, k]) => k);
+      const style = styleOf(items, owner, env, read, setters, mine.length > 0 ? ["container"] : []);
+      if (mine.length > 0) containers[p] = mine;
+      const setting = items.flatMap((it) => (it.sets === undefined ? [] : [it.sets]));
+      if (setting.length > 0) sets[p] = Object.fromEntries(setting.flatMap((s) => Object.entries(s)).map(([k, v]) => [k, v === true ? true : kebab(String(v))]));
+      const carried = axes.filter(([a]) => carriersOf(a).includes(p)).map(([a, info]) => [a, axisEntry(a, info, name, context.axes[owner]!, prefix)] as const);
+      partsOut[p] = {
+        anchor: className(name, { prefix, part: p }),
+        className: classes[`${name}.${p}`] ?? className(name, { prefix, part: p }),
+        styles: style,
+        attributes: attributesOf(carried),
+        requires: { ...(read.within[0] !== undefined && { within: read.within[0].startsWith(`${name}.`) ? read.within[0].slice(name.length + 1) : read.within[0] }), ...(read.has[0] !== undefined && { has: read.has[0].startsWith(`${name}.`) ? read.has[0].slice(name.length + 1) : read.has[0] }) },
+        element: typeof rawPart["element"] === "string" || isPlain(rawPart["element"]) ? rawPart["element"] : null,
+        stateAttributes: stateAttributesOf(read.states, context),
+        ...(typeof rawPart["instance"] === "string" && { instance: rawPart["instance"] }),
+        ...described(rawPart),
+        $extensions: profile(source, rawPart["$extensions"]),
+      };
+    }
+    const reacting = Object.entries(context.modes).filter(([k, m]) => modes.has(k) && m.generated !== true).sort(([, a], [, b]) => a.order - b.order);
+    for (const [, part] of Object.entries(partsOut)) (part as { attributes: string[] }).attributes.push(...reacting.map(([k]) => modeAttributeName(k, { prefix })));
+    out[name] = {
+      ...described(c),
+      $extensions: profile(base, c["$extensions"]),
+      parts: partsOut,
+      axes: Object.fromEntries(axes.map(([a, info]) => [a, axisEntry(a, info, name, context.axes[owner]!, prefix, carriersOf(a))])),
+      modes: Object.fromEntries(reacting.map(([k, m]) => [k, m.kind === "onOff" ? [false, true] : m.values.map(kebab)])),
+      sets,
+      containers,
+    };
+  }
+  return out;
+}
+
+/** `elements`: the global elements that name themselves and have axes (ADR 0004 decision 9), by name. */
+export function elementsOf(model: ThemeModel, raw: Dict, prefix: string): Dict {
+  const out: Dict = {};
+  const g = raw["globals"];
+  const els = isPlain(g) && isPlain(g["elements"]) ? (g["elements"] as Dict) : {};
+  for (const [selector, e] of Object.entries(els)) {
+    if (!isPlain(e) || typeof e["name"] !== "string") continue;
+    const registry = model.context.axes[`globals.elements.${selector}`];
+    const axes = ownAxes(registry);
+    if (axes.length === 0) continue;
+    const entries = axes.map(([a, info]) => [a, axisEntry(a, info, e["name"] as string, registry!, prefix)] as const);
+    out[e["name"]] = { selector, attributes: attributesOf(entries), axes: Object.fromEntries(entries), ...described(e), $extensions: profile(`globals.elements.${selector}`, e["$extensions"]) };
+  }
+  return out;
+}
+
+/** `structures.<domain>.<setting>.<name>` (ADR 0005 decision 8): the model's `layout.structures.columns.row` is grouped by kind first; `container` has no name level. */
+export function structuresOf(model: ThemeModel, prefix: string, named: (kind: string) => boolean, lists: ReadonlyMap<string, readonly Item[]>): Dict {
+  const env: Env = { model, prefix, tokens: tokensOf(model), named, lists };
+  const context = model.context;
+  const out: Dict = {};
+  const owners = new Map<string, Rule[]>();
+  for (const r of model.rules) if (r.owner.kind === "structural") owners.set(r.owner.path, [...(owners.get(r.owner.path) ?? []), r]);
+  for (const [path, rules] of owners) {
+    const [domain, , kind, leaf] = path.split(".") as [string, string, string, string | undefined];
+    const anchor = structureName(kind, leaf);
+    const items = env.lists.get(keyOf(path, undefined)) ?? [];
+    const read: Read = { modes: new Set(), within: [], has: [], states: new Set() };
+    const style = styleOf(items, path, env, read, new Map());
+    const responsive = new Set(rules[0]!.owner.responsive ?? []);
+    const values = new Map<string, string[]>();
+    const bps = new Map<string, Set<string>>();
+    for (const it of items)
+      for (const [a, v] of Object.entries(it.condition.axis ?? {})) {
+        values.set(a, [...new Set([...(values.get(a) ?? []), v])]);
+        if (responsive.has(a) && it.condition.at?.min !== undefined) bps.set(a, new Set([...(bps.get(a) ?? []), it.condition.at.min]));
+      }
+    const order = context.breakpoints.map((b) => b.name);
+    const axes = [...values].map(([a, vs]) => [a, { attribute: attributeName(anchor, a, { prefix }), values: vs, default: null, ...(bps.has(a) && { responsive: Object.fromEntries(order.filter((b) => bps.get(a)!.has(b)).map((b) => [b, attributeName(anchor, `${a}-${b}`, { prefix })])) }) } as Dict] as const);
+    const one = {
+      anchor: className(anchor, { prefix }),
+      className: className(anchor, { prefix }),
+      styles: style,
+      attributes: attributesOf(axes),
+      requires: {},
+      element: null,
+      stateAttributes: {},
+      axes: Object.fromEntries(axes),
+      $extensions: profile(rules[0]!.source.replace(/\.when\[\d+\]$/, ""), undefined),
+    };
+    const group = (out[domain!] ??= {}) as Dict;
+    if (leaf === undefined) group[kind] = one;
+    else ((group[kind] ??= {}) as Dict)[leaf] = one;
+  }
+  return out;
+}

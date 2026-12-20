@@ -950,7 +950,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   for (const a of config.adapters) if (files[a.name] !== undefined) s.outputs[a.name] = files[a.name]!;
   const subsystems = [...s.grammars.subsystems, CORE_SUBSYSTEM];
   // the manifest: core's own file, once per theme, whatever instances printed (ADR 0005 decision 1); an instance that printed nothing is not listed
-  if (s.model !== undefined) s.files = { "manifest.json": `${JSON.stringify(manifestOf(s.model, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name")), null, 2)}\n` };
+  if (s.model !== undefined) s.files = { "manifest.json": `${JSON.stringify(manifestOf(s.model, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged), null, 2)}\n` };
   // the derivations module's size (Q823): the first instance (in written order) that printed a file marked `role: "derivations"`; the gzip size comes from `options.gzipSize` (the CLI's gzip -9) and nowhere else
   const first = config.adapters.find((a) => measured[a.name] !== undefined);
   if (first !== undefined && s.summary !== undefined) {
@@ -1105,13 +1105,36 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     return fail(`the instance ${instance.name} failed: ${e instanceof Error ? e.message : String(e)}`, "check the instance's options, or report it to the adapter's author");
   }
 }
+/** A `markup` result the manifest can list: strings, each class for a part the model has, each scope file a `./` subpath of an island the model has. Throws (the instance fails) otherwise. */
+function checkMarkup(m: unknown, model: ThemeModel): void {
+  const bad = (what: string): never => {
+    throw new Error(`markup ${what}`);
+  };
+  if (!isPlain(m)) return bad("is not an object: return { classes?, scopes? }");
+  const parts = new Set(model.rules.filter((r) => r.owner.kind === "part").map((r) => `${r.owner.path.slice("components.".length)}.${r.part ?? "root"}`));
+  const islands = new Set((model.scopes ?? []).map((x) => x.name));
+  const classes = m["classes"];
+  const scopes = m["scopes"];
+  if (classes !== undefined && !isPlain(classes)) bad("classes is not an object of part to class string");
+  for (const [k, v] of Object.entries((classes ?? {}) as Record<string, unknown>)) {
+    if (typeof v !== "string") bad(`classes.${k} is not a string`);
+    if (!parts.has(k)) bad(`classes names the part ${JSON.stringify(k)}, which the theme does not have (parts: ${[...parts].join(", ")})`);
+  }
+  if (scopes !== undefined && !isPlain(scopes)) bad("scopes is not an object of island to subpath");
+  for (const [k, v] of Object.entries((scopes ?? {}) as Record<string, unknown>)) {
+    if (typeof v !== "string" || !v.startsWith("./")) bad(`scopes.${k} is not a "./…" subpath`);
+    if (!islands.has(k)) bad(`scopes names the island ${JSON.stringify(k)}, which the theme does not have`);
+  }
+}
 /** What the manifest lists of one instance (ADR 0005 decision 2): its subpaths (`.` or `./…`, main first), its option defaults, and with `withContract` its own contract (a print-time hook: an instance that did not run has none). A bad subpath throws. */
 function printedOf(adapter: Adapter, instance: ResolvedInstance, model: ThemeModel, core: ReturnType<typeof createCore>, ctx: PrintContext, withContract: boolean): Printed {
   const exported = adapter.exports === undefined ? [] : Object.keys(adapter.exports(model as never, core as never, ctx));
   const bad = exported.find((k) => k !== "." && !k.startsWith("./"));
   if (bad !== undefined) throw new Error(`exports lists ${JSON.stringify(bad)}: a subpath is "." or starts with "./"`);
   const contract = withContract && adapter.contract !== undefined ? adapter.contract(model as never, core as never) : undefined;
-  return { instance, adapter: adapter.name, exports: exported, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }) };
+  const markup = adapter.markup?.(model as never, core as never, ctx);
+  if (markup !== undefined) checkMarkup(markup, model);
+  return { instance, adapter: adapter.name, exports: exported, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }), ...(markup !== undefined && { markup }) };
 }
 /** The print context of an instance that does not print (`--only`), for `exports` alone: no report, no brand. */
 const unrunCtx = (instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, model: ThemeModel, brands: readonly string[]): PrintContext => ({

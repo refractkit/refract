@@ -113,6 +113,11 @@ function withForcedColors(model: ThemeModel, core: Core, composed: readonly Rule
   return out;
 }
 
+/** Each part (`button.root`) → the class string its element carries in a strategy: under `composed` the anchor alone (ADR 0007 decision 1). The manifest's `className` (ADR 0005 decision 3). */
+export function classMapOf(model: ThemeModel, core: Core, prefix: string): Record<string, string> {
+  return Object.fromEntries(core.parts(model).map((p) => [p, className(p.slice(0, p.indexOf(".")), { prefix, part: p.slice(p.indexOf(".") + 1) })]));
+}
+
 export function strategyResult(model: ThemeModel, core: Core, ctx: StrategyContext, strategy: "composed" | "atomic" = "composed"): StrategyResult {
   return strategySplit(model, core, ctx, strategy, false)[0]!.result;
 }
@@ -125,7 +130,7 @@ export function strategyResult(model: ThemeModel, core: Core, ctx: StrategyConte
 export function strategySplit(model: ThemeModel, core: Core, ctx: StrategyContext, strategy: "composed" | "atomic" = "composed", split = true, extra: readonly string[] = []): { component: string | undefined; result: StrategyResult }[] {
   if (strategy !== "composed") throw new Error(`strategy ${JSON.stringify(strategy)} is not printed yet: atomic arrives in a later release (M4.1); use "composed"`);
   const prefix = ctx.prefix;
-  const classMap: Record<string, string> = Object.fromEntries(core.parts(model).map((p) => [p, className(p.slice(0, p.indexOf(".")), { prefix, part: p.slice(p.indexOf(".") + 1) })]));
+  const classMap = classMapOf(model, core, prefix);
   const skipped: { rule: Rule; why: string }[] = [];
   // a part rule whose selector cannot be written (a preset's state is not in the vocabulary yet, Q949) is left out before anything is derived from it, and reported by the caller
   const composed = core.compose(model).filter((r) => {

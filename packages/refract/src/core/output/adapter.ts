@@ -297,8 +297,14 @@ export interface AdapterSpec {
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   defaults?: Readonly<Record<string, unknown>>;
-  /** The adapter's markup or type contract, for manifest.json (`outputs.<instance>.contract`). */
+  /** An adapter's own markup or type contract for a non-class output (styled-components' generated components, ADR 0010 decision 10), listed in manifest.json at `outputs.<instance>.contract`. A CSS-family adapter's class side is `markup`'s, not this. */
   contract?(model: ThemeModel, core: Core): unknown;
+  /**
+   * The class side of the manifest's own entries, written by a CSS-family adapter (the part class strings and the island files in `components`, `structures` and `scopes`; `contract` is for any other markup contract), for `manifest.json` (ADR 0005 decision 1, Q261): `classes` maps a part (`button.root`) to the class string its element carries, `scopes` an island's name to its stylesheet's
+   * subpath (`./scopes/blue.css`, in `exports`' spelling). Called like `exports`, with the theme's model and the options only, also for an instance `--only` leaves out. Absent: a part's class is its anchor, an island has no file.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  markup?(model: ThemeModel, core: Core, ctx: PrintContext): { classes?: Readonly<Record<string, string>>; scopes?: Readonly<Record<string, string>> };
 }
 
 /** What `defineAdapter` returns, and what `build()` runs. */

@@ -133,7 +133,7 @@ export function andCondition(outer: Condition, inner: Condition, at: (...keys: s
 // ---- the axes registry (A0004.1)
 
 /** One axis as written: its values in order, its default (absent for an on/off axis: off), its carrier parts, and its value map's content. */
-interface AxisRead {
+export interface AxisRead {
   values: (string | true)[];
   default?: string;
   carriers: string[];
@@ -144,7 +144,7 @@ interface AxisRead {
   responsive?: string;
   content: [string, Dict][];
 }
-function readAxis(a: unknown): AxisRead {
+export function readAxis(a: unknown): AxisRead {
   if (Array.isArray(a)) {
     if (a.length === 1 && a[0] === true) return { values: [true], carriers: ["root"], carrierList: false, content: [] };
     const values = a.map(String);
@@ -389,8 +389,16 @@ export function lowerComponents(raw: Dict): Lowered {
       }
     for (const [p, b, src] of parts) {
       const ctx: Ctx = { owner: { kind: "part", path: base }, part: p, component: name, nests, out, messages, names: registry };
+      const from = out.length;
       block(b, {}, src, ctx, true);
       for (const [cb, cond, csrc, origins] of byPart.get(p) ?? []) block(cb, cond, csrc, ctx, false, { axis: { path: csrc }, ...origins });
+      // an instance part is never an axis carrier: an `axis` condition on it reads the parent's axis from the parent's root (ADR 0005 decision 4), so it lowers to `within: { part: "root", axis }`
+      if (typeof b["instance"] === "string")
+        for (let i = from; i < out.length; i++) {
+          const { axis, ...rest } = out[i]!.condition;
+          if (axis === undefined || (rest.within !== undefined && rest.within.part !== `${name}.root`)) continue;
+          out[i] = { ...out[i]!, condition: canonicalize({ ...rest, within: { ...(rest.within ?? { part: "root" }), axis: { ...rest.within?.axis, ...axis } } } as Condition, { component: name }) };
+        }
     }
   }
   return { entries: out, messages, responsive };

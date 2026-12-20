@@ -357,7 +357,7 @@ export interface Token {
 export interface Owner {
   /**
    * Rules of an owner of kind `global` sit in `model.rules` in key order (the order of `globals.elements`, an element's own entries in their sorted order), and that position is their
-   * print order, unlike a part's rules, whose position means nothing (`band`, `order` and `tier` decide there).
+   * print order. A part's or structure's rules sit in `model.rules` in entry order (step 139 section 1.2: the part's own entry, `states`, `at`, `when`, `pseudo`, then axis values; breakpoint entries of a responsive axis last): the manifest lists conditions and properties in that order. It carries no cascade meaning and a reader treats the list as a set; `band`, `order` and `tier` decide the cascade.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly kind: "part" | "mixin" | "global" | "structural";
@@ -472,7 +472,7 @@ export interface Rule {
   /**
    * The declarations of this rule that depend on a mode (ADR 0003 decision 5, M1.T5.S8): each becomes a generated variable declared on this rule (the
    * carrier: the entry's condition without `mode`) and read by the declaration. The moded part rules are not in `model.rules` (a mixin's moded entry is not built yet). A rule's
-   * position in `model.rules` means nothing; `band`, `order` and `tier` do.
+   * position in `model.rules` is the entry order (the manifest's order) and has no cascade meaning; `band`, `order` and `tier` decide that.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly varying?: readonly Varying[];

@@ -7,6 +7,7 @@ import { layerStatement } from "./layers.js";
 import { derivationsModule } from "./derivations.js";
 import { scopeBlock, tokenBlock } from "./tokens.js";
 import { ruleBlocks } from "./rules.js";
+import { classMapOf } from "./strategy.js";
 import { partDeclarations } from "./parts.js";
 import type { Names } from "./expression.js";
 import { bannerComment } from "./minify.js";
@@ -16,7 +17,7 @@ export { exprText } from "./expression.js";
 export { layerNames, layerStatement } from "./layers.js";
 export { derivationData, derivationsModule } from "./derivations.js";
 export { scopeBlock, tokenBlock } from "./tokens.js";
-export { checkLayers, layerOf, strategyResult } from "./strategy.js";
+export { checkLayers, classMapOf, layerOf, strategyResult } from "./strategy.js";
 export { forcedColorsFixes } from "./forced-colors.js";
 export type { Fix } from "./forced-colors.js";
 export { selector } from "./selectors.js";
@@ -54,10 +55,10 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
       const surfaceRule = scope.themeSurface === true ? model.rules.find((r) => r.owner.path === "globals.themeSurface") : undefined;
       const names: Names = { core, prefix: ctx.prefix, rootSize: ctx.rootSize, ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
       const file = scopeBlock(model, core, ctx.prefix, ctx.rootSize, surfaceRule === undefined ? [] : partDeclarations(surfaceRule, model, core, names), min);
-      unprinted(file.notYet, `scopes/${ctx.brand}.css`);
+      unprinted(file.notYet, `scopes/${kebab(ctx.brand)}.css`);
       if (model.rules.some((r) => r.owner.kind === "part"))
         ctx.report({ code: "css.not-yet", path: `brands.${ctx.brand}`, level: "note", problem: `the css adapter prints no component rules in ${ctx.brand}.css: an island's rules have no carrier yet, so it holds its token side${surfaceRule === undefined ? "" : " and the page colour of its scope element"}`, fix: "nothing to do: the theme's own rules apply inside the island" });
-      return [{ path: `scopes/${ctx.brand}.css`, contents: `${layerStatement(scope.deepest, min)}${sep}${file.text}` }];
+      return [{ path: `scopes/${kebab(ctx.brand)}.css`, contents: `${layerStatement(scope.deepest, min)}${sep}${file.text}` }];
     }
     // the derivations module reads the pretty block (its sizes are the sheet as written); the minified sheet is the same structure written without whitespace
     const readable = tokenBlock(model, core, ctx.prefix, ctx.rootSize);
@@ -87,6 +88,8 @@ export const css = defineAdapter({
   name: "css",
   capabilities: { kinds: KINDS, cascade: "layers" },
   print: (model, core, ctx) => finish(printFiles(model, core, ctx), ctx),
+  // the manifest's class side (ADR 0005 decision 1): each part's class string, and the file of each island that prints one (`print` prints none for an island that changes nothing)
+  markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter((x) => x.changed.length > 0).map((x) => [x.name, `./scopes/${kebab(x.name)}.css`])) }),
   // the manifest's `outputs.<instance>` (ADR 0005 decision 2): the main sheet, then the islands' files and the component files when they print; `./fonts.css` joins with the font faces (M1.T6.S21)
   defaults: { files: "single", values: "live", forcedColors: false },
   exports: (model, _core, ctx) => ({

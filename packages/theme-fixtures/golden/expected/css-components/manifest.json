@@ -74,7 +74,7 @@
                 "reads": ["--df-colors-tone", "--df-colors-tone-fill-hover", "--df-colors-tone-fill-pressed", "--df-colors-tone-tint", "--df-colors-tone-tint-hover", "--df-colors-tone-tint-pressed"]
               },
               "color": {
-                "conditions": ["base", "pressed", "kind=soft", "kind=soft:pressed", "kind=outline"],
+                "conditions": ["base", "kind=soft", "kind=soft:pressed", "kind=outline"],
                 "axes": ["kind"],
                 "reads": ["--df-colors-tone-on-fill", "--df-colors-tone-text"]
               },
@@ -91,9 +91,9 @@
               "opacity": { "conditions": ["disabled"], "axes": [], "reads": ["--df-effects-opacity-disabled"] },
               "border-start-end-radius": { "conditions": ["position=first"], "axes": ["position"], "reads": [] },
               "border-end-end-radius": { "conditions": ["position=first"], "axes": ["position"], "reads": [] },
+              "margin-inline-start": { "conditions": ["position=middle", "position=last"], "axes": ["position"], "reads": ["--df-borders-width-thin"] },
               "border-start-start-radius": { "conditions": ["position=last"], "axes": ["position"], "reads": [] },
-              "border-end-start-radius": { "conditions": ["position=last"], "axes": ["position"], "reads": [] },
-              "margin-inline-start": { "conditions": ["position=middle", "position=last"], "axes": ["position"], "reads": ["--df-borders-width-thin"] }
+              "border-end-start-radius": { "conditions": ["position=last"], "axes": ["position"], "reads": [] }
             }
           },
           "attributes": ["data-df-button-kind", "data-df-button-position", "data-df-theme", "data-df-tone", "data-df-size"],

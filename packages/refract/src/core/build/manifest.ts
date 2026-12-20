@@ -1,10 +1,11 @@
-// `manifest.json`, the contract part (ADR 0005 decisions 1 and 2; plan M1.T6.S8): written once per theme by core from the model and the naming helper, whatever adapters are configured. This step owns
-// `manifest`, `theme`, `fonts`, `modes`, `breakpoints`, `containers`, `tokens`, `peers` and `outputs`; `components`, `elements`, `scopes`, `presets`, `structures` and `utilities` print `{}` until M1.T6.S9.
-// The class side (class strings, helper modules) is each class-based adapter's, through its `contract` hook; a build without one lists no class string here.
+// `manifest.json`, the contract part (ADR 0005 decisions 1 and 2; plan M1.T6.S8, S9): written once per theme by core from the model, the raw theme and the naming helper, whatever adapters are configured. It owns
+// `manifest`, `theme`, `fonts`, `modes`, `breakpoints`, `containers`, `components`, `elements`, `scopes`, `structures`, `tokens`, `peers` and `outputs`; `presets` and `utilities` print `{}` until M3 and M2.5.
+// The class side (a part's class string, an island's file) is each class-based adapter's, through its `markup` hook; a build without one lists the anchor as the class string (composed, ADR 0005 decision 3) and no island file.
 import type { ResolvedConfig, ResolvedInstance, ResolvedTheme } from "../config/resolve.js";
 import { containerAnchorName, kebab, modeAttributeName, variableName } from "../names/index.js";
 import { layerNames } from "../names/layers.js";
 import type { Container, ModeInfo, ThemeModel } from "../model/types.js";
+import { componentsOf, elementsOf, listsOf, structuresOf } from "./manifest-components.js";
 
 type Dict = Record<string, unknown>;
 /** What one printed instance tells the manifest: its adapter, its subpaths (main first, the instance's folder in front) and its contract. */
@@ -14,6 +15,8 @@ export interface Printed {
   exports: readonly string[];
   defaults: Readonly<Dict>;
   contract?: unknown;
+  /** The class side this instance prints (its adapter's `markup` hook), subpaths as `exports` spells them (`./scopes/blue.css`), the instance's folder not yet in front. */
+  markup?: { classes?: Readonly<Record<string, string>>; scopes?: Readonly<Record<string, string>> };
 }
 
 const unit = (px: number, u: string): string => (u === "px" ? `${px}px` : `${px / 16}${u}`);
@@ -36,7 +39,7 @@ const inOrder = (all: readonly Container[], order: readonly string[] | undefined
 
 /** The manifest of one theme (ADR 0005): the keys in the order the golden has them. */
 /** `named`: whether a kind's references print its name, so its tokens print no variable (`reference: "name"`, ADR 0008 d3): `variable: null`. */
-export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean): Dict {
+export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean, raw: Dict = {}): Dict {
   const prefix = config.prefix;
   const c = model.context;
   const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
@@ -53,6 +56,25 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
       ...(p.contract !== undefined && { contract: p.contract }),
     };
   }
+  // the class side comes from one writer (Q261): the first instance, in config order, whose adapter prints the parts' class strings (a CSS-family adapter), else the first with a `markup` hook
+  const writer = printed.find((p) => p.markup?.classes !== undefined) ?? printed.find((p) => p.markup !== undefined);
+  const lists = listsOf(model);
+  const inFolder = (p: Printed, k: string): string => (p.instance.subpath === "" ? k : `./${p.instance.subpath}/${k.slice(2)}`);
+  const brand = modeAttributeName("brand", { prefix });
+  const scopes: Dict = {};
+  for (const x of model.scopes ?? []) {
+    const file = writer?.markup?.scopes?.[x.name];
+    scopes[x.name] = { route: "island", attributes: { [brand]: kebab(x.name) }, depth: x.depth, ...(file !== undefined && { file: inFolder(writer!, file) }) };
+  }
+  const generated = c.modes["brand"];
+  if (generated?.generated === true && generated.kind === "values")
+    for (const v of generated.values.slice(1)) {
+      const sel = generated.selectors?.[v];
+      // the selector too (ADR 0005 decision 2): a class prints as `class`, an attribute selector as one more attribute, anything else as `selector`
+      const attr = sel === undefined ? null : /^\[([\w-]+)=(?:"([^"]*)"|'([^']*)'|([^\]"']*))\]$/.exec(sel);
+      const cls = sel !== undefined && /^\.[\w-]+$/.test(sel);
+      scopes[v] = { route: "mode", attributes: { [brand]: kebab(v), ...(attr !== null && { [attr[1]!]: attr[2] ?? attr[3] ?? attr[4] }) }, ...(cls && { class: sel!.slice(1) }), ...(sel !== undefined && !cls && attr === null && { selector: sel }) };
+    }
   return {
     manifest: 1,
     theme: { name: theme.name, prefix, strategy: config.strategy, root: config.root, layers: layerNames(deepest) },
@@ -60,13 +82,13 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
     modes: Object.fromEntries(Object.entries(c.modes).filter(([, m]) => m.generated !== true).map(([k, m]) => [k, mode(k, m, prefix)])),
     breakpoints: Object.fromEntries(c.breakpoints.map((b) => [b.name, { px: b.px, query: `(width >= ${unit(b.px, c.queryUnit)})` }])),
     containers: Object.fromEntries(inOrder(c.containers, c.containerOrder).map((k) => [k.name, container(k, prefix, c.rootSize)])),
-    components: {},
-    elements: {},
-    scopes: {},
+    components: componentsOf(model, raw, prefix, named, writer?.markup?.classes ?? {}, lists),
+    elements: elementsOf(model, raw, prefix),
+    scopes,
     presets: {},
-    structures: {},
+    structures: structuresOf(model, prefix, named, lists),
     utilities: {},
-    tokens: Object.fromEntries(model.tokens.map((t) => [t.path, { variable: named(t.kind) ? null : variableName(t.path, { prefix }), kind: t.kind, ...(t.extensions !== undefined && { $extensions: t.extensions }) }])),
+    tokens: Object.fromEntries(model.tokens.map((t) => [t.path, { variable: named(t.kind) ? null : variableName(t.path, { prefix }), kind: t.kind, ...(t.description !== undefined && { $description: t.description }), ...(t.extensions !== undefined && { $extensions: t.extensions }) }])),
     peers,
     outputs,
   };
