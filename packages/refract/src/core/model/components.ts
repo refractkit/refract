@@ -408,17 +408,13 @@ export function lowerGlobals(raw: Dict, tokens: readonly Pick<Token, "path" | "r
   const lower = (path: string, src: string, el: Dict, name?: string): void => {
     const owner: Owner = { kind: "global", path, ...(name !== undefined && { name }) };
     const ctx: Ctx = { owner, nests: false, out, messages };
-    const from = out.length;
     block(el, {}, src, ctx, true);
     if (isPlain(el["axes"]))
       for (const [a, v] of Object.entries(el["axes"] as Dict)) {
         const apath = sub(src, "axes", a);
         for (const [value, content] of readAxis(v).content) block(content, { axis: { [a]: value } }, sub(apath, value), ctx, false, { axis: { path: sub(apath, value) } });
       }
-    // a `has` reads a descendant: on an element it names the component part it reads (Q895)
-    for (const e of out.slice(from))
-      if (e.condition.has !== undefined && e.condition.has.part === undefined)
-        messages.push(msg("condition.place", e.source, `a has on the element ${q(path.replace(/^globals\.elements\./, ""))} names no part: it would read a descendant of no component`, "write has: { part: \"card.root\", … } (a part of a component), or read the element itself with state or aria"));
+    // a `has` without `part` reads any descendant, on an element as on a part (Q944; Q895 withdrawn)
   };
   const g = isPlain(raw["globals"]) ? (raw["globals"] as Dict) : {};
   // the reset (Q411, Q925): 0.1's sets as zero-specificity rules in `refract.reset`, owner `globals.reset.<selector>`

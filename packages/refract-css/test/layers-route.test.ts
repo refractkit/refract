@@ -250,3 +250,13 @@ describe("item 4: tie order by identity (A0004.7)", () => {
     expect(order([...composed].reverse())).toEqual(want);
   });
 });
+
+describe("Q944: a global element's has without a part reads any descendant", () => {
+  it("builds with no error and prints a :has() of any descendant on the element", async () => {
+    const { model, core } = await run({ format: 2, globals: { elements: { label: { css: { color: "red" }, when: [{ if: { has: { state: "checked" } }, css: { color: "blue" } }] } } } }, {});
+    const rule = model.rules.find((r) => r.owner.kind === "global" && r.condition.has !== undefined)!;
+    expect(rule).toBeDefined();
+    const printed = selector(rule, model, core, { prefix: "df" })!.map((p) => p.selector).join(", ");
+    expect(printed).toBe('label:where(:has(:is(:checked, [aria-checked="true"])))');
+  });
+});

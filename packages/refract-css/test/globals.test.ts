@@ -95,10 +95,10 @@ describe("errors (acceptance 3)", () => {
     const two = await built({ elements: { a: { name: "nav-link", css: { color: "red" } }, b: { name: "navLink", css: { color: "red" } } } });
     expect(errors(two)).toEqual(["name.clash globals.elements.b.name"]);
   });
-  it("a has without a part is an error; with a part it builds", async () => {
+  it("a has without a part reads any descendant (Q944); with a part it builds", async () => {
     const comp = { components: { b: { css: { color: "red" } } } };
     const bad = await built({ elements: { a: { when: [{ if: { has: { state: "checked" } }, css: { color: "red" } }] } } }, {}, comp);
-    expect(errors(bad)).toEqual(["condition.place globals.elements.a.when[0]"]);
+    expect(errors(bad)).toEqual([]);
     const ok = await built({ elements: { a: { when: [{ if: { has: { part: "b.root", state: "checked" } }, css: { color: "red" } }] } } }, {}, comp);
     expect(errors(ok)).toEqual([]);
   });
