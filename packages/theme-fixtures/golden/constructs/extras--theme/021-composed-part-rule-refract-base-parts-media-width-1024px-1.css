@@ -1,0 +1,5 @@
+  @media (width >= 1024px) {
+    .ex-card-header {
+      padding-inline: var(--ex-layout-spacing-lg);
+    }
+  }

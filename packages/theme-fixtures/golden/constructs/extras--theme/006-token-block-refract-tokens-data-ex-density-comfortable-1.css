@@ -1,0 +1,5 @@
+  [data-ex-density="comfortable"] {
+    --ex-layout-spacing-gap: var(--ex-layout-spacing-md);
+    --ex-density-comfortable: initial;
+    --ex-density-compact: var(--_,);
+  }

@@ -1,0 +1,9 @@
+  @media (prefers-reduced-motion: reduce) {
+    .df-button {
+      transition-duration: 0ms;
+    }
+
+    .df-button-icon {
+      transition-duration: 0ms;
+    }
+  }

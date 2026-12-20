@@ -1,0 +1,4 @@
+  .df-button:where([data-df-button-position="first"]) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }

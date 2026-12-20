@@ -1,0 +1,5 @@
+  @media (width < 640px) {
+    .ex-card-header {
+      padding-inline: var(--ex-layout-spacing-xs);
+    }
+  }

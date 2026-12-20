@@ -339,9 +339,7 @@
 }
 
 @layer refract.reset {
-  *,
-  ::before,
-  ::after {
+  *, ::before, ::after {
     box-sizing: border-box;
   }
 
@@ -545,9 +543,7 @@
     .df-button {
       transition-duration: 0ms;
     }
-  }
 
-  @media (prefers-reduced-motion: reduce) {
     .df-button-icon {
       transition-duration: 0ms;
     }

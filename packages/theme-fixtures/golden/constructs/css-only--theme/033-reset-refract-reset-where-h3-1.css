@@ -1,0 +1,3 @@
+  :where(h3) {
+    font-size: var(--df-typography-font-size-lg);
+  }

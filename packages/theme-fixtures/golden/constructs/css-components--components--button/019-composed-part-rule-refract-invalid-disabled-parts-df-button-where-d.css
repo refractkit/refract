@@ -1,0 +1,4 @@
+  .df-button:where(:disabled, [disabled], [aria-disabled="true"]) {
+    opacity: var(--df-effects-opacity-disabled);
+    cursor: not-allowed;
+  }

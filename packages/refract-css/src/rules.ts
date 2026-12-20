@@ -25,26 +25,46 @@ interface Piece {
   selectors: readonly PrintedSelector[];
   lines: readonly string[];
   source: string;
+  /** The component a part rule belongs to (every part rule has one): rules merge into one at-rule block only within a component (Q1003). */
+  owner?: string;
   /** The component whose file holds it under `files: "components"`; absent: `theme.css`. */
   component?: string;
 }
 
-/** One block: the wrappers nested outermost first, then the selector list (one item to a line), the lines. */
-function block(wrappers: readonly string[], items: readonly string[], lines: readonly string[], depth: number, out: Emit): string {
-  const [wrapper, ...rest] = wrappers;
-  return wrapper !== undefined ? out.at(wrapper, [block(rest, items, lines, depth + 1, out)], depth) : out.rule(items, lines, depth);
+/** One rule of a group: its selector items, whether they print on one line, its lines. */
+interface GroupRule {
+  items: readonly string[];
+  oneLine: boolean;
+  lines: readonly string[];
 }
 
-/** A rule as text: the selectors that share their at-rules are one list; a different wrapper is a block of its own (the hover half). */
-function pieceText(p: Piece, depth: number, out: Emit): string[] {
-  const groups = new Map<string, { wrappers: readonly string[]; items: string[] }>();
+/** The blocks of rules that share their wrappers: the wrappers nested outermost first, then each rule's selector list (one item to a line unless it is `oneLine`) and lines. */
+function blocksOf(wrappers: readonly string[], rules: readonly GroupRule[], depth: number, out: Emit): string[] {
+  const [wrapper, ...rest] = wrappers;
+  return wrapper !== undefined ? [out.at(wrapper, blocksOf(rest, rules, depth + 1, out), depth)] : rules.map((r) => out.rule(r.items, r.lines, depth, r.oneLine));
+}
+
+/** A rule's groups: the selectors that share their at-rules (and their one-line form) are one list; a different wrapper is a group of its own (the hover half). */
+function pieceGroups(p: Piece): (GroupRule & { wrappers: readonly string[]; owner?: string })[] {
+  const groups = new Map<string, GroupRule & { wrappers: readonly string[]; owner?: string }>();
   for (const s of p.selectors) {
-    const key = s.wrappers.join("\0");
-    const g = groups.get(key) ?? { wrappers: s.wrappers, items: [] };
-    for (const i of selectorItems(s.selector)) if (!g.items.includes(i)) g.items.push(i);
+    const key = `${s.oneLine === true ? "1" : "0"}${s.wrappers.join("\0")}`;
+    const g = groups.get(key) ?? { wrappers: s.wrappers, items: [], oneLine: s.oneLine === true, lines: p.lines, ...(p.owner !== undefined && { owner: p.owner }) };
+    for (const i of selectorItems(s.selector)) if (!g.items.includes(i)) (g.items as string[]).push(i);
     groups.set(key, g);
   }
-  return [...groups.values()].map((g) => block(g.wrappers, g.items, p.lines, depth, out));
+  return [...groups.values()];
+}
+
+/** The text of a layer's pieces. Consecutive rules of one component that sit under the same wrapper chain print in one block of it (the hand-traced goldens' `reduced-motion`, an axis's width rules; two components' rules never share a block, the strategy's order across parts is Q940's); under `@media (hover: hover)` each rule keeps its own block (Q1003, as every hand-traced golden has it). */
+function layerBlocks(list: readonly Piece[], depth: number, out: Emit): string[] {
+  const runs: { wrappers: readonly string[]; owner: string | undefined; rules: GroupRule[] }[] = [];
+  for (const g of list.flatMap(pieceGroups)) {
+    const last = runs[runs.length - 1];
+    if (last !== undefined && g.owner !== undefined && last.owner === g.owner && g.wrappers.length > 0 && !g.wrappers.includes("@media (hover: hover)") && last.wrappers.join("\0") === g.wrappers.join("\0")) last.rules.push(g);
+    else runs.push({ wrappers: g.wrappers, owner: g.owner, rules: [g] });
+  }
+  return runs.flatMap((r) => blocksOf(r.wrappers, r.rules, depth, out));
 }
 
 /** A rule's declaration lines; a value with no CSS form leaves the rule out, reported by the caller (a bug of the printer is thrown, not reported). */
@@ -102,7 +122,7 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
     const lines = lineText(() => partDeclarations(r.rule, model, core, n), r.rule, skipped);
     if (lines === undefined) continue;
     if (base) established.delete(r.part);
-    pieces.push({ layer: r.layer, selectors: r.selectors, lines: base ? [mine, ...lines] : lines, source: r.rule.source, ...(split && { component: partComponent(r.part) }) });
+    pieces.push({ layer: r.layer, selectors: r.selectors, lines: base ? [mine, ...lines] : lines, source: r.rule.source, owner: partComponent(r.part), ...(split && { component: partComponent(r.part) }) });
   }
   // a part that establishes a container and has no base rule: its own rule, so the container still exists
   for (const [part, decl] of established) pieces.push({ layer: "refract.base.parts", selectors: [{ selector: `.${className(part.slice(0, part.indexOf(".")), { prefix, part: part.slice(part.indexOf(".") + 1) })}`, wrappers: [] }], lines: [decl], source: `containers.${part}`, ...(split && { component: partComponent(part) }) });
@@ -133,7 +153,7 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
   const sections = (list: Piece[]): { layer: string; blocks: string[] }[] =>
     names.flatMap((layer) => {
       const mine = list.filter((p) => p.layer === layer);
-      return mine.length === 0 ? [] : [{ layer, blocks: mine.flatMap((p) => pieceText(p, 1, out)) }];
+      return mine.length === 0 ? [] : [{ layer, blocks: layerBlocks(mine, 1, out) }];
     });
   const textOf = (ls: { layer: string; blocks: string[] }[]): string => ls.map((l) => layerText(out, l.layer, l.blocks)).join(out.min ? "" : "\n");
   const layers = sections(pieces.filter((p) => p.component === undefined));

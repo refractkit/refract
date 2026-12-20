@@ -1,0 +1,8 @@
+  .ex-button {
+    padding-inline: var(--ex-layout-spacing-md);
+    background: var(--ex-colors-brand);
+    color: var(--ex-colors-white);
+    font-family: var(--ex-typography-font-family);
+    font-weight: var(--ex-typography-font-weight-bold);
+    transition: var(--ex-animation-transitions-fade);
+  }

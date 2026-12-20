@@ -1,0 +1,490 @@
+[
+  {
+    "file": "000-layer-statement-layer-statement-1.css",
+    "name": "layer statement #1",
+    "key": "layer statement",
+    "occurrence": 1,
+    "kind": "layer-statement",
+    "layer": null
+  },
+  {
+    "file": "001-token-block-refract-tokens-root-1.css",
+    "name": "refract.tokens :root #1",
+    "key": "refract.tokens :root",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "002-toggle-switch-refract-tokens-root-switches-1.css",
+    "name": "refract.tokens :root :: switches #1",
+    "key": "refract.tokens :root :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "003-token-block-refract-tokens-ex-toolbar-1.css",
+    "name": "refract.tokens .ex-toolbar #1",
+    "key": "refract.tokens .ex-toolbar",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "004-toggle-switch-refract-tokens-ex-toolbar-switches-1.css",
+    "name": "refract.tokens .ex-toolbar :: switches #1",
+    "key": "refract.tokens .ex-toolbar :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "005-pad-variable-refract-tokens-ex-toolbar-pads-1.css",
+    "name": "refract.tokens .ex-toolbar :: pads #1",
+    "key": "refract.tokens .ex-toolbar :: pads",
+    "occurrence": 1,
+    "kind": "pad-variable",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "006-token-block-refract-tokens-data-ex-density-comfortable-1.css",
+    "name": "refract.tokens [data-ex-density=\"comfortable\"] #1",
+    "key": "refract.tokens [data-ex-density=\"comfortable\"]",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "007-toggle-switch-refract-tokens-data-ex-density-comfortable-switc.css",
+    "name": "refract.tokens [data-ex-density=\"comfortable\"] :: switches #1",
+    "key": "refract.tokens [data-ex-density=\"comfortable\"] :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "008-token-block-refract-tokens-data-ex-density-compact-1.css",
+    "name": "refract.tokens [data-ex-density=\"compact\"] #1",
+    "key": "refract.tokens [data-ex-density=\"compact\"]",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "009-toggle-switch-refract-tokens-data-ex-density-compact-switches-.css",
+    "name": "refract.tokens [data-ex-density=\"compact\"] :: switches #1",
+    "key": "refract.tokens [data-ex-density=\"compact\"] :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "010-pad-variable-refract-tokens-data-ex-density-compact-pads-1.css",
+    "name": "refract.tokens [data-ex-density=\"compact\"] :: pads #1",
+    "key": "refract.tokens [data-ex-density=\"compact\"] :: pads",
+    "occurrence": 1,
+    "kind": "pad-variable",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "011-token-block-refract-tokens-keyframes-ex-fade-in-1.css",
+    "name": "refract.tokens @keyframes ex-fade-in #1",
+    "key": "refract.tokens @keyframes ex-fade-in",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "012-globals-refract-globals-rules-root-1.css",
+    "name": "refract.globals.rules :root #1",
+    "key": "refract.globals.rules :root",
+    "occurrence": 1,
+    "kind": "globals",
+    "layer": "refract.globals.rules"
+  },
+  {
+    "file": "013-composed-part-rule-refract-base-parts-ex-cq-panel-1.css",
+    "name": "refract.base.parts .ex-cq-panel #1",
+    "key": "refract.base.parts .ex-cq-panel",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "014-composed-part-rule-refract-base-parts-ex-cq-sheet-1.css",
+    "name": "refract.base.parts .ex-cq-sheet #1",
+    "key": "refract.base.parts .ex-cq-sheet",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "015-composed-part-rule-refract-base-parts-ex-card-1.css",
+    "name": "refract.base.parts .ex-card #1",
+    "key": "refract.base.parts .ex-card",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "016-composed-part-rule-refract-base-parts-ex-card-header-1.css",
+    "name": "refract.base.parts .ex-card-header #1",
+    "key": "refract.base.parts .ex-card-header",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "017-generated-variable-refract-base-parts-ex-card-header-variables-1.css",
+    "name": "refract.base.parts .ex-card-header :: variables #1",
+    "key": "refract.base.parts .ex-card-header :: variables",
+    "occurrence": 1,
+    "kind": "generated-variable",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "018-composed-part-rule-refract-base-parts-ex-card-body-1.css",
+    "name": "refract.base.parts .ex-card-body #1",
+    "key": "refract.base.parts .ex-card-body",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "019-composed-part-rule-refract-base-parts-media-width-640px-1.css",
+    "name": "refract.base.parts @media (width < 640px) #1",
+    "key": "refract.base.parts @media (width < 640px)",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "020-composed-part-rule-refract-base-parts-media-width-768px-1.css",
+    "name": "refract.base.parts @media (width >= 768px) #1",
+    "key": "refract.base.parts @media (width >= 768px)",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "021-composed-part-rule-refract-base-parts-media-width-1024px-1.css",
+    "name": "refract.base.parts @media (width >= 1024px) #1",
+    "key": "refract.base.parts @media (width >= 1024px)",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "022-composed-part-rule-refract-base-parts-container-ex-panel-width-480p.css",
+    "name": "refract.base.parts @container ex-panel (width >= 480px) #1",
+    "key": "refract.base.parts @container ex-panel (width >= 480px)",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "023-composed-part-rule-refract-base-parts-ex-card-where-data-ex-card-si.css",
+    "name": "refract.base.parts .ex-card:where([data-ex-card-size=\"sm\"]) #1",
+    "key": "refract.base.parts .ex-card:where([data-ex-card-size=\"sm\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "024-composed-part-rule-refract-base-parts-where-ex-card-data-ex-card-si.css",
+    "name": "refract.base.parts :where(.ex-card[data-ex-card-size=\"sm\"]) .ex-card-header #1",
+    "key": "refract.base.parts :where(.ex-card[data-ex-card-size=\"sm\"]) .ex-card-header",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "025-composed-part-rule-refract-base-parts-ex-menu-1.css",
+    "name": "refract.base.parts .ex-menu #1",
+    "key": "refract.base.parts .ex-menu",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "026-composed-part-rule-refract-base-parts-ex-menu-item-1.css",
+    "name": "refract.base.parts .ex-menu-item #1",
+    "key": "refract.base.parts .ex-menu-item",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "027-nests-chain-refract-base-parts-where-ex-menu-data-ex-menu-ki.css",
+    "name": "refract.base.parts :where(.ex-menu[data-ex-menu-kind=\"inset\"]) > .ex-menu-item, :where(.ex-menu[data-ex-menu-kind=\"inset\"]) > :where(:not(.ex-menu)) > .ex-menu-item, :where(.ex-menu[data-ex-menu-kind=\"inset\"]) .ex-menu-item:where(:not(.ex-menu > .ex-menu-item, .ex-menu > :where(:not(.ex-menu)) > .ex-menu-item)) #1",
+    "key": "refract.base.parts :where(.ex-menu[data-ex-menu-kind=\"inset\"]) > .ex-menu-item, :where(.ex-menu[data-ex-menu-kind=\"inset\"]) > :where(:not(.ex-menu)) > .ex-menu-item, :where(.ex-menu[data-ex-menu-kind=\"inset\"]) .ex-menu-item:where(:not(.ex-menu > .ex-menu-item, .ex-menu > :where(:not(.ex-menu)) > .ex-menu-item))",
+    "occurrence": 1,
+    "kind": "nests-chain",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "028-composed-part-rule-refract-base-parts-ex-toolbar-1.css",
+    "name": "refract.base.parts .ex-toolbar #1",
+    "key": "refract.base.parts .ex-toolbar",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "029-composed-part-rule-refract-base-parts-ex-button-1.css",
+    "name": "refract.base.parts .ex-button #1",
+    "key": "refract.base.parts .ex-button",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "030-composed-part-rule-refract-base-parts-ex-button-where-data-ex-butto.css",
+    "name": "refract.base.parts .ex-button:where([data-ex-button-tone=\"accent\"]) #1",
+    "key": "refract.base.parts .ex-button:where([data-ex-button-tone=\"accent\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "031-composed-part-rule-refract-base-parts-ex-rail-1.css",
+    "name": "refract.base.parts .ex-rail #1",
+    "key": "refract.base.parts .ex-rail",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "032-composed-part-rule-refract-base-parts-ex-sheet-1.css",
+    "name": "refract.base.parts .ex-sheet #1",
+    "key": "refract.base.parts .ex-sheet",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "033-composed-part-rule-refract-base-parts-ex-sheet-title-1.css",
+    "name": "refract.base.parts .ex-sheet-title #1",
+    "key": "refract.base.parts .ex-sheet-title",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "034-composed-part-rule-refract-base-parts-container-ex-sheet-width-448p.css",
+    "name": "refract.base.parts @container ex-sheet (width >= 448px) #1",
+    "key": "refract.base.parts @container ex-sheet (width >= 448px)",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "035-composed-part-rule-refract-base-parts-ex-badge-1.css",
+    "name": "refract.base.parts .ex-badge #1",
+    "key": "refract.base.parts .ex-badge",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "036-composed-part-rule-refract-base-parts-media-width-1024px-2.css",
+    "name": "refract.base.parts @media (width >= 1024px) #2",
+    "key": "refract.base.parts @media (width >= 1024px)",
+    "occurrence": 2,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "037-composed-part-rule-refract-base-parts-ex-badge-where-data-ex-badge-.css",
+    "name": "refract.base.parts .ex-badge:where([data-ex-badge-size=\"cozy\"]) #1",
+    "key": "refract.base.parts .ex-badge:where([data-ex-badge-size=\"cozy\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "038-composed-part-rule-refract-base-parts-ex-badge-where-data-ex-badge-.css",
+    "name": "refract.base.parts .ex-badge:where([data-ex-badge-size=\"roomy\"]) #1",
+    "key": "refract.base.parts .ex-badge:where([data-ex-badge-size=\"roomy\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "039-composed-part-rule-refract-base-parts-media-width-768px-2.css",
+    "name": "refract.base.parts @media (width >= 768px) #2",
+    "key": "refract.base.parts @media (width >= 768px)",
+    "occurrence": 2,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "040-composed-part-rule-refract-base-parts-media-width-1024px-3.css",
+    "name": "refract.base.parts @media (width >= 1024px) #3",
+    "key": "refract.base.parts @media (width >= 1024px)",
+    "occurrence": 3,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "041-composed-part-rule-refract-base-parts-ex-tag-1.css",
+    "name": "refract.base.parts .ex-tag #1",
+    "key": "refract.base.parts .ex-tag",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "042-composed-part-rule-refract-base-parts-ex-tag-where-data-ex-tag-fit-.css",
+    "name": "refract.base.parts .ex-tag:where([data-ex-tag-fit=\"airy\"]) #1",
+    "key": "refract.base.parts .ex-tag:where([data-ex-tag-fit=\"airy\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "043-composed-part-rule-refract-base-parts-media-width-640px-1.css",
+    "name": "refract.base.parts @media (width >= 640px) #1",
+    "key": "refract.base.parts @media (width >= 640px)",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "044-composed-part-rule-refract-base-parts-media-width-768px-3.css",
+    "name": "refract.base.parts @media (width >= 768px) #3",
+    "key": "refract.base.parts @media (width >= 768px)",
+    "occurrence": 3,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "045-composed-part-rule-refract-base-parts-media-width-1024px-4.css",
+    "name": "refract.base.parts @media (width >= 1024px) #4",
+    "key": "refract.base.parts @media (width >= 1024px)",
+    "occurrence": 4,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "046-composed-part-rule-refract-base-instances-ex-rail-item-1.css",
+    "name": "refract.base.instances .ex-rail-item #1",
+    "key": "refract.base.instances .ex-rail-item",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.instances"
+  },
+  {
+    "file": "047-composed-part-rule-refract-interactive-parts-media-hover-hover-1.css",
+    "name": "refract.interactive.parts @media (hover: hover) #1",
+    "key": "refract.interactive.parts @media (hover: hover)",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.interactive.parts"
+  },
+  {
+    "file": "048-composed-part-rule-refract-interactive-parts-where-ex-card-focus-wi.css",
+    "name": "refract.interactive.parts :where(.ex-card:focus-within) .ex-card-header #1",
+    "key": "refract.interactive.parts :where(.ex-card:focus-within) .ex-card-header",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.interactive.parts"
+  },
+  {
+    "file": "049-composed-part-rule-refract-interactive-parts-media-hover-hover-2.css",
+    "name": "refract.interactive.parts @media (hover: hover) #2",
+    "key": "refract.interactive.parts @media (hover: hover)",
+    "occurrence": 2,
+    "kind": "composed-part-rule",
+    "layer": "refract.interactive.parts"
+  },
+  {
+    "file": "050-composed-part-rule-refract-interactive-parts-media-hover-hover-3.css",
+    "name": "refract.interactive.parts @media (hover: hover) #3",
+    "key": "refract.interactive.parts @media (hover: hover)",
+    "occurrence": 3,
+    "kind": "composed-part-rule",
+    "layer": "refract.interactive.parts"
+  },
+  {
+    "file": "051-composed-part-rule-refract-interactive-parts-ex-button-where-focus-.css",
+    "name": "refract.interactive.parts .ex-button:where(:focus-visible) #1",
+    "key": "refract.interactive.parts .ex-button:where(:focus-visible)",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.interactive.parts"
+  },
+  {
+    "file": "052-composed-part-rule-refract-interactive-parts-media-hover-hover-4.css",
+    "name": "refract.interactive.parts @media (hover: hover) #4",
+    "key": "refract.interactive.parts @media (hover: hover)",
+    "occurrence": 4,
+    "kind": "composed-part-rule",
+    "layer": "refract.interactive.parts"
+  },
+  {
+    "file": "053-composed-part-rule-refract-interactive-parts-media-hover-hover-5.css",
+    "name": "refract.interactive.parts @media (hover: hover) #5",
+    "key": "refract.interactive.parts @media (hover: hover)",
+    "occurrence": 5,
+    "kind": "composed-part-rule",
+    "layer": "refract.interactive.parts"
+  },
+  {
+    "file": "054-composed-part-rule-refract-interactive-parts-media-hover-hover-6.css",
+    "name": "refract.interactive.parts @media (hover: hover) #6",
+    "key": "refract.interactive.parts @media (hover: hover)",
+    "occurrence": 6,
+    "kind": "composed-part-rule",
+    "layer": "refract.interactive.parts"
+  },
+  {
+    "file": "055-composed-part-rule-refract-interactive-parts-media-hover-hover-7.css",
+    "name": "refract.interactive.parts @media (hover: hover) #7",
+    "key": "refract.interactive.parts @media (hover: hover)",
+    "occurrence": 7,
+    "kind": "composed-part-rule",
+    "layer": "refract.interactive.parts"
+  },
+  {
+    "file": "056-composed-part-rule-refract-interactive-parts-media-hover-hover-8.css",
+    "name": "refract.interactive.parts @media (hover: hover) #8",
+    "key": "refract.interactive.parts @media (hover: hover)",
+    "occurrence": 8,
+    "kind": "composed-part-rule",
+    "layer": "refract.interactive.parts"
+  },
+  {
+    "file": "057-composed-part-rule-refract-interactive-parts-media-hover-hover-9.css",
+    "name": "refract.interactive.parts @media (hover: hover) #9",
+    "key": "refract.interactive.parts @media (hover: hover)",
+    "occurrence": 9,
+    "kind": "composed-part-rule",
+    "layer": "refract.interactive.parts"
+  },
+  {
+    "file": "058-composed-part-rule-refract-interactive-parts-media-hover-hover-10.css",
+    "name": "refract.interactive.parts @media (hover: hover) #10",
+    "key": "refract.interactive.parts @media (hover: hover)",
+    "occurrence": 10,
+    "kind": "composed-part-rule",
+    "layer": "refract.interactive.parts"
+  },
+  {
+    "file": "059-composed-part-rule-refract-invalid-disabled-parts-ex-button-where-d.css",
+    "name": "refract.invalid-disabled.parts .ex-button:where(:disabled, [disabled], [aria-disabled=\"true\"]) #1",
+    "key": "refract.invalid-disabled.parts .ex-button:where(:disabled, [disabled], [aria-disabled=\"true\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.invalid-disabled.parts"
+  },
+  {
+    "file": "060-globals-refract-env-floor-media-prefers-reduced-motion-r.css",
+    "name": "refract.env.floor @media (prefers-reduced-motion: reduce) #1",
+    "key": "refract.env.floor @media (prefers-reduced-motion: reduce)",
+    "occurrence": 1,
+    "kind": "globals",
+    "layer": "refract.env.floor"
+  }
+]

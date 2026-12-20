@@ -1,0 +1,3 @@
+  .ex-button:where([data-ex-button-tone="accent"]) {
+    background: var(--ex-colors-brand-soft);
+  }

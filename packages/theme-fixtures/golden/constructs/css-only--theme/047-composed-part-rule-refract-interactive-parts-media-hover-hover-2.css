@@ -1,0 +1,5 @@
+  @media (hover: hover) {
+    .df-button:where([data-df-button-kind="soft"]:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
+      background: var(--df-colors-tone-tint-hover);
+    }
+  }

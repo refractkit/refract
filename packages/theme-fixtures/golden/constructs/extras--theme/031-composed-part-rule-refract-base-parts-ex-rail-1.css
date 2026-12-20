@@ -1,0 +1,4 @@
+  .ex-rail {
+    display: flex;
+    flex-direction: column;
+  }

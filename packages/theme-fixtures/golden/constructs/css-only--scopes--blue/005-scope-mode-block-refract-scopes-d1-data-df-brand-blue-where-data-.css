@@ -1,0 +1,6 @@
+  [data-df-brand="blue"] :where([data-df-theme="dark"]) {
+    --df-colors-accent-subtle: var(--df-colors-blue-700);
+    --df-colors-accent-subtle-hover: var(--df-colors-blue-600);
+    --df-colors-accent-subtle-pressed: var(--df-colors-blue-500);
+    --df-colors-accent-text: var(--df-colors-blue-200);
+  }

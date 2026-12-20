@@ -1,0 +1,5 @@
+  @media (width >= 768px) {
+    .st-grid-cards {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }

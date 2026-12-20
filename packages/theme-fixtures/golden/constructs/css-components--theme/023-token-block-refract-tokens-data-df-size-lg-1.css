@@ -1,0 +1,13 @@
+  [data-df-size="lg"] {
+    --df-typography-font-size-control: var(--df-typography-font-size-md);
+    --df-layout-spacing-control-x: var(--df-layout-spacing-lg);
+    --df-layout-spacing-control-y: var(--df-layout-spacing-sm);
+    --df-layout-sizes-control: var(--df-layout-sizes-control-lg);
+    --df-borders-radius-control: var(--df-borders-radius-md);
+    --df-size-sm: var(--_,);
+    --df-size-md: var(--_,);
+    --df-size-lg: initial;
+    /* padding: unread on purpose, see refract docs "Mode padding" */
+    --df-_pad-size-1: 0;
+    --df-_pad-size-2: 0;
+  }

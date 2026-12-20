@@ -1,0 +1,25 @@
+  :root {
+    --ex-colors-brand: oklch(0.55 0.12 160);
+    --ex-colors-brand-soft: oklch(from var(--ex-colors-brand) l c h / 0.15);
+    --ex-colors-white: oklch(1 0 0);
+    --ex-colors-ink: oklch(0.2178 0 0);
+    --ex-colors-page: var(--host-colors-surface);
+    --ex-colors-veil: oklch(from var(--ex-colors-page) l c h / 0.5);
+    --ex-typography-font-family: Inter, system-ui, sans-serif;
+    --ex-typography-font-family-display: 'Inter Display', Inter, system-ui, sans-serif;
+    --ex-typography-font-weight: 400;
+    --ex-typography-font-weight-bold: 700;
+    --ex-layout-spacing: 4px;
+    --ex-layout-spacing-xs: 4px;
+    --ex-layout-spacing-sm: 8px;
+    --ex-layout-spacing-md: 16px;
+    --ex-layout-spacing-lg: 24px;
+    --ex-layout-spacing-gap: var(--ex-layout-spacing-md);
+    --ex-animation-duration: 200ms;
+    --ex-animation-duration-fast: 120ms;
+    --ex-animation-easing: cubic-bezier(0.2, 0, 0, 1);
+    --ex-animation-animations-fade-in: var(--ex-animation-duration) var(--ex-animation-easing) ex-fade-in;
+    --ex-animation-transitions-fade: opacity var(--ex-animation-duration-fast) var(--ex-animation-easing);
+    --ex-density-comfortable: initial;
+    --ex-density-compact: var(--_,);
+  }

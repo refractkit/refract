@@ -1,0 +1,3 @@
+  .st-col:where([data-st-col-span="4"]) {
+    grid-column-end: span 4;
+  }

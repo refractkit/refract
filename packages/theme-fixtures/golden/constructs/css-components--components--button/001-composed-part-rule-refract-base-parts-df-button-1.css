@@ -1,0 +1,28 @@
+  .df-button {
+    font-family: var(--df-typography-font-family);
+    font-size: var(--df-typography-font-size-control);
+    font-weight: var(--df-typography-font-weight-medium);
+    line-height: var(--df-typography-line-height-snug);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--df-layout-spacing-control-gap);
+    height: var(--df-layout-sizes-control);
+    box-sizing: border-box;
+    position: relative;
+    padding-inline: var(--df-layout-spacing-control-x);
+    border-radius: var(--df-borders-radius-control);
+    border-width: var(--df-borders-width-thin);
+    border-style: solid;
+    border-color: transparent;
+    background: var(--df-colors-tone);
+    color: var(--df-colors-tone-on-fill);
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+    white-space: nowrap;
+    text-decoration: none;
+    transition-property: background-color, color, box-shadow;
+    transition-duration: var(--df-animation-duration-fast);
+    transition-timing-function: var(--df-animation-easing);
+  }

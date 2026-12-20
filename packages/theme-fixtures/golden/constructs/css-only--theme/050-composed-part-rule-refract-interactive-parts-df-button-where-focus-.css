@@ -1,0 +1,5 @@
+  .df-button:where(:focus-visible) {
+    outline: none;
+    box-shadow: var(--df-effects-shadow-focus);
+    z-index: 1;
+  }

@@ -1,0 +1,5 @@
+  @media (hover: hover) {
+    :where(.df-button:hover:not(:disabled, [disabled], [aria-disabled="true"])) .df-button-icon {
+      transform: translateX(2px);
+    }
+  }

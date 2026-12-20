@@ -1,0 +1,5 @@
+  .st-grid-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: var(--st-layout-spacing-md);
+  }

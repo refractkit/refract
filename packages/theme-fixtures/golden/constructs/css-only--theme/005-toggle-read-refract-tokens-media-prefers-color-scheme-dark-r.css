@@ -1,0 +1,9 @@
+      --df-colors-tone: var(--df-tone-accent, var(--df-colors-accent)) var(--df-tone-neutral, var(--df-colors-surface-inverse)) var(--df-tone-danger, var(--df-colors-danger));
+      --df-colors-tone-fill-hover: var(--df-tone-accent, var(--df-colors-accent-hover)) var(--df-tone-neutral, var(--df-colors-surface-inverse-hover)) var(--df-tone-danger, var(--df-colors-danger-hover));
+      --df-colors-tone-fill-pressed: var(--df-tone-accent, var(--df-colors-accent-pressed)) var(--df-tone-neutral, var(--df-colors-surface-inverse-pressed)) var(--df-tone-danger, var(--df-colors-danger-pressed));
+      --df-colors-tone-on-fill: var(--df-tone-accent, var(--df-colors-accent-on)) var(--df-tone-neutral, var(--df-colors-surface)) var(--df-tone-danger, var(--df-colors-danger-on));
+      --df-colors-tone-tint: var(--df-tone-accent, var(--df-colors-accent-subtle)) var(--df-tone-neutral, var(--df-colors-surface-raised)) var(--df-tone-danger, var(--df-colors-danger-subtle));
+      --df-colors-tone-tint-hover: var(--df-tone-accent, var(--df-colors-accent-subtle-hover)) var(--df-tone-neutral, var(--df-colors-neutral-100)) var(--df-tone-danger, var(--df-colors-danger-subtle-hover));
+      --df-colors-tone-tint-pressed: var(--df-tone-accent, var(--df-colors-accent-subtle-pressed)) var(--df-tone-neutral, var(--df-colors-neutral-200)) var(--df-tone-danger, var(--df-colors-danger-subtle-pressed));
+      --df-colors-tone-text: var(--df-tone-accent, var(--df-colors-accent-text)) var(--df-tone-neutral, var(--df-colors-text)) var(--df-tone-danger, var(--df-colors-danger-text));
+      --df-colors-tone-line: var(--df-tone-accent, var(--df-colors-accent)) var(--df-tone-neutral, var(--df-colors-border)) var(--df-tone-danger, var(--df-colors-danger));

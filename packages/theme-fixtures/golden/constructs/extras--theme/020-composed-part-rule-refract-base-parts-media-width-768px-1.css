@@ -1,0 +1,5 @@
+  @media (width >= 768px) {
+    .ex-card-body {
+      display: flex;
+    }
+  }

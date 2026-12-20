@@ -1,0 +1,3 @@
+  :where(.ex-card:focus-within) .ex-card-header {
+    color: var(--ex-colors-brand);
+  }

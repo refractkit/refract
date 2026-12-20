@@ -1,0 +1,26 @@
+[
+  {
+    "file": "000-layer-statement-layer-statement-1.css",
+    "name": "layer statement #1",
+    "key": "layer statement",
+    "occurrence": 1,
+    "kind": "layer-statement",
+    "layer": null
+  },
+  {
+    "file": "001-font-face-font-face-1.css",
+    "name": "@font-face #1",
+    "key": "@font-face",
+    "occurrence": 1,
+    "kind": "font-face",
+    "layer": null
+  },
+  {
+    "file": "002-font-face-font-face-2.css",
+    "name": "@font-face #2",
+    "key": "@font-face",
+    "occurrence": 2,
+    "kind": "font-face",
+    "layer": null
+  }
+]

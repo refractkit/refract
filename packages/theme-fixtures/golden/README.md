@@ -1,7 +1,7 @@
 # Golden fixtures (0.2 worked example)
 
 The 0.2 worked example, hand-written as "expected per the 0.2 design records". It is the golden for the CSS, JSON,
-SCSS and styled-components printers. Tests compare per parsed CSS rule and per JSON path, never bytes.
+SCSS and styled-components printers. Tests compare per parsed CSS rule and per JSON path; the one exception is `constructs/` (below), compared byte-equal.
 
 ```
 theme/                   the root theme and the brand-blue island (TS)
@@ -10,6 +10,7 @@ refract.config.ts        build settings: css, scss and styled-components adapter
 refract.config.css-only.ts  the same with the css adapter alone
 refract.config.css-components.ts  the css-only build with `files: "components"`
 json/                    the JSON form of both themes (brand-blue extends ./theme.json)
+constructs/              the worked example's CSS cut into constructs, one file each (see below)
 expected/full/           the manifest package for the full build (CSS, SCSS, styled-components)
 expected/css-only/       the manifest package for the CSS-only build
 expected/css-components/  the files of that build that differ from css-only/ (see below)
@@ -67,3 +68,22 @@ then string equality, `_runtime.js` by behaviour (M1.T6.S11–S13).
 The worked-example golden under `expected/` was re-cut in T0.S8 (step 60c) for Q498 (the full layer statement, C38: every
 name in every build, a `.d1` after each `scopes` parent because the theme has one scope depth) and Q495 (kebab state
 names in the manifests: `focus-visible`). Theme input (`theme/`, `json/`) keeps camelCase (Q281).
+
+`constructs/` is the CSS goldens (css-only and css-components `theme.css`, `scopes/blue.css`, `components/button.css`, the extras
+`theme.css` and `fonts.css`, the structures `theme.css`) cut by `src/constructs.ts` into exact-text constructs (ADR 0010
+decision 10, Q260 B): the layer statement, each token block with its toggle switches, toggle reads and `--_pad` variables,
+the reset, globals and composed part rules (with their generated `--_<part>-<prop>` variables and reads), the `nests`
+child chain, each island block and the scope mode blocks, `@font-face`. A construct is named `<layer> <header> #<n>`.
+One folder per source holds one file per construct and `index.json`. Generated from the hand-traced files by
+`pnpm --filter @theme-registry/theme-fixtures constructs` (a test fails when a folder is stale).
+
+Whitespace contract: a printer's file equals the hand-traced file byte for byte, blank lines and the final newline
+included (checked as a whole file, with the first differing line reported, except for the extras and structures files,
+whose part layers are compared as a set per key because the strategy orders parts by layer and cascade key, Q940). A
+construct file holds the exact text plus one final newline. The cutter reads the pretty form only and throws on minified or
+compiled CSS; the normal form of compiled SCSS and stylis CSS is defined at M2.2 (Q1005).
+
+An adapter's test calls `expectConstructs(printedText, "css-only/theme.css")` (root export; `{ switches }` for a file that
+reads another's switches). Sources the printer does not print yet carry an `owed` note in `CONSTRUCT_SOURCES`
+(`extras/fonts.css`: no fonts.css yet; `structures/theme.css`: structural rules). Construct goldens for the atomic strategy are
+owed at M4.1.

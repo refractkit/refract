@@ -1,0 +1,50 @@
+[
+  {
+    "file": "000-layer-statement-layer-statement-1.css",
+    "name": "layer statement #1",
+    "key": "layer statement",
+    "occurrence": 1,
+    "kind": "layer-statement",
+    "layer": null
+  },
+  {
+    "file": "001-island-block-refract-scopes-d1-data-df-brand-blue-1.css",
+    "name": "refract.scopes.d1 [data-df-brand=\"blue\"] #1",
+    "key": "refract.scopes.d1 [data-df-brand=\"blue\"]",
+    "occurrence": 1,
+    "kind": "island-block",
+    "layer": "refract.scopes.d1"
+  },
+  {
+    "file": "002-toggle-read-refract-scopes-d1-data-df-brand-blue-reads-1.css",
+    "name": "refract.scopes.d1 [data-df-brand=\"blue\"] :: reads #1",
+    "key": "refract.scopes.d1 [data-df-brand=\"blue\"] :: reads",
+    "occurrence": 1,
+    "kind": "toggle-read",
+    "layer": "refract.scopes.d1"
+  },
+  {
+    "file": "003-island-block-refract-scopes-d1-data-df-brand-blue-2.css",
+    "name": "refract.scopes.d1 [data-df-brand=\"blue\"] #2",
+    "key": "refract.scopes.d1 [data-df-brand=\"blue\"]",
+    "occurrence": 2,
+    "kind": "island-block",
+    "layer": "refract.scopes.d1"
+  },
+  {
+    "file": "004-scope-mode-block-refract-scopes-d1-data-df-brand-blue-where-data-.css",
+    "name": "refract.scopes.d1 [data-df-brand=\"blue\"] :where([data-df-theme=\"light\"]) #1",
+    "key": "refract.scopes.d1 [data-df-brand=\"blue\"] :where([data-df-theme=\"light\"])",
+    "occurrence": 1,
+    "kind": "scope-mode-block",
+    "layer": "refract.scopes.d1"
+  },
+  {
+    "file": "005-scope-mode-block-refract-scopes-d1-data-df-brand-blue-where-data-.css",
+    "name": "refract.scopes.d1 [data-df-brand=\"blue\"] :where([data-df-theme=\"dark\"]) #1",
+    "key": "refract.scopes.d1 [data-df-brand=\"blue\"] :where([data-df-theme=\"dark\"])",
+    "occurrence": 1,
+    "kind": "scope-mode-block",
+    "layer": "refract.scopes.d1"
+  }
+]

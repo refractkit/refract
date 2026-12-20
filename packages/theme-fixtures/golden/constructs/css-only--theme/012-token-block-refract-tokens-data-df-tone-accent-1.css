@@ -1,0 +1,14 @@
+  [data-df-tone="accent"] {
+    --df-colors-tone: var(--df-colors-accent);
+    --df-colors-tone-fill-hover: var(--df-colors-accent-hover);
+    --df-colors-tone-fill-pressed: var(--df-colors-accent-pressed);
+    --df-colors-tone-on-fill: var(--df-colors-accent-on);
+    --df-colors-tone-tint: var(--df-colors-accent-subtle);
+    --df-colors-tone-tint-hover: var(--df-colors-accent-subtle-hover);
+    --df-colors-tone-tint-pressed: var(--df-colors-accent-subtle-pressed);
+    --df-colors-tone-text: var(--df-colors-accent-text);
+    --df-colors-tone-line: var(--df-colors-accent);
+    --df-tone-accent: initial;
+    --df-tone-neutral: var(--_,);
+    --df-tone-danger: var(--_,);
+  }

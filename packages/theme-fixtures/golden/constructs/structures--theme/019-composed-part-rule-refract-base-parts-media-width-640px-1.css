@@ -1,0 +1,6 @@
+  @media (width < 640px) {
+    .st-stack-bar {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }

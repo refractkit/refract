@@ -1,0 +1,7 @@
+  @media (hover: hover) {
+    @media (width >= 1024px) {
+      .ex-badge:where([data-ex-badge-size-lg="roomy"]:hover) {
+        font-weight: var(--ex-typography-font-weight);
+      }
+    }
+  }

@@ -1,0 +1,5 @@
+  .ex-card-header {
+    padding-inline: var(--ex-card-pad);
+    --_ex-card-header-padding-block: var(--ex-density-comfortable, var(--ex-layout-spacing-sm)) var(--ex-density-compact, var(--ex-layout-spacing-xs));
+    padding-block: var(--_ex-card-header-padding-block);
+  }

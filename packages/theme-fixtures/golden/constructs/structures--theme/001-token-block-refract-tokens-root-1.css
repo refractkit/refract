@@ -1,0 +1,10 @@
+  :root {
+    --st-layout-spacing: 4px;
+    --st-layout-spacing-xs: 4px;
+    --st-layout-spacing-sm: 8px;
+    --st-layout-spacing-md: 16px;
+    --st-layout-spacing-lg: 24px;
+    --st-layout-gutters-sm: 12px;
+    --st-layout-gutters-md: 24px;
+    --st-layout-sizes-wide: 90rem;
+  }

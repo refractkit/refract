@@ -1,0 +1,8 @@
+    --df-theme-light: initial;
+    --df-theme-dark: var(--_,);
+    --df-tone-accent: initial;
+    --df-tone-neutral: var(--_,);
+    --df-tone-danger: var(--_,);
+    --df-size-sm: var(--_,);
+    --df-size-md: initial;
+    --df-size-lg: var(--_,);

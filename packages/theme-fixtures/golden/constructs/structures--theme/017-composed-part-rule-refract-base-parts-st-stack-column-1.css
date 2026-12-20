@@ -1,0 +1,4 @@
+  .st-stack-column {
+    display: flex;
+    flex-direction: column;
+  }

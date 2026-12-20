@@ -1,0 +1,4 @@
+  .ex-sheet {
+    container: ex-sheet / inline-size;
+    display: grid;
+  }

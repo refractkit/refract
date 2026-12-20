@@ -14,6 +14,8 @@ import type { Condition, Container, Context, Core, Range, ReadForm, Rule, StateI
 export interface PrintedSelector {
   selector: string;
   wrappers: string[];
+  /** The list prints on one line, as written (`*, ::before, ::after`; minified: `*,::before,::after`): a selector authored as one string and the unscoped floor. A list the printer composes (the themeSurface's, the scoped floor's) prints one item to a line (Q1006). */
+  oneLine?: true;
 }
 
 const HOVER_MEDIA = "@media (hover: hover)";
@@ -240,8 +242,11 @@ export function printGlobalRule(rule: Rule, context: Context, prefix: string, ex
     return m === null ? [item, ""] : [item.slice(0, m.index), m[0]];
   };
   // the reset has zero specificity (ADR 0001 section 4): the list in one :where(); a pseudo-element is not valid inside it, so a list holding one prints as written (the golden's `*, ::before, ::after`)
-  if (kind === "reset" && pieces.length === 0 && tail === "") return [{ selector: list.some((x) => /::/.test(x)) ? list.join(", ") : `:where(${list.join(", ")})`, wrappers: wrap }];
-  if (pieces.length === 0 && tail === "") return [{ selector: list.map((x) => `${x}${pseudo}`).join(", "), wrappers: wrap }];
+  // a list authored as one string (a reset's or an element's key) and the unscoped floor print on one line; a composed list (themeSurface, the scoped floor) one item to a line (Q1006)
+  const oneLine = list.length > 1 && (kind === "reset" || kind === "elements" || (kind === "reducedMotion" && key !== "globals.reducedMotion.scoped"));
+  const mark = (xs: PrintedSelector[]): PrintedSelector[] => (oneLine ? xs.map((x) => ({ ...x, oneLine: true as const })) : xs);
+  if (kind === "reset" && pieces.length === 0 && tail === "") return mark([{ selector: list.some((x) => /::/.test(x)) ? list.join(", ") : `:where(${list.join(", ")})`, wrappers: wrap }]);
+  if (pieces.length === 0 && tail === "") return mark([{ selector: list.map((x) => `${x}${pseudo}`).join(", "), wrappers: wrap }]);
   const { rest, hover } = halves(pieces);
   const written = (ps: Piece[]): string =>
     list
@@ -253,7 +258,7 @@ export function printGlobalRule(rule: Rule, context: Context, prefix: string, ex
   const out: PrintedSelector[] = [];
   if (rest !== undefined) out.push({ selector: written(rest), wrappers: wrap });
   if (hover !== undefined) out.push({ selector: written(hover), wrappers: [HOVER_MEDIA, ...wrap] });
-  return out;
+  return mark(out);
 }
 
 /** What the printer of a global rule reads besides the rule: the subjects core found (`core.surfaceSubjects(model)`), the rules the parts' selectors print from, and the config's root (default `:root`). */

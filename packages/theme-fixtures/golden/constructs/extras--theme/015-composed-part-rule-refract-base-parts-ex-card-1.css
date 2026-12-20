@@ -1,0 +1,6 @@
+  .ex-card {
+    container: ex-panel / inline-size;
+    --ex-card-pad: var(--ex-layout-spacing-md);
+    display: grid;
+    background: var(--ex-colors-page);
+  }

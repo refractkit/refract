@@ -1,0 +1,5 @@
+  /* globals.themeSurface on the island's scope element (ADR 0002 d13, Q408) */
+  [data-df-brand="blue"] {
+    color: var(--df-colors-text);
+    background-color: var(--df-colors-surface);
+  }

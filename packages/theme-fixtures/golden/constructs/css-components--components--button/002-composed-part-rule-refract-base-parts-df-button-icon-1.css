@@ -1,0 +1,9 @@
+  .df-button-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+    transition-property: transform;
+    transition-duration: var(--df-animation-duration-fast);
+    transition-timing-function: var(--df-animation-easing);
+  }

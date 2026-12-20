@@ -1,0 +1,210 @@
+[
+  {
+    "file": "000-layer-statement-layer-statement-1.css",
+    "name": "layer statement #1",
+    "key": "layer statement",
+    "occurrence": 1,
+    "kind": "layer-statement",
+    "layer": null
+  },
+  {
+    "file": "001-token-block-refract-tokens-root-1.css",
+    "name": "refract.tokens :root #1",
+    "key": "refract.tokens :root",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "002-composed-part-rule-refract-base-parts-st-row-1.css",
+    "name": "refract.base.parts .st-row #1",
+    "key": "refract.base.parts .st-row",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "003-composed-part-rule-refract-base-parts-st-col-1.css",
+    "name": "refract.base.parts .st-col #1",
+    "key": "refract.base.parts .st-col",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "004-composed-part-rule-refract-base-parts-st-col-where-data-st-col-span.css",
+    "name": "refract.base.parts .st-col:where([data-st-col-span=\"1\"]) #1",
+    "key": "refract.base.parts .st-col:where([data-st-col-span=\"1\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "005-composed-part-rule-refract-base-parts-st-col-where-data-st-col-span.css",
+    "name": "refract.base.parts .st-col:where([data-st-col-span=\"2\"]) #1",
+    "key": "refract.base.parts .st-col:where([data-st-col-span=\"2\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "006-composed-part-rule-refract-base-parts-st-col-where-data-st-col-span.css",
+    "name": "refract.base.parts .st-col:where([data-st-col-span=\"3\"]) #1",
+    "key": "refract.base.parts .st-col:where([data-st-col-span=\"3\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "007-composed-part-rule-refract-base-parts-st-col-where-data-st-col-span.css",
+    "name": "refract.base.parts .st-col:where([data-st-col-span=\"4\"]) #1",
+    "key": "refract.base.parts .st-col:where([data-st-col-span=\"4\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "008-composed-part-rule-refract-base-parts-st-col-where-data-st-col-offs.css",
+    "name": "refract.base.parts .st-col:where([data-st-col-offset=\"0\"]) #1",
+    "key": "refract.base.parts .st-col:where([data-st-col-offset=\"0\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "009-composed-part-rule-refract-base-parts-st-col-where-data-st-col-offs.css",
+    "name": "refract.base.parts .st-col:where([data-st-col-offset=\"1\"]) #1",
+    "key": "refract.base.parts .st-col:where([data-st-col-offset=\"1\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "010-composed-part-rule-refract-base-parts-st-col-where-data-st-col-offs.css",
+    "name": "refract.base.parts .st-col:where([data-st-col-offset=\"2\"]) #1",
+    "key": "refract.base.parts .st-col:where([data-st-col-offset=\"2\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "011-composed-part-rule-refract-base-parts-st-col-where-data-st-col-offs.css",
+    "name": "refract.base.parts .st-col:where([data-st-col-offset=\"3\"]) #1",
+    "key": "refract.base.parts .st-col:where([data-st-col-offset=\"3\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "012-composed-part-rule-refract-base-parts-media-width-640px-1.css",
+    "name": "refract.base.parts @media (width >= 640px) #1",
+    "key": "refract.base.parts @media (width >= 640px)",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "013-composed-part-rule-refract-base-parts-media-width-768px-1.css",
+    "name": "refract.base.parts @media (width >= 768px) #1",
+    "key": "refract.base.parts @media (width >= 768px)",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "014-composed-part-rule-refract-base-parts-media-width-1024px-1.css",
+    "name": "refract.base.parts @media (width >= 1024px) #1",
+    "key": "refract.base.parts @media (width >= 1024px)",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "015-composed-part-rule-refract-base-parts-st-grid-cards-1.css",
+    "name": "refract.base.parts .st-grid-cards #1",
+    "key": "refract.base.parts .st-grid-cards",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "016-composed-part-rule-refract-base-parts-media-width-768px-2.css",
+    "name": "refract.base.parts @media (width >= 768px) #2",
+    "key": "refract.base.parts @media (width >= 768px)",
+    "occurrence": 2,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "017-composed-part-rule-refract-base-parts-st-stack-column-1.css",
+    "name": "refract.base.parts .st-stack-column #1",
+    "key": "refract.base.parts .st-stack-column",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "018-composed-part-rule-refract-base-parts-st-stack-bar-1.css",
+    "name": "refract.base.parts .st-stack-bar #1",
+    "key": "refract.base.parts .st-stack-bar",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "019-composed-part-rule-refract-base-parts-media-width-640px-1.css",
+    "name": "refract.base.parts @media (width < 640px) #1",
+    "key": "refract.base.parts @media (width < 640px)",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "020-composed-part-rule-refract-base-parts-st-stack-chip-1.css",
+    "name": "refract.base.parts .st-stack-chip #1",
+    "key": "refract.base.parts .st-stack-chip",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "021-composed-part-rule-refract-base-parts-st-container-1.css",
+    "name": "refract.base.parts .st-container #1",
+    "key": "refract.base.parts .st-container",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "022-composed-part-rule-refract-base-parts-media-width-640px-2.css",
+    "name": "refract.base.parts @media (width >= 640px) #2",
+    "key": "refract.base.parts @media (width >= 640px)",
+    "occurrence": 2,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "023-composed-part-rule-refract-base-parts-media-width-768px-3.css",
+    "name": "refract.base.parts @media (width >= 768px) #3",
+    "key": "refract.base.parts @media (width >= 768px)",
+    "occurrence": 3,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "024-composed-part-rule-refract-base-parts-media-width-1024px-2.css",
+    "name": "refract.base.parts @media (width >= 1024px) #2",
+    "key": "refract.base.parts @media (width >= 1024px)",
+    "occurrence": 2,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  },
+  {
+    "file": "025-composed-part-rule-refract-base-parts-st-container-where-data-st-co.css",
+    "name": "refract.base.parts .st-container:where([data-st-container-variant=\"wide\"]) #1",
+    "key": "refract.base.parts .st-container:where([data-st-container-variant=\"wide\"])",
+    "occurrence": 1,
+    "kind": "composed-part-rule",
+    "layer": "refract.base.parts"
+  }
+]

@@ -4,7 +4,7 @@
 export interface Emit {
   readonly min: boolean;
   /** A rule: its selector list (one item to a line), its lines (declarations and comments). */
-  rule(selectors: string | readonly string[], lines: readonly string[], depth: number): string;
+  rule(selectors: string | readonly string[], lines: readonly string[], depth: number, oneLine?: boolean): string;
   /** An at-rule holding blocks (`@media (hover: hover)`, `@layer x`, `@keyframes y`). */
   at(head: string, blocks: readonly string[], depth: number): string;
   /** Blocks one after another. */
@@ -52,7 +52,7 @@ const declMin = (line: string): string => {
 
 export const pretty: Emit = {
   min: false,
-  rule: (selectors, lines, depth) => `${pad(depth)}${(typeof selectors === "string" ? [selectors] : selectors).join(`,\n${pad(depth)}`)} {\n${lines.map((l) => `${pad(depth + 1)}${l}`).join("\n")}\n${pad(depth)}}`,
+  rule: (selectors, lines, depth, oneLine) => `${pad(depth)}${(typeof selectors === "string" ? [selectors] : selectors).join(oneLine === true ? ", " : `,\n${pad(depth)}`)} {\n${lines.map((l) => `${pad(depth + 1)}${l}`).join("\n")}\n${pad(depth)}}`,
   at: (head, blocks, depth) => `${pad(depth)}${head} {\n${blocks.join("\n\n")}\n${pad(depth)}}`,
   join: (blocks) => blocks.join("\n\n"),
   comment: (text, block, depth) => `${pad(depth)}/* ${text} */\n${block}`,

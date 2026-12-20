@@ -1,0 +1,4 @@
+  .ex-toolbar {
+    display: flex;
+    gap: var(--ex-layout-spacing-gap);
+  }

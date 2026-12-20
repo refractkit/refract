@@ -1,0 +1,4 @@
+  .ex-card-body {
+    display: block;
+    padding: var(--ex-card-pad);
+  }

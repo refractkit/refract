@@ -1,0 +1,5 @@
+  @media (width >= 768px) {
+    .st-container {
+      max-inline-size: 768px;
+    }
+  }

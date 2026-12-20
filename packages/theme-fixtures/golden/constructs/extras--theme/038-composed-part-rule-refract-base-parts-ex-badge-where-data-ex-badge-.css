@@ -1,0 +1,3 @@
+  .ex-badge:where([data-ex-badge-size="roomy"]) {
+    font-weight: var(--ex-typography-font-weight-bold);
+  }

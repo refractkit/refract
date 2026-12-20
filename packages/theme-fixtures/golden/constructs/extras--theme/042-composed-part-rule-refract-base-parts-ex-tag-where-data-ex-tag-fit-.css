@@ -1,0 +1,3 @@
+  .ex-tag:where([data-ex-tag-fit="airy"]) {
+    padding-inline: var(--ex-layout-spacing-lg);
+  }

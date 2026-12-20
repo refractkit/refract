@@ -1,0 +1,33 @@
+  @media (width >= 640px) {
+    .st-col:where([data-st-col-span-sm="1"]) {
+      grid-column-end: span 1;
+    }
+
+    .st-col:where([data-st-col-span-sm="2"]) {
+      grid-column-end: span 2;
+    }
+
+    .st-col:where([data-st-col-span-sm="3"]) {
+      grid-column-end: span 3;
+    }
+
+    .st-col:where([data-st-col-span-sm="4"]) {
+      grid-column-end: span 4;
+    }
+
+    .st-col:where([data-st-col-offset-sm="0"]) {
+      grid-column-start: auto;
+    }
+
+    .st-col:where([data-st-col-offset-sm="1"]) {
+      grid-column-start: 2;
+    }
+
+    .st-col:where([data-st-col-offset-sm="2"]) {
+      grid-column-start: 3;
+    }
+
+    .st-col:where([data-st-col-offset-sm="3"]) {
+      grid-column-start: 4;
+    }
+  }

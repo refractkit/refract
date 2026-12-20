@@ -1,0 +1,7 @@
+  @media (hover: hover) {
+    @media (width >= 768px) {
+      .ex-badge:where([data-ex-badge-size-md="cozy"]:hover) {
+        font-weight: revert-layer;
+      }
+    }
+  }

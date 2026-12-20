@@ -1,0 +1,3 @@
+  :where(.ex-card[data-ex-card-size="sm"]) .ex-card-header {
+    font-size: 0.875rem;
+  }

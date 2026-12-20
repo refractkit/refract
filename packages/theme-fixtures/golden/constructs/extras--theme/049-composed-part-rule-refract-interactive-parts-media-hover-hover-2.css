@@ -1,0 +1,5 @@
+  @media (hover: hover) {
+    .ex-button:where(:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
+      background: var(--ex-colors-brand-soft);
+    }
+  }

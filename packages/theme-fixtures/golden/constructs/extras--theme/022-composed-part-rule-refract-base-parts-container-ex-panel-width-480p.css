@@ -1,0 +1,5 @@
+  @container ex-panel (width >= 480px) {
+    .ex-card-body {
+      gap: var(--ex-layout-spacing-md);
+    }
+  }

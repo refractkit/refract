@@ -1,0 +1,314 @@
+[
+  {
+    "file": "000-layer-statement-layer-statement-1.css",
+    "name": "layer statement #1",
+    "key": "layer statement",
+    "occurrence": 1,
+    "kind": "layer-statement",
+    "layer": null
+  },
+  {
+    "file": "001-token-block-refract-tokens-root-1.css",
+    "name": "refract.tokens :root #1",
+    "key": "refract.tokens :root",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "002-toggle-switch-refract-tokens-root-switches-1.css",
+    "name": "refract.tokens :root :: switches #1",
+    "key": "refract.tokens :root :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "003-token-block-refract-tokens-media-prefers-color-scheme-dark-1.css",
+    "name": "refract.tokens @media (prefers-color-scheme: dark) #1",
+    "key": "refract.tokens @media (prefers-color-scheme: dark)",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "004-toggle-switch-refract-tokens-media-prefers-color-scheme-dark-s.css",
+    "name": "refract.tokens @media (prefers-color-scheme: dark) :: switches #1",
+    "key": "refract.tokens @media (prefers-color-scheme: dark) :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "005-toggle-read-refract-tokens-media-prefers-color-scheme-dark-r.css",
+    "name": "refract.tokens @media (prefers-color-scheme: dark) :: reads #1",
+    "key": "refract.tokens @media (prefers-color-scheme: dark) :: reads",
+    "occurrence": 1,
+    "kind": "toggle-read",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "006-token-block-refract-tokens-data-df-theme-light-1.css",
+    "name": "refract.tokens [data-df-theme=\"light\"] #1",
+    "key": "refract.tokens [data-df-theme=\"light\"]",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "007-toggle-switch-refract-tokens-data-df-theme-light-switches-1.css",
+    "name": "refract.tokens [data-df-theme=\"light\"] :: switches #1",
+    "key": "refract.tokens [data-df-theme=\"light\"] :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "008-toggle-read-refract-tokens-data-df-theme-light-reads-1.css",
+    "name": "refract.tokens [data-df-theme=\"light\"] :: reads #1",
+    "key": "refract.tokens [data-df-theme=\"light\"] :: reads",
+    "occurrence": 1,
+    "kind": "toggle-read",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "009-token-block-refract-tokens-data-df-theme-dark-1.css",
+    "name": "refract.tokens [data-df-theme=\"dark\"] #1",
+    "key": "refract.tokens [data-df-theme=\"dark\"]",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "010-toggle-switch-refract-tokens-data-df-theme-dark-switches-1.css",
+    "name": "refract.tokens [data-df-theme=\"dark\"] :: switches #1",
+    "key": "refract.tokens [data-df-theme=\"dark\"] :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "011-toggle-read-refract-tokens-data-df-theme-dark-reads-1.css",
+    "name": "refract.tokens [data-df-theme=\"dark\"] :: reads #1",
+    "key": "refract.tokens [data-df-theme=\"dark\"] :: reads",
+    "occurrence": 1,
+    "kind": "toggle-read",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "012-token-block-refract-tokens-data-df-tone-accent-1.css",
+    "name": "refract.tokens [data-df-tone=\"accent\"] #1",
+    "key": "refract.tokens [data-df-tone=\"accent\"]",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "013-toggle-switch-refract-tokens-data-df-tone-accent-switches-1.css",
+    "name": "refract.tokens [data-df-tone=\"accent\"] :: switches #1",
+    "key": "refract.tokens [data-df-tone=\"accent\"] :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "014-token-block-refract-tokens-data-df-tone-neutral-1.css",
+    "name": "refract.tokens [data-df-tone=\"neutral\"] #1",
+    "key": "refract.tokens [data-df-tone=\"neutral\"]",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "015-toggle-switch-refract-tokens-data-df-tone-neutral-switches-1.css",
+    "name": "refract.tokens [data-df-tone=\"neutral\"] :: switches #1",
+    "key": "refract.tokens [data-df-tone=\"neutral\"] :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "016-token-block-refract-tokens-data-df-tone-danger-1.css",
+    "name": "refract.tokens [data-df-tone=\"danger\"] #1",
+    "key": "refract.tokens [data-df-tone=\"danger\"]",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "017-toggle-switch-refract-tokens-data-df-tone-danger-switches-1.css",
+    "name": "refract.tokens [data-df-tone=\"danger\"] :: switches #1",
+    "key": "refract.tokens [data-df-tone=\"danger\"] :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "018-token-block-refract-tokens-data-df-size-md-1.css",
+    "name": "refract.tokens [data-df-size=\"md\"] #1",
+    "key": "refract.tokens [data-df-size=\"md\"]",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "019-toggle-switch-refract-tokens-data-df-size-md-switches-1.css",
+    "name": "refract.tokens [data-df-size=\"md\"] :: switches #1",
+    "key": "refract.tokens [data-df-size=\"md\"] :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "020-token-block-refract-tokens-data-df-size-sm-1.css",
+    "name": "refract.tokens [data-df-size=\"sm\"] #1",
+    "key": "refract.tokens [data-df-size=\"sm\"]",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "021-toggle-switch-refract-tokens-data-df-size-sm-switches-1.css",
+    "name": "refract.tokens [data-df-size=\"sm\"] :: switches #1",
+    "key": "refract.tokens [data-df-size=\"sm\"] :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "022-pad-variable-refract-tokens-data-df-size-sm-pads-1.css",
+    "name": "refract.tokens [data-df-size=\"sm\"] :: pads #1",
+    "key": "refract.tokens [data-df-size=\"sm\"] :: pads",
+    "occurrence": 1,
+    "kind": "pad-variable",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "023-token-block-refract-tokens-data-df-size-lg-1.css",
+    "name": "refract.tokens [data-df-size=\"lg\"] #1",
+    "key": "refract.tokens [data-df-size=\"lg\"]",
+    "occurrence": 1,
+    "kind": "token-block",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "024-toggle-switch-refract-tokens-data-df-size-lg-switches-1.css",
+    "name": "refract.tokens [data-df-size=\"lg\"] :: switches #1",
+    "key": "refract.tokens [data-df-size=\"lg\"] :: switches",
+    "occurrence": 1,
+    "kind": "toggle-switch",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "025-pad-variable-refract-tokens-data-df-size-lg-pads-1.css",
+    "name": "refract.tokens [data-df-size=\"lg\"] :: pads #1",
+    "key": "refract.tokens [data-df-size=\"lg\"] :: pads",
+    "occurrence": 1,
+    "kind": "pad-variable",
+    "layer": "refract.tokens"
+  },
+  {
+    "file": "026-reset-refract-reset-before-after-1.css",
+    "name": "refract.reset *, ::before, ::after #1",
+    "key": "refract.reset *, ::before, ::after",
+    "occurrence": 1,
+    "kind": "reset",
+    "layer": "refract.reset"
+  },
+  {
+    "file": "027-reset-refract-reset-where-1.css",
+    "name": "refract.reset :where(*) #1",
+    "key": "refract.reset :where(*)",
+    "occurrence": 1,
+    "kind": "reset",
+    "layer": "refract.reset"
+  },
+  {
+    "file": "028-reset-refract-reset-where-h1-h2-h3-h4-h5-h6-1.css",
+    "name": "refract.reset :where(h1, h2, h3, h4, h5, h6) #1",
+    "key": "refract.reset :where(h1, h2, h3, h4, h5, h6)",
+    "occurrence": 1,
+    "kind": "reset",
+    "layer": "refract.reset"
+  },
+  {
+    "file": "029-reset-refract-reset-where-ul-ol-1.css",
+    "name": "refract.reset :where(ul, ol) #1",
+    "key": "refract.reset :where(ul, ol)",
+    "occurrence": 1,
+    "kind": "reset",
+    "layer": "refract.reset"
+  },
+  {
+    "file": "030-reset-refract-reset-where-img-picture-video-canvas-svg.css",
+    "name": "refract.reset :where(img, picture, video, canvas, svg) #1",
+    "key": "refract.reset :where(img, picture, video, canvas, svg)",
+    "occurrence": 1,
+    "kind": "reset",
+    "layer": "refract.reset"
+  },
+  {
+    "file": "031-reset-refract-reset-where-h1-1.css",
+    "name": "refract.reset :where(h1) #1",
+    "key": "refract.reset :where(h1)",
+    "occurrence": 1,
+    "kind": "reset",
+    "layer": "refract.reset"
+  },
+  {
+    "file": "032-reset-refract-reset-where-h2-1.css",
+    "name": "refract.reset :where(h2) #1",
+    "key": "refract.reset :where(h2)",
+    "occurrence": 1,
+    "kind": "reset",
+    "layer": "refract.reset"
+  },
+  {
+    "file": "033-reset-refract-reset-where-h3-1.css",
+    "name": "refract.reset :where(h3) #1",
+    "key": "refract.reset :where(h3)",
+    "occurrence": 1,
+    "kind": "reset",
+    "layer": "refract.reset"
+  },
+  {
+    "file": "034-reset-refract-reset-where-h4-1.css",
+    "name": "refract.reset :where(h4) #1",
+    "key": "refract.reset :where(h4)",
+    "occurrence": 1,
+    "kind": "reset",
+    "layer": "refract.reset"
+  },
+  {
+    "file": "035-reset-refract-reset-where-h5-1.css",
+    "name": "refract.reset :where(h5) #1",
+    "key": "refract.reset :where(h5)",
+    "occurrence": 1,
+    "kind": "reset",
+    "layer": "refract.reset"
+  },
+  {
+    "file": "036-reset-refract-reset-where-h6-1.css",
+    "name": "refract.reset :where(h6) #1",
+    "key": "refract.reset :where(h6)",
+    "occurrence": 1,
+    "kind": "reset",
+    "layer": "refract.reset"
+  },
+  {
+    "file": "037-globals-refract-globals-rules-root-data-df-theme-1.css",
+    "name": "refract.globals.rules :root, [data-df-theme] #1",
+    "key": "refract.globals.rules :root, [data-df-theme]",
+    "occurrence": 1,
+    "kind": "globals",
+    "layer": "refract.globals.rules"
+  },
+  {
+    "file": "038-globals-refract-globals-rules-body-1.css",
+    "name": "refract.globals.rules body #1",
+    "key": "refract.globals.rules body",
+    "occurrence": 1,
+    "kind": "globals",
+    "layer": "refract.globals.rules"
+  }
+]
