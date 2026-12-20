@@ -63,6 +63,9 @@ export type AdapterInstance = {
   skip?: readonly string[];
   sourceMap?: boolean;
   minify?: boolean;
+  tokens?: "used" | "all" | {
+    keep: readonly string[];
+  };
   banner?: string;
   forcedColors?: boolean;
   readable?: boolean;
@@ -74,7 +77,9 @@ export type AdapterInstance = {
     baked: {
       [k: string]: string;
     };
-  } | readonly string[] | boolean | "inherit" | "isolated" | undefined;
+  } | readonly string[] | boolean | "used" | "all" | {
+    keep: readonly string[];
+  } | "inherit" | "isolated" | undefined;
 };
 /** a budget */
 export type Budget = {

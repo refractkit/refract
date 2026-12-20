@@ -373,9 +373,9 @@ describe("3. one list: dedupe, effective levels, order", () => {
     expect(strict.model).toBeUndefined();
     const overMap = await build(t, { ...NONE, messages: { "build.not-yet": "off" } }, { strict: true });
     expect(errors(overMap)).toEqual(["error[build.not-yet] utilities"]);
-    const content = await build(theme(), { ...NONE, content: ["./src/**/*.tsx"] }, { strict: true });
-    expect(errors(content)).toEqual(["error[build.not-yet] config.content"]);
-    expect((await build(theme(), { ...NONE, content: ["./src/**/*.tsx"] })).messages.find((x) => x.path === "config.content")!.level).toBe("warning");
+    const host = await build(theme(), { ...NONE, root: ":host" }, { strict: true });
+    expect(errors(host)).toEqual(["error[build.not-yet] config.root"]);
+    expect((await build(theme(), { ...NONE, root: ":host" })).messages.find((x) => x.path === "config.root")!.level).toBe("warning");
     // other warnings stay warnings under strict
     const near = await build(theme({ layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } }, gutters: { base: 12, scal: 2 } } }), NONE, { strict: true });
     expect(lines(near)).toContain("warning[shape.near-key] layout.gutters.scal");
@@ -386,19 +386,19 @@ describe("3. one list: dedupe, effective levels, order", () => {
       components: { zeta: { css: { color: ref("colors.nope1") } }, alpha: { css: { color: ref("colors.nope2") } } },
       utilities: true,
     });
-    const r = await build(t, { content: ["./x"], themes: [{ name: "main", theme: t }], adapters: ["css", "scss"] } as never, { adapters: {} });
+    const r = await build(t, { root: ":host", themes: [{ name: "main", theme: t }], adapters: ["css", "scss"] } as never, { adapters: {} });
     const got = lines(r);
     const at = (s: string): number => got.findIndex((l) => l.includes(s));
     const lastConfig = Math.max(...got.map((l, i) => (l.includes("[config.") ? i : -1)));
     const firstTheme = got.findIndex((l) => /\[(ref|shape|build\.(?!not-yet))/.test(l));
     expect(lastConfig).toBeLessThan(firstTheme);
-    expect(got).toContain("warning[build.not-yet] config.content");
+    expect(got).toContain("warning[build.not-yet] config.root");
     expect(at("components.zeta")).toBeLessThan(at("components.alpha")); // the document's order, not the alphabet's
     expect(at("components.alpha")).toBeLessThan(at("adapters[0]") === -1 ? got.length : at("adapters[0]"));
     // the model stops the adapters here (a reference is unknown), so run a clean theme for the trailing check
-    const clean = await build(theme({ utilities: true }), { content: ["./x"], themes: [{ name: "main", theme: theme() }], adapters: ["css", "scss"] } as never);
+    const clean = await build(theme({ utilities: true }), { root: ":host", themes: [{ name: "main", theme: theme() }], adapters: ["css", "scss"] } as never);
     expect(lines(clean).slice(-2)).toEqual(["error[adapter.not-installed] adapters[0]", "error[adapter.not-yet] adapters[1]"]);
-    expect(lines(clean).indexOf("warning[build.not-yet] utilities")).toBeGreaterThan(lines(clean).indexOf("warning[build.not-yet] config.content"));
+    expect(lines(clean).indexOf("warning[build.not-yet] utilities")).toBeGreaterThan(lines(clean).indexOf("warning[build.not-yet] config.root"));
     // every theme message names its theme and its path; config and adapter messages are about the project, so no theme label
     for (const x of r.messages) {
       expect(typeof x.path).toBe("string");
@@ -532,10 +532,10 @@ describe("5. the review's fixes (step 96b)", () => {
 
   it("strict raises build.not-yet and nothing else: config keys are build.not-yet at a config. path; there is no config.not-supported-yet", async () => {
     expect("config.not-supported-yet" in CODES).toBe(false);
-    const warn = await build(theme(), { ...NONE, content: ["./x"] });
-    expect(lines(warn)).toEqual(["warning[build.not-yet] config.content", COUNT]);
-    const strict = await build(theme(), { ...NONE, content: ["./x"] }, { strict: true });
-    expect(errors(strict)).toEqual(["error[build.not-yet] config.content"]);
+    const warn = await build(theme(), { ...NONE, root: ":host" });
+    expect(lines(warn)).toEqual(["warning[build.not-yet] config.root", COUNT]);
+    const strict = await build(theme(), { ...NONE, root: ":host" }, { strict: true });
+    expect(errors(strict)).toEqual(["error[build.not-yet] config.root"]);
     const other = await build(theme({ layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } }, gutters: { base: 12, scal: 2 } } }), NONE, { strict: true });
     expect(lines(other)).toEqual([COUNT, "warning[shape.near-key] layout.gutters.scal"]);
   });
@@ -698,7 +698,7 @@ describe("the examples (build-config, child-themes, brands, states)", () => {
       const r = await build(structuredClone(m["default"]), structuredClone(m["config"]), { packageJson: m["packageJson"], adapters: ADAPTERS });
       const got = lines(r);
       expect(got).toEqual(expect.arrayContaining(["error[adapter.not-yet] adapters[3]", "error[adapter.not-yet] adapters[4]", "error[adapter.not-yet] adapters[1].values"]));
-      expect(got).toContain("warning[build.not-yet] config.content");
+      expect(got).not.toContain("warning[build.not-yet] config.content"); // content is scanned now (step 184)
       expect(got).toContain("warning[build.not-yet] config.themes[0].include");
       expect(got).toContain("warning[build.not-yet] config.adapters[2].shadow");
       expect(got).toContain("warning[build.not-yet] config.adapters[0].sourceMap");

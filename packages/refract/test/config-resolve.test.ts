@@ -32,7 +32,7 @@ describe("95a. defaults, no config, the prefix rule, strictTokens", () => {
       const c = ok(w);
       expect(c).toMatchObject({ strategy: "composed", root: ":root", out: "./refract", alias: "@refract-theme", strictTokens: true, additions: "note", brands: "mode", content: [], prefix: "acme", prefixFrom: "package" });
       expect(c.themes).toEqual([{ name: "theme", theme: "./theme.ts", kind: "unscoped", include: [], linked: false, additions: "note", brands: "mode", messages: {}, out: "./refract", alias: "@refract-theme" }]);
-      expect(c.adapters).toEqual([{ use: "css", name: "css", first: true, subpath: "", themes: ["theme"], minify: false, options: {} }]);
+      expect(c.adapters).toEqual([{ use: "css", name: "css", first: true, subpath: "", themes: ["theme"], minify: false, tokens: "all", options: {} }]);
       expect(c).not.toHaveProperty("link");
       expect(c).not.toHaveProperty("package");
       expect(c).not.toHaveProperty("budget");
@@ -99,10 +99,10 @@ describe("95a. defaults, no config, the prefix rule, strictTokens", () => {
     });
   });
 
-  describe("content and include are accepted and skipped with a warning", () => {
-    it("content", () => {
+  describe("include is accepted and skipped with a warning; content is scanned (no warning)", () => {
+    it("content: kept as written, no notice (the CLI scans it, step 184)", () => {
       const r = resolveConfig({ content: ["./src/**/*.tsx"] }, acme);
-      expect(r.messages).toMatchObject([{ code: "build.not-yet", level: "warning", path: "config.content" }]);
+      expect(r.messages).toEqual([]);
       expect(r.config!.content).toEqual(["./src/**/*.tsx"]);
     });
     it("include, on the entry it is on", () => {
@@ -284,7 +284,7 @@ describe("95b. short forms and per-instance rows", () => {
         { use: "json", out: "docs" },
       ],
     });
-    expect(c.adapters[0]).toEqual({ use: "css", name: "css", first: true, subpath: "public", themes: ["theme"], out: "./public", minify: true, banner: "/* Acme web theme */", options: { files: "components", forcedColors: true, readable: true, sourceMap: true, shadow: "inherit", prefix: "x", skip: ["has"] } });
+    expect(c.adapters[0]).toEqual({ use: "css", name: "css", first: true, subpath: "public", themes: ["theme"], out: "./public", minify: true, banner: "/* Acme web theme */", tokens: "all", options: { files: "components", forcedColors: true, readable: true, sourceMap: true, shadow: "inherit", prefix: "x", skip: ["has"] } });
     expect(c.adapters[1]).toMatchObject({ out: "./docs", minify: false });
     expect(c.adapters[1]).not.toHaveProperty("banner");
   });
@@ -612,10 +612,10 @@ describe("the examples (build-config, child-themes, brands)", () => {
       expect(c.adapters[0]!.options).toEqual({ files: "components" });
       expect(await resolveEx(B + "04-strategy-and-files.ts", "atomic")).toMatchObject({ strategy: "atomic", budget: { classAtoms: 30 } });
     });
-    it("05: content is accepted with a warning that it is not supported yet", async () => {
+    it("05: content is accepted and scanned: no warning", async () => {
       const m = await load(B + "05-utilities-and-content.ts");
       const r = resolveConfig(structuredClone(m["config"]), opts(m));
-      expect(r.messages).toMatchObject([{ code: "build.not-yet", level: "warning", path: "config.content" }]);
+      expect(r.messages).toEqual([]);
       expect(r.config!.content).toEqual(["./src/**/*.{ts,tsx,html}", "./index.html"]);
     });
     it("06: main, admin, kit and docs get the folders, aliases and package the comments give", async () => {
@@ -691,7 +691,7 @@ describe("the examples (build-config, child-themes, brands)", () => {
     it("14: the beast config: eight instances, native with no folder, admin a package, docs its own folder, the entry's messages win", async () => {
       const m = await load(B + "14-beast-mode.ts");
       const r = resolveConfig(structuredClone(m["config"]), opts(m));
-      expect(r.messages.map((x) => [x.code, x.path])).toEqual([["build.not-yet", "config.content"], ["build.not-yet", "config.themes[0].include"]]);
+      expect(r.messages.map((x) => [x.code, x.path])).toEqual([["build.not-yet", "config.themes[0].include"]]);
       const c = r.config!;
       expect(c.adapters.map((a) => a.name)).toEqual(["css", "css-dark", "shadow", "scss", "styled", "json", "json-native", "dtcg"]);
       expect(c.adapters[0]).toMatchObject({ out: "./css", minify: true, banner: "/* Acme */" });

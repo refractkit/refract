@@ -167,7 +167,7 @@ function toggled(model: ThemeModel, core: Core, n: Names, prefix: string, path: 
  * expression in registry order of the values. Planned in full before anything prints: a token that cannot print anywhere (`NotYet`, `NoForm`) is left out of the root and of every block and reported once (Q778), and the
  * toggle lines a mode prints are those of every user-flipped mode a token varies by (Q810, which narrows Q303.1 and Q774: adding an island never changes this file). Only the two typed errors leave a token out; anything else is a bug.
  */
-export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, min = false): Block {
+export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, min = false, untrimmed = false): Block {
   const out: Emit = emitFor(min);
   const entries = core.values(model);
   const n: Names = { core, prefix, rootSize, seedUnit: (path) => seedUnitOf(model, core, path), nameForm: nameFormOf(entries), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
@@ -191,12 +191,15 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   const plan = new Map<string, { root: Decl; blocks: Map<string, Decl> }>(); // token path -> its root declaration and its declaration in the block of each mode value
   const key = (mode: string, value: Mode): string => `${mode}\0${String(value)}`;
   const frames: ValueEntry[] = []; // keyframes tokens: an `@keyframes` block each, no variable
+  // `tokens: "used"` (ADR 0007 decision 8): the paths the instance prints; absent prints every token. Core keeps every keyframes token in it.
+  const wanted = untrimmed ? undefined : model.context.tokens;
   for (const e of entries) {
     const t = tokenOf.get(e.path)!;
     if (e.kind === "keyframes") {
       frames.push(e);
       continue;
     }
+    if (wanted !== undefined && !wanted.has(e.path)) continue;
     try {
       const rootValue = declarationValue(e, n);
       const root: Decl = { text: `${name(e.path)}: ${rootValue};`, value: rootValue, reads: new Set() };
@@ -366,6 +369,7 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     const e = entryOf.get(path);
     const t = tokenOf.get(path);
     if (e === undefined || t === undefined) return undefined; // a kind the instance skips
+    if (model.context.tokens !== undefined && !model.context.tokens.has(path)) return undefined; // left out by `tokens: "used"`
     try {
       const others = ordered.filter((m) => m.name !== mode?.name && (t.dep ?? []).includes(m.name));
       const value = toggled(model, core, n, prefix, path, others, mode === undefined ? {} : { [mode.name]: mode.value }, new Set());

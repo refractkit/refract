@@ -42,7 +42,7 @@ const FAMILY = ["files", "values", "sourceMap", "forcedColors", "readable"] as c
  * listed (a package's own) has its options checked by the adapter itself from M2: the schema accepts them and notes it.
  */
 export const ADAPTER_OPTIONS: Readonly<Record<string, readonly string[]>> = {
-  css: [...EVERY, ...FAMILY, "shadow", "prefix", "derivations"],
+  css: [...EVERY, ...FAMILY, "shadow", "prefix", "derivations", "tokens"],
   scss: [...EVERY, ...FAMILY],
   "styled-components": [...EVERY, "js", "forcedColors"],
   json: [...EVERY],

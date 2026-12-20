@@ -149,7 +149,6 @@ function retheme(seeds, options) {
 
   // ---- values: a colour in one cell (the modes it is read under), from the moved seeds through the same functions the build runs ----
   const modeDefault = (m) => MODES[m].default;
-  const SD_OF = (p) => T[p].seed;
   const memo = {};
   const keyOf = (p, cm) => p + "|" + Object.keys(cm).sort().map((m) => m + "=" + cm[m]).join(",");
   const pickDecl = (p, cm) => {
@@ -163,7 +162,7 @@ function retheme(seeds, options) {
   };
   // which side of a pair a cell reads: the mode's default value is the first, any other the second (Q843: the mode's own values, not a name)
   const sideOf = (p, cm) => {
-    const m = modeNameOf(SD_OF(p));
+    const m = modeNameOf(T[p].seed);
     return (cm[m] === undefined ? modeDefault(m) : cm[m]) === modeDefault(m) ? "light" : "dark";
   };
   const cellFor = (r, cm) => {
@@ -231,14 +230,16 @@ function retheme(seeds, options) {
     return "oklch(" + l + " " + ch + " " + (ch === 0 ? 0 : hueOf(c.h)) + (a >= 1 ? "" : " / " + a) + ")";
   };
   const lengthText = (px, unit) => (unit === "rem" ? digits(Math.round((px / rootPx) * 1e4) / 1e4 || px / rootPx) + "rem" : unit === "px" || unit === "ms" ? digits(px) + unit : digits(px));
+  const sv = (k) => (SD[k].px !== undefined ? SD[k].px : SD[k].value);
   // a seed's text in one cell: a pair on a moded length, number or text seed resolves its side per cell, as a colour does (Q852)
   const seedText = (k, p, cm) => {
     const m = moved[k];
-    const v = m !== undefined ? (m.dark !== undefined && p !== undefined && sideOf(p, cm) === "dark" ? m.dark : m.light) : SD[k].px !== undefined ? SD[k].px : SD[k].value;
+    const v = m !== undefined ? (m.dark !== undefined && p !== undefined && sideOf(p, cm) === "dark" ? m.dark : m.light) : sv(k);
     return SD[k].px !== undefined || typeof SD[k].value === "number" ? lengthText(v, SD[k].unit) : String(v);
   };
-  const baseOf = (sc) => (moved[sc.base] !== undefined ? moved[sc.base].light : SD[sc.base].px !== undefined ? SD[sc.base].px : SD[sc.base].value);
-  const ratioOf = (sc) => (moved[sc.ratio] !== undefined ? moved[sc.ratio].light : SD[sc.ratio].value);
+  const cur = (k) => (moved[k] !== undefined ? moved[k].light : sv(k));
+  const baseOf = (sc) => cur(sc.base);
+  const ratioOf = (sc) => cur(sc.ratio);
   const stepText = (p) => {
     const s = T[p].scale;
     const sc = SC[s];
@@ -317,7 +318,7 @@ function retheme(seeds, options) {
   const own = [];
   const copies = {};
   for (const p in T) {
-    if (!changed.has(p)) continue;
+    if (!changed.has(p) || T[p].off) continue; // a token the sheet left out (tokens: used) is worked out, never written
     const D = depOf(p);
     own.push(T[p].variable + ": " + toggled(p, D, {}) + ";");
     for (const m of D) {
@@ -341,10 +342,13 @@ function retheme(seeds, options) {
   }
   const vars = {};
   for (const k in moved) {
-    const p = tokenOfSeed[k];
-    if (SD[k].live === true && p !== undefined && T[p].dep.length === 0) vars[T[p].variable] = isColour(k) ? spell(moved[k].light) : seedText(k);
+    const t = T[tokenOfSeed[k]];
+    if (SD[k].live === true && t !== undefined && !t.off && t.dep.length === 0) vars[t.variable] = isColour(k) ? spell(moved[k].light) : seedText(k);
   }
   // a live length scale's base also moves the unitless px token its rounded steps read (Q842)
-  for (const s in SC) if (moved[SC[s].base] !== undefined && SD[SC[s].base].live === true && T[s + ".px"] !== undefined) vars[T[s + ".px"].variable] = digits(baseOf(SC[s]));
-  return { css: "@layer " + data.layer + " {\n" + out.join("\n\n") + "\n}\n", vars };
+  for (const s in SC) {
+    const px = T[s + ".px"];
+    if (moved[SC[s].base] !== undefined && SD[SC[s].base].live === true && px !== undefined && !px.off) vars[px.variable] = digits(baseOf(SC[s]));
+  }
+  return { css: out.length > 0 ? "@layer " + data.layer + " {\n" + out.join("\n\n") + "\n}\n" : "", vars };
 }`;

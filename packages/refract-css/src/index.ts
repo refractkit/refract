@@ -71,7 +71,7 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
     const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
     const split = ctx.options["files"] === "components";
     const rules = ruleBlocks(model, core, ctx, deepest, min, split);
-    const derivations = ctx.options["derivations"] === false || ctx.first === false ? undefined : derivationsModule(model, core, ctx, readable);
+    const derivations = ctx.options["derivations"] === false || ctx.first === false ? undefined : derivationsModule(model, core, ctx, readable, model.context.tokens === undefined ? readable : tokenBlock(model, core, ctx.prefix, ctx.rootSize, false, true));
     const head = layerStatement(deepest, min) + sep;
     // theme.css loads before the component files (the anchor classes in it and the parts' own rules tie in refract.base.parts; the part wins when it comes later). A component with no printable rule still gets
     // its file, the statement alone, so an import of it never fails (Q955); the file name is the printed kebab name, so core's name.clash covers case and dash clashes (Q954).

@@ -30,6 +30,16 @@ export interface BuildSummary {
   derivations?: { file: string; raw: number; gzip?: number };
   /** Each CSS instance's main sheet (`theme.css` and the component files): rules, raw bytes, and gzip and brotli when the caller counts them. Absent when no instance printed CSS. */
   css?: CssSummary[];
+  /** Per CSS instance whose `tokens` is `"used"`: the tokens it left out (ADR 0007 decision 8). Absent when every instance printed every token. */
+  trimmed?: TrimReport[];
+}
+
+/** One instance's token trimming: `kept` of `total` tokens printed, `tokens` the left-out paths in the model's order. */
+export interface TrimReport {
+  instance: string;
+  kept: number;
+  total: number;
+  tokens: string[];
 }
 
 /** One island's report (its file's data: `ThemeModel.scope` holds the rest). */

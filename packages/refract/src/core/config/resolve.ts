@@ -11,7 +11,8 @@
 //  - `link` applies to the first unscoped theme only, and its alias is the linked package's name; `package` is top-level (the first theme) or per entry. The alias is never taken
 //    from `package`. Under `link` or `package` the first theme's default `out` is `theme/out` and the package is written at `<out>/manifest` (`packageDir`).
 //  - an adapter instance with no `theme` builds every unscoped theme that has a folder (`themes`); a theme with none of out/alias/package that some instance names has no folder.
-//  - `content` and a theme's `include` are accepted and skipped with a warning until their builds exist.
+//  - `tokens` of an instance: its value, else `all` when a theme it builds has `package` or `link` or the config has no `content`, else `used` (ADR 0007 decision 8); an explicit `used` with no `content` is a note and `all`.
+//  - a theme's `include` is accepted and skipped with a warning until its build exists; `content` is scanned by the CLI.
 import { CODES } from "../messages/index.js";
 import type { Level, Message } from "../messages/index.js";
 import { formatPath, nearest } from "../schema/index.js";
@@ -92,6 +93,10 @@ export interface ResolvedInstance {
   out?: string;
   minify: boolean;
   banner?: string;
+  /** Which tokens a CSS-family instance prints (ADR 0007 decision 8, Q1008, Q1017): `used` only those something reads, `all` every token. The default is `used` in an app build with a `content` scan (no `package` or `link` on a theme it builds), else `all`. */
+  tokens: "used" | "all";
+  /** `tokens: { keep }`: the paths and globs (`*` one segment, `**` any depth) of tokens printed whatever the scan finds, with `tokens` `used`. Absent: none. */
+  keep?: readonly string[];
   /** Every other option as written (files, values, skip, sourceMap, forcedColors, readable, shadow, js, prefix, and a package adapter's own). */
   options: Readonly<Rec>;
 }
@@ -295,9 +300,8 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
     if (t.kind === "island" && t.builtBy !== undefined && options.brands?.[t.builtBy]?.includes(t.name))
       add("name.clash", ["themes", themes.indexOf(t), "name"], `the island ${t.name} has the name of a brand of ${t.builtBy}: both are values of data-${prefix === "" ? "" : `${prefix}-`}brand`, "rename the island or the brand");
 
-  // ---- content and include: accepted, skipped
+  // ---- content (scanned by the CLI) and include (accepted, skipped)
   const content = (w["content"] as string[] | undefined) ?? [];
-  if (content.length > 0) add("build.not-yet", ["config", "content"], "content is not supported yet: the files it lists are not scanned", "remove content for now; the utilities the theme names still print");
   themes.forEach((t, i) => {
     if (t.include.length > 0) add("build.not-yet", ["config", "themes", i, "include"], `include is not supported yet: the partials of ${t.name} are not merged`, "remove include for now, or put the partials' components in the theme itself");
   });
@@ -307,20 +311,30 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
   const withFolder = themes.filter((t) => t.kind === "unscoped" && t.out !== undefined).map((t) => t.name);
   const resolvedInstances: ResolvedInstance[] = instances.map((a, i) => {
     const r: Rec = typeof a === "string" ? { use: a } : (a as Rec);
-    const { use, name, theme, out, minify, banner, ...rest } = r as { use: string; name?: string; theme?: string; out?: string; minify?: boolean; banner?: string } & Rec;
+    const { use, name, theme, out, minify, banner, tokens, ...rest } = r as { use: string; name?: string; theme?: string; out?: string; minify?: boolean; banner?: string; tokens?: "used" | "all" | { keep: string[] } } & Rec;
     const named = theme === undefined ? undefined : themes.find((t) => t.name === theme);
     if (named && named.kind !== "unscoped")
       add("config.scoped-output", ["adapters", i, "theme"], `${theme} is ${named.kind === "island" ? "an island" : "a brand-mode child"}: it prints into the output of ${named.builtBy ?? "the theme that builds it"}, so an adapter instance cannot build from it`, `name ${named.builtBy ?? "the theme that builds it"}, or remove theme`);
+    const builds = theme !== undefined ? [theme] : withFolder;
+    // `used` is the default of an app build: not under `package` or `link` (the variables are the override surface there), and not without a `content` scan to read
+    const published = themes.some((t) => builds.includes(t.name) && (t.package !== undefined || t.linked));
+    const keep = typeof tokens === "object" ? tokens.keep : undefined;
+    const asked = tokens === "used" || keep !== undefined;
+    if (asked && content.length === 0)
+      add("config.tokens-used-without-scan", ["adapters", i, "tokens"], `tokens: ${keep === undefined ? '"used"' : "{ keep }"} is set on ${instanceName(use, name)} and the config has no content to scan: every token is printed`, "list the files that read the variables in content, or remove tokens");
+    const resolvedTokens: "used" | "all" = asked ? (content.length === 0 ? "all" : "used") : tokens === "all" || published || content.length === 0 ? "all" : "used";
     return {
       use,
       name: instanceName(use, name),
       first: false,
       subpath: "",
       ...(theme !== undefined && { theme }),
-      themes: theme !== undefined ? [theme] : withFolder,
+      themes: builds,
       ...(out !== undefined && { out: normalizeFolder(out) }),
       minify: minify ?? false,
       ...(banner !== undefined && { banner }),
+      tokens: resolvedTokens,
+      ...(keep !== undefined && resolvedTokens === "used" && { keep }),
       options: rest,
     };
   });

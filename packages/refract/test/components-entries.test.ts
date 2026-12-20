@@ -250,7 +250,7 @@ describe("140a: the examples lower with no error", () => {
     "components/17-instance-parts.ts": 5,
     "components/18-builder-form.ts": 7,
     // the raw lowering, before the build expands `apply`: only chip's css and hover block and tag's pseudo block (the expansion is apply.test.ts's)
-    "components/19-apply.ts": 3,
+    "components/19-apply.ts": 5,
     "components/20-brands-and-child-themes.ts": 7,
     "components/21-beast-mode.ts": 59,
     "states/01-core-states.ts": 10,

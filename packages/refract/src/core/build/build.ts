@@ -70,7 +70,8 @@ import { namespaceTable, settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameForms, checkNameKinds, kindEntry } from "./kind-check.js";
 import { externalPaths, liveNotLiteral, liveTables, reportLive } from "./live.js";
 import { reportModes, withPadding } from "./padding.js";
-import type { BrandReport, BuildSummary } from "./padding.js";
+import type { BrandReport, BuildSummary, TrimReport } from "./padding.js";
+import { keptBy, usedTokens } from "../model/used.js";
 import { brandChanges, withBrandMode } from "./brand-mode.js";
 import { islandScope } from "./island.js";
 import { classWriter, manifestOf } from "./manifest.js";
@@ -151,6 +152,12 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
    * @internal the CLI fills it
    */
   scoped?: Readonly<Record<string, { raw: unknown; json?: boolean; file?: string; locate?: Locator }>>;
+  /**
+   * What the CLI found scanning the files `content` lists (ADR 0007 decision 8): how many files it read, and the custom-property names it found inside a `var(` (`--x-space-md`). Core never reads a disk: the scan
+   * is the Node side's. With it, a CSS instance whose `tokens` is `"used"` prints only the tokens something reads; without it (or with `files: 0`) every token prints.
+   * @internal the CLI fills it
+   */
+  scan?: { files: number; vars: readonly string[] };
 }
 
 export interface StageTrace {
@@ -993,6 +1000,13 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   const measured: Record<string, { path: string; contents: string | Uint8Array }> = {};
   const printedBy: Record<string, Printed> = {};
   const order = new Map<Message, number>(); // a message about a token the instance can't print sorts with its instance, not at the top
+  // `tokens: "used"` (ADR 0007 decision 8): the tokens something reads, worked out once for every instance that asks, and only when the CLI scanned at least one file
+  const reports: TrimReport[] = [];
+  const trimmed = (keep: ReadonlySet<string>): ReadonlySet<string> | undefined => {
+    const scan = s.options.scan;
+    if (scan === undefined || scan.files === 0 || s.model === undefined) return undefined;
+    return usedTokens(s.model, scan.vars, { prefix: config.prefix, namespaces: namespaceTable(s.grammars.subsystems), named: namedKind([...s.grammars.subsystems, CORE_SUBSYSTEM]), brands: s.brandModels.map((b) => b.model), keep });
+  };
   await Promise.all(
     config.adapters.map(async (instance, i) => {
       if (!instance.themes.includes(theme.name)) return;
@@ -1023,7 +1037,20 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         );
       }
       if (!isDefined(adapter)) return void found.push(msg("adapter.failed", at, `the instance ${instance.name} is not made by defineAdapter`, 'wrap the adapter in defineAdapter({ name, capabilities, print }) from "@refractkit/core/adapter"'));
-      const result = await runInstance(s, adapter, instance, theme, config, at);
+      // only the CSS adapter honours the set so far; M2.2: scss joins when it prints
+      let trim: ReadonlySet<string> | undefined;
+      if (instance.tokens === "used" && use === "css" && adapter.name === "css") {
+        const keep = keptBy(instance.keep ?? [], s.model!.tokens.map((t) => t.path));
+        keep.unmatched.forEach((e) => found.push(msg("config.tokens-keep-unmatched", formatPath(["adapters", i, "tokens", "keep"]), `the keep entry ${JSON.stringify(e)} of the instance ${instance.name} matches no token`, "fix the path or the glob, or remove it")));
+        trim = trimmed(keep.kept);
+        if (trim === undefined && s.options.scan === undefined)
+          found.push(msg("config.tokens-used-without-scan", formatPath(["adapters", i, "tokens"]), `the instance ${instance.name} prints only the tokens something reads, and this build was given no scan of the content files: every token is printed`, "build with the CLI (it scans content), or pass options.scan, or set tokens: \"all\""));
+      }
+      const result = await runInstance(s, adapter, instance, theme, config, at, trim);
+      if (trim !== undefined && result.files !== undefined) {
+        const left = s.model!.tokens.filter((t) => !trim.has(t.path)).map((t) => t.path);
+        reports[i] = { instance: instance.name, kept: s.model!.tokens.length - left.length, total: s.model!.tokens.length, tokens: left };
+      }
       for (const m of result.messages) order.set(m, i);
       found.push(...result.messages);
       if (result.files !== undefined) files[instance.name] = result.files;
@@ -1031,6 +1058,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       if (result.printed !== undefined) printedBy[instance.name] = result.printed;
     }),
   );
+  if (reports.length > 0 && s.summary !== undefined) s.summary = { ...s.summary, trimmed: reports.filter((r) => r !== undefined) };
   // the runtime the helper modules share: printed once, by the class side's writer, into its folder (ADR 0005 decision 4, Q261). Added before the shared-output check below, so a clash with another instance's file is caught there;
   // an adapter that prints its own `_runtime.js` clashes with it and fails alone. It is listed in no `outputs` (the golden manifest has none). A build with no class side (json, styled-components only) prints none (Q980).
   const classSide = classWriter(config.adapters.flatMap((x) => (printedBy[x.name] === undefined || files[x.name] === undefined ? [] : [printedBy[x.name]!])));
@@ -1180,7 +1208,7 @@ const REPORT_LEVELS = ["error", "warning", "note"];
  * reported with its path; a brand reports only what the theme did not), then `print` once per layer (the theme, then each brand with `ctx.brand`). An error from the checks, from `ctx.report` or from a throw
  * leaves the instance with no files (C4); a warning does not. A file's path is the adapter's own: core adds no folder for a brand (Q746), and a path printed twice across the calls fails the instance.
  */
-async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, at: string): Promise<{ messages: Message[]; files?: Files; measured?: { path: string; contents: string | Uint8Array }; printed?: Printed }> {
+async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, at: string, trim?: ReadonlySet<string>): Promise<{ messages: Message[]; files?: Files; measured?: { path: string; contents: string | Uint8Array }; printed?: Printed }> {
   const messages: Message[] = [];
   const failed = (): boolean => messages.some(isError);
   const fail = (problem: string, fix: string): { messages: Message[] } => (messages.push(msg("adapter.failed", at, problem, fix)), { messages });
@@ -1203,10 +1231,10 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     // the rules that `skip` leaves out are not in the adapter's view of the model (as `values()` leaves out the token kinds); the view keeps the registered values of the model it copies
     const views = new Map<readonly Rule[], ThemeModel>();
     const viewOf = (m: ThemeModel): ThemeModel => {
-      if (!m.rules.some((r) => ruleSkipped(r.condition, skip))) return m;
+      if (trim === undefined && !m.rules.some((r) => ruleSkipped(r.condition, skip))) return m;
       const cached = views.get(m.rules);
       if (cached !== undefined && cached.tokens === m.tokens) return cached;
-      const view = Object.freeze({ ...m, rules: Object.freeze(m.rules.filter((r) => !ruleSkipped(r.condition, skip))) }) as ThemeModel;
+      const view = Object.freeze({ ...m, rules: Object.freeze(m.rules.filter((r) => !ruleSkipped(r.condition, skip))), ...(trim !== undefined && { context: Object.freeze({ ...m.context, tokens: trim }) }) }) as ThemeModel;
       registerValues(view, readerOf(m), valuesOf(m));
       views.set(m.rules, view);
       return view;

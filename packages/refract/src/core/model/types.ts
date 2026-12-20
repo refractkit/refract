@@ -747,6 +747,12 @@ export interface Context {
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly instances?: Readonly<Record<string, string>>;
+  /**
+   * The token paths to print, when the instance's `tokens` is `"used"` (ADR 0007 decision 8, Q1008): the tokens a rule, an alias, a structure or a scanned file reads, and what they read. The CSS adapter skips a token whose path is not in it (in every
+   * block: the root, a mode, a brand, an island). Absent: print every token. Set per adapter instance, on the model the instance is handed; the build's own model never holds it. Core hands it only to the CSS adapter so far: another printer never receives it and prints every token.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly tokens?: ReadonlySet<string>;
 }
 
 /** The tokens of one mode value an island's copy block re-declares: the changed tokens whose text in that mode's block differs from the main sheet's same block. */

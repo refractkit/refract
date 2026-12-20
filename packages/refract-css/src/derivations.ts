@@ -13,7 +13,7 @@ import type { Block, DeclRecord } from "./tokens.js";
 type Json = Record<string, unknown>;
 
 /** The data of the module: `{ prefix, layer, rootSize, modes, scopes, seeds, tokens, resolved, ladders, scales }` (the golden's `data`), and the names of the functions it uses. */
-export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext, block: Block): { data: Json; functions: string[] } | undefined {
+export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext, block: Block, full: Block = block): { data: Json; functions: string[] } | undefined {
   const d = model.derivations;
   if (d === undefined) return undefined;
   const prefix = ctx.prefix;
@@ -76,11 +76,13 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
 
   const tokens: Json = {};
   for (const [path, t] of Object.entries(d.tokens)) {
-    const own = block.decls.get(path);
+    // `full` plans every token, `block` the printed ones (`tokens: used` trims the sheet, not the data: `retheme` works out a token the sheet leaves out and writes only the printed ones, Q1034)
+    const own = full.decls.get(path);
     if (own === undefined) continue; // a token the sheet leaves out (reported by the css adapter)
     const records = [...own, ...(islandDecls.get(path) ?? [])].filter((r) => r.mode === undefined || !generated.has(r.mode));
     tokens[path] = {
       variable: name(path),
+      ...(!block.decls.has(path) && { off: true }),
       form: t.form,
       ...(t.seed !== undefined && { seed: t.seed }),
       dep: t.dep.filter((m) => !generated.has(m)),
@@ -164,7 +166,8 @@ const DATA_TYPES = [
   '  | (ResolvedBase & { fn: "chain"; steps: Step[] });',
   "export interface Seed { token: string | null; value?: string | number; px?: number; unit?: string | null; live?: true }",
   'export interface Decl { text?: string; refs?: string[]; value?: string; mode?: string; modeValue?: string | boolean; bind?: true; scope?: string }',
-  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; scale?: string; decls: Decl[] }',
+  "/** `off`: the sheet leaves this token out (tokens: used). retheme works it out and never writes it. */",
+  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; scale?: string; off?: true; decls: Decl[] }',
   'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; px?: number; precision?: number; steps: Record<string, number> }',
   "export interface Data {",
   "  prefix: string;",
@@ -185,8 +188,8 @@ const DATA_TYPES = [
  * The derivations module (ADR 0008 decision 6): `export const data` (the data above), the JS forms of only the functions the data uses (core prints them as self-contained source: nothing is imported), and
  * `retheme` (its source is `retheme-source.ts`, printed as it is, reading the module's own `data` and the table of functions printed above it) and `retheme.apply` (its source is `retheme-apply-source.ts`; M1.T4.S10 part 2). Plain ESM, then its `.d.ts`.
  */
-export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintContext, block: Block): { js: string; dts: string } | undefined {
-  const made = derivationData(model, core, ctx, block);
+export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintContext, block: Block, full: Block = block): { js: string; dts: string } | undefined {
+  const made = derivationData(model, core, ctx, block, full);
   const d = model.derivations;
   if (made === undefined || d === undefined) return undefined;
   // a theme whose seeds have no dependent has nothing to retheme: no module

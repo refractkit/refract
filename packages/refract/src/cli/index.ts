@@ -35,6 +35,7 @@ import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../c
 import { CORE_COMMANDS, coreClaims, lookup, packageDir } from "./commands.js";
 import { loadConfig } from "./config.js";
 import { importConfigModule } from "./load-module.js";
+import { scanContent } from "./scan.js";
 
 // The CLI's version is the package's: `src/cli/` and `dist/cli/` are both two folders under the package.json. (core/version.ts is not reachable from cli/: the import-direction rule.)
 const VERSION = ((): string => {
@@ -135,6 +136,11 @@ const kB = (n: number): string => `${(n / 1000).toFixed(1)} kB`;
 const cssLine = (c: CssSummary): string => `${c.instance}: ${kB(c.raw)}${c.gzip !== undefined ? `, ${kB(c.gzip)} gzip` : ""}${c.brotli !== undefined ? `, ${kB(c.brotli)} brotli` : ""}, ${plural(c.rules, "rule")}`;
 function cssLines(summary: BuildSummary, prefix = ""): string[] {
   return (summary.css ?? []).map((c) => `${prefix}${cssLine(c)}`);
+}
+
+/** The text form of the trimmed tokens: `css: 412 of 640 tokens printed, 228 left out (…)`, one line per instance that left some out. */
+function trimLines(summary: BuildSummary, prefix = ""): string[] {
+  return (summary.trimmed ?? []).filter((t) => t.tokens.length > 0).map((t) => `${prefix}${t.instance}: ${t.kept} of ${t.total} tokens printed, ${t.tokens.length} left out (refract build --json lists them; tokens: { keep } or "all" keeps them)`);
 }
 
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
@@ -387,6 +393,21 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const wantTheme = (t: ResolvedTheme): boolean => only === undefined || only.themes.length === 0 ? true : only.themes.includes(t.name);
   const built = rc.themes.filter((t) => t.kind === "unscoped" && t.out !== undefined && wantTheme(t));
   const seen = new Set(messages.map(keyOf));
+  // the files `content` lists, read for `var(--<prefix>-…)`: only when some CSS instance trims (ADR 0007 decision 8); a glob that matches nothing is a warning naming it
+  let scan: ReturnType<typeof scanContent> | undefined;
+  if (rc.content.length > 0 && rc.adapters.some((a) => a.tokens === "used")) {
+    // the build's own output is never scanned: an old theme.css holds every variable
+    const outFolders = rc.themes.flatMap((t) => [t.out, t.packageDir]).filter((f): f is string => f !== undefined).map((f) => (isAbsolute(f) ? relative(cwd, f) : f));
+    scan = scanContent(cwd, rc.content, rc.prefix, outFolders);
+    for (const g of scan.unmatched) messages.push({ code: "cli.content-no-match", level: "warning", path: "config.content", problem: `the content glob ${JSON.stringify(g)} matches no file`, fix: "fix the glob (it is relative to the config folder), or remove it" });
+    if (scan.files === 0) messages.push({ code: "cli.content-no-files", level: "warning", path: "config.content", problem: "content reads no file, so no token is trimmed: every token is printed", fix: "list the folders or globs of the files that read the variables (relative to the config folder)" });
+    const said = new Set<string>();
+    for (const p of scan.partial) {
+      if (said.has(p.file)) continue;
+      said.add(p.file);
+      messages.push({ code: "cli.content-partial-name", level: "warning", path: "config.content", problem: `${p.file} holds ${JSON.stringify(p.text)}, a variable name that ends in "-" (built at run time?): it is not read as a name`, fix: "write the whole name somewhere in the files, or keep the tokens with tokens: { keep: [...] }", file: p.file });
+    }
+  }
   const summaries: ({ theme: string } & BuildSummary)[] = [];
   const results: { theme: ResolvedTheme; result: BuildResult }[] = [];
   const toMessage = (m: Message): Message => {
@@ -424,6 +445,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       adapters,
       json: src.json,
       strict: flags.strict,
+      ...(scan !== undefined && { scan: { files: scan.files, vars: scan.vars } }),
       gzipSize: (bytes) => gzipSync(bytes, { level: 9 }).length,
       brotliSize: (bytes) => brotliCompressSync(bytes, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } }).length,
       ...(defaultTheme !== undefined && { defaultTheme }),
@@ -441,7 +463,20 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       messages.push(m);
     }
     results.push({ theme: t, result });
-    if (result.summary !== undefined) summaries.push({ theme: t.name, ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
+    // a scanned name no printed file holds names no token: a typo, or a variable of another system
+    if (scan !== undefined && scan.files > 0 && result.model !== undefined) {
+      const known = new Set<string>();
+      for (const text of [...Object.values(result.outputs).flatMap((f) => Object.values(f)), ...Object.values(result.files)]) if (typeof text === "string") for (const m of text.matchAll(/--[\p{L}\p{N}_-]+/gu)) known.add(m[0]);
+      for (const v of scan.vars)
+        if (!known.has(v)) {
+          const m: Message = { code: "cli.content-unknown-var", level: "warning", path: "config.content", problem: `${scan.where[v]} reads ${v}, which no token or printed variable is called`, fix: "check the name, or remove it", file: scan.where[v]! };
+          if (!seen.has(keyOf(m))) {
+            seen.add(keyOf(m));
+            messages.push(m);
+          }
+        }
+    }
+    if (result.summary !== undefined) summaries.push({ theme: t.name, ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
 
   // the files: the package writer places them (core's modules and the derivations module at the folder root, each instance's files under its folder, `raw.js`, and `package.json` under `link` or `package`);
@@ -483,7 +518,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const code = messages.some((m) => m.level === "error") ? 1 : 0;
   const outs = wroteTo;
   const out = outs[0] ?? rc.out;
-  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
+  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");
   return finish(r, code, messages, { files, out, summary: { themes: summaries } }, summaryText);
 }

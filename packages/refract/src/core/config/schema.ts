@@ -126,6 +126,15 @@ const AdapterInstance = def("AdapterInstance", () =>
       skip: opt(arr(str())),
       sourceMap: opt(bool()),
       minify: opt(bool()),
+      tokens: opt(
+        choice(
+          [
+            [{ type: "string" }, oneOf(["used", "all"], { msg: () => ({ problem: 'tokens takes "used", "all" or { keep: [...] }', fix: 'write tokens: "used" to print only the tokens something reads, tokens: "all", or tokens: { keep: ["colors.brand.**"] }' }) })],
+            [{ type: "object" }, obj({ keep: req(arr(nonEmpty("a token path or glob", 'write a dotted path ("colors.accent") or a glob ("colors.brand.*", "layout.**")'))) }, { what: "a tokens object" })],
+          ],
+          { expect: 'tokens: "used", "all" or { keep: ["<path or glob>"] }' },
+        ),
+      ),
       banner: opt(str({ what: "the banner text", typeHint: (v) => (v === true || isObj(v) ? "write the banner text as a string" : undefined) })),
       forcedColors: opt(bool()),
       readable: opt(bool()),
