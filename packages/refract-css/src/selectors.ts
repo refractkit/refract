@@ -5,7 +5,7 @@
 // key stays bare. Keys in C10's order (data, aria, axis, state, env `:dir()`, has), then the negation (Q238).
 import { attributeName, className, kebab, modeAttributeName } from "@theme-registry/refract/adapter";
 import { selectorItems } from "./specificity.js";
-import type { Condition, Container, Context, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, SurfaceSubjects, Subject, Within } from "@theme-registry/refract/adapter";
+import type { Condition, Container, Context, Core, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, SurfaceSubjects, Subject, ThemeModel, Within } from "@theme-registry/refract/adapter";
 
 /**
  * One selector of a printed rule and the at-rules it sits in, outermost first (`"@media (hover: hover)"`, `"@media (width >= 768px)"`, `"@container ex-panel (width >= 480px)"`), each its own block (C20b). The order is fixed: the
@@ -161,17 +161,20 @@ function compound(pieces: readonly Piece[], tail: string, negate: string): strin
   return pieces.map((p) => text(p, negate)).join("") + tail;
 }
 
-/** The subject of a `has`: `:has(<part class><axis><aria><state>)`; no part reads the component's root. `part` is qualified (`card.root`, `button.input`). One alternative per half (Q496). */
+/**
+ * The subject of a `has`: `:has(<part class><axis><aria><state>)`; `part` is qualified (`card.root`, `button.input`). Without a part it reads any descendant (`:has(:focus-visible)`, Q943; the examples'
+ * components/15-relations.ts). One alternative per half (Q496).
+ */
 function hasPiece(subject: Subject, context: Context, ownerComponent: string, prefix: string): Piece {
-  const [component, part] = subject.part === undefined ? [ownerComponent, "root"] : subject.part.includes(".") ? (subject.part.split(".") as [string, string]) : [ownerComponent, subject.part];
-  const base = `.${className(component, { prefix, part })}`;
+  const [component, part] = subject.part === undefined ? [ownerComponent, undefined] : subject.part.includes(".") ? (subject.part.split(".") as [string, string]) : [ownerComponent, subject.part];
+  const base = part === undefined ? "" : `.${className(component, { prefix, part })}`;
   const pieces: Piece[] = [];
   for (const [n, v] of Object.entries(subject.aria ?? {})) pieces.push([{ sel: attr(`aria-${n}`, v), hover: false }]);
   for (const [axis, v] of Object.entries(subject.axis ?? {})) pieces.push(axisPiece(context, `components.${component}`, component, axis, v, prefix));
   pieces.push(...statePieces(subject.state ?? {}, context.vocabulary.states));
   const tail = negation(subject.state?.not, context.vocabulary.states);
   const { rest, hover } = halves(pieces);
-  const one = (ps: Piece[], h: boolean): Alt => ({ sel: `:has(${base}${ps.map((p) => text(p, "")).join("")}${tail})`, hover: h });
+  const one = (ps: Piece[], h: boolean): Alt => ({ sel: `:has(${`${base}${ps.map((p) => text(p, "")).join("")}${tail}` || "*"})`, hover: h });
   return [...(rest ? [one(rest, false)] : []), ...(hover ? [one(hover, true)] : [])];
 }
 
@@ -383,4 +386,28 @@ export function printPartRule(rule: Rule, context: Context, prefix: string): Pri
   if (rest !== undefined) out.push({ selector: written(rest), wrappers: wrap });
   if (hover !== undefined) out.push({ selector: written(hover), wrappers: [HOVER_MEDIA, ...wrap] });
   return out;
+}
+
+/** What `selector` takes besides the rule, the model and core: the prefix, the strategy (`composed`; `atomic` is M4.1), and the config's root for `themeSurface` and the scoped floor (default `:root`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+export interface SelectorOptions {
+  prefix: string;
+  strategy?: "composed" | "atomic";
+  root?: string;
+}
+
+/**
+ * Returns the rule's selectors, each with its at-rules outermost first (`PrintedSelector[]`), the hover-media half first (it leads an `any` in canonical state order, the golden's); `undefined` for a rule
+ * holding `mode` (it prints through variables). ADR 0010 decision 10's `selector`, the CSS family's own helper, mirroring `layerOf(rule, model)`: a component part's selector (`printPartRule`: the part
+ * class with its condition in one `:where()`, a `within` read plain or chained and nesting-safe per its `read` form) or a global rule's (`printGlobalRule`), with the context, the surface subjects
+ * (`core.surfaceSubjects`) and the islands taken from the model, so `themeSurface` always lists every subject. A mixin's rule has no selector (it prints folded into its parts, `compose`); structures'
+ * selectors print with a later step: both throw, as does `atomic`.
+ * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+ */
+export function selector(rule: Rule, model: ThemeModel, core: Pick<Core, "surfaceSubjects">, options: SelectorOptions): PrintedSelector[] | undefined {
+  const { prefix, strategy = "composed" } = options;
+  if (strategy !== "composed") throw new Error(`strategy ${JSON.stringify(strategy)} is not printed yet: atomic arrives in a later release (M4.1); use "composed"`);
+  const kind = rule.owner.kind;
+  if (kind !== "part" && kind !== "global") throw new Error(`selector() prints part and global rules; ${rule.source} is a ${kind} rule (${kind === "mixin" ? "it prints folded into the parts that use it, core.compose" : "structures print with a later step"})`);
+  const out = kind === "part" ? printPartRule(rule, model.context, prefix) : printGlobalRule(rule, model.context, prefix, { subjects: core.surfaceSubjects(model), ...(options.root !== undefined && { root: options.root }) });
+  return out === undefined ? undefined : [...out].sort((a, b) => Number(b.wrappers[0] === HOVER_MEDIA) - Number(a.wrappers[0] === HOVER_MEDIA));
 }

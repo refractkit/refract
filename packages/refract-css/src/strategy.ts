@@ -1,6 +1,6 @@
 // The strategy result (ADR 0007 decision 1, ADR 0001 §5 "Strategies"; plan M1.T6.S2; Q257): `(model, core, ctx) → { rules, classMap }`, mirroring `print`, computed from core's `compose` (the
 // helper comes through `core`, Q725) and printed by the CSS (and later SCSS) printers. `composed`: one class per part, every declaration its mixins and own entries give folded in, its axis values,
-// states and breakpoints as `:where()` attribute and state rules on that class (`printPartRule`). `atomic` is M4.1.
+// states and breakpoints as `:where()` attribute and state rules on that class (`selector`). `atomic` is M4.1.
 //
 // `rules` is in print order (Q940, the golden's): by layer (each band's `parts`, then its `instances`, then `refract.env.parts`), then by `core.cascadeKey` (the condition's key tuple, one order
 // for every part, ADR 0007 decision 6); ties across parts by the `at` range's edges, then part order (P4); inside one part two rules with one key reading the same axes with different
@@ -8,7 +8,8 @@
 // Inside a rule the component variables print first (`--…`, the golden's), then the declarations in composed order; `compose` itself keeps the authored order.
 import { className } from "@theme-registry/refract/adapter";
 import type { Core, PrintContext, Rule, ThemeModel } from "@theme-registry/refract/adapter";
-import { printPartRule } from "./selectors.js";
+import { layerNames } from "./layers.js";
+import { selector } from "./selectors.js";
 import type { PrintedSelector } from "./selectors.js";
 
 /** One rule to print: its layer, the part it styles (`button.root`), its selectors with their at-rules, and the composed rule (its declarations and varyings, `partDeclarations`). */
@@ -24,15 +25,43 @@ export interface StrategyResult {
   readonly classMap: Readonly<Record<string, string>>;
 }
 
-const HOVER = "@media (hover: hover)";
-const BANDS = ["base", "interactive", "selected", "invalid-disabled"];
-const LAYERS = [...BANDS.flatMap((b) => [`refract.${b}.parts`, `refract.${b}.instances`]), "refract.env.parts"];
 const A11Y = new Set(["reduced-motion", "motion-safe", "forced-colors", "more-contrast"]);
-/** The layer of a part rule (ADR 0007 decision 6): `refract.env.parts` for an accessibility env, else its band's `instances` for an instance part (`context.instances`), else its band's `parts`. */
+const a11y = (r: Rule): boolean => (r.condition.env ?? []).some((e) => typeof e === "string" && A11Y.has(e));
+
+/**
+ * The one leaf layer of a rule (ADR 0007 decision 6, ADR 0004 decision 7), for every rule kind a CSS printer writes:
+ * - a component part: `refract.env.parts` for an accessibility env (`dir` and `print` sort in their band), else its band's `instances` for an instance part (`context.instances`), else its band's `parts`;
+ * - a structure (owner kind `structural`, ADR 0005 decision 8): like a part, in `refract.<band>.parts`;
+ * - a global: the reset in `refract.reset`, the reduced-motion floor in `refract.env.floor`, an element's (or `themeSurface`'s) accessibility entry in `refract.env.globals`, the rest in `refract.globals.rules`.
+ * A mixin's rule has none: it prints folded into the parts that use it (`compose`). Scoped islands' rules (`<band>.scopes.dN`) are T6.S5's.
+ * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+ */
 export function layerOf(r: Rule, model: ThemeModel): string {
-  if ((r.condition.env ?? []).some((e) => typeof e === "string" && A11Y.has(e))) return "refract.env.parts";
+  const kind = r.owner.kind;
+  if (kind === "global") {
+    if (r.owner.path.startsWith("globals.reset.")) return "refract.reset";
+    if (r.owner.path === "globals.reducedMotion" || r.owner.path.startsWith("globals.reducedMotion.")) return "refract.env.floor";
+    return a11y(r) ? "refract.env.globals" : "refract.globals.rules";
+  }
+  if (kind === "mixin") throw new Error(`the rule ${r.source} is a mixin's: it prints folded into the parts that use it (core.compose), never in a layer of its own`);
+  if (a11y(r)) return "refract.env.parts";
+  if (kind === "structural") return `refract.${r.band}.parts`;
   const part = `${r.owner.path.slice("components.".length)}.${r.part ?? "root"}`;
   return `refract.${r.band}.${model.context.instances?.[part] !== undefined ? "instances" : "parts"}`;
+}
+
+/**
+ * The build-time check of ADR 0007 decision 6 (P2): every printed rule sits in a leaf layer of the statement, never in one that has sub-layers (a layer's own rules beat its sub-layers whatever the
+ * statement says) and never in a name the statement lacks. Throws on the first rule that does, naming it and the layer.
+ * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+ */
+export function checkLayers(rules: readonly { readonly layer: string; readonly rule: Pick<Rule, "source"> }[], depth = 1): void {
+  const names = layerNames(depth);
+  for (const { layer, rule } of rules) {
+    if (names.some((n) => n.startsWith(`${layer}.`)))
+      throw new Error(`the rule ${rule.source} would print in ${layer}, a layer with sub-layers: its own rules would beat every sub-layer whatever the order statement says (ADR 0007 decision 6); a printer puts it in a leaf layer (layerOf)`);
+    if (!names.includes(layer)) throw new Error(`the rule ${rule.source} would print in ${layer}, a layer the order statement does not name (ADR 0007 decision 6)`);
+  }
 }
 
 /** The component variables first, the rest in order; each varying keeps its place before the declaration it stood before. */
@@ -47,17 +76,29 @@ function varsFirst(r: Rule): Rule {
 export function strategyResult(model: ThemeModel, core: Core, ctx: Pick<PrintContext, "prefix">, strategy: "composed" | "atomic" = "composed"): StrategyResult {
   if (strategy !== "composed") throw new Error(`strategy ${JSON.stringify(strategy)} is not printed yet: atomic arrives in a later release (M4.1); use "composed"`);
   const prefix = ctx.prefix;
+  const classMap: Record<string, string> = Object.fromEntries(core.parts(model).map((p) => [p, className(p.slice(0, p.indexOf(".")), { prefix, part: p.slice(p.indexOf(".") + 1) })]));
+  return { rules: printOrder(model, core, core.compose(model), prefix), classMap };
+}
+
+const cmpText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The composed part rules as `StrategyRule`s in print order (Q940; the order `strategyResult` documents), whatever order `composed` comes in: rules the cascade keys leave tied print in identity
+ * order (ADR 0004 decision 7, question 139: it fixes only the bytes): the part's place in `core.parts` (owner path, then part), then `Rule.order`, then the rule's source path. Each layer is checked
+ * (`checkLayers`). Internal: `strategyResult` calls it; exported for the identity-order test.
+ * @internal
+ */
+export function printOrder(model: ThemeModel, core: Core, composed: readonly Rule[], prefix: string): StrategyRule[] {
   const parts = core.parts(model);
-  const classMap: Record<string, string> = Object.fromEntries(parts.map((p) => [p, className(p.slice(0, p.indexOf(".")), { prefix, part: p.slice(p.indexOf(".") + 1) })]));
+  const names = layerNames();
   type Row = StrategyRule & { at: number; key: readonly number[]; layerAt: number };
   const rows: Row[] = [];
-  for (const rule of core.compose(model)) {
+  for (const rule of composed) {
     if (rule.owner.kind !== "part") continue;
     const part = `${rule.owner.path.slice("components.".length)}.${rule.part ?? "root"}`;
-    const selectors = printPartRule(rule, model.context, prefix);
+    const selectors = selector(rule, model, core, { prefix });
     const layer = layerOf(rule, model);
-    // the hover half first: it leads an `any` in canonical state order (the golden's, extras card header)
-    if (selectors !== undefined) rows.push({ layer, part, selectors: [...selectors].sort((a, b) => Number(b.wrappers[0] === HOVER) - Number(a.wrappers[0] === HOVER)), rule: varsFirst(rule), at: parts.indexOf(part), key: core.cascadeKey(model, rule), layerAt: LAYERS.indexOf(layer) });
+    if (selectors !== undefined) rows.push({ layer, part, selectors, rule: varsFirst(rule), at: parts.indexOf(part), key: core.cascadeKey(model, rule), layerAt: names.indexOf(layer) });
   }
   // the axes a rule reads (own, and a `within` of its own component) as [axis order, value index], in axis order
   const axesOf = (r: Rule): [number, number][] => {
@@ -86,7 +127,7 @@ export function strategyResult(model: ThemeModel, core: Core, ctx: Pick<PrintCon
       if (ea[0] !== eb[0] || ea[1] !== eb[1]) return ea[0] - eb[0] || ea[1] - eb[1];
       for (let i = 0; i < xa.length; i++) if (xa[i]![1] !== xb[i]![1]) return xa[i]![1] - xb[i]![1];
     }
-    return a.order - b.order;
+    return a.order - b.order || cmpText(a.source, b.source) || cmpText(JSON.stringify(a.condition), JSON.stringify(b.condition));
   };
   // each part in its own order (the key, then the axis values as written, then `Rule.order`); the parts merged by their next rule: layer, key, `at` edges, part order
   const byPart = new Map<number, Row[]>();
@@ -102,5 +143,7 @@ export function strategyResult(model: ThemeModel, core: Core, ctx: Pick<PrintCon
     const q = queues.filter((x) => x.length > 0).reduce((best, x) => (head(x[0]!, best[0]!) < 0 ? x : best));
     merged.push(q.shift()!);
   }
-  return { rules: merged.map(({ at: _a, key: _k, layerAt: _l, ...r }) => r), classMap };
+  const out = merged.map(({ at: _a, key: _k, layerAt: _l, ...r }) => r);
+  checkLayers(out);
+  return out;
 }

@@ -10,7 +10,9 @@ export { exprText } from "./expression.js";
 export { layerNames, layerStatement } from "./layers.js";
 export { derivationData, derivationsModule } from "./derivations.js";
 export { scopeBlock, tokenBlock } from "./tokens.js";
-export { layerOf, strategyResult } from "./strategy.js";
+export { checkLayers, layerOf, strategyResult } from "./strategy.js";
+export { selector } from "./selectors.js";
+export type { PrintedSelector, SelectorOptions } from "./selectors.js";
 export type { StrategyResult, StrategyRule } from "./strategy.js";
 
 /** The kinds this adapter prints. transition, gradient, animation and keyframes are not here: a theme with one fails the instance by the capability check, naming it, until the step that prints them (`skip` accepts the gap). */

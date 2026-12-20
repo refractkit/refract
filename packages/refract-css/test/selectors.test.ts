@@ -166,14 +166,14 @@ describe("the printers", () => {
     expect(specificityOf((await print({ state: { all: ["pressed"] } }))![0]!.selector)).toEqual([0, 1, 0]);
     expect((await print({ pseudo: "before" }))![0]!.selector).toBe(".df-b::before");
   });
-  it("has: with a part, without one (the component's root), another component's part, with its own keys", async () => {
+  it("has: with a part, without one (any descendant, Q943), another component's part, with its own keys", async () => {
     expect(await print({ has: { part: "b.icon", state: { all: ["checked"] } } })).toEqual([{ selector: ".df-b:where(:has(.df-b-icon:is(:checked, [aria-checked=\"true\"])))", wrappers: [] }]);
-    expect(await print({ has: { state: { all: ["focusVisible"] } } })).toEqual([{ selector: ".df-b:where(:has(.df-b:focus-visible))", wrappers: [] }]);
+    expect(await print({ has: { state: { all: ["focusVisible"] } } })).toEqual([{ selector: ".df-b:where(:has(:focus-visible))", wrappers: [] }]);
     expect(await print({ has: { part: "card.root", aria: { expanded: "true" } } })).toEqual([{ selector: ".df-b:where(:has(.df-card[aria-expanded=\"true\"]))", wrappers: [] }]);
     expect(await print({ has: { part: "b.icon", axis: { size: "md" } } })).toEqual([{ selector: ".df-b:where(:has(.df-b-icon[data-df-b-size=\"md\"]))", wrappers: [] }]);
   });
   it("a hover inside a has puts the rule in the media", async () => {
-    expect(await print({ has: { state: { all: ["hover"] } } })).toEqual([{ selector: ".df-b:where(:has(.df-b:hover))", wrappers: ["@media (hover: hover)"] }]);
+    expect(await print({ has: { state: { all: ["hover"] } } })).toEqual([{ selector: ".df-b:where(:has(:hover))", wrappers: ["@media (hover: hover)"] }]);
   });
   it("an empty prefix drops the segment", async () => {
     expect(printPartRule(rule({ axis: { kind: "soft" } }), await ctx(), "")).toEqual([{ selector: ".b:where([data-b-kind=\"soft\"])", wrappers: [] }]);

@@ -246,7 +246,7 @@ Nothing new is moded and nothing folds per mode; `fluid` is skipped, so the spac
   "`min` ascending, `max` descending" is kept inside each kind. Two such entries can only both match where they
   intersect, which the overlap error already covers.
 - **P17.** The two halves of a split `any` (or alias) print hover half first, then the rest, at the same position.
-- **P18.** The floor's selector and body: `*, *::before, *::after { animation-duration: 0.01ms;
+- **P18.** The floor's selector and body: `*, ::before, ::after { animation-duration: 0.01ms;
   animation-iteration-count: 1; transition-duration: 0.01ms; scroll-behavior: auto; }`, 0.1's block without
   `!important`.
 - **P19.** `fonts.css` starts with the same layer statement as `theme.css`.

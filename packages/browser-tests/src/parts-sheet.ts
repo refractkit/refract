@@ -1,17 +1,15 @@
-// TEST-ONLY, replaced by M1.T6.S5's printer. Limits: no mixins (a rule holding `use` throws), no instances, no scopes, the anchor form only (the `.<prefix>-<component>-<part>` selectors `printPartRule` writes). refract-css does not print
-// component rules into the sheet yet, so the component fixtures (M1.T5.S11) print the model's part rules here, from the two functions the printer will use (`printPartRule` for the selectors, `partDeclarations` for the lines).
+// TEST-ONLY, replaced by M1.T6.S5's printer. Limits: no mixins (a rule holding `use` throws), no scopes, the anchor form only (the `.<prefix>-<component>-<part>` selectors `selector` writes). refract-css does not print
+// component rules into the sheet yet, so the component fixtures (M1.T5.S11) print the model's part rules here, from the functions the printer will use (`selector` for the selectors, `layerOf` for the layer, `partDeclarations` for the lines).
 // The oracle stays the model (`resolve`), never this text.
-// Layers (ADR 0007 decision 6, C38): a rule sits in `refract.<band>.parts`; a rule holding an `env` condition sits in `refract.env.parts`. The layers are already named by the sheet's layer statement, so appending
+// Layers (ADR 0007 decision 6, C38): refract-css's `layerOf` (its band's `parts` or `instances`, `refract.env.parts` for an accessibility env). The layers are already named by the sheet's layer statement, so appending
 // `@layer <name> { ... }` blocks after the sheet does not reorder them; inside a layer the rules print in `Rule.order`.
-import type { Rule } from "@theme-registry/refract/adapter";
 import { resolve } from "@theme-registry/refract/query";
 import type { PartContext } from "@theme-registry/refract/query";
 import type { Page } from "playwright-core";
 import { partDeclarations } from "../../refract-css/src/parts.ts";
-import { containerRules, printPartRule } from "../../refract-css/src/selectors.ts";
+import { containerRules, selector } from "../../refract-css/src/selectors.ts";
+import { layerOf } from "../../refract-css/src/strategy.ts";
 import type { Sheet } from "./fixture.ts";
-
-const layerOf = (r: Rule): string => (r.condition.env !== undefined && r.condition.env.length > 0 ? "refract.env.parts" : `refract.${r.band}.parts`);
 
 /** The part rules of the model as CSS: one `@layer` block per layer, rules in `Rule.order`; a rule whose selector the printer cannot print (it holds `mode`, which prints through variables) is left out. */
 export function partsSheet(sheet: Sheet): string {
@@ -22,12 +20,12 @@ export function partsSheet(sheet: Sheet): string {
     if (r.use !== undefined && r.use.length > 0) throw new Error(`parts-sheet.ts prints no mixins: ${r.source} uses ${r.use.join(", ")}`);
     const lines = partDeclarations(r, model, core, { core, prefix, rootSize: model.context.rootSize });
     if (lines.length === 0) continue;
-    const printed = printPartRule(r, model.context, prefix);
-    if (printed === undefined) throw new Error(`printPartRule printed nothing for ${r.source} (a rule this helper cannot place; it is not a mode carrier)`);
+    const printed = selector(r, model, core, { prefix });
+    if (printed === undefined) throw new Error(`selector printed nothing for ${r.source} (a rule this helper cannot place; it is not a mode carrier)`);
     for (const p of printed) {
       const body = `${p.selector} {\n${lines.map((l) => `  ${l}`).join("\n")}\n}`;
       const wrapped = [...p.wrappers].reverse().reduce((inner, w) => `${w} {\n${inner}\n}`, body);
-      const name = layerOf(r);
+      const name = layerOf(r, model);
       byLayer.set(name, [...(byLayer.get(name) ?? []), wrapped]);
     }
   }
