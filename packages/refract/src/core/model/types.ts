@@ -729,6 +729,21 @@ export interface Context {
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly queryUnit: "px" | "em" | "rem";
+  /**
+   * The containers in the order a container refinement ranks them (Q433): `containers` as written, then the ones a component names after itself (`container: true`), by name. Set by the build; `compose` reads it (Q939).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly containerOrder?: readonly string[];
+  /**
+   * The components marked `nests: true` (ADR 0004 decision 1): a same-component `within` read prints the child chain. Set by the build; `compose` reads it (Q939).
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly nests?: readonly string[];
+  /**
+   * The instance parts (ADR 0005 decision 4): a qualified part (`rail.item`) → the component whose root it sits on (`button`). Its rules print in `refract.<band>.instances`.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly instances?: Readonly<Record<string, string>>;
 }
 
 /** The tokens of one mode value an island's copy block re-declares: the changed tokens whose text in that mode's block differs from the main sheet's same block. */

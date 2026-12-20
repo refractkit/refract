@@ -9,44 +9,23 @@ import type { Message } from "../messages/index.js";
 import { canonicalize, conditionText } from "./condition.js";
 import { textOptions } from "./places.js";
 import type { Placed, PlacedPart } from "./places.js";
+import { descendants, horizontalOf, SHORTHANDS } from "./longhands.js";
 import { BANDS } from "./types.js";
 import type { Condition, Context } from "./types.js";
 
 const SIDES = ["Top", "Right", "Bottom", "Left", "Inline", "Block", "InlineStart", "InlineEnd", "BlockStart", "BlockEnd"];
-/** A paint shorthand's paint longhands (stylelint's shorthand-overrides idea): setting the shorthand sets them. */
-const COVERS: Readonly<Record<string, readonly string[]>> = {
-  background: ["backgroundColor", "backgroundImage"],
-  border: ["borderColor", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderInline", "borderBlock"],
-  borderColor: ["borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor", "borderInlineColor", "borderBlockColor"],
-  borderTop: ["borderTopColor"],
-  borderRight: ["borderRightColor"],
-  borderBottom: ["borderBottomColor"],
-  borderLeft: ["borderLeftColor"],
-  borderInline: ["borderInlineStart", "borderInlineEnd", "borderInlineColor"],
-  borderBlock: ["borderBlockStart", "borderBlockEnd", "borderBlockColor"],
-  borderInlineStart: ["borderInlineStartColor"],
-  borderInlineEnd: ["borderInlineEndColor"],
-  borderBlockStart: ["borderBlockStartColor"],
-  borderBlockEnd: ["borderBlockEndColor"],
-  borderInlineColor: ["borderInlineStartColor", "borderInlineEndColor"],
-  borderBlockColor: ["borderBlockStartColor", "borderBlockEndColor"],
-  outline: ["outlineColor"],
-  textDecoration: ["textDecorationColor"],
-};
-const PAINT = new Set([
-  "color", "backgroundColor", "backgroundImage", "outlineColor", "boxShadow", "textShadow", "fill", "stroke", "textDecorationColor", "caretColor",
-  "accentColor", ...Object.keys(COVERS), ...SIDES.map((s) => `border${s}Color`),
-]);
+/** The paint longhands; a shorthand paints when the table (longhands.ts) reaches one (stylelint's shorthand-overrides idea: setting the shorthand sets them). */
+const PAINT = new Set(["color", "backgroundColor", "backgroundImage", "outlineColor", "boxShadow", "textShadow", "fill", "stroke", "textDecorationColor", "caretColor", "accentColor", ...SIDES.map((s) => `border${s}Color`)]);
 export const camel = (p: string): string => p.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 /** Whether a CSS property paints (S0 §5): a colour, background, border colour, shadow or outline, or a shorthand holding one. `opacity` and `cursor` never do. */
-export const isPaint = (property: string): boolean => PAINT.has(camel(property));
-/** The properties a property sets, itself included, through every shorthand level. */
-export const expand = (p: string): string[] => [p, ...(COVERS[p] ?? []).flatMap(expand)];
-/** `q` shows under disabled unless disabled sets it, a shorthand of it, or every paint longhand of it. */
+export const isPaint = (property: string): boolean => {
+  const p = camel(property);
+  return PAINT.has(p) || descendants(p).some((x) => PAINT.has(x));
+};
+/** `q` shows under disabled unless disabled sets it, a shorthand of it (or its horizontal-tb twin, Q941), or every paint longhand of it. */
 function covered(q: string, disabled: ReadonlySet<string>): boolean {
-  const set = new Set([...disabled].flatMap(expand));
-  if (set.has(q)) return true;
-  const parts = COVERS[q] ?? [];
+  if ([...disabled].some((d) => horizontalOf(d).has(q))) return true;
+  const parts = (SHORTHANDS[q]?.longhands ?? []).filter(isPaint);
   return parts.length > 0 && parts.every((x) => covered(x, disabled));
 }
 

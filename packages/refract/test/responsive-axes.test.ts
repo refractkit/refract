@@ -52,10 +52,11 @@ describe("responsive axes (S13)", () => {
     expect(rule({ axis: { "size-md": "md" }, at: { min: "md" } }).declarations.map((d: any) => [d.property, text(d)])).toEqual([["padding", "4px"], ["fontSize", "20px"]]);
     expect(rule({ axis: { "size-md": "md" }, at: { min: "lg" } }).declarations.map((d: any) => [d.property, text(d)])).toEqual([["padding", "6px"]]);
   });
+  // the value's own longhand under a base shorthand that covers it: the shorthand is restated first (Q540; step 161 open 2, the extras golden's `.ex-tag`)
   it("Q530: a property no base declaration covers is revert-layer, and resolve rolls it back", async () => {
     const m = await ok(BTN);
     const r = rulesOf(m).find((x: any) => x.condition.axis?.["size-md"] === "sm");
-    expect(r.declarations.map((d: any) => [d.property, text(d)])).toEqual([["paddingInline", "2px"], ["fontSize", "revert-layer"]]);
+    expect(r.declarations.map((d: any) => [d.property, text(d)])).toEqual([["padding", "4px"], ["paddingInline", "2px"], ["fontSize", "revert-layer"]]);
     expect(look(m, "btn.root", 1100, { size: "md", "size-md": "sm" })).toMatchObject({ paddingTop: "6px", paddingInlineStart: "2px" });
     expect(look(m, "btn.root", 1100, { size: "md", "size-md": "sm" }).fontSize).toBeUndefined();
   });

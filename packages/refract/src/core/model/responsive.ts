@@ -11,7 +11,7 @@ import { CODES } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import { isPlain } from "../schema/builder.js";
 import { formatPath } from "../schema/path.js";
-import { expand, longhandsOf } from "../query/resolve.js";
+import { horizontalOf, isLeaf, overlapsHorizontal } from "./longhands.js";
 import { canonicalize, conditionKey } from "./condition.js";
 import type { Entry } from "./components.js";
 import type { AxisInfo, Condition, Context, Declaration, Range } from "./types.js";
@@ -81,10 +81,6 @@ function intersect(r: (Range & { only?: string }) | undefined, bp: string, order
 }
 
 const revert: Declaration["value"] = { kind: "literal", value: { kind: "css", text: "revert-layer" } } as Declaration["value"];
-const meets = (a: Set<string>, b: Set<string>): boolean => [...a].some((x) => b.has(x));
-const ZERO = { kind: "literal", value: { kind: "number", value: 0 } } as unknown as Declaration["value"];
-/** A longhand no further shorthand level splits (`paddingTop`, `paddingInlineStart`), as opposed to `paddingInline`. */
-const leaf = (l: string): boolean => { const s = expand(l, ZERO).sets; return s.length === 1 && s[0]![0] === l; };
 
 /** A part's entries with each `use` folded in (the mixin's declarations first, under the AND of both conditions), so a mixin's property counts (S13). */
 function withMixins(own: readonly Entry[], all: readonly Entry[]): Entry[] {
@@ -167,23 +163,33 @@ export function responsive(raw: Dict, entries: readonly Entry[], context: Pick<C
             const baseSet = own.filter((e) => e.part === s.part && axisValue(e.condition, ax.name) === undefined && conditionKey(stripped(e.condition)) === key);
             for (const p of s.props) {
               const plainOwn = mine.some((e) => e.condition.at === undefined && e.condition.container === undefined && e.declarations.some((d) => d.property === p));
+              const plain = (e: Entry): boolean => e.condition.at === undefined && e.condition.container === undefined;
+              // the base's entry set meeting p's longhands (horizontal-tb, Q941), in order (Q539, Q540)
+              const bdecls = baseSet.flatMap((e) => e.declarations.filter((d) => overlapsHorizontal(d.property, p)).map((d) => [e, d] as const));
               if (!plainOwn) {
-                const lp = longhandsOf(p);
-                // the base's entry set meeting p's longhands, in order (Q539, Q540); revert-layer first for any longhand none of it covers
-                const bdecls = baseSet.flatMap((e) => e.declarations.filter((d) => meets(longhandsOf(d.property), lp)).map((d) => [e, d] as const));
-                const covered = new Set(bdecls.filter(([e]) => e.condition.at === undefined && e.condition.container === undefined).flatMap(([, d]) => [...longhandsOf(d.property)]));
-                if ([...lp].some((l) => leaf(l) && !covered.has(l))) put(read(s.rest), { property: p, value: revert, source: ax.path }, 0);
+                // revert-layer first for any longhand none of it covers; `all` is covered only by a base `all` (M3)
+                const covered = new Set(bdecls.filter(([e]) => plain(e)).flatMap(([, d]) => [...horizontalOf(d.property)]));
+                const uncovered = !covered.has("all") && (p === "all" || [...horizontalOf(p)].some((l) => isLeaf(l) && !covered.has(l)));
+                if (uncovered) put(read(s.rest), { property: p, value: revert, source: ax.path }, 0);
                 for (const [e, d] of bdecls) put(read(e.condition), d, 1, atWeight(e.condition));
+              } else {
+                // the value's own longhand under a base shorthand that covers it: the shorthand is restated first (Q540, open 2)
+                const leaves = [...horizontalOf(p)].filter(isLeaf);
+                const covers = (q: string): boolean => q === "all" || (p !== "all" && leaves.length > 0 && leaves.every((l) => horizontalOf(q).has(l)));
+                for (const [e, d] of bdecls)
+                  if (d.property !== p && covers(d.property)) {
+                    put(read(e.condition), d, 1, atWeight(e.condition));
+                    // under a base `at` the value's own longhand is restated after it too, so it still wins there
+                    if (!plain(e)) for (const m of mine) if (plain(m)) for (const o of m.declarations) if (o.property === p) put(read(e.condition), o, 2, atWeight(e.condition));
+                  }
               }
               for (const e of mine) for (const d of e.declarations) if (d.property === p) put(read(withoutAxis(e.condition, ax.name)), d, 2, atWeight(e.condition));
             }
           }
           for (const [, t] of targets) {
             // the properties' order; a declaration sits after every property it overlaps, so a shorthand's revert comes before a longhand of it
-            const idx = (d: Declaration): number => {
-              const l = longhandsOf(d.property);
-              return Math.max(-1, ...t.props.map((p, i) => (meets(longhandsOf(p), l) ? i : -1)));
-            };
+            // `all` first: it resets every other declaration of the rule (M3)
+            const idx = (d: Declaration): number => (d.property === "all" ? -2 : Math.max(-1, ...t.props.map((p, i) => (p !== "all" && overlapsHorizontal(p, d.property) ? i : -1))));
             const decls = [...t.decls.values()].map((x) => ({ ...x, i: idx(x.d) })).sort((a, b) => a.i - b.i || a.rank - b.rank).map((x) => x.d);
             out.push({ owner: { kind: "part", path: base }, part: t.part, condition: t.cond, declarations: decls, source: ax.path });
           }

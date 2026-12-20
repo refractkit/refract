@@ -54,13 +54,23 @@ export interface OrderContext {
   readonly nests: ReadonlySet<string>;
 }
 export function orderContext(context: Context, raw: Dict): OrderContext {
+  return orderContextOf({ ...context, ...orderFacts(context, raw) });
+}
+/** What the order pass and the read form need of the raw theme, kept on the model's context (Q939): the containers' rank order, the `nests: true` components and the instance parts. */
+export function orderFacts(context: Context, raw: Dict): Pick<Context, "containerOrder" | "nests" | "instances"> {
   const declared = Object.keys((raw["containers"] as Dict | undefined) ?? {}).filter((k) => !k.startsWith("$"));
   const known = context.containers.map((c) => c.name);
   const own = known.filter((n) => !declared.includes(n)).sort();
-  const ranks = [...declared, ...own];
-  const components = (raw["components"] as Dict | undefined) ?? {};
-  const nests = new Set(Object.entries(components).filter(([k, c]) => !k.startsWith("$") && k !== "mixins" && (c as Dict | undefined)?.["nests"] === true).map(([k]) => k));
-  return { context, containerRank: (n) => (ranks.includes(n) ? ranks.indexOf(n) : ranks.length), nests };
+  const components = Object.entries((raw["components"] as Dict | undefined) ?? {}).filter(([k, c]) => !k.startsWith("$") && k !== "mixins" && c !== null && typeof c === "object") as [string, Dict][];
+  const instances: Record<string, string> = {};
+  for (const [k, c] of components) for (const [p, v] of Object.entries((c["parts"] as Dict | undefined) ?? {})) if (typeof (v as Dict | undefined)?.["instance"] === "string") instances[`${k}.${p}`] = (v as Dict)["instance"] as string;
+  const nests = components.filter(([, c]) => c["nests"] === true).map(([k]) => k);
+  return { ...(known.length > 0 && { containerOrder: [...declared.filter((n) => known.includes(n)), ...own] }), ...(nests.length > 0 && { nests }), ...(Object.keys(instances).length > 0 && { instances }) };
+}
+/** The order context from a model's context alone (`orderFacts` on it). */
+export function orderContextOf(context: Context): OrderContext {
+  const ranks = context.containerOrder ?? [];
+  return { context, containerRank: (n) => (ranks.includes(n) ? ranks.indexOf(n) : ranks.length), nests: new Set(context.nests ?? []) };
 }
 
 function interval(r: Range, edges: readonly [string, number][]): [number, number] | undefined {

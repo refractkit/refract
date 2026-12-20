@@ -38,7 +38,7 @@ import { responsive } from "../model/responsive.js";
 import { axesRegistry, checkComponentNames, checkGlobalNames, composeEntries, lowerComponents, lowerGlobals } from "../model/components.js";
 import type { Entry } from "../model/components.js";
 import { findDuplicates, placeParts, pseudoContent } from "../model/places.js";
-import { componentRules, globalRules, orderContext, siteOrder } from "../model/order.js";
+import { componentRules, orderFacts, globalRules, orderContext, siteOrder } from "../model/order.js";
 import { varyingRules } from "../model/varying.js";
 import { disabledPaint } from "../model/paint.js";
 import { elementParts, statePaint } from "../model/state-paint.js";
@@ -737,6 +737,8 @@ const rulesStage: StageFn = (s) => {
   const registry = axesRegistry(t);
   for (const [owner, gen] of Object.entries(resp.axes)) registry[owner] = { ...registry[owner], ...gen };
   s.context = { ...s.context!, axes: registry };
+  // what compose needs of the raw theme to order as the build does (Q939): kept on the context
+  s.context = { ...s.context, ...orderFacts(s.context, t) };
   // each part's composed list (the mixins' contributions folded in, S0 §2); band, order and the overlap error run on it (T5.S2/S3)
   const composed = composeEntries(s.entries, t, s.context, { siteOrder: siteOrder(s.context) });
   emit(s, [...findDuplicates(s.entries, s.context), ...composed.messages, ...checkComponentNames(t, s.context), ...pseudoContent(composed.composed)]);

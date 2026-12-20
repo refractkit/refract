@@ -54,7 +54,9 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
     const k = `${r.owner.path}\u0000${r.part}`;
     byPart.set(k, [...(byPart.get(k) ?? []), r]);
   }
-  const mixinBase = (path: string): readonly Declaration[] => rules.filter((r) => r.owner.kind === "mixin" && r.owner.path === path && Object.keys(r.condition).length === 0).flatMap((r) => r.declarations);
+  // a mixin's unconditioned declarations, its own used mixins' first (depth-first, as composeEntries folds them)
+  const mixinBase = (path: string, depth = 0): readonly Declaration[] =>
+    depth > 8 ? [] : rules.filter((r) => r.owner.kind === "mixin" && r.owner.path === path && Object.keys(r.condition).length === 0).flatMap((r) => [...(r.use ?? []).flatMap((u) => mixinBase(u, depth + 1)), ...r.declarations]);
   // a global element's mode variable is named by the hash of its selector key (ADR 0002 decision 13, C27–C29)
   const keyOf = (path: string): string => path.replace(/^globals\.elements\./, "");
   const globalKeys = [...new Set(rules.filter((r) => r.owner.kind === "global" && r.condition.mode !== undefined).map((r) => keyOf(r.owner.path)))];
@@ -111,6 +113,8 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
         if (baseAt >= 0) removed.add(baseAt);
         let fallback: string | undefined;
         let unlistedBelow = false;
+        // a used mixin's declaration of the property at the carrier itself is its base (step 161 H1): the part sets it there, below the mode cells
+        if (base === undefined) base = (own?.use ?? []).flatMap((u) => mixinBase(u)).filter((x) => x.property === property).pop()?.value;
         if (base === undefined)
           for (const l of lower) {
             const v = done.get(l)?.find((x) => x.property === property);
@@ -120,7 +124,7 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
               break;
             }
             const r = plainAt(l);
-            const d = r?.declarations.find((x) => x.property === property) ?? (r?.use ?? []).flatMap(mixinBase).find((x) => x.property === property);
+            const d = r?.declarations.find((x) => x.property === property) ?? (r?.use ?? []).flatMap((u) => mixinBase(u)).find((x) => x.property === property);
             if (d !== undefined) {
               base = d.value;
               break;

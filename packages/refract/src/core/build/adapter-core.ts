@@ -4,6 +4,11 @@ import { contexts, entries, mergeEntries, resolve, uncovered } from "../query/re
 import { checks } from "../query/checks.js";
 import { parts, tokenInfo } from "../query/library.js";
 import { varyingAt } from "../model/varying.js";
+import { compose } from "../model/compose.js";
+import { keyTuple } from "../model/order.js";
+import { bare } from "../model/paint.js";
+import { placeOf } from "../model/places.js";
+import { longhandsOf, overlaps, twinsOf } from "../model/longhands.js";
 import { surfaceSubjects } from "./surface.js";
 import { formatHex, formatOklch, formatRgb } from "../colour/spell.js";
 import type { ColourValue } from "../colour/convert.js";
@@ -132,6 +137,11 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     contexts: (model, part) => contexts(own(model), part),
     mergeEntries: (model, part, list, context) => mergeEntries(own(model), part, list, context),
     uncovered: (model, part) => uncovered(own(model), part),
+    compose: (model) => compose(own(model)),
+    cascadeKey: (model, rule) => keyTuple({ condition: rule.condition, place: placeOf(bare(rule.condition), own(model).context) }),
+    longhandsOf,
+    overlaps,
+    twinsOf,
     checks: (model) => checks(own(model)),
     tokenInfo: (model, path) => tokenInfo(own(model), path),
     parts: (model) => parts(own(model)),

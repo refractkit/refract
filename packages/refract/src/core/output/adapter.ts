@@ -4,7 +4,7 @@
 import type { ColourValue } from "../colour/convert.js";
 import type { Message } from "../messages/message.js";
 import type { AnyNode } from "../schema/builder.js";
-import type { Expr, Source, ThemeModel, TypedValue, Varying, VaryingLeaf } from "../model/types.js";
+import type { Expr, Rule, Source, ThemeModel, TypedValue, Varying, VaryingLeaf } from "../model/types.js";
 import type { PartContext, PartEntry, Resolved } from "../query/resolve.js";
 import type { ColourCheck } from "../query/checks.js";
 import type { TokenInfo } from "../query/library.js";
@@ -213,6 +213,22 @@ export interface Core {
   parts(model: ThemeModel): string[];
   /** Merge entries in a context (filter, then later wins): the winners as expressions with sources; `resolve` is this over `entries`, then values (Q588). @experimental */
   mergeEntries(model: ThemeModel, part: string, list: readonly PartEntry[], context: PartContext): Map<string, { expr: Expr; source: Source }>;
+  /**
+   * The model's rules with each part's `use` folded in (ADR 0007 decision 5; step 159 D2): the mixins' declarations in `use` order, then the part's own, merged per condition (the later writer
+   * wins and takes the later place); each declaration keeps its `source`, each rule its `use`; a used mixin's conditioned entry is a rule of the part here. Format-neutral: every adapter's input. @experimental
+   */
+  compose(model: ThemeModel): readonly Rule[];
+  /**
+   * A rule's place in the cascade across parts (ADR 0004 decision 7's key tuple: env layer, band, position in the band, kind, count, relation): lower prints first. The keys depend only on the
+   * condition, so one order holds for every part (ADR 0007 decision 6); inside one part `Rule.order` is the full rank. @experimental
+   */
+  cascadeKey(model: ThemeModel, rule: Rule): readonly number[];
+  /** Every longhand a property sets or resets, through every shorthand level, with each one's logical/physical spellings in any writing mode (step 159 §3, D20). @experimental */
+  longhandsOf(property: string): ReadonlySet<string>;
+  /** Whether two properties set a common longhand in some writing mode (`padding` and `paddingInline` do, `outline` and `outlineOffset` do not). @experimental */
+  overlaps(a: string, b: string): boolean;
+  /** The other spelling of a longhand in a horizontal writing mode (`paddingInlineStart` → `paddingLeft` in `ltr`). @experimental */
+  twinsOf(longhand: string, dir: "ltr" | "rtl"): readonly string[];
   /** What the queries do not model for a part (conditioned mixin entries, Q898), so a tool can say so. @experimental */
   uncovered(model: ThemeModel, part: string): { source: Source; reason: string }[];
   /** What `globals.themeSurface` and the scoped reduced-motion floor apply to: the theme mode, the parts that set it (with their conditions), the brand mode's values and the islands (Q408, Q410). A printer spells them. @experimental */

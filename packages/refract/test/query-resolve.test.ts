@@ -51,7 +51,7 @@ describe("the golden button (acceptance 1)", async () => {
     expect(get(dis, "cursor")?.value).toMatchObject({ value: "not-allowed" });
     expect(get(dis, "opacity")?.value).toEqual(tone("effects.opacity.disabled"));
     const mid = resolve(m, "button.root", { axes: { position: "middle" } });
-    expect(get(mid, "borderStartStartRadius")?.value).toMatchObject({ value: 0 });
+    expect(get(mid, "borderTopLeftRadius")?.value).toMatchObject({ value: 0 }); // border-radius is physical (step 159 F2)
     expect(get(mid, "marginInlineStart")?.value.kind).toBe("unresolved"); // a calc() join: no cascade-free value (ADR 0010 decision 10)
     const fv = resolve(m, "button.root", { states: ["focusVisible"] });
     expect(get(fv, "zIndex")?.value).toMatchObject({ value: 1 });

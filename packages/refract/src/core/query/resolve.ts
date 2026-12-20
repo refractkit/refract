@@ -6,6 +6,7 @@
 // `revert-layer`: every winner of the property from the same cascade layer goes (Q890). A non-root part sits in its component's root (Q900).
 import { valueAt } from "../build/readers.js";
 import { varyingAt } from "../model/varying-at.js";
+import { descendants, SHORTHANDS, twinsOf } from "../model/longhands.js";
 import type { Band, Computed, Condition, Expr, Rule, Source, StateInfo, Subject, ThemeModel, Varying } from "../model/types.js";
 
 type Mode = string | boolean;
@@ -61,49 +62,8 @@ export interface Resolved {
   readonly inherited?: true;
 }
 
-// ------------------------------------------------------------------ shorthands
-const SIDES = ["Top", "Right", "Bottom", "Left"];
-const CORNERS = ["borderStartStartRadius", "borderStartEndRadius", "borderEndEndRadius", "borderEndStartRadius"];
-/** Box shorthands: the longhands in CSS's 1–4 value order (top right bottom left; corners start-start, start-end, end-end, end-start). */
-const BOX: Readonly<Record<string, readonly string[]>> = {
-  padding: SIDES.map((s) => `padding${s}`), margin: SIDES.map((s) => `margin${s}`), inset: ["top", "right", "bottom", "left"],
-  borderWidth: SIDES.map((s) => `border${s}Width`), borderColor: SIDES.map((s) => `border${s}Color`), borderStyle: SIDES.map((s) => `border${s}Style`),
-  borderRadius: CORNERS,
-};
-const PAIR: Readonly<Record<string, readonly string[]>> = {
-  paddingInline: ["paddingInlineStart", "paddingInlineEnd"], paddingBlock: ["paddingBlockStart", "paddingBlockEnd"],
-  marginInline: ["marginInlineStart", "marginInlineEnd"], marginBlock: ["marginBlockStart", "marginBlockEnd"], gap: ["rowGap", "columnGap"],
-};
-const STROKES: Readonly<Record<string, readonly string[]>> = { border: SIDES, borderTop: ["Top"], borderRight: ["Right"], borderBottom: ["Bottom"], borderLeft: ["Left"] };
-/** Shorthands kept whole: a later one removes the longhands it resets. */
-const WHOLE: Readonly<Record<string, readonly string[]>> = {
-  font: ["fontStyle", "fontVariant", "fontWeight", "fontStretch", "fontSize", "lineHeight", "fontFamily"],
-  flex: ["flexGrow", "flexShrink", "flexBasis"],
-  background: ["backgroundColor", "backgroundImage", "backgroundPosition", "backgroundSize", "backgroundRepeat", "backgroundAttachment", "backgroundOrigin", "backgroundClip"],
-};
+// ------------------------------------------------------------------ shorthands (the table is core/model/longhands.ts; this splits values by its rows)
 const STYLE_WORDS = new Set(["none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset", "auto"]);
-/** The other spelling of a longhand in a horizontal writing mode (logical ↔ physical), so a later one replaces an earlier one. */
-function twins(p: string, rtl: boolean): string[] {
-  const [s, e] = rtl ? ["Right", "Left"] : ["Left", "Right"];
-  const map: [string, string][] = [["InlineStart", s], ["InlineEnd", e], ["BlockStart", "Top"], ["BlockEnd", "Bottom"]];
-  const out: string[] = [];
-  for (const [l, ph] of map) {
-    for (const pre of ["padding", "margin"]) {
-      if (p === `${pre}${l}`) out.push(`${pre}${ph}`);
-      if (p === `${pre}${ph}`) out.push(`${pre}${l}`);
-    }
-    for (const suf of ["Width", "Style", "Color"]) {
-      if (p === `border${l}${suf}`) out.push(`border${ph}${suf}`);
-      if (p === `border${ph}${suf}`) out.push(`border${l}${suf}`);
-    }
-  }
-  const corners: [string, string][] = [["StartStart", `Top${rtl ? "Right" : "Left"}`], ["StartEnd", `Top${rtl ? "Left" : "Right"}`], ["EndStart", `Bottom${rtl ? "Right" : "Left"}`], ["EndEnd", `Bottom${rtl ? "Left" : "Right"}`]];
-  for (const [l, ph] of corners) {
-    if (p === `border${l}Radius`) out.push(`border${ph}Radius`);
-    if (p === `border${ph}Radius`) out.push(`border${l}Radius`);
-  }
-  return out;
-}
 const piece = (t: string): Expr => {
   const m = /^(-?\d*\.?\d+)([a-z%]+)?$/.exec(t);
   const value = m ? (m[2] ? { kind: "length", value: Number(m[1]), unit: m[2] } : { kind: "number", value: Number(m[1]) }) : { kind: "string", value: t };
@@ -125,44 +85,35 @@ function pieces(e: Expr): string[] | undefined {
   if (cur) out.push(cur);
   return out;
 }
-/** Every longhand a property sets or resets, through every shorthand level, with its logical/physical other spellings (ADR 0007's override sets). */
-export function longhandsOf(property: string): Set<string> {
-  const x = expand(property, { kind: "literal", value: { kind: "number", value: 0 } } as unknown as Expr);
-  const out = new Set<string>([property]);
-  for (const p of [...x.sets.map(([q]) => q), ...x.resets]) { out.add(p); for (const t of [...twins(p, false), ...twins(p, true)]) out.add(t); }
-  return out;
-}
 /** A value core cannot split, kept as an expression `resolve` reports unresolved. */
 const unsplit = (e: Expr): Expr => ({ kind: "split", expr: e }) as unknown as Expr;
-/** One declaration → longhand declarations and the longhands it resets. */
+/** One declaration → longhand declarations and the properties it resets (every other level of its row, and the row's `resets`). */
 export function expand(property: string, e: Expr): { sets: [string, Expr][]; resets: string[] } {
-  const box = BOX[property] ?? PAIR[property];
-  if (box !== undefined) {
-    const ps = pieces(e);
-    const n = box.length;
-    if (ps === undefined || (ps.length === 1 && ps[0] === "") || ps.length === 1) return { sets: box.map((p) => [p, e]), resets: [] };
-    if (ps.length > n) return { sets: box.map((p) => [p, unsplit(e)]), resets: [] };
-    const idx = n === 4 ? [[0, 0, 0, 0], [0, 1, 0, 1], [0, 1, 2, 1], [0, 1, 2, 3]][ps.length - 1]! : [[0, 0], [0, 1]][ps.length - 1]!;
-    return { sets: box.map((p, i) => [p, piece(ps[idx[i]!]!)]), resets: [] };
+  const row = SHORTHANDS[property];
+  if (row === undefined) return { sets: [[property, e]], resets: [] };
+  const all = descendants(property);
+  const ps = pieces(e);
+  const text = ps !== undefined && !(ps.length === 1 && ps[0] === "");
+  const out = (sets: [string, Expr][]): { sets: [string, Expr][]; resets: string[] } => ({ sets, resets: all.filter((p) => !sets.some(([q]) => q === p)) });
+  const box = row.longhands;
+  if (row.split === "box" || row.split === "pair") {
+    // a qualified alignment (`first baseline`, `safe center`) is one value of place-*: kept whole (M5)
+    if (text && property.startsWith("place") && ps!.some((t) => /^(first|last|safe|unsafe|baseline)$/.test(t))) return { sets: [[property, e]], resets: all };
+    // more pieces than the box takes, or the slash form of border-radius with or without spaces (P8): every longhand gets the whole value, unresolved
+    if (text && (ps!.length > box.length || ps!.some((t) => /^[^(]*\//.test(t)))) return out(box.map((p) => [p, unsplit(e)]));
+    if (!text || ps!.length === 1) return out(box.map((p) => [p, e]));
+    const idx = box.length === 4 ? [[0, 0, 0, 0], [0, 1, 0, 1], [0, 1, 2, 1], [0, 1, 2, 3]][ps!.length - 1]! : [[0, 0], [0, 1]][ps!.length - 1]!;
+    return out(box.map((p, i) => [p, piece(ps![idx[i]!]!)]));
   }
-  const sides = STROKES[property] ?? (property === "outline" ? [""] : undefined);
-  if (sides !== undefined) {
-    const pre = property === "outline" ? "outline" : "border";
-    const longs = (suf: string) => sides.map((s) => `${pre}${s}${suf}`);
-    const ps = pieces(e);
-    if (ps === undefined || (ps.length === 1 && ps[0] === "")) return { sets: [[property, e]], resets: [...longs("Width"), ...longs("Style"), ...longs("Color")] };
-    const width = ps.find((t) => /^-?\d|^(thin|medium|thick)$/.test(t)), style = ps.find((t) => STYLE_WORDS.has(t)), color = ps.find((t) => t !== width && t !== style);
-    const at = (suf: string, v: string | undefined, dflt: string) => longs(suf).map((p) => [p, piece(v ?? dflt)] as [string, Expr]);
-    return { sets: [...at("Width", width, "medium"), ...at("Style", style, "none"), ...at("Color", color, "currentcolor")], resets: [] };
+  if (row.split === "stroke") {
+    if (!text) return { sets: [[property, e]], resets: all };
+    const width = ps!.find((t) => /^-?\d|^(thin|medium|thick)$/.test(t)), style = ps!.find((t) => STYLE_WORDS.has(t)), color = ps!.find((t) => t !== width && t !== style);
+    const of: Record<string, [string | undefined, string]> = { Width: [width, "medium"], Style: [style, "none"], Color: [color, "currentcolor"] };
+    return out(box.flatMap((l) => { const [v, d] = of[l.slice(-5)]!; return expand(l, piece(v ?? d)).sets; }));
   }
-  const whole = WHOLE[property];
-  if (whole !== undefined) {
-    if (property === "background" && (pieces(e)?.length ?? 1) <= 1) return { sets: [["backgroundColor", e]], resets: whole.filter((p) => p !== "backgroundColor") };
-    return { sets: [[property, e]], resets: [...whole] };
-  }
-  return { sets: [[property, e]], resets: [] };
+  if (property === "background" && (ps?.length ?? 1) <= 1) return { sets: [["backgroundColor", e]], resets: all.filter((p) => p !== "backgroundColor") };
+  return { sets: [[property, e]], resets: all };
 }
-
 // ------------------------------------------------------------------ model reads
 const [componentOf, partOf] = [(q: string) => q.split(".")[0]!, (q: string) => q.split(".").slice(1).join(".") || "root"];
 const qualify = (component: string, p: string) => (p.includes(".") ? p : `${component}.${p}`);
@@ -314,7 +265,7 @@ export function entries(model: ThemeModel, part: string): PartEntry[] {
       if (!("value" in d)) continue;
       const x = expand(d.property, d.value);
       for (const p of x.resets) delete style[p];
-      for (const [p, e] of x.sets) { for (const t of twins(p, false)) delete style[t]; style[p] = e; }
+      for (const [p, e] of x.sets) { for (const t of twinsOf(p, "ltr")) delete style[t]; style[p] = e; }
     }
     return {
       when: r.condition, ...(r.negatesDisabled && { negatesDisabled: true as const }), ...(r.read?.excludeDisabled && { excludesDisabled: true as const }),
@@ -331,13 +282,13 @@ interface Win { expr: Expr; source: Source; layer: string }
 export function mergeEntries(model: ThemeModel, part: string, list: readonly PartEntry[], context: PartContext): Map<string, { expr: Expr; source: Source }> {
   const ctx = withRoot(part, context);
   const modes = modesIn(model, part, ctx);
-  const rtl = ctx.dir === "rtl";
+  const dir = ctx.dir === "rtl" ? "rtl" : "ltr";
   const stacks = new Map<string, Win[]>();
   const put = (property: string, expr: Expr, source: Source, layer: string) => {
     const x = expand(property, expr);
     for (const p of x.resets) stacks.delete(p);
     for (const [p, e] of x.sets) {
-      for (const t of twins(p, rtl)) stacks.delete(t);
+      for (const t of twinsOf(p, dir)) stacks.delete(t);
       stacks.set(p, [...(stacks.get(p) ?? []), { expr: e, source, layer }]);
     }
   };
@@ -538,7 +489,7 @@ export function contexts(model: ThemeModel, part: string): PartContext[] {
 export function uncovered(model: ThemeModel, part: string): { source: Source; reason: string }[] {
   const out: { source: Source; reason: string }[] = [];
   for (const r of rulesOf(model, part)) {
-    for (const path of r.use ?? []) for (const m of mixinRules(model, path)) if (!isPlain(m.condition)) out.push({ source: m.source, reason: `a conditioned entry of mixin ${path}: not in entries(), resolve() or contexts() yet (Q898)` });
+    for (const path of r.use ?? []) for (const m of mixinRules(model, path)) if (!isPlain(m.condition)) out.push({ source: m.source, reason: `a conditioned entry of mixin ${path}: not in entries(), resolve() or contexts() yet (Q898; core.compose holds it as a rule of the part)` });
     if (r.condition.within?.has !== undefined) out.push({ source: r.source, reason: "a within read with has: the ancestor's descendants are not in the context" });
   }
   return out.filter((x, i) => out.findIndex((y) => y.source === x.source && y.reason === x.reason) === i);

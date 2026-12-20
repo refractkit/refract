@@ -8,7 +8,8 @@ import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import { conditionText } from "./condition.js";
 import type { Composed, ComposedPart } from "./components.js";
-import { bare, camel, expand, paintOf, subset } from "./paint.js";
+import { overlapsHorizontal } from "./longhands.js";
+import { bare, camel, paintOf, subset } from "./paint.js";
 import { textOptions } from "./places.js";
 import type { Placed, PlacedPart } from "./places.js";
 import { BANDS } from "./types.js";
@@ -16,8 +17,8 @@ import type { Condition, Context, Declaration } from "./types.js";
 
 const msg = (code: Code, path: string, problem: string, fix: string): Message => ({ code, level: CODES[code].level, path, problem, fix });
 const BAND_SET = new Set([BANDS.indexOf("interactive"), BANDS.indexOf("selected")]);
-/** Two properties that set the same longhand: equal, or one a shorthand of the other. */
-const touches = (a: string, b: string): boolean => expand(a).includes(b) || expand(b).includes(a);
+/** Two properties that set a common longhand in horizontal-tb (Q941). */
+const touches = overlapsHorizontal;
 const keys = (c: Condition): string[] => Object.keys(c) as string[];
 const last = (e: Placed, prop: string): Declaration | undefined => e.declarations.filter((d) => camel(d.property) === prop).pop();
 const sameValue = (a: Placed, b: Placed, prop: string): boolean => { const x = last(a, prop), y = last(b, prop); return x !== undefined && y !== undefined && JSON.stringify(x.value) === JSON.stringify(y.value); };
