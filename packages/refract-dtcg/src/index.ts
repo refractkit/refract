@@ -2,11 +2,14 @@
 // Written against `@theme-registry/refract/adapter` only. The value shapes are the JSON adapter's (`dtcgValue`, Q1115): one conversion. Experimental until M2.1.
 // The kinds ADR 0008 maps (step 205, M1.T7.S12): time, easing, shadow, stroke style, transition, gradient, and the typography and border composites from foundation mixins; `fromDTCGValue` is the way back, for the importer.
 // The profile (ADR 0009 decision 2, step 206a, M1.T7.S2 part a): on a token or a group the raw entry, its `origin` and the value `written` in each cell; at the root of resolver.json the registry, the tokens left out and the owners, from `ctx.raw`.
-// Out of this step (step 206b): brand-mode children and islands, child themes exported merged with their origin, `--partial`.
+// The relatives (ADR 0009 decision 1, step 206b, M1.T7.S2 part b): the brand-mode brands are the contexts of one more modifier, `brand`, after the registry's; an island is a set of its own; a child theme exports merged, the root profile
+// recording `extends` and the child's own layer verbatim (`own`), each token `from` ("child": the layer wrote its entry or its generator's); `partial: true` writes what the child wrote and what derives from it, an overlay on the parent's export.
 import { defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
 import type { Core, EntryValue, Expr, ModeInfo, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
 import { DTCG_TYPES, dtcgConvert, dtcgShape, dtcgValue, fromDTCGValue } from "./shapes.js";
 import { compositesOf } from "./composites.js";
+import { childrenOf, wrote } from "./children.js";
+import type { From } from "./children.js";
 import { GENERATORS, cellKey, headOf, isPlain, leftOutOf, literalsOf, madeOf, rawAt, rootOf, same, withoutChildren } from "./profile.js";
 
 export { DTCG_TYPES, dtcgConvert, dtcgShape, dtcgValue, fromDTCGValue };
@@ -42,8 +45,8 @@ const text = (v: unknown, indent = ""): string => {
 
 // ---- modes
 
-/** The registry's modes the files are made of, in registry order: a generated mode (`brand`) is step 206b's. */
-const modesOf = (model: ThemeModel): [string, ModeInfo][] => Object.entries(model.context.modes).filter(([, i]) => i.generated !== true).sort(([, a], [, b]) => a.order - b.order);
+/** The modes the files are made of, in registry order: the theme's own, then the generated `brand` mode of its brand-mode brands (its contexts are the brands). */
+const modesOf = (model: ThemeModel): [string, ModeInfo][] => Object.entries(model.context.modes).sort(([, a], [, b]) => a.order - b.order);
 const valuesOf = (info: ModeInfo): (string | boolean)[] => (info.kind === "values" ? [...info.values] : [false, true]);
 const defaultOf = (info: ModeInfo): string | boolean => (info.kind === "values" ? info.default : false);
 /** Every combination of the modes a token varies with (registry order, first mode slowest): the cells the build can fail to know. */
@@ -169,18 +172,17 @@ export const dtcg = defineAdapter({
   // the package's `./<name>/*` (ADR 0009 decision 1, ADR 0010 decision 7): the resolver and its token files
   exports: (_model, _core, ctx) => (ctx.first === false ? { "./*": "*" } : { [`./${ctx.name}/*`]: `${ctx.name}/*` }),
   print(model, core, ctx) {
-    // a brand or an island call prints nothing here: brand modes (a `brand` modifier) and islands (sets) are step 206b's
-    if (ctx.brand !== undefined || model.scope !== undefined) return [];
+    // an island's call (a brand call: the island's own model) prints its set and nothing else: every token at its values, the theme's call lists it in the resolver
+    const island = ctx.brand !== undefined || model.scope !== undefined;
     const folder = folderOf(ctx);
     const tokenOf = new Map(model.tokens.map((t) => [t.path, t]));
     const entries = (core.values(model) as ValueEntry[]).map((e) => filled(model, core, e, {}));
     const modes = modesOf(model);
-    const generated = new Set(Object.entries(model.context.modes).filter(([, i]) => i.generated === true).map(([m]) => m));
 
     // 1. every cell of every token: at the defaults, one mode value at a time (what the files print), and the full product (what decides whether the build can know the token and print it whole)
     const base = new Map<string, Cell>();
     const single = new Map<string, Map<string, Cell>>(); // path -> "<mode>\0<value>" -> cell
-    const product = new Map<string, Map<string, string>>(); // path -> combo -> cell key, over the printable modes (generated ones at their defaults)
+    const product = new Map<string, Map<string, string>>(); // path -> combo -> cell key, over the modes the token varies with
     const reason = new Map<string, string>(); // value-less tokens: external, var or no $type (hard: every reader goes)
     const soft = new Map<string, string>(); // a cell with no DTCG type, or invalid for it: the token is out whole, an alias to it with it
     const aliasOf = new Map<string, Set<string>>(); // path -> the paths its cells alias
@@ -220,7 +222,7 @@ export const dtcg = defineAdapter({
         const r = cellOf(at);
         if (r.cell === undefined) { bad ??= r.bad; continue; }
         if (first.cell !== undefined && r.cell.type !== first.cell.type) bad ??= `invalid ${first.cell.type}`;
-        if (!Object.keys(c).some((m) => generated.has(m))) prod.set(JSON.stringify(c), r.cell.key);
+        prod.set(JSON.stringify(c), r.cell.key);
       }
       for (const m of printable) {
         for (const v of valuesOf(model.context.modes[m]!)) {
@@ -287,6 +289,27 @@ export const dtcg = defineAdapter({
     const printedSources = printed.filter((e) => !(e.source !== e.path && (GENERATORS as readonly string[]).includes(e.source.slice(e.source.lastIndexOf(".") + 1))));
     const kids = new Map<string, Set<string>>(); // raw path -> the names of the child tokens written under it
     for (const e of printedSources) { const i = e.source.lastIndexOf("."); if (i > 0) (kids.get(e.source.slice(0, i)) ?? kids.set(e.source.slice(0, i), new Set()).get(e.source.slice(0, i))!).add(e.source.slice(i + 1)); }
+    // a child theme: whether the child wrote a token (its generator's group for a made step); `from` is on every token of a child theme and nowhere else (an island's call reads the theme's raw, not its own)
+    const layers = ctx.layers;
+    const ownRaw = layers?.own as Dict | undefined;
+    const own = island ? undefined : ownRaw;
+    const isGen = (e: { path: string; source: string }): boolean => e.source !== e.path && (GENERATORS as readonly string[]).includes(e.source.slice(e.source.lastIndexOf(".") + 1));
+    const groupOf = (e: { path: string; source: string }): string => (isGen(e) ? e.source.slice(0, e.source.lastIndexOf(".")) : e.source);
+    // the tokens under a raw entry, every one of them (a token left out is a token of its own too)
+    const allKids = new Map<string, Set<string>>();
+    for (const e of entries) if (!isGen(e)) { const i = e.source.lastIndexOf("."); if (i > 0) (allKids.get(e.source.slice(0, i)) ?? allKids.set(e.source.slice(0, i), new Set()).get(e.source.slice(0, i))!).add(e.source.slice(i + 1)); }
+    const fromTok = (e: { path: string; source: string }): From | undefined => (ownRaw === undefined ? undefined : wrote(ownRaw, groupOf(e), allKids.get(groupOf(e)), isGen(e)) ? "child" : "parent");
+    const partial = ctx.options["partial"] === true;
+    if (partial && own === undefined && !island) ctx.report({ code: "dtcg.partial-no-parent", path: "tokens", level: "note", problem: "partial: true on a theme that extends nothing: every token is the theme's own, so all of them are written", fix: "remove partial, or use it on a child theme (one with extends)" });
+    const wantsPartial = partial && ownRaw !== undefined;
+    // a partial export is an overlay (Q1134): a registry or settings key the child's layer changes moves values the files cannot tell, so every token is written; a removal has no token-file form, so it is noted
+    const unitKeys = (v: unknown, at: string, depth: number): string[] => (!isDict(v) || depth > 3 ? [] : Object.entries(v).flatMap(([k, x]) => (k === "unit" ? [`${at}.unit`] : unitKeys(x, `${at}.${k}`, depth + 1))));
+    const movers = wantsPartial ? [...["rootSize", "queryUnit", "modes", "breakpoints"].filter((k) => ownRaw![k] !== undefined), ...Object.entries(ownRaw!).flatMap(([k, v]) => (k === "brands" ? [] : unitKeys(v, k, 1)))] : [];
+    const goneAt = (v: unknown, at: string, depth: number): string[] => (!isDict(v) || depth > 6 ? [] : Object.entries(v).flatMap(([k, x]) => (x === null ? [`${at}.${k}`] : k.startsWith("$") ? [] : goneAt(x, `${at}.${k}`, depth + 1))));
+    const gone = wantsPartial && !island ? Object.entries(ownRaw!).flatMap(([k, v]) => (k === "brands" || k === "themes" ? [] : goneAt(v, k, 1))) : [];
+    if (movers.length > 0 && !island) ctx.report({ code: "dtcg.partial-registry", path: "tokens", level: "note", problem: `the child's layer sets ${movers.join(", ")}, which moves values the token files do not show: every token is written`, fix: "read the root's registry and own for what changed; an overlay on the parent's export is complete" });
+    if (gone.length > 0) ctx.report({ code: "dtcg.partial-removed", path: "tokens", level: "note", problem: `the child's layer removes ${gone.join(", ")}: a token file cannot say a token is gone`, fix: "an overlay reader takes the removals from the root's own (a null entry), not from the token files" });
+    const children = childrenOf(model, layers?.children);
     const lossy = (e: ValueEntry): boolean => {
       const entry = rawAt(ctx.raw, e.source);
       if (entry === undefined) return false;
@@ -301,15 +324,82 @@ export const dtcg = defineAdapter({
     };
     const made = madeOf(ctx.raw, printed.map((e) => ({ path: e.path, source: e.source, derived: derivedAt.has(e.path), lossy: lossy(e), root: roots.has(e.path) })));
     const madeOn = (e: ValueEntry): Dict | undefined => {
+      if (island) return undefined;
       const m = made.tokens.get(e.path);
-      if (m === undefined) return undefined;
+      const from = fromTok(e);
+      if (m === undefined) return from === undefined ? undefined : { from };
       // `written` is for edit detection: the default and each single-mode context a file prints (a combination is in no file, so no tool can edit it)
       const written = m.origin === undefined ? undefined : { default: ref(base.get(e.path)!.value), ...Object.fromEntries([...single.get(e.path)!].map(([k, c]) => { const [mode, v] = k.split("\0"); return [cellKey(modes, { [mode!]: model.context.modes[mode!]!.kind === "values" ? v! : v === "true" }), ref(c.value)]; })) };
-      return { ...(m.raw !== undefined && { raw: m.raw }), ...(m.origin !== undefined && { origin: m.origin, written }) };
+      return { ...(m.raw !== undefined && { raw: m.raw }), ...(m.origin !== undefined && { origin: m.origin, written }), ...(from !== undefined && { from }) };
     };
     // the heads of the groups: a group's `$description` and `$extensions` as written, and the raw entry that sits on it
     const heads = new Map<string, { description?: string; extensions?: Dict; own?: { source: string; raw: unknown } }>();
-    for (const e of printed) {
+    // a partial export writes the tokens the child wrote, the groups they sit in and the files that have any
+    // a partial file holds the tokens the child wrote and the ones whose value derives from them (a colour with an alpha over a token the child set), which the overlay would otherwise leave stale
+    const childTokens = wantsPartial ? new Set(printed.filter((e) => fromTok(e) === "child").map((e) => e.path)) : new Set<string>();
+    const derives = new Set<string>();
+    for (let changed = wantsPartial; changed;) {
+      changed = false;
+      for (const e of printed) {
+        if (childTokens.has(e.path) || derives.has(e.path)) continue;
+        if (reads(e.path).some((r) => (childTokens.has(r) || derives.has(r)) && !aliasOf.get(e.path)?.has(r))) { derives.add(e.path); changed = true; }
+      }
+    }
+    // a brand's or an island's file keeps the cells the child wrote for it, on a parent's token too, and the tokens that derive from them there; a `themes` child of this theme is the theme's own, whole
+    const cellOf_ = (e: ValueEntry, name: string): boolean => children[name] !== undefined || wrote(ownRaw!, `brands.${name}.${groupOf(e)}`, allKids.get(groupOf(e)), isGen(e));
+    /** The tokens of `among` that read, other than by an alias, a token of `seed` or one of those already found: what a changed token leaves stale in a context. */
+    const derivedFrom = (seed: ReadonlySet<string>, among: readonly ValueEntry[]): Set<string> => {
+      const found = new Set<string>();
+      for (let changed = true; changed;) {
+        changed = false;
+        for (const e of among) {
+          if (seed.has(e.path) || found.has(e.path)) continue;
+          if (reads(e.path).some((r) => (seed.has(r) || found.has(r)) && !aliasOf.get(e.path)?.has(r))) { found.add(e.path); changed = true; }
+        }
+      }
+      return found;
+    };
+    const islandName = ctx.brand ?? model.scope?.name ?? "";
+    const changedHere = island ? printed.filter((e) => model.scope?.changed.includes(e.path)) : [];
+    const islandCells = new Set(changedHere.filter((e) => cellOf_(e, islandName)).map((e) => e.path));
+    const islandSeed = new Set([...islandCells, ...childTokens, ...derives]);
+    const islandKept = new Set([...islandCells, ...derivedFrom(islandSeed, changedHere)]);
+    // an island the child's layer names is written whole: the parent's export may not have the set to overlay it on
+    const brandsOwn = ownRaw?.["brands"];
+    const islandWhole = island && (children[islandName] !== undefined || (isDict(brandsOwn) && isDict(brandsOwn[islandName])));
+    const inFiles = wantsPartial && movers.length === 0 && !islandWhole ? printed.filter((e) => childTokens.has(e.path) || derives.has(e.path) || islandKept.has(e.path)) : printed;
+    const kept = new Set(inFiles.map((e) => e.path));
+    // a brand's cells of the main call: the cells the child wrote and what derives from them in that brand
+    const brandKept = new Map<string, Set<string>>();
+    const inBrand = (e: ValueEntry, v: string): boolean => {
+      let k = brandKept.get(v);
+      if (k === undefined) {
+        const cells = printed.filter((x) => cellOf_(x, v));
+        const seed = new Set([...cells.map((x) => x.path), ...childTokens, ...derives]);
+        k = new Set([...cells.map((x) => x.path), ...derivedFrom(seed, printed)]);
+        brandKept.set(v, k);
+      }
+      return k.has(e.path);
+    };
+    // F2: a token the child replaced writes its cell in every mode file, even one equal to its base: the parent's file may have a cell the child dropped
+    const replaced = (e: ValueEntry): boolean => {
+      if (!wantsPartial || fromTok(e) !== "child") return false;
+      let at: unknown = ownRaw;
+      for (const seg of groupOf(e).split(".")) {
+        if (!isDict(at)) return false;
+        if (at["$replace"] === true) return true;
+        at = at[seg];
+      }
+      return isDict(at) && at["$replace"] === true;
+    };
+    const cellIn = (e: ValueEntry, m: string, v: string): Cell | undefined => {
+      const mine = single.get(e.path)?.get(`${m}\0${v}`);
+      if (mine !== undefined || m === "brand" || !replaced(e)) return mine;
+      const raw = core.entryAt(model, e.path, { [m]: valuesOf(model.context.modes[m]!).find((x) => String(x) === v) as string | boolean });
+      const at = raw === undefined ? undefined : filled(model, core, raw, { [m]: valuesOf(model.context.modes[m]!).find((x) => String(x) === v) as string | boolean });
+      return at === undefined ? undefined : cellOf(at).cell;
+    };
+    for (const e of island ? [] : inFiles) {
       const seg = core.segments(e.path);
       for (let i = 1; i <= seg.length; i++) {
         const g = seg.slice(0, i).join(".");
@@ -322,7 +412,7 @@ export const dtcg = defineAdapter({
     }
     const tree = new Map<string, unknown>();
     const grouped = new Set<string>();
-    for (const e of printed) {
+    for (const e of inFiles) {
       // a group's own keys go first in it, before the first token that sits in the group
       const seg = core.segments(e.path);
       for (let i = 1; i <= seg.length; i++) {
@@ -337,16 +427,21 @@ export const dtcg = defineAdapter({
     }
     // the composites (ADR 0008 decision 3): a foundation mixin whose properties are a typography's or a border's fields, one more token at the mixin's path, its members aliases
     const composites = compositesOf(model, core, { printed: new Map(printed.map((e) => [e.path, base.get(e.path)!.type])), ref });
-    for (const c of composites.tokens) nestedAt(tree, core.segments(c.path), c.token); // a composite's profile carries its own `origin` and `written`
+    for (const c of composites.tokens) {
+      if (wantsPartial && !wrote(ownRaw!, c.path)) continue;
+      const ext = c.token["$extensions"] as Dict; // a composite's profile carries its own `origin` and `written`, and whether the child wrote the mixin (`from`)
+      nestedAt(tree, core.segments(c.path), ownRaw === undefined ? c.token : { ...c.token, $extensions: { ...ext, [PROFILE]: { ...(ext[PROFILE] as Dict), from: wrote(ownRaw, c.path) ? "child" : "parent" } } });
+    }
+    if (island) return [{ path: `${folder}island.${fileSafe(ctx.brand ?? model.scope?.name ?? "")}.tokens.json`, contents: `${text(tree)}\n` }];
     const files: { path: string; contents: string }[] = [{ path: "tokens.json", contents: `${text(tree)}\n` }];
 
     const contexts: Record<string, Record<string, string>> = {};
     for (const [m, info] of modes) {
       for (const v of valuesOf(info)) {
-        const changed = printed.filter((e) => single.get(e.path)?.has(`${m}\0${String(v)}`));
+        const changed = printed.filter((e) => (!wantsPartial || kept.has(e.path) || (m === "brand" && inBrand(e, String(v)))) && cellIn(e, m, String(v)) !== undefined);
         if (changed.length === 0) continue;
         const group = new Map<string, unknown>();
-        for (const e of changed) nestedAt(group, place(e.path), leaf(e, single.get(e.path)!.get(`${m}\0${String(v)}`)!));
+        for (const e of changed) nestedAt(group, place(e.path), leaf(e, cellIn(e, m, String(v))!));
         const name = `${fileSafe(m)}.${fileSafe(String(v))}.json`;
         (contexts[m] ??= {})[String(v)] = name;
         files.push({ path: name, contents: `${text(group)}\n` });
@@ -367,12 +462,13 @@ export const dtcg = defineAdapter({
     const domains = new Set(model.tokens.map((t) => (t.source ?? t.path).split(".")[0]!)); // the slices the model has tokens of: the subsystems', never named here
     const rootOwn = rootOf(ctx.raw, domains);
     const leftOut = leftOutOf(ctx.raw, sources, composites.left.map((c) => c.path), made.homes);
-    const resolver: Dict = {
+        const resolver: Dict = {
       version: "2025.10",
-      sets: { base: { sources: [{ $ref: "tokens.json" }] } },
+      // an island is a set of its own, complete, and not in the resolution order (a reader loads it by name)
+      sets: { base: { sources: [{ $ref: "tokens.json" }] }, ...Object.fromEntries((model.scopes ?? []).map((sc) => [`island.${sc.name}`, { sources: [{ $ref: `island.${fileSafe(sc.name)}.tokens.json` }] }])) },
       modifiers,
       resolutionOrder: [{ $ref: "#/sets/base" }, ...modes.map(([m]) => ({ $ref: `#/modifiers/${pointer(m)}` }))],
-      $extensions: { [PROFILE]: { version: 2, prefix: ctx.prefix, ...(Object.keys(rootOwn.registry).length > 0 && { registry: rootOwn.registry }), ...(Object.keys(leftOut).length > 0 && { leftOut }), ...(Object.keys(rootOwn.owners).length > 0 && { owners: rootOwn.owners }), ...(Object.keys(rootOwn.settings).length > 0 && { settings: rootOwn.settings }), ...(rootOwn.order.length > 0 && { order: rootOwn.order }) } },
+      $extensions: { [PROFILE]: { version: 2, prefix: ctx.prefix, ...(own !== undefined && typeof layers?.extends === "string" && { extends: layers.extends }), ...(own !== undefined && layers?.extends === true && { extendsImported: true }), ...(wantsPartial && { partial: true }), ...(Object.keys(children).length > 0 && { children }), ...(Object.keys(rootOwn.registry).length > 0 && { registry: rootOwn.registry }), ...(Object.keys(leftOut).length > 0 && { leftOut }), ...(Object.keys(rootOwn.owners).length > 0 && { owners: rootOwn.owners }), ...(Object.keys(rootOwn.settings).length > 0 && { settings: rootOwn.settings }), ...(rootOwn.order.length > 0 && { order: rootOwn.order }), ...(own !== undefined && { own }) } },
     };
     files.unshift({ path: "resolver.json", contents: `${text(resolver)}\n` });
 
@@ -402,7 +498,10 @@ export const dtcg = defineAdapter({
         for (const [m] of set) seen = mine.get(`${m}\0${String(c[m])}`)?.key ?? seen;
         if (seen !== key) wrong.push(set.map(([m]) => `${m}=${String(c[m])}`).join(","));
       }
-      if (wrong.length > 0) ctx.report({ code: "dtcg.combination", path: e.source, level: "note", problem: `${e.path} has a value for a combination of modes that a resolver reader does not see: it reads the later modifier's file for ${wrong.join(" and ")}`, fix: "the profile carries the pair (the token's `raw` has its `modes` table), so a profile reader restores it; a reader without the profile can read it from theme.json, or you can flatten the pair into one mode" });
+      if (wrong.length > 0) {
+        const brandPair = wrong.some((w) => w.split(",").some((x) => x.startsWith("brand=")));
+        ctx.report({ code: "dtcg.combination", path: e.source, level: "note", problem: `${e.path} has a value for a combination of modes that a resolver reader does not see: it reads the later modifier's file for ${wrong.join(" and ")}`, fix: brandPair ? "the profile carries the pair (a brand's entry is verbatim in the root's `owners.brands`, the token's own pairs in its `raw` `modes` table), so a profile reader restores it; a reader without the profile can read it from theme.json, or you can flatten the pair into one mode" : "the profile carries the pair (the token's `raw` has its `modes` table), so a profile reader restores it; a reader without the profile can read the pair from theme.json, or you can flatten the pair into one mode" });
+      }
     }
     return files.map((f) => ({ path: `${folder}${f.path}`, contents: f.contents }));
   },

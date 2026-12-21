@@ -51,6 +51,7 @@ const ADAPTER: Record<string, string> = {
   shadow: "Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host).",
   js: "styled-components: print JavaScript with .d.ts files (default) or TypeScript sources (false).",
   derivations: "css: print derivations.js (the theme's derivation data and functions, for retheme) from the first css instance. Default: true; false turns it off.",
+  partial: "dtcg: for a child theme (extends), write only the tokens the child set, for a tool that reads them on top of the parent's export. Default: false (the merged theme).",
   prefix: "A prefix for this instance's output (a shadow: isolated sheet needs its own).",
 };
 const BUDGET: Record<string, string> = {

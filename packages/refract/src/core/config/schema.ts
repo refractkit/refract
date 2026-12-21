@@ -142,6 +142,7 @@ const AdapterInstance = def("AdapterInstance", () =>
       js: opt(bool()),
       prefix: opt(PREFIX),
       derivations: opt(bool()),
+      partial: opt(bool()),
     },
     { rest: { key: str(), value: unknown() }, what: "an adapter instance", missingAt: { problem: "an adapter instance names its adapter", fix: 'write { use: "css" }, or the name as a string ("css")' }, refine: instanceRules },
   ),

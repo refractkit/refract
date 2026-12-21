@@ -14,9 +14,9 @@ export default { adapters: [{ use: "dtcg" }] };
 - `resolver.json`: `{ version: "2025.10", sets: { base }, modifiers, resolutionOrder }`. Each registry mode is a modifier, in registry
   order: its values are the contexts, its `default` is the modifier's `default` (an on/off mode has the contexts `"false"` and `"true"`),
   and `$extensions["com.refractkit.profile"]` names the mode and its OS binding (`theme` is `prefers-color-scheme`). The root's profile
-  key holds `{ version: 2, prefix, registry?, leftOut?, owners? }` (see "The profile").
+  key holds `{ version: 2, prefix, extends?, extendsImported?, own?, partial?, children?, registry?, leftOut?, owners?, settings?, order? }` (see "The profile" and "Brands, islands and child themes").
 - `tokens.json`: the base set, every token at its default values.
-- `<mode>.<value>.json` (`theme.dark.json`, `tone.danger.json`): one file per mode value that changes a token, holding only those
+- `<mode>.<value>.json` (`theme.dark.json`, `tone.danger.json`, `brand.ocean.json`): one file per mode value that changes a token, holding only those
   tokens, each with its value in that single mode. A mode value that changes nothing has an empty context in the resolver.
 
 ## Tokens
@@ -90,12 +90,50 @@ On a **token or a group**, next to `{ source, name?, ids? }`:
 At the **root** of `resolver.json`, beside `version: 2` and `prefix` (a key is left out when it would be empty):
 
 - `registry`: `modes`, `breakpoints`, `containers`, `states`, `aliases`, `rootSize` and `queryUnit` as the raw theme writes them.
-- `owners`: `<domain>.mixins` (`typography: { mixins }`), the layout's structure settings, `components`, `globals`, `utilities` and `presets` (by name).
+- `owners`: `<domain>.mixins` (`typography: { mixins }`), the layout's structure settings, `components`, `globals`, `utilities`, `presets` and `brands` (by name).
 - `settings`: every other top-level key that is not a token domain (`format`, `external`, `$description`, `$extensions`, any key a later version adds): a deny-list, so nothing is lost by not being named here.
 - `leftOut`: the tokens left out of the token files, by raw path.
 - `order`: the raw theme's top-level keys in its order.
 
 A reader that ignores the profile sees each token's value at the default of every modifier and each single-mode context's value; the profile never changes a token's `$type` or `$value`.
+
+## Brands, islands and child themes
+
+**Brand-mode brands** (a `brands` entry, or a `themes` entry with `route: "mode"`) are the contexts of one more modifier, `brand`, after the registry's: `default` is the base theme, each brand a context with a file
+`brand.<name>.json` of the tokens that brand changes (values only), so a DTCG reader switches brands as it switches modes. The modifier's profile is `{ mode: "brand" }` (the registry cannot declare one). A brand's raw is
+data like any owner: the raw theme's `brands` key is in the root's `owners.brands`, by name, verbatim (a seed's form, a `modes` table inside a brand entry, an island's `route`), so a pair a brand and a mode both write
+(`brand=ocean,theme=dark`) is there, and the `dtcg.combination` note says so. A raw `brands` entry has no other record. A brand has three homes by origin: a raw `brands` entry in `owners.brands`, a `themes` child in `children.<name>`, and a child theme's own `brands` in `own.brands`.
+
+**Islands** (`route: "island"`) are sets of their own, namespaced so no island or mode name can collide with `base` or a mode file: `sets["island.<name>"]` with the file `island.<name>.tokens.json`, every token of the theme at the
+island's values, not a context and not in `resolutionOrder`. Their tokens carry the profile of a token (`source`, names, ids) and no `raw`, `origin`, `written` or `from`.
+
+**A scoped `themes` child** (an entry of the config with `route: "mode"` or `"island"`: a file of its own) rides in its parent's export. Its contexts or set are the files above, and the root profile's
+`children.<name>` is `{ route, selector?, extends?, extendsImported?, own }`, in config order: `own` is the child's own layer verbatim (a component it changes is there), `extends` its parent as it wrote it (`extendsImported: true` for an object). Restoring it is `{ ...own, extends }`.
+
+**A child theme** (`extends`) exports merged: the token files are the whole theme. The root profile carries:
+
+- `extends`: the parent as written: a path (relative to the theme file it was written in) or a package such as `"@diffract/theme/raw"`. `extendsImported: true` instead when the parent was imported as an object and has no specifier.
+- `own`: **the child's own layer, verbatim**, as its file wrote it and without the parent: what it set, its `null`s (a removed token, owner, preset, brand or declaration), its `remove: true` entries, its `$replace` and `$new`
+  markers, a mode-only cell, a brand cell, a `$description`. Nothing is flagged and nothing is summarised, so what the child wrote below any granularity is in it, and `{ ...own, extends }` is the child as it was authored (a chain
+  records the last layer only; the layers below are the parent's). It carries no `format` the build added.
+- On every token, `from: "parent" | "child"`: `child` means the child's layer wrote the token's entry (or its generator's), `parent` that it did not, for a reader that does not read `own`. The layer reached the token, for a reader that does not read `own`. it does not say what: a mode-only or a `$description` change marks the whole token; a
+  made step follows its generator's group (a child that writes the seed, a bare colour on the ladder's group, owns every step; a token the parent wrote beside the ladder, `colors.brand.on`, is not the child's for that). The key
+  is `from` because a token's `origin` already says how its value was made (ladder, scale, derived, composite).
+- A theme that extends nothing has none of these keys.
+
+**`partial: true`** is an option of the instance (`{ use: "dtcg", partial: true }`; it applies to a child theme, and on any other theme it says so with a `dtcg.partial-no-parent` note and writes everything). It is an
+**overlay on the parent's export**: lay each partial file over the parent's file of the same name, token by token with `$value` replaced, and the result is the child's full export. The files hold:
+
+- the tokens with `from: "child"`, and the tokens whose value derives from one (a colour with an alpha over a token the child set: it would be stale otherwise), marked `from: "parent"`; an alias of a child token is not
+  included, it follows by name;
+- in a **brand file** and an **island file**, the cells the child wrote for that brand or island (even on a parent's token) and the tokens that derive from them there; an island the child's layer names is written whole, since
+  the parent's export may not have the set;
+- in a mode file, an explicit cell for a token the child replaced (`$replace`), even one equal to its base: the parent's file may have a cell the child dropped.
+
+A mode file is written only if it has a token, and the root profile carries `partial: true` and `extends` (or `extendsImported`); its `registry`, `owners` and `own` stay whole. Two cases the token files cannot carry:
+
+- a child that changes a registry or settings key that moves values (`rootSize`, `queryUnit`, `modes`, `breakpoints`, a slot `unit`) writes every token, with a `dtcg.partial-registry` note naming the keys; the tokens keep `from` by the entry rule;
+- a removed token has no form in a token file: a `dtcg.partial-removed` note lists the paths, and an overlay reader takes removals from `own` (the `null` entries).
 
 ## Combinations
 
@@ -112,4 +150,3 @@ values travel in Refract's profile: the token's `raw` holds its `modes` table (`
 - Tokens Studio does not read this layout directly.
 - A token that is also a parent (`colors.accent` with `colors.accent.hover`) sits at `$root` of its group, as 2025.10 specifies.
 
-Not printed yet: brand-mode children and islands, child themes exported merged with their origin, `--partial` (step 206b).

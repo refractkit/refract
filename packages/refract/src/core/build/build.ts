@@ -227,6 +227,8 @@ interface State {
   authored?: Dict;
   /** `authored`, deep-frozen once for every instance and call. */
   frozenAuthored?: Readonly<Record<string, unknown>>;
+  /** The own layer of a child theme as written (without `extends`), deep-frozen once, and the parent as `extends` writes it (Q1126). */
+  frozenLayers?: NonNullable<PrintContext["layers"]>;
   layout?: BuildLayout;
   /** The `extends` chain, root first: each layer's label, kind, format, positions and what it wrote. */
   layers?: Layer[];
@@ -1290,6 +1292,22 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     const authored = s.authored ?? s.merged;
     if (s.frozenAuthored === undefined && authored !== undefined) s.frozenAuthored = frozenCopy(authored); // once per build, shared by every instance and call (Q1122)
     const frozenRaw = s.frozenAuthored;
+    // the layers an adapter reads what a child wrote from (Q1126, Q1131-Q1133): the theme's own layer as its file wrote it (no `format` the build added), and the layers of the scoped `themes` children it builds, in config order, each frozen once
+    if (s.frozenLayers === undefined) {
+      const layer = (written: unknown): { own: Record<string, unknown>; extends?: string | true } | undefined => {
+        if (!isPlain(written)) return undefined;
+        const { extends: parent, ...mine } = written;
+        return { own: mine, ...(typeof parent === "string" ? { extends: parent } : parent !== undefined && { extends: true as const }) };
+      };
+      const mine = s.layers !== undefined && s.layers.length > 1 ? layer(s.input) : undefined;
+      const selectors = selectorsOf(s);
+      const kids = s.brands.flatMap((b) => {
+        const l = b.entry === undefined ? undefined : layer(b.entry.raw);
+        return b.entry === undefined || l === undefined ? [] : [{ at: b.entry.index, name: b.name, child: { ...l, route: b.route, ...(selectors[b.name] !== undefined && { selector: selectors[b.name] }) } }];
+      }).sort((a, b) => a.at - b.at);
+      s.frozenLayers = frozenCopy({ ...mine, ...(kids.length > 0 && { children: Object.fromEntries(kids.map((k) => [k.name, k.child])) }) }) as NonNullable<PrintContext["layers"]>; // one deep copy, frozen, once per build
+    }
+    const frozenLayers = s.frozenLayers;
     // the brands print first and the theme last, with `ctx.brands` (Q758); the gap checks above went theme first
     for (const l of [...layers.slice(1), layers[0]!]) {
       const under = (p: string): string => (l.brand === undefined || p.startsWith(`brands.${l.brand}`) ? p : p === "" ? `brands.${l.brand}` : `brands.${l.brand}.${p}`);
@@ -1303,6 +1321,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         name: instance.name,
         first: instance.first,
         ...(frozenRaw !== undefined && { raw: frozenRaw }),
+        ...(Object.keys(frozenLayers).length > 0 && { layers: frozenLayers }),
         rootSize: l.model.context.rootSize,
         theme: theme.name,
         ...(l.brand !== undefined && { brand: l.brand }),

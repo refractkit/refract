@@ -521,6 +521,10 @@
         "derivations": {
           "type": "boolean",
           "description": "css: print derivations.js (the theme's derivation data and functions, for retheme) from the first css instance. Default: true; false turns it off."
+        },
+        "partial": {
+          "type": "boolean",
+          "description": "dtcg: for a child theme (extends), write only the tokens the child set, for a tool that reads them on top of the parent's export. Default: false (the merged theme)."
         }
       },
       "required": [
@@ -547,7 +551,8 @@
               "shadow",
               "js",
               "prefix",
-              "derivations"
+              "derivations",
+              "partial"
             ]
           },
           {

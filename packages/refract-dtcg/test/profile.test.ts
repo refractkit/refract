@@ -306,7 +306,8 @@ const leavesOf = (v: unknown, path: string[] = []): { path: string; value: unkno
   v !== null && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length > 0 ? Object.entries(v).flatMap(([k, x]) => leavesOf(x, [...path, k])) : [{ path: path.join("."), value: v }];
 
 describe("every leaf of the raw theme is recoverable from the export", () => {
-  const check = async (t: R, what: string) => {
+  /** @param own the raw whose leaves must have a home (default: `t`; for a child theme, its own layer without `extends`, which the root profile records as `extends`). */
+  const check = async (t: R, what: string, own: R = t) => {
     const { files, json, root, errors } = await run(t);
     expect(errors, what).toEqual([]);
     // the homes: raw paths whose entry sits on a token or group, in the root's registry, owners, settings or leftOut
@@ -339,7 +340,7 @@ describe("every leaf of the raw theme is recoverable from the export", () => {
     for (const [k, v] of Object.entries(root["leftOut"] ?? {})) if (v !== null) homes.push(k);
     const modeFile = (m: string, v: string): R => (files[`dtcg/${m}.${v}.json`] === undefined ? {} : tokensOf(json(`${m}.${v}.json`)));
     const lost: string[] = [];
-    for (const { path, value } of leavesOf(t)) {
+    for (const { path, value } of leavesOf(own)) {
       const seg = path.split(".");
       const covering = homes.filter((h) => path === h || path.startsWith(`${h}.`));
       if (covering.length > 1) lost.push(`${path}: ${covering.length} homes (${covering.join(", ")})`);
@@ -366,11 +367,32 @@ describe("every leaf of the raw theme is recoverable from the export", () => {
       if (!ok) lost.push(`${path} = ${JSON.stringify(value)}`);
     }
     expect(lost, `${what}: leaves with no home and no value that gives them back`).toEqual([]);
-    return { leaves: leavesOf(t).length };
+    return { leaves: leavesOf(own).length };
   };
 
   it("the worked example", async () => {
     expect((await check(await worked(), "worked example")).leaves).toBeGreaterThan(200);
+  });
+
+  it("the merged export of a child theme: every leaf of the child's own raw that is a value has a home in the export, and the root's `own` holds the whole layer (nulls included): own + extends restores it", async () => {
+    const own: R = {
+      colors: { flat: "#445566", fresh: "oklch(70% 0.1 200)", sand: null },
+      layout: { gutters: { base: 24, at: { md: 32 } } },
+      components: { tag: { apply: "px-md" } },
+      brands: { ocean: { colors: { flat: "#0369a1" } } },
+      $description: "a child",
+    };
+    const whole: R = { extends: coverageTheme(), ...own };
+    const { colors: { sand: _gone, ...values }, ...rest } = own as { colors: R } & R;
+    expect((await check(whole, "child", { ...rest, colors: values })).leaves).toBe(7); // flat, fresh, the gutter base and its md entry, tag, ocean's flat, the description
+    const { root, json } = await run(whole);
+    expect(root["extendsImported"]).toBe(true);
+    expect(root["extends"]).toBeUndefined();
+    expect(root["own"]).toEqual(own); // verbatim: `colors.sand: null` is only here
+    expect(root["owners"]["components"]["tag"]).toEqual({ apply: "px-md" });
+    expect(root["owners"]["brands"]).toEqual({ ocean: { colors: { flat: "#0369a1" } } });
+    expect(tokensOf(json("tokens.json"))["colors.ink"]).toBeDefined(); // the parent's tokens are in the export, merged
+    expect(tokensOf(json("tokens.json"))["colors.sand.50"]).toBeUndefined(); // removed
   });
 
   it("a fixture with a harmony, an external token, oklch and hsl literals, a slot unit, an equal mode entry, group descriptions and apply", async () => {

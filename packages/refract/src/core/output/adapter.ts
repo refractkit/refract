@@ -195,6 +195,18 @@ export interface PrintContext {
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   raw?: Readonly<Record<string, unknown>>;
+  /**
+   * What a child wrote, as its files wrote it, for an adapter that carries the child's layer (the DTCG profile, ADR 0009 decision 1; Q1131-Q1133). Deep-frozen, one object per build; absent when the theme extends nothing and builds no scoped child.
+   * - `own`: this theme's own layer before it was merged with its parent (`extends` removed, no `format` the build added). Absent for a theme with no `extends`.
+   * - `extends`: its parent as it writes it: a path (relative to the theme file it was written in) or a package specifier (`"@diffract/theme/raw"`); `true` when the parent is imported as an object and has no specifier.
+   * - `children`: the scoped `themes` entries (`route: "island"` or `"mode"`) this theme builds, in config order, each with its own layer, `extends` as above, `route` and `selector`.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  layers?: {
+    own?: Readonly<Record<string, unknown>>;
+    extends?: string | true;
+    children?: Readonly<Record<string, { own: Readonly<Record<string, unknown>>; extends?: string | true; route: "mode" | "island"; selector?: string }>>;
+  };
   /** Adds a message at a source path; the build prints it like any other (C1). An error fails the instance. */
   report(message: ReportInput): void;
 }

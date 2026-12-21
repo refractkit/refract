@@ -107,6 +107,54 @@ describe("Q757, Q758: the call, the report and the files", () => {
     expect(seen[1]).toBe(seen[0]);
     expect((r.raw as R)["components"]["b"]["apply"]).toBeUndefined(); // result.raw is the expanded form
   });
+  it("ctx.layers.own is a child theme's own layer as written (no `extends`), deep-frozen, one object per build; layers.extends is the parent as written, `true` for an object; no layers on a theme with no parent (Q1126, Q1133)", async () => {
+    const parent = { format: 2, colors: { ink: "#111111", brand: { ladder: "#336699" } } };
+    const child = { format: 2, extends: "@acme/system/raw", colors: { ink: "#222222" }, brands: { ocean: { colors: { ink: "#0369a1" } } } };
+    const before = JSON.stringify(child);
+    const seen: { brand?: string; own: unknown; parent: unknown }[] = [];
+    const probe = (): ReturnType<typeof make> => make((_m, ctx) => (seen.push({ brand: ctx.brand, own: ctx.layers?.own, parent: ctx.layers?.extends }), []));
+    const r = await build(child, { brands: "island", adapters: [{ use: probe() }, { use: make((_m, ctx) => (seen.push({ own: ctx.layers?.own, parent: ctx.layers?.extends }), []), "second") }] } as never, { load: async () => parent } as never);
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    expect(seen).toHaveLength(4); // the island and the theme, for each of two instances
+    for (const x of seen) {
+      expect(x.own).toEqual({ format: 2, colors: { ink: "#222222" }, brands: { ocean: { colors: { ink: "#0369a1" } } } });
+      expect(Object.isFrozen(x.own)).toBe(true);
+      expect(Object.isFrozen((x.own as R)["colors"])).toBe(true);
+      expect(x.parent).toBe("@acme/system/raw");
+    }
+    expect(seen[3]!.own).toBe(seen[0]!.own);
+    expect((r.raw as R)["colors"]["brand"]).toEqual({ ladder: "#336699" }); // ctx.raw is the merged one, layers.own only the child's
+    expect(JSON.stringify(child)).toBe(before);
+    // an object in `extends` is `extendsImported`; no parent, no field
+    const imported: unknown[] = [];
+    await build({ format: 2, extends: parent, colors: { ink: "#222222" } }, { adapters: [{ use: make((_m, ctx) => (imported.push([ctx.layers?.own, ctx.layers?.extends]), [])) }] } as never);
+    expect(imported).toEqual([[{ format: 2, colors: { ink: "#222222" } }, true]]); // an object has no specifier: `extends` is `true`
+    const none: unknown[] = [];
+    await build(parent, { adapters: [{ use: make((_m, ctx) => (none.push("layers" in ctx), [])) }] } as never);
+    expect(none).toEqual([false]);
+    // as authored: the `format` the build adds to a theme written without one is not in it
+    const bare: unknown[] = [];
+    await build({ extends: parent, colors: { ink: "#222222" } }, { adapters: [{ use: make((_m, ctx) => (bare.push(ctx.layers?.own), [])) }] } as never);
+    expect(bare).toEqual([{ colors: { ink: "#222222" } }]);
+  });
+  it("ctx.layers.children is the scoped `themes` children in config order, each with its own layer, `extends`, route and selector, deep-frozen, one object per build; absent with none (Q1132, Q1133)", async () => {
+    const parent = { format: 2, colors: { ink: "#111111" } };
+    const acme = { extends: "@acme/raw", colors: { ink: "#9f1239" } };
+    const lake = { extends: parent, colors: { ink: "#115e59" } };
+    const seen: unknown[] = [];
+    const r = await build(parent, { adapters: [{ use: make((_m, ctx) => (seen.push(ctx.layers), [])) }], themes: [{ name: "main", theme: parent }, { name: "acme", theme: acme, route: "mode" }, { name: "lake", theme: lake, route: "island" }] } as never, { load: async () => parent } as never);
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const last = seen[seen.length - 1] as R;
+    expect(Object.keys(last["children"])).toEqual(["acme", "lake"]); // config order
+    expect(last["children"]["acme"]).toMatchObject({ own: { colors: { ink: "#9f1239" } }, extends: "@acme/raw", route: "mode" });
+    expect(last["children"]["lake"]).toMatchObject({ own: { colors: { ink: "#115e59" } }, extends: true, route: "island" });
+    expect(Object.isFrozen(last["children"]["acme"]["own"])).toBe(true);
+    expect(Object.isFrozen(last["children"])).toBe(true);
+    expect(new Set(seen).size).toBe(1);
+    const none: unknown[] = [];
+    await build(parent, { adapters: [{ use: make((_m, ctx) => (none.push(ctx.layers?.children !== undefined), [])) }] } as never);
+    expect(none).toEqual([false]);
+  });
   it("the same rules reach the brand call when the theme has rules", async () => {
     const withRules = theme({ components: { box: { parts: { root: { css: { padding: 4 } } } } }, brands: { ocean: { colors: { ink: "#0369a1" } } } });
     const seen: unknown[] = [];

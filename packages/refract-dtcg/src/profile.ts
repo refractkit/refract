@@ -50,9 +50,9 @@ export const cellKey = (modes: readonly (readonly [string, ModeInfo])[], cell: R
 /** What the registry holds, as the raw theme writes it, in its own key order: modes, breakpoints, containers, states and aliases, and the two query settings. */
 const REGISTRY = new Set(["modes", "breakpoints", "containers", "states", "aliases", "rootSize", "queryUnit"]);
 /** The top-level keys that are owners whole. */
-const OWNERS = new Set(["components", "globals", "utilities", "presets"]);
-/** The keys a child theme or a brand handles (step 206b), not the root's settings. */
-const HANDLED = new Set(["extends", "brands", "themes"]);
+const OWNERS = new Set(["components", "globals", "utilities", "presets", "brands"]);
+/** The keys the root profile records another way (`extends` as the root's `extends`), not the root's settings. */
+const HANDLED = new Set(["extends", "themes"]);
 /** The keys of a domain slice that are owners, not tokens: its foundation mixins and the layout's structure settings. */
 const SLICE_OWNERS = new Set(["mixins", "container", "columns", "stacks", "grids"]);
 

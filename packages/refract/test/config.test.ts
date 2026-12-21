@@ -155,6 +155,7 @@ describe("3. adapter instances (ADR 0010 decisions 10 and 11)", () => {
       { readable: 0 },
       { shadow: "open" },
       { js: "no" },
+      { partial: "yes" },
       { out: "/abs" },
       { out: "../up" },
       { out: "a/../../b" },
@@ -200,6 +201,10 @@ describe("3. adapter instances (ADR 0010 decisions 10 and 11)", () => {
     expect(codes(checkConfig({ adapters: [{ use: "css", js: false }] }))).toEqual(["config.adapter-option"]);
     expect(codes(checkConfig({ adapters: [{ use: "dtcg", minify: true, sourceMap: true }] }))).toEqual(["config.adapter-option"]);
     expect(codes(checkConfig({ adapters: [{ use: "css", bananas: 1 }] }))).toEqual(["config.adapter-option"]);
+    // `partial` is the dtcg adapter's (step 206b, Q1125): a boolean there, an error on any other adapter
+    expect(checkConfig({ adapters: [{ use: "dtcg", partial: true }] })).toEqual([]);
+    expect(codes(checkConfig({ adapters: [{ use: "css", partial: true }] }))).toEqual(["config.adapter-option"]);
+    expect(ADAPTER_OPTIONS["dtcg"]).toContain("partial");
   });
   it("strategy is never an instance option", () => {
     const m = checkConfig({ adapters: [{ use: "css", strategy: "atomic" }] });
