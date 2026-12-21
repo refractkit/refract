@@ -59,7 +59,7 @@ describe("the class side's writer prints _runtime.js", () => {
     expect(text).toContain("export const createHelpers");
     expect(text).not.toMatch(/^\s*import\s|\bimport\(|\brequire\(/m);
     expect([...text].every((c) => c.charCodeAt(0) < 128)).toBe(true);
-    expect(gzipSync(text, { level: 9 }).length).toBeLessThan(3400);
+    expect(gzipSync(text, { level: 9 }).length).toBeLessThan(3700); // the source, dev text included; what an app ships is the size gate's production-bundle row (M1.T6.S25)
   });
   it("an adapter that prints its own _runtime.js fails alone (a clash)", async () => {
     const own = defineAdapter({ name: "css", capabilities: css.capabilities, markup: css.markup, exports: css.exports, print: async (m: never, c: never, x: never) => [...(await css.print(m, c, x)), { path: "_runtime.js", contents: "mine" }] } as never);
@@ -69,25 +69,92 @@ describe("the class side's writer prints _runtime.js", () => {
   });
 });
 
-describe("the dev guard (H1)", () => {
-  it("is a try around process.env.NODE_ENV: a bundler's define folds it to silence; with no process it stays dev", async () => {
+describe("the dev guard (H1, Q1035)", () => {
+  it("every warning sits in its own try around process.env.NODE_ENV: a bundler's define drops it and its text; with no process the helpers stay quiet", async () => {
     const text = await runtimeOf();
-    expect(text).toMatch(/let DEV = true;\ntry \{ DEV = process\.env\.NODE_ENV !== "production"; \} catch \{\}/);
+    expect(text).not.toMatch(/\bDEV\b/); // no flag a minifier cannot fold
+    const calls = text.split("\n").filter((line) => /(?<![.\w])warn\(/.test(line) && !line.startsWith("const warn ="));
+    expect(calls.length).toBeGreaterThan(7);
+    for (const line of calls) expect(line, line.trim()).toMatch(/try \{ if \(process\.env\.NODE_ENV !== "production"\) (return )?warn\(/); // each call sits in its own guard
     spy();
-    const folded = await importText(text.replace('process.env.NODE_ENV !== "production"', '"production" !== "production"')); // what vite/webpack define does
     const manifest = gold("expected", "css-only", "manifest.json");
+    const dev = await importText(text);
+    dev["createHelpers"](manifest).components["button"]["root"]({ kind: "nope" });
+    expect(warnings).toHaveLength(1);
+    warnings.length = 0;
+    const folded = await importText(text.replaceAll("process.env.NODE_ENV", '"production"')); // what vite/webpack define does
     folded["createHelpers"](manifest).components["button"]["root"]({ kind: "nope" });
     expect(warnings).toEqual([]);
     vi.stubGlobal("process", undefined); // a script tag: no process at all
     const tag = await importText(text);
     tag["createHelpers"](manifest).components["button"]["root"]({ kind: "nope" });
-    expect(warnings.length).toBe(1);
+    expect(warnings).toEqual([]);
+    expect(() => tag["createHelpers"](null)).toThrow(/^createHelpers needs the data of manifest\.json \(manifest: 1\)$/); // a bad manifest throws in every build, the detail only in development (review 185)
+    vi.stubGlobal("process", { env: { NODE_ENV: "development" } }); // a script tag's opt-in (Q1035)
+    const optIn = await importText(text);
+    optIn["createHelpers"](manifest).components["button"]["root"]({ kind: "nope" });
+    expect(warnings).toHaveLength(1);
+    warnings.length = 0;
     vi.unstubAllGlobals();
     vi.stubEnv("NODE_ENV", "production"); // unbundled node
     const prod = await importText(text);
-    warnings.length = 0;
     prod["createHelpers"](manifest).components["button"]["root"]({ kind: "nope" });
     expect(warnings).toEqual([]);
+    vi.unstubAllEnvs();
+  });
+  it("a production bundle (rollup, NODE_ENV defined, terser) keeps no warning text", async () => {
+    const { rollup } = await import("rollup");
+    const terser = (await import("@rollup/plugin-terser")).default as unknown as () => import("rollup").Plugin; // the plugin's CJS default under NodeNext
+    const text = await runtimeOf();
+    const bundle = await rollup({
+      input: "\0entry",
+      plugins: [
+        { name: "entry", resolveId: (id: string) => (id === "\0entry" || id === "\0runtime" ? id : null), load: (id: string) => (id === "\0entry" ? 'export { createHelpers, makeScope } from "\0runtime";' : id === "\0runtime" ? text : null) },
+        { name: "define", transform: (code: string) => code.replaceAll("process.env.NODE_ENV", '"production"') },
+        terser(),
+      ],
+    });
+    const code = (await bundle.generate({ format: "es" })).output[0].code;
+    expect(code).toContain("createHelpers needs the data of manifest.json (manifest: 1)"); // the short throw stays
+    for (const phrase of ["unknown brand", "is not a value", "is a mode", "unknown prop", "not a breakpoint", "unknown name", "console.warn", ", got "]) expect(code, phrase).not.toContain(phrase);
+  });
+});
+
+describe("a production bundle of a module and scope (review 185)", () => {
+  it("keeps no varies text and no portal helper; a script-only import brings them", async () => {
+    const { rollup } = await import("rollup");
+    const terser = (await import("@rollup/plugin-terser")).default as unknown as () => import("rollup").Plugin;
+    const bundle = async (source: string): Promise<string> => {
+      const b = await rollup({
+        input: "\0entry",
+        plugins: [{ name: "entry", resolveId: (id: string) => (id === "\0entry" ? id : null), load: (id: string) => (id === "\0entry" ? source : null) }, { name: "define", transform: (code: string) => code.replaceAll("process.env.NODE_ENV", '"production"') }, terser()],
+      });
+      return (await b.generate({ format: "es" })).output[0].code;
+    };
+    const button = JSON.stringify(golden("expected", "full", "components", "button.js"));
+    const index = JSON.stringify(golden("expected", "full", "index.js"));
+    const lean = await bundle(`export { default } from ${button}; export { scope } from ${index};`);
+    expect(lean).not.toContain("within(root/hover)"); // a varies entry
+    expect(lean).not.toContain("closest"); // portalProps
+    expect(lean).not.toContain(":not(["); // selector's code
+    const full = await bundle(`export { default } from ${button}; export { scope, portalProps, selector } from ${index};`);
+    expect(full).toContain("closest");
+    expect(full).toContain(":not([");
+  });
+});
+
+describe("selector() on what is not a part (review 185)", () => {
+  it("a rootless component, an element helper or nothing: a dev warning and an empty selector, no throw", async () => {
+    const h = (await importText(await runtimeOf()))["createHelpers"]({ manifest: 1, modes: {}, scopes: {}, components: { nr: { axes: { size: { attribute: "data-x-nr-size", values: ["a", "b"], default: "a", parts: ["item"] } }, modes: {}, parts: { item: { anchor: "x-nr-item", className: "x-nr-item", attributes: ["data-x-nr-size"] } } } } });
+    spy();
+    const nr = h["components"]["nr"];
+    expect(h["selector"](nr.item, { size: "b" })).toBe('.x-nr-item[data-x-nr-size="b"]');
+    warnings.length = 0;
+    expect(h["selector"]({ ...nr }, { size: "b" })).toBe(""); // a rootless component's data
+    expect(h["selector"](() => ({}), {})).toBe(""); // an element helper carries no axes
+    expect(h["selector"](undefined)).toBe("");
+    expect(warnings).toHaveLength(3);
+    expect(warnings[0]).toContain("selector: not a part helper");
   });
 });
 
@@ -130,7 +197,7 @@ describe("behaviour equal to the golden component modules", () => {
             const warnedBuilt = warnings.splice(mark);
             expect(b, `${component}.${part} ${JSON.stringify(props)}`).toEqual(a);
             expect(warnedBuilt).toEqual(warnedGolden);
-            expect(helpers.selector(fromBuilt, props)).toBe(fromGolden.selector(props));
+            expect(helpers.selector(fromBuilt, props)).toBe(gld["selector"](fromGolden, props));
             expect(built["toAttrs"](b)).toEqual(gld["toAttrs"](a));
             expect(built["toHtml"](b)).toBe(gld["toHtml"](a));
             const ea = element();
@@ -219,8 +286,8 @@ describe("the extras, harmony and synthetic manifests", () => {
     expect(warnings).toEqual([]);
     root({ elevated: "yes" });
     expect(warnings.length).toBe(1);
-    expect(root.selector({ elevated: true })).toBe('.x-icon-button[data-x-icon-button-elevated]:not([data-x-icon-button-elevated="false"])');
-    expect(root.selector({ elevated: false })).toBe(".x-icon-button:not([data-x-icon-button-elevated])");
+    expect(h["selector"](root, { elevated: true })).toBe('.x-icon-button[data-x-icon-button-elevated]:not([data-x-icon-button-elevated="false"])');
+    expect(h["selector"](root, { elevated: false })).toBe(".x-icon-button:not([data-x-icon-button-elevated])");
     expect(h["scope"]({ rtl: true })).toEqual({ "data-x-rtl": "" });
     expect(h["scope"]({ rtl: false })).toEqual({ "data-x-rtl": "false" });
     expect(h["scope"]({ highContrast: "on" })).toEqual({ "data-x-hc": "on" });

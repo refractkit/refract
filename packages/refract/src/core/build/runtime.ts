@@ -1,106 +1,115 @@
 // `_runtime.js`, the runtime the helper modules share (ADR 0005 decisions 4 and 5): printed once per build into the class side writer's folder (Q261). A template string, so the build needs no file read; it is the golden `_runtime.js`
-// byte for byte (a test asserts it), `createHelpers(manifestData)` included. It imports nothing and computes no style. Dev is `process.env.NODE_ENV !== "production"` in a try, so a bundler folds it and a script tag stays dev.
-export const RUNTIME_SOURCE = `// The runtime the helper modules share (ADR 0005 decision 4). It computes no style and imports no package. Dev warns; a bundler that defines process.env.NODE_ENV as "production" silences it; with no process (a script tag) it stays dev.
+// byte for byte (a test asserts it), `createHelpers(manifestData)` included. It imports nothing and computes no style. Each dev warning sits behind its own `process.env.NODE_ENV` check inside a `try`, so a bundler that defines
+// it as "production" drops the warning and its text (the helper JS budget, M1.T6.S25, Q1007); with no `process` (a script tag) the helpers stay quiet (Q1035).
+export const RUNTIME_SOURCE = `// The runtime the helper modules share (ADR 0005 decision 4). It computes no style and imports no package. Each dev warning sits behind its own process.env.NODE_ENV check, so a bundler that defines it as "production" drops the warning and its text; with no process (a script tag) the helpers stay quiet unless the page sets globalThis.process = { env: { NODE_ENV: "development" } } first (Q1035).
 const ATTRIBUTES = Symbol.for("refract.attributes");
-let DEV = true;
-try { DEV = process.env.NODE_ENV !== "production"; } catch {}
-const warn = (message) => { if (DEV) console.warn(\`[refract] \${message}\`); };
+const AXES = Symbol.for("refract.axes");
+const warn = (message) => console.warn(\`[refract] \${message}\`);
+const known = (map) => Object.keys(map).join(", ");
 
 export const lookup = (map, name) => {
-  if (!Object.prototype.hasOwnProperty.call(map, name)) { warn(\`unknown name "\${name}" (known: \${Object.keys(map).join(", ")})\`); return undefined; }
-  return map[name];
+  if (Object.hasOwn(map, name)) return map[name];
+  try { if (process.env.NODE_ENV !== "production") warn(\`unknown name "\${name}" (known: \${known(map)})\`); } catch {}
 };
 
 /** The one markup helper (Q345): \`scope({ brand?, <mode>? })\` writes a brand and registry modes as attributes; \`scope("blue")\` is \`scope({ brand: "blue" })\`. A mode value is always written. */
-export const scopeAttributes = (scopes, registry, input, owner = "scope") => {
+export const makeScope = (scopes, registry) => (input) => {
   const out = {};
-  const props = typeof input === "string" ? { brand: input } : input ?? {};
-  for (const [name, value] of Object.entries(props)) {
+  for (const [name, value] of Object.entries(typeof input === "string" ? { brand: input } : input ?? {})) {
     if (value === undefined) continue;
     if (name === "brand") {
-      const entry = Object.prototype.hasOwnProperty.call(scopes, value) ? scopes[value] : undefined;
+      const entry = Object.hasOwn(scopes, value) ? scopes[value] : undefined;
       if (entry) Object.assign(out, entry.attributes, entry.class ? { className: entry.class } : {});
-      else warn(\`\${owner}: unknown brand "\${value}" (known: \${Object.keys(scopes).join(", ")})\`);
+      else try { if (process.env.NODE_ENV !== "production") warn(\`scope: unknown brand "\${value}" (known: \${known(scopes)})\`); } catch {}
       continue;
     }
-    const mode = registry[name];
-    if (!mode) { warn(\`\${owner}: unknown mode "\${name}" (known: brand, \${Object.keys(registry).join(", ")})\`); continue; }
+    const mode = Object.hasOwn(registry, name) ? registry[name] : undefined;
     const given = typeof value === "number" ? String(value) : value;
-    if (!mode.values.includes(given)) { warn(\`\${owner}: "\${value}" is not a value of mode "\${name}" (\${mode.values.join(", ")})\`); continue; }
-    out[mode.attribute] = given === true ? "" : String(given); // on/off: true writes "", false "false"
+    if (mode?.values.includes(given)) out[mode.attribute] = given === true ? "" : String(given); // on/off: true writes "", false "false"
+    else try { if (process.env.NODE_ENV !== "production") warn(mode ? \`scope: "\${value}" is not a value of mode "\${name}" (\${mode.values.join(", ")})\` : \`scope: unknown mode "\${name}" (known: brand, \${known(registry)})\`); } catch {}
   }
   return out;
 };
 
-/** The nearest scope and mode values of a portal's trigger. */
-export const portalAttributes = (names, trigger) => {
+/** \`portalHost({ scope?, modes? })\`: the attributes for a portal's host element. */
+export const makePortalHost = (scope) => ({ scope: name, modes } = {}) => ({ ...(name ? scope(name) : {}), ...scope(modes) });
+
+/** \`portalProps(trigger)\`: the nearest scope and mode values of a portal's trigger. */
+export const makePortalProps = (scopes, registry) => (trigger) => {
   const out = {};
-  for (const attribute of names) {
+  for (const attribute of [...Object.values(registry).map((mode) => mode.attribute), ...Object.values(scopes).flatMap((s) => Object.keys(s.attributes))]) {
     const host = trigger?.closest?.(\`[\${attribute}]\`);
     if (host) out[attribute] = host.getAttribute(attribute);
   }
   return out;
 };
 
-/** \`scope\`, \`portalHost\`, \`portalProps\`: \`index.js\` and \`createHelpers\` share them. */
-export const scopeHelpers = (scopes, registry) => {
-  const scope = (input) => scopeAttributes(scopes, registry, input);
-  return {
-    scope,
-    portalHost: ({ scope: name, modes: given } = {}) => ({ ...(name ? scope(name) : {}), ...scope(given) }),
-    portalProps: (trigger) => portalAttributes([...Object.values(registry).map((mode) => mode.attribute), ...Object.values(scopes).flatMap((s) => Object.keys(s.attributes))], trigger),
-  };
-};
-
-const isOnOff = (axis) => axis.values.every((v) => typeof v === "boolean");
-const alternatives = (def, props) => {
+const onOff = (axis) => axis.values.every((v) => typeof v === "boolean");
+/** \`selector(part, props?)\`: a part's CSS selector for scripts, the class and the attributes of the props' \`base\` values. */
+export const selector = (helper, props) => {
+  const part = helper?.root ?? helper; // a component is its root part
+  const axes = part?.[AXES];
+  if (!axes) {
+    try { if (process.env.NODE_ENV !== "production") warn(\`selector: not a part helper (a component without a root part takes one of its parts: selector(component.<part>, props))\`); } catch {}
+    return "";
+  }
   let result = [""];
-  for (const [name, value0] of Object.entries(props ?? {})) {
-    const axis = def.axes[name];
-    const value = value0 !== null && typeof value0 === "object" ? value0.base : value0;
+  for (const [name, given] of Object.entries(props ?? {})) {
+    const axis = axes[name];
+    const value = given !== null && typeof given === "object" ? given.base : given;
     if (!axis || value == null) continue;
     const at = axis.attribute;
-    const forms = isOnOff(axis) ? (value ? [\`[\${at}]:not([\${at}="false"])\`] : [\`:not([\${at}])\`]) : value === axis.default ? [\`:not([\${at}])\`, \`[\${at}="\${value}"]\`] : [\`[\${at}="\${value}"]\`];
+    const forms = onOff(axis) ? [value ? \`[\${at}]:not([\${at}="false"])\` : \`:not([\${at}])\`] : value === axis.default ? [\`:not([\${at}])\`, \`[\${at}="\${value}"]\`] : [\`[\${at}="\${value}"]\`];
     result = result.flatMap((prefix) => forms.map((form) => prefix + form));
   }
-  return result.map((tail) => \`.\${def.className}\${tail}\`).join(", ");
+  return result.map((tail) => \`.\${part.className}\${tail}\`).join(", ");
 };
 
 /** One part's helper: \`(props?, overrides?) => { className, ...attributes }\`. A \`className\` prop is added after the part's class; a responsive axis takes a value or \`{ base, md, ... }\` (Q979). */
-export const makePart = (def) => {
-  const { component, part, className, axes, modes, attributes } = def;
+export const makePart = ({ component, part, anchor, className, axes, modes, attributes }) => {
   const helper = (props, overrides) => {
     const out = { className };
     for (const [name, value] of Object.entries(props ?? {})) {
       if (value == null) continue;
       if (name === "className") { if (value) out.className += \` \${value}\`; continue; } // added, never replacing the part's class
       const axis = axes[name];
-      if (axis) {
-        for (const [at, v] of Object.entries(value !== null && typeof value === "object" ? value : { base: value })) {
-          const attribute = at === "base" ? axis.attribute : axis.responsive?.[at];
-          if (v == null) continue;
-          if (!attribute) warn(\`\${component}.\${part}: "\${at}" is not a breakpoint of "\${name}"\`);
-          else if (typeof v === "boolean" && axis.values.every((x) => typeof x === "boolean")) { if (at !== "base") out[attribute] = String(v); else if (v) out[attribute] = ""; }
-          else if (!axis.values.includes(String(v))) warn(\`\${component}.\${part}: "\${v}" is not a value of axis "\${name}" (\${axis.values.join(", ")})\`);
-          else if (at !== "base" || String(v) !== axis.default) out[attribute] = String(v);
-        }
-      } else if (modes[name]) warn(\`\${component}.\${part}: "\${name}" is a mode; set it through scope({ \${name}: ... })\`);
-      else warn(\`\${component}.\${part}: unknown prop "\${name}"\`);
+      if (!axis) {
+        try { if (process.env.NODE_ENV !== "production") warn(modes[name] ? \`\${component}.\${part}: "\${name}" is a mode; set it through scope({ \${name}: ... })\` : \`\${component}.\${part}: unknown prop "\${name}"\`); } catch {}
+        continue;
+      }
+      for (const [at, v] of Object.entries(typeof value === "object" ? value : { base: value })) {
+        const attribute = at === "base" ? axis.attribute : axis.responsive?.[at];
+        if (v == null) continue;
+        if (!attribute) try { if (process.env.NODE_ENV !== "production") warn(\`\${component}.\${part}: "\${at}" is not a breakpoint of "\${name}"\`); } catch {}
+        else if (typeof v === "boolean" && onOff(axis)) { if (at !== "base") out[attribute] = String(v); else if (v) out[attribute] = ""; }
+        else if (!axis.values.includes(String(v))) try { if (process.env.NODE_ENV !== "production") warn(\`\${component}.\${part}: "\${v}" is not a value of axis "\${name}" (\${axis.values.join(", ")})\`); } catch {}
+        else if (at !== "base" || String(v) !== axis.default) out[attribute] = String(v);
+      }
     }
     const instance = overrides?.instance;
     if (instance) out.className += \` \${typeof instance === "string" ? instance : instance.className}\`;
     Object.defineProperty(out, ATTRIBUTES, { value: attributes });
     return out;
   };
-  helper.anchor = def.anchor;
-  helper.className = className;
-  helper.attributes = attributes;
-  helper.selector = (props) => alternatives(def, props);
-  return helper;
+  return Object.assign(helper, { anchor, className, attributes, [AXES]: axes });
 };
 
-/** A component's default export: callable as its root part (Q285). */
-export const callable = (root, data) => (root === undefined ? data : Object.defineProperties((...args) => root(...args), Object.getOwnPropertyDescriptors(data)));
+const camel = (name) => name.replace(/-+([a-zA-Z])/g, (_, c) => c.toUpperCase()).replace(/-+(?=[0-9])/g, "_").replace(/^[0-9]/, "_$&");
+
+/** A component's default export from its data (ADR 0005 decision 4): a helper per part (camelCase keys), callable as its root part (Q285), with \`$axes\`, \`$modes\` (each registry mode it reacts to, by its values) and \`$part\` (the theme's part name). The modules and \`createHelpers\` build it alike; \`varies\` is the modules' (the override warning's input, ADR 0007 decision 7). */
+export const component = (name, { axes = {}, modes = {}, parts, varies }) => {
+  const made = {};
+  const named = {};
+  for (const [part, def] of Object.entries(parts)) {
+    const own = {};
+    for (const [key, axis] of Object.entries(axes)) if (axis.parts.includes(part)) own[key] = axis;
+    const id = def.id ?? part;
+    const helper = (named[part] = made[id] = makePart({ component: name, part: id, anchor: def.anchor ?? def.className, className: def.className, axes: own, modes, attributes: def.attributes }));
+    if (varies) helper.varies = Object.hasOwn(varies, part) ? varies[part] : {};
+  }
+  const data = { ...made, $axes: axes, $modes: modes, $part: (part) => lookup(named, part) };
+  return made.root ? Object.defineProperties((...args) => made.root(...args), Object.getOwnPropertyDescriptors(data)) : data;
+};
 
 /** \`{ class, ...attributes }\` for Vue, Svelte, Lit, Angular and attribute builders. */
 export const toAttrs = ({ className, ...attributes }) => (className === undefined ? attributes : { class: className, ...attributes });
@@ -118,40 +127,44 @@ export const apply = (element, result) => {
 };
 
 const STUB = () => ({});
-const camel = (name) => name.replace(/-+([a-zA-Z])/g, (_, c) => c.toUpperCase()).replace(/-+(?=[0-9])/g, "_").replace(/^[0-9]/, "_$&");
 /** A map that warns on an unknown key (in dev) and answers with \`fallback\` instead of throwing. */
-const open = (target, label, fallback) => new Proxy(target, { get: (t, key) => (typeof key !== "string" || key in t || key === "then" ? t[key] : (warn(\`unknown \${label} "\${key}" (known: \${Object.keys(t).filter((k) => k[0] !== "$").join(", ")})\`), fallback(key))) });
+const open = (target, label, fallback) => new Proxy(target, {
+  get: (t, key) => {
+    if (typeof key !== "string" || key in t || key === "then") return t[key];
+    try { if (process.env.NODE_ENV !== "production") warn(\`unknown \${label} "\${key}" (known: \${Object.keys(t).filter((k) => k[0] !== "$").join(", ")})\`); } catch {}
+    return fallback(key);
+  },
+});
 
 /** The same helpers from data (ADR 0005 decision 5), camelCase as the modules have them. */
 export const createHelpers = (manifest) => {
   if (manifest === null || typeof manifest !== "object" || manifest.manifest !== 1) {
-    if (DEV) throw new TypeError(\`createHelpers needs the data of manifest.json (manifest: 1), got \${manifest === null ? "null" : typeof manifest === "object" ? \`manifest: \${manifest.manifest}\` : typeof manifest}\`);
-    manifest = {};
+    let got = ""; // thrown in every build (a script tag too); what was given only in development
+    try { if (process.env.NODE_ENV !== "production") got = \`, got \${manifest === null ? "null" : typeof manifest === "object" ? \`manifest: \${manifest.manifest}\` : typeof manifest}\`; } catch {}
+    throw new TypeError(\`createHelpers needs the data of manifest.json (manifest: 1)\${got}\`);
   }
   const registry = {};
   for (const [name, mode] of Object.entries(manifest.modes ?? {})) registry[camel(name)] = { attribute: mode.attribute, values: mode.values, default: mode.default };
   const scopes = {};
   for (const [name, entry] of Object.entries(manifest.scopes ?? {})) scopes[name] = { route: entry.route, attributes: entry.attributes, ...(entry.class ? { class: entry.class } : {}) };
   const components = {};
-  for (const [component, entry] of Object.entries(manifest.components ?? {})) {
+  for (const [name, entry] of Object.entries(manifest.components ?? {})) {
     const modes = {};
-    for (const name of Object.keys(entry.modes ?? {})) if (registry[camel(name)]) modes[camel(name)] = registry[camel(name)];
+    for (const mode of Object.keys(entry.modes ?? {})) if (registry[camel(mode)]) modes[camel(mode)] = registry[camel(mode)].values;
     const axes = {};
-    for (const [name, axis] of Object.entries(entry.axes ?? {})) axes[camel(name)] = axis;
+    for (const [key, axis] of Object.entries(entry.axes ?? {})) axes[camel(key)] = axis;
     const parts = {};
-    const named = {}; // by the theme's name, for \`$part\`
-    for (const [part, def] of Object.entries(entry.parts ?? {})) {
-      const mine = {};
-      for (const [name, axis] of Object.entries(axes)) if (axis.parts.includes(part)) mine[name] = axis;
-      parts[camel(part)] = named[part] = makePart({ component: camel(component), part: camel(part), anchor: def.anchor, className: def.className, axes: mine, modes, attributes: def.attributes });
-    }
-    components[camel(component)] = open(callable(parts["root"], { ...parts, $axes: axes, $modes: Object.fromEntries(Object.entries(modes).map(([k, m]) => [k, m.values])), $part: (name) => lookup(named, name) }), \`part of \${component}\`, () => STUB);
+    for (const [part, def] of Object.entries(entry.parts ?? {})) parts[part] = { ...def, id: camel(part) };
+    components[camel(name)] = open(component(camel(name), { axes, modes, parts }), \`part of \${name}\`, () => STUB);
   }
+  const scope = makeScope(scopes, registry);
   return {
     components: open(components, "component", (name) => open({}, \`part of \${name}\`, () => STUB)),
-    ...scopeHelpers(scopes, registry),
+    scope,
+    portalHost: makePortalHost(scope),
+    portalProps: makePortalProps(scopes, registry),
     lookup,
-    selector: (helper, props) => helper.selector(props),
+    selector,
     toAttrs,
     toHtml,
     apply,

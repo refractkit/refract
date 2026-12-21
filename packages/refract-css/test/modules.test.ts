@@ -16,6 +16,7 @@ type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-expli
 type F = R & ((...args: any[]) => any); // eslint-disable-line @typescript-eslint/no-explicit-any
 const load = async (...p: string[]): Promise<R> => (await import(pathToFileURL(golden(...p)).href)) as R;
 const gold = (...p: string[]): string => readFileSync(golden(...p), "utf8");
+const selector = async (): Promise<F> => (await load("expected", "css-only", "_runtime.js"))["selector"] as F; // the standalone `selector(part, props)` (Q1036)
 const worked = async (adapters: (Record<string, unknown> | string)[] = [{ use: "css", forcedColors: true }]) => {
   const theme = (await load("theme", "theme.ts"))["default"];
   const blue = (await load("theme", "brand-blue.ts"))["default"];
@@ -103,8 +104,11 @@ describe("the printed button module", () => {
     expect(button({ position: "middle" })).toEqual({ className: "df-button", "data-df-button-position": "middle" });
     expect(button.root.anchor).toBe("df-button");
     expect(button.root.attributes).toEqual(["data-df-button-kind", "data-df-button-position", "data-df-theme", "data-df-tone", "data-df-size"]);
-    expect(button.root.selector({ kind: "soft" })).toBe('.df-button[data-df-button-kind="soft"]');
-    expect(button.root.selector({ kind: "solid" })).toBe('.df-button:not([data-df-button-kind]), .df-button[data-df-button-kind="solid"]');
+    const css = await selector();
+    expect(css(button.root, { kind: "soft" })).toBe('.df-button[data-df-button-kind="soft"]');
+    expect(css(button.root, { kind: "solid" })).toBe('.df-button:not([data-df-button-kind]), .df-button[data-df-button-kind="solid"]');
+    expect(css(button, { kind: "soft" })).toBe('.df-button[data-df-button-kind="soft"]'); // a component is its root part
+    expect("selector" in button.root).toBe(false); // one form: the function (Q1036)
   });
   it("varies: the properties a part varies by state or axis, the overlap folded into one key", async () => {
     const button = await modules();
@@ -187,7 +191,7 @@ describe("run 2: the module equals what createHelpers builds from the manifest",
             const rb = b(props, { instance: "inst" });
             expect(rb, `${component}.${part} ${JSON.stringify(props)}`).toEqual(ra);
             expect(warnings.splice(mark)).toEqual(wa);
-            expect(b.selector(props)).toBe(a.selector(props));
+            expect((await selector())(b, props)).toBe((await selector())(a, props));
             calls++;
           }
         }
@@ -225,7 +229,7 @@ describe("run 2: instance parts, responsive axes, on/off", () => {
     expect(warnings).toEqual([expect.stringContaining('"sm" is not a breakpoint of "size"')]);
     expect(files["components/badge.d.ts"]).toContain('size?: Responsive<BadgeSize, "md" | "lg"> | undefined;');
     expect(files["components/badge.js"]).toContain('responsive: { md: "data-ex-badge-size-md", lg: "data-ex-badge-size-lg" }');
-    expect(badge.root.selector({ size: { base: "cozy" } })).toBe('.ex-badge[data-ex-badge-size="cozy"]');
+    expect((await selector())(badge.root, { size: { base: "cozy" } })).toBe('.ex-badge[data-ex-badge-size="cozy"]');
   });
   it("on/off: a component axis takes a boolean (true writes an empty value, false none); a registry on/off mode lists [false, true]", async () => {
     const { files } = await buildTheme(onOffTheme(), "x");
@@ -268,7 +272,11 @@ import rail from "./components/rail.js";
 import badge from "./components/badge.js";
 import card from "./components/card.js";
 import menu from "./components/menu.js";
+import { selector } from "./_runtime.js";
 const a: { className: string } = button({ tone: "accent", className: "x" });
+const s1: string = selector(button.root, { tone: "neutral" });
+const s2: string = selector(badge.root, { size: { base: "cozy" } });
+const s3: string = selector(button);
 const b = button.root({ tone: "neutral" }, { instance: rail.item() });
 const c = badge({ size: { base: "cozy", md: "roomy" } });
 const d = badge({ size: "compact" });
@@ -293,7 +301,11 @@ card.$part("nope");
 button({}, { instance: "ex-rail-item" });
 // @ts-expect-error a part that carries no axis takes none
 card.header({ size: "sm" });
-void [a, b, c, d, e, f, g];
+// @ts-expect-error selector() checks the props against the part's (Q1036)
+selector(button.root, { tone: "loud" });
+// @ts-expect-error selector is a function now, not a method on the helper
+button.root.selector({ tone: "neutral" });
+void [a, b, c, d, e, f, g, s1, s2, s3];
 `);
     expect(problems).toEqual([]);
   });

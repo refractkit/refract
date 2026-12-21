@@ -22,8 +22,7 @@ export interface PartHelper<Props, Overrides> {
   readonly anchor: string;
   readonly className: string;
   readonly attributes: readonly string[];
-  /** The part's CSS selector for scripts: `.<anchor>[<attribute>="<value>"]`. */
-  selector(props?: Props | null): string;
+  /** What the part varies by state or axis (the override warning's input): filled in development, empty in a production bundle (Q1035). */
   readonly varies: Readonly<Record<string, readonly string[]>>;
 }
 /** An instance part: no props; its class is typed for the child it sits on. */
@@ -31,7 +30,7 @@ export type InstanceHelper<Class> = { (props?: PartProps | null): PartResult & {
 
 // The functions `index.js` re-exports or `createHelpers` returns.
 /** A part's helper as `createHelpers` builds it from data: the props are not typed (the data is read at run time). */
-export interface DataPart { (props?: { readonly [prop: string]: unknown } | null, overrides?: { instance?: string | { readonly className: string } | undefined }): PartResult; readonly anchor: string; readonly className: string; readonly attributes: readonly string[]; selector(props?: { readonly [prop: string]: unknown } | null): string }
+export interface DataPart { (props?: { readonly [prop: string]: unknown } | null, overrides?: { instance?: string | { readonly className: string } | undefined }): PartResult; readonly anchor: string; readonly className: string; readonly attributes: readonly string[] }
 /** A component from data: callable as its root; the parts, `$axes`, `$modes` and `$part` are on it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DataComponent = DataPart & { readonly [part: string]: any };
@@ -57,7 +56,6 @@ export interface StructureHelper<Props> {
   readonly anchor: string;
   readonly className: string;
   readonly attributes: readonly string[];
-  selector(props?: Props | null): string;
 }
 export interface Helpers {
   readonly components: { readonly [component: string]: DataComponent };
@@ -76,3 +74,5 @@ export declare const lookup: Helpers["lookup"];
 export declare const toAttrs: Helpers["toAttrs"];
 export declare const toHtml: Helpers["toHtml"];
 export declare const apply: Helpers["apply"];
+/** A part's CSS selector for scripts: `selector(button.root, { kind: "solid" })` is `.<class>[<attribute>="solid"]` (a default value also matches no attribute; a component is its root part). */
+export declare function selector<Props>(part: { (props?: Props | null, ...rest: never[]): PartResult }, props?: Props | null): string;

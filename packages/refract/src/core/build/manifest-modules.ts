@@ -42,8 +42,6 @@ const list = (xs: readonly unknown[]): string => `[${xs.map((x) => q(x)).join(",
 const object = (entries: readonly string[], indent = ""): string => (entries.length < 2 ? (entries.length === 0 ? "{}" : `{ ${entries[0]} }`) : `{\n${entries.map((e) => `${indent}  ${e},`).join("\n")}\n${indent}}`);
 /** A one-line object literal. */
 const inline = (entries: readonly string[]): string => (entries.length === 0 ? "{}" : `{ ${entries.join(", ")} }`);
-/** `obj.k` or `obj["k"]`. */
-const access = (obj: string, k: string): string => (isName(k) ? `${obj}.${k}` : `${obj}[${q(k)}]`);
 const onOff = (a: { values: Value[] }): boolean => a.values.length > 0 && a.values.every((v) => typeof v === "boolean");
 /** A literal union; a numeric-looking value also as a number (it is stringified at run time). */
 const union = (xs: readonly Value[]): string => (xs.length === 0 ? "never" : xs.flatMap((x) => (typeof x === "string" && /^-?\d+(\.\d+)?$/.test(x) ? [q(x), x] : [q(x)])).join(" | "));
@@ -71,19 +69,27 @@ function moduleOf(name: string, c: Component, registry: Record<string, Mode>, va
   const parts = Object.entries(c.parts).map(([p, x]) => ({ name: p, id: camel(p), v: variable(camel(p)), part: x, own: axes.filter(([, , a]) => a.parts.includes(p)) }));
   const root = parts.find((p) => p.name === "root");
 
-  // the JS
-  const js = [`import { ${root === undefined ? "lookup, makePart" : "callable, lookup, makePart"} } from "../_runtime.js";`, "", `const axes = ${object(axes.map(([k, , a]) => axisJs(k, a, true)))};`, `const modes = ${object(modes.map(([k, m]) => `${key(k)}: { attribute: ${q(m.attribute)}, values: ${list(m.values)}, default: ${q(m.default)} }`))};`, ""];
-  let noted = false;
-  for (const p of parts) {
-    const own = p.own.length === axes.length ? "axes" : p.own.length === 0 ? "axes: {}" : `axes: ${object(p.own.map(([k]) => `${key(k)}: ${access("axes", k)}`))}`;
-    js.push(`const ${p.v} = /*#__PURE__*/ makePart({`, `  component: ${q(camel(name))}, part: ${q(p.id)}, anchor: ${q(p.part.anchor)}, className: ${q(p.part.className)}, ${own}, modes,`, `  attributes: ${list(p.part.attributes)},`, "});");
-    if (!noted) js.push("// only what the part varies by state or axis, axes by their theme name (the override warning's input, ADR 0007 decision 7)");
-    noted = true;
-    js.push(`${p.v}.varies = ${object(Object.entries(varies[p.name] ?? {}).map(([prop, on]) => `${key(prop)}: ${list(on)}`))};`);
-  }
-  const named = (p: (typeof parts)[number], as: string): string => (p.v === as ? p.v : `${key(as)}: ${p.v}`);
-  const entries = [...parts.map((p) => named(p, p.id)), "$axes: axes", `$modes: ${inline(modes.map(([k]) => `${key(k)}: ${access(access("modes", k), "values")}`))}`, "$part: (name) => lookup(parts, name)"];
-  js.push("", `const parts = ${inline(parts.map((p) => named(p, p.name)))};`, `export default ${root === undefined ? "" : `/*#__PURE__*/ callable(${root.v}, `}{`, ...entries.map((e) => `  ${e},`), `}${root === undefined ? "" : ")"};`);
+  // the JS: literal data over the runtime's `component` (the helper JS budget, M1.T6.S25)
+  const varied = parts.filter((p) => Object.keys(varies[p.name] ?? {}).length > 0);
+  const js = [`import { component } from "../_runtime.js";`, ""];
+  if (varied.length > 0)
+    js.push(
+      "// what each part varies by state or axis, axes by their theme name: the override warning's input (ADR 0007 decision 7), so filled in development only (Q1035)",
+      "const varies = /*#__PURE__*/ (() => {",
+      "  try {",
+      '    if (process.env.NODE_ENV !== "production") return {',
+      ...varied.map((p) => `      ${key(p.name)}: ${inline(Object.entries(varies[p.name]!).map(([prop, on]) => `${key(prop)}: ${list(on)}`))},`),
+      "    };",
+      "  } catch {}",
+      "  return {};",
+      "})();",
+      "",
+    );
+  const partJs = (p: (typeof parts)[number]): string => `${key(p.name)}: { ${p.id === p.name ? "" : `id: ${q(p.id)}, `}${p.part.anchor === p.part.className ? "" : `anchor: ${q(p.part.anchor)}, `}className: ${q(p.part.className)}, attributes: ${list(p.part.attributes)} }`;
+  js.push(`export default /*#__PURE__*/ component(${q(camel(name))}, {`);
+  if (axes.length > 0) js.push(`  axes: ${object(axes.map(([k, , a]) => axisJs(k, a, true)), "  ")},`);
+  if (modes.length > 0) js.push(`  modes: ${inline(modes.map(([k, m]) => `${key(k)}: ${list(m.values)}`))},`); // the registry modes it reacts to, by their values (\`$modes\`); scope() writes them
+  js.push(`  parts: ${object(parts.map(partJs), "  ")},`, varied.length > 0 ? "  varies," : "  varies: {},", "});", "");
 
   // the types: the shared ones are imported from `_runtime.d.ts` (Q982)
   const T = (a: string): string => `${C}${up(a)}`;
@@ -143,8 +149,7 @@ function runtimeTypes(registry: Record<string, Mode>): string {
     "  readonly anchor: string;",
     "  readonly className: string;",
     "  readonly attributes: readonly string[];",
-    '  /** The part\'s CSS selector for scripts: `.<anchor>[<attribute>="<value>"]`. */',
-    "  selector(props?: Props | null): string;",
+    "  /** What the part varies by state or axis (the override warning's input): filled in development, empty in a production bundle (Q1035). */",
     "  readonly varies: Readonly<Record<string, readonly string[]>>;",
     "}",
     "/** An instance part: no props; its class is typed for the child it sits on. */",
@@ -152,7 +157,7 @@ function runtimeTypes(registry: Record<string, Mode>): string {
     "",
     "// The functions `index.js` re-exports or `createHelpers` returns.",
     "/** A part's helper as `createHelpers` builds it from data: the props are not typed (the data is read at run time). */",
-    "export interface DataPart { (props?: { readonly [prop: string]: unknown } | null, overrides?: { instance?: string | { readonly className: string } | undefined }): PartResult; readonly anchor: string; readonly className: string; readonly attributes: readonly string[]; selector(props?: { readonly [prop: string]: unknown } | null): string }",
+    "export interface DataPart { (props?: { readonly [prop: string]: unknown } | null, overrides?: { instance?: string | { readonly className: string } | undefined }): PartResult; readonly anchor: string; readonly className: string; readonly attributes: readonly string[] }",
     "/** A component from data: callable as its root; the parts, `$axes`, `$modes` and `$part` are on it. */",
     "// eslint-disable-next-line @typescript-eslint/no-explicit-any",
     "export type DataComponent = DataPart & { readonly [part: string]: any };",
@@ -178,7 +183,6 @@ function runtimeTypes(registry: Record<string, Mode>): string {
     "  readonly anchor: string;",
     "  readonly className: string;",
     "  readonly attributes: readonly string[];",
-    "  selector(props?: Props | null): string;",
     "}",
     "export interface Helpers {",
     "  readonly components: { readonly [component: string]: DataComponent };",
@@ -197,6 +201,8 @@ function runtimeTypes(registry: Record<string, Mode>): string {
     "export declare const toAttrs: Helpers[\"toAttrs\"];",
     "export declare const toHtml: Helpers[\"toHtml\"];",
     "export declare const apply: Helpers[\"apply\"];",
+    '/** A part\'s CSS selector for scripts: `selector(button.root, { kind: "solid" })` is `.<class>[<attribute>="solid"]` (a default value also matches no attribute; a component is its root part). */',
+    "export declare function selector<Props>(part: { (props?: Props | null, ...rest: never[]): PartResult }, props?: Props | null): string;",
     "",
   ].join("\n");
 }
@@ -223,9 +229,10 @@ function indexOf(manifest: Dict): { js: string; types: string } {
   const scopes = Object.entries((manifest["scopes"] ?? {}) as Record<string, { route: string; attributes: Dict; class?: string }>);
   const elements = Object.entries((manifest["elements"] ?? {}) as Record<string, { selector: string; attributes: string[]; axes: Record<string, Axis> }>);
   const hasClass = scopes.some(([, s]) => s.class !== undefined);
-  const scopeEntry = (s: (typeof scopes)[number][1]): string => `{ route: ${q(s.route)}, attributes: ${inline(Object.entries(s.attributes).map(([a, v]) => `${key(a)}: ${q(v)}`))}${s.class === undefined ? "" : `, class: ${q(s.class)}`} }`;
+  // what `scope()` reads, nothing more (the helper JS budget, M1.T6.S25): a brand's attributes and class, a mode's attribute and values; routes and defaults are in the manifest
+  const scopeEntry = (s: (typeof scopes)[number][1]): string => `{ attributes: ${inline(Object.entries(s.attributes).map(([a, v]) => `${key(a)}: ${q(v)}`))}${s.class === undefined ? "" : `, class: ${q(s.class)}`} }`;
   const js = [
-    `import { ${["scopeHelpers", elements.length > 0 ? "makePart" : ""].filter(Boolean).join(", ")} } from "./_runtime.js";`,
+    `import { ${[elements.length > 0 ? "makePart" : "", "makePortalHost", "makePortalProps", "makeScope"].filter(Boolean).join(", ")} } from "./_runtime.js";`,
     "",
     "export const theme = {",
     `  name: ${q(theme.name)},`,
@@ -236,13 +243,15 @@ function indexOf(manifest: Dict): { js: string; types: string } {
     fill(theme.layers.map((l) => `${q(l)},`), "    "),
     "  ],",
     "};",
-    registry.length === 0 ? "const registry = {};" : `const registry = {\n${registry.map(([k, m]) => `  ${key(k)}: { attribute: ${q(m.attribute)}, values: ${list(m.values)}, default: ${q(m.default)} },`).join("\n")}\n};`,
+    registry.length === 0 ? "const registry = {};" : `const registry = {\n${registry.map(([k, m]) => `  ${key(k)}: { attribute: ${q(m.attribute)}, values: ${list(m.values)} },`).join("\n")}\n};`,
     scopes.length === 0 ? "const scopes = {};" : `const scopes = ${object(scopes.map(([n, s]) => `${key(n)}: ${scopeEntry(s)}`))};`,
     "",
     "/** The one markup helper, for any element: `<main {...scope({ theme: \"dark\" })}>`, `<section {...scope(\"blue\")}>` (the brand",
     " *  shorthand), `scope({ brand: \"blue\", tone: \"danger\" })`. A brand's markup form is the same for an island and a brand-mode child. */",
-    "const { scope, portalHost, portalProps } = scopeHelpers(scopes, registry);",
-    "export { scope, portalHost, portalProps };",
+    "export const scope = /*#__PURE__*/ makeScope(scopes, registry);",
+    "/** A portal's host attributes, and the nearest scope and mode values of its trigger: separate, so a bundle without portals leaves them out. */",
+    "export const portalHost = /*#__PURE__*/ makePortalHost(scope);",
+    "export const portalProps = /*#__PURE__*/ makePortalProps(scopes, registry);",
   ];
   if (elements.length === 0) js.push("/** Global elements with attributes of their own: none in this theme. */", "export const elements = {};");
   else {
@@ -262,7 +271,7 @@ function indexOf(manifest: Dict): { js: string; types: string } {
   }
   js.push(
     "/** The same helpers from the data of `manifest.json`, for script tags and several themes in one bundle (ADR 0005 decision 5). */",
-    'export { apply, createHelpers, toAttrs, toHtml } from "./_runtime.js";',
+    'export { apply, createHelpers, selector, toAttrs, toHtml } from "./_runtime.js";',
     "",
   );
 
@@ -295,7 +304,7 @@ function indexOf(manifest: Dict): { js: string; types: string } {
   types.push(
     `export declare const portalHost: (options?: { scope?: ScopeName | undefined; modes?: ${registry.length === 0 ? "{ readonly [mode: string]: never }" : "ModeValues"} | undefined }) => Attributes;`,
     "export declare const portalProps: (trigger: Trigger | null) => Attributes;",
-    'export { apply, createHelpers, toAttrs, toHtml } from "./_runtime.js";',
+    'export { apply, createHelpers, selector, toAttrs, toHtml } from "./_runtime.js";',
     "",
   );
   return { js: js.join("\n"), types: types.join("\n") };

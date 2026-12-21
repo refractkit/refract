@@ -156,7 +156,7 @@ elements["nav-link"];
   });
   it("portalProps copies the trigger's nearest scope and mode values", async () => {
     const index = await importIndex(await worked([{ use: "css" }]));
-    expect(Object.keys(index).sort()).toEqual(["apply", "createHelpers", "elements", "portalHost", "portalProps", "scope", "theme", "toAttrs", "toHtml"]);
+    expect(Object.keys(index).sort()).toEqual(["apply", "createHelpers", "elements", "portalHost", "portalProps", "scope", "selector", "theme", "toAttrs", "toHtml"]);
     const trigger = { closest: (sel: string) => (sel === "[data-df-theme]" ? { getAttribute: () => "dark" } : sel === "[data-df-brand]" ? { getAttribute: () => "blue" } : null) };
     expect(index["portalProps"](trigger)).toEqual({ "data-df-theme": "dark", "data-df-brand": "blue" });
     expect(index["portalProps"](null)).toEqual({});
@@ -292,7 +292,7 @@ describe("run 2: structures/<domain>.js|d.ts", () => {
     expect(col({ span: 3 })).toEqual({ className: "st-col", "data-st-col-span": "3" });
     expect(col({ span: "4", offset: 0 })).toEqual({ className: "st-col", "data-st-col-span": "4", "data-st-col-offset": "0" });
     expect(col({ span: { base: 4, md: 2 }, offset: { lg: 1 } })).toEqual({ className: "st-col", "data-st-col-span": "4", "data-st-col-span-md": "2", "data-st-col-offset-lg": "1" });
-    expect(col.selector({ span: 2 })).toBe('.st-col[data-st-col-span="2"]');
+    expect(((await load("expected", "css-only", "_runtime.js"))["selector"] as F)(col, { span: 2 })).toBe('.st-col[data-st-col-span="2"]');
     expect(warnings).toEqual([]);
     expect(col({ span: 9 })).toEqual({ className: "st-col" });
     expect(col({ span: { xl: 1 } })).toEqual({ className: "st-col" });

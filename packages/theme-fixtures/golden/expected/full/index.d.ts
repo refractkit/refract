@@ -18,4 +18,4 @@ export declare const scope: (input?: ScopeInput) => Attributes;
 export declare const elements: {};
 export declare const portalHost: (options?: { scope?: ScopeName | undefined; modes?: ModeValues | undefined }) => Attributes;
 export declare const portalProps: (trigger: Trigger | null) => Attributes;
-export { apply, createHelpers, toAttrs, toHtml } from "./_runtime.js";
+export { apply, createHelpers, selector, toAttrs, toHtml } from "./_runtime.js";

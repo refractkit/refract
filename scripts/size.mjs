@@ -6,12 +6,16 @@
 //   node scripts/size.mjs --report  # measure only (never fails)
 //   node scripts/size.mjs --record  # measure, then write each entry's `measuredGzip` and a budget of measured + 15%, rounded up to 1 KB (do this when a step is accepted)
 //
+// An entry with `bundle` measures generated output the way an app ships it (the helper JS budget, M1.T6.S25, Q1007): rollup bundles the named exports of
+// those files, `process.env.NODE_ENV` defined as "production" (what vite and webpack do), minified by terser. Its `maxGzip` is set by hand; `--record` keeps it.
+//
 // What is measured is what a browser loads: the rollup bundle is minified (terser) and gzipped (level 9). Each entry records the gzip size measured on the base branch
 // (`measuredGzip`); the gate prints this build's delta against it, so a step's cost is visible before the budget is.
 import { readFileSync, readdirSync, existsSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, resolve } from "node:path";
+import { createRequire } from "node:module";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const record = process.argv.includes("--record");
@@ -54,9 +58,35 @@ const collectClosure = (entryAbs) => {
   return [...seen];
 };
 
+/** A production bundle of `bundle` (`{ "<file>": ["<export>", …] }`), the bytes an app ships for those imports. */
+const bundleOf = async (spec) => {
+  const require = createRequire(join(root, "packages/refract/package.json"));
+  const { rollup } = await import(pathToFileURL(require.resolve("rollup")).href);
+  const terser = (await import(pathToFileURL(require.resolve("@rollup/plugin-terser")).href)).default;
+  const source = Object.entries(spec).map(([file, names]) => `export { ${names.join(", ")} } from ${JSON.stringify(join(root, file))};`).join("\n");
+  const bundle = await rollup({
+    input: "\0entry",
+    plugins: [
+      { name: "entry", resolveId: (id) => (id === "\0entry" ? id : null), load: (id) => (id === "\0entry" ? source : null) },
+      { name: "define", transform: (code) => code.replaceAll("process.env.NODE_ENV", '"production"') },
+      terser(),
+    ],
+  });
+  const { output } = await bundle.generate({ format: "es" });
+  return Buffer.from(output[0].code);
+};
+
 let failures = 0;
 const rows = [];
 for (const [label, entry] of Object.entries(budgets)) {
+  if (entry.bundle) {
+    const buf = await bundleOf(entry.bundle);
+    const gzip = gzipSync(buf, { level: 9 }).length;
+    const over = !reportOnly && gzip > entry.maxGzip;
+    if (over) failures++;
+    rows.push({ label, raw: buf.length, gzip, max: entry.maxGzip, over, base: entry.measuredGzip, fixed: true });
+    continue;
+  }
   const files = entry.entry
     ? collectClosure(join(root, entry.entry))
     : entry.files.flatMap(resolveSpec);
@@ -73,7 +103,7 @@ for (const [label, entry] of Object.entries(budgets)) {
   rows.push({ label, raw, gzip, max: entry.maxGzip, over, base: entry.measuredGzip });
 }
 
-const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
+const kb = (n) => (n < 2048 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`);
 const pad = (s, n) => s.padEnd(n);
 console.log(`\n  ${pad("Surface", 40)}${pad("raw", 12)}${pad("gzip", 12)}${pad("vs base", 12)}budget`);
 for (const r of rows) {
@@ -86,7 +116,7 @@ for (const r of rows) {
 if (record && failures === 0) {
   for (const r of rows) {
     budgets[r.label].measuredGzip = r.gzip;
-    budgets[r.label].maxGzip = Math.ceil((r.gzip * 1.15) / 1024) * 1024;
+    if (!r.fixed) budgets[r.label].maxGzip = Math.ceil((r.gzip * 1.15) / 1024) * 1024;
   }
   writeFileSync(budgetPath, `${JSON.stringify(budgets, null, 2)}\n`);
   console.log("\nrecorded measuredGzip and budgets (measured + 15%, rounded up to 1 KB) in size-budget.json");
