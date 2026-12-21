@@ -30,9 +30,43 @@ export default { adapters: [{ use: "dtcg" }] };
   written under `com.refractkit.figma`.
 - A token the build can't compute (over `{ external }` or `{ var }` in any cell), every token that reads it, and a token with any cell DTCG 2025.10
   has no type for or that is invalid for its type (a `%` or `em` dimension, a keyword colour, a shadow with a keyword colour, a weight outside
-  DTCG's list, a transition or gradient until the kind mapping returns) is left out of the token files whole. Each gets one `dtcg.left-out` note
+  DTCG's list) is left out of the token files whole. Each gets one `dtcg.left-out` note
   (path and reason: `external`, `var`, `reads <path>`, `no $type`, `invalid <type>`), and one `dtcg.left-out-count` note gives the total.
 - The value shapes (`dtcgValue`, `dtcgShape`) live in this package, and the JSON adapter follows them.
+
+## Which kinds have a DTCG type
+
+| Refract kind | DTCG `$type` | Notes |
+|---|---|---|
+| `color` | `color` | colour object, hex from core's mapped value |
+| `length`, a length-slot `number` with a unit | `dimension` | `px` and `rem` only; `%`, `em`, `ch`… are left out (`invalid dimension`) |
+| `number`, `opacity`, `lineHeight` | `number` | |
+| `fontFamily`, `fontWeight` | `fontFamily`, `fontWeight` | weight names from DTCG's list only |
+| `time` (`animation.duration`, `animation.delay`) | `duration` | `{ value, unit: "ms" }`: the model holds the time in ms (`"0.2s"` is 200) |
+| `easing` | `cubicBezier` | a cubic-bezier, or a keyword with a curve (`ease`, `ease-in`, `ease-out`, `ease-in-out`, `linear`); `steps()`, `linear()` stops and `step-start`/`step-end` are left out (`no $type`) |
+| `shadow` | `shadow` | one layer or a list; `offsetX` and `spread` 0 and `inset` false are written when absent, a colour that reads a token is its alias |
+| `strokeStyle` | `strokeStyle` | `solid dashed dotted double groove ridge outset inset`; `none`, `hidden`, `auto` are left out (`no $type`) |
+| `transition` (one layer) | `transition` | `{ duration, delay, timingFunction }`: delay 0 ms and the curve `ease` when absent, a field that reads a token is its alias; `property` in the profile; a list is left out (`no $type`) |
+| `gradient` (one layer) | `gradient` | `[{ color, position }]`, position 0 to 1 (a stop with none is spread evenly between its neighbours, as CSS does), colours as aliases; `type`, `angle`, `shape`, `position` in the profile; a list of layers and `"none"` are left out (`no $type`) |
+| `animation`, `keyframes`, `ratio`, `string`, `integer`, `textTransform`, any other kind | none | left out (`no $type`) |
+
+**Composites.** A foundation mixin whose `css` properties are exactly a composite's fields, on the one unconditioned entry with no `use`, exports one more token at the
+mixin's path (`typography.mixins.body`): `typography` (`fontFamily`, `fontSize`, `fontWeight`, `lineHeight`, `letterSpacing`) or `border` (`borderColor`, `borderWidth`,
+`borderStyle`, all sides). Each member is an alias to the token the mixin reads, or the literal value (a hex or `rgb()` colour, a `px` or `rem` length). The token's profile is
+`{ source, origin: "composite" }`, so an importer does not create it twice. A typography mixin without `letterSpacing` exports with `{ value: 0, unit: "px" }` filled, and the profile
+lists `filled: ["letterSpacing"]` so import does not write it. A mixin with a side, an outline, a radius, or two fields exports nothing; one with three or four of the
+typography fields that lacks another gets a `dtcg.near-composite` note naming what is missing. A composite that has its shape and cannot be written (a member reads a token left out, or holds
+a value DTCG has no type for: a named colour, an `em` length) is left out with a `dtcg.left-out` note naming the member (`invalid typography.letterSpacing`) and counts in `left-out-count`.
+The mixin's own `$description` and `$extensions` are not carried: the model does not expose them.
+
+**Every kind.** The adapter declares every kind, so no token kind (`integer`, `textTransform`, a kind another package registers) fails the build: one with no DTCG type is left out with `no $type`.
+
+**The way back.** `fromDTCGValue({ $type, $value, $extensions? })` gives `{ value, extensions?, notes? }` where `value` is the raw-theme value an importer writes: `"#336699"`,
+`"1.5rem"`, `200` or `"0.2s"`, `"cubic-bezier(0.2, 0, 0, 1)"` or a keyword, `{ ref: "colors.x" }` for an alias (`{a.b}` or `{ $ref }`), a shadow layer `{ offsetY: 2, blur: 4, color: { ref } }`,
+a transition, a gradient, and for a composite the mixin `{ css: { … } }`. Or `{ value: undefined, reason }` where the reason names the member (`invalid typography.fontSize`). It is lenient as DTCG
+tools are: a family as one string, a stroke style object (checked, imports as `dashed`, the object kept in `extensions`), gradient positions clamped to 0 to 1 with a note, a composite with members missing.
+A colour in another space comes back in its own CSS form (`oklch(…)`, `color(display-p3 …)`), never as sRGB. A zero `offsetX` or `spread`, a false `inset`, a zero `delay`, the curve `ease`
+and a `linear` gradient are the grammar's defaults and come back left out.
 
 ## Combinations
 

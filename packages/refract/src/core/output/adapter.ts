@@ -194,7 +194,7 @@ export interface PrintContext {
 }
 
 /** The first-party value kinds (a `capabilities.kinds` entry). */
-export const FIRST_PARTY_KINDS = ["color", "length", "number", "string", "shadow", "transition", "gradient", "animation", "keyframes", "strokeStyle", "ratio", "fontFamily", "fontWeight", "lineHeight", "opacity", "time", "easing"] as const;
+export const FIRST_PARTY_KINDS = ["color", "length", "number", "string", "shadow", "transition", "gradient", "animation", "keyframes", "strokeStyle", "ratio", "fontFamily", "fontWeight", "lineHeight", "textTransform", "integer", "opacity", "time", "easing"] as const;
 export type FirstPartyKind = (typeof FIRST_PARTY_KINDS)[number];
 
 export type ColourForm = "hex" | "rgb" | "oklch";

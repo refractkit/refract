@@ -1,11 +1,14 @@
 // The 0.2 DTCG adapter, token part (ADR 0009 decision 1; step 204, M1.T7.S1): a DTCG 2025.10 resolver document (`resolver.json`) and token files (`tokens.json`, one file per registry-mode value that changes a token).
 // Written against `@theme-registry/refract/adapter` only. The value shapes are the JSON adapter's (`dtcgValue`, Q1115): one conversion. Experimental until M2.1.
-// Out of this step (ADR 0009 decision 2, steps S2 and S12): the profile object beyond `{ source, name?, ids? }`, combination values, brand-mode children and islands, composites beyond what the JSON adapter maps.
+// The kinds ADR 0008 maps (step 205, M1.T7.S12): time, easing, shadow, stroke style, transition, gradient, and the typography and border composites from foundation mixins; `fromDTCGValue` is the way back, for the importer.
+// Out of this step (ADR 0009 decision 2, step S2): the profile object beyond `{ source, name?, ids?, origin? }` and a kind's own fields, combination values, brand-mode children and islands, mixins that are not composites.
 import { defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
-import type { Core, EntryValue, ModeInfo, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
-import { DTCG_TYPES, dtcgShape, dtcgValue } from "./shapes.js";
+import type { Core, EntryValue, Expr, ModeInfo, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
+import { DTCG_TYPES, dtcgConvert, dtcgShape, dtcgValue, fromDTCGValue } from "./shapes.js";
+import { compositesOf } from "./composites.js";
 
-export { DTCG_TYPES, dtcgShape, dtcgValue };
+export { DTCG_TYPES, dtcgConvert, dtcgShape, dtcgValue, fromDTCGValue };
+export type { DtcgResult, FromDtcg } from "./shapes.js";
 
 type Combo = Record<string, string | boolean>;
 type Dict = Record<string, unknown>;
@@ -63,13 +66,55 @@ interface Cell {
   key: string;
   /** The DTCG `$type` of the resolved value (an alias has the type of what it reads). */
   type: string;
+  /** What rides in the token's profile with this value (a transition's `property`, a gradient's `type`, `angle`, `shape`, `position`). */
+  profile?: Dict;
 }
 
-/** What makes a value-less token unprintable, found on its own (before what it reads): `external`, `var`, or `no $type` (a keyword colour, a transition). */
+/** The kinds whose fields can read a token: those print as aliases. */
+const STRUCTS = new Set(["transition", "gradient", "shadow"]);
+/** The paths a structured value's fields read (a transition's duration, a gradient stop's colour): they print as aliases. */
+const refsOf = (x: Expr | undefined, out: Set<string>): void => {
+  if (x === undefined) return;
+  if (x.kind === "ref") out.add(x.path);
+  else if (x.kind === "struct") for (const layer of x.layers) for (const f of Object.values(layer)) refsOf(f, out);
+};
+
+/** A struct's value rebuilt from its expression: a literal as it is, a reference as the token's value under the same modes. `undefined` when a field cannot be known (a derivation, a variable). */
+const rebuild = (model: ThemeModel, core: Core, x: Expr, combo: Combo): EntryValue | undefined => {
+  if (x.kind === "literal") return x.value as EntryValue;
+  if (x.kind === "ref") return core.valueAt(model, x.path, combo);
+  if (x.kind !== "struct") return undefined;
+  const layers: Record<string, EntryValue>[] = [];
+  for (const l of x.layers) {
+    const layer: Record<string, EntryValue> = {};
+    for (const [k, f] of Object.entries(l)) {
+      const v = rebuild(model, core, f, combo);
+      if (v === undefined) return undefined;
+      layer[k] = v;
+    }
+    layers.push(layer);
+  }
+  return { kind: x.valueKind, value: layers } as unknown as EntryValue;
+};
+/** A transition or a gradient whose value core did not compute (a field that reads a `cubic-bezier()` easing is CSS text to a token adapter): the entry with its value rebuilt from the tokens it reads. */
+const filled = (model: ThemeModel, core: Core, e: ValueEntry, combo: Combo): ValueEntry => {
+  if (e.value !== undefined || e.derivation === undefined || (e.kind !== "transition" && e.kind !== "gradient")) return e;
+  if (e.derivation.kind === "ref") { // an alias of one: the value of the token it reads
+    const target = core.entryAt(model, e.derivation.path, combo);
+    const value = target === undefined ? undefined : filled(model, core, target, combo).value;
+    return value === undefined ? e : { ...e, value };
+  }
+  const value = rebuild(model, core, e.derivation, combo);
+  return value === undefined ? e : { ...e, value };
+};
+
+/** What makes a value-less token unprintable, found on its own (before what it reads): `external`, `var`, or `no $type` (a keyword colour). */
 const unknownReason = (core: Core, e: ValueEntry): string | undefined => {
   if (e.value !== undefined) return undefined;
   let why = "no $type";
   if (e.derivation !== undefined) core.walk(e.derivation, (n) => { if (n.kind === "external" || n.kind === "var") why = n.kind; });
+  // a transition or a gradient whose fields read a value the build cannot compute (core gave none, and rebuilding it from what it reads failed)
+  if (why === "no $type" && (e.kind === "transition" || e.kind === "gradient") && e.derivation?.kind === "struct") why = "value not computed";
   return why;
 };
 
@@ -88,12 +133,12 @@ const nestedAt = (root: Map<string, unknown>, segments: readonly string[], leaf:
   at.set(segments[segments.length - 1]!, leaf);
 };
 
-/** The token's `$extensions`: the ones as written, the profile key with `source` first (name and ids as written), and the Figma id under its own key when the token carries one and the theme wrote none. */
-const extensionsOf = (e: ValueEntry): Dict => {
+/** The token's `$extensions`: the ones as written, the profile key with `source` first (then the kind's own fields: a transition's `property`; name and ids as written), and the Figma id under its own key when the token carries one and the theme wrote none. */
+const extensionsOf = (e: ValueEntry, kindFields?: Dict): Dict => {
   const written = e.extensions ?? {};
   const mine = isDict(written[PROFILE]) ? written[PROFILE] : {};
   const { source: _source, ...rest } = mine;
-  const out: Dict = { ...written, [PROFILE]: { source: e.source, ...rest } };
+  const out: Dict = { ...written, [PROFILE]: { source: e.source, ...kindFields, ...rest } };
   const ids = rest["ids"];
   if (isDict(ids) && ids["figma"] !== undefined && out[FIGMA] === undefined) out[FIGMA] = { id: ids["figma"] };
   return out;
@@ -104,12 +149,21 @@ const folderOf = (ctx: { first?: boolean; name: string }): string => (ctx.first 
 const FIXES: Record<string, string> = {
   external: "its value is read from another system's stylesheet, so the build cannot compute it; it rides in the profile once the profile prints it (step S2)",
   var: "its value is a CSS variable the build does not own, so it cannot be computed; it rides in the profile once the profile prints it (step S2)",
-  "no $type": "DTCG 2025.10 has no type for this value (a keyword, css text, or a kind the kind-mapping step has not added yet); it prints when one does",
+  "value not computed": "a field of this transition or gradient reads a value the build cannot compute (a derivation of an unknown value, a variable), so the whole value is unknown; write literals or references to known tokens",
+  "no $type": "DTCG 2025.10 has no type for this value (a keyword, css text, a steps() or linear() easing, a stroke style of none, hidden or auto, a list of transitions or gradients); write one it has",
 };
+
+/** Every kind: the capability list core checks a token's kind against (`includes`). The adapter prints what DTCG has a type for and leaves the rest out with `no $type`, a kind another package registers included (Q1118), so no kind fails the instance. */
+class EveryKind extends Array<string> {
+  override includes(): boolean {
+    return true;
+  }
+}
+const everyKind = EveryKind.from(FIRST_PARTY_KINDS);
 
 export const dtcg = defineAdapter({
   name: "dtcg",
-  capabilities: { kinds: FIRST_PARTY_KINDS, cascade: "tokens" },
+  capabilities: { kinds: everyKind, cascade: "tokens" },
   // the package's `./<name>/*` (ADR 0009 decision 1, ADR 0010 decision 7): the resolver and its token files
   exports: (_model, _core, ctx) => (ctx.first === false ? { "./*": "*" } : { [`./${ctx.name}/*`]: `${ctx.name}/*` }),
   print(model, core, ctx) {
@@ -117,7 +171,7 @@ export const dtcg = defineAdapter({
     if (ctx.brand !== undefined || model.scope !== undefined) return [];
     const folder = folderOf(ctx);
     const tokenOf = new Map(model.tokens.map((t) => [t.path, t]));
-    const entries = core.values(model) as ValueEntry[];
+    const entries = (core.values(model) as ValueEntry[]).map((e) => filled(model, core, e, {}));
     const modes = modesOf(model);
     const generated = new Set(Object.entries(model.context.modes).filter(([, i]) => i.generated === true).map(([m]) => m));
 
@@ -130,10 +184,12 @@ export const dtcg = defineAdapter({
     const aliasOf = new Map<string, Set<string>>(); // path -> the paths its cells alias
     const cellOf = (e: ValueEntry): { cell?: Cell; bad?: string } => {
       if (e.value === undefined) return {};
-      const typed = dtcgValue(core, e.value as EntryValue, e.kind);
-      if (typed === undefined) return { bad: DTCG_TYPES[e.kind] === undefined ? "no $type" : `invalid ${DTCG_TYPES[e.kind]}` };
+      const r = dtcgConvert(core, e.value as EntryValue, e.kind, e.derivation);
+      if (!("ok" in r)) return { bad: r.why };
+      const typed = r.ok;
       const value: unknown = e.alias !== undefined ? `{${e.alias}}` : typed.$value;
-      return { cell: { value, key: JSON.stringify(value), type: typed.$type } };
+      const profile = e.alias === undefined ? typed.profile : undefined; // an alias leaves the kind's own fields to the token it reads
+      return { cell: { value, key: JSON.stringify(profile === undefined ? value : [value, profile]), type: typed.$type, ...(profile !== undefined && { profile }) } };
     };
     for (const e of entries) {
       const vary = tokenOf.get(e.path)?.vary ?? [];
@@ -141,6 +197,7 @@ export const dtcg = defineAdapter({
       let bad: string | undefined;
       const aliases = new Set<string>();
       if (e.alias !== undefined) aliases.add(e.alias);
+      if (STRUCTS.has(e.kind)) refsOf(e.derivation, aliases);
       const printable = modes.map(([m]) => m).filter((m) => vary.includes(m));
       const mine = new Map<string, Cell>();
       const prod = new Map<string, string>();
@@ -148,9 +205,11 @@ export const dtcg = defineAdapter({
       if (first.cell !== undefined) base.set(e.path, first.cell);
       else if (first.bad !== undefined) bad ??= first.bad;
       for (const c of combos(model, vary)) {
-        const at = Object.keys(c).length === 0 ? e : core.entryAt(model, e.path, c);
+        const raw = Object.keys(c).length === 0 ? e : core.entryAt(model, e.path, c);
+        const at = raw === undefined ? undefined : filled(model, core, raw, c);
         if (at === undefined || at.value === undefined) { why ??= unknownReason(core, at ?? e) ?? "no $type"; continue; }
         if (at.alias !== undefined) aliases.add(at.alias);
+        if (STRUCTS.has(e.kind)) refsOf(at.derivation, aliases);
         const r = cellOf(at);
         if (r.cell === undefined) { bad ??= r.bad; continue; }
         if (first.cell !== undefined && r.cell.type !== first.cell.type) bad ??= `invalid ${first.cell.type}`;
@@ -159,7 +218,8 @@ export const dtcg = defineAdapter({
       for (const m of printable) {
         for (const v of valuesOf(model.context.modes[m]!)) {
           if (v === defaultOf(model.context.modes[m]!)) continue;
-          const at = core.entryAt(model, e.path, { [m]: v });
+          const raw = core.entryAt(model, e.path, { [m]: v });
+          const at = raw === undefined ? undefined : filled(model, core, raw, { [m]: v });
           const c = at === undefined ? undefined : cellOf(at).cell;
           if (c !== undefined && c.key !== first.cell?.key) mine.set(`${m}\0${String(v)}`, c);
         }
@@ -206,10 +266,14 @@ export const dtcg = defineAdapter({
     for (const p of names) { const seg = core.segments(p); for (let i = 1; i < seg.length; i++) parents.add(seg.slice(0, i).join(".")); }
     for (const p of names) if (parents.has(p)) roots.add(p);
     const place = (path: string): string[] => (roots.has(path) ? [...core.segments(path), "$root"] : core.segments(path));
-    const ref = (value: unknown): unknown => (typeof value === "string" && value.startsWith("{") && value.endsWith("}") && roots.has(value.slice(1, -1)) ? `{${value.slice(1, -1)}.$root}` : value);
-    const leaf = (e: ValueEntry, cell: Cell): Dict => ({ $type: cell.type, $value: ref(cell.value), ...(e.description !== undefined && { $description: e.description }), $extensions: extensionsOf(e) });
+    const ref = (value: unknown): unknown =>
+      typeof value === "string" ? (value.startsWith("{") && value.endsWith("}") && roots.has(value.slice(1, -1)) ? `{${value.slice(1, -1)}.$root}` : value) : Array.isArray(value) ? value.map(ref) : isDict(value) ? Object.fromEntries(Object.entries(value).map(([k, x]) => [k, ref(x)])) : value;
+    const leaf = (e: ValueEntry, cell: Cell): Dict => ({ $type: cell.type, $value: ref(cell.value), ...(e.description !== undefined && { $description: e.description }), $extensions: extensionsOf(e, cell.profile) });
     const tree = new Map<string, unknown>();
     for (const e of printed) nestedAt(tree, place(e.path), leaf(e, base.get(e.path)!));
+    // the composites (ADR 0008 decision 3): a foundation mixin whose properties are a typography's or a border's fields, one more token at the mixin's path, its members aliases
+    const composites = compositesOf(model, core, { printed: new Map(printed.map((e) => [e.path, base.get(e.path)!.type])), ref });
+    for (const c of composites.tokens) nestedAt(tree, core.segments(c.path), c.token);
     const files: { path: string; contents: string }[] = [{ path: "tokens.json", contents: `${text(tree)}\n` }];
 
     const contexts: Record<string, Record<string, string>> = {};
@@ -250,7 +314,11 @@ export const dtcg = defineAdapter({
       const fix = why.startsWith("reads ") ? `it reads ${why.slice(6)}, which is left out too; fix that token and this one prints` : why.startsWith("invalid ") ? `its value is not valid for the DTCG type ${why.slice(8)} (px and rem dimensions only, a colour object not a keyword, a weight from DTCG's list, a cubic-bezier with x in 0 to 1); write a value DTCG accepts` : (FIXES[why] ?? "nothing to do");
       ctx.report({ code: "dtcg.left-out", path: e.source, level: "note", problem: `${e.path} is left out of the DTCG token files (${why})`, fix });
     }
-    if (left.size > 0) ctx.report({ code: "dtcg.left-out-count", path: "tokens", level: "note", problem: `dtcg: ${left.size} of ${entries.length} tokens left out of the token files (each is listed above)`, fix: "nothing to do" });
+    // a composite that has its shape and cannot be written counts as a token left out; a near one is said once, with what it lacks
+    for (const c of composites.left) ctx.report({ code: "dtcg.left-out", path: c.path, level: "note", problem: `${c.path} is left out of the DTCG token files (${c.why})`, fix: c.fix });
+    for (const c of composites.near) ctx.report({ code: "dtcg.near-composite", path: c.path, level: "note", problem: `${c.path} sets part of a ${c.type} and lacks ${c.missing.join(", ")}, so it is not exported as one`, fix: `set ${c.missing.join(", ")} to export it as a DTCG ${c.type}` });
+    const total = left.size + composites.left.length;
+    if (total > 0) ctx.report({ code: "dtcg.left-out-count", path: "tokens", level: "note", problem: `dtcg: ${total} of ${entries.length + composites.tokens.length + composites.left.length} tokens left out of the token files (each is listed above)`, fix: "nothing to do" });
 
     // 5. a token two modes change: a resolver reader gets the last modifier's file for the pair, and the model may say something else (a combination value). The profile carries it (step S2).
     for (const e of printed) {

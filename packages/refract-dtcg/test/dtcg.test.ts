@@ -51,7 +51,7 @@ describe("the worked example", () => {
     const { r, json, left } = await run(await worked());
     const all = tokensOf(json("tokens.json"));
     expect(left).toEqual([]);
-    expect(Object.keys(all).length).toBe(r.model!.tokens.length); // every token of the model
+    expect(Object.keys(all).length).toBe(r.model!.tokens.length + 1); // every token of the model, and the typography composite of its `control` mixin
     for (const [path, t] of Object.entries(all)) {
       expect(typeof t["$type"], path).toBe("string");
       expect(t["$value"], path).toBeDefined();
@@ -190,22 +190,30 @@ describe("tokens the build can't compute", () => {
     expect(all["effects.opacity"]).toMatchObject({ $type: "number", $value: 0.5 });
   });
 
-  it("a value DTCG 2025.10 has no type for is left out under its own reason, and an alias to it with it", async () => {
+  it("a value DTCG 2025.10 has no type for is left out under its own reason, and an alias to it with it; the kinds S12 maps print", async () => {
     const t = await run({
       format: 2,
       colors: { a: "#336699", b: "#99aa00" },
-      animation: { duration: 200, easing: "cubic-bezier(0.2, 0, 0, 1)", transitions: { fade: { property: "opacity", duration: { ref: "animation.duration" }, timingFunction: { ref: "animation.easing" } }, same: { ref: "animation.transitions.fade" } } },
-      effects: { gradient: { brand: { angle: 135, stops: [{ color: { ref: "colors.a" }, position: 0 }, { color: { ref: "colors.b" }, position: 1 }] }, copy: { ref: "effects.gradient.brand" } } },
+      animation: {
+        duration: 200,
+        easing: { base: "cubic-bezier(0.2, 0, 0, 1)", steps: "steps(4)" },
+        transitions: { fade: { property: "opacity", duration: { ref: "animation.duration" }, timingFunction: { ref: "animation.easing" } }, same: { ref: "animation.transitions.fade" }, list: [{ property: "opacity", duration: 100 }, { property: "color", duration: 200 }], copy: { ref: "animation.transitions.list" } },
+      },
+      effects: { gradient: { brand: { angle: 135, stops: [{ color: { ref: "colors.a" }, position: 0 }, { color: { ref: "colors.b" }, position: 1 }] }, copy: { ref: "effects.gradient.brand" }, none: "none" } },
     });
     expect(t.r.messages.filter((m) => m.level === "error").map((m) => `${m.code} ${m.path}`)).toEqual([]);
-    // the composites S12 maps (transition, gradient) have no $type yet: left out under their own reason, an alias to one with it, the rest prints
     expect(t.left.map((m) => [m.path, /\((.*)\)$/.exec(m.problem)![1]])).toEqual([
-      ["animation.transitions.fade", "no $type"],
-      ["animation.transitions.same", "reads animation.transitions.fade"],
-      ["effects.gradient.brand", "no $type"],
-      ["effects.gradient.copy", "reads effects.gradient.brand"],
+      ["animation.easing.steps", "no $type"],
+      ["animation.transitions.list", "no $type"],
+      ["animation.transitions.copy", "reads animation.transitions.list"],
+      ["effects.gradient.none", "no $type"],
     ]);
-    expect(Object.keys(tokensOf(t.json("tokens.json"))).sort()).toEqual(["animation.duration", "animation.easing", "colors.a", "colors.b"]);
+    const all = tokensOf(t.json("tokens.json"));
+    expect(Object.keys(all).sort()).toEqual(["animation.duration", "animation.easing", "animation.transitions.fade", "animation.transitions.same", "colors.a", "colors.b", "effects.gradient.brand", "effects.gradient.copy"]);
+    expect(all["animation.transitions.fade"]).toMatchObject({ $type: "transition", $value: { duration: "{animation.duration}", delay: { value: 0, unit: "ms" }, timingFunction: "{animation.easing}" } });
+    expect(all["animation.transitions.same"]).toMatchObject({ $type: "transition", $value: "{animation.transitions.fade}" });
+    expect(all["effects.gradient.brand"]).toMatchObject({ $type: "gradient", $value: [{ color: "{colors.a}", position: 0 }, { color: "{colors.b}", position: 1 }] });
+    expect(all["effects.gradient.copy"]).toMatchObject({ $type: "gradient", $value: "{effects.gradient.brand}" });
   });
 });
 

@@ -2,7 +2,9 @@
 // model the build did not make, `core.spell`, `core.walk`, and the `./adapter` entry's one runtime export. The toy adapter (packages/toy-adapter) proves the same through the built exports.
 import { describe, expect, it } from "vitest";
 import * as entry from "../src/adapter";
-import { defineAdapter } from "../src/adapter";
+import { defineAdapter, FIRST_PARTY_KINDS } from "../src/adapter";
+import { BASE_KINDS } from "../src/core/kinds";
+import { SUBSYSTEMS } from "../src/subsystems";
 import type { ColourValue, Core, ValueEntry } from "../src/adapter";
 import { build } from "../src/build";
 import { NAMESPACES } from "./var-name";
@@ -120,5 +122,13 @@ describe("the ./adapter entry", () => {
     const a = defineAdapter({ name: "x", capabilities: { kinds: [], cascade: "tokens" }, print: () => [] });
     expect(Object.isFrozen(a)).toBe(true);
     expect((a as unknown as Record<symbol, unknown>)[Symbol.for("@refractkit/core/adapter")]).toBe(true);
+  });
+});
+
+describe("FIRST_PARTY_KINDS", () => {
+  it("lists every kind core's base kinds and the subsystems register, by the name the model gives a token of it (Q1118)", () => {
+    const registered = [...Object.entries(BASE_KINDS).map(([k, v]) => (v as { model?: string }).model ?? k), ...SUBSYSTEMS.flatMap((s) => Object.keys((s as { kinds?: object }).kinds ?? {}))];
+    expect(registered.length).toBeGreaterThan(15);
+    expect(registered.filter((k) => !(FIRST_PARTY_KINDS as readonly string[]).includes(k))).toEqual([]);
   });
 });

@@ -12,20 +12,13 @@ import { json } from "../src/index.ts";
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const schema = JSON.parse(readFileSync("schema/theme.schema.json", "utf8")) as R; // vitest runs in the package root
 const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
-// The corpus themes that print no theme.json, by name and the first error: the unit-less `integer` token kind is outside the adapter's kinds (adapter.capability, the token half's), the rest are examples that fail in any build.
+// The corpus themes that print no theme.json, by name and the first error: examples that fail in any build (the `integer` and `textTransform` kinds are listed since Q1118, so those examples print).
 const SKIPPED: string[] = [
   "brands/08-brands-at-runtime.ts:seeds: build.token-base-missing",
   "build-config/10-figma-first.ts:buttons: ref.unknown-token",
   "build-config/10-figma-first.ts:forms: ref.unknown-token",
-  "effects/05-roles.ts:default: adapter.capability",
-  "effects/12-effects-mixins.ts:default: adapter.capability",
-  "effects/15-beast-mode.ts:default: adapter.capability",
   "layout/14-beast-mode.ts:default: build.generator-invalid",
-  "typography/02-type-tokens.ts:default: adapter.capability",
-  "typography/11-mixins.ts:default: adapter.capability",
   "typography/13-beast-mode.ts:default: build.generator-invalid",
-  "utilities/03-sizing-and-layout.ts:default: adapter.capability",
-  "utilities/15-beast-mode.ts:default: adapter.capability",
 ];
 const run = async (theme: R, options: R = {}, config: R = {}) => {
   const r = await build(theme, { prefix: "df", adapters: ["json"], ...config } as never, { adapters: { json }, ...options });

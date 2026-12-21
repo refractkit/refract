@@ -6,7 +6,7 @@
   },
   "@theme-registry/refract/adapter": {
     "entry": "packages/refract/dist/adapter.esm.js",
-    "maxGzip": 6144,
+    "maxGzip": 6176,
     "measuredGzip": 4746
   },
   "@theme-registry/refract/config": {
