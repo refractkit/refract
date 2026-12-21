@@ -15,6 +15,8 @@ export interface Names {
   seedUnit?: (path: string) => string | undefined;
   /** The paths of the tokens of the `name` reference form (keyframes, ADR 0008 decision 3): a reference to one prints the token's name (`df-fade-in`), not `var()`. */
   nameForm?: ReadonlySet<string>;
+  /** The instance's `readable` option (never with `minify`): a rule's declarations that are expressions are followed by a comment with the value they resolve to. */
+  readable?: boolean;
 }
 
 /** A function or expression this printer has no CSS form for: the token is reported by name (`css.no-form`), the build goes on. */

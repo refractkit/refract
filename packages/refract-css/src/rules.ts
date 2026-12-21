@@ -88,10 +88,10 @@ export interface RuleSections {
 }
 
 /** The text of the `@layer` blocks of every rule the model has, in the statement's order (`""` when it has none). */
-export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: number, min = false, split = false): RuleSections & { text: string } {
+export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: number, min = false, split = false, readable = false): RuleSections & { text: string } {
   const prefix = ctx.prefix;
   const out: Emit = emitFor(min);
-  const n: Names = { core, prefix, rootSize: ctx.rootSize, nameForm: nameFormOf(core.values(model)), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
+  const n: Names = { core, prefix, rootSize: ctx.rootSize, nameForm: nameFormOf(core.values(model)), ...(readable && !min && { readable: true }), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
   const skipped: RuleSections["skipped"] = [];
   const pieces: Piece[] = [];
 

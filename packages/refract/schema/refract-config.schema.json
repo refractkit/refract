@@ -502,7 +502,7 @@
         },
         "readable": {
           "type": "boolean",
-          "description": "Print a resolved-value comment after each expression. Default: on in dev and watch."
+          "description": "Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Default: false; `refract dev` and `--watch` will turn it on when they exist. Never printed with minify."
         },
         "shadow": {
           "enum": [

@@ -2,10 +2,10 @@
 // expression>` declared where the declaration sits, then `<property>: var(--_…)`. The rule's selector is `printPartRule`'s; writing rules into layer files is T6's.
 import { cssPropertyName } from "./css-names.js";
 import { componentVarName, mixinVarName, partVarName } from "@theme-registry/refract/adapter";
-import type { Core, Declaration, Rule, ThemeModel, Varying } from "@theme-registry/refract/adapter";
+import type { Core, Declaration, Expr, Rule, ThemeModel, Varying } from "@theme-registry/refract/adapter";
 import { exprText } from "./expression.js";
 import type { Names } from "./expression.js";
-import { toggleExpression } from "./tokens.js";
+import { defaultOf, EXPRESSION, isLive, readableNote, resolvedText, seedUnitOf, toggleExpression } from "./tokens.js";
 import type { ModeRef } from "./tokens.js";
 
 /** The properties a floor needs prefixed (Chrome and Edge 125, Safari 18, Firefox 128; Q1001), by the prefix. The list is what Lightning CSS 1.32 adds at those targets for the properties a theme can set (`user-select` for Safari, `print-color-adjust` and `box-decoration-break` for Chrome/Safari, `text-size-adjust` for Firefox); the allow-list test flags a property from this table printed without its prefixed twin. */
@@ -29,12 +29,62 @@ const nameOf = (property: string): string => {
   return p[1] === "mixins" ? `${p[2]}-${p.slice(3).join("-")}` : p.slice(2).join("-");
 };
 
+/** What a `readable` comment says: the text, and whether it is computed from a live seed (`≈`, Q1049). */
+interface Resolved {
+  text: string;
+  live: boolean;
+}
+
+/** A `join` of written CSS and references (`calc(-1 * ` + a token + `)`): the references as the values the model gives them, and a `calc()` of one product folded to its result (`calc(-1 * 1px)` is `-1px`); any other calc stays as the substituted text (a number written `1e1` is not folded). Undefined when a part is neither. */
+function joined(args: readonly Expr[], model: ThemeModel, core: Core, n: Names): Resolved | undefined {
+  let text = "";
+  let live = false;
+  for (const a of args) {
+    const lit = a.kind === "literal" ? (a.value as unknown as { kind: string; text?: string }) : undefined;
+    if (lit?.kind === "css" && typeof lit.text === "string") text += lit.text;
+    else if (a.kind === "ref") {
+      const r = leafOf(a, model, core, n);
+      if (r === undefined) return undefined;
+      text += r.text;
+      live ||= r.live;
+    } else return undefined;
+  }
+  const number = "(-?\\d*\\.?\\d+)";
+  const unitAfter = new RegExp(`^calc\\(\\s*${number}\\s*\\*\\s*${number}([a-z%]*)\\s*\\)$`).exec(text);
+  const unitBefore = new RegExp(`^calc\\(\\s*${number}([a-z%]*)\\s*\\*\\s*${number}\\s*\\)$`).exec(text);
+  const [a, b, unit] = unitAfter !== null ? [unitAfter[1]!, unitAfter[2]!, unitAfter[3]!] : unitBefore !== null ? [unitBefore[1]!, unitBefore[3]!, unitBefore[2]!] : [];
+  if (a === undefined || b === undefined) return { text, live };
+  return { text: `${Math.round(Number(a) * Number(b) * 1e6) / 1e6}${unit ?? ""}`, live };
+}
+
+/** What a toggle's leaf resolves to at the modes' defaults, from the model: a reference as the entry the model gives (a colour as the sheet prints it, a keyword, a length), a literal as written, a join as `joined`. Undefined for any other expression (core resolves none). */
+function leafOf(e: Expr, model: ThemeModel, core: Core, n: Names): Resolved | undefined {
+  if (e.kind === "ref") {
+    const entry = core.entryAt(model, e.path);
+    const text = resolvedText(entry, { ...n, seedUnit: (p) => seedUnitOf(model, core, p) });
+    return text === undefined ? undefined : { text, live: isLive(entry) };
+  }
+  if (e.kind === "literal") {
+    try {
+      return { text: exprText(e, n), live: false };
+    } catch {
+      return undefined;
+    }
+  }
+  return e.kind === "derive" && e.fn === "join" ? joined(e.args, model, core, n) : undefined;
+}
+
 /** The lines of a part rule or a global element's (no indentation), the varying pairs at their places. */
 export function partDeclarations(rule: Rule, model: ThemeModel, core: Core, n: Names): string[] {
   const component = rule.owner.kind === "global" ? "" : rule.owner.path.replace(/^components\./, "");
   const part = rule.part ?? "root";
   const prefix = n.prefix;
-  const line = (d: Declaration): string[] => withPrefix(propertyText(d.property, component, prefix), exprText(d.value, n));
+  // `readable`: after an expression's semicolon, the value it resolves to (Q1043); nothing when the model cannot give one
+  const note = (r: Resolved | undefined, printed: string): string => (n.readable !== true || r === undefined ? "" : readableNote(r.text, printed, r.live));
+  const line = (d: Declaration): string[] => {
+    const text = exprText(d.value, n);
+    return withPrefix(propertyText(d.property, component, prefix), text).map((l) => `${l}${note(d.value.kind === "derive" && d.value.fn === "join" && EXPRESSION.test(text) ? joined(d.value.args, model, core, n) : undefined, text)}`);
+  };
   // a global element's variable is named by the hash of its selector (`--_<prefix>-g-<hash>-<property>`, C27); `g` is a reserved component name, so it cannot meet a part's
   const name = (v: Varying, suffix: string): string => v.hash !== undefined ? partVarName("g", v.hash, nameOf(v.property), { prefix, ...(suffix !== "" && { condition: suffix }) }) : partVarName(component, part, nameOf(v.property), { prefix, ...(suffix !== "" && { condition: suffix }) });
   const pair = (v: Varying): string[] => {
@@ -45,7 +95,10 @@ export function partDeclarations(rule: Rule, model: ThemeModel, core: Core, n: N
       return leaf.kind === "value" ? exprText(leaf.value, n) : leaf.kind === "fallback" ? `var(${name(v, leaf.suffix)})` : "initial";
     });
     const variable = name(v, v.suffix);
-    return [`${variable}: ${expression};`, ...withPrefix(propertyText(v.property, component, prefix), `var(${variable}${v.unlisted ? ", revert-layer" : ""})`)];
+    // the value at the modes' defaults: an unlisted leaf there is `initial`, which reads `unset`; a fallback to another variable has no value of its own here, so no comment
+    const at = n.readable === true && v.modes.length > 0 ? core.varyingAt(v, Object.fromEntries(v.modes.map((m) => [m, defaultOf(model.context.modes[m]!)]))) : undefined;
+    const r = at?.kind === "value" ? leafOf(at.value, model, core, n) : at?.kind === "unlisted" ? { text: "unset", live: false } : undefined;
+    return [`${variable}: ${expression};${note(r, expression)}`, ...withPrefix(propertyText(v.property, component, prefix), `var(${variable}${v.unlisted ? ", revert-layer" : ""})`)];
   };
   const out: string[] = [];
   const varying = rule.varying ?? [];

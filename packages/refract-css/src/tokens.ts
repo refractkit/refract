@@ -4,7 +4,7 @@
 import type { Core, EntryValue, ModeInfo, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
 import { exprText, literalText, NoForm } from "./expression.js";
 import { printPartRule } from "./selectors.js";
-import { emitFor } from "./emit.js";
+import { emitFor, oneLine } from "./emit.js";
 import type { Emit } from "./emit.js";
 import { keyframesBlock, STRUCTURED_KINDS, structuredText } from "./structured.js";
 import { assertTokenSelector, selectorItems, specificityOf } from "./specificity.js";
@@ -92,6 +92,27 @@ export function declarationValue(e: ValueEntry, n: Names): string {
   return valueText(e.value, n.core);
 }
 
+/** What the sheet prints a token's value as, from the model's resolved value, whatever its form (a reference prints as the value it resolves to). Undefined when core cannot know the value. */
+export function resolvedText(e: ValueEntry | undefined, n: Names): string | undefined {
+  if (e?.value === undefined) return undefined;
+  try {
+    const text = oneLine(declarationValue({ ...e, print: "resolved", derivation: undefined, fields: undefined } as ValueEntry, n));
+    // a live scale step's value is a bare number of px: it takes its slot's unit (the seed's), as the declaration's own printing does
+    if (e.value.kind !== "number" || e.kind !== "length") return text;
+    const unit = n.seedUnit?.(e.path);
+    return unit === "px" ? `${text}px` : unit === "rem" ? `${digits(Math.round(((e.value.value as number) / n.rootSize) * 1e4) / 1e4)}rem` : text;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A printed value that is an expression: a function the adapter writes (`calc`, `round`, `clamp`, `min`, `max`, a colour derivation `oklch(from …)`). A toggle expression is known where it is built. */
+export const EXPRESSION = /(?<![\w-])(?:calc|round|pow|clamp|min|max|color-mix)\(|\boklch\(from /;
+/** The `readable` comment after a declaration (ADR 0010 "Readable print", Q1043): after the semicolon, on the same line. A value that is already what is printed (a written `min(100%, 72rem)` string) says nothing more, so it gets none. */
+export const readableNote = (value: string, printed: string, approx = false): string => (value === printed ? "" : ` /* ${approx ? "≈" : "="} ${value} */`);
+/** Whether the entry's value is computed from a live seed (a live scale step, a live colour or derivation): its comment reads `≈` (Q1049). */
+export const isLive = (e: ValueEntry | undefined): boolean => e?.print === "expression" && e.derivation !== undefined && e.derivation.kind !== "struct";
+
 /** One declaration of a token as the sheets print it, structured (ADR 0008 decision 6): the value text, and where it is declared (the root: no mode; a mode value's block; the media binding of that block; an island's scope). */
 export interface DeclRecord {
   value: string;
@@ -126,7 +147,7 @@ const boundBy = (info: ModeInfo, value: Mode): { feature: string; value: string 
 const blockValues = (info: ModeInfo): Mode[] => (info.kind === "values" ? [info.default, ...info.values.filter((v) => v !== info.default)] : [false, true]);
 /** A mode's values in registry order, for toggle lines and toggle expressions; an on/off mode is `on`, `off`. */
 const toggleValues = (info: ModeInfo): Mode[] => (info.kind === "values" ? [...info.values] : [true, false]);
-const defaultOf = (info: ModeInfo): Mode => (info.kind === "values" ? info.default : false);
+export const defaultOf = (info: ModeInfo): Mode => (info.kind === "values" ? info.default : false);
 /** The word a mode value is in a toggle variable: kebab, and an on/off mode's `on` / `off`. */
 const wordOf = (v: Mode): string => (v === true ? "on" : v === false ? "off" : v);
 
@@ -167,12 +188,21 @@ function toggled(model: ThemeModel, core: Core, n: Names, prefix: string, path: 
  * expression in registry order of the values. Planned in full before anything prints: a token that cannot print anywhere (`NotYet`, `NoForm`) is left out of the root and of every block and reported once (Q778), and the
  * toggle lines a mode prints are those of every user-flipped mode a token varies by (Q810, which narrows Q303.1 and Q774: adding an island never changes this file). Only the two typed errors leave a token out; anything else is a bug.
  */
-export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, min = false, untrimmed = false): Block {
+export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: { min?: boolean; untrimmed?: boolean; readable?: boolean } = {}): Block {
+  const { min = false, untrimmed = false } = opts;
+  const readable = opts.readable === true && !min;
   const out: Emit = emitFor(min);
   const entries = core.values(model);
   const n: Names = { core, prefix, rootSize, seedUnit: (path) => seedUnitOf(model, core, path), nameForm: nameFormOf(entries), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
   const notYet: Block["notYet"] = [];
   const name = (path: string): string => core.variableName(path, { prefix });
+  // `readable` (R-BAR-3): after an expression's semicolon, the value the model resolves it to in that block at the other modes' defaults; a minified sheet has no comments
+  const note = (path: string, mode: { name: string; value: Mode } | undefined, text: string, toggle: boolean): string => {
+    if (!readable || !(toggle || EXPRESSION.test(text))) return "";
+    const at = core.entryAt(model, path, mode === undefined ? {} : { [mode.name]: mode.value });
+    const v = resolvedText(at, n);
+    return v === undefined ? "" : readableNote(v, text, isLive(at));
+  };
   const modes = model.context.modes;
   const ordered: ModeRef[] = Object.entries(modes)
     .sort((a, b) => a[1].order - b[1].order)
@@ -202,7 +232,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     if (wanted !== undefined && !wanted.has(e.path)) continue;
     try {
       const rootValue = declarationValue(e, n);
-      const root: Decl = { text: `${name(e.path)}: ${rootValue};`, value: rootValue, reads: new Set() };
+      const root: Decl = { text: `${name(e.path)}: ${rootValue};${note(e.path, undefined, rootValue, false)}`, value: rootValue, reads: new Set() };
       const blocks = new Map<string, Decl>();
       for (const mode of ordered) {
         if (!(t.vary ?? []).includes(mode.name)) continue;
@@ -220,7 +250,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     const reads = new Set<string>();
     const others = ordered.filter((m) => m.name !== mode.name && (t.dep ?? []).includes(m.name));
     const text = toggled(model, core, n, prefix, e.path, others, { [mode.name]: value }, reads);
-    return { text: `${name(e.path)}: ${text};`, value: text, reads };
+    return { text: `${name(e.path)}: ${text};${note(e.path, { name: mode.name, value }, text, reads.size > 0)}`, value: text, reads };
   }
 
   // every mode of the registry prints its toggle lines, whatever its value count and `flip`, whether or not a token or an island reads them (Q825, which narrows Q810): adding an island never changes this file (goal 6).
@@ -351,7 +381,9 @@ export interface ScopeFile {
  * expression over all of its `dep` (no default to fall back on: the island's block is the only place the token is declared at this element), then a copy of each mode block the changed tokens need, under `:where(…)` so the
  * specificity stays (0,1,0). What is printed is `model.scope` (core decided it, once, for every adapter): this function only spells it.
  */
-export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, surface: readonly string[] = [], min = false): ScopeFile {
+export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, surface: readonly string[] = [], opts: { min?: boolean; readable?: boolean } = {}): ScopeFile {
+  const { min = false } = opts;
+  const readable = opts.readable === true && !min;
   const out: Emit = emitFor(min);
   const scope = model.scope;
   if (scope === undefined) throw new Error("scopeBlock needs the model of an island's call");
@@ -372,8 +404,11 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     if (model.context.tokens !== undefined && !model.context.tokens.has(path)) return undefined; // left out by `tokens: "used"`
     try {
       const others = ordered.filter((m) => m.name !== mode?.name && (t.dep ?? []).includes(m.name));
-      const value = toggled(model, core, n, prefix, path, others, mode === undefined ? {} : { [mode.name]: mode.value }, new Set());
-      return { text: `${core.variableName(path, { prefix })}: ${value};`, value };
+      const reads = new Set<string>();
+      const value = toggled(model, core, n, prefix, path, others, mode === undefined ? {} : { [mode.name]: mode.value }, reads);
+      const at = readable && (reads.size > 0 || EXPRESSION.test(value)) ? core.entryAt(model, path, mode === undefined ? {} : { [mode.name]: mode.value }) : undefined;
+      const v = resolvedText(at, n);
+      return { text: `${core.variableName(path, { prefix })}: ${value};${v === undefined ? "" : readableNote(v, value, isLive(at))}`, value };
     } catch (err) {
       if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
       notYet.push({ entry: e, why: err.message, noForm: err instanceof NoForm });

@@ -15,6 +15,7 @@ import { cssDataFile } from "./css-data.js";
 
 export { cssPropertyName } from "./css-names.js";
 export { exprText } from "./expression.js";
+export { EXPRESSION } from "./tokens.js";
 export { layerNames, layerStatement } from "./layers.js";
 export { derivationData, derivationsModule } from "./derivations.js";
 export { scopeBlock, tokenBlock } from "./tokens.js";
@@ -39,6 +40,8 @@ function finish(files: readonly File[], ctx: PrintContext): readonly File[] {
 function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly File[] {
   const min = ctx.minify === true;
   const sep = min ? "" : "\n\n";
+  // `readable` (ADR 0010 "Readable print"): a comment after each expression with its resolved value; a minified sheet has no comments, so `minify` wins
+  const readableOn = ctx.options["readable"] === true && !min;
   {
     const unprinted = (list: ReturnType<typeof tokenBlock>["notYet"], file: string): void => {
       for (const { entry, why, noForm } of list)
@@ -55,25 +58,25 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
       // an island: its own file in `refract.scopes.dN`, the layer statement as long as the deepest island's depth (ADR 0010 decision 8, C38)
       // the island's own scope element carries the page colour (`globals.themeSurface`, Q408); its part rules have no carrier yet (step 162 Open 2): the file keeps the token side and this one rule
       const surfaceRule = scope.themeSurface === true ? model.rules.find((r) => r.owner.path === "globals.themeSurface") : undefined;
-      const names: Names = { core, prefix: ctx.prefix, rootSize: ctx.rootSize, ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
-      const file = scopeBlock(model, core, ctx.prefix, ctx.rootSize, surfaceRule === undefined ? [] : partDeclarations(surfaceRule, model, core, names), min);
+      const names: Names = { core, prefix: ctx.prefix, rootSize: ctx.rootSize, ...(readableOn && { readable: true }), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
+      const file = scopeBlock(model, core, ctx.prefix, ctx.rootSize, surfaceRule === undefined ? [] : partDeclarations(surfaceRule, model, core, names), { min, readable: readableOn });
       unprinted(file.notYet, `scopes/${kebab(ctx.brand)}.css`);
       if (model.rules.some((r) => r.owner.kind === "part"))
         ctx.report({ code: "css.not-yet", path: `brands.${ctx.brand}`, level: "note", problem: `the css adapter prints no component rules in ${ctx.brand}.css: an island's rules have no carrier yet, so it holds its token side${surfaceRule === undefined ? "" : " and the page colour of its scope element"}`, fix: "nothing to do: the theme's own rules apply inside the island" });
       return [{ path: `scopes/${kebab(ctx.brand)}.css`, contents: `${layerStatement(scope.deepest, min)}${sep}${file.text}` }];
     }
     // the derivations module reads the pretty block (its sizes are the sheet as written); the minified sheet is the same structure written without whitespace
-    const readable = tokenBlock(model, core, ctx.prefix, ctx.rootSize);
-    const block = min ? tokenBlock(model, core, ctx.prefix, ctx.rootSize, true) : readable;
-    const block0 = readable;
+    const plain = tokenBlock(model, core, ctx.prefix, ctx.rootSize);
+    const block = min ? tokenBlock(model, core, ctx.prefix, ctx.rootSize, { min: true }) : readableOn ? tokenBlock(model, core, ctx.prefix, ctx.rootSize, { readable: true }) : plain;
+    const block0 = plain;
     unprinted(block.notYet, "theme.css");
     // the brand selectors' bytes, one note per brand (the build's summary lists the tokens a brand changes; what the adapter prints beside them is reported here)
     for (const { brand, selector, bytes } of block0.selectors)
       ctx.report({ code: "css.brand-selector", path: `brands.${brand}.selector`, level: "note", problem: `the brand ${brand} also prints as its own rule ${selector}, repeating its block: ${bytes} bytes in theme.css`, fix: "nothing to do: it is the cost of applying the brand with a class or an attribute of your own; remove the selector to apply the brand by data-<prefix>-brand only" });
     const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
     const split = ctx.options["files"] === "components";
-    const rules = ruleBlocks(model, core, ctx, deepest, min, split);
-    const derivations = ctx.options["derivations"] === false || ctx.first === false ? undefined : derivationsModule(model, core, ctx, readable, model.context.tokens === undefined ? readable : tokenBlock(model, core, ctx.prefix, ctx.rootSize, false, true));
+    const rules = ruleBlocks(model, core, ctx, deepest, min, split, readableOn);
+    const derivations = ctx.options["derivations"] === false || ctx.first === false ? undefined : derivationsModule(model, core, ctx, plain, model.context.tokens === undefined ? plain : tokenBlock(model, core, ctx.prefix, ctx.rootSize, { untrimmed: true }));
     const head = layerStatement(deepest, min) + sep;
     // theme.css loads before the component files (the anchor classes in it and the parts' own rules tie in refract.base.parts; the part wins when it comes later). A component with no printable rule still gets
     // its file, the statement alone, so an import of it never fails (Q955); the file name is the printed kebab name, so core's name.clash covers case and dash clashes (Q954).

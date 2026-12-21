@@ -47,7 +47,7 @@ const ADAPTER: Record<string, string> = {
   banner: "A comment put at the top of every printed file.",
   tokens: "css: used prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (* one segment, ** any depth). Default: used in an app build with content, all with package or link, or with no content.",
   forcedColors: "Print the forced-colors fix derived from each part's rules. Default: false.",
-  readable: "Print a resolved-value comment after each expression. Default: on in dev and watch.",
+  readable: "Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Default: false; `refract dev` and `--watch` will turn it on when they exist. Never printed with minify.",
   shadow: "Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host).",
   js: "styled-components: print JavaScript with .d.ts files (default) or TypeScript sources (false).",
   derivations: "css: print derivations.js (the theme's derivation data and functions, for retheme) from the first css instance. Default: true; false turns it off.",
