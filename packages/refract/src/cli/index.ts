@@ -105,6 +105,7 @@ options for build and check:
   --only <n>   build only the named themes or adapter instances (comma separated)
   --watch      rebuild on every change of the theme (dev always does)
   --check      write nothing; exit 1 when the output on disk differs from what a build would write
+  --soft       (build only) a missing theme or a build with errors prints its messages as warnings and exits 0; for the prepare script
   --fix        (check only) apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
   --dry-run    (with --fix) print the changes and write nothing
   --list       (check only) after the check, list what the theme defines: modes, seeds, every token with its value per mode, the colours mapped into sRGB; --list=tokens,mapped picks sections; an optional path prefix limits the tokens: refract check --list colors.accent
@@ -140,6 +141,8 @@ interface Run {
   command: string;
   out: MainOptions;
   watch?: WatchRun;
+  /** `build --soft`: a run that would exit 1 prints its errors as warnings and exits 0 (the `prepare` script's form, Q1098). */
+  soft?: boolean;
 }
 /** The text form of the summary (Q793): one line per padded mode. */
 function paddingLines(summary: BuildSummary, prefix = ""): string[] {
@@ -194,6 +197,10 @@ function trimLines(summary: BuildSummary, prefix = "", scanNote = ""): string[] 
 
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
 function finish(r: Run, code: number, messages: Message[], result?: unknown, summary?: string): number {
+  if (r.soft === true && code === 1) {
+    messages = messages.map((m) => (m.level === "error" ? { ...m, level: "warning" } : m));
+    code = 0;
+  }
   const c = counts(messages);
   const w = r.watch;
   if (r.json) {
@@ -229,6 +236,7 @@ interface BuildFlags {
   only: string[];
   watch: boolean;
   check: boolean;
+  soft: boolean;
   fix: boolean;
   dryRun: boolean;
   /** `check --list` (step 193c), and its optional path prefix. */
@@ -239,13 +247,14 @@ interface BuildFlags {
 }
 /** The flags of `build`; the first one it does not know is a usage error. */
 function buildFlags(args: readonly string[]): BuildFlags | string {
-  const f: BuildFlags = { json: false, strict: false, only: [], watch: false, check: false, fix: false, dryRun: false, list: false, sections: [...SECTIONS] };
+  const f: BuildFlags = { json: false, strict: false, only: [], watch: false, check: false, soft: false, fix: false, dryRun: false, list: false, sections: [...SECTIONS] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     if (a === "--json") f.json = true;
     else if (a === "--strict") f.strict = true;
     else if (a === "--watch") f.watch = true;
     else if (a === "--check") f.check = true;
+    else if (a === "--soft") f.soft = true;
     else if (a === "--fix") f.fix = true;
     else if (a === "--dry-run") f.dryRun = true;
     else if (a === "--list") f.list = true;
@@ -414,8 +423,11 @@ async function runBuild(r: Run, args: readonly string[], o: MainOptions): Promis
   if (flags.dryRun) return finish(r, 2, [msg("cli.usage", "build takes no --dry-run", "run refract check --fix --dry-run to see the fixes without writing them")]);
   if (flags.fix) return finish(r, 2, [msg("cli.usage", "build takes no --fix", "run refract check --fix to apply the fixes the messages carry")]);
   if (flags.check && flags.watch) return finish(r, 2, [msg("cli.usage", "build takes no --watch with --check: a check is one comparison", "run refract build --check, or refract build --watch")]);
+  if (flags.soft && (flags.watch || flags.check)) return finish(r, 2, [msg("cli.usage", `build takes no --soft with ${flags.watch ? "--watch" : "--check"}: --soft is for scripts that must not fail`, "run refract build --soft alone")]);
+  if (flags.soft) r.soft = true;
   if (flags.watch) return runWatch(watchDeps(r, flags), o, undefined);
-  return buildOnce(r, flags, flags.check ? { check: true } : {});
+  // soft: a theme with errors writes nothing (the last output stays), as a watch run does
+  return buildOnce(r, flags, flags.check ? { check: true } : flags.soft ? { keepOnError: true } : {});
 }
 
 /** `refract check [--json] [--strict] [--only <n>]`: the build in memory, its messages and summary, and the project findings (step 193a). */
@@ -423,6 +435,7 @@ async function runCheck(r: Run, args: readonly string[]): Promise<number> {
   const flags = buildFlags(args);
   if (typeof flags === "string") return finish(r, 2, [msg("cli.usage", flags, "run refract --help for the options")]);
   r.json = flags.json;
+  if (flags.soft) return finish(r, 2, [msg("cli.usage", "check takes no --soft", "--soft belongs to refract build")]);
   if (flags.watch || flags.check) return finish(r, 2, [msg("cli.usage", `check takes no ${flags.watch ? "--watch" : "--check"}`, flags.watch ? "run refract dev, or refract build --watch" : "run refract build --check to compare the output with the build")]);
   if (flags.dryRun && !flags.fix) return finish(r, 2, [msg("cli.usage", "--dry-run needs --fix", "run refract check --fix --dry-run")]);
   if (flags.prefix !== undefined && !flags.list) return finish(r, 2, [msg("cli.usage", `unexpected argument ${flags.prefix}`, "a path prefix goes with --list: refract check --list colors.accent")]);
@@ -504,7 +517,8 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   const sources = ctx.sources;
   const cwd = r.out.cwd;
   const project = await loadThemes(cwd, { strict: flags.strict, only: flags.only, ...(ctx.readable !== undefined && { readable: ctx.readable }), ...(sources !== undefined && { sources }), ...(r.watch !== undefined && { trigger: r.watch.trigger }), ...(ctx.fix !== undefined && { initial: ctx.fix.messages }) });
-  if ("stop" in project) return finish(r, project.stop.code, project.stop.messages);
+  // soft: a missing theme or a config that does not load is a warning too (the code 2 becomes 1, which soft turns into 0)
+  if ("stop" in project) return finish(r, r.soft === true ? 1 : project.stop.code, project.stop.messages);
   const { messages, seen, rc, only, built, results, summaries, packageJson, contentLine, scanNote } = project;
 
   // the files: the package writer places them (core's modules and the derivations module at the folder root, each instance's files under its folder, `raw.js`, and `package.json` under `link` or `package`);
@@ -649,6 +663,7 @@ async function runDev(r: Run, rest: readonly string[], o: MainOptions): Promise<
   if (flags.list || flags.prefix !== undefined) return finish(r, 2, [msg("cli.usage", flags.list ? "dev takes no --list" : `unexpected argument ${flags.prefix}`, "run refract check --list to see what the theme defines")]);
   if (flags.dryRun) return finish(r, 2, [msg("cli.usage", "dev takes no --dry-run", "run refract check --fix --dry-run to see the fixes without writing them")]);
   if (flags.fix) return finish(r, 2, [msg("cli.usage", "dev takes no --fix", "run refract check --fix to apply the fixes the messages carry")]);
+  if (flags.soft) return finish(r, 2, [msg("cli.usage", "dev takes no --soft", "--soft belongs to refract build")]);
   if (flags.check || flags.watch) return finish(r, 2, [msg("cli.usage", `dev takes no ${flags.check ? "--check" : "--watch"}: it always watches`, "run refract --help for the options")]);
   const command = at < 0 ? [] : rest.slice(at + 1);
   if (command.length === 0) return finish(r, 2, [msg("cli.usage", "dev needs a command to run after --", "write refract dev -- <command>, for example refract dev -- vite")]);

@@ -6,5 +6,6 @@
     "noEmit": true,
     "rootDir": "."
   },
-  "include": ["test"]
+  "include": ["test"],
+  "exclude": ["test/cli/fixtures/init"]
 }

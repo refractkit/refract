@@ -1,0 +1,9 @@
+{
+  "name": "acme-web",
+  "private": true,
+  "scripts": {
+    "dev": "vite && echo started",
+    "build": "vite build"
+  },
+  "devDependencies": { "vite": "6.0.0", "typescript": "5.6.0", "vite-tsconfig-paths": "5.0.0" }
+}

@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "paths": { "@/*": ["./src/*"], "@lib/*": ["./src/lib/*"] }
+  },
+  "include": ["src"]
+}

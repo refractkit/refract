@@ -617,3 +617,33 @@ describe("step 168 (Q961): manifest.json is always written, `--only` included", 
     expect(envelope(r.out).messages.find((m: { code: string }) => m.code === "cli.write-failed")).toMatchObject({ path: "manifest.json" });
   });
 });
+
+describe("--soft (step 197, Q1098)", () => {
+  it("a folder with only package.json: exit 0, the missing theme is a warning", async () => {
+    const dir = project({ "package.json": '{"name":"acme-web"}' });
+    const r = await run(dir, "build", "--soft");
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(r.err).toMatch(/warning/);
+    expect(r.err).not.toMatch(/error/);
+    expect(existsSync(join(dir, "refract"))).toBe(false);
+    const j = await run(dir, "build", "--soft", "--json");
+    expect(JSON.parse(j.out)).toMatchObject({ ok: true, counts: { error: 0 } });
+  });
+  it("a theme error: exit 0, nothing written, the error printed as a warning", async () => {
+    const dir = project({ "package.json": '{"name":"acme-web"}', "theme.json": JSON.stringify({ format: 2, components: { x: { element: "div", css: { color: { ref: "colors.nothing" } } } } }) });
+    const strict = await run(dir, "build");
+    expect(strict.code).toBe(1);
+    const r = await run(dir, "build", "--soft");
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(r.err).toMatch(/warning/);
+    expect(r.err).toContain("colors.nothing");
+    expect(r.err).not.toMatch(/error\b.*colors/);
+    expect(existsSync(join(dir, "refract"))).toBe(false);
+  });
+  it("a good theme builds as usual; --soft with --watch, --check, or on check/dev is a usage error", async () => {
+    const dir = project({ "package.json": '{"name":"acme-web"}', "theme.json": THEME });
+    expect((await run(dir, "build", "--soft")).code).toBe(0);
+    expect(existsSync(join(dir, "refract", "theme.css"))).toBe(true);
+    for (const argv of [["build", "--soft", "--watch"], ["build", "--soft", "--check"], ["check", "--soft"], ["dev", "--soft", "--", "node"]]) expect((await run(dir, ...argv)).code, argv.join(" ")).toBe(2);
+  });
+});

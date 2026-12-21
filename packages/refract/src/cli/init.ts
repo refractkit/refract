@@ -1,7 +1,10 @@
 // init: `refract init` (step 194b, M1.T8.S4b; ADR 0006 decision 1 as amended by Q1089, decision 2's theme block and "Co-located partials", decision 4's first bullet). In an app folder it detects the framework and the
 // package manager, prints the change list, and then (not with `--dry-run`) installs what is missing (the core and the CSS adapter as dev dependencies), writes a tiny values-only `theme.ts` (or, with `--starter`, a theme
 // that extends the starter plus the five component partials in `src/components/`), writes no config for one theme printed to CSS (Q278, Q1082), runs the first build into `./refract/`, and prints the prefix, the command
-// to keep the output fresh and the lines the app still needs. The app wiring (scripts, `.gitignore`, the tsconfig alias, ESLint) is M1.T8.S15's: `init` prints it as "do this yourself for now".
+// to keep the output fresh and the lines the app still needs. The app wiring (step 197, M1.T8.S15) is planned in `wire.ts`: for a single app built to CSS the scripts (`prepare`, `prebuild`, `pretypecheck`, `theme:build`, the `dev`
+// wrapper), the `@refract-theme` alias and the token types in the tsconfig, `resolve.alias` for Vite, the CSS import, the ignores and `sort-keys` are each listed with the lines they add before anything is written (`--dry-run`
+// writes nothing), and a re-run finds them "present" and changes nothing. What could not be wired (an unknown entry, a config of another shape) stays a "do this yourself for now" line naming the file. Other adapters and
+// headless libraries keep the old printed lines; monorepos (`--theme`/`--app`), SCSS and styled-components wiring and the unlayered-rules warning are M1.T8.S5's.
 //
 // Rules decided here:
 //  - Detection reads files only and never runs the app. Next.js (`next`; router `app` when `app/` or `src/app/` exists, else `pages`), Astro, Nuxt, SvelteKit, Remix and Angular by their dependency (named in the output: the
@@ -30,6 +33,7 @@ import { fileURLToPath } from "node:url";
 import { resolveConfig } from "../config.js";
 import type { Message } from "../config.js";
 import { CONFIG_FILES } from "./config.js";
+import { planWiring } from "./wire.js";
 
 /** Test hooks of `init` (MainOptions.init): what runs an install command, and the user agent to read. */
 export interface InitHooks {
@@ -37,6 +41,8 @@ export interface InitHooks {
   run?: (cmd: string, args: string[], cwd: string, log: { write(text: string): unknown }) => number | Promise<number>;
   /** The `npm_config_user_agent` to read (default: the process's). */
   userAgent?: string;
+  /** Plan the wiring as if TypeScript could not be loaded (a test of a fresh JavaScript app). */
+  noTypescript?: boolean;
 }
 
 export interface InitIo {
@@ -59,6 +65,7 @@ export type Change =
   | { kind: "install"; command: string; packages: string[] }
   | { kind: "write"; path: string; what: string }
   | { kind: "keep"; path?: string; package?: string; reason: string }
+  | { kind: "edit"; path: string; what: string; lines: string[]; created?: boolean }
   | { kind: "build"; command: string }
   | { kind: "not-yet"; what: string; step: string };
 
@@ -315,6 +322,8 @@ const describe = (c: Change): string => {
       return `write     ${c.path}  (${c.what})`;
     case "keep":
       return `keep      ${c.path ?? c.package}  (${c.reason})`;
+    case "edit":
+      return `edit      ${c.path}  (${c.what})${c.lines.map((l) => `\n            + ${l}`).join("")}`;
     case "build":
       return `run       ${c.command}`;
     case "not-yet":
@@ -426,16 +435,31 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
       }
   }
   const built = existsSync(join(cwd, LEDGER));
-  const nothingToDo = !flags.force && themeKept && built && changes.every((c) => c.kind === "keep");
   const place = (framework === "next" ? `Next.js (${router} router)` : NAMES[framework] ?? (framework === "vite" ? "Vite" : framework === "library" ? "a headless library" : "a plain project")) + `, ${manager}${yarnPnp ? " (Yarn PnP)" : ""}`;
   const prefixLine = `prefix: ${prefix.value} (${prefix.from === "package" ? `from the package name ${JSON.stringify(prefix.name)}` : prefix.from === "config" ? `written to refract.config.ts: the package name ${JSON.stringify(prefix.name)} gives none` : "no package name: the default"})`;
   const base = { framework, ...(router !== undefined && { router }), packageManager: manager, ...(yarnPnp && { yarnPnp: true }), prefix: { value: prefix.value, from: prefix.from } };
+  // the app wiring: planned from the files as they are, written below with the rest
+  let wiredFiles = new Map<string, string>();
+  let wired = false;
+  const todo: Change[] = [];
+  if (flags.adapter === "css" && framework !== "library") {
+    const plan = await planWiring({ cwd, pkg, framework, ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }) });
+    wiredFiles = plan.files;
+    wired = true;
+    for (const it of plan.items) {
+      if (it.kind === "not-yet") todo.push({ kind: "not-yet", what: it.what, step: STEP });
+      else changes.push(it);
+    }
+  } else todo.push(...notYet(framework, router, cwd));
+  const nothingToDo = !flags.force && themeKept && built && changes.every((c) => c.kind === "keep");
   if (nothingToDo) {
-    if (!ctx.json) io.stdout.write(`nothing to do: ${themes[0]} exists, the packages are installed and ./refract/ is built\n`);
-    return ctx.finish(0, [], { ...base, changes, nothingToDo: true });
+    if (!ctx.json) {
+      io.stdout.write(`nothing to do: ${themes[0]} exists, the packages are installed and ./refract/ is built\n${changes.filter((c) => c.kind === "keep" && c.path !== themes[0] && c.package === undefined).map((c) => `  ${describe(c)}\n`).join("")}${todo.map((c) => `${describe(c)}\n`).join("")}`);
+    }
+    return ctx.finish(0, [], { ...base, changes: [...changes, ...todo], nothingToDo: true });
   }
   changes.push({ kind: "build", command: "refract build" });
-  changes.push(...notYet(framework, router, cwd));
+  changes.push(...todo);
 
   const result: Record<string, unknown> = { ...base, changes, dryRun: flags.dryRun };
   if (!ctx.json) {
@@ -479,6 +503,9 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
         const rel = `src/components/${t}`;
         if (!existsSync(join(cwd, rel))) put(rel, readFileSync(join(starter.dir, basename(t)), "utf8"));
       }
+    // planned again from the files now: the install changed package.json since the plan above
+    if (wiredFiles.size > 0 && flags.adapter === "css" && framework !== "library") wiredFiles = (await planWiring({ cwd, pkg: readJson(pkgFile) ?? pkg, framework, ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }) })).files;
+    for (const [rel, text] of wiredFiles) put(rel, text);
   } catch (e) {
     return ctx.finish(1, [msg("cli.init-write-failed", `could not write: ${e instanceof Error ? e.message : String(e)}${written.length > 0 ? ` (written before it: ${written.join(", ")})` : " (nothing was written)"}`, "fix the folder or its permissions, then run refract init again: it keeps what exists")], result);
   }
@@ -495,6 +522,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   if (!ctx.json) {
     io.stdout.write(`${prefixLine}\nrun \`${exec} refract dev\` (or \`${exec} refract build --watch\`) to keep the output and token types fresh\n`);
     for (const c of changes) if (c.kind === "not-yet") io.stdout.write(`${describe(c)}\n`);
+    if (wired) io.stdout.write(`note: \`${manager} ${manager === "npm" ? "ci && npm run build" : "install && " + manager + " run build"}\` builds twice, once from the install script and once before the build script; the second is cheap (nothing changed, nothing written)\n`);
     // the build printed its own counts line: init adds none
     return 0;
   }

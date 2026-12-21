@@ -1,0 +1,1 @@
+{ "name": "acme-lint", "private": true, "scripts": { "build": "tsc" } }

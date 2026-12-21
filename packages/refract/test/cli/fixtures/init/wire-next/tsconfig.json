@@ -1,0 +1,12 @@
+{
+  // Next's tsconfig, with comments the edit must keep
+  "compilerOptions": {
+    "target": "ES2017",
+    "strict": true, /* keep me */
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["next-env.d.ts", "**/*.tsx"],
+  "exclude": ["node_modules"]
+}
