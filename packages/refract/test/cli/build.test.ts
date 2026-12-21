@@ -138,16 +138,13 @@ describe("2. --json, exit codes", () => {
     expect(c.err).toContain("cli.usage");
   });
 
-  it("init says cli.not-yet (dev, build --watch, build --check and check run since steps 192a, 192b and 193a) with exit 2; nothing is written", async () => {
-    const dir = project({ "refract.config.json": CONFIG, "theme.json": THEME });
-    for (const argv of [["init"]]) {
-      const r = await run(dir, ...argv);
-      expect(r.code, argv.join(" ")).toBe(2);
-      expect(r.err).toContain("cli.not-yet");
-      expect(r.err).toContain("M1.T8.S4");
-    }
-    const j = envelope((await run(dir, "init", "--json")).out);
-    expect(j).toMatchObject({ ok: false, messages: [{ code: "cli.not-yet" }] });
+  it("init runs since step 194b (it answered cli.not-yet before): in a project that already has a config and a theme it keeps both, and --dry-run writes nothing", async () => {
+    const dir = project({ "refract.config.json": CONFIG, "theme.json": THEME, "package.json": '{"name":"app"}' });
+    const r = await run(dir, "init", "--dry-run");
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("keep      theme.json");
+    const j = envelope((await run(dir, "init", "--dry-run", "--json")).out);
+    expect(j).toMatchObject({ ok: true, result: { dryRun: true } });
     expect(existsSync(join(dir, "refract"))).toBe(false);
   });
 });

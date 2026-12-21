@@ -144,6 +144,8 @@ export interface Resolved {
   config?: ResolvedConfig;
   /** The config's own check, then what resolving found. */
   messages: Message[];
+  /** Set when the package name gives no usable prefix (`config.prefix-needed`): the `prefix` its fix suggests writing; `refract init` writes it to a config. */
+  prefixSuggestion?: string;
 }
 
 /** A relative path as a normal form: forward slashes, no `.` or empty segment, `..` folded; `./a/b`, or `.` for the folder itself. */
@@ -185,6 +187,7 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
   // ---- prefix
   let prefix: string;
   let prefixFrom: ResolvedConfig["prefixFrom"];
+  let prefixSuggested: string | undefined;
   const pkgName = options.packageJson?.name;
   if (typeof w["prefix"] === "string") {
     prefix = w["prefix"];
@@ -197,6 +200,7 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
   } else if (typeof pkgName === "string" && pkgName !== "") {
     const p = prefixFromPackageName(pkgName);
     if (p === undefined) {
+      prefixSuggested = prefixSuggestion(pkgName);
       add("config.prefix-needed", ["prefix"], `the package name ${JSON.stringify(pkgName)} gives no usable prefix`, `write prefix: "${prefixSuggestion(pkgName)}" in the config (a letter, then letters, digits, hyphens or underscores, or "" for unprefixed names)`);
       prefix = FALLBACK_PREFIX;
     } else prefix = p;
@@ -391,7 +395,7 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
     only = { themes: onlyThemes, instances: onlyInstances };
   }
 
-  if (messages.some((m) => m.level === "error")) return { messages };
+  if (messages.some((m) => m.level === "error")) return { messages, ...(prefixSuggested !== undefined && { prefixSuggestion: prefixSuggested }) };
   return {
     messages,
     config: {

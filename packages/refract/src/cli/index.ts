@@ -3,7 +3,9 @@
 // arguments, the project folder and two writers, and returns the exit code (conventions C32), so a test runs it in memory.
 //
 // Rules decided here:
-//  - `build`, `dev` and `check` run. `init` answers `cli.not-yet` (exit 2) naming the plan step that adds it (M1.T8.S4), so a script that calls it fails loudly, never quietly.
+//  - `build`, `dev`, `check` and `init` run. `init` (step 194b, `init.ts`) detects the framework and the package manager, prints its change list, installs the core and the CSS adapter, writes the theme (and the starter's
+//    components), and runs the first build in-process; the wiring it leaves is listed as "not yet wired" (M1.T8.S15). `--json` gives one envelope with `{ framework, packageManager, prefix, changes }`; exit codes as below (2 for a
+//    refusal or usage, 1 for a failed install or build).
 //  - `check` (step 193a, `check.ts`) runs the same build as `refract build` in memory (same config, `--only` honoured, nothing written), prints the theme messages and the build summary as `build`
 //    does, and adds the project findings `build()` never runs: `project.folder-missing` (warning), `project.dockerignore` (an error when git tracks the output folder, else a note: the image must run `refract build`, Q1077), `project.peer-copies` (Q1076: the built manifest's peers, from the output folder and the workspace packages that use the theme) and `project.scss-unlayered` (warnings; every .scss/.sass file, matched to the manifests' parts). A theme whose build stopped still gets the folder and .dockerignore findings.
 //    No freshness comparison (that is `build --check`). Exit 0 with no error, 1 with any error, 2 for usage; `--strict` is the conventions' (C31, C33): it raises the unbuilt-feature warnings (`build.not-yet` and the per-key codes) to errors, and no other warning fails a run (`--watch` and `--check` are usage errors here).
@@ -60,6 +62,8 @@ import { listLines, listTheme, SECTIONS } from "./list.js";
 import type { Section, ThemeList } from "./list.js";
 import type { FixResult, Planned } from "./fix.js";
 import { expandIncludes } from "./include.js";
+import { runInit } from "./init.js";
+import type { InitHooks } from "./init.js";
 import { contentGlobs, projectFolders, scanAll } from "./scan.js";
 import type { Scan, ScanCache } from "./scan.js";
 
@@ -93,6 +97,8 @@ export interface MainOptions {
   /** Stops `build --watch` and `dev` (a test's way out; the bin uses the process signals): the loop ends with exit 0 after the rebuild in flight, and a child is stopped. */
   signal?: AbortSignal;
   /** Test hooks of `check --fix` (step 193b): the TypeScript loader (one that throws is a machine without `typescript`) and a way to change the edits before they apply. */
+  /** Test hooks of `init` (step 194b): the install command runner and the user agent. */
+  init?: InitHooks;
   fix?: { loadTypescript?: () => Promise<typeof import("typescript")>; transform?: (edits: Planned[]) => Planned[]; maxRounds?: number };
 }
 
@@ -104,7 +110,7 @@ commands:
   build        print the theme with the adapters of refract.config.* into ./refract/ (or the config's out)
   dev          rebuild on every change of the theme and run a command: refract dev -- <command>
   check        build every theme in memory, print the messages and the project findings; write nothing
-  init         not available yet
+  init         detect the project, install the core and the CSS adapter, write theme.ts and run the first build (--dry-run, --starter, --force, --adapter <name>)
   other commands come from installed packages that declare them (for example @refractkit/tools: diff, lint, names)
 
 options for build and check:
@@ -380,7 +386,9 @@ async function loadAdapters(cwd: string, uses: readonly string[], messages: Mess
       }
       const mod = loaded ?? (await nativeImport(pathToFileURL(file).href));
       const d = mod.default as { default?: unknown } | undefined;
-      found[use] = d !== null && typeof d === "object" && d.default !== undefined ? d.default : d;
+      // the default export, else the named export that carries the adapter's short name (`json` in refract-json, `styledComponents` for styled-components)
+      const named = (mod as Record<string, unknown>)[use] ?? (mod as Record<string, unknown>)[use.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())];
+      found[use] = d !== null && d !== undefined && typeof d === "object" && d.default !== undefined ? d.default : (d ?? named);
     } catch (e) {
       failed.add(use);
       messages.push({ code: "adapter.failed", level: "error", path: "adapters", problem: `the adapter ${JSON.stringify(use)} could not be loaded: ${e instanceof Error ? e.message.split("\n")[0]! : String(e)}`, fix: "reinstall the package, or remove the instance" });
@@ -1134,9 +1142,15 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
     }
     if (command === "dev") return await runDev(r, rest, o);
     if (command === "check") return await withSignals(o, () => runCheck(r, rest));
-    if (CORE_COMMANDS.includes(command)) {
+    if (command === "init") {
       r.json = rest.includes("--json");
-      return finish(r, 2, [msg("cli.not-yet", `${command} is not available yet (plan step M1.T8.S4)`, "build, check and dev run in this version")]);
+      const build = async (capture: boolean): Promise<{ code: number; envelope?: unknown }> => {
+        if (!capture) return { code: await main(["build"], o) };
+        let out = "";
+        const code = await main(["build", "--json"], { ...o, stdout: { write: (t) => (out += t) }, stderr: { write: () => undefined } });
+        return { code, envelope: JSON.parse(out) as unknown };
+      };
+      return await withSignals(o, () => runInit(rest, o, { json: r.json, finish: (code, messages, result) => finish(r, code, messages, result), build }));
     }
     const found = lookup(o.cwd, command);
     r.json = rest.includes("--json");

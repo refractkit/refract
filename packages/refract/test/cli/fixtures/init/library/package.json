@@ -1,0 +1,1 @@
+{ "name": "@acme/kit", "main": "./dist/index.js", "peerDependencies": { "react": ">=18" } }
