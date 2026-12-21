@@ -344,7 +344,7 @@ describe("6. review fixes (Q768-Q773)", () => {
   it("Q791: the --json result.summary is always { themes: [{ theme, modes, live, brands, scopes }] }: one theme, two themes, --only", async () => {
     const one = project({ "refract.config.json": CONFIG, "theme.json": SIZED, "package.json": '{"name":"app"}' });
     const r1 = envelope((await run(one, "build", "--json")).out).result.summary;
-    expect(r1).toEqual({ themes: [{ theme: expect.any(String), modes: { size: { padded: true, why: "non-colour", nonColourTokens: ["layout.spacing"], padLines: 1 } }, live: [], brands: [], scopes: [], css: [{ instance: "css", rules: expect.any(Number), raw: expect.any(Number), gzip: expect.any(Number), brotli: expect.any(Number) }], derivations: { file: expect.stringMatching(/derivations\.js$/), raw: expect.any(Number), gzip: expect.any(Number) } }] });
+    expect(r1).toEqual({ themes: [{ theme: expect.any(String), modes: { size: { padded: true, why: "non-colour", nonColourTokens: ["layout.spacing"], padLines: 1 } }, live: [], brands: [], scopes: [], css: [{ instance: "css", rules: expect.any(Number), raw: expect.any(Number), gzip: expect.any(Number), brotli: expect.any(Number) }], floor: { chrome: 111, safari: 15.4, firefox: 113, by: { chrome: "base", safari: "base", firefox: "base" }, features: [] }, derivations: { file: expect.stringMatching(/derivations\.js$/), raw: expect.any(Number), gzip: expect.any(Number) } }] });
     const config = JSON.stringify({ themes: [{ name: "a", theme: "./a.json" }, { name: "b", theme: "./b.json" }], adapters: ["css"] });
     const two = project({ "refract.config.json": config, "a.json": SIZED, "b.json": THEME, "package.json": '{"name":"app"}' });
     const r2 = envelope((await run(two, "build", "--json")).out).result.summary;
@@ -645,5 +645,18 @@ describe("--soft (step 197, Q1098)", () => {
     expect((await run(dir, "build", "--soft")).code).toBe(0);
     expect(existsSync(join(dir, "refract", "theme.css"))).toBe(true);
     for (const argv of [["build", "--soft", "--watch"], ["build", "--soft", "--check"], ["check", "--soft"], ["dev", "--soft", "--", "node"]]) expect((await run(dir, ...argv)).code, argv.join(" ")).toBe(2);
+  });
+  // M1.T8.S16 (step 200): the build summary's floor (ADR 0010 decision 1, Q1010)
+  it("S16: --json carries floor, the text summary prints the one line, a JSON-only build has neither", async () => {
+    const ranged = JSON.stringify({ format: 2, breakpoints: { md: 768 }, colors: { ink: "#111111" }, components: { box: { css: { color: "red" }, at: { md: { css: { color: "blue" } } } } } });
+    const dir = project({ "refract.config.json": CONFIG, "theme.json": ranged, "package.json": '{"name":"app"}' });
+    expect(envelope((await run(dir, "build", "--json")).out).result.summary.themes[0].floor).toEqual({ chrome: 111, safari: 16.4, firefox: 113, by: { chrome: "base", safari: "range media", firefox: "base" }, features: [{ name: "range media", chrome: 104, safari: 16.4, firefox: 63 }] });
+    expect((await run(dir, "build")).out).toMatch(/^floor \(Refract's output\): Chrome 111, Safari 16\.4 \(range media\), Firefox 113$/m);
+    const base = project({ "refract.config.json": CONFIG, "theme.json": THEME, "package.json": '{"name":"app"}' });
+    expect((await run(base, "build")).out).toMatch(/^floor \(Refract's output\): Chrome 111, Safari 15\.4, Firefox 113$/m);
+    const json = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "json" }] }), "theme.json": ranged, "package.json": '{"name":"app"}' });
+    const only = await run(json, "build", "--json");
+    expect(envelope(only.out).result.summary.themes[0]).not.toHaveProperty("floor");
+    expect((await run(json, "build")).out).not.toContain("floor");
   });
 });

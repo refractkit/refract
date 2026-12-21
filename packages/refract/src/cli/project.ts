@@ -570,7 +570,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
           }
         }
     }
-    if (result.summary !== undefined) summaries.push({ theme: t.name, ...(includes.length > 0 && { includes }), ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
+    if (result.summary !== undefined) summaries.push({ theme: t.name, ...(includes.length > 0 && { includes }), ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), ...(result.summary.floor !== undefined && { floor: result.summary.floor }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
   return { messages, seen, rc, only, built, results, unloaded, summaries, packageJson, contentLine, scanNote, declarations, dir: loaded.file !== undefined ? dirname(loaded.file) : cwd, unknownTheme: o.modelOnly === true && o.theme !== undefined && !rc.themes.some((t) => t.name === o.theme) };
 }

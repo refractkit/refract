@@ -138,8 +138,8 @@ describe("the scanner and the allow-list", () => {
 });
 
 describe("properties the floors need prefixed (Q1001)", () => {
-  it("the table is the list Lightning CSS 1.32 adds at Chrome/Edge 125, Safari 18, Firefox 128 for the properties a theme can set", () => {
-    expect(PREFIXED).toEqual({ "user-select": "-webkit-", "print-color-adjust": "-webkit-", "box-decoration-break": "-webkit-", "text-size-adjust": "-moz-" });
+  it("the table is the list Lightning CSS 1.32 adds at the printed base floor for the properties a theme can set (the browser gate checks it against Lightning CSS itself)", () => {
+    expect(Object.keys(PREFIXED).sort()).toEqual(["background-clip", "backdrop-filter", "box-decoration-break", "hyphens", "mask", "mask-clip", "mask-image", "mask-origin", "mask-position", "mask-repeat", "mask-size", "print-color-adjust", "text-size-adjust", "user-select"].sort());
   });
   it("an unprefixed one is flagged, with its twin it is not, a hand-written -webkit- twin counts", async () => {
     const p = (await printed(await load("theme", "theme.ts"), "df"))!;

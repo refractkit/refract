@@ -307,6 +307,22 @@ export interface AdapterSpec {
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   markup?(model: ThemeModel, core: Core, ctx: PrintContext): { classes?: Readonly<Record<string, string>>; scopes?: Readonly<Record<string, string>> };
+  /**
+   * The browser floor of what the instance printed (ADR 0010 decision 1, M1.T8.S16, Q1105): the lowest Chrome (and Edge), Safari and Firefox that read the files, and the feature that set each line (`"base"` when none went beyond it).
+   * Called once per instance after its last `print`, with every file the instance printed by path; a CSS-family adapter reads the CSS it wrote (Refract's own constructs: user `css` text is not scanned). Absent for an adapter with
+   * no browser target (JSON, DTCG). The build summary's `floor` is the maximum per browser over the instances that return one. A throw or a malformed result is a build warning, not an instance failure.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  floor?(files: Readonly<Record<string, string | Uint8Array>>): AdapterFloor | undefined;
+}
+
+/** A browser floor: the version of each engine's line (Edge follows Chrome; three desktop engines for now), the feature that set each line, and every feature found with its own lines (a tie shows here). @experimental */
+export interface AdapterFloor {
+  chrome: number;
+  safari: number;
+  firefox: number;
+  by: { chrome: string; safari: string; firefox: string };
+  features: { name: string; chrome: number; safari: number; firefox: number }[];
 }
 
 /** What `defineAdapter` returns, and what `build()` runs. */

@@ -3,6 +3,7 @@
 // The summary lists the user-flipped modes, and a `flip: false` mode that `pad: true` pads (Q-F12).
 import type { LiveTree } from "./live.js";
 import type { CssSummary } from "./size.js";
+import type { AdapterFloor } from "../output/adapter.js";
 import type { Context, ModeInfo, ThemeModel, Token } from "../model/types.js";
 
 export interface ModeReport {
@@ -32,6 +33,8 @@ export interface BuildSummary {
   css?: CssSummary[];
   /** Per CSS instance whose `tokens` is `"used"`: the tokens it left out (ADR 0007 decision 8). Absent when every instance printed every token. */
   trimmed?: TrimReport[];
+  /** The browser floor of what the CSS-family instances printed (ADR 0010 decision 1, Q1010): per browser the lowest version, and in `by` the feature that set each line (`"base"` when none went beyond the base). Absent when no instance states one (JSON, DTCG). */
+  floor?: AdapterFloor;
 }
 
 /** One instance's token trimming: `kept` of `total` tokens printed, `tokens` the left-out paths in the model's order. */

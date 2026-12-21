@@ -56,7 +56,7 @@ import { validateLiterals } from "../model/validate-literals.js";
 import { validateReferences } from "../model/validate-refs.js";
 import { checkShape, formatPath, isPlain } from "../schema/index.js";
 import { ADAPTER } from "../output/adapter.js";
-import type { Adapter, File, PrintContext } from "../output/adapter.js";
+import type { Adapter, AdapterFloor, File, PrintContext } from "../output/adapter.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { checkLocalVarNames, checkPrintedNames, padNames, tokenNames, toggleNames, runChecks, runStructures, runTokens } from "./hooks.js";
@@ -70,6 +70,7 @@ import { namespaceTable, settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameForms, checkNameKinds, kindEntry } from "./kind-check.js";
 import { externalPaths, liveNotLiteral, liveTables, reportLive } from "./live.js";
 import { reportModes, withPadding } from "./padding.js";
+import { floorProblem, mergeFloors } from "./floor.js";
 import type { BrandReport, BuildSummary, TrimReport } from "./padding.js";
 import { keptBy, usedTokens } from "../model/used.js";
 import { brandChanges, withBrandMode } from "./brand-mode.js";
@@ -1014,6 +1015,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   if (atomic) found.push(msg("adapter.not-yet", "strategy", `${NOT_YET_ATOMIC.feature} is not supported yet (arrives in ${whenOf(NOT_YET_ATOMIC)}): the class-based adapter instances write nothing`, "remove strategy for now, or keep the instances that print no classes (json, dtcg)"));
   const files: Record<string, Files> = {};
   const measured: Record<string, { path: string; contents: string | Uint8Array }> = {};
+  const floors: Record<string, AdapterFloor> = {};
   const printedBy: Record<string, Printed> = {};
   const order = new Map<Message, number>(); // a message about a token the instance can't print sorts with its instance, not at the top
   // `tokens: "used"` (ADR 0007 decision 8): the tokens something reads, worked out once for every instance that asks, and only when the CLI scanned at least one file
@@ -1071,6 +1073,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       found.push(...result.messages);
       if (result.files !== undefined) files[instance.name] = result.files;
       if (result.measured !== undefined) measured[instance.name] = result.measured;
+      if (result.floor !== undefined) floors[instance.name] = result.floor;
       if (result.printed !== undefined) printedBy[instance.name] = result.printed;
     }),
   );
@@ -1191,6 +1194,11 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       }
     s.summary = { ...s.summary, derivations: { file: `${first.name}/${m.path}`, raw: bytes.length, ...(gzip !== undefined && { gzip }) } };
   }
+  // the floor (ADR 0010 decision 1, Q1010): the maximum per browser over the instances that printed files and state one, in written order
+  if (s.summary !== undefined) {
+    const floor = mergeFloors(config.adapters.flatMap((a) => (files[a.name] !== undefined && floors[a.name] !== undefined ? [floors[a.name]!] : [])));
+    if (floor !== undefined) s.summary = { ...s.summary, floor };
+  }
   // the messages of the instances, in the order the instances are written
   emit(s, found.sort((a, b) => (order.get(a) ?? adapterIndex(a.path)) - (order.get(b) ?? adapterIndex(b.path))), "adapters");
   return "ran";
@@ -1224,7 +1232,7 @@ const REPORT_LEVELS = ["error", "warning", "note"];
  * reported with its path; a brand reports only what the theme did not), then `print` once per layer (the theme, then each brand with `ctx.brand`). An error from the checks, from `ctx.report` or from a throw
  * leaves the instance with no files (C4); a warning does not. A file's path is the adapter's own: core adds no folder for a brand (Q746), and a path printed twice across the calls fails the instance.
  */
-async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, at: string, trim?: ReadonlySet<string>): Promise<{ messages: Message[]; files?: Files; measured?: { path: string; contents: string | Uint8Array }; printed?: Printed }> {
+async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, at: string, trim?: ReadonlySet<string>): Promise<{ messages: Message[]; files?: Files; measured?: { path: string; contents: string | Uint8Array }; printed?: Printed; floor?: AdapterFloor }> {
   const messages: Message[] = [];
   const failed = (): boolean => messages.some(isError);
   const fail = (problem: string, fix: string): { messages: Message[] } => (messages.push(msg("adapter.failed", at, problem, fix)), { messages });
@@ -1323,7 +1331,19 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     if (failed()) return { messages };
     // what the manifest lists of the instance (ADR 0005 decision 2): the subpaths it adds, its option defaults and its own contract; the theme's call is the last
     const info = printedOf(adapter, instance, viewOf(s.model!), createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems)), last!, true);
-    return { messages, files: out, printed: info, ...(measured !== undefined && { measured }) };
+    // the floor is a report: an adapter whose floor() throws or returns nonsense loses its line, not its files
+    let floor: AdapterFloor | undefined;
+    try {
+      floor = adapter.floor?.(out);
+      const bad = floor === undefined ? undefined : floorProblem(floor);
+      if (bad !== undefined) {
+        messages.push(msg("build.floor-failed", at, `the instance ${instance.name}: ${bad}: the build summary has no floor for it`, "return the floor from the adapter's floor(files), or remove the hook"));
+        floor = undefined;
+      }
+    } catch (e) {
+      messages.push(msg("build.floor-failed", at, `the instance ${instance.name}'s floor() threw: ${e instanceof Error ? e.message : String(e)}: the build summary has no floor for it`, "fix the adapter's floor(files), or remove the hook"));
+    }
+    return { messages, files: out, printed: info, ...(floor !== undefined && { floor }), ...(measured !== undefined && { measured }) };
   } catch (e) {
     return fail(`the instance ${instance.name} failed: ${e instanceof Error ? e.message : String(e)}`, "check the instance's options, or report it to the adapter's author");
   }

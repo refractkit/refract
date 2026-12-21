@@ -24,6 +24,8 @@ Peer-depends on `@theme-registry/refract`.
 
 ## Browser targets
 
+**The build summary's floor** (`refract build`, `--json`, `refract dev`): the base is Chrome and Edge 111, Safari 15.4, Firefox 113, and each feature the printer wrote beyond it raises a line (range media, `forced-colors`, `:has()`, containers, `:dir()`, `:user-invalid`, `:popover-open`, `round()`, `pow()`, relative colour). The line reads `floor (Refract's output): Chrome 111, Safari 16.4 (range media), Firefox 113`; `--json` also lists every feature found in `floor.features`. It covers what Refract prints for tokens, rules and the reset; the text of your own `css` fields is not scanned. The table is `src/floor.ts`; its numbers are checked against caniuse-lite, and `PREFIXED` against Lightning CSS, in `packages/browser-tests`. The paragraph below is the older, stricter contract the allow-list test still uses.
+
 The contract is three version floors: **Chrome and Edge 125, Safari 18, Firefox 128** (the label is Baseline 2024; ADR 0010 decision 1, R-OUT-5). Chrome 125 is set by `round()`. SCSS and styled-components print the same CSS and inherit these targets. For older
 browsers print with `values: "baked"`. The printed CSS never uses `@scope`, and uses relative colour syntax (`oklch(from ...)`) and `color-mix()` only in live trees (a live seed, or a source over `{ external }` or `{ var }`).
 `test/allow-list.test.ts` checks every file the adapter prints for the goldens and the examples corpus against lists of at-rules, functions (in values and in at-rule parameters), pseudo-classes and pseudo-elements, and that relative colour stays in live trees.

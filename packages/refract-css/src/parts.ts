@@ -8,8 +8,27 @@ import type { Names } from "./expression.js";
 import { defaultOf, EXPRESSION, isLive, readableNote, resolvedText, seedUnitOf, toggleExpression } from "./tokens.js";
 import type { ModeRef } from "./tokens.js";
 
-/** The properties a floor needs prefixed (Chrome and Edge 125, Safari 18, Firefox 128; Q1001), by the prefix. The list is what Lightning CSS 1.32 adds at those targets for the properties a theme can set (`user-select` for Safari, `print-color-adjust` and `box-decoration-break` for Chrome/Safari, `text-size-adjust` for Firefox); the allow-list test flags a property from this table printed without its prefixed twin. */
-export const PREFIXED: Readonly<Record<string, string>> = { "user-select": "-webkit-", "print-color-adjust": "-webkit-", "box-decoration-break": "-webkit-", "text-size-adjust": "-moz-" };
+/**
+ * The properties the printed floor needs prefixed (the base, Chrome and Edge 111, Safari 15.4, Firefox 113, or higher; Q1001, Q1010), by the prefix: the property's own name behind it. The list is what Lightning CSS 1.32 adds at the base
+ * and at each feature's line for the properties a theme can set; `packages/browser-tests/test/floor-data.test.ts` runs Lightning over a list of properties and fails for a same-name twin it adds that is missing here (vendor included).
+ * The allow-list test flags a property from this table printed without its prefixed twin. Not twinned, because Lightning rewrites their values or names: `mask-composite`, `mask-mode`, `mask-border*` (below and in that test).
+ */
+export const PREFIXED: Readonly<Record<string, string>> = {
+  "user-select": "-webkit-",
+  "print-color-adjust": "-webkit-",
+  "box-decoration-break": "-webkit-",
+  "text-size-adjust": "-moz-",
+  "backdrop-filter": "-webkit-",
+  hyphens: "-webkit-",
+  "background-clip": "-webkit-",
+  mask: "-webkit-",
+  "mask-image": "-webkit-",
+  "mask-position": "-webkit-",
+  "mask-size": "-webkit-",
+  "mask-repeat": "-webkit-",
+  "mask-origin": "-webkit-",
+  "mask-clip": "-webkit-",
+};
 /** A property's lines: the prefixed twin first (the unprefixed one wins where both are known), then the property. */
 const withPrefix = (property: string, value: string): string[] => {
   const prefix = PREFIXED[property];

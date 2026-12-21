@@ -20,7 +20,7 @@ export interface PrintedSelector {
 
 const HOVER_MEDIA = "@media (hover: hover)";
 
-const ENV_MEDIA: Readonly<Record<string, string>> = {
+export const ENV_MEDIA: Readonly<Record<string, string>> = {
   "reduced-motion": "@media (prefers-reduced-motion: reduce)",
   "motion-safe": "@media (prefers-reduced-motion: no-preference)",
   "forced-colors": "@media (forced-colors: active)",

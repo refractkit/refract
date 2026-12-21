@@ -191,6 +191,14 @@ function derivationLines(summary: BuildSummary, prefix = ""): string[] {
   return d === undefined ? [] : [`${prefix}derivations: ${d.file.replace(/^[^/]+\//, "")}, ${d.raw} bytes${d.gzip === undefined ? "" : ` (${d.gzip} gzip)`}`];
 }
 
+/** The text form of the floor (Q1010): `floor (Refract's output): Chrome 111, Safari 16.4 (range media), Firefox 113` (user `css` text is not scanned); a browser's line names the feature only when it is not the base. */
+function floorLines(summary: BuildSummary, prefix = ""): string[] {
+  const f = summary.floor;
+  if (f === undefined) return [];
+  const one = (name: string, b: "chrome" | "safari" | "firefox"): string => `${name} ${f[b]}${f.by[b] === "base" ? "" : ` (${f.by[b]})`}`;
+  return [`${prefix}floor (Refract's output): ${one("Chrome", "chrome")}, ${one("Safari", "safari")}, ${one("Firefox", "firefox")}`];
+}
+
 /** The text form of each CSS instance's main sheet: `css: 26.1 kB, 3.3 kB gzip, 2.8 kB brotli, 45 rules`. */
 const kB = (n: number): string => `${(n / 1000).toFixed(1)} kB`;
 const cssLine = (c: CssSummary): string => `${c.instance}: ${kB(c.raw)}${c.gzip !== undefined ? `, ${kB(c.gzip)} gzip` : ""}${c.brotli !== undefined ? `, ${kB(c.brotli)} brotli` : ""}, ${plural(c.rules, "rule")}`;
@@ -796,7 +804,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   if (ctx.dry === true) return finish(r, code, messages, { summary: { themes: summaries } });
   const outs = wroteTo;
   const out = outs[0] ?? rc.out;
-  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "", scanNote)]);
+  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...floorLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "", scanNote)]);
   if (ctx.project === true) {
     const would = checked.map((c) => (c.files === undefined ? `checked ${c.out}/ (the build stopped: folder findings only; nothing written)` : `checked ${plural(c.files, "file")} for ${c.out}/ (nothing written)`));
     // `--list` (step 193c, `list.ts`): what the models define, after the messages and the summary

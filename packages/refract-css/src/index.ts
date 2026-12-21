@@ -12,6 +12,7 @@ import { partDeclarations } from "./parts.js";
 import type { Names } from "./expression.js";
 import { bannerComment } from "./minify.js";
 import { cssDataFile } from "./css-data.js";
+import { floorOf } from "./floor.js";
 
 export { cssPropertyName } from "./css-names.js";
 export { exprText } from "./expression.js";
@@ -20,6 +21,9 @@ export { layerNames, layerStatement } from "./layers.js";
 export { derivationData, derivationsModule } from "./derivations.js";
 export { scopeBlock, tokenBlock } from "./tokens.js";
 export { checkLayers, classMapOf, layerOf, strategyResult } from "./strategy.js";
+export type { Feature as FloorFeature } from "./floor.js";
+export { BASE as FLOOR_BASE, FEATURES as FLOOR_FEATURES, floorOf } from "./floor.js";
+export { PREFIXED } from "./parts.js";
 export { forcedColorsFixes } from "./forced-colors.js";
 export type { Fix } from "./forced-colors.js";
 export { selector } from "./selectors.js";
@@ -98,6 +102,8 @@ export const css = defineAdapter({
   // the manifest's class side (ADR 0005 decision 1): each part's class string, and the file of each island that prints one (`print` prints none for an island that changes nothing)
   markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter((x) => x.changed.length > 0).map((x) => [x.name, `./scopes/${kebab(x.name)}.css`])) }),
   // the manifest's `outputs.<instance>` (ADR 0005 decision 2): the main sheet, then the islands' files and the component files when they print; `./fonts.css` joins with the font faces (M1.T6.S21)
+  // the build summary's floor (ADR 0010 decision 1): what the printed sheets need, from one table
+  floor: floorOf,
   defaults: { files: "single", values: "live", forcedColors: false },
   exports: (model, _core, ctx) => ({
     "./theme.css": "theme.css",
