@@ -29,7 +29,8 @@
   "module": "./dist/index.esm.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "/dist"
+    "/dist",
+    "/templates"
   ],
   "sideEffects": false,
   "exports": {
@@ -37,6 +38,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.esm.js",
       "require": "./dist/index.cjs.js"
+    },
+    "./templates": {
+      "types": "./dist/templates.d.ts",
+      "import": "./dist/templates.esm.js",
+      "require": "./dist/templates.cjs.js"
     },
     "./package.json": "./package.json"
   },

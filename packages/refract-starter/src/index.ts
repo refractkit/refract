@@ -21,6 +21,9 @@ export const starter = {
       medium: [alpha("colors.neutral.950", 0.18), alpha("colors.black", 0.6)],
     },
 
+    // the scrim behind a dialog: neutral ink at half in light, black at 70% in dark
+    scrim: [alpha("colors.neutral.950", 0.5), alpha("colors.black", 0.7)],
+
     // roles, each [light, dark] over the two palettes
     text: [ref("colors.neutral.900"), ref("colors.neutral.50")],
     muted: [ref("colors.neutral.600"), ref("colors.neutral.400")],
@@ -35,7 +38,9 @@ export const starter = {
       hover: [700, 300],
       pressed: [800, 200],
       subtle: [100, 900],
-      text: [700, 300],
+      "subtle-hover": [200, 800],
+      "subtle-pressed": [300, 700],
+      text: [800, 200],
       // judged on the base, hover and pressed together, so the pick holds on every state (Q1056)
       on: contrast(["colors.accent", "colors.accent.hover", "colors.accent.pressed"], [ref("colors.white"), ref("colors.neutral.950")]),
     },
@@ -45,7 +50,9 @@ export const starter = {
       hover: [700, 300],
       pressed: [800, 200],
       subtle: [100, 900],
-      text: [700, 300],
+      "subtle-hover": [200, 800],
+      "subtle-pressed": [300, 700],
+      text: [800, 200],
       // judged on the base, hover and pressed together, so the pick holds on every state (Q1056)
       on: contrast(["colors.danger", "colors.danger.hover", "colors.danger.pressed"], [ref("colors.white"), ref("colors.neutral.950")]),
     },
@@ -95,6 +102,7 @@ export const starter = {
   },
 
   effects: {
+    opacity: { disabled: 0.5 },
     shadow: {
       sm: { offsetY: 1, blur: 2, color: ref("colors.shadow.soft") },
       md: [
@@ -105,6 +113,7 @@ export const starter = {
   },
 
   globals: {
+    reset: true,
     themeSurface: { color: ref("colors.text"), background: ref("colors.surface") },
     elements: {
       body: { css: { fontSize: ref("typography.fontSize"), fontFamily: ref("typography.fontFamily"), lineHeight: ref("typography.lineHeight") } },

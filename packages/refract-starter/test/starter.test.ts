@@ -64,6 +64,19 @@ describe("the starter theme", () => {
     }
   });
 
+  it("Q1065: the text colour of each role reads on its subtle fill, and on the fill's hover and pressed steps, in both modes", async () => {
+    const doc = JSON.parse((await run(starter)).json);
+    for (const role of ["accent", "danger"]) {
+      for (const theme of ["light", "dark"] as const) {
+        for (const bg of ["subtle", "subtle-hover", "subtle-pressed"]) {
+          const n = ratio(colour(doc, `colors.${role}.text`, theme), colour(doc, `colors.${role}.${bg}`, theme));
+          process.stdout.write(`contrast ${role}.text on ${role}.${bg} ${theme}: ${n.toFixed(2)}\n`);
+          expect(n, `${theme} ${role}.text on ${role}.${bg}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
   it("the shadow inks are pairs: a dark entry exists", async () => {
     const doc = JSON.parse((await run(starter)).json);
     for (const p of ["colors.shadow.soft", "colors.shadow.medium"]) expect(() => colour(doc, p, "dark")).not.toThrow();
