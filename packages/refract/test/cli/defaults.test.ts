@@ -45,7 +45,7 @@ const css = (dir: string): string => cssAt(dir);
 /** The custom properties a sheet declares, sorted. */
 const declared = (text: string): string[] => [...new Set([...text.matchAll(/(--app-[a-z0-9-]+)\s*:/g)].map((m) => m[1]!))].sort();
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-const until = async (ok: () => boolean, ms = 10_000): Promise<void> => {
+const until = async (ok: () => boolean, ms = 20_000): Promise<void> => { // 20 s: under the full suite's load a watch rebuild can pass 10 s (the block allows 60 s)
   const t0 = Date.now();
   while (!ok()) {
     if (Date.now() - t0 > ms) throw new Error("timed out waiting");
@@ -301,8 +301,8 @@ describe("check and build agree", () => {
   });
 });
 
-// Watch tests wait on file events; under the full suite's load they can pass 5 s, so the block gets 30 s (they take ~2 s alone).
-describe("watch trims and rebuilds when a scanned file changes (Q1084)", { timeout: 30_000 }, () => {
+// Watch tests wait on file events; under the full suite's load they can pass 5 s, so the block gets 60 s (they take ~2 s alone; each test chains up to three 20 s waits).
+describe("watch trims and rebuilds when a scanned file changes (Q1084)", { timeout: 60_000 }, () => {
   const watching = (cwd: string) => {
     const ac = new AbortController();
     let out = "";

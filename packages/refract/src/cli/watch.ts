@@ -68,6 +68,8 @@ export interface Sources {
   scanned(abs: string, hash: string, stamp: string): void;
   includeEntries(cwd: string, entries: readonly string[]): void;
   ignore(abs: string): void;
+  /** The run wrote this file itself (the token types): what it holds now is the run's baseline, so the write is not a change that starts another run. A file the run did not read is left alone. */
+  rebase(abs: string): void;
 }
 export const hashOf = (file: string): string | null => {
   try {
@@ -95,6 +97,12 @@ export function newSources(): Sources {
       s.hashes.set(f, hash);
     },
     ignore: (abs) => void s.ignored.push(resolve(abs)),
+    rebase: (abs) => {
+      const f = resolve(abs);
+      if (!s.files.has(f)) return;
+      s.hashes.set(f, hashOf(f));
+      if (s.fromScan.has(f)) s.fromScan.set(f, stampOf(f) ?? "");
+    },
     includeEntries: (cwd, entries) => {
       const negated = entries.filter((e) => e.startsWith("!")).map((e) => e.slice(1).replace(/^\.\//, "").replace(/\\/g, "/"));
       for (const raw of entries) {

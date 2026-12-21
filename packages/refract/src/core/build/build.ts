@@ -148,6 +148,11 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
    */
   brotliSize?: (bytes: Uint8Array) => number;
   /**
+   * Called once with the finished, frozen model (the one `result.model` will hold) before the adapters print: the CLI's watch writes the token types then, so they do not wait for the CSS and the size report. Not called when a stage before the adapters failed.
+   * @internal the CLI fills it
+   */
+  onModel?: (model: ThemeModel) => void;
+  /**
    * The raw themes of the scoped `themes` entries (`route: "island"` and `route: "mode"`) whose `theme` is a path, by entry name: what the CLI read from the files, with its format and positions. An entry whose `theme` is an object
    * needs none; a path entry with none is read through `load`, else it is not built.
    * @internal the CLI fills it
@@ -1000,6 +1005,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
     });
     const frozenTheme = same(frozenCopy(theme, seen), theme);
     s.model = frozenTheme;
+    s.options.onModel?.(frozenTheme);
   }
   const config = s.config!;
   const theme = s.theme!;

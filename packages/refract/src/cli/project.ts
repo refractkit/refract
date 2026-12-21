@@ -287,6 +287,8 @@ export interface LoadOptions {
   /** A tool's mode: no adapter loaded, no content scan, no sizing; `theme` limits the run to the named theme. */
   modelOnly?: boolean;
   theme?: string;
+  /** A watch run: called as each theme's model is final, before its adapters print (what the run's messages hold so far, the config's folder). */
+  onModel?: (e: { theme: ResolvedTheme; rc: ResolvedConfig; model: ThemeModel; messages: readonly Message[]; dir: string }) => void;
 }
 export type Stop = { stop: { code: number; messages: Message[] } };
 export interface LoadedThemes {
@@ -507,7 +509,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       ...(src.locate !== undefined && { locate: src.locate }),
       ...(packageJson !== undefined && { packageJson }),
     };
-    const result = await build(themeRaw, full, buildOptions);
+    const result = await build(themeRaw, full, { ...buildOptions, ...(o.onModel !== undefined && { onModel: (model: ThemeModel) => o.onModel!({ theme: t, rc, model, messages, dir: loaded.file !== undefined ? dirname(loaded.file) : cwd }) }) });
     if (css !== undefined && result.model !== undefined) {
       // what loading the css adapter said (not installed, failed to load) is an error: the declarations need it, and the folder is left as it is
       for (const m of css.messages) {

@@ -56,6 +56,7 @@ import { listLines, listTheme, SECTIONS } from "./list.js";
 import type { Section, ThemeList } from "./list.js";
 import type { FixResult, Planned } from "./fix.js";
 import { keyOf, loadThemes } from "./project.js";
+import type { LoadOptions } from "./project.js";
 import { runInit } from "./init.js";
 import type { InitHooks } from "./init.js";
 import { runWatch } from "./watch.js";
@@ -562,7 +563,30 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   const t0 = performance.now();
   const sources = ctx.sources;
   const cwd = r.out.cwd;
-  const project = await loadThemes(cwd, { strict: flags.strict, only: flags.only, ...(ctx.readable !== undefined && { readable: ctx.readable }), ...(sources !== undefined && { sources }), ...(r.watch !== undefined && { trigger: r.watch.trigger }), ...(ctx.fix !== undefined && { initial: ctx.fix.messages }) });
+  // a watch run writes the token types as soon as a theme's model is final, before its CSS prints and is sized: the types depend only on the model, and the save-to-types time is R-CORE-8's (step 202). Only
+  // while the run has no error so far and the file is the theme's alone; a run that ends with an error in it still keeps the last output the way it did (the later pass below writes nothing then, and this
+  // one wrote only what a clean model had).
+  const early: { path: string; bytes: number }[] = [];
+  const onModel: LoadOptions["onModel"] = r.watch === undefined || ctx.check === true || ctx.project === true || ctx.dry === true ? undefined : (e) => {
+    if (e.messages.some((m) => m.level === "error")) return;
+    const targets = tokenTypeTargets(cwd, workspaceRoot(e.dir), e.rc, e.theme, { model: e.model } as BuildResult);
+    for (const t of targets) {
+      const shared = e.rc.themes.some((x) => x !== e.theme && x.builtBy !== e.theme.name && x.name !== e.theme.name && typeof x.theme === "string" && join(dirname(resolve(cwd, x.theme)), tokenTypesName(basename(x.theme))) === t.file);
+      if (shared) continue;
+      try {
+        const w = write(dirname(t.file), basename(t.file), t.text);
+        sources?.ignore(t.file);
+        sources?.rebase(t.file);
+        if (w.changed) {
+          early.push({ path: relative(cwd, t.file).split(sep).join("/"), bytes: w.bytes });
+          if (r.watch !== undefined) r.watch.byOutput["types"] = (r.watch.byOutput["types"] ?? 0) + 1;
+        }
+      } catch {
+        // the pass after the build writes it again and reports a failure
+      }
+    }
+  };
+  const project = await loadThemes(cwd, { ...(onModel !== undefined && { onModel }), strict: flags.strict, only: flags.only, ...(ctx.readable !== undefined && { readable: ctx.readable }), ...(sources !== undefined && { sources }), ...(r.watch !== undefined && { trigger: r.watch.trigger }), ...(ctx.fix !== undefined && { initial: ctx.fix.messages }) });
   // soft: a missing theme or a config that does not load is a warning too (the code 2 becomes 1, which soft turns into 0)
   if ("stop" in project) return finish(r, r.soft === true ? 1 : project.stop.code, project.stop.messages);
   const { messages, seen, rc, only, built, results, summaries, packageJson, contentLine, scanNote, declarations, dir: configDir } = project;
@@ -573,7 +597,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   // A ledger (`.refract-files`) lists what a build wrote, so the next one removes only its own stale files (Q990).
   const files: { path: string; bytes: number }[] = [];
   /** The token types this run wrote (`<theme>.tokens.d.ts` beside a theme file), apart from the output folder's files. */
-  const types: { path: string; bytes: number }[] = [];
+  const types: { path: string; bytes: number }[] = [...early];
   const stale: Stale[] = [];
   const lineEndings: { folder: string; files: string[] }[] = [];
   const freshLines: string[] = [];
@@ -672,6 +696,8 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
       }
       try {
         const w = write(dirname(t.file), basename(t.file), t.text);
+        // the content scan may have read the previous types file: what this run wrote is its baseline, so the write does not start a second, empty run (it doubled the latency of the next save)
+        sources?.rebase(t.file);
         if (w.changed) {
           types.push({ path: shown, bytes: w.bytes });
           if (r.watch !== undefined) r.watch.byOutput["types"] = (r.watch.byOutput["types"] ?? 0) + 1;

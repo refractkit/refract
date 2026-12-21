@@ -469,6 +469,50 @@ describe("1g. the token types (step 199)", () => {
   });
 });
 
+describe("1g2. the watcher's own writes (step 202)", () => {
+  /** True when no run prints within `ms` after `from` runs have (a bounded wait on the output, not a fixed sleep of the test's own). */
+  const quiet = (w: ReturnType<typeof watching>, from: number, ms: number): Promise<boolean> =>
+    new Promise((res) => {
+      const t0 = Date.now();
+      const tick = (): void => (w.runCount() > from ? res(false) : Date.now() - t0 >= ms ? res(true) : void setTimeout(tick, 25));
+      tick();
+    });
+
+  it("a save that changes the token paths produces exactly one build line: the types file the watcher writes starts no second run", async () => {
+    const dir = project(base());
+    const w = watching(dir);
+    try {
+      await w.runs(1);
+      writeFileSync(join(dir, "theme.json"), theme("#222222", { colors: { ink: "#222222", accent: "#ff0000" } }));
+      await w.runs(2);
+      expect(readFileSync(join(dir, "theme.tokens.d.ts"), "utf8")).toContain('"colors.accent": true');
+      // a second run would be "theme.tokens.d.ts changed → no changes", about a build's time later
+      expect(await quiet(w, 2, 1500)).toBe(true);
+      expect(w.out).not.toMatch(/theme\.tokens\.d\.ts changed/);
+      expect(w.runCount()).toBe(2);
+    } finally {
+      await w.stop();
+    }
+  });
+
+  it("with the css adapter missing the watch still writes the token types, and reports the adapter error", async () => {
+    const dir = project(base());
+    rmSync(join(dir, "node_modules", "@theme-registry", "refract-css"), { force: true });
+    const w = watching(dir);
+    try {
+      await w.runs(1);
+      expect(w.err).toMatch(/adapter\.not-installed/);
+      writeFileSync(join(dir, "theme.json"), theme("#222222", { colors: { ink: "#222222", accent: "#ff0000" } }));
+      await w.runs(2);
+      expect(readFileSync(join(dir, "theme.tokens.d.ts"), "utf8")).toContain('"colors.accent": true');
+      expect(w.out).toMatch(/theme\.json changed → types: 1 file/);
+      expect(w.err.match(/adapter\.not-installed/g)!.length).toBeGreaterThanOrEqual(1);
+    } finally {
+      await w.stop();
+    }
+  });
+});
+
 describe("1h. a workspace theme's token types (Q1104)", () => {
   it("an app's --watch writes the token types of the shared theme in packages/ui on start and when a token is added; a plain refract build in the app does not touch them", async () => {
     const dir = project({

@@ -26,6 +26,7 @@
     "browser:install": "pnpm --filter @theme-registry/browser-tests exec playwright-core install chromium firefox webkit",
     "browser:check": "pnpm --filter @theme-registry/browser-tests browser:check",
     "completion:check": "node scripts/completion.mjs",
+    "types:refresh": "node scripts/types-refresh.mjs",
     "bench": "node -e \"console.error('bench: not on next/0.2 until the CSS printer returns (M1.T4.S2)');process.exit(1)\"",
     "changeset": "changeset",
     "version-packages": "node scripts/guard-changesets.mjs && changeset version && node packages/refract/scripts/gen-version.mjs",

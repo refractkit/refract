@@ -713,3 +713,24 @@ describe("the examples (build-config, child-themes, brands, states)", () => {
     });
   });
 });
+
+describe("onModel (step 202): the CLI's hook for the finished model", () => {
+  it("is called once with the frozen model before an adapter prints, and the model is the one the result holds", async () => {
+    const order: string[] = [];
+    let given: unknown;
+    const probe = adapter(() => (order.push("print"), [{ path: "x.txt", contents: "x" }]), "probe");
+    const r = await build(theme(), { adapters: [probe] } as never, { onModel: (m: unknown) => (order.push("onModel"), (given = m)) } as never);
+    expect(errors(r)).toEqual([]);
+    expect(order).toEqual(["onModel", "print"]);
+    expect(given).toBe(r.model);
+    expect(Object.isFrozen(given)).toBe(true);
+  });
+
+  it("is not called when the model has an error (the adapters stage does not run)", async () => {
+    const calls: unknown[] = [];
+    const probe = adapter(() => [{ path: "x.txt", contents: "x" }], "probe");
+    const r = await build(theme({ components: { box: { css: { color: ref("colors.nope") } } } }), { adapters: [probe] } as never, { onModel: (m: unknown) => calls.push(m) } as never);
+    expect(errors(r).length).toBeGreaterThan(0);
+    expect(calls).toEqual([]);
+  });
+});
