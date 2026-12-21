@@ -165,9 +165,8 @@
             },
             "description": "an adapter name or { use: \"<adapter>\", …options }"
           },
-          "minItems": 1,
           "uniqueItems": true,
-          "description": "The adapter instances to print with: names, or { use, ...options }. Default: css."
+          "description": "The adapter instances to print with: names, or { use, ...options }. Default: css. An empty list prints nothing: the theme is only checked (a monorepo's theme package)."
         },
         "budget": {
           "$ref": "#/$defs/Budget",

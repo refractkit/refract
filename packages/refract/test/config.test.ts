@@ -79,7 +79,6 @@ describe("1. the grammar: shapes", () => {
       ["brands", "modes"],
       ["themes", []],
       ["themes", "./theme.ts"],
-      ["adapters", []],
       ["adapters", "css"],
       ["budget", "120kB"],
       ["strictTokens", "yes"],
@@ -90,6 +89,10 @@ describe("1. the grammar: shapes", () => {
       expect(errors(ms).length, `${k}: ${JSON.stringify(v)}`).toBeGreaterThan(0);
       expect(ms.every((m) => m.path === k || m.path.startsWith(`${k}[`) || m.path.startsWith(`${k}.`)), `${k} paths`).toBe(true);
     }
+  });
+  it("adapters: [] is allowed: an explicit empty list is the model and the messages only (Q1099); no key is the default", () => {
+    expect(errors(checkConfig({ adapters: [] }))).toEqual([]);
+    expect(CONFIG_DEFAULTS.adapters).toEqual([{ use: "css" }]);
   });
   it("content: [] is allowed: it turns the scan off (Q1086)", () => {
     expect(errors(checkConfig({ content: [] }))).toEqual([]);
@@ -332,9 +335,12 @@ describe("6. the generated type and JSON Schema", () => {
     }
   });
   it("the schema rejects every shape fault the grammar reports", () => {
-    for (const c of [{ prefx: "a" }, { strategy: "x" }, { forcedColors: true }, { adapters: [] }, { adapters: [{ use: "css", out: "../x" }] }, { themes: [{ theme: "./a.ts", route: "scope" }] }, { budget: { css: "1" } }, { link: false }, { messages: { x: "off" } }]) {
+    for (const c of [{ prefx: "a" }, { strategy: "x" }, { forcedColors: true }, { adapters: [{ use: "css", out: "../x" }] }, { themes: [{ theme: "./a.ts", route: "scope" }] }, { budget: { css: "1" } }, { link: false }, { messages: { x: "off" } }]) {
       expect(validate(c), JSON.stringify(c)).toBe(false);
     }
+  });
+  it("the schema accepts an explicit empty adapters list", () => {
+    expect(validate({ adapters: [] })).toBe(true);
   });
   it("the schema and the check agree on a shape (every case the check calls clean, the schema accepts; the shape faults it rejects)", () => {
     const cases: unknown[] = [{ adapters: [{ use: "acme-less", x: 1 }] }, { adapters: [{ use: "json", forcedColors: true }] }, { themes: [{ theme: { format: 2 }, name: "a" }] }];

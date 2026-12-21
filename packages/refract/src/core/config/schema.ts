@@ -155,7 +155,7 @@ const instanceNameOf = (item: unknown): string => {
 const Adapters = arr(
   choice([[{ type: "string" }, useName()], [{ type: "object" }, AdapterInstance]], { expect: 'an adapter name or { use: "<adapter>", …options }' }),
   {
-    minItems: { n: 1, msg: { problem: "adapters is empty", fix: 'list an adapter ("css"), or remove the key for the default' } },
+    // an explicit empty list is "the model and the messages only" (ADR 0001, Q1099); no key at all is the default (css)
     uniqueBy: instanceNameOf,
     unique: (item) => ({ problem: `the adapter instance name "${instanceNameOf(item)}" is used twice`, fix: "give the second instance a `name`", code: "name.clash" }),
   },

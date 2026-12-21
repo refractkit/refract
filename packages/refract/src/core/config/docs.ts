@@ -16,7 +16,7 @@ const TOP: Record<string, string> = {
   additions: "What an unscoped child's addition not marked $new: true is: a note (default) or an error.",
   brands: "How a theme's brands print: as a mode in the main sheet (default) or as islands.",
   themes: "The themes to build: theme file paths, or entries. The first unscoped entry takes out and alias.",
-  adapters: "The adapter instances to print with: names, or { use, ...options }. Default: css.",
+  adapters: "The adapter instances to print with: names, or { use, ...options }. Default: css. An empty list prints nothing: the theme is only checked (a monorepo's theme package).",
   budget: "Size budgets for the output. They warn unless strict is true.",
   messages: "Changes a message code's level: off, note, warning or error. A code that is an error can't be lowered.",
   strictTokens: "Type ref() as the generated token paths only, so an unknown path is a TypeScript error. Default: true.",

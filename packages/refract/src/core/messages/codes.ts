@@ -190,6 +190,7 @@ export const CODES = {
   "config.load-failed": code("error", "config", "load-failed"),
   "config.adapter-option": code("error", "config", "adapter-option"),
   "config.adapter-unchecked": code("note", "config", "adapter-unchecked"),
+  "config.adapters-empty": code("note", "config", "adapters-empty"),
   "config.selector": code("error", "config", "selector"),
   "config.link-package": code("error", "config", "link-package"),
   "config.atomic-files": code("error", "config", "atomic-files"),

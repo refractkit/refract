@@ -96,7 +96,7 @@ commands:
   build        print the theme with the adapters of refract.config.* into ./refract/ (or the config's out)
   dev          rebuild on every change of the theme and run a command: refract dev -- <command>
   check        build every theme in memory, print the messages and the project findings; write nothing
-  init         detect the project, install the core and the CSS adapter, write theme.ts and run the first build (--dry-run, --starter, --force, --adapter <name>)
+  init         detect the project, install the core and the CSS adapter, write theme.ts and run the first build (--dry-run, --starter, --force, --adapter <name>); in a monorepo --theme <folder> and --app <folder> (repeatable)
   other commands come from installed packages that declare them (for example @refractkit/tools: audit)
 
 options for build and check:
@@ -560,6 +560,8 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   if (ctx.project === true) {
     // the project findings (step 193a): per theme folder, from the files the build would write; a theme whose build stopped has none, so only the findings that need paths
     for (const t of built) {
+      // `adapters: []` prints nothing: there is no folder to find (Q1099)
+      if (rc.adapters.length === 0) continue;
       const result = results.find((x) => x.theme === t)?.result;
       const dir = resolve(cwd, t.packageDir ?? t.out!);
       let files: Record<string, string | Uint8Array> = {};
@@ -587,6 +589,8 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     const existing = theme.package === undefined || theme.linked ? undefined : readJson(join(dir, "package.json"));
     const placed = packageFiles(result, rc, theme, { ...(partial && { instances: only.instances, keep: before }), ...(existing !== undefined && { existing }) });
     messages.push(...placed.messages);
+    // `adapters: []` (Q1099): the theme is checked and nothing is written (no manifest, no folder); the token types beside the theme are the build's own, not yet written (M1.T6.S23)
+    if (rc.adapters.length === 0) continue;
     if (ctx.check === true) {
       const c = checkFolder({ cwd, dir, files: placed.files, ledger: before, partial, strict: flags.strict, hasErrors: (errorsBy[theme.name] ?? 0) > 0 });
       messages.push(...c.messages);
@@ -649,6 +653,8 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     return finish(r, code, messages, { summary: { themes: summaries }, scanned, ...(contentLine !== undefined && { content: contentLine }), ...ctx.fix?.result, ...(lists !== undefined && { list: { themes: lists satisfies ThemeList[] } }) }, [...(ctx.fix?.lines ?? []), ...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`, ...(contentLine === undefined ? [] : [contentLine]), ...(lists === undefined ? [] : listLines(lists))].join("\n"));
   }
   if (ctx.check === true) return finish(r, code, messages, { stale, lineEndings, out: rc.out, summary: { themes: summaries } }, [...padded, ...freshLines].join("\n") || undefined);
+  // `adapters: []` prints nothing: the theme was checked, no folder is written or swept (an old one stays as it is)
+  if (rc.adapters.length === 0 && code === 0) return finish(r, code, messages, { files, out, summary: { themes: summaries } }, [...padded, `checked the theme; adapters: [] prints nothing (${ms} ms)`].join("\n"));
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");
   return finish(r, code, messages, { files, out, summary: { themes: summaries } }, summaryText);
 }
@@ -720,10 +726,11 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
     if (command === "check") return await withSignals(o, () => runCheck(r, rest));
     if (command === "init") {
       r.json = rest.includes("--json");
-      const build = async (capture: boolean): Promise<{ code: number; envelope?: unknown }> => {
-        if (!capture) return { code: await main(["build"], o) };
+      const build = async (capture: boolean, dir?: string): Promise<{ code: number; envelope?: unknown }> => {
+        const at = dir === undefined ? o : { ...o, cwd: dir };
+        if (!capture) return { code: await main(["build"], at) };
         let out = "";
-        const code = await main(["build", "--json"], { ...o, stdout: { write: (t) => (out += t) }, stderr: { write: () => undefined } });
+        const code = await main(["build", "--json"], { ...at, stdout: { write: (t) => (out += t) }, stderr: { write: () => undefined } });
         return { code, envelope: JSON.parse(out) as unknown };
       };
       return await withSignals(o, () => runInit(rest, o, { json: r.json, finish: (code, messages, result) => finish(r, code, messages, result), build }));

@@ -60,12 +60,24 @@ export interface WireInput {
   exec: string;
   /** A test hook: plan as if TypeScript could not be loaded (a fresh JavaScript app has none). */
   noTypescript?: boolean;
+  /** The app's theme is in another package: its token types are not this package's (no tsconfig include, no `*.tokens.d.ts` ignore). */
+  sharedTheme?: boolean;
+  /** The workspace root above the package, when it is in a workspace: its `packageManager`, `.npmrc` and Yarn files count when the package's own say nothing (step 198a). */
+  root?: string;
+  /** The theme package an app depends on (Q1100): the devDependency to add, unless a dependency list names it. */
+  themeDep?: { name: string; spec: string };
 }
 
 const ALIAS = "@refract-theme";
 const CSS = "@refract-theme/theme.css";
 const TOKENS = "theme.tokens.d.ts";
 const IGNORES = ["/refract/", "*.tokens.d.ts"];
+/** What a package's ignores and token-type wiring cover: the build output folder, the token types, or both. A theme package (no output folder, Q1099) takes only the tokens; an app whose theme lives in another package (the token types are beside the theme, Q320) only the folder. */
+export interface Scope {
+  refract: boolean;
+  tokens: boolean;
+}
+const BOTH: Scope = { refract: true, tokens: true };
 /** The tolerant build of `prepare` and `postinstall` (Q1098): warns and exits 0 on a missing theme or a theme with errors; `|| exit 0` covers an install without dev dependencies, where `refract` is not found. */
 export const SOFT = "refract build --soft || exit 0";
 const read = (cwd: string, rel: string): string | undefined => {
@@ -296,20 +308,36 @@ export function wrapDev(original: string): string | undefined {
 export const softScript = (was: string | undefined): string => (was === undefined || was.trim() === "" || was.trim() === "refract build" ? SOFT : `${was} && (${SOFT})`);
 
 /** What the package manager runs on its own: `pre*` scripts around `build` and `typecheck`, and `prepare` on install. */
-export function scriptPolicy(i: Pick<WireInput, "cwd" | "pkg" | "manager">): { pre: boolean; installScript: "prepare" | "postinstall"; why?: string } {
-  const field = typeof i.pkg["packageManager"] === "string" ? (i.pkg["packageManager"] as string) : "";
+export function scriptPolicy(i: Pick<WireInput, "cwd" | "pkg" | "manager"> & { root?: string }): { pre: boolean; installScript: "prepare" | "postinstall"; why?: string } {
+  const rootPkg = ((): Record<string, unknown> => {
+    try {
+      return i.root === undefined ? {} : (JSON.parse(read(i.root, "package.json") ?? "{}") as Record<string, unknown>);
+    } catch {
+      return {};
+    }
+  })();
+  // the package's own setting first, then the workspace root's (the manager a workspace is pinned to is the root's)
+  const own = typeof i.pkg["packageManager"] === "string" ? (i.pkg["packageManager"] as string) : undefined;
+  const field = own ?? (typeof rootPkg["packageManager"] === "string" ? (rootPkg["packageManager"] as string) : "");
   const major = Number(/@(\d+)/.exec(field)?.[1] ?? NaN);
+  const dirs = i.root === undefined ? [i.cwd] : [i.cwd, i.root];
   if (i.manager === "yarn") {
-    const berry = (field.startsWith("yarn@") && major >= 2) || existsSync(join(i.cwd, ".yarnrc.yml")) || existsSync(join(i.cwd, ".yarn", "releases"));
+    const berry = (field.startsWith("yarn@") && major >= 2) || dirs.some((d) => existsSync(join(d, ".yarnrc.yml")) || existsSync(join(d, ".yarn", "releases")));
     if (berry) return { pre: false, installScript: "postinstall", why: "Yarn 2+ runs neither pre* scripts nor prepare on install" };
   }
   if (i.manager === "pnpm") {
-    const npmrc = read(i.cwd, ".npmrc") ?? "";
-    const flag = /^\s*enable-pre-post-scripts\s*=\s*(\w+)/m.exec(npmrc)?.[1];
+    const flag = dirs.map((d) => /^\s*enable-pre-post-scripts\s*=\s*(\w+)/m.exec(read(d, ".npmrc") ?? "")?.[1]).find((f) => f !== undefined);
     if (flag === "false") return { pre: false, installScript: "prepare", why: "pnpm's .npmrc sets enable-pre-post-scripts=false" };
     if (flag !== "true" && field.startsWith("pnpm@") && major < 9) return { pre: false, installScript: "prepare", why: `pnpm ${major} does not run pre* scripts without enable-pre-post-scripts=true in .npmrc` };
   }
   return { pre: true, installScript: "prepare" };
+}
+
+/** The version a workspace dependency on a package of the same workspace is written with: `workspace:*` for pnpm, Yarn 2+ and Bun, `*` for npm and Yarn 1 (Q1100). */
+export function workspaceSpec(i: Pick<WireInput, "cwd" | "pkg" | "manager"> & { root?: string }): string {
+  if (i.manager === "npm") return "*";
+  if (i.manager === "yarn") return scriptPolicy(i).installScript === "postinstall" ? "workspace:*" : "*";
+  return "workspace:*";
 }
 
 type ScriptEdit = { key: string; value: string; was?: string };
@@ -481,7 +509,7 @@ function findTsconfig(cwd: string, framework: string): string | undefined {
 /** A path a wiring edit may touch: inside the project and in no dot-folder. */
 const editable = (rel: string): boolean => !rel.startsWith("..") && !isAbsolute(rel) && !rel.split("/").some((s) => s.startsWith(".") && s !== "." && s !== "..");
 
-function wireTsconfig(cwd: string, file: string, files: Map<string, string>, items: WireItem[]): boolean {
+function wireTsconfig(cwd: string, file: string, files: Map<string, string>, items: WireItem[], withAlias = true, cover: readonly string[] = [TOKENS]): boolean {
   const manual = (why: string): boolean => {
     items.push({ kind: "not-yet", what: `${file}: add \`"paths": { "${ALIAS}": ["./refract/index"], "${ALIAS}/*": ["./refract/*"] }\` to compilerOptions and \`${TOKENS}\` to include (${why})` });
     return false;
@@ -498,12 +526,15 @@ function wireTsconfig(cwd: string, file: string, files: Map<string, string>, ite
   const effBase = baseUrl === undefined ? undefined : resolve(baseUrl.cfg.dir, baseUrl.value);
   const leafDir = effBase ?? leaf.dir;
   const target = (t: string): string => dotted(posix(relative(leafDir, join(cwd, t))));
-  const alias: Record<string, string[]> = { [ALIAS]: [target("refract/index")], [`${ALIAS}/*`]: [target("refract/*")] };
+  // a theme package (step 198a) has no output folder to alias: only the token types are wired
+  const alias: Record<string, string[]> = withAlias ? { [ALIAS]: [target("refract/index")], [`${ALIAS}/*`]: [target("refract/*")] } : {};
   const existing = pathsF === undefined ? {} : pathsF.value;
   const inherited = pathsF !== undefined && pathsF.cfg.file !== leaf.file;
   const missing = Object.keys(alias).filter((k) => existing[k] === undefined);
   let aliasOk = true;
-  if (missing.length === 0) items.push({ kind: "keep", path: file, reason: "paths present" });
+  if (!withAlias) {
+    /* a theme package has no alias */
+  } else if (missing.length === 0) items.push({ kind: "keep", path: file, reason: "paths present" });
   else {
     let next: string | undefined;
     let shown: string;
@@ -543,29 +574,37 @@ function wireTsconfig(cwd: string, file: string, files: Map<string, string>, ite
       items.push({ kind: "edit", path: file, what: inherited ? `compilerOptions.paths: the ${ALIAS} alias and the entries inherited from ${posix(relative(cwd, pathsF.cfg.file))}` : `compilerOptions.paths: the ${ALIAS} alias`, lines: [shown] });
     }
   }
-  // the token types: the effective include (else a non-empty `files`) must match them; no include anywhere is the default include, which does
-  const tokens = join(cwd, TOKENS);
-  const inc = findField(leaf, patternList("include"));
-  const fil = findField(leaf, patternList("files"));
-  if (inc === "unknown" || fil === "unknown") items.push({ kind: "not-yet", what: `${file}: add \`${quote(TOKENS)}\` to include (a config it extends could not be found)` });
-  else if (inc === undefined && (fil === undefined || fil.value.length === 0)) items.push({ kind: "keep", path: file, reason: `${TOKENS} is covered by the default include` });
-  else if (inc !== undefined && covers(inc.value, inc.cfg.dir, tokens)) items.push({ kind: "keep", path: file, reason: `include holds ${TOKENS}` });
-  else if (inc === undefined && fil !== undefined && fil.cfg.file !== leaf.file) items.push({ kind: "not-yet", what: `${file}: add \`${quote(TOKENS)}\` to files (it is inherited from ${posix(relative(cwd, fil.cfg.file))})` });
-  else {
-    const key = inc !== undefined ? "include" : "files";
-    const own = jprop(jsonRoot(text)!, key);
-    if (own !== undefined && own.value.kind === "arr") {
-      text = insertMember(text, jbox(own.value), () => quote(TOKENS), style.unit);
-      items.push({ kind: "edit", path: file, what: `${key}: the token types`, lines: [quote(TOKENS)] });
-    } else if (inc !== undefined) {
-      // an inherited include that does not match: the leaf gets its own, the inherited patterns moved to this folder
-      const moved = inc.value.map((q) => (inc.cfg.dir === leaf.dir ? q : posix(relative(leaf.dir, resolve(inc.cfg.dir, q))) || "."));
-      const all = [...moved, TOKENS];
-      const next = ensureIn(text, [], "include", all, style);
-      if (next === undefined) items.push({ kind: "not-yet", what: `${file}: add \`${quote(TOKENS)}\` to include` });
+  // the files that must be covered (the token types; in a theme package also the theme file): the effective include (else a non-empty `files`) must match them; no include anywhere is the default include, which does
+  if (cover.length > 0) {
+    const inc = findField(leaf, patternList("include"));
+    const fil = findField(leaf, patternList("files"));
+    const list = cover.map((c) => quote(c)).join(", ");
+    if (inc === "unknown" || fil === "unknown") items.push({ kind: "not-yet", what: `${file}: add ${list} to include (a config it extends could not be found)` });
+    else if (inc === undefined && (fil === undefined || fil.value.length === 0)) items.push({ kind: "keep", path: file, reason: `${cover.join(", ")} ${cover.length > 1 ? "are" : "is"} covered by the default include` });
+    else {
+      const need = cover.filter((c) => !(inc !== undefined ? covers(inc.value, inc.cfg.dir, join(cwd, c)) : fil !== undefined && fil.value.includes(c)));
+      if (need.length === 0) items.push({ kind: "keep", path: file, reason: `${inc !== undefined ? "include" : "files"} holds ${cover.join(", ")}` });
+      else if (inc === undefined && fil !== undefined && fil.cfg.file !== leaf.file) items.push({ kind: "not-yet", what: `${file}: add ${need.map((c) => quote(c)).join(", ")} to files (it is inherited from ${posix(relative(cwd, fil.cfg.file))})` });
       else {
-        text = next;
-        items.push({ kind: "edit", path: file, what: `include: the inherited patterns from ${posix(relative(cwd, inc.cfg.file))} and the token types`, lines: [`"include": ${render(all, null, style)}`] });
+        const key = inc !== undefined ? "include" : "files";
+        const own = jprop(jsonRoot(text)!, key);
+        if (own !== undefined && own.value.kind === "arr") {
+          for (const c of need) {
+            const cur = jprop(jsonRoot(text)!, key)!;
+            text = insertMember(text, jbox(cur.value as JArr), () => quote(c), style.unit);
+          }
+          items.push({ kind: "edit", path: file, what: `${key}: ${need.map((c) => (c === TOKENS ? "the token types" : "the theme file")).join(" and ")}`, lines: need.map((c) => quote(c)) });
+        } else if (inc !== undefined) {
+          // an inherited include that does not match: the leaf gets its own, the inherited patterns moved to this folder
+          const moved = inc.value.map((q) => (inc.cfg.dir === leaf.dir ? q : posix(relative(leaf.dir, resolve(inc.cfg.dir, q))) || "."));
+          const all = [...moved, ...need];
+          const next = ensureIn(text, [], "include", all, style);
+          if (next === undefined) items.push({ kind: "not-yet", what: `${file}: add ${need.map((c) => quote(c)).join(", ")} to include` });
+          else {
+            text = next;
+            items.push({ kind: "edit", path: file, what: `include: the inherited patterns from ${posix(relative(cwd, inc.cfg.file))} and ${need.length > 1 ? "the files" : need[0] === TOKENS ? "the token types" : "the theme file"}`, lines: [`"include": ${render(all, null, style)}`] });
+          }
+        }
       }
     }
   }
@@ -751,12 +790,12 @@ function wireEntry(i: WireInput, aliasRead: boolean, files: Map<string, string>,
 }
 
 // ---- ignores and sort-keys ----
-function ignoreFile(cwd: string, rel: string, create: boolean, files: Map<string, string>, items: WireItem[]): void {
+function ignoreFile(cwd: string, rel: string, create: boolean, files: Map<string, string>, items: WireItem[], scope: Scope = BOTH): void {
   const old = read(cwd, rel);
   if (old === undefined && !create) return;
   const have = new Set((old ?? "").split(/\r?\n/).map((l) => l.trim()));
   const has = (alts: string[]): boolean => alts.some((a) => have.has(a));
-  const missing = [...(has(["refract/", "/refract/", "refract", "/refract", "refract/*", "refract/**", "/refract/*", "/refract/**"]) ? [] : [IGNORES[0]!]), ...(has(["*.tokens.d.ts", "**/*.tokens.d.ts"]) ? [] : [IGNORES[1]!])];
+  const missing = [...(!scope.refract || has(["refract/", "/refract/", "refract", "/refract", "refract/*", "refract/**", "/refract/*", "/refract/**"]) ? [] : [IGNORES[0]!]), ...(!scope.tokens || has(["*.tokens.d.ts", "**/*.tokens.d.ts"]) ? [] : [IGNORES[1]!])];
   if (missing.length === 0) {
     items.push({ kind: "keep", path: rel, reason: "ignores present" });
     return;
@@ -781,7 +820,7 @@ function installedVersion(cwd: string, name: string): string | undefined {
   }
 }
 
-function wireBiome(cwd: string, files: Map<string, string>, items: WireItem[]): void {
+function wireBiome(cwd: string, files: Map<string, string>, items: WireItem[], scope: Scope = BOTH): void {
   const file = firstFile(cwd, ["biome.json", "biome.jsonc"]);
   if (file === undefined) return;
   const text = read(cwd, file)!;
@@ -796,7 +835,7 @@ function wireBiome(cwd: string, files: Map<string, string>, items: WireItem[]): 
   const files0 = jprop(p, "files");
   const arrProp = files0 !== undefined && files0.value.kind === "obj" ? jprop(files0.value, key) : undefined;
   const have = arrProp !== undefined && arrProp.value.kind === "arr" ? jstrings(arrProp.value) : [];
-  const missing = wanted.filter((_w, n) => !have.some((h) => (n === 0 ? /refract/.test(h) && !/tokens/.test(h) : /tokens\.d\.ts/.test(h))));
+  const missing = wanted.filter((_w, n) => (n === 0 ? scope.refract : scope.tokens) && !have.some((h) => (n === 0 ? /refract/.test(h) && !/tokens/.test(h) : /tokens\.d\.ts/.test(h))));
   if (missing.length === 0) {
     items.push({ kind: "keep", path: file, reason: "ignores present" });
     return;
@@ -919,7 +958,7 @@ function eslintBoxText(t: string): Box | undefined {
   return undefined;
 }
 
-function wireEslint(ts: Ts | undefined, cwd: string, files: Map<string, string>, items: WireItem[]): void {
+function wireEslint(ts: Ts | undefined, cwd: string, files: Map<string, string>, items: WireItem[], scope: Scope = BOTH): void {
   const flat = firstFile(cwd, ESLINT_FLAT);
   const old = firstFile(cwd, ESLINT_OLD);
   if (flat === undefined && old !== undefined) {
@@ -929,7 +968,7 @@ function wireEslint(ts: Ts | undefined, cwd: string, files: Map<string, string>,
   if (flat === undefined) return;
   let text = read(cwd, flat)!;
   const bare = stripComments(text);
-  const ignoresDone = /refract\/(?:\*\*)?["']/.test(bare) && /tokens\.d\.ts/.test(bare);
+  const ignoresDone = (!scope.refract || /refract\/(?:\*\*)?["']/.test(bare)) && (!scope.tokens || /tokens\.d\.ts/.test(bare));
   const sortOn = SORT_KEYS_ON.test(bare);
   const sortDone = !sortOn || SORT_KEYS_OFF_FOR_THEME.test(bare);
   if (ignoresDone) items.push({ kind: "keep", path: flat, reason: "ignores present" });
@@ -937,7 +976,7 @@ function wireEslint(ts: Ts | undefined, cwd: string, files: Map<string, string>,
   const st = scriptStyle(text);
   const list = (xs: string[]): string => `[${xs.map(st.str).join(", ")}]`;
   const todo: { what: string; obj: string; manual: string }[] = [];
-  if (!ignoresDone) todo.push({ what: "the build output ignores", obj: `{ ignores: ${list(["refract/", "*.tokens.d.ts"])} }`, manual: "add `refract/` and `*.tokens.d.ts` to the ignores" });
+  if (!ignoresDone) todo.push({ what: "the build output ignores", obj: `{ ignores: ${list([...(scope.refract ? ["refract/"] : []), ...(scope.tokens ? ["*.tokens.d.ts"] : [])])} }`, manual: `add ${[...(scope.refract ? ["`refract/`"] : []), ...(scope.tokens ? ["`*.tokens.d.ts`"] : [])].join(" and ")} to the ignores` });
   if (!sortDone) {
     const obj = `{ files: ${list(["theme.ts", "**/*.theme.ts"])}, rules: { ${st.key("sort-keys")}: ${st.str("off")} } }`;
     todo.push({ what: "sort-keys off for the theme files (key order is meaning)", obj, manual: `append \`${obj}\` to the config array` });
@@ -994,14 +1033,30 @@ export async function planWiring(i: WireInput): Promise<WirePlan> {
   part("package.json", "add the scripts prepare (`refract build --soft || exit 0`), prebuild and theme:build", (f, it) => {
     const { edits, items: scriptKeeps } = scriptItems(i);
     const pkgText = read(cwd, "package.json")!;
+    let text = pkgText;
     if (edits.length > 0) {
-      const next = editScripts(pkgText, edits);
+      const next = editScripts(text, edits);
       if (next === undefined) it.push({ kind: "not-yet", what: `package.json: add ${edits.map((e) => `"${e.key}": ${quote(e.value)}`).join(", ")} to scripts` });
       else {
-        f.set("package.json", next);
+        text = next;
         for (const e of edits) it.push({ kind: "edit", path: "package.json", what: `script ${e.key}`, lines: [e.was !== undefined ? `"${e.key}": ${quote(e.was)} -> ${quote(e.value)}` : `"${e.key}": ${quote(e.value)}`] });
       }
     }
+    // the edge from the app to the theme package (Q1100): a task runner's graph, `turbo prune` and a filtered install follow it
+    if (i.themeDep !== undefined) {
+      const { name, spec } = i.themeDep;
+      const listed = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"].some((k) => typeof i.pkg[k] === "object" && i.pkg[k] !== null && name in (i.pkg[k] as object));
+      if (listed) it.push({ kind: "keep", path: "package.json", reason: `dependency ${name} present` });
+      else {
+        const next = ensureIn(text, ["devDependencies"], name, spec, jsonStyle(text));
+        if (next === undefined) it.push({ kind: "not-yet", what: `package.json: add "${name}": ${quote(spec)} to devDependencies (the theme package: the app's task graph needs the edge)` });
+        else {
+          text = next;
+          it.push({ kind: "edit", path: "package.json", what: "devDependencies: the theme package", lines: [`${quote(name)}: ${quote(spec)}`] });
+        }
+      }
+    }
+    if (text !== pkgText) f.set("package.json", text);
     it.push(...scriptKeeps);
   });
 
@@ -1011,20 +1066,90 @@ export async function planWiring(i: WireInput): Promise<WirePlan> {
     const manual = `map ${ALIAS} in its paths and add ${TOKENS} to its include`;
     const tsconfig = part("tsconfig", manual, () => findTsconfig(cwd, i.framework));
     if (tsconfig === undefined) items.push({ kind: "keep", path: "tsconfig.json", reason: `none found (a plain JS app): the ${ALIAS} alias and the token types are not wired` });
-    else aliasRead = part(tsconfig, manual, (f, it) => wireTsconfig(cwd, tsconfig, f, it)) ?? false;
+    else aliasRead = part(tsconfig, manual, (f, it) => wireTsconfig(cwd, tsconfig, f, it, true, i.sharedTheme === true ? [] : [TOKENS])) ?? false;
     if (i.framework === "vite") aliasRead = part("vite.config", `add resolve.alias["${ALIAS}"]`, (f, it) => wireVite(ts, cwd, f, it)) ?? false;
   }
 
   part("entry", "import the theme's CSS", (f, it) => wireEntry(i, aliasRead, f, it));
 
   // ignores
-  part(".gitignore", "add /refract/ and *.tokens.d.ts", (f, it) => ignoreFile(cwd, ".gitignore", true, f, it));
-  part(".prettierignore", "add /refract/ and *.tokens.d.ts", (f, it) => ignoreFile(cwd, ".prettierignore", false, f, it));
-  part(".eslintignore", "add /refract/ and *.tokens.d.ts", (f, it) => ignoreFile(cwd, ".eslintignore", false, f, it));
-  part("biome", "add the build output to its ignores", (f, it) => wireBiome(cwd, f, it));
-  part("eslint", "add the build output to its ignores and turn sort-keys off for the theme files", (f, it) => wireEslint(ts, cwd, f, it));
+  const scope: Scope = { refract: true, tokens: i.sharedTheme !== true };
+  part(".gitignore", "add /refract/ and *.tokens.d.ts", (f, it) => ignoreFile(cwd, ".gitignore", true, f, it, scope));
+  part(".prettierignore", "add /refract/ and *.tokens.d.ts", (f, it) => ignoreFile(cwd, ".prettierignore", false, f, it, scope));
+  part(".eslintignore", "add /refract/ and *.tokens.d.ts", (f, it) => ignoreFile(cwd, ".eslintignore", false, f, it, scope));
+  part("biome", "add the build output to its ignores", (f, it) => wireBiome(cwd, f, it, scope));
+  part("eslint", "add the build output to its ignores and turn sort-keys off for the theme files", (f, it) => wireEslint(ts, cwd, f, it, scope));
 
   // an edit whose result does not parse is not written: it is printed as the lines to add
+  for (const [rel, text] of [...files]) {
+    if (parses(ts, rel, text)) continue;
+    files.delete(rel);
+    const bad = items.filter((x) => x.kind === "edit" && x.path === rel);
+    for (const b of bad) items.splice(items.indexOf(b), 1);
+    items.push({ kind: "not-yet", what: `${rel}: add ${bad.flatMap((b) => (b.kind === "edit" ? b.lines : [])).join("; ")} (the edit would not parse, so nothing was changed)` });
+  }
+  return { items, files };
+}
+
+/** What the wiring of a theme package (step 198a) needs: its folder, its package.json and the package manager. */
+export type ThemeWireInput = Pick<WireInput, "cwd" | "pkg" | "manager" | "exec" | "noTypescript" | "root"> & { /** The theme file of the package (`theme.ts`): the tsconfig include must cover it. */ themeFile: string };
+
+/**
+ * Plans the wiring of a theme package of a monorepo (`init --theme packages/ui`, ADR 0006 decision 1, Q320, Q471, Q1098, Q1101): its own tolerant `prepare` (`refract build --soft || exit 0`; Yarn 2+ gets it as `postinstall`),
+ * which writes `theme.tokens.d.ts` beside the theme once the build does (M1.T6.S23); the token types and the theme file in the `include` of its tsconfig; the `@refract-theme` alias (the package prints no CSS or JS, `adapters: []`,
+ * but its `refract/` folder will hold the declarations); the ignores (`/refract/`, `*.tokens.d.ts`); and the `sort-keys` override. It has no CSS import and no `prebuild`: an app's build writes only the app's folder. Reads files only.
+ */
+export async function planThemePackage(i: ThemeWireInput): Promise<WirePlan> {
+  const { cwd } = i;
+  const files = new Map<string, string>();
+  const items: WireItem[] = [];
+  let ts: Ts | undefined;
+  if (i.noTypescript !== true) {
+    try {
+      ts = await loadTypescriptFrom(cwd);
+    } catch {
+      ts = undefined;
+    }
+  }
+  const part = <T>(label: string, manual: string, fn: (f: Map<string, string>, it: WireItem[]) => T): T | undefined => {
+    const f = new Map<string, string>();
+    const it: WireItem[] = [];
+    try {
+      const r = fn(f, it);
+      for (const [k, v] of f) files.set(k, v);
+      items.push(...it);
+      return r;
+    } catch (e) {
+      items.push({ kind: "not-yet", what: `${label}: ${manual} (could not be planned: ${e instanceof Error ? e.message.split("\n")[0] : String(e)})` });
+      return undefined;
+    }
+  };
+  part("package.json", `add the script prepare (\`${SOFT}\`)`, (f, it) => {
+    const scripts = typeof i.pkg["scripts"] === "object" && i.pkg["scripts"] !== null ? (i.pkg["scripts"] as Record<string, unknown>) : {};
+    const key = scriptPolicy({ cwd, pkg: i.pkg, manager: i.manager, ...(i.root !== undefined && { root: i.root }) }).installScript;
+    const was = typeof scripts[key] === "string" ? (scripts[key] as string) : undefined;
+    if (was !== undefined && RUNS_SOFT.test(was)) {
+      it.push({ kind: "keep", path: "package.json", reason: `script ${key} present` });
+      return;
+    }
+    const value = softScript(was);
+    const next = editScripts(read(cwd, "package.json")!, [{ key, value, ...(was !== undefined && { was }) }]);
+    if (next === undefined) it.push({ kind: "not-yet", what: `package.json: add "${key}": ${quote(value)} to scripts` });
+    else {
+      f.set("package.json", next);
+      it.push({ kind: "edit", path: "package.json", what: `script ${key}`, lines: [was !== undefined ? `"${key}": ${quote(was)} -> ${quote(value)}` : `"${key}": ${quote(value)}`] });
+    }
+  });
+  const manual = `map ${ALIAS} in its paths and add ${TOKENS} and ${i.themeFile} to its include`;
+  const tsconfig = part("tsconfig", manual, () => findTsconfig(cwd, "library"));
+  if (tsconfig === undefined) items.push({ kind: "keep", path: "tsconfig.json", reason: `none found (a plain JS package): the ${ALIAS} alias and the token types are not wired` });
+  else part(tsconfig, manual, (f, it) => wireTsconfig(cwd, tsconfig, f, it, true, [TOKENS, i.themeFile]));
+  const scope: Scope = BOTH;
+  part(".gitignore", "add /refract/ and *.tokens.d.ts", (f, it) => ignoreFile(cwd, ".gitignore", true, f, it, scope));
+  part(".prettierignore", "add *.tokens.d.ts", (f, it) => ignoreFile(cwd, ".prettierignore", false, f, it, scope));
+  part(".eslintignore", "add *.tokens.d.ts", (f, it) => ignoreFile(cwd, ".eslintignore", false, f, it, scope));
+  part("biome", "add the build output to its ignores", (f, it) => wireBiome(cwd, f, it, scope));
+  part("eslint", "add the token types to its ignores and turn sort-keys off for the theme files", (f, it) => wireEslint(ts, cwd, f, it, scope));
   for (const [rel, text] of [...files]) {
     if (parses(ts, rel, text)) continue;
     files.delete(rel);

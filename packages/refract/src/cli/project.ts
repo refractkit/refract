@@ -312,7 +312,8 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     defaultTheme = `./${probe.file}`;
   }
   const written = (config as { adapters?: unknown[] }).adapters;
-  const instances = readableDefault(written !== undefined && written.length > 0 ? written : (CONFIG_DEFAULTS.adapters as unknown[]), o.readable === true);
+  if (Array.isArray(written) && written.length === 0) messages.push({ code: "config.adapters-empty", level: "note", path: "adapters", problem: "adapters is empty: nothing is printed, the theme is only checked (an old output folder is left as it is)", fix: "write the adapters to print with, or remove the key for the default (css); an empty list is for a monorepo's theme package" });
+  const instances = readableDefault(written !== undefined ? written : (CONFIG_DEFAULTS.adapters as unknown[]), o.readable === true);
   // `build` prints with no adapter when none is written: the list core's defaults name is handed to it
   const full = { ...config, adapters: instances } as RefractConfig;
   const packageJson = readPackageName(cwd);

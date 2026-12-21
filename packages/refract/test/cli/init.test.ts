@@ -2,12 +2,13 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import * as path from "node:path";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { main } from "../../src/cli/index";
 import ts from "typescript";
-import { execOf, installCommand, spawnSpec, spawnRun, themeText } from "../../src/cli/init";
+import { execOf, installCommand, isWorkspaceMember, posixRelative, spawnSpec, spawnRun, themeText } from "../../src/cli/init";
 import { insertFirstImport, planWiring, softScript, wrapDev } from "../../src/cli/wire";
 
 const PKG = fileURLToPath(new URL("../..", import.meta.url));
@@ -836,5 +837,378 @@ describe("8. the wiring: the shapes templates do not have", () => {
     const r = await run(dir, ["init"]);
     expect(scripts(dir)["dev"]).toBe("vite && echo started");
     expect(r.out).toContain("run `npx refract build --watch` beside it");
+  });
+});
+
+describe("9. monorepos (step 198a): init --theme and init --app", () => {
+  const V = (JSON.parse(readFileSync(join(PKG, "package.json"), "utf8")) as { version: string }).version;
+  const ARGS = ["init", "--theme", "packages/ui", "--app", "apps/web", "--app", "apps/admin"];
+  const both = (dir: string): void => {
+    for (const p of ["packages/ui", "apps/web", "apps/admin"]) if (existsSync(join(dir, p, "package.json"))) withDeps(join(dir, p));
+  };
+  it("pnpm: the theme package gets theme.ts, config, prepare and tsconfig include; each app gets its config with the prefix and step 197's wiring; the app's real build prints --acme- and writes nothing under the theme package", async () => {
+    const dir = project({}, { fixture: "monorepo-pnpm", link: true });
+    const r = await run(dir, ARGS);
+    expect(r.code, r.out + r.err).toBe(0);
+    // pnpm takes several --filter in one command, and every package gets the same list: one install
+    expect(r.calls.map((c) => [c.cmd, c.args.slice(0, 8), c.cwd])).toEqual([["pnpm", ["add", "-D", "--filter", "acme-ui", "--filter", "acme-web", "--filter", "acme-admin"], dir]]);
+    // the theme package
+    const ui = join(dir, "packages", "ui");
+    expect(rd(ui, "theme.ts")).toBe(themeText(CORE));
+    // `adapters: []` (Q1099): the package prints nothing; a prefix only when its name gives none
+    expect(rd(ui, "refract.config.ts")).toBe(`import type { RefractConfig } from "${CORE}/config";\n\nexport default {\n  // this package prints nothing: each app builds its own output from the theme\n  adapters: [],\n} satisfies RefractConfig;\n`);
+    expect(scripts(ui)).toEqual({ prepare: SOFT });
+    // the token types and the theme file are in the include, and the package has the alias (Q1101)
+    expect(jsonc(rd(ui, "tsconfig.json")).include).toEqual(["src", "theme.tokens.d.ts", "theme.ts"]);
+    expect(jsonc(rd(ui, "tsconfig.json")).compilerOptions.paths).toEqual({ "@refract-theme": ["./refract/index"], "@refract-theme/*": ["./refract/*"] });
+    expect(rd(ui, ".gitignore")).toBe("# refract\n/refract/\n*.tokens.d.ts\n");
+    expect(JSON.parse(rd(ui, "package.json")).scripts.prebuild).toBeUndefined();
+    // each app: web builds the shared theme, admin its own, which extends it (the example's shape)
+    const cfg = (theme: string): string => `import type { RefractConfig } from "${CORE}/config";\n\nexport default {\n  prefix: "acme",\n  themes: [{ theme: ${JSON.stringify(theme)} }],\n} satisfies RefractConfig;\n`;
+    const web = join(dir, "apps", "web");
+    const admin = join(dir, "apps", "admin");
+    expect(rd(web, "refract.config.ts")).toBe(cfg("../../packages/ui/theme.ts"));
+    expect(rd(admin, "refract.config.ts")).toBe(cfg("./theme.ts"));
+    for (const a of [web, admin]) expect(scripts(a)).toMatchObject({ prepare: SOFT, prebuild: "refract build", "theme:build": "refract build" });
+    // the edge from the app to the theme package (Q1100), after the existing members
+    for (const a of [web, admin]) expect(JSON.parse(rd(a, "package.json")).devDependencies).toMatchObject({ "acme-ui": "workspace:*" });
+    expect(Object.keys(JSON.parse(rd(admin, "package.json")).devDependencies)).toEqual(["vite", "acme-ui"]);
+    // web's theme is in another package: the token types are not its own (Q320); admin builds a theme of its own folder
+    expect(rd(web, ".gitignore")).toBe("# refract\n/refract/\n");
+    expect(jsonc(rd(web, "tsconfig.json")).include).toEqual(JSON.parse(readFileSync(join(FIXTURES, "monorepo-pnpm", "apps", "web", "tsconfig.json"), "utf8")).include);
+    expect(rd(admin, ".gitignore")).toBe("# refract\n/refract/\n*.tokens.d.ts\n");
+    expect(jsonc(rd(admin, "tsconfig.json")).include).toEqual(["src", "theme.tokens.d.ts"]);
+    // admin's own theme.ts is kept as it is
+    expect(rd(admin, "theme.ts")).toBe(readFileSync(join(FIXTURES, "monorepo-pnpm", "apps", "admin", "theme.ts"), "utf8"));
+    expect(existsSync(join(web, "theme.ts"))).toBe(false);
+    expect(scripts(join(dir, "apps", "web"))["dev"]).toBe("refract dev -- next dev");
+    expect(jsonc(rd(join(dir, "apps", "web"), "tsconfig.json")).compilerOptions.paths).toEqual({ "@refract-theme": ["./refract/index"], "@refract-theme/*": ["./refract/*"] });
+    expect(rd(join(dir, "apps", "web"), "app/layout.tsx").split("\n")[0]).toBe('import "@refract-theme/theme.css";');
+    expect(rd(join(dir, "apps", "admin"), "src/main.tsx").split("\n")[0]).toBe('import "@refract-theme/theme.css";');
+    expect(rd(join(dir, "apps", "admin"), "vite.config.ts")).toContain("@refract-theme");
+    // the root is never touched
+    expect(rd(dir, "package.json")).toBe(readFileSync(join(FIXTURES, "monorepo-pnpm", "package.json"), "utf8"));
+    expect(existsSync(join(dir, "theme.ts"))).toBe(false);
+    // the real builds: an app prints into its own folder and writes nothing under the theme package
+    // init ran each app's first build, as a single app's init does
+    expect(existsSync(join(dir, "apps", "web", "refract", "theme.css"))).toBe(true);
+    expect(existsSync(join(dir, "apps", "admin", "refract", "theme.css"))).toBe(true);
+    const before = snapshot(ui);
+    const b = await run(join(dir, "apps", "web"), ["build"]);
+    expect(b.code, b.out + b.err).toBe(0);
+    expect(rd(join(dir, "apps", "web"), "refract/theme.css")).toMatch(/--acme-color-brand\s*:/);
+    expect(snapshot(ui)).toEqual(before);
+    // the theme package's own build (its prepare) checks the theme and writes nothing under packages/ui/refract/
+    const u = await run(ui, ["build"]);
+    expect(u.code, u.out + u.err).toBe(0);
+    expect(existsSync(join(ui, "refract"))).toBe(false);
+    const c = await run(join(dir, "apps", "admin"), ["build"]);
+    expect(c.code, c.out + c.err).toBe(0);
+    expect(rd(join(dir, "apps", "admin"), "refract/theme.css")).toMatch(/--acme-color-brand\s*:/);
+    expect(rd(join(dir, "apps", "admin"), "refract/theme.css")).toContain("--acme-color-brand: oklch(0.4882");
+  });
+  it("a build with `adapters: []` exits 0, writes no refract/ folder and still reports theme errors", async () => {
+    const ok = project({ "package.json": '{"name":"acme-ui"}', "refract.config.ts": "export default { adapters: [] };\n", "theme.ts": "export default { colors: { brand: '#111111' } };\n" }, { link: true });
+    const r = await run(ok, ["build"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(existsSync(join(ok, "refract"))).toBe(false);
+    const bad = project({ "package.json": '{"name":"acme-ui"}', "refract.config.ts": "export default { adapters: [] };\n", "theme.ts": 'export default { components: { x: { element: "div", css: { color: { ref: "colors.nothing" } } } } };\n' }, { link: true });
+    const b = await run(bad, ["build"]);
+    expect(b.code, b.out + b.err).toBe(1);
+    expect(existsSync(join(bad, "refract"))).toBe(false);
+    // no `adapters` key: the CLI default still prints CSS
+    const dflt = project({ "package.json": '{"name":"acme-ui"}', "refract.config.ts": 'export default { prefix: "acme" };\n', "theme.ts": "export default { colors: { brand: '#111111' } };\n" }, { link: true });
+    expect((await run(dflt, ["build"])).code).toBe(0);
+    expect(existsSync(join(dflt, "refract", "theme.css"))).toBe(true);
+  });
+  it("the package install lines name the packages at this version", async () => {
+    const dir = project({}, { fixture: "monorepo-pnpm", link: true });
+    const r = await run(dir, ARGS);
+    for (const c of r.calls) expect(c.args.slice(-2)).toEqual([`${CORE}@^${V}`, `@theme-registry/refract-css@^${V}`]);
+  });
+  it("a second run writes nothing (bytes equal) and lists everything present; --dry-run writes nothing", async () => {
+    const dir = project({}, { fixture: "monorepo-pnpm", link: true });
+    both(dir);
+    const d = await run(dir, [...ARGS, "--dry-run"]);
+    expect(d.code, d.out + d.err).toBe(0);
+    expect(d.calls).toEqual([]);
+    expect(d.out).toContain("dry run: nothing installed or written");
+    expect(d.out).toContain("write     packages/ui/theme.ts");
+    expect(d.out).toContain("write     apps/web/refract.config.ts");
+    expect(d.out).toContain('+ "prepare": "refract build --soft || exit 0"');
+    expect(existsSync(join(dir, "packages", "ui", "theme.ts"))).toBe(false);
+    const first = await run(dir, ARGS);
+    expect(first.code, first.out + first.err).toBe(0);
+    expect(first.calls).toEqual([]);
+    const snap = snapshot(dir);
+    const again = await run(dir, ARGS);
+    expect(again.code, again.out + again.err).toBe(0);
+    expect(again.calls).toEqual([]);
+    expect(again.out).toContain("nothing to do");
+    expect(again.out).toContain("keep      packages/ui/theme.ts  (exists: kept)");
+    expect(again.out).toContain("keep      apps/web/refract.config.ts  (a config exists: kept)");
+    expect(again.out).toContain("keep      apps/admin/package.json  (script prepare present)");
+    expect(snapshot(dir)).toEqual(snap);
+    const json = await run(dir, [...ARGS, "--json"]);
+    expect(JSON.parse(json.out).result).toMatchObject({ monorepo: true, nothingToDo: true, packages: [{ path: "packages/ui", role: "theme" }, { path: "apps/web", role: "app", prefix: "acme" }, { path: "apps/admin", role: "app" }] });
+  });
+  it("--app alone takes the default theme package when it has a theme.ts; the app= form and paths relative to the cwd work from inside the workspace", async () => {
+    const dir = project({ "packages/ui/theme.ts": "export default {};\n" }, { fixture: "monorepo-pnpm", link: true });
+    const r = await run(dir, ["init", "--app=apps/web"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(rd(join(dir, "apps", "web"), "refract.config.ts")).toContain('themes: [{ theme: "../../packages/ui/theme.ts" }]');
+    expect(existsSync(join(dir, "packages", "ui", "refract.config.ts"))).toBe(false);
+    // from inside the workspace: paths are relative to the cwd
+    const apps = join(dir, "apps");
+    const inner = await run(apps, ["init", "--app", "admin", "--theme", "../packages/ui"]);
+    expect(inner.code, inner.out + inner.err).toBe(0);
+    // admin has a theme of its own, which its config names
+    expect(rd(join(apps, "admin"), "refract.config.ts")).toContain('themes: [{ theme: "./theme.ts" }]');
+    expect(inner.out).toContain("keep      ../packages/ui/theme.ts  (exists: kept)");
+    expect(inner.out).toContain("edit      ../packages/ui/package.json  (script prepare)");
+  });
+  it("init in an app folder whose config points at another package's theme re-runs --app there: the wiring is repaired, the config kept", async () => {
+    const dir = project({}, { fixture: "monorepo-pnpm", link: true });
+    both(dir);
+    expect((await run(dir, ARGS)).code).toBe(0);
+    const web = join(dir, "apps", "web");
+    const config = rd(web, "refract.config.ts");
+    writeFileSync(join(web, "package.json"), rd(web, "package.json").replace(/"prebuild": "refract build",?\s*/, ""));
+    expect(scripts(web)["prebuild"]).toBeUndefined();
+    const r = await run(web, ["init"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(existsSync(join(web, "theme.ts"))).toBe(false);
+    expect(r.out).toContain("keep      refract.config.ts  (a config exists: kept)");
+    expect(scripts(web)["prebuild"]).toBe("refract build");
+    expect(rd(web, "refract.config.ts")).toBe(config);
+  });
+  it("the prefix comes from the theme package's config when it writes one, else from its name; a name that gives none writes the suggestion in both", async () => {
+    const dir = project({ "packages/ui/refract.config.ts": 'export default { prefix: "zz" };\n' }, { fixture: "monorepo-pnpm", link: true });
+    const r = await run(dir, ["init", "--app", "apps/web"]);
+    expect(r.code, r.out + r.err).toBe(2); // no theme.ts there yet: the default theme package is not usable
+    writeFileSync(join(dir, "packages/ui/theme.ts"), "export default {};\n");
+    const ok = await run(dir, ["init", "--app", "apps/web"]);
+    expect(ok.code, ok.out + ok.err).toBe(0);
+    expect(rd(join(dir, "apps", "web"), "refract.config.ts")).toContain('prefix: "zz"');
+    const odd = project({ "packages/ui/package.json": '{"name":"123"}' }, { fixture: "monorepo-pnpm", link: true });
+    expect((await run(odd, ARGS)).code).toBe(0);
+    expect(rd(join(odd, "packages", "ui"), "refract.config.ts")).toContain('prefix: "app"');
+    expect(rd(join(odd, "apps", "web"), "refract.config.ts")).toContain('prefix: "app"');
+  });
+  it("errors: --app with no theme package found, --app to a folder without package.json, the workspace root alone, the root as a package", async () => {
+    const dir = project({}, { fixture: "monorepo-pnpm", link: true });
+    const before = listing(dir);
+    const none = await run(dir, ["init", "--app", "apps/web"]);
+    expect(none.code).toBe(2);
+    expect(none.err).toContain("cli.init-no-theme-package");
+    expect(none.err).toContain("--theme");
+    const nopkg = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/nothing"]);
+    expect(nopkg.code).toBe(2);
+    expect(nopkg.err).toContain("cli.init-no-package");
+    expect(nopkg.err).toContain("apps/nothing");
+    const root = await run(dir, ["init"]);
+    expect(root.code).toBe(2);
+    expect(root.err).toContain("cli.init-workspace-root");
+    expect(root.err).toContain("--theme");
+    expect(root.err).toContain("--app");
+    const asTheme = await run(dir, ["init", "--theme", "."]);
+    expect(asTheme.code).toBe(2);
+    expect(asTheme.err).toContain("workspace root");
+    const odd = await run(dir, ["init", "--theme", "packages/ui", "--starter"]);
+    expect(odd.code).toBe(2);
+    expect((await run(dir, ["init", "--app"])).code).toBe(2);
+    expect(listing(dir)).toEqual(before);
+    expect([none, nopkg, root, asTheme, odd].flatMap((r) => r.calls)).toEqual([]);
+  });
+  it("npm: the install line is npm install -D -w <path>, printed under --dry-run, from the workspace root", async () => {
+    const dir = project({}, { fixture: "monorepo-npm", link: true });
+    const d = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web", "--dry-run"]);
+    expect(d.code, d.out + d.err).toBe(0);
+    // npm takes several -w in one command, and both packages get the same list: one install
+    expect(d.out).toContain(`install   npm install -D -w packages/ui -w apps/web ${CORE}@^${V} @theme-registry/refract-css@^${V}`);
+    expect(d.calls).toEqual([]);
+    const r = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(r.calls.map((c) => [c.cmd, c.args.slice(0, 6), c.cwd])).toEqual([["npm", ["install", "-D", "-w", "packages/ui", "-w", "apps/web"], dir]]);
+    expect(JSON.parse(rd(join(dir, "apps", "web"), "package.json")).devDependencies).toEqual({ "acme-ui": "*" });
+    expect(rd(join(dir, "apps", "web"), "refract.config.ts")).toContain('themes: [{ theme: "../../packages/ui/theme.ts" }]');
+  });
+  it("yarn and bun install lines; a failing install is exit 1 and nothing is written", async () => {
+    const yarn = project({ "packages/ui/package.json": '{"name":"acme-ui"}' }, { fixture: "monorepo-npm", link: true });
+    writeFileSync(join(yarn, "package.json"), '{"name":"r","private":true,"workspaces":["apps/*","packages/*"],"packageManager":"yarn@1.22.22"}');
+    const y = await run(yarn, ["init", "--theme", "packages/ui", "--dry-run"]);
+    expect(y.out).toContain(`install   yarn workspace acme-ui add -D ${CORE}@^${V}`);
+    const bun = project({ "bun.lock": "" }, { fixture: "monorepo-npm", link: true });
+    const b = await run(bun, ["init", "--theme", "packages/ui", "--dry-run"]);
+    expect(b.out).toContain(`install   bun add -d ${CORE}@^${V}`);
+    const dir = project({}, { fixture: "monorepo-pnpm", link: true });
+    const before = listing(dir);
+    const bad = await run(dir, ARGS, { code: 1 });
+    expect(bad.code).toBe(1);
+    expect(bad.err).toContain("cli.init-install-failed");
+    expect(listing(dir)).toEqual(before);
+  });
+  it("the example-shaped fixture's plan: every package with the tolerant prepare, prefix acme, the web app on ../../packages/ui/theme.ts", async () => {
+    const dir = project({}, { fixture: "monorepo-pnpm", link: true });
+    const j = await run(dir, [...ARGS, "--dry-run", "--json"]);
+    const res = JSON.parse(j.out).result as R;
+    for (const p of res.packages as R[]) expect(JSON.stringify(p.changes)).toContain(SOFT);
+    expect((res.packages as R[]).filter((p) => p.role === "app").map((p) => p.prefix)).toEqual(["acme", "acme"]);
+  });
+  it("the scripts follow the workspace root's manager: a Yarn 4 root gives postinstall and an inlined build, a root pinned to pnpm 8 inlines", async () => {
+    const yarn = project({}, { fixture: "monorepo-npm", link: true });
+    writeFileSync(join(yarn, "package.json"), '{"name":"r","private":true,"workspaces":["apps/*","packages/*"],"packageManager":"yarn@4.5.0"}');
+    const y = await run(yarn, ["init", "--theme", "packages/ui", "--app", "apps/web", "--dry-run"]);
+    expect(y.code, y.out + y.err).toBe(0);
+    const yr = await run(yarn, ["init", "--theme", "packages/ui", "--app", "apps/web"]);
+    expect(yr.code, yr.out + yr.err).toBe(0);
+    expect(scripts(join(yarn, "packages", "ui"))).toEqual({ postinstall: SOFT });
+    const web = scripts(join(yarn, "apps", "web"));
+    expect(web["postinstall"]).toBe(SOFT);
+    expect(web["prepare"]).toBeUndefined();
+    expect(web["prebuild"]).toBeUndefined();
+    expect(web["build"]).toBe("refract build && next build");
+    expect(JSON.parse(rd(join(yarn, "apps", "web"), "package.json")).devDependencies["acme-ui"]).toBe("workspace:*");
+    const old = project({}, { fixture: "monorepo-pnpm", link: true });
+    writeFileSync(join(old, "package.json"), '{"name":"r","private":true,"packageManager":"pnpm@8.15.0"}');
+    expect((await run(old, ["init", "--theme", "packages/ui", "--app", "apps/web"])).code).toBe(0);
+    const w8 = scripts(join(old, "apps", "web"));
+    expect(w8["prebuild"]).toBeUndefined();
+    expect(w8["build"]).toBe("refract build && next build");
+    expect(w8["prepare"]).toBe(SOFT);
+  });
+  it("a folder the workspace's patterns do not list is exit 2 naming the file to add it to; nothing is written", async () => {
+    const dir = project({ "tooling/theme/package.json": '{"name":"acme-theme"}' }, { fixture: "monorepo-pnpm", link: true });
+    const before = listing(dir);
+    const r = await run(dir, ["init", "--theme", "tooling/theme", "--app", "apps/web"]);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("cli.init-not-in-workspace");
+    expect(r.err).toContain("tooling/theme");
+    expect(r.err).toContain("pnpm-workspace.yaml");
+    expect(r.calls).toEqual([]);
+    expect(listing(dir)).toEqual(before);
+    const npm = project({ "tooling/app/package.json": '{"name":"acme-app"}' }, { fixture: "monorepo-npm", link: true });
+    const n = await run(npm, ["init", "--theme", "packages/ui", "--app", "tooling/app"]);
+    expect(n.code).toBe(2);
+    expect(n.err).toContain("workspaces in package.json");
+    expect(isWorkspaceMember(npm, join(npm, "packages", "ui"))).toBe(true);
+  });
+  it("a kept config is not rewritten and a warning names what differs: the prefix, or a theme that does not reach the theme package", async () => {
+    const dir = project({ "apps/web/refract.config.ts": 'export default { prefix: "zz", themes: [{ theme: "./theme.ts" }] };\n', "apps/web/theme.ts": "export default { colors: { brand: '#111111' } };\n" }, { fixture: "monorepo-pnpm", link: true });
+    const r = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web", "--dry-run"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(r.out).toContain('warning   apps/web/refract.config.ts is kept, and its prefix is "zz": the theme package\'s is "acme"');
+    expect(r.out).toContain("its theme apps/web/theme.ts does not import the theme package acme-ui");
+    // the admin theme of the example imports it: no warning
+    const ok = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/admin", "--dry-run"]);
+    expect(ok.out).not.toContain("warning");
+    // a config that names another theme out of the folder
+    const other = project({ "apps/web/refract.config.ts": 'export default { prefix: "acme", themes: [{ theme: "../admin/theme.ts" }] };\n' }, { fixture: "monorepo-pnpm", link: true });
+    const o = await run(other, ["init", "--theme", "packages/ui", "--app", "apps/web", "--dry-run"]);
+    expect(o.out).toContain("its config points at apps/admin/theme.ts, not at the theme package acme-ui");
+  });
+  it("--app finds the theme package from a workspace package whose config has adapters: [] (not only packages/ui), from the workspace root", async () => {
+    const dir = project({ "packages/tokens/package.json": '{"name":"acme-tokens"}', "packages/tokens/theme.ts": "export default {};\n", "packages/tokens/refract.config.ts": "export default { adapters: [] };\n" }, { fixture: "monorepo-pnpm", link: true });
+    const r = await run(join(dir, "apps"), ["init", "--app", "web"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(rd(join(dir, "apps", "web"), "refract.config.ts")).toContain('themes: [{ theme: "../../packages/tokens/theme.ts" }]');
+    expect(rd(join(dir, "apps", "web"), "refract.config.ts")).toContain('prefix: "acme"');
+    expect(JSON.parse(rd(join(dir, "apps", "web"), "package.json")).devDependencies["acme-tokens"]).toBe("workspace:*");
+    // two of them: an error naming both and the flag
+    const two = project({ "packages/tokens/package.json": '{"name":"acme-tokens"}', "packages/tokens/theme.ts": "export default {};\n", "packages/tokens/refract.config.ts": "export default { adapters: [] };\n", "packages/ui/theme.ts": "export default {};\n", "packages/ui/refract.config.ts": "export default { adapters: [] };\n" }, { fixture: "monorepo-pnpm", link: true });
+    const t = await run(two, ["init", "--app", "apps/web"]);
+    expect(t.code).toBe(2);
+    expect(t.err).toContain("packages/tokens");
+    expect(t.err).toContain("packages/ui");
+    expect(t.err).toContain("--theme");
+  });
+  it("the relative path is written with / on every OS, and a path across drives is refused", () => {
+    expect(posixRelative("C:\\w\\apps\\web", "C:\\w\\packages\\ui\\theme.ts", path.win32)).toBe("../../packages/ui/theme.ts");
+    expect(posixRelative("C:\\w\\apps\\web", "D:\\w\\packages\\ui\\theme.ts", path.win32)).toBeUndefined();
+    expect(posixRelative("/w/apps/web", "/w/packages/ui/theme.ts", path.posix)).toBe("../../packages/ui/theme.ts");
+  });
+  it("bun installs in each package's folder (the folder is the cwd), one command per package", async () => {
+    const dir = project({ "bun.lock": "" }, { fixture: "monorepo-npm", link: true });
+    const r = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(r.calls.map((c) => [c.cmd, c.cwd])).toEqual([["bun", join(dir, "packages", "ui")], ["bun", join(dir, "apps", "web")]]);
+    expect(r.calls[0]!.args.slice(0, 2)).toEqual(["add", "-d"]);
+    expect(JSON.parse(rd(join(dir, "apps", "web"), "package.json")).devDependencies["acme-ui"]).toBe("workspace:*");
+  });
+  it("packages that need different lists get one command each", async () => {
+    const dir = project({}, { fixture: "monorepo-pnpm", link: true });
+    withDeps(join(dir, "packages", "ui"));
+    const r = await run(dir, ARGS);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(r.calls.map((c) => c.args.slice(0, 5))).toEqual([["add", "-D", "--filter", "acme-web", "--filter"]]);
+    const mixed = project({}, { fixture: "monorepo-pnpm", link: true });
+    const p = JSON.parse(rd(join(mixed, "apps", "web"), "package.json")) as R;
+    p.devDependencies = { "@theme-registry/refract": `^${V}` };
+    writeFileSync(join(mixed, "apps", "web", "package.json"), JSON.stringify(p));
+    const m = await run(mixed, ARGS);
+    expect(m.calls).toHaveLength(2);
+  });
+  it("the re-plan after the install: nothing is pre-installed, the install adds the packages to package.json, and the files are written from that state", async () => {
+    const dir = project({}, { fixture: "monorepo-pnpm", link: true });
+    let out = "";
+    let err = "";
+    const code = await main(ARGS, {
+      cwd: dir,
+      stdout: { write: (t) => (out += t) },
+      stderr: { write: (t) => (err += t) },
+      init: {
+        userAgent: "",
+        run: (_cmd, _args, _cwd) => {
+          for (const f of ["packages/ui", "apps/web", "apps/admin"]) {
+            const file = join(dir, f, "package.json");
+            const j = JSON.parse(readFileSync(file, "utf8")) as R;
+            j.devDependencies = { ...j.devDependencies, [CORE]: `^${V}`, "@theme-registry/refract-css": `^${V}` };
+            writeFileSync(file, `${JSON.stringify(j, null, 2)}\n`);
+          }
+          return 0;
+        },
+      },
+    });
+    expect(code, out + err).toBe(0);
+    const web = JSON.parse(rd(join(dir, "apps", "web"), "package.json")) as R;
+    expect(Object.keys(web.devDependencies)).toEqual([CORE, "@theme-registry/refract-css", "acme-ui"]);
+    expect(web.scripts.prepare).toBe(SOFT);
+    expect(Object.keys(web)).toEqual(["name", "private", "scripts", "dependencies", "devDependencies"]);
+    expect(existsSync(join(dir, "apps", "web", "refract", "theme.css"))).toBe(true);
+  });
+  it("a turbo.json or nx.json at the root prints the outputs line, and edits nothing", async () => {
+    const dir = project({ "turbo.json": '{ "tasks": { "build": {} } }\n' }, { fixture: "monorepo-pnpm", link: true });
+    const before = rd(dir, "turbo.json");
+    const r = await run(dir, [...ARGS, "--dry-run"]);
+    expect(r.out).toContain('do this yourself for now: turbo.json: add "refract/**" to the outputs of the build task');
+    expect((await run(dir, ARGS)).code).toBe(0);
+    expect(rd(dir, "turbo.json")).toBe(before);
+    const nx = project({ "nx.json": "{}\n" }, { fixture: "monorepo-pnpm", link: true });
+    expect((await run(nx, [...ARGS, "--dry-run"])).out).toContain('nx.json: add "{projectRoot}/refract" to the outputs of the build target');
+    expect((await run(project({}, { fixture: "monorepo-pnpm", link: true }), [...ARGS, "--dry-run"])).out).not.toContain("turbo.json");
+  });
+  it("without the packages installed (no node_modules), an app is not built and the line says so; --dry-run builds nothing", async () => {
+    const dir = project({}, { fixture: "monorepo-pnpm" });
+    const r = await run(dir, ARGS);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(r.out).toContain("apps/web: not built: install its packages first");
+    expect(existsSync(join(dir, "apps", "web", "refract"))).toBe(false);
+    const d = project({}, { fixture: "monorepo-pnpm", link: true });
+    await run(d, [...ARGS, "--dry-run"]);
+    expect(existsSync(join(d, "apps", "web", "refract"))).toBe(false);
+  });
+  it("adapters: [] in a config: the build says it checked the theme and notes the empty list, an old refract/ folder stays, and refract check has no folder finding", async () => {
+    const files = { "package.json": '{"name":"acme-ui"}', "refract.config.ts": "export default { adapters: [] };\n", "theme.ts": "export default { colors: { brand: '#111111' } };\n", "refract/old.css": "/* old */\n" };
+    const dir = project(files, { link: true });
+    const b = await run(dir, ["build"]);
+    expect(b.code, b.out + b.err).toBe(0);
+    expect(b.out + b.err).toContain("checked the theme; adapters: [] prints nothing");
+    expect(b.out + b.err).not.toContain("wrote 0 files");
+    expect(b.out + b.err).toContain("adapters is empty: nothing is printed");
+    expect(rd(dir, "refract/old.css")).toBe("/* old */\n");
+    const { "refract/old.css": _old, ...clean } = files;
+    const c = await run(project(clean, { link: true }), ["check"]);
+    expect(c.code, c.out + c.err).toBe(0);
+    expect(c.out + c.err).not.toContain("folder-missing");
   });
 });
