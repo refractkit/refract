@@ -92,7 +92,7 @@ describe("the folder", () => {
     expect(pkg.version).toBe("0.0.0");
     expect(pkg.private).toBeUndefined();
     expect(pkg.dependencies).toBeUndefined();
-    expect(pkg.files).toEqual(["_runtime.d.ts", "_runtime.js", "components", "derivations.d.ts", "derivations.js", "index.d.ts", "index.js", "manifest.json", "raw.d.ts", "raw.js", "scopes", "theme.css"]);
+    expect(pkg.files).toEqual(["_runtime.d.ts", "_runtime.js", "components", "css-data.json", "derivations.d.ts", "derivations.js", "index.d.ts", "index.js", "manifest.json", "raw.d.ts", "raw.js", "scopes", "theme.css"]);
     const built = await worked({ use: "css", forcedColors: true }, { package: "@acme/theme" });
     const again = packageFiles(built.result, built.resolved, built.theme, { existing: { version: "1.4.2", license: "MIT" } });
     expect(JSON.parse(again.files["package.json"] as string)).toMatchObject({ version: "1.4.2", license: "MIT" });

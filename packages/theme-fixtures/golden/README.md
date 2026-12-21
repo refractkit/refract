@@ -14,6 +14,8 @@ constructs/              the worked example's CSS cut into constructs, one file 
 expected/full/           the manifest package for the full build (CSS, SCSS, styled-components)
 expected/css-only/       the manifest package for the CSS-only build
 expected/css-components/  the files of that build that differ from css-only/ (see below)
+expected/*/css-data.json  VS Code CSS custom data the css build writes, from the model's resolved values (`full/`, `css-only/`; `css-components/` prints the same file, so it is not repeated).
+                         `extras/`, `structures/` and `harmony/` list only the files their tests compare (sheets, manifest), not a whole package, so they hold no css-data.json
 expected/*/derivations.json  the data of the `derivations.js` module (below); the same in both packages
 expected/TRACE-derivations-components.md  its trace, picks and findings
 extras/                  a second golden theme (see below): theme/, refract.config.ts, json/, expected/

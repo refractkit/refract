@@ -69,7 +69,7 @@ export const nameFormOf = (entries: readonly ValueEntry[]): ReadonlySet<string> 
 export const layerText = (out: Emit, name: string, blocks: readonly string[]): string => `${out.at(`@layer ${name}`, blocks, 0)}${out.min ? "" : "\n"}`;
 
 /** The unit of the token a scale step hangs under (`layout.sizes.xl` -> `layout.sizes`): `px` or `rem`, or undefined when that token has no length value. */
-function seedUnitOf(model: ThemeModel, core: Core, path: string): string | undefined {
+export function seedUnitOf(model: ThemeModel, core: Core, path: string): string | undefined {
   const parent = path.split(".").slice(0, -1).join(".");
   if (parent === "") return undefined;
   const v = core.valueAt(model, parent) as { kind?: string; unit?: string } | undefined;

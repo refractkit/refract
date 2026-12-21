@@ -40,7 +40,7 @@ const dataOf = async (): Promise<R> => ((await loadModule(await built())) as { d
 
 describe("the derivation data against the golden's derivations.json", () => {
   it("is printed with the theme's call only, next to theme.css, as a module and its types", async () => {
-    expect(Object.keys(await built())).toEqual(["scopes/blue.css", "theme.css", "derivations.js", "derivations.d.ts", "_runtime.js", "_runtime.d.ts", "index.js", "index.d.ts", "components/button.js", "components/button.d.ts"]);
+    expect(Object.keys(await built())).toEqual(["scopes/blue.css", "theme.css", "css-data.json", "derivations.js", "derivations.d.ts", "_runtime.js", "_runtime.d.ts", "index.js", "index.d.ts", "components/button.js", "components/button.d.ts"]);
   });
   it("equals the golden's data key by key (no exclusion: the worked example has no `sets` rule)", async () => {
     expect(diff(await dataOf(), want.data)).toEqual([]);

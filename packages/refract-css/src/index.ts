@@ -11,6 +11,7 @@ import { classMapOf } from "./strategy.js";
 import { partDeclarations } from "./parts.js";
 import type { Names } from "./expression.js";
 import { bannerComment } from "./minify.js";
+import { cssDataFile } from "./css-data.js";
 
 export { cssPropertyName } from "./css-names.js";
 export { exprText } from "./expression.js";
@@ -31,7 +32,8 @@ const KINDS = ["color", "length", "number", "string", "shadow", "transition", "g
 function finish(files: readonly File[], ctx: PrintContext): readonly File[] {
   const banner = ctx.banner === undefined ? "" : bannerComment(ctx.banner);
   if (banner === "") return files;
-  return files.map((f) => (typeof f.contents !== "string" ? f : { ...f, contents: `${banner}\n${f.contents}` }));
+  // css-data.json is JSON: it has no comment
+  return files.map((f) => (typeof f.contents !== "string" || f.path.endsWith(".json") ? f : { ...f, contents: `${banner}\n${f.contents}` }));
 }
 
 function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly File[] {
@@ -79,6 +81,8 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
     return [
       { path: "theme.css", contents: `${layerStatement(deepest, min)}${sep}${block.text}${rules.text === "" ? "" : `${min ? "" : "\n"}${rules.text}`}` },
       ...perComponent,
+      // the editor's CSS custom data, beside the main sheet: the variables the instance printed (the trimmed ones are not in `block`), listed once whatever the files option
+      { path: "css-data.json", contents: cssDataFile(model, core, ctx.prefix, ctx.rootSize, block, min) },
       ...(derivations === undefined ? [] : [{ path: "derivations.js", contents: derivations.js, role: "derivations" as const }, { path: "derivations.d.ts", contents: derivations.dts }]),
     ];
   }
