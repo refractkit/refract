@@ -16,6 +16,7 @@ packages:
   - "packages/theme-fixtures"
   - "packages/refract-css"
   - "packages/refract-json"
+  - "packages/refract-dtcg"
   - "packages/refract-tools"
   - "packages/refract-starter"
   - "packages/toy-adapter"

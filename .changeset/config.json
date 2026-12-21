@@ -8,6 +8,7 @@
       "@theme-registry/refract-css",
       "@theme-registry/refract-scss",
       "@theme-registry/refract-json",
+      "@refractkit/dtcg",
       "@refractkit/tools",
       "@theme-registry/refract-styled-components",
       "@theme-registry/refract-mcp"

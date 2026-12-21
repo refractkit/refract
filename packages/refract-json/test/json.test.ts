@@ -185,7 +185,7 @@ describe("the JSON token adapter", () => {
     expect(island.tokens["colors.accent.subtle"].values.map((v: R) => v.modes)).toEqual([{ theme: "light" }, { theme: "dark" }]);
   });
 
-  it("imports the package through ./adapter only, in any import form", () => {
+  it("imports core through ./adapter only, and no package but the DTCG adapter (which owns the value shapes, Q1116), in any import form", () => {
     const src = readFileSync("src/index.ts", "utf8"); // vitest runs in the package root
     const specs = [
       ...[...src.matchAll(/\bfrom\s*(["'])([^"']+)\1/g)].map((m) => m[2]),
@@ -194,6 +194,6 @@ describe("the JSON token adapter", () => {
       ...[...src.matchAll(/\brequire\s*\(\s*(["'])([^"']+)\1/g)].map((m) => m[2]),
     ];
     expect(specs.length).toBeGreaterThan(0);
-    expect(specs.every((x) => x === "@theme-registry/refract/adapter")).toBe(true);
+    expect(specs.every((x) => x === "@theme-registry/refract/adapter" || x === "@refractkit/dtcg")).toBe(true);
   });
 });

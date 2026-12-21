@@ -1,0 +1,66 @@
+{
+  "name": "@refractkit/dtcg",
+  "version": "0.1.66",
+  "description": "The DTCG output adapter for @theme-registry/refract (0.2, experimental until M2.1): a DTCG 2025.10 resolver document and token files, written against the output interface.",
+  "keywords": [
+    "refract",
+    "design-tokens",
+    "dtcg",
+    "design-system",
+    "theming",
+    "theme",
+    "refract-adapter"
+  ],
+  "author": {
+    "name": "Petyo Stoyanov",
+    "email": "petyosv@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/theme-registry/refract.git",
+    "directory": "packages/refract-dtcg"
+  },
+  "bugs": {
+    "url": "https://github.com/theme-registry/refract/issues"
+  },
+  "homepage": "https://refract.style",
+  "license": "MIT",
+  "main": "./dist/index.cjs.js",
+  "module": "./dist/index.esm.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "/dist"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.esm.js",
+      "require": "./dist/index.cjs.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "rimraf dist && rollup -c",
+    "typecheck": "tsc -p tsconfig.json",
+    "clean": "rimraf dist",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build"
+  },
+  "peerDependencies": {
+    "@theme-registry/refract": "workspace:*"
+  },
+  "devDependencies": {
+    "@rollup/plugin-terser": "^0.4.4",
+    "@rollup/plugin-typescript": "^11.1.6",
+    "@theme-registry/refract": "workspace:*",
+    "@theme-registry/refract-css": "workspace:*",
+    "@theme-registry/theme-fixtures": "workspace:*",
+    "@types/node": "^24",
+    "rimraf": "^5.0.5",
+    "rollup": "^3.29.4",
+    "rollup-plugin-peer-deps-external": "^2.2.4",
+    "typescript": "^5.4.2",
+    "vitest": "^4.1.10"
+  }
+}

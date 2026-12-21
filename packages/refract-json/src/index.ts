@@ -1,67 +1,12 @@
-// The 0.2 JSON adapter, token part (ADR 0010 decisions 5 and 10): `theme.json` = `{ version, rootSize, modes, tokens }`, keyed by path as written (Q760). Values follow DTCG 2025.10's shapes (Q779).
+// The 0.2 JSON adapter, token part (ADR 0010 decisions 5 and 10): `theme.json` = `{ version, rootSize, modes, tokens }`, keyed by path as written (Q760). Values follow DTCG 2025.10's shapes (Q779), which `@refractkit/dtcg` owns (Q1116).
 // The rules half (step 167, T6.S7; step 159 §1): `registry` (what a custom renderer needs to rebuild a selector) and `rules` (`core.compose(model)`: every owner's rules, canonical conditions, bands, no class strings).
 // Written against `@theme-registry/refract/adapter` only. Experimental until M2.1 (`version: 0`). A token's responsive (`at`, `container`) entries are not printed yet: only defaults (follow-up, ADR 0010 decision 5, Q782).
 import { CORE_STATE_MEMBERS, defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
 import type { Core, EntryValue, Expr, Rule, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
+import { dtcgShape as plain } from "@refractkit/dtcg";
 
 type Combo = Record<string, string | boolean>;
 type Json = unknown;
-
-const round4 = (n: number): number => Math.round(n * 1e4) / 1e4;
-/** The numeric fields of a shadow are lengths in px (a bare number in the model). */
-const PX_FIELDS = new Set(["offsetX", "offsetY", "blur", "spread"]);
-/** The numeric time fields of a transition or an animation are milliseconds. */
-const MS_FIELDS = new Set(["duration", "delay"]);
-const KEYWORD_EASING: Record<string, number[]> = { linear: [0, 0, 1, 1], ease: [0.25, 0.1, 0.25, 1], "ease-in": [0.42, 0, 1, 1], "ease-out": [0, 0, 0.58, 1], "ease-in-out": [0.42, 0, 0.58, 1] };
-
-/** `a, 'B c', d` to `["a", "B c", "d"]`: split at the commas outside quotes and parentheses. */
-const families = (text: string): string[] => {
-  const out: string[] = [];
-  let depth = 0;
-  let quote = "";
-  let from = 0;
-  for (const [i, ch] of [...text].entries()) {
-    if (quote) { if (ch === quote) quote = ""; } else if (ch === "'" || ch === '"') quote = ch;
-    else if (ch === "(") depth++;
-    else if (ch === ")") depth--;
-    else if (ch === "," && depth === 0) { out.push(text.slice(from, i)); from = i + 1; }
-  }
-  out.push(text.slice(from));
-  return out.map((s) => s.trim().replace(/^(['"])(.*)\1$/, "$2")).filter((s) => s !== "");
-};
-
-/** A colour as DTCG 2025.10 holds it: sRGB components 0-1 (4 decimals), the alpha as a number, and the opaque hex. */
-const raw = (v: EntryValue): unknown => (v as { value?: unknown }).value;
-const colour = (core: Core, v: EntryValue): Json => {
-  if (typeof raw(v) !== "object" || raw(v) === null) return raw(v); // a keyword colour (`currentColor`): the keyword itself
-  const rgb = core.spell(v, "rgb");
-  const nums = (rgb.match(/-?\d*\.?\d+(?:e-?\d+)?%?/g) ?? []).map((s) => (s.endsWith("%") ? parseFloat(s) / 100 : parseFloat(s)));
-  const scale = /%/.test(rgb) || nums.slice(0, 3).every((n) => n <= 1) ? 1 : 255;
-  const hex = core.spell(v, "hex").slice(0, 7);
-  return { colorSpace: "srgb", components: nums.slice(0, 3).map((n) => round4(n / scale)), alpha: (raw(v) as { alpha: number }).alpha, hex };
-};
-
-/** A value as plain JSON in DTCG's shapes; a structured value recurses over its fields. */
-const plain = (core: Core, v: EntryValue, field?: string, kind?: string): Json => {
-  if (kind === "fontFamily" && typeof raw(v) === "string") return families(raw(v) as string);
-  switch (v.kind) {
-    case "color": return colour(core, v);
-    case "css": return { css: (v as { text: string }).text }; // opaque CSS text (F1, D4): calc(), clamp(), a join's text part
-    case "length": case "time": return { value: v.value, unit: (v as { unit: string }).unit };
-    case "number": return field !== undefined && PX_FIELDS.has(field) ? { value: v.value, unit: "px" } : field !== undefined && MS_FIELDS.has(field) ? { value: v.value, unit: "ms" } : v.value;
-    case "easing": {
-      const text = String(v.value).trim();
-      const m = /^cubic-bezier\(([^)]*)\)$/.exec(text);
-      if (m) return m[1]!.split(",").map((s) => parseFloat(s));
-      return KEYWORD_EASING[text] ?? text;
-    }
-    default: {
-      const x = (v as { value: unknown }).value;
-      if (!Array.isArray(x)) return x;
-      return x.map((el: unknown) => (el !== null && typeof el === "object" && "kind" in el ? plain(core, el as EntryValue) : Object.fromEntries(Object.entries(el as Record<string, EntryValue>).map(([k, f]) => [k, plain(core, f, k)]))));
-    }
-  }
-};
 
 const NON_LITERAL = new Set(["ref", "local", "external", "var"]);
 /** An expression as data, literal leaves bare (Q783). */

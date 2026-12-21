@@ -1,0 +1,87 @@
+{
+  "colors": {
+    "tone": {
+      "$root": {
+        "$type": "color",
+        "$value": "{colors.danger.$root}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "colors.tone"
+          }
+        }
+      },
+      "fill-hover": {
+        "$type": "color",
+        "$value": "{colors.danger.hover}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "colors.tone.fill-hover"
+          }
+        }
+      },
+      "fill-pressed": {
+        "$type": "color",
+        "$value": "{colors.danger.pressed}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "colors.tone.fill-pressed"
+          }
+        }
+      },
+      "on-fill": {
+        "$type": "color",
+        "$value": "{colors.danger.on}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "colors.tone.on-fill"
+          }
+        }
+      },
+      "tint": {
+        "$type": "color",
+        "$value": "{colors.danger.subtle}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "colors.tone.tint"
+          }
+        }
+      },
+      "tint-hover": {
+        "$type": "color",
+        "$value": "{colors.danger.subtle-hover}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "colors.tone.tint-hover"
+          }
+        }
+      },
+      "tint-pressed": {
+        "$type": "color",
+        "$value": "{colors.danger.subtle-pressed}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "colors.tone.tint-pressed"
+          }
+        }
+      },
+      "text": {
+        "$type": "color",
+        "$value": "{colors.danger.text}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "colors.tone.text"
+          }
+        }
+      },
+      "line": {
+        "$type": "color",
+        "$value": "{colors.danger.$root}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "colors.tone.line"
+          }
+        }
+      }
+    }
+  }
+}

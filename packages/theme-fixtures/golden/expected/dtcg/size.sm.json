@@ -1,0 +1,52 @@
+{
+  "typography": {
+    "fontSize": {
+      "control": {
+        "$type": "dimension",
+        "$value": "{typography.fontSize.sm}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "typography.fontSize.control"
+          }
+        }
+      }
+    }
+  },
+  "layout": {
+    "spacing": {
+      "control-x": {
+        "$type": "dimension",
+        "$value": "{layout.spacing.sm}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "layout.spacing.control-x"
+          }
+        }
+      }
+    },
+    "sizes": {
+      "control": {
+        "$type": "dimension",
+        "$value": "{layout.sizes.control-sm}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "layout.sizes.control"
+          }
+        }
+      }
+    }
+  },
+  "borders": {
+    "radius": {
+      "control": {
+        "$type": "dimension",
+        "$value": "{borders.radius.sm}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "borders.radius.control"
+          }
+        }
+      }
+    }
+  }
+}
