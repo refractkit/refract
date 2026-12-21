@@ -1,0 +1,26 @@
+:root {
+  color: #222;
+}
+
+/* a comment with button { } in it */
+button {
+  border-radius: 8px;
+}
+
+a {
+  color: #646cff;
+}
+
+.btn {
+  padding: 4px;
+}
+
+a.link, input[type="text"] {
+  color: red;
+}
+
+@media (min-width: 600px) {
+  h1 {
+    font-size: 3em;
+  }
+}

@@ -178,7 +178,7 @@ function hiddenByPattern(patterns: readonly DockerPattern[], path: string): stri
   return hit;
 }
 
-interface Hidden {
+export interface Hidden {
   /** The .dockerignore, relative to the project. */
   file: string;
   pattern: string;
@@ -188,7 +188,7 @@ interface Hidden {
   files?: number;
 }
 /** The .dockerignore files that hide the folder or some of its files. */
-function dockerHidden(cwd: string, dir: string, paths: readonly string[]): Hidden[] {
+export function dockerHidden(cwd: string, dir: string, paths: readonly string[]): Hidden[] {
   const roots = new Map<string, string>();
   for (const r of [cwd, workspaceRoot(cwd), gitTop(cwd)]) if (r !== undefined) roots.set(real(r), r);
   const dirReal = join(real(cwd), relative(cwd, dir));

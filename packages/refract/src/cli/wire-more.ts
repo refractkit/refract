@@ -1,0 +1,547 @@
+// wire-more: the second half of the app wiring of `refract init` (step 198b, M1.T8.S5 part b; ADR 0006 decision 1's bullets on Jest, unlayered element rules, `.dockerignore` and `link: true`, Q315, Q474, Q1102).
+// `planMore` runs after `planWiring` (wire.ts) and builds on its plan: the same WireItem lines, the same new-file map (a `package.json` the first part edited is edited further, never read again from disk), the same rules that
+// an edit whose result does not parse is printed and never written, and that a second run finds everything present. It reads files only; `init` writes.
+//
+// Rules decided here:
+//  - Jest (where a `jest.config.{js,cjs,mjs,ts,cts,mts,json}` or a `jest` key in package.json exists; the config file wins when both do): Jest takes the FIRST key of `moduleNameMapper` that matches, so the style key
+//    `\.(css|scss)$` -> `<rootDir>/test/style-stub.cjs` (a file `init` writes, `module.exports = {};`, outside the output folder) goes before the alias keys `^@refract-theme$` -> `<rootDir>/<out>/index` and
+//    `^@refract-theme/(.*)$` -> `<rootDir>/<out>/$1` (the entry's `@refract-theme/theme.css` must hit the stub), and each goes before the first existing key that captures what it maps (`^(.*)$`, `^@/(.*)$` does not).
+//    A project key that names css and matches `a.css` and the theme's CSS (`\.(css|less)$` -> identity-obj-proxy) covers style imports: no stub, and our alias keys go after it. `<out>` is the build's own (`out`, or
+//    `<out>/manifest` under `link`). A key already there is present, even mapped elsewhere. A plain object config (`module.exports = {…}`, `export default {…}`, an identifier bound to one, the one argument of a call
+//    such as `createJestConfig(config)`) is edited with the TypeScript compiler API (JSON as text); a function, another shape, `projects`, `rootDir`, no TypeScript, or Jest with no config at all is printed with the lines
+//    to add (the stub is still written, once). Vitest needs nothing (it reads the Vite alias or the tsconfig paths).
+//  - Unlayered app rules (ADR 0006 decision 1, Q1103): the stylesheets the entry imports and every `.css` and `.scss` under `src/`, `app/` and `styles/` (not `node_modules`, not the output folder, not a dot-folder; by code
+//    point) are scanned for rules outside any `@layer` or `@starting-style` that reach elements: a compound that is a bare element or `*` (`button`, `a:hover`, `:root button`, `.card *`, `:where(button)`, a nested `a {}`; not `.btn`,
+//    `a.link`, `input[type=text]`). Files that use Tailwind, and files an `@import … layer(…)` pulls in, are skipped. One warning per file (three files, then "and N more"): the count, the first two selectors with their lines
+//    and the fix: wrap them in `@layer app { … }` and put `@layer app, refract;` at the top of the first stylesheet, before the theme import (`refract` is the theme's top-level layer, always); for an untouched create-vite
+//    (`src/index.css`, `src/App.css`) or create-next-app (`app/globals.css`) stylesheet, recognised by two of their lines, "delete these template rules". No stylesheet is ever edited.
+//  - `.dockerignore` (Q1102): never written or changed. Where one exists (the app's folder, the workspace root, the git top-level: check.ts's matcher, `dockerHidden`), each build input it hides gets a warning with the `!`
+//    line, shown from that file's folder: the theme file, the config (also one `init` is about to write), and for an app of a monorepo the theme package's theme file (`buildInputs`); a pattern that hides a whole
+//    other package gets `!<package folder>`.
+//  - `link: true` or `link: "<name>"` in the app's config: the package the build writes at `<out>/manifest` (name and folder from `resolveConfig`: `@refractkit/manifest`, `theme/out` by default) is added to the app's
+//    devDependencies by the relative path (`file:` on npm and Bun, `link:` on pnpm and Yarn), unless a dependency list names it; a line says to run `<manager> install` once the first build has written the folder
+//    (init does not install it). The helper lines for the bundlers found (Next, Vite, Storybook, Jest `moduleDirectories`, Metro) are printed, never written.
+import { existsSync, readdirSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { resolveConfig } from "../config.js";
+import { dockerHidden } from "./check.js";
+import { CONFIG_FILES, loadConfig } from "./config.js";
+import { loadTypescriptFrom } from "./fix.js";
+import {
+  boxOf,
+  ensureIn,
+  entries,
+  eolOf,
+  findProp,
+  firstFile,
+  indentUnit,
+  insertMember,
+  jbox,
+  jprop,
+  jsonRoot,
+  jsonStyle,
+  lineIndent,
+  nameOf,
+  parses,
+  quote,
+  read,
+  render,
+} from "./wire.js";
+import type { Box, JObj, Obj, SourceFile, Style, Ts, WireInput, WireItem, WirePlan } from "./wire.js";
+
+const ALIAS = "@refract-theme";
+const JEST_FILES = ["jest.config.js", "jest.config.cjs", "jest.config.mjs", "jest.config.ts", "jest.config.cts", "jest.config.mts", "jest.config.json"] as const;
+const STUB = "test/style-stub.cjs";
+const STUB_TEXT = "module.exports = {};\n";
+const STYLE_KEY = String.raw`\.(css|scss)$`;
+const ADAPTER = "@theme-registry/refract-css";
+const THEME_FILES = ["theme.ts", "theme.js", "theme.json"] as const;
+const posix = (p: string): string => p.split(sep).join("/");
+
+/** What `init` adds to a project after `planWiring`: Jest, the unlayered-rules warning, the `.dockerignore` warnings and `link: true`. The returned plan holds the first plan's items and files plus these. */
+export async function planMore(i: WireInput, base: WirePlan): Promise<WirePlan> {
+  const { cwd } = i;
+  const files = new Map(base.files);
+  const items: WireItem[] = [...base.items];
+  let ts: Ts | undefined;
+  if (i.noTypescript !== true) {
+    try {
+      ts = await loadTypescriptFrom(cwd);
+    } catch {
+      ts = undefined;
+    }
+  }
+  const cur = (rel: string): string | undefined => files.get(rel) ?? read(cwd, rel);
+  const added = new Set<string>();
+  /** Plans one part on its own: a throw prints that part and leaves the rest. */
+  const part = (label: string, manual: string, fn: (f: Map<string, string>, it: WireItem[]) => void | Promise<void>): Promise<void> => {
+    const f = new Map<string, string>();
+    const it: WireItem[] = [];
+    return Promise.resolve()
+      .then(() => fn(f, it))
+      .then(() => {
+        for (const [k, v] of f) {
+          files.set(k, v);
+          added.add(k);
+        }
+        items.push(...it);
+      })
+      .catch((e: unknown) => {
+        items.push({ kind: "not-yet", what: `${label}: ${manual} (could not be planned: ${e instanceof Error ? e.message.split("\n")[0] : String(e)})` });
+      });
+  };
+
+  await part("jest", `map ${ALIAS} and the style imports in moduleNameMapper`, (f, it) => wireJest(ts, i, cur, f, it));
+  await part("link", "add the linked package to devDependencies", (f, it) => wireLink(i, cur, f, it));
+  await part("stylesheets", "wrap the element rules in @layer", (_f, it) => warnUnlayered(i, it));
+  await part(".dockerignore", "keep the build's inputs out of the patterns", (_f, it) => warnDocker(i, it));
+
+  // an edit whose result does not parse is not written: it is printed as the lines to add
+  for (const rel of added) {
+    const text = files.get(rel)!;
+    if (parses(ts, rel, text)) continue;
+    files.set(rel, base.files.get(rel) as string);
+    if (!base.files.has(rel)) files.delete(rel);
+    const bad = items.filter((x, n) => x.kind === "edit" && x.path === rel && n >= base.items.length);
+    for (const b of bad) items.splice(items.indexOf(b), 1);
+    items.push({ kind: "not-yet", what: `${rel}: add ${bad.flatMap((b) => (b.kind === "edit" ? b.lines : [])).join("; ")} (the edit would not parse, so nothing was changed)` });
+  }
+  return { items, files };
+}
+
+// ---- Jest ----
+const ident = /^[A-Za-z_$][\w$]*$/;
+/** The quote a script file uses for its strings: the first string literal's, else double. */
+const quoteOf = (text: string): string => /(["'])(?:(?!\1)[^\\\n])*\1/.exec(text)?.[1] ?? '"';
+const literal = (q: string) => (s: string): string => `${q}${s.replace(/\\/g, "\\\\").split(q).join(`\\${q}`)}${q}`;
+/** Does the mapper key (a regular expression) capture this module name? Jest takes the first key that does. */
+const captures = (key: string, name: string): boolean => {
+  try {
+    return new RegExp(key).test(name);
+  } catch {
+    return false;
+  }
+};
+const P_CSS = "@refract-theme/theme.css";
+const P_ROOT = "@refract-theme";
+const P_DEEP = "@refract-theme/components/button";
+
+/** Inserts members before the member at index `k` of an object (`box`), on their own lines when the object spans lines; after the last member when `k` is past it; as the only members of an empty one. */
+function insertAt(t: string, box: Box, k: number, members: readonly [string, string][], style: Style): string {
+  const eol = eolOf(t);
+  const line = ([key, v]: [string, string]): string => `${style.key(key)}: ${style.str(v)}`;
+  if (k >= box.starts.length) return insertMember(t, box, (ind) => members.map(line).join(ind === null ? ", " : `,\n${ind}`), style.unit);
+  const at = box.starts[k]!;
+  if (!t.slice(box.open, box.starts[0]!).includes("\n")) return `${t.slice(0, at)}${members.map(line).join(", ")}, ${t.slice(at)}`;
+  const indent = lineIndent(t, at);
+  return `${t.slice(0, at)}${members.map(line).join(`,${eol}${indent}`)},${eol}${indent}${t.slice(at)}`;
+}
+
+/** The object a Jest script config exports, when it is a plain one (see the rules above); undefined for a function or another shape. */
+function jestObject(ts: Ts, sf: SourceFile): Obj | undefined {
+  const unwrap = (e: import("typescript").Expression): import("typescript").Expression => {
+    for (;;) {
+      if (ts.isParenthesizedExpression(e) || ts.isAsExpression(e)) e = e.expression;
+      else if ("isSatisfiesExpression" in ts && (ts as unknown as { isSatisfiesExpression(n: unknown): boolean }).isSatisfiesExpression(e)) e = (e as unknown as { expression: import("typescript").Expression }).expression;
+      else return e;
+    }
+  };
+  const resolveObj = (e0: import("typescript").Expression, depth: number): Obj | undefined => {
+    const e = unwrap(e0);
+    if (ts.isObjectLiteralExpression(e)) return e;
+    if (depth > 4) return undefined;
+    if (ts.isCallExpression(e) && e.arguments.length === 1) return resolveObj(e.arguments[0]!, depth + 1);
+    if (ts.isIdentifier(e)) {
+      for (const st of sf.statements) {
+        if (!ts.isVariableStatement(st)) continue;
+        for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name) && d.name.text === e.text && d.initializer !== undefined) return resolveObj(d.initializer, depth + 1);
+      }
+    }
+    return undefined;
+  };
+  for (const st of sf.statements) {
+    if (ts.isExportAssignment(st)) return resolveObj(st.expression, 0);
+    if (ts.isExpressionStatement(st) && ts.isBinaryExpression(st.expression) && st.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken && st.expression.left.getText(sf) === "module.exports") return resolveObj(st.expression.right, 0);
+  }
+  return undefined;
+}
+
+interface Mapper {
+  /** The keys of the mapper in order, with their string values (undefined for a value that is not a string). */
+  existing: [string, string | undefined][];
+  /** The new text with each group of members inserted before the key at its index (past the last: appended); or the whole `moduleNameMapper` member added when there is none. */
+  apply: (edits: { at: number; members: [string, string][] }[]) => string | undefined;
+}
+
+function wireJest(ts: Ts | undefined, i: WireInput, cur: (rel: string) => string | undefined, files: Map<string, string>, items: WireItem[]): void {
+  const { cwd } = i;
+  const out = i.outDir ?? "refract";
+  const file = firstFile(cwd, JEST_FILES);
+  let target: string;
+  let mapper: Mapper | undefined;
+  let why = "";
+  if (file === undefined) {
+    const text = cur("package.json");
+    const root = text === undefined ? undefined : jsonRoot(text);
+    const prop = root === undefined ? undefined : jprop(root, "jest");
+    if (prop === undefined) {
+      // Jest is a dependency and has no config: the lines are printed
+      if (!["dependencies", "devDependencies"].some((k) => typeof i.pkg[k] === "object" && i.pkg[k] !== null && "jest" in (i.pkg[k] as object))) return;
+      target = "jest.config.js";
+      why = "no Jest config found";
+    } else {
+      target = "package.json";
+      if (prop.value.kind !== "obj") why = "its jest key is not an object";
+      else if (jprop(prop.value, "projects") !== undefined) why = "it sets projects: each project has its own mapper";
+      else if (jprop(prop.value, "rootDir") !== undefined) why = "it sets rootDir, which <rootDir> below would follow";
+      else mapper = jsonMapper(text!, prop.value);
+    }
+  } else if (file.endsWith(".json")) {
+    target = file;
+    const text = cur(file)!;
+    const root = jsonRoot(text);
+    if (root === undefined) why = "it is not a JSON object";
+    else if (jprop(root, "projects") !== undefined) why = "it sets projects: each project has its own mapper";
+    else if (jprop(root, "rootDir") !== undefined) why = "it sets rootDir, which <rootDir> below would follow";
+    else mapper = jsonMapper(text, root);
+  } else {
+    target = file;
+    const text = cur(file)!;
+    if (ts === undefined) why = "TypeScript could not be loaded";
+    else {
+      const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+      const obj = jestObject(ts, sf);
+      if (obj === undefined) why = "the config is a function or another shape than an object";
+      else if (findProp(ts, obj, "projects") !== undefined) why = "it sets projects: each project has its own mapper";
+      else if (findProp(ts, obj, "rootDir") !== undefined) why = "it sets rootDir, which <rootDir> below would follow";
+      else {
+        const q = quoteOf(text);
+        const style: Style = { key: (k) => (ident.test(k) ? k : literal(q)(k)), str: literal(q), trailing: /,\s*\n\s*[}\]]/.test(text), unit: indentUnit(text) };
+        const prop = findProp(ts, obj, "moduleNameMapper");
+        if (prop === undefined) {
+          mapper = {
+            existing: [],
+            apply: (edits) => insertMember(text, boxOf(sf, obj), (ind) => `moduleNameMapper: ${render(Object.fromEntries(edits.flatMap((e) => e.members)), ind, style)}`, style.unit),
+          };
+        } else if (ts.isObjectLiteralExpression(prop.initializer)) {
+          const inner = prop.initializer;
+          mapper = {
+            existing: inner.properties.flatMap((p): [string, string | undefined][] => {
+              if (!ts.isPropertyAssignment(p)) return [];
+              const k = nameOf(p);
+              return k === undefined ? [] : [[k, ts.isStringLiteralLike(p.initializer) ? p.initializer.text : undefined]];
+            }),
+            apply: (edits) => [...edits].sort((a, b) => b.at - a.at).reduce<string>((acc, e) => insertAt(acc, boxOf(sf, inner), e.at, e.members, style), text),
+          };
+        } else why = "moduleNameMapper is not an object written in place";
+      }
+    }
+  }
+  const stub = `<rootDir>/${STUB}`;
+  const stubOnDisk = existsSync(join(cwd, STUB)) || files.has(STUB);
+  const lines = (m: [string, string][]): string[] => m.map(([k, v]) => `${quote(k)}: ${quote(v)}`);
+  const stubItem = (): WireItem => ({ kind: "edit", path: STUB, what: "a stub for .css and .scss imports in Jest (outside the gitignored output folder)", lines: [STUB_TEXT.trim()], created: true });
+  const aliases = (existing: [string, string | undefined][]): [string, string][] => {
+    const m: [string, string][] = [];
+    if (!existing.some(([k]) => k === "^@refract-theme$")) m.push(["^@refract-theme$", `<rootDir>/${out}/index`]);
+    if (!existing.some(([k]) => k === "^@refract-theme/(.*)$")) m.push(["^@refract-theme/(.*)$", `<rootDir>/${out}/$1`]);
+    return m;
+  };
+  if (mapper === undefined) {
+    const members: [string, string][] = [[STYLE_KEY, stub], ...aliases([])];
+    items.push({ kind: "not-yet", what: `${target}: add to Jest's moduleNameMapper, in this order and before any key that captures them: ${lines(members).join(", ")} (${why}; init does not edit it)` });
+    if (!stubOnDisk) {
+      files.set(STUB, STUB_TEXT);
+      items.push(stubItem());
+    }
+    return;
+  }
+  // Jest takes the first key that matches: the style key goes before the alias keys (the entry's `@refract-theme/theme.css` must hit the stub, not the real file), and both before any key that would capture their names
+  const keys = mapper.existing.map(([k]) => k);
+  const firstCapturing = (names: string[]): number => {
+    const n = keys.findIndex((k) => names.some((s) => captures(k, s)));
+    return n < 0 ? 0 : n;
+  };
+  const cssAt = keys.findIndex((k) => k.includes("css") && captures(k, "a.css"));
+  const themeCssAt = keys.findIndex((k) => captures(k, P_CSS));
+  const covered = cssAt >= 0 && themeCssAt === cssAt;
+  const styleAt = firstCapturing(["a.css", "a.module.css", P_CSS]);
+  const aliasAt = Math.max(firstCapturing([P_ROOT, P_DEEP]), covered ? cssAt + 1 : styleAt);
+  const addAliases = aliases(mapper.existing);
+  const edits: { at: number; members: [string, string][] }[] = [];
+  const members: [string, string][] = [];
+  if (!covered) members.push([STYLE_KEY, stub]);
+  if (!covered && aliasAt === styleAt) edits.push({ at: styleAt, members: [[STYLE_KEY, stub], ...addAliases] });
+  else {
+    if (!covered) edits.push({ at: styleAt, members: [[STYLE_KEY, stub]] });
+    if (addAliases.length > 0) edits.push({ at: aliasAt, members: addAliases });
+  }
+  const all = edits.flatMap((e) => e.members);
+  if (covered) items.push({ kind: "keep", path: target, reason: `style imports already map to ${mapper.existing[cssAt]![1] ?? "a mock"} (${keys[cssAt]}): reused, no stub` });
+  if (all.length === 0) items.push({ kind: "keep", path: target, reason: `moduleNameMapper has the ${ALIAS} alias` });
+  else {
+    const next = mapper.apply(edits);
+    if (next === undefined) items.push({ kind: "not-yet", what: `${target}: add to moduleNameMapper, in this order and before any key that captures them: ${lines(all).join(", ")}` });
+    else {
+      files.set(target, next);
+      items.push({ kind: "edit", path: target, what: `moduleNameMapper: ${all.some(([k]) => k === STYLE_KEY) ? "a stub for .css and .scss, then " : ""}the ${ALIAS} alias (before any key that captures them)`, lines: lines(all) });
+    }
+  }
+  const usesOurs = !covered || mapper.existing.some(([, v]) => v === stub);
+  if (usesOurs && !stubOnDisk) {
+    files.set(STUB, STUB_TEXT);
+    items.push(stubItem());
+  } else if (usesOurs) items.push({ kind: "keep", path: STUB, reason: "exists: kept" });
+}
+function jsonMapper(text: string, obj: JObj): Mapper | undefined {
+  const style = jsonStyle(text);
+  const prop = jprop(obj, "moduleNameMapper");
+  if (prop === undefined) return { existing: [], apply: (edits) => insertMember(text, jbox(obj), (ind) => `"moduleNameMapper": ${render(Object.fromEntries(edits.flatMap((e) => e.members)), ind, style)}`, style.unit) };
+  if (prop.value.kind !== "obj") return undefined;
+  const inner = prop.value;
+  return {
+    existing: inner.props.map((p): [string, string | undefined] => [p.key, p.value.kind === "str" ? p.value.value : undefined]),
+    apply: (edits) => [...edits].sort((a, b) => b.at - a.at).reduce<string>((acc, e) => insertAt(acc, jbox(inner), e.at, e.members, style), text),
+  };
+}
+
+// ---- link: true ----
+/** What the build writes for this app, from the config as the build resolves it: the output folder the alias and Jest point at, and under `link` the linked package. `undefined` fields when there is no config or it does not resolve (the defaults apply). */
+export async function outInfo(cwd: string, pkg: Record<string, unknown>): Promise<{ outDir?: string; link?: { name: string; dir: string } }> {
+  if (!CONFIG_FILES.some((f) => existsSync(join(cwd, f)))) return {};
+  const cfg = (await loadConfig(cwd)).config;
+  if (cfg === undefined) return {};
+  const pkgName = typeof pkg["name"] === "string" ? pkg["name"] : undefined;
+  const options = { dir: cwd, packageJson: pkgName !== undefined ? { name: pkgName } : {}, defaultTheme: "./theme.ts" };
+  const first = resolveConfig(cfg, options);
+  const resolved = first.config !== undefined ? first : resolveConfig({ ...cfg, prefix: first.prefixSuggestion ?? "rf" }, options);
+  const theme = resolved.config?.themes.find((x) => x.kind === "unscoped");
+  if (theme === undefined) return {};
+  const clean = (p: string): string => posix(p).replace(/^\.\//, "").replace(/\/+$/, "");
+  if (theme.linked && theme.packageDir !== undefined && theme.alias !== undefined) return { outDir: clean(theme.packageDir), link: { name: theme.alias, dir: clean(theme.packageDir) } };
+  return theme.out !== undefined ? { outDir: clean(theme.out) } : {};
+}
+
+function wireLink(i: WireInput, cur: (rel: string) => string | undefined, files: Map<string, string>, items: WireItem[]): void {
+  const { cwd } = i;
+  if (i.link === undefined) return;
+  const { name, dir } = i.link;
+  const verb = i.manager === "npm" || i.manager === "bun" ? "file" : "link";
+  const spec = `${verb}:${dir}`;
+  const pkgText = cur("package.json")!;
+  const listed = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"].some((k) => typeof i.pkg[k] === "object" && i.pkg[k] !== null && name in (i.pkg[k] as object));
+  if (listed) items.push({ kind: "keep", path: "package.json", reason: `dependency ${name} present` });
+  else {
+    const next = ensureIn(pkgText, ["devDependencies"], name, spec, jsonStyle(pkgText));
+    if (next === undefined) items.push({ kind: "not-yet", what: `package.json: add ${quote(name)}: ${quote(spec)} to devDependencies (link: the build writes the package at ${dir})` });
+    else {
+      files.set("package.json", next);
+      items.push({ kind: "edit", path: "package.json", what: `devDependencies: the linked package (link: the build writes it at ${dir})`, lines: [`${quote(name)}: ${quote(spec)}`] });
+      items.push({ kind: "not-yet", what: `run \`${i.manager} install\` once ${dir} is built (the first build writes it; \`${verb}:\` to a folder that does not exist yet fails an install), so ${name} resolves` });
+    }
+  }
+  // the helper lines, for the bundlers found: printed, never written
+  const all = new Set(["dependencies", "devDependencies", "optionalDependencies"].flatMap((k) => (typeof i.pkg[k] === "object" && i.pkg[k] !== null ? Object.keys(i.pkg[k] as object) : [])));
+  const later = "(the helper arrives in a later release; the peers of the linked package resolve from its real folder, outside this app)";
+  if (all.has("next")) items.push({ kind: "not-yet", what: `Next (next.config): wrap the config as withRefract(nextConfig) from ${ADAPTER}/next ${later}` });
+  if (all.has("vite") || firstFile(cwd, ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"]) !== undefined) items.push({ kind: "not-yet", what: `Vite (vite.config): add refract() from ${ADAPTER}/vite to plugins ${later}` });
+  if (existsSync(join(cwd, ".storybook")) || [...all].some((d) => d === "storybook" || d.startsWith("@storybook/"))) items.push({ kind: "not-yet", what: `Storybook (.storybook/main): add refract() from ${ADAPTER}/vite in viteFinal's plugins ${later}` });
+  if (firstFile(cwd, JEST_FILES) !== undefined || all.has("jest") || typeof i.pkg["jest"] === "object") items.push({ kind: "not-yet", what: `Jest: add moduleDirectories: ["node_modules", "<rootDir>/node_modules"] to the config ${later}` });
+  if (firstFile(cwd, ["metro.config.js", "metro.config.cjs", "metro.config.mjs", "metro.config.ts"]) !== undefined || all.has("react-native") || all.has("expo")) items.push({ kind: "not-yet", what: `Metro (metro.config): export withRefract(getDefaultConfig(__dirname)) from ${ADAPTER}/metro ${later}` });
+}
+
+// ---- unlayered element rules ----
+const SKIP_DIRS = new Set(["node_modules", "refract"]);
+const byCodePoint = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+function stylesheetsUnder(root: string, rel: string, out: string[]): void {
+  let dirents;
+  try {
+    dirents = readdirSync(join(root, rel), { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const e of dirents) {
+    if (e.name.startsWith(".") || SKIP_DIRS.has(e.name)) continue;
+    const p = `${rel}/${e.name}`;
+    if (e.isDirectory()) stylesheetsUnder(root, p, out);
+    else if (/\.s?css$/.test(e.name)) out.push(p);
+  }
+}
+/** The app's own stylesheets, by code point: the relative `.css` and `.scss` imports of the entry, and every one under `src`, `app` and `styles`; not `node_modules`, not the output folder. */
+function appStylesheets(i: WireInput): string[] {
+  const { cwd } = i;
+  const skip = new Set([...SKIP_DIRS, ...(i.outDir !== undefined ? [i.outDir.split("/")[0]!] : [])]);
+  const found = new Set<string>();
+  const entry = entries(i.framework, i.router);
+  const file = entry === undefined ? undefined : firstFile(cwd, entry);
+  if (file !== undefined) {
+    const text = read(cwd, file) ?? "";
+    for (const m of text.matchAll(/import\s+(?:[^"']*\sfrom\s+)?["'](\.[^"']*\.s?css)["']/g)) {
+      const rel = posix(relative(cwd, resolve(cwd, dirname(file), m[1]!)));
+      if (!rel.startsWith("..") && !rel.split("/").some((s) => skip.has(s)) && existsSync(join(cwd, rel))) found.add(rel);
+    }
+  }
+  const under: string[] = [];
+  for (const d of ["src", "app", "styles"]) stylesheetsUnder(cwd, d, under);
+  for (const r of under) if (!r.split("/").some((s) => skip.has(s))) found.add(r);
+  return [...found].sort(byCodePoint);
+}
+
+const AT_THROUGH = /^@(?:media|supports|container|scope|document)\b/i;
+/** Selectors with `:is()`, `:where()`, `:not()` and `:has()` opened: an argument stands as its own selector when it starts a compound, else the call is dropped (`.a:is(button)` is a class rule). */
+function flatten(selector: string): string {
+  let s = selector;
+  for (let guard = 0; guard < 20; guard++) {
+    const m = /:(?:is|where|not|has|matches|-webkit-any|-moz-any)\(/.exec(s);
+    if (m === null) break;
+    let depth = 1;
+    let end = m.index + m[0].length;
+    while (end < s.length && depth > 0) {
+      depth += s[end] === "(" ? 1 : s[end] === ")" ? -1 : 0;
+      end++;
+    }
+    const inner = s.slice(m.index + m[0].length, end - 1);
+    const before = s.slice(0, m.index);
+    const starts = before === "" || /[\s>+~,]$/.test(before) || before === "&";
+    s = `${before}${starts ? `,${inner},` : ""}${s.slice(end)}`;
+  }
+  return s;
+}
+/** Does one selector (a prelude) have a compound that reaches elements: a bare element (`button`, `a:hover`, `.card a`) or `*`, with no class, id or attribute on it? `&` of a nested rule is the parent. */
+function bareElement(selector: string): boolean {
+  let s = flatten(selector.replace(/\[[^\]]*\]/g, "[]"));
+  for (let prev = ""; prev !== s; ) {
+    prev = s;
+    s = s.replace(/\([^()]*\)/g, "");
+  }
+  return s.split(",").some((one) =>
+    one
+      .trim()
+      .split(/[\s>+~]+/)
+      .some((c) => (/^[A-Za-z][\w-]*/.test(c) || c.startsWith("*")) && !/[.#[]/.test(c)),
+  );
+}
+/** The rules of a stylesheet that reach elements outside any `@layer` (and `@starting-style`): the selector text and its line. Nested rules count; `scss` also reads `//` comments. */
+export function unlayeredElementRules(css: string, scss = false): { selector: string; line: number }[] {
+  const out: { selector: string; line: number }[] = [];
+  const stack: ("layer" | "through" | "skip" | "rule")[] = [];
+  let prelude = "";
+  let line = 1;
+  let preludeLine = 1;
+  const start = (): void => {
+    if (prelude.trim() === "") preludeLine = line;
+  };
+  for (let n = 0; n < css.length; n++) {
+    const c = css[n]!;
+    if (c === "/" && css[n + 1] === "*") {
+      const end = css.indexOf("*/", n + 2);
+      const stop = end === -1 ? css.length : end + 2;
+      for (const ch of css.slice(n, stop)) if (ch === "\n") line++;
+      n = stop - 1;
+      continue;
+    }
+    if (scss && c === "/" && css[n + 1] === "/" && css[n - 1] !== ":") {
+      const end = css.indexOf("\n", n);
+      n = end === -1 ? css.length : end - 1;
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      start();
+      let m = n + 1;
+      while (m < css.length && css[m] !== c && css[m] !== "\n") m += css[m] === "\\" ? 2 : 1;
+      prelude += css.slice(n, m + 1);
+      n = m;
+      continue;
+    }
+    if (c === "{") {
+      const p = prelude.trim().replace(/\s+/g, " ");
+      const inside = stack.includes("layer") || stack.includes("skip");
+      if (inside) stack.push("skip");
+      else if (p.startsWith("@")) stack.push(/^@layer\b/i.test(p) ? "layer" : AT_THROUGH.test(p) ? "through" : "skip");
+      else {
+        if (bareElement(p)) out.push({ selector: p, line: preludeLine });
+        stack.push("rule");
+      }
+      prelude = "";
+      continue;
+    }
+    if (c === "}") {
+      stack.pop();
+      prelude = "";
+      continue;
+    }
+    if (c === ";") {
+      prelude = "";
+      continue;
+    }
+    if (c === "\n") line++;
+    if (!/\s/.test(c)) start();
+    prelude += c;
+  }
+  return out;
+}
+const TAILWIND = /@tailwind\b|@import\s+(?:url\()?\s*["']tailwindcss(?:["'/])/;
+/** The template stylesheets of create-vite and create-next-app, recognised by two or more of their distinctive lines. */
+const TEMPLATES: { file: RegExp; name: string; marks: RegExp[] }[] = [
+  { file: /(?:^|\/)src\/index\.css$/, name: "create-vite", marks: [/font-synthesis:\s*none/, /color-scheme:\s*light dark/, /#646cff/, /text-rendering:\s*optimizeLegibility/] },
+  { file: /(?:^|\/)src\/App\.css$/, name: "create-vite", marks: [/#root\s*\{/, /@keyframes logo-spin/, /\.logo\.react:hover/, /\.read-the-docs/] },
+  { file: /(?:^|\/)app\/globals\.css$/, name: "create-next-app", marks: [/--background:/, /--foreground:/, /prefers-color-scheme:\s*dark/, /Arial, Helvetica, sans-serif/] },
+];
+const templateOf = (rel: string, text: string): string | undefined => TEMPLATES.find((t) => t.file.test(rel) && t.marks.filter((m) => m.test(text)).length >= 2)?.name;
+const MAX_FILES = 3;
+function warnUnlayered(i: WireInput, items: WireItem[]): void {
+  const sheets = appStylesheets(i);
+  // a file pulled by `@import … layer(…)` is layered already
+  const layered = new Set<string>();
+  for (const rel of sheets) {
+    for (const m of (read(i.cwd, rel) ?? "").matchAll(/@import\s+(?:url\(\s*)?["']?([^"')\s]+)["']?\s*\)?\s+layer\b/g)) layered.add(posix(relative(i.cwd, resolve(i.cwd, dirname(rel), m[1]!))));
+  }
+  const warns: string[] = [];
+  for (const rel of sheets) {
+    const text = read(i.cwd, rel);
+    if (text === undefined || TAILWIND.test(text) || layered.has(rel)) continue;
+    const rules = unlayeredElementRules(text, rel.endsWith(".scss"));
+    if (rules.length === 0) continue;
+    const first = rules.slice(0, 2).map((r) => `\`${r.selector}\` (line ${r.line})`);
+    const count = `${rules.length} rule${rules.length === 1 ? "" : "s"} reaching elements outside any @layer, e.g. ${first.join(", ")}`;
+    const template = templateOf(rel, text);
+    warns.push(
+      template !== undefined
+        ? `${rel}: the untouched ${template} stylesheet: ${count}. An unlayered rule beats every layer of the theme: delete these template rules (init edits no stylesheet)`
+        : `${rel}: ${count}. An unlayered rule beats every layer of the theme: wrap them in \`@layer app { … }\` and put \`@layer app, refract;\` at the top of the first stylesheet, before the theme import, so the theme wins over them (init edits no stylesheet)`,
+    );
+  }
+  for (const what of warns.slice(0, MAX_FILES)) items.push({ kind: "warn", what });
+  if (warns.length > MAX_FILES) items.push({ kind: "warn", what: `and ${warns.length - MAX_FILES} more stylesheet${warns.length - MAX_FILES === 1 ? "" : "s"} with unlayered rules that reach elements (the same fix)` });
+}
+
+// ---- .dockerignore ----
+/** The nearest folder at or above `file` that holds a package.json. */
+function packageOf(file: string): string | undefined {
+  for (let d = dirname(file); ; d = dirname(d)) {
+    if (existsSync(join(d, "package.json"))) return d;
+    if (dirname(d) === d) return undefined;
+  }
+}
+function warnDocker(i: WireInput, items: WireItem[]): void {
+  const { cwd } = i;
+  const inputs = new Set<string>();
+  if (i.buildInputs === undefined) inputs.add(join(cwd, THEME_FILES.find((f) => existsSync(join(cwd, f))) ?? "theme.ts"));
+  else for (const f of i.buildInputs) inputs.add(resolve(f));
+  for (const f of CONFIG_FILES) if (existsSync(join(cwd, f))) inputs.add(join(cwd, f));
+  if (i.writesConfig === true) inputs.add(join(cwd, "refract.config.ts"));
+  const seen = new Set<string>();
+  for (const file of inputs) {
+    for (const h of dockerHidden(cwd, file, [])) {
+      // a file of another package that the pattern hides with its folder: the whole package is the line to add (its package.json and imports go with it)
+      const root = dirname(resolve(cwd, h.file));
+      const pkg = packageOf(file);
+      const pkgRel = pkg === undefined ? "" : posix(relative(root, pkg));
+      const wholePackage = pkg !== undefined && pkgRel !== "" && !pkgRel.startsWith("..") && pkg !== resolve(cwd) && dockerHidden(cwd, pkg, []).some((x) => x.file === h.file);
+      const add = wholePackage ? pkgRel : h.rel;
+      const what = `${h.file}: the pattern ${JSON.stringify(h.pattern)} hides ${h.rel} from an image, and the build needs it; add the line !${add} after it (init writes no .dockerignore line)`;
+      if (!seen.has(what)) items.push({ kind: "warn", what });
+      seen.add(what);
+    }
+  }
+}

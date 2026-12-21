@@ -1,0 +1,8 @@
+@layer app {
+  button {
+    border: 0;
+  }
+  a, p {
+    color: blue;
+  }
+}

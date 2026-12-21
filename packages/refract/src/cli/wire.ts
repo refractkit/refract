@@ -1,4 +1,4 @@
-// wire: the app wiring of `refract init` (step 197, M1.T8.S15; ADR 0006 decision 1's wiring bullets, Q321, Q470, Q471, Q1098; R-OUT-10). It plans every edit up front, in memory, from the files as they are: the plan lists
+// wire: the app wiring of `refract init` (step 197, M1.T8.S15; step 198b's second half is wire-more.ts, run after this plan; ADR 0006 decision 1's wiring bullets, Q321, Q470, Q471, Q1098; R-OUT-10). It plans every edit up front, in memory, from the files as they are: the plan lists
 // each edit with the exact lines it adds (`--dry-run` prints them and writes nothing) and holds the new text of each changed file, which `init` writes in one go. Every edit checks first, so a second run finds
 // everything present and changes nothing. Each part is planned on its own: one that throws, or whose result does not parse, is printed as lines to add and the rest is still wired.
 //
@@ -33,16 +33,17 @@ import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { loadTypescriptFrom } from "./fix.js";
 
-type Ts = typeof import("typescript");
+export type Ts = typeof import("typescript");
 type Node = import("typescript").Node;
-type Obj = import("typescript").ObjectLiteralExpression;
+export type Obj = import("typescript").ObjectLiteralExpression;
 type Arr = import("typescript").ArrayLiteralExpression;
-type SourceFile = import("typescript").SourceFile;
+export type SourceFile = import("typescript").SourceFile;
 
 /** One line of the plan: an edit (with the lines it adds), a thing already right (or skipped, with the reason), or a line the user still does. */
 export type WireItem =
   | { kind: "edit"; path: string; what: string; lines: string[]; created?: boolean }
   | { kind: "keep"; path: string; reason: string }
+  | { kind: "warn"; what: string }
   | { kind: "not-yet"; what: string };
 export interface WirePlan {
   items: WireItem[];
@@ -66,6 +67,14 @@ export interface WireInput {
   root?: string;
   /** The theme package an app depends on (Q1100): the devDependency to add, unless a dependency list names it. */
   themeDep?: { name: string; spec: string };
+  /** The files the build needs, absolute, when the caller knows them better than the folder shows (an app of a monorepo: its theme, the theme package's theme file, its config): the `.dockerignore` warnings name them (step 198b). */
+  buildInputs?: string[];
+  /** The folder the app's build writes, relative to the app and with `/`: `refract` unless the config says another `out`, or `link` (the package at `<out>/manifest`). The alias, the CSS import and Jest's mapper point there (step 198b). */
+  outDir?: string;
+  /** Under `link`: the package's name and the folder it is written to. */
+  link?: { name: string; dir: string };
+  /** `init` is about to write a config here (it is a build input of the image too). */
+  writesConfig?: boolean;
 }
 
 const ALIAS = "@refract-theme";
@@ -80,23 +89,23 @@ export interface Scope {
 const BOTH: Scope = { refract: true, tokens: true };
 /** The tolerant build of `prepare` and `postinstall` (Q1098): warns and exits 0 on a missing theme or a theme with errors; `|| exit 0` covers an install without dev dependencies, where `refract` is not found. */
 export const SOFT = "refract build --soft || exit 0";
-const read = (cwd: string, rel: string): string | undefined => {
+export const read = (cwd: string, rel: string): string | undefined => {
   try {
     return readFileSync(join(cwd, rel), "utf8");
   } catch {
     return undefined;
   }
 };
-const firstFile = (cwd: string, names: readonly string[]): string | undefined => names.find((n) => existsSync(join(cwd, n)));
-const eolOf = (t: string): string => (t.includes("\r\n") ? "\r\n" : "\n");
-const quote = (v: unknown): string => JSON.stringify(v);
+export const firstFile = (cwd: string, names: readonly string[]): string | undefined => names.find((n) => existsSync(join(cwd, n)));
+export const eolOf = (t: string): string => (t.includes("\r\n") ? "\r\n" : "\n");
+export const quote = (v: unknown): string => JSON.stringify(v);
 const posix = (p: string): string => p.split(sep).join("/");
 /** `a/b` as a path that starts with `./` or `../`. */
 const dotted = (p: string): string => (p.startsWith(".") ? p : `./${p}`);
 
 // ---- text editing helpers (a member is inserted after the last one; nothing else in the file moves) ----
-const lineIndent = (t: string, pos: number): string => /^[ \t]*/.exec(t.slice(t.lastIndexOf("\n", pos - 1) + 1))![0];
-const indentUnit = (t: string): string => {
+export const lineIndent = (t: string, pos: number): string => /^[ \t]*/.exec(t.slice(t.lastIndexOf("\n", pos - 1) + 1))![0];
+export const indentUnit = (t: string): string => {
   const m = /^(\t| +)\S/m.exec(t);
   return m === null ? "  " : m[1]!;
 };
@@ -104,13 +113,13 @@ const indentUnit = (t: string): string => {
 class Raw {
   constructor(readonly text: string) {}
 }
-interface Style {
+export interface Style {
   key: (k: string) => string;
   str: (s: string) => string;
   trailing: boolean;
   unit: string;
 }
-function render(v: unknown, indent: string | null, s: Style): string {
+export function render(v: unknown, indent: string | null, s: Style): string {
   if (v instanceof Raw) return v.text;
   if (Array.isArray(v)) return `[${v.map((x) => render(x, null, s)).join(", ")}]`;
   if (typeof v === "object" && v !== null) {
@@ -122,19 +131,19 @@ function render(v: unknown, indent: string | null, s: Style): string {
   return typeof v === "string" ? s.str(v) : JSON.stringify(v);
 }
 /** The quote and the semicolon a script file uses, read from its first import line (double quotes and semicolons when it has none). */
-function scriptStyle(text: string): Style & { semi: string } {
+export function scriptStyle(text: string): Style & { semi: string } {
   const line = /^[ \t]*import\b[^\n]*$/m.exec(text)?.[0] ?? "";
   const q = /(["'])[^"']*\1[ \t]*;?[ \t]*(?:\/\/.*)?$/.exec(line)?.[1] ?? '"';
   const semi = line === "" || /;[ \t]*(?:\/\/.*)?$/.test(line) ? ";" : "";
   return { key: (k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : `${q}${k}${q}`), str: (s) => `${q}${s}${q}`, trailing: /,\s*\n\s*[}\]]/.test(text), unit: indentUnit(text), semi };
 }
-interface Box {
+export interface Box {
   open: number;
   close: number;
   starts: number[];
   ends: number[];
 }
-const boxOf = (sf: SourceFile, n: Obj | Arr): Box => {
+export const boxOf = (sf: SourceFile, n: Obj | Arr): Box => {
   const items = "properties" in n ? n.properties : n.elements;
   return { open: n.getStart(sf), close: n.end - 1, starts: items.map((i) => i.getStart(sf)), ends: items.map((i) => i.end) };
 };
@@ -153,7 +162,7 @@ function skipTrivia(t: string, from: number): number {
   }
 }
 /** Inserts a member (`make(indent)` gives its text; indent is null when the container is on one line) after the last one, keeping a trailing comma's style, a trailing comment on the last line, and any comment before a comma. */
-function insertMember(t: string, box: Box, make: (indent: string | null) => string, unit: string): string {
+export function insertMember(t: string, box: Box, make: (indent: string | null) => string, unit: string): string {
   const eol = eolOf(t);
   const text = (indent: string | null): string => make(indent).replace(/\r?\n/g, eol);
   if (box.ends.length === 0) {
@@ -175,23 +184,23 @@ function insertMember(t: string, box: Box, make: (indent: string | null) => stri
   return hasComma ? withNew : `${withNew.slice(0, last)},${withNew.slice(last)}`;
 }
 
-const nameOf = (p: Node): string | undefined => {
+export const nameOf = (p: Node): string | undefined => {
   const n = (p as { name?: { text?: string } }).name;
   return typeof n?.text === "string" ? n.text : undefined;
 };
-const findProp = (ts: Ts, o: Obj, key: string): import("typescript").PropertyAssignment | undefined => o.properties.find((p): p is import("typescript").PropertyAssignment => ts.isPropertyAssignment(p) && nameOf(p) === key);
+export const findProp = (ts: Ts, o: Obj, key: string): import("typescript").PropertyAssignment | undefined => o.properties.find((p): p is import("typescript").PropertyAssignment => ts.isPropertyAssignment(p) && nameOf(p) === key);
 const diagnostics = (sf: SourceFile): number => (sf as unknown as { parseDiagnostics?: unknown[] }).parseDiagnostics?.length ?? 0;
 
 /** A JSON or JSONC value with the positions of its text (no TypeScript needed: comments and trailing commas are read). */
-type JNode = { kind: "obj"; start: number; end: number; props: JProp[] } | { kind: "arr"; start: number; end: number; items: JNode[] } | { kind: "str"; start: number; end: number; value: string } | { kind: "other"; start: number; end: number; raw: string };
-interface JProp {
+export type JNode = { kind: "obj"; start: number; end: number; props: JProp[] } | { kind: "arr"; start: number; end: number; items: JNode[] } | { kind: "str"; start: number; end: number; value: string } | { kind: "other"; start: number; end: number; raw: string };
+export interface JProp {
   key: string;
   start: number;
   end: number;
   value: JNode;
 }
-type JObj = Extract<JNode, { kind: "obj" }>;
-type JArr = Extract<JNode, { kind: "arr" }>;
+export type JObj = Extract<JNode, { kind: "obj" }>;
+export type JArr = Extract<JNode, { kind: "arr" }>;
 /** Parses JSONC; undefined when the text is not valid (an object or array at the top is expected by the callers). */
 function parseJsonc(text: string): JNode | undefined {
   let i = 0;
@@ -258,21 +267,21 @@ function parseJsonc(text: string): JNode | undefined {
   return i === text.length ? v : undefined;
 }
 const toValue = (n: JNode): unknown => (n.kind === "obj" ? Object.fromEntries(n.props.map((p) => [p.key, toValue(p.value)])) : n.kind === "arr" ? n.items.map(toValue) : n.kind === "str" ? n.value : (JSON.parse(n.raw) as unknown));
-const jprop = (o: JObj, key: string): JProp | undefined => o.props.find((p) => p.key === key);
+export const jprop = (o: JObj, key: string): JProp | undefined => o.props.find((p) => p.key === key);
 const jstrings = (a: JArr): string[] => a.items.flatMap((x) => (x.kind === "str" ? [x.value] : []));
-const jbox = (n: JObj | JArr): Box => {
+export const jbox = (n: JObj | JArr): Box => {
   const items = n.kind === "obj" ? n.props : n.items;
   return { open: n.start, close: n.end - 1, starts: items.map((x) => x.start), ends: items.map((x) => x.end) };
 };
 /** The root object of a JSON or JSONC text; undefined when it does not parse or is not an object. */
-function jsonRoot(text: string): JObj | undefined {
+export function jsonRoot(text: string): JObj | undefined {
   const n = parseJsonc(text);
   return n !== undefined && n.kind === "obj" ? n : undefined;
 }
-const jsonStyle = (text: string): Style => ({ key: quote, str: quote, trailing: false, unit: indentUnit(text) });
+export const jsonStyle = (text: string): Style => ({ key: quote, str: quote, trailing: false, unit: indentUnit(text) });
 
 /** Sets a member of an object found by a path of keys (created as needed). Returns the new text, or undefined when the shape is not a plain object. */
-function ensureIn(text: string, path: readonly string[], key: string, value: unknown, style: Style): string | undefined {
+export function ensureIn(text: string, path: readonly string[], key: string, value: unknown, style: Style): string | undefined {
   const root = jsonRoot(text);
   if (root === undefined) return undefined;
   let obj = root;
@@ -509,9 +518,9 @@ function findTsconfig(cwd: string, framework: string): string | undefined {
 /** A path a wiring edit may touch: inside the project and in no dot-folder. */
 const editable = (rel: string): boolean => !rel.startsWith("..") && !isAbsolute(rel) && !rel.split("/").some((s) => s.startsWith(".") && s !== "." && s !== "..");
 
-function wireTsconfig(cwd: string, file: string, files: Map<string, string>, items: WireItem[], withAlias = true, cover: readonly string[] = [TOKENS]): boolean {
+function wireTsconfig(cwd: string, file: string, files: Map<string, string>, items: WireItem[], withAlias = true, cover: readonly string[] = [TOKENS], out = "refract"): boolean {
   const manual = (why: string): boolean => {
-    items.push({ kind: "not-yet", what: `${file}: add \`"paths": { "${ALIAS}": ["./refract/index"], "${ALIAS}/*": ["./refract/*"] }\` to compilerOptions and \`${TOKENS}\` to include (${why})` });
+    items.push({ kind: "not-yet", what: `${file}: add \`"paths": { "${ALIAS}": ["./${out}/index"], "${ALIAS}/*": ["./${out}/*"] }\` to compilerOptions and \`${TOKENS}\` to include (${why})` });
     return false;
   };
   if (!editable(file)) return manual("a generated file under a dot-folder is never edited");
@@ -527,7 +536,7 @@ function wireTsconfig(cwd: string, file: string, files: Map<string, string>, ite
   const leafDir = effBase ?? leaf.dir;
   const target = (t: string): string => dotted(posix(relative(leafDir, join(cwd, t))));
   // a theme package (step 198a) has no output folder to alias: only the token types are wired
-  const alias: Record<string, string[]> = withAlias ? { [ALIAS]: [target("refract/index")], [`${ALIAS}/*`]: [target("refract/*")] } : {};
+  const alias: Record<string, string[]> = withAlias ? { [ALIAS]: [target(`${out}/index`)], [`${ALIAS}/*`]: [target(`${out}/*`)] } : {};
   const existing = pathsF === undefined ? {} : pathsF.value;
   const inherited = pathsF !== undefined && pathsF.cfg.file !== leaf.file;
   const missing = Object.keys(alias).filter((k) => existing[k] === undefined);
@@ -673,9 +682,9 @@ function readsTsconfigPaths(text: string): boolean {
 }
 
 /** Returns true when `@refract-theme` is read from there (a paths plugin in use, or the alias added or already present). */
-function wireVite(ts: Ts | undefined, cwd: string, files: Map<string, string>, items: WireItem[]): boolean {
+function wireVite(ts: Ts | undefined, cwd: string, files: Map<string, string>, items: WireItem[], out = "refract"): boolean {
   const file = firstFile(cwd, VITE_CONFIGS);
-  const line = `resolve.alias["${ALIAS}"] = fileURLToPath(new URL("./refract", import.meta.url))`;
+  const line = `resolve.alias["${ALIAS}"] = fileURLToPath(new URL("./${out}", import.meta.url))`;
   if (file === undefined) {
     items.push({ kind: "not-yet", what: `Vite: no vite.config found: add \`${line}\` (import { fileURLToPath } from "node:url") or use vite-tsconfig-paths` });
     return false;
@@ -699,7 +708,7 @@ function wireVite(ts: Ts | undefined, cwd: string, files: Map<string, string>, i
   const obj = viteObject(ts, sf);
   if (obj === undefined) return fail("the config is not a plain object");
   const style = { ...scriptStyle(text), trailing: true };
-  const value = new Raw(`fileURLToPath(new URL(${style.str("./refract")}, import.meta.url))`);
+  const value = new Raw(`fileURLToPath(new URL(${style.str(`./${out}`)}, import.meta.url))`);
   const resolveProp = findProp(ts, obj, "resolve");
   let next: string;
   let shown: string;
@@ -730,13 +739,13 @@ function wireVite(ts: Ts | undefined, cwd: string, files: Map<string, string>, i
 }
 
 // ---- the CSS import ----
-const entries = (framework: string, router: "app" | "pages" | undefined): string[] | undefined => {
+export const entries = (framework: string, router: "app" | "pages" | undefined): string[] | undefined => {
   const ext = (b: string, exts: string[]): string[] => exts.map((e) => `${b}.${e}`);
   if (framework === "next") return router === "app" ? ["app", "src/app"].flatMap((d) => ext(`${d}/layout`, ["tsx", "jsx", "js"])) : ["pages", "src/pages"].flatMap((d) => ext(`${d}/_app`, ["tsx", "jsx", "js"]));
   if (framework === "vite") return ext("src/main", ["tsx", "ts", "jsx", "js"]);
   return undefined;
 };
-const cssRel = (file: string): string => dotted(posix(relative(dirname(file), "refract/theme.css")));
+const cssRel = (file: string, out = "refract"): string => dotted(posix(relative(dirname(file), `${out}/theme.css`)));
 const NAMES: Record<string, string> = { astro: "Astro", nuxt: "Nuxt", sveltekit: "SvelteKit", remix: "Remix", angular: "Angular" };
 const HAS_CSS_IMPORT = /import\s+["'][^"']*(?:@refract-theme|\brefract)\/theme\.css["']/;
 
@@ -784,7 +793,7 @@ function wireEntry(i: WireInput, aliasRead: boolean, files: Map<string, string>,
     return;
   }
   const st = scriptStyle(text);
-  const line = `import ${st.str(aliasRead ? CSS : cssRel(file))}${st.semi}`;
+  const line = `import ${st.str(aliasRead ? CSS : cssRel(file, i.outDir))}${st.semi}`;
   files.set(file, insertFirstImport(text, line));
   items.push({ kind: "edit", path: file, what: aliasRead ? "the theme's CSS, first among the imports" : "the theme's CSS, first among the imports (relative path: the alias is not wired)", lines: [line] });
 }
@@ -996,7 +1005,7 @@ function wireEslint(ts: Ts | undefined, cwd: string, files: Map<string, string>,
 }
 
 /** Does a planned file still parse? (Text files other than scripts and JSON always do.) */
-function parses(ts: Ts | undefined, rel: string, text: string): boolean {
+export function parses(ts: Ts | undefined, rel: string, text: string): boolean {
   if (/\.jsonc?$/.test(rel)) return jsonRoot(text) !== undefined;
   if (ts !== undefined && /\.[cm]?[jt]sx?$/.test(rel)) return diagnostics(ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true)) === 0;
   return true;
@@ -1066,8 +1075,8 @@ export async function planWiring(i: WireInput): Promise<WirePlan> {
     const manual = `map ${ALIAS} in its paths and add ${TOKENS} to its include`;
     const tsconfig = part("tsconfig", manual, () => findTsconfig(cwd, i.framework));
     if (tsconfig === undefined) items.push({ kind: "keep", path: "tsconfig.json", reason: `none found (a plain JS app): the ${ALIAS} alias and the token types are not wired` });
-    else aliasRead = part(tsconfig, manual, (f, it) => wireTsconfig(cwd, tsconfig, f, it, true, i.sharedTheme === true ? [] : [TOKENS])) ?? false;
-    if (i.framework === "vite") aliasRead = part("vite.config", `add resolve.alias["${ALIAS}"]`, (f, it) => wireVite(ts, cwd, f, it)) ?? false;
+    else aliasRead = part(tsconfig, manual, (f, it) => wireTsconfig(cwd, tsconfig, f, it, true, i.sharedTheme === true ? [] : [TOKENS], i.outDir)) ?? false;
+    if (i.framework === "vite") aliasRead = part("vite.config", `add resolve.alias["${ALIAS}"]`, (f, it) => wireVite(ts, cwd, f, it, i.outDir)) ?? false;
   }
 
   part("entry", "import the theme's CSS", (f, it) => wireEntry(i, aliasRead, f, it));

@@ -4,7 +4,8 @@
 // to keep the output fresh and the lines the app still needs. The app wiring (step 197, M1.T8.S15) is planned in `wire.ts`: for a single app built to CSS the scripts (`prepare`, `prebuild`, `pretypecheck`, `theme:build`, the `dev`
 // wrapper), the `@refract-theme` alias and the token types in the tsconfig, `resolve.alias` for Vite, the CSS import, the ignores and `sort-keys` are each listed with the lines they add before anything is written (`--dry-run`
 // writes nothing), and a re-run finds them "present" and changes nothing. What could not be wired (an unknown entry, a config of another shape) stays a "do this yourself for now" line naming the file. Other adapters and
-// headless libraries keep the old printed lines; SCSS and styled-components wiring and the unlayered-rules warning are M1.T8.S5's (part b). Monorepos (`--theme`/`--app`, step 198a, M1.T8.S5 part a) are below.
+// headless libraries keep the old printed lines; SCSS and styled-components wiring are later steps'. Step 198b (`wire-more.ts`, run after `planWiring` by `planApp`) adds Jest's `moduleNameMapper` and style stub, the warning about unlayered element rules in the app's stylesheets, the
+// `.dockerignore` warnings (init writes no line, Q1102) and, for a config with `link: true`, the linked devDependency with the printed bundler helper lines. Monorepos (`--theme`/`--app`, step 198a, M1.T8.S5 part a) are below.
 //
 // Rules decided here for monorepos (step 198a; ADR 0006 decision 1):
 //  - `init --theme packages/ui` (a bare `--theme` is `packages/ui`) wires the theme package: the core and the CSS adapter as its dev dependencies, `theme.ts` (kept when a theme file exists), its own tolerant `prepare`
@@ -55,6 +56,15 @@ import { resolveConfig } from "../config.js";
 import type { Message } from "../config.js";
 import { CONFIG_FILES, loadConfig } from "./config.js";
 import { planThemePackage, planWiring, workspaceSpec } from "./wire.js";
+import type { WireInput, WirePlan } from "./wire.js";
+import { outInfo, planMore } from "./wire-more.js";
+
+/** The wiring of an app: step 197's plan, then step 198b's (Jest, unlayered rules, `.dockerignore`, `link: true`) built on it. */
+const planApp = async (i: WireInput): Promise<WirePlan> => {
+  const info = await outInfo(i.cwd, i.pkg);
+  const full: WireInput = { ...i, ...(info.outDir !== undefined && { outDir: info.outDir }), ...(info.link !== undefined && { link: info.link }) };
+  return planMore(full, await planWiring(full));
+};
 
 /** Test hooks of `init` (MainOptions.init): what runs an install command, and the user agent to read. */
 export interface InitHooks {
@@ -740,7 +750,8 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
       let themeDep: { name: string; spec: string } | undefined;
       if (themeName !== undefined && tdir !== a.dir) themeDep = { name: themeName, spec: workspaceSpec({ cwd: a.dir, pkg: a.pkg, manager: m.manager, ...(m.root !== undefined && { root: m.root }) }) };
       else if (tdir !== a.dir) changes.push({ kind: "warn", what: `the theme package ${pathIn(cwd, tdir)} has no name: ${pathIn(cwd, a.dir)} cannot depend on it, so a task runner sees no edge` });
-      const w = await planWiring({ cwd: a.dir, pkg: a.pkg, framework, ...(router !== undefined && { router }), manager: m.manager, exec: execOf(m.manager), ...(m.root !== undefined && { root: m.root }), ...(hooks.noTypescript === true && { noTypescript: true }), ...(sharedTheme && { sharedTheme: true }), ...(themeDep !== undefined && { themeDep }) });
+      const buildInputs = [...new Set([actual, themeFile, join(a.dir, "refract.config.ts")])];
+      const w = await planApp({ cwd: a.dir, pkg: a.pkg, framework, ...(router !== undefined && { router }), manager: m.manager, exec: execOf(m.manager), ...(m.root !== undefined && { root: m.root }), ...(hooks.noTypescript === true && { noTypescript: true }), ...(sharedTheme && { sharedTheme: true }), ...(themeDep !== undefined && { themeDep }), buildInputs });
       wired(w.items, changes);
       for (const [k, v] of w.files) writes.set(k, v);
       out.push({ path: pathIn(cwd, a.dir), role: "app", framework, packageManager: m.manager, prefix, changes, writes, ...(install !== undefined && { install }) });
@@ -761,17 +772,19 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
   const shown = (p: PackagePlan): Change[] => p.changes.map((c) => (c.kind === "write" || c.kind === "edit" ? { ...c, path: at(p, c.path) } : c.kind === "keep" && c.path !== undefined ? { ...c, path: at(p, c.path) } : c));
   const flat = [...plans.flatMap(shown), ...extra];
   const nothingToDo = plans.every((p) => p.writes.size === 0 && p.install === undefined);
+  const warnings = flat.filter((c) => c.kind === "warn").length;
   const result: Record<string, unknown> = {
     monorepo: true,
     packageManager: plans[0]!.packageManager,
     packages: plans.map((p) => ({ path: p.path, role: p.role, ...(p.framework !== undefined && { framework: p.framework }), packageManager: p.packageManager, ...(p.prefix !== undefined && { prefix: p.prefix }), changes: shown(p) })),
     changes: flat,
     dryRun: flags.dryRun,
-    ...(nothingToDo && { nothingToDo: true }),
+    ...(nothingToDo && warnings === 0 && { nothingToDo: true }),
+    ...(warnings > 0 && { warnings }),
   };
   const heading = (p: PackagePlan): string => `${p.path}  (${p.role === "theme" ? "theme package" : `app: ${p.framework === "next" ? "Next.js" : (NAMES[p.framework!] ?? (p.framework === "vite" ? "Vite" : "a plain project"))}`}, ${p.packageManager}${p.prefix !== undefined ? `, prefix: ${p.prefix}` : ""})`;
   if (!ctx.json) {
-    io.stdout.write(`refract init: ${nothingToDo ? "nothing to do: everything is present\n" : "a monorepo\n"}${plans.map((p) => `${heading(p)}\n${shown(p).map((c) => `  ${describe(c)}`).join("\n")}\n`).join("")}${extra.map((c) => `${describe(c)}\n`).join("")}`);
+    io.stdout.write(`refract init: ${nothingToDo ? `nothing to ${warnings > 0 ? "change" : "do"}: everything is present\n` : "a monorepo\n"}${plans.map((p) => `${heading(p)}\n${shown(p).map((c) => `  ${describe(c)}`).join("\n")}\n`).join("")}${extra.map((c) => `${describe(c)}\n`).join("")}`);
     if (flags.dryRun) io.stdout.write("dry run: nothing installed or written\n");
   }
   if (flags.dryRun || nothingToDo) return ctx.json ? ctx.finish(0, [], result) : 0;
@@ -921,20 +934,22 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   let wired = false;
   const todo: Change[] = [];
   if (flags.adapter === "css" && framework !== "library") {
-    const plan = await planWiring({ cwd, pkg, framework, ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }) });
+    const plan = await planApp({ cwd, pkg, framework, ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }), ...(needConfig && configs.length === 0 && { writesConfig: true }) });
     wiredFiles = plan.files;
     wired = true;
     for (const it of plan.items) {
       if (it.kind === "not-yet") todo.push({ kind: "not-yet", what: it.what, step: STEP });
+      else if (it.kind === "warn") todo.push(it);
       else changes.push(it);
     }
   } else todo.push(...notYet(framework, router, cwd));
   const nothingToDo = !flags.force && themeKept && built && changes.every((c) => c.kind === "keep");
+  const warnings = todo.filter((c) => c.kind === "warn").length;
   if (nothingToDo) {
     if (!ctx.json) {
-      io.stdout.write(`nothing to do: ${themes[0]} exists, the packages are installed and ./refract/ is built\n${changes.filter((c) => c.kind === "keep" && c.path !== themes[0] && c.package === undefined).map((c) => `  ${describe(c)}\n`).join("")}${todo.map((c) => `${describe(c)}\n`).join("")}`);
+      io.stdout.write(`nothing to ${warnings > 0 ? "change" : "do"}: ${themes[0]} exists, the packages are installed and ./refract/ is built\n${changes.filter((c) => c.kind === "keep" && c.path !== themes[0] && c.package === undefined).map((c) => `  ${describe(c)}\n`).join("")}${todo.map((c) => `${describe(c)}\n`).join("")}`);
     }
-    return ctx.finish(0, [], { ...base, changes: [...changes, ...todo], nothingToDo: true });
+    return ctx.finish(0, [], { ...base, changes: [...changes, ...todo], ...(warnings === 0 && { nothingToDo: true }), ...(warnings > 0 && { warnings }) });
   }
   changes.push({ kind: "build", command: "refract build" });
   changes.push(...todo);
@@ -982,7 +997,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
         if (!existsSync(join(cwd, rel))) put(rel, readFileSync(join(starter.dir, basename(t)), "utf8"));
       }
     // planned again from the files now: the install changed package.json since the plan above
-    if (wiredFiles.size > 0 && flags.adapter === "css" && framework !== "library") wiredFiles = (await planWiring({ cwd, pkg: readJson(pkgFile) ?? pkg, framework, ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }) })).files;
+    if (wiredFiles.size > 0 && flags.adapter === "css" && framework !== "library") wiredFiles = (await planApp({ cwd, pkg: readJson(pkgFile) ?? pkg, framework, ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }) })).files;
     for (const [rel, text] of wiredFiles) put(rel, text);
   } catch (e) {
     return ctx.finish(1, [msg("cli.init-write-failed", `could not write: ${e instanceof Error ? e.message : String(e)}${written.length > 0 ? ` (written before it: ${written.join(", ")})` : " (nothing was written)"}`, "fix the folder or its permissions, then run refract init again: it keeps what exists")], result);
