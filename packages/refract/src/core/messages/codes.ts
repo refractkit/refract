@@ -214,6 +214,11 @@ export const CODES = {
   "cli.package-version": code("warning", "cli", "package-version"),
   "cli.internal": code("error", "cli", "internal"),
   "cli.not-yet": code("error", "cli", "not-yet"),
+  "project.stale": code("error", "project", "stale"),
+  "project.folder-missing": code("error", "project", "folder-missing"),
+  "project.folder-ignored": code("error", "project", "folder-ignored"),
+  "project.dockerignore": code("warning", "project", "dockerignore"),
+  "project.line-endings": code("error", "project", "line-endings"),
 } as const satisfies Record<string, CodeInfo>;
 
 export type Code = keyof typeof CODES;
