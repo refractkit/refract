@@ -324,7 +324,7 @@ export const RefractConfig = def("RefractConfig", () =>
       link: opt(choice([[{ type: "boolean" }, lit(true, { msg: () => ({ problem: "link: false is not a choice", fix: "remove link" }) })], [{ type: "string" }, nonEmpty("a package name", 'write the package name ("@acme/theme"), or true')]], { expect: "true or a package name" })),
       package: opt(nonEmpty("a package name", 'write the package name ("@acme/theme")')),
       fontsBase: opt(nonEmpty("a base", 'write the base the font files load from ("https://cdn.example.com/fonts")')),
-      content: opt(arr(nonEmpty("a file glob", 'write a glob ("./src/**/*.tsx")'), { minItems: { n: 1, msg: { problem: "content is empty", fix: "list a glob, or remove the key" } } })),
+      content: opt(arr(nonEmpty("a file glob", 'write a glob ("./src/**/*.tsx")'))),
       additions: opt(oneOf(["note", "error"])),
       brands: opt(oneOf(["mode", "island"])),
       themes: opt(Themes),

@@ -74,7 +74,6 @@ describe("1. the grammar: shapes", () => {
       ["package", ["a"]],
       ["fontsBase", 1],
       ["content", "./src/**"],
-      ["content", []],
       ["content", [""]],
       ["additions", "strict"],
       ["brands", "modes"],
@@ -91,6 +90,9 @@ describe("1. the grammar: shapes", () => {
       expect(errors(ms).length, `${k}: ${JSON.stringify(v)}`).toBeGreaterThan(0);
       expect(ms.every((m) => m.path === k || m.path.startsWith(`${k}[`) || m.path.startsWith(`${k}.`)), `${k} paths`).toBe(true);
     }
+  });
+  it("content: [] is allowed: it turns the scan off (Q1086)", () => {
+    expect(errors(checkConfig({ content: [] }))).toEqual([]);
   });
   it("the config is an object", () => {
     for (const v of [null, [], "css", 3]) expect(codes(checkConfig(v)), String(v)).toEqual(["shape.wrong-form"]);

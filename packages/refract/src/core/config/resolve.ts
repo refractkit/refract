@@ -11,8 +11,13 @@
 //  - `link` applies to the first unscoped theme only, and its alias is the linked package's name; `package` is top-level (the first theme) or per entry. The alias is never taken
 //    from `package`. Under `link` or `package` the first theme's default `out` is `theme/out` and the package is written at `<out>/manifest` (`packageDir`).
 //  - an adapter instance with no `theme` builds every unscoped theme that has a folder (`themes`); a theme with none of out/alias/package that some instance names has no folder.
-//  - `tokens` of an instance: its value, else `all` when a theme it builds has `package` or `link` or the config has no `content`, else `used` (ADR 0007 decision 8); an explicit `used` with no `content` is a note and `all`.
-//  - a theme's `include` (paths and globs of include files) and `content` are read by the CLI.
+//  - `tokens` of an instance: its value, else `all` when a theme it builds has `package` or `link` or there is no scan (`content: []`, or `noScan`), else `used` (ADR 0007 decision 8, Q1086); an explicit `used` or `keep` with no scan is a note and `all`.
+//  - a theme's `include` (paths and globs of include files) and `content` are read by the CLI. Both have a default (ADR 0006 decision 2, Q1082): the FIRST unscoped theme entry, when it writes no `include`,
+//    takes DEFAULT_INCLUDE (`includeDefault: true`; Q1085: no other entry does, and the CLI never takes a theme file, or a file an `extends` reaches, as a partial); a scoped child never does, it is built by
+//    its parent. A config that writes no `content` scans the whole project (Q1083): `contentDefault: true` and `content: []`; the globs are only ever the ones written, and they ADD to the project (Q1087). `content: []` written turns the scan
+//    off (Q1086). Core reads no disk, so the marks are the whole of its part: the CLI lists the files, and a default that finds no file is silent and no scan (`noScan`, below); a written glob keeps its warning.
+//  - `noScan` (ResolveOptions): the build has no scan to read (the CLI found no file, or `content: []`, or a build in memory): the default `tokens` is `all`, and a `tokens: "used"` or `{ keep }` that was written is a
+//    `config.tokens-used-without-scan` note and `all`.
 import { CODES } from "../messages/index.js";
 import type { Level, Message } from "../messages/index.js";
 import { formatPath, nearest } from "../schema/index.js";
@@ -30,6 +35,8 @@ const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !
 export const LINK_NAME = "@refractkit/manifest";
 /** The prefix when there is no `package.json` name (ADR 0006 decision 1: `rf`). */
 export const FALLBACK_PREFIX = "rf";
+/** The `include` of the first unscoped theme entry when it writes none: the co-located partials (ADR 0006 decision 2, Q1082, Q1085). */
+export const DEFAULT_INCLUDE: readonly string[] = ["src/**/*.theme.ts"];
 const PREFIX_OK = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
 export interface ResolveOptions {
@@ -47,6 +54,8 @@ export interface ResolveOptions {
   brands?: Readonly<Record<string, readonly string[]>>;
   /** Put on every message. */
   file?: string;
+  /** There is no scan of the content to trim by (the CLI read no file, or the config says `content: []`, or the build is in memory): `tokens` defaults to `all`, and a written `used` or `keep` is a note. */
+  noScan?: boolean;
 }
 
 export type MessageLevel = "off" | "note" | "warning" | "error";
@@ -58,8 +67,10 @@ export interface ResolvedTheme {
   /** `unscoped` builds its own output; `island` and `mode` print into the output of `builtBy` (ADR 0001 §9). */
   kind: "unscoped" | "island" | "mode";
   selector?: string;
-  /** The partials, skipped until they are built. */
+  /** The partials, skipped until they are built. The first unscoped entry that writes none takes DEFAULT_INCLUDE. */
   include: readonly string[];
+  /** `include` is the default, not written: a glob that matches nothing is silent. */
+  includeDefault: boolean;
   /** The output folder (normalised, relative to the config) and the import alias; none for a scoped child, and for an entry only adapter instances name. */
   out?: string;
   alias?: string;
@@ -113,7 +124,10 @@ export interface ResolvedConfig {
   link?: string;
   package?: string;
   fontsBase?: string;
+  /** The globs written in `content`; none when it is not written (the default scans the whole project, `contentDefault`) or is `[]` (no scan). */
   content: readonly string[];
+  /** `content` is not written: the CLI scans every text file of the project, and treats a project with none as no scan. */
+  contentDefault: boolean;
   additions: "note" | "error";
   brands: "mode" | "island";
   themes: readonly ResolvedTheme[];
@@ -217,11 +231,13 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
   const namedByInstance = new Set(instances.flatMap((a) => (isRec(a) && typeof a["theme"] === "string" ? [a["theme"]] : [])));
 
   const themes: ResolvedTheme[] = rows.map(({ i, r, name, kind }) => {
+    const isDefaultOwner = kind === "unscoped" && firstUnscoped?.i === i;
     const base = {
       name,
       theme: r["theme"] as string | Rec,
       kind,
-      include: (r["include"] as string[] | undefined) ?? [],
+      include: (r["include"] as string[] | undefined) ?? (isDefaultOwner ? [...DEFAULT_INCLUDE] : []),
+      includeDefault: r["include"] === undefined && isDefaultOwner,
       linked: false,
       additions: (r["additions"] as "note" | "error" | undefined) ?? topAdditions,
       brands: (r["brands"] as "mode" | "island" | undefined) ?? topBrands,
@@ -301,7 +317,10 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
       add("name.clash", ["themes", themes.indexOf(t), "name"], `the island ${t.name} has the name of a brand of ${t.builtBy}: both are values of data-${prefix === "" ? "" : `${prefix}-`}brand`, "rename the island or the brand");
 
   // ---- content and include (both read by the CLI)
+  const contentDefault = w["content"] === undefined;
   const content = (w["content"] as string[] | undefined) ?? [];
+  // a scan is expected when `content` lists globs or is not written (the whole project); `content: []` and a run that found nothing to read are no scan
+  const scanning = options.noScan !== true && (contentDefault || content.length > 0);
 
   // ---- adapter instances (short forms expanded)
   // An instance that names no theme builds every unscoped theme that has a folder; one that names a theme builds that one.
@@ -317,9 +336,9 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
     const published = themes.some((t) => builds.includes(t.name) && (t.package !== undefined || t.linked));
     const keep = typeof tokens === "object" ? tokens.keep : undefined;
     const asked = tokens === "used" || keep !== undefined;
-    if (asked && content.length === 0)
-      add("config.tokens-used-without-scan", ["adapters", i, "tokens"], `tokens: ${keep === undefined ? '"used"' : "{ keep }"} is set on ${instanceName(use, name)} and the config has no content to scan: every token is printed`, "list the files that read the variables in content, or remove tokens");
-    const resolvedTokens: "used" | "all" = asked ? (content.length === 0 ? "all" : "used") : tokens === "all" || published || content.length === 0 ? "all" : "used";
+    if (asked && !scanning)
+      add("config.tokens-used-without-scan", ["adapters", i, "tokens"], `tokens: ${keep === undefined ? '"used"' : "{ keep }"} is set on ${instanceName(use, name)} and there is no scan of the content to read (${options.noScan === true ? "no file was read" : "content is []"}): every token is printed`, "write content: the files that read the variables (the default is the whole project), or remove tokens");
+    const resolvedTokens: "used" | "all" = asked ? (scanning ? "used" : "all") : tokens === "all" || published || !scanning ? "all" : "used";
     return {
       use,
       name: instanceName(use, name),
@@ -387,6 +406,7 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
       ...(topPackage !== undefined && { package: topPackage }),
       ...(typeof w["fontsBase"] === "string" && { fontsBase: w["fontsBase"] }),
       content,
+      contentDefault,
       additions: topAdditions,
       brands: topBrands,
       themes,

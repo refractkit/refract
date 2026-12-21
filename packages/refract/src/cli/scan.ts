@@ -1,7 +1,17 @@
-// The content scan (ADR 0007 decision 8, Q1008, Q1032): the files the config's `content` globs list, read for the custom properties they name. It is the Node side's job: core's `build` runs in a
-// browser and never reads a disk, so the CLI hands it `BuildOptions.scan`. A name is found wherever it is written (`var(--x-a)`, `getPropertyValue("--x-a")`, `bg-(--x-a)`), not only inside `var(`.
-// M2.5: a utility class found in these files joins the scan here.
-import { globSync, readFileSync, statSync } from "node:fs";
+// The content scan (ADR 0007 decision 8, Q1008, Q1032): the files read for the custom properties they name. It is the Node side's job: core's `build` runs in a browser and never reads a disk, so the CLI hands it
+// `BuildOptions.scan`. A name is found wherever it is written (`var(--x-a)`, `getPropertyValue("--x-a")`, `bg-(--x-a)`), not only inside `var(`. M2.5: a utility class found in these files joins the scan here.
+//
+// The files (ADR 0006 decision 2, Q1083, Q1087, Q1088; Tailwind v4's rules): the PROJECT (`scanAll`) is every text file under the folder the build runs against, and a written `content` ADDS to it:
+//  - the lister: in a git work tree `git ls-files -co --exclude-standard -z` run in that folder decides (tracked and untracked, never ignored, paths relative to the folder; a tracked `.storybook/` is read, `.git`
+//    never; a submodule is one entry that is no file, so its files are not read). Without git, or when it fails, a walk: never `node_modules`, a dot-folder, an output folder or a build folder (`dist`, `build`, `.next`,
+//    `out`), and what the folder's own `.gitignore` names. The check line names the lister (`git` or `walk`).
+//  - never read, whatever the lister says: `node_modules`, `.git`, the output folders, files with a known binary extension (images, fonts, archives, lock files), a file with a NUL byte in its first 8 KB, a file over 1 MB.
+//  - a written entry is a glob (a folder is its files) relative to the folder; it may point into `node_modules` or outside the folder (`../ui/src`) and is honoured there, with no size limit; a `!glob` entry leaves matching
+//    files out of the whole scan; a written glob that matches nothing is reported by the caller.
+// `scanContent` is the written globs alone (no project). A watch run passes a cache so a rebuild reads only the files that changed.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { closeSync, globSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { matchesGlob, resolve } from "node:path";
 
 export interface Scan {
@@ -15,11 +25,21 @@ export interface Scan {
   partial: { file: string; text: string }[];
   /** The globs that matched no file, as written. */
   unmatched: string[];
+  /** The files read (relative to the folder, `/` separators) with the hash of what was read (a watch run only, else ""): the watcher's sources, so an edit to one rebuilds. */
+  read: { file: string; hash: string; stamp: string }[];
+  /** What listed the project's files: `git`, or `walk`. Absent for `scanContent`. */
+  lister?: "git" | "walk";
 }
 
 const NAME = "[\\p{L}\\p{N}_-]";
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const GLOB = /[*?[\]{}()!]/;
+const slash = (p: string): string => p.replace(/\\/g, "/");
+export const BUILD_FOLDERS = ["dist", "build", ".next", "out"];
+/** Files that are not text whatever their first bytes: not read at all. */
+const BINARY = /\.(?:png|jpe?g|gif|webp|avif|ico|icns|bmp|tiff?|psd|woff2?|ttf|otf|eot|zip|gz|tgz|bz2|xz|7z|rar|jar|pdf|mp[34]|m4[av]|mov|avi|webm|wav|ogg|flac|wasm|exe|dll|so|dylib|node|class|sqlite3?|db|lock|lockb|tsbuildinfo|map)$|(?:^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|npm-shrinkwrap\.json)$|\.timestamp-\d+/i;
+/** A path (relative to the folder) the project scan never reads, and the watcher never counts as a new file: a known binary or a build's temporary file. */
+export const binaryPath = (p: string): boolean => BINARY.test(slash(p));
 
 /** `content` as globs: an entry that is a folder is the folder's files (`src` is `src/**\/*`). */
 export function contentGlobs(dir: string, content: readonly string[]): string[] {
@@ -35,49 +55,214 @@ export function contentGlobs(dir: string, content: readonly string[]): string[] 
 }
 
 export const skipped = (p: string): boolean => p.split(/[\\/]/).some((s) => s === "node_modules" || s === ".git");
+const clean = (p: string): string => slash(p).replace(/^\.\//, "");
+const inOutput = (f: string, out: readonly string[]): boolean => out.some((o) => f === o || f.startsWith(`${o}/`));
+const outputs = (skip: readonly string[]): string[] => skip.map((f) => clean(f).replace(/\/+$/, "")).filter((f) => f !== "" && f !== ".");
 
-/**
- * Expands `content` (relative to `dir`; a glob starting with `!` leaves files out; `skip` are folders, relative to `dir`, that are never read: the build's own output), reads each text file once and collects the
- * `--<prefix>-…` names in it. `node_modules` and files with a NUL byte in their first 8 KB are skipped.
- */
-export function scanContent(dir: string, content: readonly string[], prefix: string, skip: readonly string[] = []): Scan {
+/** The size and modified time of a file as the scan took them. */
+export const stampOf = (abs: string): string | undefined => {
+  try {
+    const st = statSync(abs, { bigint: true });
+    return `${st.size}:${st.mtimeNs}`;
+  } catch {
+    return undefined;
+  }
+};
+
+/** What a watch run remembers of a file, by path and prefix: it is read again only when its size or modified time changed, and never for a file that triggered the run. */
+export type ScanCache = Map<string, { stamp: string; hash: string; names: string[]; partial: string[] }>;
+const MAX_BYTES = 1024 * 1024;
+const HEAD = 8192;
+
+interface Listed {
+  file: string;
+  /** Written by the config: no size limit, no binary extension. */
+  written: boolean;
+}
+function readFiles(dir: string, list: readonly Listed[], prefix: string, unmatched: string[], cache: ScanCache | undefined): Scan {
   const lead = prefix === "" ? "--" : `--${prefix}-`;
   const re = new RegExp(`(?<!${NAME})${escape(lead)}${NAME}*`, "gu");
-  const globs = contentGlobs(dir, content);
-  const negated = globs.filter((g) => g.startsWith("!")).map((g) => g.slice(1).replace(/^\.\//, ""));
-  const out = skip.map((f) => f.replace(/^\.\//, "").replace(/\/+$/, "")).filter((f) => f !== "" && f !== ".");
-  const files = new Set<string>();
-  const unmatched: string[] = [];
-  for (const glob of globs.filter((g) => !g.startsWith("!"))) {
-    const found = globSync(glob.replace(/^\.\//, ""), { cwd: dir, exclude: (p: string) => skipped(String(p)) }).filter((f) => !skipped(f) && !out.some((o) => f === o || f.startsWith(`${o}/`)) && !negated.some((x) => matchesGlob(f, x)));
-    if (found.length === 0) unmatched.push(glob);
-    for (const f of found) files.add(f);
-  }
   const vars = new Set<string>();
   const where: Record<string, string> = {};
   const partial: Scan["partial"] = [];
+  const done: Scan["read"] = [];
+  const touched = new Set<string>();
   let read = 0;
-  for (const f of [...files].sort()) {
-    let bytes: Buffer;
+  for (const { file: f, written } of list) {
+    const abs = resolve(dir, f);
+    const key = `${prefix}\0${abs}`;
+    let names: string[];
+    let partials: string[];
+    let hash: string;
+    let stamp: string;
     try {
-      if (!statSync(resolve(dir, f)).isFile()) continue;
-      bytes = readFileSync(resolve(dir, f));
+      const st = statSync(abs, { bigint: true });
+      if (!st.isFile()) continue;
+      if (!written && (st.size > BigInt(MAX_BYTES) || binaryPath(f))) continue;
+      stamp = `${st.size}:${st.mtimeNs}`;
+      const hit = cache?.get(key);
+      if (hit !== undefined && hit.stamp === stamp) {
+        ({ names, partial: partials, hash } = hit);
+      } else {
+        let bytes: Buffer;
+        const fd = openSync(abs, "r");
+        try {
+          const head = Buffer.alloc(Math.min(HEAD, Number(st.size)));
+          const n = readSync(fd, head, 0, head.length, 0);
+          if (head.subarray(0, n).includes(0)) continue; // not text
+          bytes = Number(st.size) <= HEAD ? head.subarray(0, n) : readFileSync(abs);
+        } finally {
+          closeSync(fd);
+        }
+        names = [];
+        partials = [];
+        for (const m of bytes.toString("utf8").matchAll(re)) (m[0].endsWith("-") ? partials : names).push(m[0]);
+        hash = cache === undefined ? "" : createHash("sha1").update(bytes).digest("hex");
+        cache?.set(key, { stamp, hash, names, partial: partials });
+      }
     } catch {
       continue; // a folder the glob matched, or a file that went away
     }
-    if (bytes.subarray(0, 8192).includes(0)) continue; // not text
+    touched.add(key);
     read++;
-    const said = new Set<string>();
-    for (const m of bytes.toString("utf8").matchAll(re)) {
-      const name = m[0];
-      if (name.endsWith("-")) {
-        if (!said.has(name)) partial.push({ file: f, text: name });
-        said.add(name);
-        continue;
-      }
+    done.push({ file: f, hash, stamp });
+    for (const name of names) {
       vars.add(name);
       where[name] ??= f;
     }
+    for (const text of new Set(partials)) partial.push({ file: f, text });
   }
-  return { files: read, vars: [...vars].sort(), where, partial, unmatched };
+  // what is no longer listed is forgotten
+  if (cache !== undefined) for (const k of cache.keys()) if (k.startsWith(`${prefix}\0`) && !touched.has(k)) cache.delete(k);
+  return { files: read, vars: [...vars].sort(), where, partial, unmatched, read: done };
 }
+
+/** The files the written globs name (relative to `dir`, `..` allowed), and the globs that matched none; `!` entries are returned as matchers. */
+function writtenFiles(dir: string, content: readonly string[], skip: readonly string[]): { files: string[]; unmatched: string[]; negated: string[] } {
+  const globs = contentGlobs(dir, content);
+  const negated = globs.filter((g) => g.startsWith("!")).map((g) => clean(g.slice(1)));
+  const out = outputs(skip);
+  const files = new Set<string>();
+  const unmatched: string[] = [];
+  for (const glob of globs.filter((g) => !g.startsWith("!"))) {
+    const entry = clean(glob);
+    // an entry that names node_modules (or .git) is honoured there; any other never walks into them
+    const into = entry.split("/").includes("node_modules");
+    const found = globSync(entry, { cwd: dir, exclude: (p: string) => (into ? false : skipped(String(p))) }).map(slash).filter((f) => (into || !skipped(f)) && !inOutput(f, out) && !negated.some((x) => matchesGlob(f, x)));
+    if (found.length === 0) unmatched.push(glob);
+    for (const f of found) files.add(f);
+  }
+  return { files: [...files], unmatched, negated };
+}
+
+/** The written `content` alone: expands the globs (a `!` entry leaves files out; `skip` are the output folders), reads each text file once and collects the `--<prefix>-…` names in it. */
+export function scanContent(dir: string, content: readonly string[], prefix: string, skip: readonly string[] = [], cache?: ScanCache): Scan {
+  const w = writtenFiles(dir, content, skip);
+  return readFiles(dir, w.files.sort().map((file) => ({ file, written: true })), prefix, w.unmatched, cache);
+}
+
+// ---- the project
+
+/** A `.gitignore` as a test of a path (relative to the folder, `/` separators); the folder's own file only. */
+function gitignore(dir: string): (rel: string, isDir: boolean) => boolean {
+  let text: string;
+  try {
+    text = readFileSync(resolve(dir, ".gitignore"), "utf8");
+  } catch {
+    return () => false;
+  }
+  const rules = text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+$/, ""))
+    .filter((l) => l !== "" && !l.startsWith("#"))
+    .map((l) => {
+      const neg = l.startsWith("!");
+      let p = neg ? l.slice(1) : l;
+      const dirOnly = p.endsWith("/");
+      p = p.replace(/\/+$/, "");
+      const anchored = p.startsWith("/") || p.includes("/");
+      return { neg, dirOnly, anchored, pattern: p.replace(/^\//, "") };
+    });
+  // an ignored folder is not entered, so only the path itself is tested; a pattern with no slash names a basename at any depth
+  return (rel, isDir) => {
+    let ignored = false;
+    for (const r of rules) {
+      if (r.dirOnly && !isDir) continue;
+      const hit = r.anchored ? matchesGlob(rel, r.pattern) : matchesGlob(rel.slice(rel.lastIndexOf("/") + 1), r.pattern);
+      if (hit) ignored = !r.neg;
+    }
+    return ignored;
+  };
+}
+
+const hiddenWalk = (p: string): boolean => p.split("/").some((s) => s === "node_modules" || s.startsWith(".") || BUILD_FOLDERS.includes(s));
+
+/** The folders a walk reads: never `node_modules`, a dot-folder, a build folder, an output folder or an ignored one. */
+function walk(dir: string, skip: readonly string[]): { files: string[]; folders: string[] } {
+  const out = outputs(skip);
+  const ignored = gitignore(dir);
+  const files: string[] = [];
+  const folders: string[] = [];
+  const go = (rel: string): void => {
+    let entries;
+    try {
+      entries = readdirSync(rel === "" ? dir : resolve(dir, rel), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const f = rel === "" ? e.name : `${rel}/${e.name}`;
+      if (hiddenWalk(f) || inOutput(f, out)) continue;
+      if (e.isDirectory()) {
+        if (ignored(f, true)) continue;
+        folders.push(f);
+        go(f);
+      } else if (e.isFile() && !ignored(f, false)) files.push(f);
+    }
+  };
+  go("");
+  return { files: files.sort(), folders };
+}
+
+/** The project's files and what listed them. `git ls-files -co --exclude-standard -z` in a git work tree (paths below the folder), else a walk. */
+export function projectFiles(dir: string, skip: readonly string[] = []): { files: string[]; lister: "git" | "walk" } {
+  const out = outputs(skip);
+  try {
+    const text = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: dir, stdio: ["ignore", "pipe", "ignore"], maxBuffer: 512 * 1024 * 1024 }).toString("utf8");
+    const files = [...new Set(text.split("\0").filter((f) => f !== ""))].filter((f) => !skipped(f) && !inOutput(f, out)).sort();
+    return { files, lister: "git" };
+  } catch {
+    return { files: walk(dir, skip).files, lister: "walk" };
+  }
+}
+
+/** The folders a watcher stands in for the project scan: every folder a walk reaches (an empty one too, so a file made in it is seen), and those of the listed files. */
+export function projectFolders(dir: string, skip: readonly string[], listed: readonly string[]): string[] {
+  const all = new Set<string>(walk(dir, skip).folders.map((f) => resolve(dir, f)));
+  for (const f of listed) {
+    const i = f.lastIndexOf("/");
+    if (i > 0) all.add(resolve(dir, f.slice(0, i)));
+  }
+  all.add(resolve(dir));
+  return [...all];
+}
+
+/**
+ * The whole scan (Q1083, Q1087): the project's text files plus the written globs, minus the `!` entries. `cache` is a watch run's.
+ */
+export function scanAll(dir: string, content: readonly string[], prefix: string, skip: readonly string[] = [], cache?: ScanCache): Scan {
+  const project = projectFiles(dir, skip);
+  const w = writtenFiles(dir, content, skip);
+  const seen = new Set<string>();
+  const list: Listed[] = [];
+  for (const file of w.files.sort()) {
+    seen.add(file);
+    list.push({ file, written: true });
+  }
+  for (const file of project.files) if (!seen.has(file) && !w.negated.some((x) => matchesGlob(file, x))) list.push({ file, written: false });
+  list.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+  return { ...readFiles(dir, list, prefix, w.unmatched, cache), lister: project.lister };
+}
+
+/** Whether a path (relative to the folder) is one the project scan never reads, so a new file at it is no change: under `node_modules` or a dot-folder, or a known binary or temporary file. */
+export const notProject = (p: string): boolean => p.split(/[\\/]/).some((s) => s === "node_modules" || s.startsWith(".")) || binaryPath(p);

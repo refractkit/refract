@@ -31,15 +31,24 @@ describe("1. resolve: the default of `tokens` per instance", () => {
     const c = resolveConfig({ content: ["./a"], themes: [{ theme: "./a.ts" }, { name: "b", theme: "./b.ts", package: "@acme/b" }], adapters: [{ use: "css", name: "css", theme: "b" }, { use: "css", name: "app", theme: "a" }] }, acme).config!;
     expect(c.adapters.map((a) => [a.name, a.tokens])).toEqual([["css", "all"], ["app", "used"]]);
   });
-  it("empty content: all", () => {
-    expect(instance({}).tokens).toBe("all");
+  it("no content written: the whole project is scanned, so used (build is told noScan when the CLI read no file, Q1083); content: [] is no scan: all", () => {
+    expect(instance({}).tokens).toBe("used");
+    expect(instance({ content: [] }).tokens).toBe("all");
+    const noScan = resolveConfig({}, { ...acme, noScan: true }).config!;
+    expect(noScan.adapters[0]!.tokens).toBe("all");
+    expect(instance({ package: "@acme/t" }).tokens).toBe("all");
   });
-  it("an explicit value wins, except used with no content: a note, and all", () => {
+  it("an explicit value wins; a written used is a note when there is no scan (content: [], or none read), not otherwise", () => {
     expect(instance({ content: ["./a"], adapters: [{ use: "css", tokens: "all" }] }).tokens).toBe("all");
     expect(instance({ content: ["./a"], package: "@acme/t", adapters: [{ use: "css", tokens: "used" }] }).tokens).toBe("used");
     const r = resolveConfig({ adapters: [{ use: "css", tokens: "used" }] }, acme);
-    expect(r.messages).toMatchObject([{ code: "config.tokens-used-without-scan", level: "note", path: "adapters[0].tokens" }]);
-    expect(r.config!.adapters[0]!.tokens).toBe("all");
+    expect(r.messages).toEqual([]);
+    expect(r.config!.adapters[0]!.tokens).toBe("used");
+    for (const w of [{ content: [] }, {}]) {
+      const n = resolveConfig({ ...w, adapters: [{ use: "css", tokens: "used" }] }, { ...acme, ...("content" in w ? {} : { noScan: true }) });
+      expect(n.messages).toMatchObject([{ code: "config.tokens-used-without-scan", level: "note", path: "adapters[0].tokens" }]);
+      expect(n.config!.adapters[0]!.tokens).toBe("all");
+    }
   });
   it("tokens is not an adapter option: the instance's options do not hold it", () => {
     expect(instance({ content: ["./a"], adapters: [{ use: "css", tokens: "used" }] }).options).not.toHaveProperty("tokens");
@@ -117,12 +126,15 @@ describe("2. the read set, on a small theme", () => {
 });
 
 describe("2b. keep, and the build with no scan (step 184c)", () => {
-  it("tokens: { keep } resolves like used, and is the note and all with no content", () => {
+  it("tokens: { keep } resolves like used, with the written content or the default", () => {
     const c = instance({ content: ["./a"], adapters: [{ use: "css", tokens: { keep: ["colors.**"] } }] });
     expect(c).toMatchObject({ tokens: "used", keep: ["colors.**"] });
     const r = resolveConfig({ adapters: [{ use: "css", tokens: { keep: ["colors.**"] } }] }, acme);
-    expect(r.messages).toMatchObject([{ code: "config.tokens-used-without-scan", level: "note" }]);
-    expect(r.config!.adapters[0]!.tokens).toBe("all");
+    expect(r.messages).toEqual([]);
+    expect(r.config!.adapters[0]!.tokens).toBe("used");
+    const none = resolveConfig({ content: [], adapters: [{ use: "css", tokens: { keep: ["colors.**"] } }] }, acme);
+    expect(none.messages).toMatchObject([{ code: "config.tokens-used-without-scan", level: "note" }]);
+    expect(none.config!.adapters[0]!.tokens).toBe("all");
     expect(resolveConfig({ adapters: [{ use: "css", tokens: { keep: "x" as never } }] }, acme).config).toBeUndefined();
   });
   it("a keep path or glob keeps its tokens and what they read; * is one segment, ** any depth; an entry matching nothing is a warning", async () => {
@@ -138,10 +150,13 @@ describe("2b. keep, and the build with no scan (step 184c)", () => {
     expect(one.seen[one.seen.length - 1]!.has("colors.spare")).toBe(true);
     expect(one.seen[one.seen.length - 1]!.has("colors.unused")).toBe(false);
   });
-  it("used with content but no scan given to build(): a note that every token prints", async () => {
-    const { r, seen } = await run(undefined);
+  it("a written used with no scan given to build(): a note that every token prints; the default (not written) says nothing", async () => {
+    const { r, seen } = await run(undefined, { content: ["./src/**/*"], adapters: [{ use: "css", tokens: "used" }] } as unknown as RefractConfig);
     expect(seen[seen.length - 1]).toBeUndefined();
     expect(r.messages.filter((m) => m.code === "config.tokens-used-without-scan")).toMatchObject([{ level: "note", path: "adapters[0].tokens" }]);
+    const quiet = await run(undefined);
+    expect(quiet.seen[quiet.seen.length - 1]).toBeUndefined();
+    expect(quiet.r.messages.filter((m) => m.code === "config.tokens-used-without-scan")).toEqual([]);
   });
   it("only an adapter named css is reported as trimmed", async () => {
     const adapter = defineAdapter({ name: "other", capabilities: { kinds: ["color"] as never, cascade: "layers" }, print: () => [{ path: "a.txt", contents: "" }] });
@@ -257,7 +272,7 @@ describe("4. the CLI: scan, warning, summary line", () => {
     expect(env.messages.filter((m) => m.code === "cli.content-no-match").map((m) => m.problem)).toEqual(['the content glob "nothing/**/*.vue" matches no file']);
     expect(env.result.summary.themes[0]!.trimmed).toMatchObject([{ instance: "css", tokens: ["colors.unused"] }]);
     const text = await run(dir, "build");
-    expect(text.out).toMatch(/css: \d+ of \d+ tokens printed, 1 left out \(refract build --json lists them; tokens: \{ keep \} or "all" keeps them\)/);
+    expect(text.out).toMatch(/css: \d+ of \d+ tokens printed \(content scan: (?:git|walk), \d+ files\); tokens: "all" prints every one/);
   });
   it("with no content nothing is scanned, left out or reported", async () => {
     const dir = project({ "theme.json": theme, "refract.config.json": JSON.stringify({ prefix: "x" }) });

@@ -30,9 +30,9 @@ describe("95a. defaults, no config, the prefix rule, strictTokens", () => {
   it("no config (undefined or {}) is the defaults table: one theme, css, ./refract/, @refract-theme", () => {
     for (const w of [undefined, {}]) {
       const c = ok(w);
-      expect(c).toMatchObject({ strategy: "composed", root: ":root", out: "./refract", alias: "@refract-theme", strictTokens: true, additions: "note", brands: "mode", content: [], prefix: "acme", prefixFrom: "package" });
-      expect(c.themes).toEqual([{ name: "theme", theme: "./theme.ts", kind: "unscoped", include: [], linked: false, additions: "note", brands: "mode", messages: {}, out: "./refract", alias: "@refract-theme" }]);
-      expect(c.adapters).toEqual([{ use: "css", name: "css", first: true, subpath: "", themes: ["theme"], minify: false, tokens: "all", options: {} }]);
+      expect(c).toMatchObject({ strategy: "composed", root: ":root", out: "./refract", alias: "@refract-theme", strictTokens: true, additions: "note", brands: "mode", content: [], contentDefault: true, prefix: "acme", prefixFrom: "package" });
+      expect(c.themes).toEqual([{ name: "theme", theme: "./theme.ts", kind: "unscoped", include: ["src/**/*.theme.ts"], includeDefault: true, linked: false, additions: "note", brands: "mode", messages: {}, out: "./refract", alias: "@refract-theme" }]);
+      expect(c.adapters).toEqual([{ use: "css", name: "css", first: true, subpath: "", themes: ["theme"], minify: false, tokens: "used", options: {} }]);
       expect(c).not.toHaveProperty("link");
       expect(c).not.toHaveProperty("package");
       expect(c).not.toHaveProperty("budget");
@@ -109,7 +109,21 @@ describe("95a. defaults, no config, the prefix rule, strictTokens", () => {
       const r = resolveConfig({ themes: [{ theme: "./a.ts" }, { name: "b", theme: "./b.ts", include: ["./cards.ts"], out: "./b" }] }, acme);
       expect(r.messages).toEqual([]);
       expect(r.config!.themes[1]!.include).toEqual(["./cards.ts"]);
-      expect(r.config!.themes[0]!.include).toEqual([]);
+      expect(r.config!.themes[1]!.includeDefault).toBe(false);
+      // an entry that writes none takes the default (Q1082); a written `include: []` turns it off; a scoped child never takes it
+      expect(r.config!.themes[0]!.include).toEqual(["src/**/*.theme.ts"]);
+      expect(r.config!.themes[0]!.includeDefault).toBe(true);
+      // only the first unscoped entry (Q1085): a second entry with no include has none
+      const two = resolveConfig({ themes: [{ theme: "./a.ts" }, { name: "b", theme: "./b.ts", out: "./b" }] }, acme).config!;
+      expect(two.themes.map((t) => t.includeDefault)).toEqual([true, false]);
+      expect(two.themes[1]!.include).toEqual([]);
+      const off = resolveConfig({ themes: [{ theme: "./a.ts", include: [] }, { name: "i", theme: "./i.ts", route: "island" }] }, acme).config!;
+      expect(off.themes.map((t) => [t.include, t.includeDefault])).toEqual([[[], false], [[], false]]);
+    });
+    it("content: written is not default; none written is the default", () => {
+      expect(resolveConfig({ content: ["./a"] }, acme).config!.contentDefault).toBe(false);
+      expect(resolveConfig({}, acme).config!.contentDefault).toBe(true);
+      expect(resolveConfig({ content: [] }, acme).config).toMatchObject({ content: [], contentDefault: false });
     });
     it("an include entry is a non-empty string; a glob is as good as a path", () => {
       expect(resolveConfig({ themes: [{ theme: "./a.ts", include: ["src/**/*.theme.ts"] }] }, acme).messages).toEqual([]);
@@ -282,7 +296,7 @@ describe("95b. short forms and per-instance rows", () => {
         { use: "json", out: "docs" },
       ],
     });
-    expect(c.adapters[0]).toEqual({ use: "css", name: "css", first: true, subpath: "public", themes: ["theme"], out: "./public", minify: true, banner: "/* Acme web theme */", tokens: "all", options: { files: "components", forcedColors: true, readable: true, sourceMap: true, shadow: "inherit", prefix: "x", skip: ["has"] } });
+    expect(c.adapters[0]).toEqual({ use: "css", name: "css", first: true, subpath: "public", themes: ["theme"], out: "./public", minify: true, banner: "/* Acme web theme */", tokens: "used", options: { files: "components", forcedColors: true, readable: true, sourceMap: true, shadow: "inherit", prefix: "x", skip: ["has"] } });
     expect(c.adapters[1]).toMatchObject({ out: "./docs", minify: false });
     expect(c.adapters[1]).not.toHaveProperty("banner");
   });

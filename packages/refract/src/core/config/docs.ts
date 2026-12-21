@@ -12,7 +12,7 @@ const TOP: Record<string, string> = {
   link: "Write the output as a linked package: true for @refractkit/manifest, or the package's name. No continuity checks. Not with package.",
   package: "Write the output as a published, versioned package under this name, with continuity checks. Not with link.",
   fontsBase: "A base put before every font file's URL (a CDN or a deploy path).",
-  content: "Source file globs the build scans for var(--<prefix>-…) (a CSS build prints only the tokens something reads), relative to the config.",
+  content: "Files the build scans for var(--<prefix>-…) (a CSS build prints only the tokens something reads). Not written: every text file of the project (git-ignored files, node_modules, dot-folders outside git, the output folders and binaries left out). Written globs ADD to that and may point into node_modules or a sibling package (\"../ui/src/**\"); a \"!glob\" entry leaves files out; [] turns the scan off.",
   additions: "What an unscoped child's addition not marked $new: true is: a note (default) or an error.",
   brands: "How a theme's brands print: as a mode in the main sheet (default) or as islands.",
   themes: "The themes to build: theme file paths, or entries. The first unscoped entry takes out and alias.",

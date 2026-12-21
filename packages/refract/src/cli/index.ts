@@ -60,7 +60,14 @@ import { listLines, listTheme, SECTIONS } from "./list.js";
 import type { Section, ThemeList } from "./list.js";
 import type { FixResult, Planned } from "./fix.js";
 import { expandIncludes } from "./include.js";
-import { scanContent } from "./scan.js";
+import { contentGlobs, projectFolders, scanAll } from "./scan.js";
+import type { Scan, ScanCache } from "./scan.js";
+
+/** The output folders of the themes, relative to the project with `/` separators (a path the scan and the include globs compare as text). */
+const outputFolders = (cwd: string, rc: ResolvedConfig): string[] => rc.themes.flatMap((x) => [x.out, x.packageDir]).filter((f): f is string => f !== undefined).map((f) => (isAbsolute(f) ? relative(cwd, f) : f).split(sep).join("/"));
+
+/** What a watch run read of each scanned file (by size and modified time), so a rebuild reads only the files that changed. */
+const scanCache: ScanCache = new Map();
 import { runWatch } from "./watch.js";
 import type { Sources, WatchDeps } from "./watch.js";
 
@@ -188,9 +195,9 @@ function cssLines(summary: BuildSummary, prefix = ""): string[] {
   return (summary.css ?? []).map((c) => `${prefix}${cssLine(c)}`);
 }
 
-/** The text form of the trimmed tokens: `css: 412 of 640 tokens printed, 228 left out (…)`, one line per instance that left some out. */
-function trimLines(summary: BuildSummary, prefix = ""): string[] {
-  return (summary.trimmed ?? []).filter((t) => t.tokens.length > 0).map((t) => `${prefix}${t.instance}: ${t.kept} of ${t.total} tokens printed, ${t.tokens.length} left out (refract build --json lists them; tokens: { keep } or "all" keeps them)`);
+/** The text form of the trimmed tokens: `css: 412 of 640 tokens printed (content scan: git, 83 files); tokens: "all" prints every one (…)`, one line per instance that left some out. */
+function trimLines(summary: BuildSummary, prefix = "", scanNote = ""): string[] {
+  return (summary.trimmed ?? []).filter((t) => t.tokens.length > 0).map((t) => `${prefix}${t.instance}: ${t.kept} of ${t.total} tokens printed${scanNote === "" ? "" : ` (${scanNote})`}; tokens: "all" prints every one (refract build --json lists the ${t.tokens.length} left out; tokens: { keep } keeps some)`);
 }
 
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
@@ -421,11 +428,11 @@ function repeated(parent: string, parentOrigins: Readonly<Record<string, string>
   }
 }
 /** Expands, reads and merges the include files of a theme entry (a theme, an island or a brand-mode child) into its raw theme. Each file is read in its own format. */
-async function withIncludes(cwd: string, rc: ResolvedConfig, t: ResolvedTheme, src: ThemeSource, messages: Message[], locators: Map<string, Locator>, sources?: Sources): Promise<{ raw: {} | null; files: string[]; origins: Record<string, string> }> { // eslint-disable-line @typescript-eslint/no-empty-object-type
+async function withIncludes(cwd: string, rc: ResolvedConfig, t: ResolvedTheme, src: ThemeSource, messages: Message[], locators: Map<string, Locator>, sources?: Sources, never: Never = NOTHING): Promise<{ raw: {} | null; files: string[]; origins: Record<string, string> }> { // eslint-disable-line @typescript-eslint/no-empty-object-type
   const raw = src.raw as {} | null; // eslint-disable-line @typescript-eslint/no-empty-object-type
   if (t.include.length === 0) return { raw, files: [], origins: {} };
-  const outFolders = rc.themes.flatMap((x) => [x.out, x.packageDir]).filter((f): f is string => f !== undefined).map((f) => (isAbsolute(f) ? relative(cwd, f) : f));
-  const expanded = expandIncludes(cwd, t.include, outFolders, rc.themes.indexOf(t));
+  const outFolders = outputFolders(cwd, rc);
+  const expanded = expandIncludes(cwd, t.include, outFolders, rc.themes.indexOf(t), { quiet: t.includeDefault, leave: [...never.files, ...(src.file !== undefined ? [src.file] : [])] });
   messages.push(...expanded.messages);
   sources?.includeEntries(cwd, t.include);
   const read: { file: string; raw: unknown; json: boolean }[] = [];
@@ -439,6 +446,39 @@ async function withIncludes(cwd: string, rc: ResolvedConfig, t: ResolvedTheme, s
   const merged = mergeIncludes(raw, read, { ...(src.file !== undefined && { file: src.file }), json: src.json });
   messages.push(...merged.messages.map((m) => placeOwn(m, locators)));
   return { raw: merged.theme as {} | null, files: read.map((x) => x.file), origins: merged.origins }; // eslint-disable-line @typescript-eslint/no-empty-object-type
+}
+/** What is never a partial (Q1085): every theme file of the config, every file an `extends` names as a path, and every project file a theme file imports (an `extends: base` import, however it is spread or wrapped): the loader says which it loaded. Absolute paths. */
+interface Never {
+  files: string[];
+}
+const NOTHING: Never = { files: [] };
+async function neverPartials(cwd: string, rc: ResolvedConfig): Promise<Never> {
+  const found = new Set<string>();
+  const loader = startLoader(cwd);
+  try {
+    for (const t of rc.themes) {
+      if (typeof t.theme !== "string") continue;
+      const file = resolve(cwd, t.theme);
+      found.add(file);
+      if (!existsSync(file)) continue;
+      const loaded = await loader.load(file);
+      // an `extends` given as a path
+      let cur = file;
+      let raw: unknown = "data" in loaded ? loaded.data : undefined;
+      for (let n = 0; n < 20 && isRecord(raw) && typeof raw["extends"] === "string"; n++) {
+        const next = resolve(dirname(cur), raw["extends"]);
+        if (found.has(next) || !existsSync(next) || !statSync(next).isFile()) break;
+        found.add(next);
+        const more = await loader.load(next);
+        cur = next;
+        raw = "data" in more ? more.data : undefined;
+      }
+    }
+    for (const f of loader.loaded.keys()) found.add(f);
+  } finally {
+    await loader.close();
+  }
+  return { files: [...found] };
 }
 /** Reads one file as a theme file: a `.json` with positions, a `.ts` or `.js` as a module. `kind` names it in the message of a file that is missing. */
 async function readFile(cwd: string, path: string, kind = "theme", sources?: Sources): Promise<ThemeSource> {
@@ -727,21 +767,39 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   const wantTheme = (t: ResolvedTheme): boolean => only === undefined || only.themes.length === 0 ? true : only.themes.includes(t.name);
   const built = rc.themes.filter((t) => t.kind === "unscoped" && t.out !== undefined && wantTheme(t));
   const seen = new Set(messages.map(keyOf));
-  // the files `content` lists, read for `var(--<prefix>-…)`: only when some CSS instance trims (ADR 0007 decision 8); a glob that matches nothing is a warning naming it
-  let scan: ReturnType<typeof scanContent> | undefined;
-  if (rc.content.length > 0 && rc.adapters.some((a) => a.tokens === "used")) {
+  // the scan (Q1083, Q1087): every text file of the project, plus the written `content` globs, read for `var(--<prefix>-…)`; only when some CSS instance trims (ADR 0007 decision 8). `content: []` is no scan. A scan that finds no
+  // variable of the prefix is no scan (the build is told `files: 0`, so every token prints): a project always holds some text file, and trimming everything would help nobody. A written glob that matches nothing is a warning
+  // naming it. A watch run keeps what it read of each file, except the files that triggered it.
+  let scan: Scan | undefined;
+  let contentLine: string | undefined;
+  let scanNote = "";
+  if ((rc.contentDefault || rc.content.length > 0) && rc.adapters.some((a) => a.tokens === "used")) {
     // the build's own output is never scanned: an old theme.css holds every variable
-    const outFolders = rc.themes.flatMap((t) => [t.out, t.packageDir]).filter((f): f is string => f !== undefined).map((f) => (isAbsolute(f) ? relative(cwd, f) : f));
-    scan = scanContent(cwd, rc.content, rc.prefix, outFolders);
+    const outFolders = outputFolders(cwd, rc);
+    const cache = sources !== undefined ? scanCache : undefined;
+    if (cache !== undefined) for (const t of r.watch?.trigger ?? []) for (const k of [...cache.keys()]) if (k.endsWith(`\0${resolve(cwd, t)}`)) cache.delete(k);
+    scan = scanAll(cwd, rc.content, rc.prefix, outFolders, cache);
+    for (const f of scan.read) sources?.scanned(resolve(cwd, f.file), f.hash, f.stamp);
+    const lister = scan.lister ?? "walk";
+    if (sources !== undefined) {
+      sources.scanRoot = cwd;
+      sources.scanFolders = projectFolders(cwd, outFolders, scan.read.map((f) => f.file));
+      if (!rc.contentDefault) sources.includeEntries(cwd, contentGlobs(cwd, rc.content));
+    }
+    const read = scan.files;
+    if (scan.vars.length === 0) scan = { ...scan, files: 0 };
+    scanNote = `content scan: ${lister}, ${plural(scan.files, "file")}`;
+    const written = rc.contentDefault ? "" : ` + ${plural(rc.content.length, "glob")}`;
+    contentLine = scan.files > 0 ? `content: whole project${written}, ${plural(scan.files, "file")} (${lister})` : read === 0 ? `content: default${written}, 0 files, every token printed (${lister})` : `content: default${written}, no variable read in ${plural(read, "file")}, every token printed (${lister})`;
     for (const g of scan.unmatched) messages.push({ code: "cli.content-no-match", level: "warning", path: "config.content", problem: `the content glob ${JSON.stringify(g)} matches no file`, fix: "fix the glob (it is relative to the config folder), or remove it" });
-    if (scan.files === 0) messages.push({ code: "cli.content-no-files", level: "warning", path: "config.content", problem: "content reads no file, so no token is trimmed: every token is printed", fix: "list the folders or globs of the files that read the variables (relative to the config folder)" });
+    if (!rc.contentDefault && scan.unmatched.length > 0 && scan.unmatched.length === rc.content.filter((g) => !g.startsWith("!")).length) messages.push({ code: "cli.content-no-files", level: "warning", path: "config.content", problem: "content lists no file, so the written globs add nothing to the project scan", fix: "list the folders or globs of the files that read the variables (relative to the config folder)" });
     const said = new Set<string>();
     for (const p of scan.partial) {
       if (said.has(p.file)) continue;
       said.add(p.file);
-      messages.push({ code: "cli.content-partial-name", level: "warning", path: "config.content", problem: `${p.file} holds ${JSON.stringify(p.text)}, a variable name that ends in "-" (built at run time?): it is not read as a name`, fix: "write the whole name somewhere in the files, or keep the tokens with tokens: { keep: [...] }", file: p.file });
+      messages.push({ code: "cli.content-partial-name", level: rc.contentDefault ? "note" : "warning", path: "config.content", problem: `${p.file} holds ${JSON.stringify(p.text)}, a variable name that ends in "-" (built at run time?): it is not read as a name`, fix: "write the whole name somewhere in the files, or keep the tokens with tokens: { keep: [...] }", file: p.file });
     }
-  }
+  } else if (rc.content.length === 0 && !rc.contentDefault) contentLine = "content: [], no scan, every token printed";
   const summaries: ThemeSummary[] = [];
   const originsBy = new Map<string, Record<string, string>>();
   const locators = new Map<string, Locator>();
@@ -762,6 +820,10 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   // each unscoped entry is read and given its include files once; one whose `extends` names another entry with include files extends that entry's merged theme (Q1044)
   type Prepared = { src: ThemeSource; inc: Awaited<ReturnType<typeof withIncludes>> } | undefined;
   const prepared = new Map<string, Prepared>();
+  // the files no partial may be: every theme file and what `extends` reaches (read only when a default include is in play)
+  const never = rc.themes.some((t) => t.includeDefault) ? await neverPartials(cwd, rc) : NOTHING;
+  // an entry whose include files are to be merged: written, or a default that found some
+  const hasPartials = (x: ResolvedTheme): boolean => x.include.length > 0 && (!x.includeDefault || expandIncludes(cwd, x.include, outputFolders(cwd, rc), rc.themes.indexOf(x), { quiet: true, leave: never.files }).files.length > 0);
   const preparing = new Set<string>();
   const prepare = async (t: ResolvedTheme): Promise<Prepared> => {
     if (prepared.has(t.name) || preparing.has(t.name)) return prepared.get(t.name);
@@ -777,7 +839,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     let raw: unknown = src.raw;
     let parent: { entry: ResolvedTheme; inc: Awaited<ReturnType<typeof withIncludes>> } | undefined;
     if (isRecord(raw) && raw["extends"] !== undefined)
-      for (const p of rc.themes.filter((x) => x !== t && x.kind === "unscoped" && x.include.length > 0)) {
+      for (const p of rc.themes.filter((x) => x !== t && x.kind === "unscoped" && hasPartials(x))) {
         const pp = await prepare(p);
         if (pp !== undefined && extendsParent(cwd, raw["extends"], src.file, p, pp.src)) {
           raw = { ...raw, extends: pp.inc.raw };
@@ -785,7 +847,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
           break;
         }
       }
-    const inc = await withIncludes(cwd, rc, t, { ...src, raw }, messages, locators, sources);
+    const inc = await withIncludes(cwd, rc, t, { ...src, raw }, messages, locators, sources, never);
     if (parent !== undefined) repeated(parent.entry.name, parent.inc.origins, t.name, inc.origins, messages, locators);
     const done = { src, inc };
     prepared.set(t.name, done);
@@ -808,8 +870,8 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
       messages.push(...(c?.messages ?? []));
       if (c === undefined || c.raw === undefined) continue;
       let raw: unknown = c.raw;
-      if (t.include.length > 0 && isRecord(raw) && raw["extends"] !== undefined && extendsParent(cwd, raw["extends"], c.file, t, src)) raw = { ...raw, extends: themeRaw };
-      const own = await withIncludes(cwd, rc, child, { ...c, raw }, messages, locators, sources);
+      if (inc.files.length > 0 && isRecord(raw) && raw["extends"] !== undefined && extendsParent(cwd, raw["extends"], c.file, t, src)) raw = { ...raw, extends: themeRaw };
+      const own = await withIncludes(cwd, rc, child, { ...c, raw }, messages, locators, sources, never);
       originsBy.set(child.name, own.origins);
       // an include file of the child that repeats a name an include file of its parent wrote
       repeated(t.name, inc.origins, child.name, own.origins, messages, locators);
@@ -996,12 +1058,12 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   if (ctx.dry === true) return finish(r, code, messages, { summary: { themes: summaries } });
   const outs = wroteTo;
   const out = outs[0] ?? rc.out;
-  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
+  const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "", scanNote)]);
   if (ctx.project === true) {
     const would = checked.map((c) => (c.files === undefined ? `checked ${c.out}/ (the build stopped: folder findings only; nothing written)` : `checked ${plural(c.files, "file")} for ${c.out}/ (nothing written)`));
     // `--list` (step 193c, `list.ts`): what the models define, after the messages and the summary
     const lists = flags.list ? results.flatMap((x) => listTheme(x.theme.name, x.result, flags.sections, flags.prefix) ?? []) : undefined;
-    return finish(r, code, messages, { summary: { themes: summaries }, scanned, ...ctx.fix?.result, ...(lists !== undefined && { list: { themes: lists satisfies ThemeList[] } }) }, [...(ctx.fix?.lines ?? []), ...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`, ...(lists === undefined ? [] : listLines(lists))].join("\n"));
+    return finish(r, code, messages, { summary: { themes: summaries }, scanned, ...(contentLine !== undefined && { content: contentLine }), ...ctx.fix?.result, ...(lists !== undefined && { list: { themes: lists satisfies ThemeList[] } }) }, [...(ctx.fix?.lines ?? []), ...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`, ...(contentLine === undefined ? [] : [contentLine]), ...(lists === undefined ? [] : listLines(lists))].join("\n"));
   }
   if (ctx.check === true) return finish(r, code, messages, { stale, lineEndings, out: rc.out, summary: { themes: summaries } }, [...padded, ...freshLines].join("\n") || undefined);
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");

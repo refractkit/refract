@@ -291,6 +291,8 @@ const configStage: StageFn = (s) => {
     ...(s.options.dir !== undefined && { dir: s.options.dir }),
     ...(s.options.brands !== undefined && { brands: s.options.brands }),
     ...(s.options.defaultTheme !== undefined && { defaultTheme: s.options.defaultTheme }),
+    // a build with no scan (a build in memory, or the CLI read no file of the content) has nothing to trim by
+    ...((s.options.scan === undefined || s.options.scan.files === 0) && { noScan: true }),
   };
   // No adapter (none written, or `adapters: []`) is "the model and the messages only" (ADR 0001 decision 12): the default css instance is the CLI's, not `build`'s.
   // An adapter object an instance carries as its `use` is given the name the config holds, and kept in `s.inline`.

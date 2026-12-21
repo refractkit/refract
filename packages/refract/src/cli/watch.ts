@@ -29,10 +29,11 @@
 //    arguments, so its logic runs with neither the file system nor real time.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync, watch as fsWatch } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watch as fsWatch } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { delimiter, dirname, join, matchesGlob, relative, resolve, sep } from "node:path";
 import { hiddenPath } from "./include.js";
+import { notProject, stampOf } from "./scan.js";
 import type { Imported } from "./load-module.js";
 import type { MainOptions, Writer } from "./index.js";
 
@@ -50,6 +51,12 @@ export interface Sources {
   hashes: Map<string, string | null>;
   globs: { base: string; pattern: string; negated: string[]; /** What the base held when the run expanded the glob. */ listing: string }[];
   ignored: string[];
+  /** The folder whose text files the run scanned for token trimming (no `content` written, Q1083): a new file in it, not hidden, is a change. */
+  scanRoot?: string;
+  /** Every folder the project scan watches: the folders of the listed files and every folder a walk reaches (an empty one too), so a file made later in one is seen. */
+  scanFolders?: string[];
+  /** The files the content scan read, with their stamp: after the first run they are checked for an edit made during the run by size and modified time (the scan hashed them as it read them), not hashed again. */
+  fromScan: Map<string, string>;
   /** How this run imports a theme, config or include module (a fresh worker's); absent: in this process. */
   load?: (file: string) => Promise<Imported>;
   /** `check --fix`: the text a JSON theme, config or include file has in memory instead of on disk (step 193b). */
@@ -57,6 +64,8 @@ export interface Sources {
   /** The theme file the run builds first, as the messages name it: the start line shows it. */
   main?: string;
   file(abs: string): void;
+  /** A file the content scan read, with the hash of what it read: a source without reading it again. */
+  scanned(abs: string, hash: string, stamp: string): void;
   includeEntries(cwd: string, entries: readonly string[]): void;
   ignore(abs: string): void;
 }
@@ -70,6 +79,7 @@ export const hashOf = (file: string): string | null => {
 export function newSources(): Sources {
   const s: Sources = {
     files: new Set(),
+    fromScan: new Map(),
     hashes: new Map(),
     globs: [],
     ignored: [],
@@ -77,6 +87,12 @@ export function newSources(): Sources {
       const f = resolve(abs);
       s.files.add(f);
       if (!s.hashes.has(f)) s.hashes.set(f, hashOf(f));
+    },
+    scanned: (abs, hash, stamp) => {
+      const f = resolve(abs);
+      s.files.add(f);
+      s.fromScan.set(f, stamp);
+      s.hashes.set(f, hash);
     },
     ignore: (abs) => void s.ignored.push(resolve(abs)),
     includeEntries: (cwd, entries) => {
@@ -196,6 +212,8 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
     if (base.files.has(abs)) return base.hashes.get(abs) !== hashOf(abs);
     if (sources.ignored.some((i) => inside(i, abs))) return false;
     if (CANDIDATES.some((c) => resolve(d.cwd, c) === abs)) return true;
+    // a file or folder that appeared (or went) in the scanned project: the next run lists it again
+    if (sources.scanRoot !== undefined && inside(sources.scanRoot, abs) && abs !== sources.scanRoot && !notProject(relative(sources.scanRoot, abs))) return true;
     // in a stand-in's folder: the folder it stands for, or one above it, appearing
     if (standIns.has(dir) && [...[...sources.files].map((f) => dirname(f)), ...sources.globs.map((g) => g.base)].some((w) => inside(abs, w))) return true;
     for (const g of sources.globs) {
@@ -206,9 +224,17 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
     }
     return false;
   };
+  // a file named by its real path (a module the build imported) and by the project's path is one file: both are said as the project's
+  let real = d.cwd;
+  try {
+    real = realpathSync(d.cwd);
+  } catch {
+    // not there
+  }
+  const same = (abs: string): string => (real !== d.cwd && inside(real, abs) ? resolve(d.cwd, relative(real, abs)) : abs);
   const trigger = (abs?: string): void => {
     if (stopping) return;
-    if (abs !== undefined) pending.add(abs);
+    if (abs !== undefined) pending.add(same(abs));
     cancel?.();
     cancel = d.timer(() => {
       cancel = undefined;
@@ -227,6 +253,7 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
       want.set(target, target !== dir);
     };
     for (const f of [...sources.files, ...CANDIDATES.map((c) => resolve(d.cwd, c))]) add(dirname(f));
+    for (const f of sources.scanFolders ?? []) add(f);
     for (const g of sources.globs) {
       if (existsSync(g.base)) for (const f of folders(g.base)) add(f);
       else add(g.base);
@@ -279,9 +306,9 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
         if (seq === 1) d.started?.(sources);
         // a file edited while the run was reading it, before its watcher stood (the first run's), is not lost: it queues one more run
         for (const f of sources.files) {
-          if (sources.hashes.get(f) === hashOf(f)) continue;
+          if ((sources.fromScan.get(f) !== undefined && stampOf(f) === sources.fromScan.get(f)) || sources.hashes.get(f) === hashOf(f)) continue;
           queued = true;
-          pending.add(f);
+          pending.add(same(f));
         }
         // the same for a file or folder that came into an include glob's folder while the watchers were being set up
         for (const g of sources.globs) {
