@@ -27,7 +27,7 @@
     "code": "value.mapped-count",
     "level": "note",
     "path": "colors",
-    "problem": "22 of 37 colours had their chroma lowered to fit sRGB (colors.brand.50, colors.brand.100, colors.brand.200 and 16 more); expected for a ladder's lightest and darkest steps",
+    "problem": "22 of 37 colours had their chroma lowered to fit sRGB (colors.brand.50, colors.brand.100, colors.brand.200 and 16 more); expected for a ladder's lightest and darkest steps (`refract check --list=mapped` to show)",
     "sources": [
       { "path": "colors.brand.50" },
       { "path": "colors.brand.100" },

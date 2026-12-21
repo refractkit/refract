@@ -61,7 +61,7 @@ function mappedCount(query: CheckQuery): Message[] {
   const hit = colours.filter((t) => where.has(t.path) || reads(t.path).some((p) => where.has(p)));
   const seed = sources.some((p) => tokens.get(p)?.value.kind === "literal");
   const pre = prefixOf(query);
-  const problem = `${hit.length} of ${colours.length} colours had their chroma lowered to fit sRGB (${list(sources.map((p) => pre + p))}); expected for a ladder's lightest and darkest steps`;
+  const problem = `${hit.length} of ${colours.length} colours had their chroma lowered to fit sRGB (${list(sources.map((p) => pre + p))}); expected for a ladder's lightest and darkest steps (\`refract check --list=mapped\` to show)`;
   return [{ ...message("value.mapped-count", "colors", problem, seed ? "write the seed inside sRGB: its own warning gives the value to paste" : undefined), sources: sources.map((p) => ({ path: p })) }];
 }
 

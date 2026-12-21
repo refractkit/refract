@@ -757,6 +757,8 @@ const valuesStage: StageFn = (s) => {
   const tables = tablesOf(subs);
   const r = resolveValues([{ scope: "", tokens: s.tokens!, context: s.context! }, ...modeBrands.map((b) => ({ scope: `brands.${b.name}`, tokens: b.tokens!, context: b.context! }))], tables, s.context!.rootSize);
   s.tokens = r.tokens[0]!;
+  // the theme's query carries each brand-mode brand's, for the readers of a finished model (`check --list`)
+  if (modeBrands.length > 0) Object.assign(r.query[0]!, { brands: Object.fromEntries(modeBrands.map((b, i) => [b.name, r.query[i + 1]!])) });
   emit(s, [...r.messages[0]!, ...liveChecks(written, s.context!)]);
   type Resolved = { tokens: Token[]; messages: Message[]; at: ReturnType<typeof resolveValues>["at"][number]; query: ReturnType<typeof resolveValues>["query"][number] };
   const of = new Map<BrandRun, Resolved>();

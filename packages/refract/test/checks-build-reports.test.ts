@@ -23,7 +23,8 @@ describe("114. the mapped count", () => {
     const n = notes[0]!;
     expect(n).toMatchObject({ level: "note", path: "colors" });
     expect(n.problem).toMatch(/^12 of 13 colours had their chroma lowered to fit sRGB \(colors\.brand, /);
-    expect(n.problem).not.toMatch(/--|ΔE/); // no CLI flag, no jargon
+    expect(n.problem).toMatch(/ \(`refract check --list=mapped` to show\)$/); // the one command that shows them (ADR 0011 decision 10)
+    expect(n.problem.replace("`refract check --list=mapped`", "")).not.toMatch(/--|ΔE/); // no other CLI flag, no jargon
     expect(n.fix).toBe("write the seed inside sRGB: its own warning gives the value to paste");
     const paths = n.sources!.map((s) => s.path);
     expect(paths).toContain("colors.brand"); // a mapped literal
@@ -49,7 +50,7 @@ describe("114. the mapped count", () => {
     const notes = by(r, "value.mapped-count");
     expect(notes).toHaveLength(1); // the theme maps nothing
     expect(notes[0]).toMatchObject({ path: "brands.neon.colors", sources: [{ path: "brands.neon.colors.brand" }] });
-    expect(notes[0]!.problem).toBe("2 of 2 colours had their chroma lowered to fit sRGB (brands.neon.colors.brand); expected for a ladder's lightest and darkest steps");
+    expect(notes[0]!.problem).toBe("2 of 2 colours had their chroma lowered to fit sRGB (brands.neon.colors.brand); expected for a ladder's lightest and darkest steps (`refract check --list=mapped` to show)");
   });
 
   it("a brand that maps what the theme maps is silent", async () => {

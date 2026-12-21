@@ -657,10 +657,10 @@ describe("the examples (build-config, child-themes, brands, states)", () => {
       const r = await build(structuredClone((await load("brands/05-which-route.ts"))["blue"]), NONE);
       const notes = r.messages.filter((m) => m.code === "value.mapped-count");
       expect(notes.map((m) => m.path)).toEqual(["colors", "brands.ocean.colors", "brands.lake.colors"]);
-      expect(notes[0]!.problem).toBe("7 of 15 colours had their chroma lowered to fit sRGB (colors.brand.50, colors.brand.100, colors.brand.200 and 4 more); expected for a ladder's lightest and darkest steps");
+      expect(notes[0]!.problem).toBe("7 of 15 colours had their chroma lowered to fit sRGB (colors.brand.50, colors.brand.100, colors.brand.200 and 4 more); expected for a ladder's lightest and darkest steps (`refract check --list=mapped` to show)");
       expect(notes[0]!.sources!.map((x) => x.path)).toEqual(["colors.brand.50", "colors.brand.100", "colors.brand.200", "colors.brand.300", "colors.brand.400", "colors.brand.500", "colors.brand.950"]);
       // a brand reports the tokens it maps that the theme does not: two steps here
-      expect(notes[1]!.problem).toBe("2 of 15 colours had their chroma lowered to fit sRGB (brands.ocean.colors.brand.800, brands.ocean.colors.brand.900); expected for a ladder's lightest and darkest steps");
+      expect(notes[1]!.problem).toBe("2 of 15 colours had their chroma lowered to fit sRGB (brands.ocean.colors.brand.800, brands.ocean.colors.brand.900); expected for a ladder's lightest and darkest steps (`refract check --list=mapped` to show)");
       expect(notes[1]!.sources!.map((x) => x.path)).toEqual(["brands.ocean.colors.brand.800", "brands.ocean.colors.brand.900"]);
       expect(notes[2]!.problem).toContain("brands.lake.colors.brand.800");
     });

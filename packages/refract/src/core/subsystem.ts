@@ -355,6 +355,10 @@ export interface ValuesQuery {
   readonly mapped: ReadonlySet<string>;
   /** Each chain end the map moved, once per token and value: the value as the build holds it (mapped) and the end value before the map. A live expression is read over the printed seed, and the browser clips its end per channel (ADR 0008). */
   readonly ends: readonly { readonly token: string; readonly mapped: Computed; readonly unmapped: Computed }[];
+  /** The cells where the map happened (`mapped`, per mode combination): the token and the modes it varies by, each at its value there (`{}` for a token with none), once each. A run's own cells: a brand-mode brand's are in its query, under `brands` of the theme's. */
+  readonly cells: readonly { readonly token: string; readonly modes: Readonly<Record<string, string | boolean>> }[];
+  /** In the theme's query: each brand-mode brand's own query, by name (`check --list` reads the brands' mapped cells). */
+  readonly brands?: Readonly<Record<string, ValuesQuery>>;
   /** In a brand's query: the theme's, to report only what the brand changes. */
   readonly theme?: ValuesQuery;
   /** What the functions handed back (`context.data`), by the token whose chain ran it, once per cell. */

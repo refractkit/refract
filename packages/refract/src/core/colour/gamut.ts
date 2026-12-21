@@ -35,9 +35,7 @@ export function mapToSrgb(colour: ColourValue): ColourValue {
 
 /** A colour's sRGB channels, each 0–255 unrounded, after the map (what 0.1's `oklchToRgb` returns). */
 export function toRgb255(colour: ColourValue): [number, number, number] {
-  const m = mapToSrgb(colour);
-  const [r, g, b] = oklchToLinear(m.l, m.c, m.h);
-  return [linearToSrgb(clamp(r, 0, 1)) * 255, linearToSrgb(clamp(g, 0, 1)) * 255, linearToSrgb(clamp(b, 0, 1)) * 255];
+  return clipRgb255(mapToSrgb(colour));
 }
 
 /** How far a channel (gamma-encoded, 0–1) may be outside 0–1 and the colour still count as inside sRGB: under half an 8-bit level (1/510), what the 8-bit value cannot show. */

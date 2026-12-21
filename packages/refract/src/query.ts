@@ -66,3 +66,19 @@ export type { ColourCheck } from "./core/query/checks.js";
 export type { BackgroundLayer, TokenInfo } from "./core/query/library.js";
 export type { Band, Cell, Computed, Condition, Expr, Read, Source, ThemeModel, Varying } from "./core/model/types.js";
 export type { ColourValue } from "./core/colour/convert.js";
+/**
+ * The colour cells that carry a mapping into sRGB (a token whose own value, or a source it reads, was lowered): `[{ path, when, value, sources }]`, with `when` the cell's modes (`{}` at the defaults, `brand` for a brand-mode brand's cell) and `value` its mapped hex. For `check --list`.
+ * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+ */
+export const mappedTokens = (model: ThemeModel): lib.MappedToken[] => lib.mappedTokens(own(model));
+/**
+ * A colour of the model as `#rrggbb` (`#rrggbbaa` when translucent), as the CSS adapter spells it. For `check --list`.
+ * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+ */
+import { formatHex } from "./core/colour/hex.js";
+export const colourHex = (colour: import("./core/colour/convert.js").ColourValue): string => formatHex(colour);
+/**
+ * A token's value under every combination of the modes it varies by (its own tables, what it reads, brand-mode brands; a model the build did not make throws, as `valueAt` does): `[{ modes, computed? }]`, `[{ modes: {} }]` for a token that varies by none. For `check --list`.
+ * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+ */
+export { tokenCells } from "./core/query/library.js";

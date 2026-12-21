@@ -249,6 +249,20 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
     const modeValues = valuesOf(li);
     // what the evaluator saw, for the build reports: the tokens it lowered into range, and the functions' data (once per token, path and data)
     const mapped = new Set<string>();
+    const cells: { token: string; modes: Combo }[] = [];
+    const cellSeen = new Set<string>();
+    /** The map happened in this cell of the token (`check --list` shows which cell). */
+    const markCell = (t: Token, combo: Combo): void => {
+      const modes: Record<string, string | boolean> = {};
+      for (const m of vary.get(t.path) ?? []) {
+        const v = at(combo, m);
+        if (v !== undefined) modes[m] = v;
+      }
+      const key = `${t.path}|${JSON.stringify(modes)}`;
+      if (cellSeen.has(key)) return;
+      cellSeen.add(key);
+      cells.push({ token: t.path, modes });
+    };
     const data: { token: string; path: string; data: unknown; modes?: Combo }[] = [];
     const dataSeen = new Set<string>();
     const ends: { token: string; mapped: Computed; unmapped: Computed }[] = [];
@@ -276,12 +290,15 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       return r;
     };
 
-    const literal = (t: Token, e: Extract<Expr, { kind: "literal" }>, path: string): V | undefined => {
+    const literal = (t: Token, e: Extract<Expr, { kind: "literal" }>, path: string, combo: Combo): V | undefined => {
       const v = e.value;
       if (v.kind === "css") return v as unknown as V;
       if (keywordColour(e)) return undefined;
       const fitted = tables.kindOf(t.kind)?.normalize?.(v, { path, seed: false });
-      if (fitted?.mapped && quiet === 0) mapped.add(t.path);
+      if (fitted?.mapped && quiet === 0) {
+        mapped.add(t.path);
+        markCell(t, combo);
+      }
       const n = fitted?.value ?? v;
       return v.kind === "color" && isColourValue(n) ? { kind: "color", value: n } : (n as V);
     };
@@ -310,7 +327,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       }
     }
     function evaluateAt(t: Token, e: Expr, combo: Combo, path: string): V | undefined {
-      if (e.kind === "literal") return literal(t, e, path);
+      if (e.kind === "literal") return literal(t, e, path, combo);
       if (e.kind === "ref") return val(e.path, combo);
       if (e.kind === "struct") {
         // a structured kind's own normalize first (a transition's times in ms), then each field's value; one that has none leaves the whole value out
@@ -337,7 +354,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
         report(message("value.function-entry", path, problem, "write the operands the function takes: one for an operand, none for keys, a list for candidates"));
         return undefined;
       }
-      const source = root.kind === "literal" ? literal(t, root, path) : root.kind === "ref" ? val(root.path, combo) : undefined;
+      const source = root.kind === "literal" ? literal(t, root, path, combo) : root.kind === "ref" ? val(root.path, combo) : undefined;
       if (source === undefined || refs.some((p) => val(p, combo) === undefined)) {
         // a source the build cannot know: only a function with no live form objects (`contrast` over it is an error); the rest print as expressions. A referent that failed has its own message.
         const i = entries.findIndex((en) => tables.functions[Object.keys(en)[0]!]?.live === false);
@@ -361,6 +378,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       }
       if (r.mapped && quiet === 0) {
         mapped.add(t.path);
+        markCell(t, combo);
         const [was, now] = [computedOf(r.unmapped), computedOf(r.value)];
         const key = `${t.path}|${JSON.stringify(was)}|${JSON.stringify(now)}`;
         if (was && now && !dataSeen.has(key)) {
@@ -372,7 +390,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
     }
 
     ats.push((path, modes = {}) => computedOf(val(path, modes)));
-    queries.push({ mapped, data, ends, live: live[li]!, ...(li > 0 && { theme: queries[0]! }) });
+    queries.push({ mapped, cells, data, ends, live: live[li]!, ...(li > 0 && { theme: queries[0]! }) });
     return layer.tokens.map((t): Token => {
       const modes = dep.get(t.path) ?? [];
       const combos = modes.length === 0 ? [] : combosOf(modes, modeValues);

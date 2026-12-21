@@ -32,3 +32,12 @@ describe("the ./build entry's runtime exports", () => {
     expect("build" in api).toBe(false);
   });
 });
+
+describe("the ./query entry's readers of a finished model for `check --list` (step 193c, Q1079)", () => {
+  it("export mappedTokens, colourHex and tokenCells; ./build does not", async () => {
+    const query = await import("../src/query");
+    for (const n of ["mappedTokens", "colourHex", "tokenCells"]) expect(typeof (query as Record<string, unknown>)[n]).toBe("function");
+    const build = await import("../src/build");
+    for (const n of ["mappedTokens", "colourHex", "tokenCells"]) expect(n in build).toBe(false);
+  });
+});

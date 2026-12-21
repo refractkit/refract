@@ -13,6 +13,8 @@
 //    from the edited texts after each round and writes nothing unless every fixed message is gone and no new error appeared (else `cli.fix-diverged`, exit 1); an edit it cannot place (a spread, a computed key, no
 //    `typescript`) is printed as a ready-to-paste change and counted as left. A suggestion (a did-you-mean) is never applied. The run then checks as `check` does and prints `fixed N problems in <file> (M left: see above)`;
 //    `--json` adds `fixed: [{ file, code, path }]` and `left: [{ file, code, path, change }]`. `--dry-run` (with `--fix`) writes nothing and prints each change. `--fix` with `--watch` or `--check` is `cli.usage` (exit 2), as is `--fix` or `--dry-run` on `build` and `dev`, and `--dry-run` without `--fix`.
+//  - `check --list[=modes,seeds,tokens,mapped] [prefix]` (step 193c, `list.ts`) prints, after the messages and the summary, what the theme defines: its modes, the generator seeds, every token with its value per mode and CSS variable, and the colours mapped into sRGB
+//    with the source of each; the prefix limits the tokens and mapped entries to paths at or under it (whole segments). `--json` adds `result.list`. Exit codes are `check`'s. `--list` or a prefix on `build` or `dev` is `cli.usage` (exit 2).
 //  - `build --check` (step 192b, `check.ts`) runs the same build as `refract build` (same config, `--only` honoured) and compares, per output file, the bytes it would write with the bytes
 //    on disk, plus the files the ledger says the build owns that it would no longer write. It writes nothing, not even the ledger. Messages `project.stale`, `project.folder-missing`,
 //    `project.folder-ignored`, `project.line-endings` (errors) and `project.dockerignore` (a warning; an error under `--strict`). The ledger is part of the compared output (outside `--only`). Exit 0 when fresh, 1 on any error above or any theme error; `--check` with
@@ -54,6 +56,8 @@ import { CONFIG_FILES, loadConfig } from "./config.js";
 import { importConfigModule } from "./load-module.js";
 import { startLoader } from "./fresh-loader.js";
 import { overlaySources, runFix } from "./fix.js";
+import { listLines, listTheme, SECTIONS } from "./list.js";
+import type { Section, ThemeList } from "./list.js";
 import type { FixResult, Planned } from "./fix.js";
 import { expandIncludes } from "./include.js";
 import { scanContent } from "./scan.js";
@@ -104,6 +108,7 @@ options for build and check:
   --check      write nothing; exit 1 when the output on disk differs from what a build would write
   --fix        (check only) apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
   --dry-run    (with --fix) print the changes and write nothing
+  --list       (check only) after the check, list what the theme defines: modes, seeds, every token with its value per mode, the colours mapped into sRGB; --list=tokens,mapped picks sections; an optional path prefix limits the tokens: refract check --list colors.accent
   --help       this text
   --version    the version
 
@@ -227,10 +232,15 @@ interface BuildFlags {
   check: boolean;
   fix: boolean;
   dryRun: boolean;
+  /** `check --list` (step 193c), and its optional path prefix. */
+  list: boolean;
+  /** The sections `--list=a,b` picks; all of them for a bare `--list`. */
+  sections: Section[];
+  prefix?: string;
 }
 /** The flags of `build`; the first one it does not know is a usage error. */
 function buildFlags(args: readonly string[]): BuildFlags | string {
-  const f: BuildFlags = { json: false, strict: false, only: [], watch: false, check: false, fix: false, dryRun: false };
+  const f: BuildFlags = { json: false, strict: false, only: [], watch: false, check: false, fix: false, dryRun: false, list: false, sections: [...SECTIONS] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     if (a === "--json") f.json = true;
@@ -239,11 +249,20 @@ function buildFlags(args: readonly string[]): BuildFlags | string {
     else if (a === "--check") f.check = true;
     else if (a === "--fix") f.fix = true;
     else if (a === "--dry-run") f.dryRun = true;
+    else if (a === "--list") f.list = true;
+    else if (a.startsWith("--list=")) {
+      f.list = true;
+      const picked = a.slice("--list=".length).split(",").filter((n) => n !== "");
+      const bad = picked.find((n) => !(SECTIONS as readonly string[]).includes(n));
+      if (picked.length === 0 || bad !== undefined) return `--list takes ${SECTIONS.join(", ")} (a comma list): ${bad === undefined ? "none given" : `${bad} is not one`}`;
+      f.sections = SECTIONS.filter((n) => picked.includes(n));
+    }
     else if (a === "--only" || a.startsWith("--only=")) {
       const v = a === "--only" ? args[++i] : a.slice("--only=".length);
       if (v === undefined || v === "" || v.startsWith("-")) return "--only needs the names of the themes or adapter instances to build";
       f.only.push(...v.split(",").filter((n) => n !== ""));
-    } else return a.startsWith("-") ? `unknown option ${a}` : `unexpected argument ${a}`;
+    } else if (!a.startsWith("-") && f.prefix === undefined) f.prefix = a;
+    else return a.startsWith("-") ? `unknown option ${a}` : `unexpected argument ${a}`;
   }
   return f;
 }
@@ -574,6 +593,7 @@ async function runBuild(r: Run, args: readonly string[], o: MainOptions): Promis
   const flags = buildFlags(args);
   if (typeof flags === "string") return finish(r, 2, [msg("cli.usage", flags, "run refract --help for the options")]);
   r.json = flags.json;
+  if (flags.list || flags.prefix !== undefined) return finish(r, 2, [msg("cli.usage", flags.list ? "build takes no --list" : `unexpected argument ${flags.prefix}`, "run refract check --list to see what the theme defines")]);
   if (flags.dryRun) return finish(r, 2, [msg("cli.usage", "build takes no --dry-run", "run refract check --fix --dry-run to see the fixes without writing them")]);
   if (flags.fix) return finish(r, 2, [msg("cli.usage", "build takes no --fix", "run refract check --fix to apply the fixes the messages carry")]);
   if (flags.check && flags.watch) return finish(r, 2, [msg("cli.usage", "build takes no --watch with --check: a check is one comparison", "run refract build --check, or refract build --watch")]);
@@ -588,6 +608,7 @@ async function runCheck(r: Run, args: readonly string[]): Promise<number> {
   r.json = flags.json;
   if (flags.watch || flags.check) return finish(r, 2, [msg("cli.usage", `check takes no ${flags.watch ? "--watch" : "--check"}`, flags.watch ? "run refract dev, or refract build --watch" : "run refract build --check to compare the output with the build")]);
   if (flags.dryRun && !flags.fix) return finish(r, 2, [msg("cli.usage", "--dry-run needs --fix", "run refract check --fix --dry-run")]);
+  if (flags.prefix !== undefined && !flags.list) return finish(r, 2, [msg("cli.usage", `unexpected argument ${flags.prefix}`, "a path prefix goes with --list: refract check --list colors.accent")]);
   if (flags.fix) return buildOnce(r, flags, { check: true, project: true, fix: await fixThemes(r, flags) });
   return buildOnce(r, flags, { check: true, project: true });
 }
@@ -978,7 +999,9 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
   if (ctx.project === true) {
     const would = checked.map((c) => (c.files === undefined ? `checked ${c.out}/ (the build stopped: folder findings only; nothing written)` : `checked ${plural(c.files, "file")} for ${c.out}/ (nothing written)`));
-    return finish(r, code, messages, { summary: { themes: summaries }, scanned, ...ctx.fix?.result }, [...(ctx.fix?.lines ?? []), ...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`].join("\n"));
+    // `--list` (step 193c, `list.ts`): what the models define, after the messages and the summary
+    const lists = flags.list ? results.flatMap((x) => listTheme(x.theme.name, x.result, flags.sections, flags.prefix) ?? []) : undefined;
+    return finish(r, code, messages, { summary: { themes: summaries }, scanned, ...ctx.fix?.result, ...(lists !== undefined && { list: { themes: lists satisfies ThemeList[] } }) }, [...(ctx.fix?.lines ?? []), ...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`, ...(lists === undefined ? [] : listLines(lists))].join("\n"));
   }
   if (ctx.check === true) return finish(r, code, messages, { stale, lineEndings, out: rc.out, summary: { themes: summaries } }, [...padded, ...freshLines].join("\n") || undefined);
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");
@@ -992,6 +1015,7 @@ async function runDev(r: Run, rest: readonly string[], o: MainOptions): Promise<
   r.json = before.includes("--json");
   const flags = buildFlags(before);
   if (typeof flags === "string") return finish(r, 2, [msg("cli.usage", flags, "run refract --help for the options")]);
+  if (flags.list || flags.prefix !== undefined) return finish(r, 2, [msg("cli.usage", flags.list ? "dev takes no --list" : `unexpected argument ${flags.prefix}`, "run refract check --list to see what the theme defines")]);
   if (flags.dryRun) return finish(r, 2, [msg("cli.usage", "dev takes no --dry-run", "run refract check --fix --dry-run to see the fixes without writing them")]);
   if (flags.fix) return finish(r, 2, [msg("cli.usage", "dev takes no --fix", "run refract check --fix to apply the fixes the messages carry")]);
   if (flags.check || flags.watch) return finish(r, 2, [msg("cli.usage", `dev takes no ${flags.check ? "--check" : "--watch"}: it always watches`, "run refract --help for the options")]);

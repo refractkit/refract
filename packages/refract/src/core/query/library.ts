@@ -2,6 +2,9 @@
 // combination and dependents; the parts of the model; the background layers a part paints on. Data only, over the finished model.
 import type { ColourValue } from "../colour/convert.js";
 import { parseColour } from "../colour/parse.js";
+import { formatHex } from "../colour/hex.js";
+import { valueAt, valuesOf } from "../build/readers.js";
+import type { ValuesQuery } from "../subsystem.js";
 import type { Cell, Read, Source, ThemeModel } from "../model/types.js";
 import { resolve, withRoot } from "./resolve.js";
 import type { PartContext, Resolved } from "./resolve.js";
@@ -66,5 +69,60 @@ export function backgroundOf(model: ThemeModel, part: string, context: PartConte
     try { rs = resolve(model, a.part, { modes: ctx.modes, width: ctx.width, containers: ctx.containers, env: ctx.env, dir: ctx.dir, axes: a.axes, states: a.states, aria: a.aria, ancestors: anc.slice(0, i) }); } catch { continue; }
     if (take(a.part, rs.filter((r) => !r.inherited))) return out;
   }
+  return out;
+}
+
+/**
+ * A token's value under every combination of the modes it varies by (`Token.vary`: its own tables and what it reads, brand-mode brands included), in registry order, each mode's values as the registry lists them
+ * (an on/off mode: off, on). A token that varies by none has one cell with `{}`. Unlike `Token.cells` (the modes its own declaration depends on), a token that only reads a varying one has its cells here.
+ */
+export function tokenCells(model: ThemeModel, path: string): Cell[] {
+  let combos: Record<string, string | boolean>[] = [{}];
+  for (const m of model.tokens.find((x) => x.path === path)?.vary ?? []) {
+    const info = model.context.modes[m];
+    combos = combos.flatMap((c) => (info?.kind === "values" ? info.values : [false, true]).map((v) => ({ ...c, [m]: v })));
+  }
+  return combos.map((modes) => ({ modes, computed: valueAt(model, path, modes) }));
+}
+
+/** One cell of a colour token where the build lowered a colour into sRGB, itself or at a source it reads. */
+export interface MappedToken {
+  readonly path: string;
+  /** The cell: each mode the token varies by at its value there (`{}` at the defaults; a brand-mode brand's cell has `brand`). */
+  readonly when: Readonly<Record<string, string | boolean>>;
+  /** The mapped colour, `#rrggbb` (`#rrggbbaa` when translucent). */
+  readonly value: string;
+  /** The tokens in the chain where the map happened: the token itself first when it was mapped, then what it reads, transitively. */
+  readonly sources: readonly string[];
+}
+
+/**
+ * The colour cells that carry a mapping into sRGB: a cell is listed when the map happened at the token's own value or at a source it reads, in the same cell. The tokens are the set
+ * the colours' `value.mapped-count` note counts. A brand-mode brand's cells (`when.brand`) are those the brand adds to the theme's, as its note counts them. Empty for a model with no values stage.
+ */
+export function mappedTokens(model: ThemeModel): MappedToken[] {
+  const v = valuesOf(model);
+  if (!v) return [];
+  const out: MappedToken[] = [];
+  // a token's chain: itself, then what it reads, transitively (a source's modes are among the token's own: `vary` is over what it reads)
+  const reads = new Map(model.tokens.map((t) => [t.path, t.reads ?? []] as const));
+  const run = (q: ValuesQuery, brand?: string): void => {
+    // a brand reports what it adds to the theme (the note's rule)
+    const want = brand ?? "default";
+    const made = brand ? q.cells.filter((c) => !q.theme?.mapped.has(c.token)) : q.cells;
+    for (const t of model.tokens) {
+      if (t.computed?.kind !== "color") continue;
+      const chain = [t.path];
+      for (const p of chain) for (const r of reads.get(p) ?? []) if (!chain.includes(r.path)) chain.push(r.path);
+      for (const cell of tokenCells(model, t.path)) {
+        const { brand: b, ...when } = cell.modes;
+        const sources = chain.filter((p) => made.some((c) => c.token === p && Object.keys(c.modes).every((k) => cell.modes[k] === c.modes[k])));
+        const hex = (cell.computed as { value?: never } | undefined)?.value;
+        if (sources[0] && hex && (b ?? "default") === want) out.push({ path: t.path, when: brand ? { brand, ...when } : when, value: formatHex(hex), sources });
+      }
+    }
+  };
+  run(v);
+  for (const name in v.brands) run(v.brands[name]!, name);
   return out;
 }
