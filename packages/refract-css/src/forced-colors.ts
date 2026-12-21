@@ -191,11 +191,10 @@ export function forcedColorsFixes(model: ThemeModel, core: Core, composed: reado
   };
   /** E13, Q946: an own forced-colors property takes the place of a derived one it covers: the same property, or a shorthand over all its longhands (`outline` over `outlineOffset` too: it resets the outline whole). */
   const covers = (own: string, derived: string): boolean => own === derived || (own === "outline" && derived === "outlineOffset") || ([...core.longhandsOf(derived)].length > 0 && [...core.longhandsOf(derived)].every((l) => core.longhandsOf(own).has(l)));
-  /** An own `outlineOffset` (or none: 0) as the expression the fix prints: a bare number is px, a reference stays `var()`. */
+  /** An own `outlineOffset` (or none: 0) as the expression the fix prints: core gave every number its unit (only a zero stays bare), a reference stays `var()`. */
   const offsetOf = (p: Prop | undefined): Expr => {
     const e = p?.expr;
     if (e === undefined) return lit("0");
-    if (e.kind === "literal" && e.value.kind === "number") return e.value.value === 0 ? lit("0") : { kind: "literal", value: { kind: "length", value: e.value.value as number, unit: "px" } };
     return e;
   };
 

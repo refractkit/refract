@@ -3,10 +3,11 @@
 import { describe, expect, it } from "vitest";
 import { build } from "../src/build";
 import type { RefractConfig } from "../src/config";
-import { catalogueOf, defineSubsystem, mergeCatalogue, resolveOverride, token, UNITLESS, CSS_ANGLE, CSS_NUMBER_UNIT } from "../src/core/index";
+import { catalogueOf, defineSubsystem, mergeCatalogue, resolveOverride, token, UNITLESS, CSS_ANGLE } from "../src/core/index";
 import { CORE_SUBSYSTEM } from "../src/core/registry";
 import { CSS_LIST } from "../src/core/grammar/index";
 import { ref } from "../src/index";
+import { unitDefaults } from "../src/core/subsystem";
 import { SUBSYSTEMS } from "../src/subsystems/index";
 import type { Subsystem } from "../src/core/index";
 
@@ -67,10 +68,10 @@ describe("109a. the rows", () => {
     for (const x of Object.values(cat.entries)) {
       if (["opacity", "integer", "number", "fontWeight", "lineHeight", "ratio"].includes(x.kind ?? "")) expect(UNITLESS.has(x.property), x.property).toBe(true);
       if (x.kind === "length") expect(UNITLESS.has(x.property), x.property).toBe(false);
-      if (x.kind === "time") expect(CSS_NUMBER_UNIT[x.property], x.property).toBe("ms");
     }
     for (const p of Object.keys(CSS_ANGLE)) expect(cat.entries[p]).toBeUndefined();
-    expect(CSS_NUMBER_UNIT).toMatchObject({ letterSpacing: "em", fontSize: "rem" });
+    // the unit by property is read from the catalogue's kind (time: ms) and the slot's default (css-number-units.test.ts), not from a list of names
+    expect(unitDefaults(SUBSYSTEMS)).toMatchObject({ "typography.letterSpacing": "em", "typography.fontSize": "rem" });
   });
 });
 

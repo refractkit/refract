@@ -261,21 +261,21 @@ export function referenceName(tokenPath: string, prefix = "", tokens?: readonly 
 
 // ---- numbers in a rule's `css` (Q560: React's rule; Q629, Q630)
 
-/** Properties whose numbers print bare (React's list, whole). */
-export const UNITLESS: ReadonlySet<string> = new Set([
+/** React's unitless names (its list, whole): a number on one prints bare. */
+const UNITLESS_BASE = [
   "animationIterationCount", "aspectRatio", "borderImageOutset", "borderImageSlice", "borderImageWidth", "boxFlex", "boxFlexGroup", "boxOrdinalGroup", "columnCount", "columns",
   "flex", "flexGrow", "flexPositive", "flexShrink", "flexNegative", "flexOrder", "gridArea", "gridRow", "gridRowEnd", "gridRowSpan", "gridRowStart", "gridColumn", "gridColumnEnd",
   "gridColumnSpan", "gridColumnStart", "msGridRow", "msGridRowSpan", "msGridColumn", "msGridColumnSpan", "fontWeight", "lineClamp", "lineHeight", "opacity", "order", "orphans",
   "scale", "tabSize", "widows", "zIndex", "zoom", "WebkitLineClamp", "fillOpacity", "floodOpacity", "stopOpacity", "strokeDasharray", "strokeDashoffset", "strokeMiterlimit",
   "strokeOpacity", "strokeWidth", "fontSizeAdjust",
+];
+/** Properties whose numbers print bare: React's list and, as React makes it, each name with the `Webkit`, `ms`, `Moz` and `O` prefix. */
+export const UNITLESS: ReadonlySet<string> = new Set([
+  ...UNITLESS_BASE,
+  ...UNITLESS_BASE.flatMap((p) => ["Webkit", "ms", "Moz", "O"].map((x) => x + p.charAt(0).toUpperCase() + p.slice(1))),
 ]);
 /** Angle properties: a bare number is an error (`rotate: 45` is not px); `hue-rotate()` is a function inside `filter`, not a property; write the unit. */
 export const CSS_ANGLE = { rotate: "45deg", offsetRotate: "45deg" } as const;
-/** Properties whose kind gives their numbers a unit other than px, before the slot's own unit: time is ms; `letterSpacing` em and `fontSize` rem unless their slot says px (Q630). */
-export const CSS_NUMBER_UNIT: Readonly<Record<string, string>> = {
-  animationDuration: "ms", animationDelay: "ms", transitionDuration: "ms", transitionDelay: "ms", letterSpacing: "em", fontSize: "rem",
-};
-
 /** Why a number may not be written in `css` for `property`: a function-valued property takes none (`filter: "blur(4px)"`), nor does an angle one (`rotate: "45deg"`). */
 export function cssNumberProblem(property: string): KindProblem | undefined {
   const fn = (CSS_NO_NUMBER as Record<string, string>)[property];
@@ -284,14 +284,17 @@ export function cssNumberProblem(property: string): KindProblem | undefined {
   return angle === undefined ? undefined : { problem: `${property} takes an angle with its unit, not a number`, fix: `write ${property}: ${JSON.stringify(angle)}` };
 }
 
-/** A number in `css` for `property`: bare when the property is unitless, else in the unit its kind says (px by default; `fontSize` and `letterSpacing` in their slot's unit, rem converted by `rootSize`). */
+/**
+ * A number in `css` for `property`: bare when the property is unitless, else in the unit `s.propertyUnits` gives it (the build reads it from the catalogue: a time is ms, a length its slot's unit; px by
+ * default), rem converted by `rootSize`, rounded to 4 places when converted (Q634).
+ */
 export function printCssNumber(property: string, n: number, s: PrintSettings = {}): string {
   const bad = cssNumberProblem(property);
   if (bad) throw new Error(`${bad.problem}; ${bad.fix}`);
   if (UNITLESS.has(property)) return digits(n);
-  const unit = s.propertyUnits?.[property] ?? CSS_NUMBER_UNIT[property] ?? "px";
+  const unit = s.propertyUnits?.[property] ?? "px";
   if (unit === "rem") return `${converted(n / (s.rootSize ?? 16))}rem`;
-  return `${digits(n)}${unit}`;
+  return `${converted(n)}${unit}`;
 }
 
 export const BASE_KINDS = {

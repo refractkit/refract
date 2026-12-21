@@ -74,6 +74,7 @@ import type { BrandReport, BuildSummary, TrimReport } from "./padding.js";
 import { keptBy, usedTokens } from "../model/used.js";
 import { brandChanges, withBrandMode } from "./brand-mode.js";
 import { islandScope } from "./island.js";
+import { unitlessVars, withUnits } from "./css-numbers.js";
 import { classWriter, manifestOf } from "./manifest.js";
 import { modulesOf } from "./manifest-modules.js";
 import { RUNTIME_SOURCE } from "./runtime.js";
@@ -851,7 +852,10 @@ const rulesStage: StageFn = (s) => {
   emit(s, structures.messages);
   // components and mixins to entries (M1.T5.S1); band, order and the `Rule`s come with T5.S2/S3, so nothing is printed from them yet
   emit(s, checkMemberSpelling(t, s.context!));
-  const lowered = lowerComponents(t);
+  const numberEnv = { rootSize: s.context!.rootSize, catalogue: catalogueOf(s.grammars.subsystems), defaults: unitDefaults(s.grammars.subsystems), raw: t as Record<string, unknown> };
+  const lowered0 = lowerComponents(t);
+  const united = withUnits(lowered0.entries, numberEnv);
+  const lowered = { ...lowered0, entries: united.entries, messages: [...lowered0.messages, ...united.messages, ...unitlessVars(lowered0.entries)] };
   // responsive axes (M1.T5.S13): each breakpoint attribute is a generated axis; its rules are entries on it and `at: { min }`
   const resp = responsive(t, lowered.entries, s.context!);
   emit(s, [...lowered.messages, ...resp.messages]);
@@ -877,7 +881,9 @@ const rulesStage: StageFn = (s) => {
   const varied = varyingRules(ordered.rules, s.context);
   emit(s, varied.messages);
   // the global elements (T5.S9): lowered like a part, ordered like a mixin
-  const globals = lowerGlobals(t, s.tokens!);
+  const globals0 = lowerGlobals(t, s.tokens!);
+  const globalUnits = withUnits(globals0.entries, numberEnv);
+  const globals = { ...globals0, entries: globalUnits.entries, messages: [...globals0.messages, ...globalUnits.messages] };
   // `reducedMotion: "scoped"` limits the floor to the theme root: with the default root (:root) that is the whole page (Q410, Q928)
   if (isPlain((t["globals"] as Dict | undefined)) && (t["globals"] as Dict)["reducedMotion"] === "scoped" && (s.config?.root ?? ":root") === ":root")
     emit(s, [msg("build.scoped-root", "globals.reducedMotion", 'reducedMotion: "scoped" limits the floor to the theme root, and the root is :root, so it reaches the whole page', "set root in the config to the theme's own root (root: \".app\"), or write reducedMotion: true")]);

@@ -10,7 +10,7 @@ export { colourRow, kw, mergeCatalogue, resolveOverride, rows } from "./catalogu
 export type { Catalogue, MergedEntry, MergedShort } from "./catalogue.js";
 export { rawThemeOf } from "./grammar/top.js";
 export type { CatalogueEntry, CatalogueShort, CheckQuery, CheckSpec, ValuesQuery, FunctionSpec, GeneratorSeed, GeneratorSpec, HookContext, HookName, KeyOptions, KindSpec, Kinds, PrintedBlock, PrintedJoin, PropsFn, Schema, Setting, Slice, SlotSpec, StructuresHook, Subsystem, TokenOptions, TokenSlot, TokensHook } from "./subsystem.js";
-export { BASE_KINDS, CSS_ANGLE, CSS_NUMBER_UNIT, cssNumberProblem, keywordProblem, kindProblem, numberOptions, printCssNumber, printLength, printNumber, printText, referenceName, referenceNameProblem, subKind, UNITLESS } from "./kinds.js";
+export { BASE_KINDS, CSS_ANGLE, cssNumberProblem, keywordProblem, kindProblem, numberOptions, printCssNumber, printLength, printNumber, printText, referenceName, referenceNameProblem, subKind, UNITLESS } from "./kinds.js";
 export { joined, joinOf, layersOf, lengthFieldProblem, lengthPart, textPart, unsafeTextProblem } from "./kinds-structured.js";
 export type { JoinExpr, Layer, Part } from "./kinds-structured.js";
 export type { KindProblem, PrintSettings, SubKindData } from "./kinds.js";

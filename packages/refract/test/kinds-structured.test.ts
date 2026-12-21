@@ -224,8 +224,9 @@ describe("3. keyframes: the block, the name reference form, the re-valuing error
     expect(() => printKeyframes("fade")).toThrow(/not a keyframes block/);
   });
   it("core's CSS number rule: bare when the property is unitless, else the unit its slot says (the property's spelling and the declaration's expression are the CSS adapter's: packages/refract-css/test/css-names.test.ts)", () => {
-    const v = (p: string, n: number): string => printCssNumber(p, n);
-    expect([v("opacity", 0), v("marginTop", 4), v("zIndex", 2), v("animationDuration", 200)]).toEqual(["0", "4px", "2", "200ms"]);
+    // the unit by property is the build's (catalogue kind and slot, packages/refract/test/css-number-units.test.ts): here it is given
+    const v = (p: string, n: number, propertyUnits: Record<string, string> = {}): string => printCssNumber(p, n, { propertyUnits });
+    expect([v("opacity", 0), v("marginTop", 4), v("zIndex", 2), v("animationDuration", 200, { animationDuration: "ms" }), v("width", 1 / 3)]).toEqual(["0", "4px", "2", "200ms", "0.3333px"]);
   });
   it("the block's name is what a reference prints: the prefix and the token's name (name reference form)", () => {
     expect(keyframesKind.reference).toBe("name");

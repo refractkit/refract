@@ -1,6 +1,7 @@
 // M1.T5.S8: a part rule's declaration lines, with its mode-dependent declarations as generated variables (ADR 0003 decision 5): `--_<prefix>-<component>-<part>-<property>[-<condition>]: <toggle
 // expression>` declared where the declaration sits, then `<property>: var(--_…)`. The rule's selector is `printPartRule`'s; writing rules into layer files is T6's.
-import { componentVarName, kebab, mixinVarName, partVarName } from "@theme-registry/refract/adapter";
+import { cssPropertyName } from "./css-names.js";
+import { componentVarName, mixinVarName, partVarName } from "@theme-registry/refract/adapter";
 import type { Core, Declaration, Rule, ThemeModel, Varying } from "@theme-registry/refract/adapter";
 import { exprText } from "./expression.js";
 import type { Names } from "./expression.js";
@@ -15,9 +16,9 @@ const withPrefix = (property: string, value: string): string[] => {
   return prefix === undefined ? [`${property}: ${value};`] : [`${prefix}${property}: ${value};`, `${property}: ${value};`];
 };
 
-/** A declaration's printed property: a component variable (`--components.card.pad`) by `componentVarName`, a mixin's (`--components.mixins.box.line`) by `mixinVarName`, a CSS property in kebab case. */
+/** A declaration's printed property: a component variable (`--components.card.pad`) by `componentVarName`, a mixin's (`--components.mixins.box.line`) by `mixinVarName`, a CSS property in kebab case, a vendor prefix with its leading dash (`WebkitLineClamp` is `-webkit-line-clamp`). */
 function propertyText(property: string, component: string, prefix: string): string {
-  if (!property.startsWith("--")) return kebab(property);
+  if (!property.startsWith("--")) return cssPropertyName(property);
   const p = property.slice(2).split(".");
   return p[1] === "mixins" ? mixinVarName(p[2]!, p.slice(3).join("."), { prefix }) : componentVarName(component, p.slice(2).join("."), { prefix });
 }

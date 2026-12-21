@@ -28,7 +28,7 @@ import { NUMBER_KINDS } from "../catalogue.js";
 import type { Catalogue } from "../catalogue.js";
 import { literalPathText } from "../grammar/values.js";
 import type { Source } from "../grammar/values.js";
-import { CSS_ANGLE, cssNumberProblem } from "../kinds.js";
+import { CSS_ANGLE, cssNumberProblem, UNITLESS } from "../kinds.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Edit, Message, Suggestion } from "../messages/index.js";
@@ -176,6 +176,11 @@ export function validateLiterals(raw: RawThemeInput, built: LiteralsBuilt, optio
           if (property in CSS_ANGLE) out.push(msg("value.kind-mismatch", at, `${property} takes an angle with its unit, not a number`, `write ${property}: ${JSON.stringify(`${x}deg`)}`));
           else if (cssNumberProblem(property)) out.push(msg("value.kind-mismatch", at, cssNumberProblem(property)!.problem, cssNumberProblem(property)!.fix));
           else if (kind !== undefined && !NUMBER_KINDS.includes(kind)) out.push(msg("value.kind-mismatch", at, `${property} takes a ${kind}, not a number`, `write ${property} as a string, or read a ${kind} token with ref()`));
+          // a property the catalogue lists with keywords and no kind (`display`) takes a keyword; React's unitless names take numbers
+          else if (kind === undefined && !UNITLESS.has(property) && Object.keys(options.catalogue.entries[property]?.keywords ?? {}).length > 0) {
+            const words = [...new Set(Object.values(options.catalogue.entries[property]!.keywords!))];
+            out.push(msg("value.kind-mismatch", at, `${property} takes a keyword, not a number`, `write ${property} as one of its keywords: ${words.slice(0, 6).map((w) => JSON.stringify(w)).join(", ")}${words.length > 6 ? ", …" : ""}`));
+          }
         }
   }
 

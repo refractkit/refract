@@ -298,8 +298,8 @@ export function generate(n, variant = "satisfies-input") {
     };
     if (k % 3 === 0) {
       // conditions (and(...)), a derived colour (a derivation is written in a token, not in a declaration), a tokens join and a local variable
-      parts.root.vars = { pad: 8 };
-      parts.root.css.paddingBlock = joinOf([{ local: "pad" }, "px"]);
+      parts.root.vars = { pad: "8px" };
+      parts.root.css.paddingBlock = joinOf([{ local: "pad" }, " 0"]);
       parts.root.css.marginInlineStart = joinOf(["calc(-1 * ", { ref: "borders.width.thin" }, ")"]);
       parts.root.when = [
         { if: andOf(["state", "hover"], ["axis", { kind: "outline" }]), css: { background: ref(`colors.tint${k % (4 * n)}`) } }, // not kind=soft: the value map writes soft + hover (a duplicate, step 141)

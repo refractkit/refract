@@ -332,12 +332,14 @@ describe("4. numbers in css take the property's kind unit", () => {
     expect(printCssNumber("fontSize", 18, { propertyUnits: { fontSize: "rem" }, rootSize: 10 })).toBe("1.8rem");
     expect(printCssNumber("letterSpacing", 0.5, { propertyUnits: { letterSpacing: "px" } })).toBe("0.5px");
   });
-  it("time is ms, letterSpacing em, fontSize rem by rootSize", () => {
-    expect(printCssNumber("animationDuration", 1600)).toBe("1600ms");
-    expect(printCssNumber("transitionDelay", 50)).toBe("50ms");
-    expect(printCssNumber("letterSpacing", -0.02)).toBe("-0.02em");
-    expect(printCssNumber("fontSize", 18)).toBe("1.125rem"); // no slot said otherwise: the default is rem
-    expect(printCssNumber("fontSize", 18, { rootSize: 10 })).toBe("1.8rem");
+  it("time is ms, letterSpacing em, fontSize rem by rootSize: the units are the build's (the catalogue's kind and the slot's default, css-number-units.test.ts), given here", () => {
+    const u = { animationDuration: "ms", transitionDelay: "ms", letterSpacing: "em", fontSize: "rem" };
+    expect(printCssNumber("animationDuration", 1600, { propertyUnits: u })).toBe("1600ms");
+    expect(printCssNumber("transitionDelay", 50, { propertyUnits: u })).toBe("50ms");
+    expect(printCssNumber("letterSpacing", -0.02, { propertyUnits: u })).toBe("-0.02em");
+    expect(printCssNumber("fontSize", 18, { propertyUnits: u })).toBe("1.125rem");
+    expect(printCssNumber("fontSize", 18, { rootSize: 10, propertyUnits: u })).toBe("1.8rem");
+    expect(printCssNumber("width", 18)).toBe("18px"); // no unit given: px
   });
   it("a function-valued property takes no number: the message names the function form", () => {
     for (const p of ["filter", "backdropFilter", "transform"]) {
