@@ -52,6 +52,8 @@ export interface Sources {
   ignored: string[];
   /** How this run imports a theme, config or include module (a fresh worker's); absent: in this process. */
   load?: (file: string) => Promise<Imported>;
+  /** `check --fix`: the text a JSON theme, config or include file has in memory instead of on disk (step 193b). */
+  text?: (abs: string) => string | undefined;
   /** The theme file the run builds first, as the messages name it: the start line shows it. */
   main?: string;
   file(abs: string): void;

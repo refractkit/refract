@@ -25,7 +25,7 @@ const lib = {
 // external; `import()` stays a real dynamic import in the output (rollup's `dynamicImportInCjs`), which is how a config or a theme loads with Node's type stripping.
 const bin = {
   input: { 'cli/bin': 'src/cli/bin.ts' },
-  external: [/^node:/, 'child_process', 'module', 'fs', 'os', 'path', 'url'],
+  external: [/^node:/, 'child_process', 'module', 'fs', 'os', 'path', 'url', 'typescript'],
   output: { dir: 'dist', format: 'cjs', sourcemap: false, entryFileNames: '[name].js', chunkFileNames: '_[name]-[hash].js', banner: '#!/usr/bin/env node', dynamicImportInCjs: true },
   plugins: [typescript({ tsconfig: './tsconfig.json', declaration: false, declarationDir: undefined }), terser()]
 };

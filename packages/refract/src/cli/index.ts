@@ -8,6 +8,11 @@
 //    does, and adds the project findings `build()` never runs: `project.folder-missing` (warning), `project.dockerignore` (an error when git tracks the output folder, else a note: the image must run `refract build`, Q1077), `project.peer-copies` (Q1076: the built manifest's peers, from the output folder and the workspace packages that use the theme) and `project.scss-unlayered` (warnings; every .scss/.sass file, matched to the manifests' parts). A theme whose build stopped still gets the folder and .dockerignore findings.
 //    No freshness comparison (that is `build --check`). Exit 0 with no error, 1 with any error, 2 for usage; `--strict` is the conventions' (C31, C33): it raises the unbuilt-feature warnings (`build.not-yet` and the per-key codes) to errors, and no other warning fails a run (`--watch` and `--check` are usage errors here).
 //    Under `--json` the result is `{ summary, scanned }`; the project messages (area `project`) are the envelope's top-level `findings` (conventions C30), never in `messages`, and `counts` counts both; the text form prints them with the messages, in order.
+//  - `check --fix` (step 193b, `fix.ts`) applies the fixes the messages carry as an `edit` (the codes marked fixable: `ref.literal-path`, `ref.literal-var`, `ref.literal-braced`, `name.kebab-property`, a missing `format`) to
+//    the theme, its include files and child themes, JSON (by text range) or TS (through the TypeScript compiler API, the optional peer `typescript`, loaded only then), keeping comments and formatting. It rebuilds in memory
+//    from the edited texts after each round and writes nothing unless every fixed message is gone and no new error appeared (else `cli.fix-diverged`, exit 1); an edit it cannot place (a spread, a computed key, no
+//    `typescript`) is printed as a ready-to-paste change and counted as left. A suggestion (a did-you-mean) is never applied. The run then checks as `check` does and prints `fixed N problems in <file> (M left: see above)`;
+//    `--json` adds `fixed: [{ file, code, path }]` and `left: [{ file, code, path, change }]`. `--dry-run` (with `--fix`) writes nothing and prints each change. `--fix` with `--watch` or `--check` is `cli.usage` (exit 2), as is `--fix` or `--dry-run` on `build` and `dev`, and `--dry-run` without `--fix`.
 //  - `build --check` (step 192b, `check.ts`) runs the same build as `refract build` (same config, `--only` honoured) and compares, per output file, the bytes it would write with the bytes
 //    on disk, plus the files the ledger says the build owns that it would no longer write. It writes nothing, not even the ledger. Messages `project.stale`, `project.folder-missing`,
 //    `project.folder-ignored`, `project.line-endings` (errors) and `project.dockerignore` (a warning; an error under `--strict`). The ledger is part of the compared output (outside `--only`). Exit 0 when fresh, 1 on any error above or any theme error; `--check` with
@@ -48,6 +53,8 @@ import type { PartInfo, Stale } from "./check.js";
 import { CONFIG_FILES, loadConfig } from "./config.js";
 import { importConfigModule } from "./load-module.js";
 import { startLoader } from "./fresh-loader.js";
+import { overlaySources, runFix } from "./fix.js";
+import type { FixResult, Planned } from "./fix.js";
 import { expandIncludes } from "./include.js";
 import { scanContent } from "./scan.js";
 import { runWatch } from "./watch.js";
@@ -74,6 +81,8 @@ export interface MainOptions {
   inherit?: boolean;
   /** Stops `build --watch` and `dev` (a test's way out; the bin uses the process signals): the loop ends with exit 0 after the rebuild in flight, and a child is stopped. */
   signal?: AbortSignal;
+  /** Test hooks of `check --fix` (step 193b): the TypeScript loader (one that throws is a machine without `typescript`) and a way to change the edits before they apply. */
+  fix?: { loadTypescript?: () => Promise<typeof import("typescript")>; transform?: (edits: Planned[]) => Planned[]; maxRounds?: number };
 }
 
 const HELP = `refract ${VERSION}
@@ -93,6 +102,8 @@ options for build and check:
   --only <n>   build only the named themes or adapter instances (comma separated)
   --watch      rebuild on every change of the theme (dev always does)
   --check      write nothing; exit 1 when the output on disk differs from what a build would write
+  --fix        (check only) apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
+  --dry-run    (with --fix) print the changes and write nothing
   --help       this text
   --version    the version
 
@@ -214,16 +225,20 @@ interface BuildFlags {
   only: string[];
   watch: boolean;
   check: boolean;
+  fix: boolean;
+  dryRun: boolean;
 }
 /** The flags of `build`; the first one it does not know is a usage error. */
 function buildFlags(args: readonly string[]): BuildFlags | string {
-  const f: BuildFlags = { json: false, strict: false, only: [], watch: false, check: false };
+  const f: BuildFlags = { json: false, strict: false, only: [], watch: false, check: false, fix: false, dryRun: false };
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     if (a === "--json") f.json = true;
     else if (a === "--strict") f.strict = true;
     else if (a === "--watch") f.watch = true;
     else if (a === "--check") f.check = true;
+    else if (a === "--fix") f.fix = true;
+    else if (a === "--dry-run") f.dryRun = true;
     else if (a === "--only" || a.startsWith("--only=")) {
       const v = a === "--only" ? args[++i] : a.slice("--only=".length);
       if (v === undefined || v === "" || v.startsWith("-")) return "--only needs the names of the themes or adapter instances to build";
@@ -413,7 +428,7 @@ async function readFile(cwd: string, path: string, kind = "theme", sources?: Sou
   const shown = relative(cwd, file).split(sep).join("/");
   if (!existsSync(file)) return { raw: undefined, json: false, messages: [{ code: "config.load-failed", level: "error", path: "", problem: `the ${kind} file ${shown} does not exist`, fix: kind === "include" ? "fix the path in include, or add the file" : "write the path of the theme in themes, or add the file", file: shown }] };
   if (file.endsWith(".json")) {
-    const parsed = parseJson(readFileSync(file, "utf8"), shown);
+    const parsed = parseJson(sources?.text?.(file) ?? readFileSync(file, "utf8"), shown);
     return parsed.data === undefined ? { raw: undefined, json: true, file: shown, messages: parsed.messages } : { raw: parsed.data, json: true, file: shown, locate: parsed.locate, messages: [] };
   }
   const r = await (sources?.load ?? ((f: string) => importConfigModule(f, ++themeLoads)))(file);
@@ -549,12 +564,18 @@ interface BuildContext {
   check?: boolean;
   /** `refract check`: the project findings instead of the freshness comparison; write and remove nothing (with `check`). */
   project?: boolean;
+  /** `check --fix`'s inner builds: no files written or compared and no project findings; the envelope carries the messages. */
+  dry?: boolean;
+  /** `check --fix`'s report: its messages join the run's, its result keys and lines are printed with the summary. */
+  fix?: FixReport;
 }
 
 async function runBuild(r: Run, args: readonly string[], o: MainOptions): Promise<number> {
   const flags = buildFlags(args);
   if (typeof flags === "string") return finish(r, 2, [msg("cli.usage", flags, "run refract --help for the options")]);
   r.json = flags.json;
+  if (flags.dryRun) return finish(r, 2, [msg("cli.usage", "build takes no --dry-run", "run refract check --fix --dry-run to see the fixes without writing them")]);
+  if (flags.fix) return finish(r, 2, [msg("cli.usage", "build takes no --fix", "run refract check --fix to apply the fixes the messages carry")]);
   if (flags.check && flags.watch) return finish(r, 2, [msg("cli.usage", "build takes no --watch with --check: a check is one comparison", "run refract build --check, or refract build --watch")]);
   if (flags.watch) return runWatch(watchDeps(r, flags), o, undefined);
   return buildOnce(r, flags, flags.check ? { check: true } : {});
@@ -566,7 +587,48 @@ async function runCheck(r: Run, args: readonly string[]): Promise<number> {
   if (typeof flags === "string") return finish(r, 2, [msg("cli.usage", flags, "run refract --help for the options")]);
   r.json = flags.json;
   if (flags.watch || flags.check) return finish(r, 2, [msg("cli.usage", `check takes no ${flags.watch ? "--watch" : "--check"}`, flags.watch ? "run refract dev, or refract build --watch" : "run refract build --check to compare the output with the build")]);
+  if (flags.dryRun && !flags.fix) return finish(r, 2, [msg("cli.usage", "--dry-run needs --fix", "run refract check --fix --dry-run")]);
+  if (flags.fix) return buildOnce(r, flags, { check: true, project: true, fix: await fixThemes(r, flags) });
   return buildOnce(r, flags, { check: true, project: true });
+}
+
+/** What `--fix` tells the run that prints: its messages, the result keys for `--json`, and the text lines. */
+interface FixReport {
+  messages: Message[];
+  result: { fixed: FixResult["fixed"]; left: FixResult["left"] };
+  lines: string[];
+}
+/** `check --fix` (step 193b, `fix.ts`): builds in memory with edited texts until the fixes converge, then writes the files that changed. The run that follows prints what is left. */
+async function fixThemes(r: Run, flags: BuildFlags): Promise<FixReport> {
+  const cwd = r.out.cwd;
+  const result = await runFix({
+    cwd,
+    build: async (overlay) => {
+      let text = "";
+      const quiet = { write: (): void => undefined };
+      const inner: Run = { json: true, command: "check", out: { cwd, stdout: { write: (t) => void (text += t) }, stderr: quiet } };
+      await buildOnce(inner, { ...flags, json: true, fix: false, dryRun: false }, { dry: true, sources: overlaySources(overlay) });
+      return (JSON.parse(text) as { messages: Message[] }).messages;
+    },
+    dryRun: flags.dryRun,
+    ...(r.out.fix?.loadTypescript !== undefined && { loadTypescript: r.out.fix.loadTypescript }),
+    ...(r.out.fix?.transform !== undefined && { transform: r.out.fix.transform }),
+    ...(r.out.fix?.maxRounds !== undefined && { maxRounds: r.out.fix.maxRounds }),
+  });
+  const lines: string[] = [];
+  const byFile = new Map<string, number>();
+  for (const f of result.fixed) byFile.set(f.file, (byFile.get(f.file) ?? 0) + 1);
+  if (flags.dryRun) lines.push(...result.changes);
+  lines.push(...result.left.map((l) => l.change));
+  // a reason is said once, however many edits share it
+  lines.push(...[...new Set(result.left.map((l) => l.reason))].map((why) => `left: ${why}`));
+  for (const [file, n] of byFile) lines.push(`${flags.dryRun ? "would fix" : "fixed"} ${plural(n, "problem")} in ${file}${flags.dryRun ? " (nothing written)" : ""}`);
+  if (byFile.size === 0 && result.left.length > 0) lines.push(`${flags.dryRun ? "would fix" : "fixed"} 0 problems`);
+  if (result.left.length > 0) lines.push(`${result.left.length} left: see above`);
+  const messages: Message[] = [];
+  if (result.diverged !== undefined) messages.push({ code: "cli.fix-diverged", level: "error", path: "", problem: `--fix did not converge: ${result.diverged}; nothing was written`, fix: "apply the fixes by hand (the messages say how), or run refract check without --fix" });
+  if (result.writeFailed !== undefined) messages.push({ code: "cli.write-failed", level: "error", path: result.writeFailed.file, problem: `could not write ${result.writeFailed.file}: ${result.writeFailed.problem}; no file was changed`, fix: "check the files are writable, then run refract check --fix again", file: result.writeFailed.file });
+  return { messages, result: { fixed: result.fixed, left: result.left }, lines };
 }
 
 /** What the watch loop needs of the CLI: one build run that prints itself, and the files it read. */
@@ -608,7 +670,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   const loaded = await loadConfig(cwd, sources?.load);
   if (loaded.file !== undefined) sources?.file(loaded.file);
   if (loaded.config === undefined) return finish(r, loaded.messages.some((m) => UNREADABLE.has(m.code)) ? 2 : 1, loaded.messages);
-  const messages: Message[] = [...loaded.messages];
+  const messages: Message[] = [...loaded.messages, ...(ctx.fix?.messages ?? [])];
   for (const c of coreClaims(cwd)) messages.push(msg("cli.usage", `${c.package} declares ${c.command}, which core runs itself: it is not used`, `remove ${c.command} from the commands of ${c.package}, or use another name`, "warning"));
   const config = loaded.config;
   // no `themes` written: the theme is the file the folder holds (Q770); core's defaults decide everything else
@@ -745,7 +807,9 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
         const file = origins[key]!;
         const { file: _f, line: _l, col: _c, ...rest } = m;
         const at = locators.get(file)?.(path);
-        return { ...rest, file, ...(at !== undefined && { line: at.line, col: at.col }) };
+        // a scoped child's edit path is written `brands.<name>.…` too; in its own file it starts at the child's root
+        const edit = m.edit !== undefined && sub !== undefined && m.edit.path[0] === "brands" && m.edit.path[1] === sub ? { ...m.edit, path: m.edit.path.slice(2) } : m.edit;
+        return { ...rest, ...(edit !== undefined && { edit }), file, ...(at !== undefined && { line: at.line, col: at.col }) };
       }
       return m;
     };
@@ -848,7 +912,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
       checked.push({ out: relative(cwd, dir).split(sep).join("/") || ".", files: result?.layout === undefined ? undefined : Object.keys(files).length });
     }
   }
-  for (const { theme, result } of ctx.project === true ? [] : results) {
+  for (const { theme, result } of ctx.project === true || ctx.dry === true ? [] : results) {
     // a watch run keeps the last output of a theme with an error (the first run writes what `refract build` would, ADR 0006 decision 2); the other themes still write
     if (result.layout === undefined || (ctx.keepOnError === true && (unowned > 0 || (errorsBy[theme.name] ?? 0) > 0))) continue;
     const dir = resolve(cwd, theme.packageDir ?? theme.out!);
@@ -908,12 +972,13 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   }
   const ms = Math.round(performance.now() - t0);
   const code = messages.some((m) => m.level === "error") ? 1 : 0;
+  if (ctx.dry === true) return finish(r, code, messages, { summary: { themes: summaries } });
   const outs = wroteTo;
   const out = outs[0] ?? rc.out;
   const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
   if (ctx.project === true) {
     const would = checked.map((c) => (c.files === undefined ? `checked ${c.out}/ (the build stopped: folder findings only; nothing written)` : `checked ${plural(c.files, "file")} for ${c.out}/ (nothing written)`));
-    return finish(r, code, messages, { summary: { themes: summaries }, scanned }, [...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`].join("\n"));
+    return finish(r, code, messages, { summary: { themes: summaries }, scanned, ...ctx.fix?.result }, [...(ctx.fix?.lines ?? []), ...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`].join("\n"));
   }
   if (ctx.check === true) return finish(r, code, messages, { stale, lineEndings, out: rc.out, summary: { themes: summaries } }, [...padded, ...freshLines].join("\n") || undefined);
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");
@@ -927,6 +992,8 @@ async function runDev(r: Run, rest: readonly string[], o: MainOptions): Promise<
   r.json = before.includes("--json");
   const flags = buildFlags(before);
   if (typeof flags === "string") return finish(r, 2, [msg("cli.usage", flags, "run refract --help for the options")]);
+  if (flags.dryRun) return finish(r, 2, [msg("cli.usage", "dev takes no --dry-run", "run refract check --fix --dry-run to see the fixes without writing them")]);
+  if (flags.fix) return finish(r, 2, [msg("cli.usage", "dev takes no --fix", "run refract check --fix to apply the fixes the messages carry")]);
   if (flags.check || flags.watch) return finish(r, 2, [msg("cli.usage", `dev takes no ${flags.check ? "--check" : "--watch"}: it always watches`, "run refract --help for the options")]);
   const command = at < 0 ? [] : rest.slice(at + 1);
   if (command.length === 0) return finish(r, 2, [msg("cli.usage", "dev needs a command to run after --", "write refract dev -- <command>, for example refract dev -- vite")]);

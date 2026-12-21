@@ -1,0 +1,42 @@
+// Step 3. Parts (ADR 0004 d1, d2; ADR 0005 d4): a card is several parts, each one element with its own class. `root` is required.
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { neutral: { ladder: "#64748b" }, white: "#ffffff" },
+  layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } } },
+  borders: { radius: { md: 8 }, width: { base: 1 } },
+
+  components: {
+    card: {
+      // `parts` names the elements the component styles. Its keys are `root` and the parts beside it; `root` is required (ADR 0004 d1).
+      // The classes are the anchors: `card` for the root and `card-<part>` for any other part, so the markup is
+      // `<article class="card"><header class="card-header">…</header><div class="card-body">…</div></article>`.
+      // `parts` and the one-part shorthand don't mix: a component with `parts` has no `css` of its own (ADR 0004 d1).
+      parts: {
+        // `element` is the tag the part renders for adapters that render elements, `div` by default (ADR 0004 d2)
+        root: {
+          element: "article",
+          css: {
+            background: ref("colors.white"),
+            borderRadius: ref("borders.radius.md"),
+            borderWidth: ref("borders.width"),
+            borderStyle: "solid",
+            borderColor: ref("colors.neutral.200"),
+          },
+        },
+        // the header pads sm (8px) above and below and md (16px) at the sides
+        header: {
+          element: "header",
+          css: {
+            paddingBlock: ref("layout.spacing.sm"),
+            paddingInline: ref("layout.spacing.md"),
+            fontWeight: 600,
+          },
+        },
+        // the body pads md (16px) on every side
+        body: { css: { padding: ref("layout.spacing.md") } },
+      },
+    },
+  },
+} satisfies RawThemeInput;

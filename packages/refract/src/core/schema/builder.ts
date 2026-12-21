@@ -23,7 +23,7 @@ export interface Issue {
   /** A code that replaces the kind's own (a node's message sets it). */
   code?: Code;
   /** A safe fix: replace the value at `path` with `value` (the text's `edit`, placed). */
-  edit?: { path: PathSegment[]; value: unknown };
+  edit?: { path: PathSegment[]; value?: unknown; rename?: string };
   /** The other entries the fault is about (the first of two names that print the same). */
   sources?: PathSegment[][];
 }
@@ -49,7 +49,7 @@ export interface IssueText {
   /** Replaces the code of the kind (e.g. a name node codes its pattern issue `name.invalid`). */
   code?: Code;
   /** A safe fix at the place the issue is reported: replace its value with `value`. */
-  edit?: { value: unknown };
+  edit?: { value?: unknown; rename?: string };
 }
 
 /** The one wording of two names that print the same (A0002.4): the later one first, the earlier one is the issue's source. */
@@ -87,6 +87,8 @@ export interface Prop<N extends AnyNode = AnyNode, O extends boolean = boolean, 
   readonly optional: O;
   /** Fix text when the key is required and missing. */
   readonly missingHint?: string;
+  /** The safe fix when the key is required and missing: the value `--fix` inserts (only `format`). */
+  readonly missingEdit?: { value: unknown };
   /** Required in the data but optional in the TS type (a key a helper injects, such as `format`). */
   readonly tsOptional?: TO;
   /** Optional in the data, required in the TS type (a child theme's `extends`: set by `tsKeep` in `partial()`). */
@@ -190,11 +192,11 @@ export const show = (v: unknown): string => {
   return String(v);
 };
 
-function push(issues: Issue[], path: Path, kind: IssueKind, problem: string, fix?: string, code?: Code, extra?: { edit?: { value: unknown }; sources?: PathSegment[][] }): void {
+function push(issues: Issue[], path: Path, kind: IssueKind, problem: string, fix?: string, code?: Code, extra?: { edit?: { value?: unknown; rename?: string }; sources?: PathSegment[][] }): void {
   const issue: Issue = { path: [...path], kind, problem };
   if (fix) issue.fix = fix;
   if (code) issue.code = code;
-  if (extra?.edit) issue.edit = { path: [...path], value: extra.edit.value };
+  if (extra?.edit) issue.edit = extra.edit.rename !== undefined ? { path: [...path], rename: extra.edit.rename } : { path: [...path], value: extra.edit.value };
   if (extra?.sources) issue.sources = extra.sources;
   issues.push(issue);
 }
@@ -377,12 +379,12 @@ export function opt(x: AnyNode | AnyProp): AnyProp {
   return isProp(x) ? { ...x, optional: true } : { node: x, optional: true };
 }
 /** A required key: `missingHint` is the fix text when it is missing; `tsOptional` is kept as data for S3. */
-export function req<N extends AnyNode>(x: N, missingHint: string | undefined, o: { tsOptional: true }): Prop<N, false, true>;
-export function req<N extends AnyNode>(x: N, missingHint?: string, o?: { tsOptional?: false }): Prop<N, false, false>;
-export function req<N extends AnyNode, O extends boolean, TO extends boolean>(x: Prop<N, O, TO>, missingHint?: string, o?: { tsOptional?: undefined }): Prop<N, false, TO>;
-export function req(x: AnyNode | AnyProp, missingHint?: string, o: { tsOptional?: boolean } = {}): AnyProp {
+export function req<N extends AnyNode>(x: N, missingHint: string | undefined, o: { tsOptional: true; missingEdit?: { value: unknown } }): Prop<N, false, true>;
+export function req<N extends AnyNode>(x: N, missingHint?: string, o?: { tsOptional?: false; missingEdit?: { value: unknown } }): Prop<N, false, false>;
+export function req<N extends AnyNode, O extends boolean, TO extends boolean>(x: Prop<N, O, TO>, missingHint?: string, o?: { tsOptional?: undefined; missingEdit?: { value: unknown } }): Prop<N, false, TO>;
+export function req(x: AnyNode | AnyProp, missingHint?: string, o: { tsOptional?: boolean; missingEdit?: { value: unknown } } = {}): AnyProp {
   const base: AnyProp = isProp(x) ? x : { node: x, optional: false };
-  return { node: base.node, optional: false, missingHint: missingHint ?? base.missingHint, tsOptional: o.tsOptional ?? base.tsOptional };
+  return { node: base.node, optional: false, missingHint: missingHint ?? base.missingHint, tsOptional: o.tsOptional ?? base.tsOptional, ...((o.missingEdit ?? base.missingEdit) && { missingEdit: (o.missingEdit ?? base.missingEdit)! }) };
 }
 const toProp = (x: AnyNode | AnyProp): AnyProp => (isProp(x) ? x : { node: x, optional: false });
 
@@ -518,7 +520,7 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
       if (o.kebabUnique) for (const k of Object.keys(props)) kebabs.set(kebab(k), k);
       const lacking = Object.entries(props).filter(([k, pr]) => !pr.optional && (!has(v, k) || v[k] === undefined));
       if (o.missingAt && lacking.length > 0) pushMessage(e, p, "missing", o.missingAt, `add ${lacking.map(([k]) => `"${k}"`).join(", ")}`);
-      else for (const [k, pr] of lacking) push(e, [...p, k], "missing", "missing", pr.missingHint ?? `add "${k}"`);
+      else for (const [k, pr] of lacking) push(e, [...p, k], "missing", "missing", pr.missingHint ?? `add "${k}"`, undefined, pr.missingEdit && { edit: pr.missingEdit });
       const checked = e.length;
       for (const [k, x] of Object.entries(v)) {
         if (x === undefined) continue;

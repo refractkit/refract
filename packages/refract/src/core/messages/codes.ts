@@ -11,7 +11,7 @@ export interface CodeInfo {
   area: Area;
   /** The site's rule anchor (A0011.3); `#<code>` until the site exists. */
   doc: string;
-  /** A message with this code may carry an `edit` (`--fix`, ADR 0011 decision 10). */
+  /** A message with this code may carry an `edit` (`--fix`, ADR 0011 decision 10): the code is marked when some of its messages do, not every one. */
   fixable?: true;
 }
 
@@ -19,7 +19,7 @@ const code = (level: Level, area: Area, name: string, fixable?: true): CodeInfo 
 
 export const CODES = {
   "shape.wrong-form": code("error", "shape", "wrong-form"),
-  "shape.missing-key": code("error", "shape", "missing-key"),
+  "shape.missing-key": code("error", "shape", "missing-key", true),
   "shape.unknown-key": code("error", "shape", "unknown-key"),
   "shape.near-key": code("warning", "shape", "near-key"),
   "shape.out-of-range": code("error", "shape", "out-of-range"),
@@ -35,7 +35,7 @@ export const CODES = {
   "name.hash-collision": code("error", "name", "hash-collision"),
   "name.hash-lengthened": code("note", "name", "hash-lengthened"),
   "build.scoped-root": code("note", "build", "scoped-root"),
-  "name.kebab-property": code("error", "name", "kebab-property"),
+  "name.kebab-property": code("error", "name", "kebab-property", true),
   "name.css-case": code("error", "name", "css-case"),
   "name.custom-property": code("error", "name", "custom-property"),
   "shape.old-spelling": code("error", "shape", "old-spelling"),
@@ -213,6 +213,7 @@ export const CODES = {
   "cli.write-failed": code("error", "cli", "write-failed"),
   "cli.package-version": code("warning", "cli", "package-version"),
   "cli.internal": code("error", "cli", "internal"),
+  "cli.fix-diverged": code("error", "cli", "fix-diverged"),
   "cli.not-yet": code("error", "cli", "not-yet"),
   "project.stale": code("error", "project", "stale"),
   "project.folder-missing": code("error", "project", "folder-missing"),

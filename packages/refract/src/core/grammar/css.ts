@@ -21,7 +21,7 @@ const message = (v: string): IssueText => {
     return { problem: "a custom property is not a css key", fix: 'declare it under the part\'s vars (vars: { gap: "8px" }) and read it with local("gap")', code: "name.custom-property" };
   if (v.startsWith("-") && KEBAB.test(v) && VENDOR[v.split("-")[1]!] === undefined)
     return { problem: "CSS properties are camelCase", fix: "remove the vendor prefix or use a known one (Webkit, Moz, O, ms)", code: "name.kebab-property" };
-  if (KEBAB.test(v)) return { problem: "CSS properties are camelCase", fix: `write ${JSON.stringify(camel(v))}`, code: "name.kebab-property" };
+  if (KEBAB.test(v)) return { problem: "CSS properties are camelCase", fix: `write ${JSON.stringify(camel(v))}`, code: "name.kebab-property", edit: { rename: camel(v) } };
   if (/^[A-Z][A-Za-z0-9]*$/.test(v))
     return { problem: "CSS properties start lower-case (vendor prefixes Webkit, Moz, O, ms excepted)", fix: `write ${JSON.stringify(v[0]!.toLowerCase() + v.slice(1))}`, code: "name.css-case" };
   return { problem: `${JSON.stringify(v)} is not a CSS property name`, fix: "write a camelCase property (minHeight)", code: "name.invalid" };

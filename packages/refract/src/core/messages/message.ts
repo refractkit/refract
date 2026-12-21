@@ -3,13 +3,18 @@
 export type Level = "error" | "warning" | "note";
 
 /**
- * A safe fix: replace the value at `path` (raw-theme segments) with `value`. "Safe" is the contract `--fix` relies on: applying it gives a theme
- * that passes every check this fault belonged to, and applying it again changes nothing (ADR 0011 decision 10). One edit per message; a fault
- * with several places is one message each.
+ * A safe fix at `path` (raw-theme segments). "Safe" is the contract `--fix` relies on: applying it gives a theme that passes every check this fault belonged to, and applying it
+ * again changes nothing (ADR 0011 decision 10). One edit per message; a fault with several places is one message each. Two shapes (step 193b):
+ *  - `value`: replace the value at `path` with `value`; a `path` that names a key the object lacks adds it (a missing `format`).
+ *  - `rename`: the last segment of `path` is a key; give it the name `rename`, keeping its value, its position and its comments (`background-color` to `backgroundColor`).
+ *    Chosen over an edit of the parent object because a parent's `value` would replace the whole object's text, losing the comments and the formatting inside it.
  */
 export interface Edit {
   path: readonly (string | number)[];
-  value: unknown;
+  /** The new value (a `value` edit). */
+  value?: unknown;
+  /** The new name of the key at `path` (a rename; no `value`). */
+  rename?: string;
 }
 /** A change the author may want, never applied by `--fix` (ADR 0011: a did-you-mean is a suggestion, not a fix). */
 export interface Suggestion {

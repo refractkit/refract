@@ -1,0 +1,26 @@
+// Step 4. Roles over a palette (ADR 0002 d5, Q279, Q299, Q350).
+// A role group names its palette once; a number in it is that palette's step. Children sit beside `base`.
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    violet: { ladder: "#7c3aed" }, // the seed lands on violet.600
+    gray: { ladder: "#6b7280" },
+    white: "#ffffff",
+
+    accent: {
+      palette: "violet",
+      base: ref("colors.violet"), // the seed itself, whichever step it landed on
+      hover: 700, // colors.violet.700
+      pressed: 800,
+      subtle: 100,
+      "subtle-hover": 200,
+      text: [700, 300], // steps work in pairs too
+      on: ref("colors.white"), // `on`: the readable colour over its parent (step 5 picks it by contrast)
+    },
+    // the same shape over another palette; a brand or child theme moves a role with one line:
+    // `colors: { accent: { palette: "blue" } }`
+    neutral: { palette: "gray", base: 600, hover: 700, subtle: 100, text: [800, 200], on: ref("colors.white") },
+  },
+} satisfies RawThemeInput;

@@ -64,7 +64,7 @@ const compose = (source: Source, subsystems: readonly Subsystem[]) => {
   obj(
     {
       $schema: opt(str()),
-      format: req(lit(2, { msg: (v) => ({ problem: `format ${typeof v === "string" ? JSON.stringify(v) : String(v)} is not this grammar`, fix: typeof v === "number" && v > 2 ? "this Refract reads format 2: upgrade Refract" : FORMAT_FIX }) }), "add format: 2 (refract check --fix adds it to a 0.2 theme; refract migrate rewrites a 0.1 theme)", { tsOptional: true }),
+      format: req(lit(2, { msg: (v) => ({ problem: `format ${typeof v === "string" ? JSON.stringify(v) : String(v)} is not this grammar`, fix: typeof v === "number" && v > 2 ? "this Refract reads format 2: upgrade Refract" : FORMAT_FIX }) }), "add format: 2 (refract check --fix adds it to a 0.2 theme; refract migrate rewrites a 0.1 theme)", { tsOptional: true, missingEdit: { value: 2 } }),
       extends: opt(choice([[{ type: "string" }, str({ pattern: /^[\s\S]+$/, what: "a path or a package name", patternMsg: () => ({ problem: "extends is empty", fix: 'write a path or a package name ("@scope/theme/raw")' }) })], [{ type: "object" }, Parent]], { expect: "a path, a package name or an imported raw theme" })),
       external: opt(obj({ prefix: req(name()) }, { what: "external settings" })),
       brands: opt(brands(brandDefs, sfx, Object.fromEntries(subsystems.map((sub) => [sub.key, fluidSlotsOf(source, sub)])))),
