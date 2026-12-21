@@ -6,5 +6,5 @@
     "rootDir": "."
   },
   "include": ["src"],
-  "exclude": ["src/cli"]
+  "exclude": ["src/cli", "src/node.ts"]
 }

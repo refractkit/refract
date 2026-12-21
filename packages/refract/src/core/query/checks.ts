@@ -16,30 +16,38 @@ export interface ColourCheck {
   readonly part: string;
   /** The context measured, with every ancestor used (the root included). */
   readonly context: PartContext;
-  readonly text: { readonly color: string; readonly source: Source; readonly inherited?: true };
-  readonly background: { readonly color: string; readonly source: Source; readonly part: string; readonly layers: number };
+  readonly text: { readonly color: string; readonly source: Source; readonly inherited?: true; readonly token?: Token };
+  readonly background: { readonly color: string; readonly source: Source; readonly part: string; readonly layers: number; readonly token?: Token };
   /** WCAG 2 contrast ratio, 1–21, floored to two decimals (4.499 is 4.49: a pass at 4.5 is a pass). */
   readonly wcag2: number;
   /** APCA Lc of the text over the background, signed (positive dark on light), one decimal. */
   readonly apca: number;
 }
 
+/** The colour token a colour was read from and the mode cell it was read in (`{ path: "colors.danger.text", when: { theme: "dark" } }`); absent when the colour is a literal (Q1093). */
+export interface Token { readonly path: string; readonly when: Readonly<Record<string, string | boolean>> }
+/** A pairing `checksReport` could not measure, and why: the text is `currentColor` or not a colour (`text`), a layer paints a background image (`image`), or every background layer is translucent (`translucent`). A part with no text colour or no background anywhere has no pairing and is not listed. */
+export interface Skipped { readonly part: string; readonly context: PartContext; readonly reason: "text" | "image" | "translucent" }
+
 const hex = (c: Rgb): string => `#${c.map((x) => x.toString(16).padStart(2, "0")).join("")}`;
 const over = (top: Rgb, alpha: number, bottom: Rgb): Rgb => top.map((x, i) => Math.round(x * alpha + bottom[i]! * (1 - alpha))) as unknown as Rgb;
 
-/** One pairing in one context, or undefined when core cannot measure it. */
-export function checkIn(model: ThemeModel, part: string, context: PartContext): ColourCheck | undefined {
+/** One pairing in one context: measured, or the reason it could not be; undefined when the part has no text colour or no background (no pairing). */
+function measure(model: ThemeModel, part: string, context: PartContext): ColourCheck | Skipped["reason"] | undefined {
   const ctx = withRoot(part, context);
   const text = resolve(model, part, ctx).find((r) => r.property === "color");
+  if (text === undefined) return undefined;
   const tc = colourOf(text);
-  if (text === undefined || tc === undefined) return undefined;
+  if (tc === undefined) return "text";
   const layers = backgroundOf(model, part, ctx);
   const last = layers[layers.length - 1];
-  if (last === undefined || layers.some((l) => l.image) || (colourOf(last.winner)?.alpha ?? 0) < 1) return undefined;
+  if (last === undefined) return undefined;
+  if (layers.some((l) => l.image)) return "image";
+  if ((colourOf(last.winner)?.alpha ?? 0) < 1) return "translucent";
   let b = rgbOf(colourOf(last.winner)!);
   for (let i = layers.length - 2; i >= 0; i--) {
     const c = colourOf(layers[i]!.winner);
-    if (c === undefined) return undefined;
+    if (c === undefined) return "translucent";
     b = over(rgbOf(c), c.alpha, b);
   }
   const t = tc.alpha >= 1 ? rgbOf(tc) : over(rgbOf(tc), tc.alpha, b);
@@ -50,6 +58,11 @@ export function checkIn(model: ThemeModel, part: string, context: PartContext): 
     wcag2: Math.floor(wcagRatio(t, b) * 100) / 100,
     apca: Math.round(apcaLc(t, b) * 10) / 10,
   };
+}
+/** One pairing in one context, or undefined when core cannot measure it. */
+export function checkIn(model: ThemeModel, part: string, context: PartContext): ColourCheck | undefined {
+  const r = measure(model, part, context);
+  return typeof r === "object" ? r : undefined;
 }
 
 /** The contexts of a part's root that paint differently (background, colour, background image), modes aside: what a child part is crossed with (Q901). */
@@ -64,7 +77,7 @@ function rootVariants(model: ThemeModel, root: string): PartFacts[] {
 }
 
 /** The checks of one part over its contexts (all of them, or the ones given); a non-root part's contexts are crossed with its root's paint variants. */
-export function checksOf(model: ThemeModel, part: string, list: readonly PartContext[] = contexts(model, part)): ColourCheck[] {
+export function checksOf(model: ThemeModel, part: string, list: readonly PartContext[] = contexts(model, part), skip?: (s: Skipped) => void): ColourCheck[] {
   const root = `${part.split(".")[0]}.root`;
   const variants = part === root ? [] : rootVariants(model, root);
   const out: ColourCheck[] = [];
@@ -75,8 +88,9 @@ export function checksOf(model: ThemeModel, part: string, list: readonly PartCon
     const read = fixed !== undefined && (Object.keys(fixed.axes ?? {}).length > 0 || (fixed.states ?? []).length > 0 || Object.keys(fixed.aria ?? {}).length > 0);
     const tries = variants.length === 0 || read ? [ctx] : variants.map((v) => ({ ...ctx, ancestors: (ctx.ancestors ?? []).map((a) => (a.part === root ? v : a)) }));
     for (const t of tries) {
-      const row = checkIn(model, part, t);
-      if (row === undefined) continue;
+      const row = measure(model, part, t);
+      if (typeof row === "string") skip?.({ part, context: withRoot(part, t), reason: row });
+      if (typeof row !== "object") continue;
       const key = JSON.stringify([row.context, row.text.color, row.background.color]);
       if (!seen.has(key)) { seen.add(key); out.push(row); }
     }

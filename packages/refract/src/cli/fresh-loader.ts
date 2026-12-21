@@ -2,6 +2,7 @@
 // import as it is on disk, and nothing piles up in this process's module cache (a main-thread `import()` keeps every module it ever loaded). The worker (`load-worker.ts`) reports the
 // project files it loaded; they become sources. A value that cannot cross to this thread (a function in a config's inline adapter) is loaded here instead, with the cache busted for the
 // file itself only. Plain `refract build` does not use this: one load, in this process.
+import { existsSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
 import { exportOf, failureOf, importConfigModule } from "./load-module.js";
@@ -27,7 +28,11 @@ interface Answer {
 
 let nonce = 0;
 /** The worker's file: `.ts` when this one is (the tests run the sources), else `.js` beside the bundle. */
-const workerFile = (): string => fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "./load-worker.ts" : "./load-worker.js", import.meta.url));
+const workerFile = (): string => {
+  const beside = fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "./load-worker.ts" : "./load-worker.js", import.meta.url));
+  // the `./node` entry is bundled at the package's `dist/`, the worker is at `dist/cli/`
+  return existsSync(beside) ? beside : fileURLToPath(new URL("./cli/load-worker.js", import.meta.url));
+};
 
 export function startLoader(root: string): FreshLoader {
   let worker: Worker | undefined;

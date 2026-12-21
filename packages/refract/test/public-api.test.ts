@@ -41,3 +41,13 @@ describe("the ./query entry's readers of a finished model for `check --list` (st
     for (const n of ["mappedTokens", "colourHex", "tokenCells"]) expect(n in build).toBe(false);
   });
 });
+
+describe("the ./node entry's runtime exports (step 195, Q1090)", () => {
+  it("is `loadProject` alone; no other entry has it", async () => {
+    const node = await import("../src/node");
+    expect(Object.keys(node)).toEqual(["loadProject"]);
+    expect("loadProject" in api).toBe(false);
+    expect("loadProject" in (await import("../src/build"))).toBe(false);
+    expect("loadProject" in (await import("../src/query"))).toBe(false);
+  });
+});

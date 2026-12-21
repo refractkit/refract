@@ -61,6 +61,8 @@ export interface Resolved {
   readonly value: Computed | { readonly kind: "unresolved"; readonly expr: Expr };
   readonly source: Source;
   readonly inherited?: true;
+  /** The token the value reads (a `{ ref }`, or a component variable that is one) and the mode cell it was read in (the modes the token varies by, at the context's modes); absent for a literal or anything else (Q1093). */
+  readonly token?: { readonly path: string; readonly when: Readonly<Record<string, string | boolean>> };
 }
 
 // ------------------------------------------------------------------ shorthands (the table is core/model/longhands.ts; this splits values by its rows)
@@ -331,7 +333,7 @@ export function mergeEntries(model: ThemeModel, part: string, list: readonly Par
 // ------------------------------------------------------------------ resolve
 const INHERITED = new Set(["color", "cursor", "direction", "fontFamily", "fontSize", "fontStyle", "fontVariant", "fontWeight", "fontStretch", "letterSpacing", "lineHeight", "listStyle", "listStyleType", "quotes", "textAlign", "textIndent", "textTransform", "visibility", "whiteSpace", "wordSpacing", "colorScheme", "accentColor", "caretColor"]);
 const inherits = (p: string): boolean => p.startsWith("--") || INHERITED.has(p);
-type Scoped = { expr: Expr; source: Source; modes: Readonly<Record<string, Mode>>; inherited?: true };
+export type Scoped = { expr: Expr; source: Source; modes: Readonly<Record<string, Mode>>; inherited?: true };
 function valueOf(model: ThemeModel, w: Scoped, vars: (path: string) => Scoped | undefined, depth = 0): Resolved["value"] {
   const e = w.expr;
   if (depth > 16) return { kind: "unresolved", expr: e };
@@ -343,6 +345,9 @@ function valueOf(model: ThemeModel, w: Scoped, vars: (path: string) => Scoped | 
   }
   return { kind: "unresolved", expr: e };
 }
+
+/** Reads the token a winner reads (see `report.ts`); the build passes none. */
+export type TokenReader = (model: ThemeModel, w: Scoped, vars: (path: string) => Scoped | undefined) => Resolved["token"];
 
 /**
  * A name the context holds that the model does not know is a mistake of the caller (`focus-visible` for `focusVisible`, an axis of another component): it would read as "nothing holds" and the answer would be quietly the default. Throws, naming the
@@ -369,7 +374,7 @@ export function checkContext(model: ThemeModel, part: string, ctx: PartContext):
  * The winners of a part in a context (ADR 0010 decision 10): typed values with sources. Inherited properties (and component variables) come from the
  * nearest ancestor part that sets them, evaluated under that ancestor's modes; a non-root part sits in its root (Q900).
  */
-export function resolve(model: ThemeModel, part: string, context: PartContext = {}): Resolved[] {
+export function resolve(model: ThemeModel, part: string, context: PartContext = {}, tok?: TokenReader): Resolved[] {
   rulesOf(model, part);
   checkContext(model, part, context);
   const ctx = withRoot(part, context);
@@ -384,7 +389,7 @@ export function resolve(model: ThemeModel, part: string, context: PartContext = 
     for (const [p, w] of mergeEntries(model, a.part, entries(model, a.part), actx)) if (inherits(p) && !all.has(p)) all.set(p, { ...w, modes: am, inherited: true });
   }
   const vars = (path: string) => all.get(`--${path}`);
-  return [...all].map(([property, w]) => ({ property, value: valueOf(model, w, vars), source: w.source, ...(w.inherited && { inherited: true as const }) }));
+  return [...all].map(([property, w]) => ({ property, value: valueOf(model, w, vars), source: w.source, ...(w.inherited && { inherited: true as const }), ...(tok && { token: tok(model, w, vars) }) }));
 }
 
 // ------------------------------------------------------------------ contexts

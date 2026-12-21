@@ -7,7 +7,7 @@ import { valueAt, valuesOf } from "../build/readers.js";
 import type { ValuesQuery } from "../subsystem.js";
 import type { Cell, Read, Source, ThemeModel } from "../model/types.js";
 import { resolve, withRoot } from "./resolve.js";
-import type { PartContext, Resolved } from "./resolve.js";
+import type { PartContext, Resolved, TokenReader } from "./resolve.js";
 
 /** One token for a tool: its source, its value per mode combination (`Token.cells`; a token that varies with no mode: one cell of its `computed`), what it reads and what reads it. */
 export interface TokenInfo {
@@ -50,7 +50,7 @@ export interface BackgroundLayer { readonly part: string; readonly winner: Resol
  * The background layers under a part's text in a context, inner to outer: its own `backgroundColor`, then each ancestor's (a non-root part sits in its
  * root, Q900), up to and including the first opaque one. Empty when nothing sets one; the last layer is translucent when no opaque one exists.
  */
-export function backgroundOf(model: ThemeModel, part: string, context: PartContext = {}): BackgroundLayer[] {
+export function backgroundOf(model: ThemeModel, part: string, context: PartContext = {}, tok?: TokenReader): BackgroundLayer[] {
   const ctx = withRoot(part, context);
   const out: BackgroundLayer[] = [];
   const take = (q: string, rs: Resolved[]): boolean => {
@@ -61,12 +61,12 @@ export function backgroundOf(model: ThemeModel, part: string, context: PartConte
     else out.push({ part: q, winner: { property: "backgroundColor", value: { kind: "unresolved", expr: { kind: "literal", value: { kind: "string", value: "transparent" } } as never }, source: "" as never }, image: true });
     return image || (colourOf(w)?.alpha ?? 0) >= 1;
   };
-  if (take(part, resolve(model, part, ctx).filter((r) => !r.inherited))) return out;
+  if (take(part, resolve(model, part, ctx, tok).filter((r) => !r.inherited))) return out;
   const anc = ctx.ancestors ?? [];
   for (let i = anc.length - 1; i >= 0; i--) {
     const a = anc[i]!;
     let rs: Resolved[];
-    try { rs = resolve(model, a.part, { modes: ctx.modes, width: ctx.width, containers: ctx.containers, env: ctx.env, dir: ctx.dir, axes: a.axes, states: a.states, aria: a.aria, ancestors: anc.slice(0, i) }); } catch { continue; }
+    try { rs = resolve(model, a.part, { modes: ctx.modes, width: ctx.width, containers: ctx.containers, env: ctx.env, dir: ctx.dir, axes: a.axes, states: a.states, aria: a.aria, ancestors: anc.slice(0, i) }, tok); } catch { continue; }
     if (take(a.part, rs.filter((r) => !r.inherited))) return out;
   }
   return out;

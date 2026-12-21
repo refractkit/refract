@@ -21,7 +21,7 @@
   },
   "@theme-registry/refract/query": {
     "entry": "packages/refract/dist/query.esm.js",
-    "maxGzip": 16896,
+    "maxGzip": 17408,
     "measuredGzip": 0
   },
   "generated helper JS (golden: button + scope)": {

@@ -19,6 +19,7 @@
 import { readerOf, valueAt as read } from "./core/build/readers.js";
 import type { ThemeModel } from "./core/model/types.js";
 import * as checksMod from "./core/query/checks.js";
+import { checksReport as report } from "./core/query/report.js";
 import * as lib from "./core/query/library.js";
 import * as q from "./core/query/resolve.js";
 import type { PartContext, PartEntry } from "./core/query/resolve.js";
@@ -46,6 +47,8 @@ export const contexts = (model: ThemeModel, part: string) => q.contexts(own(mode
 export const uncovered = (model: ThemeModel, part: string) => q.uncovered(own(model), part);
 /** Every text/background pairing of every part in every context: WCAG 2 ratio and APCA Lc, with sources. */
 export const checks = (model: ThemeModel) => checksMod.checks(own(model));
+/** `checks`, and the pairings it could not measure, each with its reason: `{ rows, skipped }` (Q1093). */
+export const checksReport = (model: ThemeModel) => report(own(model));
 /** The pairings of one part (all its contexts, or the ones given). */
 export const checksOf = (model: ThemeModel, part: string, list?: readonly PartContext[]) => checksMod.checksOf(own(model), part, list);
 /** A token for a tool: kind, source, value per mode combination, what it reads and what reads it. */
@@ -62,7 +65,7 @@ export const parts = (model: ThemeModel) => lib.parts(own(model));
 export const backgroundOf = (model: ThemeModel, part: string, context?: PartContext) => lib.backgroundOf(own(model), part, context);
 
 export type { EntryDeclaration, PartContext, PartEntry, PartFacts, Resolved } from "./core/query/resolve.js";
-export type { ColourCheck } from "./core/query/checks.js";
+export type { ColourCheck, Skipped, Token } from "./core/query/checks.js";
 export type { BackgroundLayer, TokenInfo } from "./core/query/library.js";
 export type { Band, Cell, Computed, Condition, Expr, Read, Source, ThemeModel, Varying } from "./core/model/types.js";
 export type { ColourValue } from "./core/colour/convert.js";
