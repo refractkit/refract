@@ -46,6 +46,12 @@ const packageBlocks = [
     rx("^@theme-registry/refract-[^/]+/", TOOL_MSG),
     rx("^@refractkit/(?!core/adapter$)[^/]+/", TOOL_MSG),
   ] }] } },
+  // The starter's tests build the theme to prove it: they may also use core's `/build` (as the adapter tests do).
+  { files: pkgGlob(["refract-starter"], "test"), rules: { "no-restricted-imports": ["error", { patterns: [
+    rx("^@theme-registry/refract/(?!(adapter|build)$)", TOOL_MSG),
+    rx("^@theme-registry/refract-[^/]+/", TOOL_MSG),
+    rx("^@refractkit/(?!core/adapter$)[^/]+/", TOOL_MSG),
+  ] }] } },
 ];
 const boundaries = [nodeBan, ...packageBlocks];
 
