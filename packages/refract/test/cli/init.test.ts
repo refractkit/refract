@@ -216,6 +216,8 @@ export default {
     expect(r.out).toContain("prefix: acme");
     expect(r.out).toContain("refract dev");
     expect(r.out).toContain("run `npx refract dev`");
+    // step 201: the closing lines say where the variable names (--acme-…) are listed
+    expect(r.out).toContain("the variable names (--acme-…) are listed by `npx refract check --list=variables` and in the \"tokens\" of the manifest.json beside the output");
     expect(r.out).toContain("do this yourself for now:");
     expect(r.out).not.toMatch(/M\d\.T\d|M3\.1|S15/);
   });

@@ -192,7 +192,7 @@ describe("refract check --list: sections, prefix, themes", () => {
   it("--json has the documented shape, and a theme with an error lists nothing", async () => {
     const dir = project(files(ROLES));
     const t = await list(dir);
-    expect(Object.keys(t)).toEqual(["theme", "modes", "seeds", "tokens", "mapped"]);
+    expect(Object.keys(t)).toEqual(["theme", "modes", "seeds", "tokens", "mapped", "variables"]);
     expect(t.modes[0]).toEqual({ name: "theme", values: ["light", "dark"], default: "light", flip: true });
     expect(t.tokens.find((x: J) => x.path === "colors.fill")).toEqual({ path: "colors.fill", name: "--st-color-fill", value: "#2563eb", kind: "color", modes: [{ when: { theme: "dark" }, value: "#60a5fa", kind: "color" }] });
     const broken = project(files({ format: 2, colors: { ink: { ref: "colors.nope" } } }));

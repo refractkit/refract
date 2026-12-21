@@ -26,11 +26,17 @@
 //  - `project.scss-unlayered` (warning): every `.scss` and `.sass` file under the project (never `node_modules`, a hidden folder or an output folder; independent of `content`) is read with comments and
 //    strings blanked in one pass (`url(http://…)`, `content: "@include …"`); an `@include <anchor>(… $unlayered: true …)` whose mixin name is a part anchor of a built manifest (a namespace `ns.` is
 //    dropped) names the part and the state, disabled and env rules it now beats, from the manifest's `styles`; an unknown mixin gives no finding. The scan count is `result.scanned` and a text line.
+//  - `check.unknown-variable` (step 201, ADR 0011 decision 10 "App CSS names"; a warning, an error under `--strict`): the files the build's content scan reads (the `content` globs added to the project's files; no scan with
+//    `content: []`) that are CSS (`.css .scss .sass .less .pcss .postcss .styl`, and the style blocks of `.vue .svelte .astro .html`) are read for `var(--<prefix>-…)` with comments blanked. A name no build printed (any theme,
+//    any instance, plus the manifest's `variables`) is a warning at its file and line, one per use, with the nearest printed name as the fix (`nearest.ts`). A name the app declares itself (`--app-local: 1px`, `@property
+//    --app-local`) in any scanned file is the app's own and is not judged; names without the prefix are never judged. JS and TS files are not read (out of scope).
 //  - a theme whose build stopped still gets the findings that need only paths (the folder, the `.dockerignore`); the peer and SCSS findings need its manifest, so they skip it.
 import { spawnSync } from "node:child_process";
 import { existsSync, globSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, matchesGlob, posix, relative, resolve, sep } from "node:path";
 import type { Message } from "../config.js";
+import { judged } from "./nearest.js";
+import type { Fix, PrintedNames } from "./nearest.js";
 import { skipped } from "./scan.js";
 
 /** One output folder that differs from what a build would write; the paths are relative to the folder. */
@@ -472,12 +478,12 @@ export function partsOf(text: string | Uint8Array | undefined): Map<string, Part
 }
 
 /** The text with comments and strings blanked (same length, newlines kept), in one pass: `//` and block comments, `'…'` and `"…"` strings, and an unquoted `url(…)` (`url(http://x)` holds `//`). */
-export function blankSass(text: string): string {
+export function blankSass(text: string, lineComments = true): string {
   let out = "";
   const blank = (s: string): string => s.replace(/[^\n]/g, " ");
   for (let i = 0; i < text.length; ) {
     const c = text[i]!;
-    if (c === "/" && text[i + 1] === "/") {
+    if (lineComments && c === "/" && text[i + 1] === "/") {
       const e = text.indexOf("\n", i);
       const end = e < 0 ? text.length : e;
       out += blank(text.slice(i, end));
@@ -559,4 +565,67 @@ export function scssUnlayered(cwd: string, skip: readonly string[], parts: Reado
     }
   }
   return { messages, scanned };
+}
+
+/** The files `check.unknown-variable` reads: stylesheets, and the markup files that hold `<style>` blocks. */
+export const STYLE_FILE = /\.(?:css|scss|sass|less|pcss|postcss|styl|vue|svelte|astro|html?)$/i;
+const MARKUP = /\.(?:vue|svelte|astro|html?)$/i;
+const LINE_COMMENTS = /\.(?:scss|sass|less|styl)$/i;
+/** The text of a style file with comments and strings blanked; for a markup file only the `<style>` blocks (`use`) and the `style="…"` attributes too (`declared`), the rest blank. Same length, newlines kept. */
+function styleTexts(file: string, source: string): { use: string; declared: string } {
+  if (!MARKUP.test(file)) {
+    const t = blankSass(source, LINE_COMMENTS.test(file));
+    return { use: t, declared: t };
+  }
+  const blank = (t: string): string => t.replace(/[^\n]/g, " ");
+  let use = blank(source);
+  const put = (text: string, at: number, add: string): string => text.slice(0, at) + add + text.slice(at + add.length);
+  let declared = use;
+  for (const m of source.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style\s*>/gi)) {
+    const at = m.index + m[0].indexOf(">") + 1;
+    const blanked = blankSass(m[2]!, /\blang\s*=\s*["']?(?:scss|sass|less|stylus)/i.test(m[1]!));
+    use = put(use, at, blanked);
+    declared = put(declared, at, blanked);
+  }
+  for (const m of source.matchAll(/\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    const body = m[1] ?? m[2]!;
+    declared = put(declared, m.index + m[0].indexOf(body, m[0].indexOf("=")), blankSass(body, false));
+  }
+  return { use, declared };
+}
+
+/** `check.unknown-variable`: the `var(--<prefix>-…)` uses in `files` (relative to `cwd`) that no build prints. `printed` is every theme's names merged; `fixOf` is `makeNearest`'s answer. */
+export function unknownVariables(cwd: string, files: readonly string[], prefix: string, printed: PrintedNames, fixOf: (name: string) => Fix, strict: boolean): { messages: Message[]; scanned: number } {
+  const messages: Message[] = [];
+  if (prefix === "") return { messages, scanned: 0 };
+  const texts: { file: string; use: string }[] = [];
+  const own = new Set<string>();
+  for (const file of files) {
+    if (!STYLE_FILE.test(file)) continue;
+    let source: string;
+    try {
+      source = readFileSync(resolve(cwd, file), "utf8");
+    } catch {
+      continue; // a file that went away
+    }
+    const { use, declared } = styleTexts(file, source);
+    texts.push({ file, use });
+    // a name the app declares itself (`--x: 1px`, `@property --x`) is its own, wherever the app declares it
+    for (const m of declared.matchAll(/(?<![\p{L}\p{N}_-])(--[\p{L}\p{N}_-]+)\s*:/gu)) own.add(m[1]!);
+    for (const m of declared.matchAll(/@property\s+(--[\p{L}\p{N}_-]+)/gu)) own.add(m[1]!);
+  }
+  for (const { file, use } of texts.sort((a, b) => (a.file < b.file ? -1 : 1))) {
+    for (const m of use.matchAll(/var\(\s*(--[\p{L}\p{N}_-]+)/gu)) {
+      const name = m[1]!;
+      const end = m.index + m[0].length;
+      // a name built at run time or by a preprocessor (`--app-color-#{$n}`, `--app-size-`) is not a whole name
+      if (name.endsWith("-") || /^[#$@{]/.test(use.slice(end, end + 1)) || !judged(name, prefix) || printed.names.has(name) || own.has(name)) continue;
+      const at = end - name.length;
+      const line = use.slice(0, at).split("\n").length;
+      const col = at - (use.lastIndexOf("\n", at - 1) + 1) + 1;
+      const near = fixOf(name);
+      messages.push({ code: "check.unknown-variable", level: strict ? "error" : "warning", path: name, problem: `${file} reads ${name}, which no build prints${near.private === true ? " (the nearest printed name is private)" : ""}`, fix: near.fix, file, line, col });
+    }
+  }
+  return { messages, scanned: texts.length };
 }

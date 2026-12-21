@@ -17,13 +17,17 @@
 //  - Values print as the model holds them: a colour is `#rrggbb` (`#rrggbbaa` when translucent; every colour in the model is inside sRGB); a length in the token's print unit with the px it is in
 //    parentheses when that unit is not px (`1.25rem (20px)`); a number or string as is; `css` text as written; a structured value (shadow, transition) as `field: value` pairs, layers joined by `, `.
 //    A value the build does not know (an `{ external }`, a `{ var }`, a function over them) prints what is known, in its written form: `external colors.surface`, `var(--x, #fff)`, `alpha(var(--x), 0.5)`.
-//  - `--json`: `result.list = { themes: [{ theme, modes?, seeds?, tokens?, mapped? }] }` (the picked sections). `modes: [{ name, values, default, flip, generated? }]`; `seeds: [{ path, value, kind, modes?, live? }]`;
+//      `variables` (step 201, Q1110) every variable name an app may read, the names `check.unknown-variable` suggests: `--app-color-ink  token  colors.ink`, component and mixin variables (`component`), the private
+//                padding variables (`private  mode size`). Mode toggles and generated part variables are printed but not listed. The path prefix keeps a token or component path under it, or a name that holds it (`spacing`).
+//  - `--json`: `result.list = { themes: [{ theme, modes?, seeds?, tokens?, mapped?, variables? }] }` (`variables: [{ name, kind, source }]`) (the picked sections). `modes: [{ name, values, default, flip, generated? }]`; `seeds: [{ path, value, kind, modes?, live? }]`;
 //    `tokens: [{ path, name, value, kind, live?, modes?: [{ when, value, kind }], at?: [{ when, value, kind }] }]` (`name` is the variable, null when none; an `at` entry's `when` holds the width range
 //    as text under `at` (`container.<name>` for a container) and the modes of its cell); `mapped: [{ path, when, value, kind, sources: [] }]`. A prefix that matches nothing adds `unmatched: { prefix, nearest? }`.
 //    `kind` is the model's kind of the value (`color`, `length`, `number`, `string`, `shadow`, ...); `value` is its display text.
 // The cli reaches core only through the public entries (import-direction C34): `./query` gives `mappedTokens` and `colourHex`. A theme whose build stopped has no model and no entry here; nothing is written.
 import type { BuildResult } from "../build.js";
 import { colourHex, mappedTokens, tokenCells } from "../query.js";
+import { readableOf } from "./nearest.js";
+import type { VarKind } from "./nearest.js";
 
 type Model = NonNullable<BuildResult["model"]>;
 type ModelToken = Model["tokens"][number];
@@ -32,7 +36,7 @@ type Expr = ModelToken["value"];
 type Mode = string | boolean;
 type When = Record<string, Mode>;
 
-export const SECTIONS = ["modes", "seeds", "tokens", "mapped"] as const;
+export const SECTIONS = ["modes", "seeds", "tokens", "mapped", "variables"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export interface ListedMode {
@@ -64,12 +68,19 @@ export interface ListedMapped extends Val {
   when: When;
   sources: string[];
 }
+export interface ListedVariable {
+  name: string;
+  kind: VarKind;
+  /** What made it: the token path, the component path, `mode <name>`. */
+  source: string;
+}
 export interface ThemeList {
   theme: string;
   modes?: ListedMode[];
   seeds?: ListedSeed[];
   tokens?: ListedToken[];
   mapped?: ListedMapped[];
+  variables?: ListedVariable[];
   unmatched?: { prefix: string; nearest?: string };
 }
 
@@ -272,6 +283,14 @@ export function listTheme(theme: string, result: BuildResult, sections: readonly
   }
 
   if (want.has("mapped")) out.mapped = mappedTokens(model).filter((m) => keepPath(m.path, prefix)).map((m) => ({ path: m.path, when: { ...m.when }, value: m.value, kind: "color", sources: [...m.sources] }));
+  // every name an app may read (the names `check.unknown-variable` suggests): token variables, component and mixin variables, private padding variables. The filter keeps a token or component path under it (whole segments)
+  // or a name that holds it (`spacing`, `colors.accent`, `pad`), ignoring case and `-`, `_`, `.`.
+  if (want.has("variables")) {
+    const flat = (t: string): string => t.replace(/[-_.]/g, "").toLowerCase();
+    out.variables = [...readableOf(result.files)]
+      .filter(([name, r]) => prefix === undefined || (r.path !== undefined && keepPath(r.path, prefix)) || flat(name).includes(flat(prefix)))
+      .map(([name, r]) => ({ name, kind: r.kind, source: r.source }));
+  }
   return out;
 }
 
@@ -305,6 +324,10 @@ export function listLines(lists: readonly ThemeList[]): string[] {
     if (l.mapped !== undefined) {
       lines.push(head("mapped"), ...(l.tokens === undefined ? none : []));
       for (const m of l.mapped) lines.push(`  ${tag(m.path, m.when)}  ${m.value}  from ${m.sources.join(", ")}`);
+    }
+    if (l.variables !== undefined) {
+      lines.push(head("variables"));
+      for (const v of l.variables) lines.push(`  ${v.name}  ${v.kind}${v.source === "" ? "" : `  ${v.source}`}`);
     }
   }
   return lines;

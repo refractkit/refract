@@ -56,6 +56,8 @@ import { listLines, listTheme, SECTIONS } from "./list.js";
 import type { Section, ThemeList } from "./list.js";
 import type { FixResult, Planned } from "./fix.js";
 import { keyOf, loadThemes } from "./project.js";
+import { listCommand } from "./nearest.js";
+import { runnerOf } from "./init.js";
 import type { LoadOptions } from "./project.js";
 import { runInit } from "./init.js";
 import type { InitHooks } from "./init.js";
@@ -116,7 +118,7 @@ options for build and check:
   --soft       (build only) a missing theme or a build with errors prints its messages as warnings and exits 0; for the prepare script
   --fix        (check only) apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
   --dry-run    (with --fix) print the changes and write nothing
-  --list       (check only) after the check, list what the theme defines: modes, seeds, every token with its value per mode, the colours mapped into sRGB; --list=tokens,mapped picks sections; an optional path prefix limits the tokens: refract check --list colors.accent
+  --list       (check only) after the check, list what the theme defines: modes, seeds, every token with its value per mode, the colours mapped into sRGB, the variable names an app may read (variables); --list=tokens,mapped picks sections; an optional path prefix limits the tokens: refract check --list colors.accent
   --help       this text
   --version    the version
 
@@ -594,7 +596,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
       }
     }
   };
-  const project = await loadThemes(cwd, { ...(onModel !== undefined && { onModel }), strict: flags.strict, only: flags.only, ...(ctx.readable !== undefined && { readable: ctx.readable }), ...(sources !== undefined && { sources }), ...(r.watch !== undefined && { trigger: r.watch.trigger }), ...(ctx.fix !== undefined && { initial: ctx.fix.messages }) });
+  const project = await loadThemes(cwd, { ...(ctx.project === true && { appCss: true }), ...(onModel !== undefined && { onModel }), strict: flags.strict, only: flags.only, ...(ctx.readable !== undefined && { readable: ctx.readable }), ...(sources !== undefined && { sources }), ...(r.watch !== undefined && { trigger: r.watch.trigger }), ...(ctx.fix !== undefined && { initial: ctx.fix.messages }) });
   // soft: a missing theme or a config that does not load is a warning too (the code 2 becomes 1, which soft turns into 0)
   if ("stop" in project) return finish(r, r.soft === true ? 1 : project.stop.code, project.stop.messages);
   const { messages, seen, rc, only, built, results, summaries, packageJson, contentLine, scanNote, declarations, dir: configDir } = project;
@@ -816,7 +818,10 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   const typesLine = types.length === 0 ? [] : [`token types: ${types.map((t) => t.path).join(", ")}`];
   // `adapters: []` prints no CSS or JS (Q1099): the theme was checked, and the token types and the declarations of `@refract-theme/…` are written
   if (empty && code === 0) return finish(r, code, messages, { files, types, out, summary: { themes: summaries } }, [...padded, ...typesLine, `checked the theme; adapters: [] prints nothing but types: wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n"));
-  const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, ...typesLine, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");
+  // where the variable names are listed (step 201): the check's list always, the manifest's `tokens` when this build made one
+  const manifestAt = results.some((x) => x.result.files["manifest.json"] !== undefined) && (outs[0] ?? rc.out) !== undefined ? `${String(outs[0] ?? rc.out).replace(/\/+$/, "")}/manifest.json` : undefined;
+  const namesLine = code !== 0 ? [] : [`variable names: ${listCommand(runnerOf(cwd))}${manifestAt === undefined ? "" : ` (or "tokens" in ${manifestAt})`}`];
+  const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, ...typesLine, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`, ...namesLine].join("\n");
   return finish(r, code, messages, { files, types, out, summary: { themes: summaries } }, summaryText);
 }
 

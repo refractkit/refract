@@ -1,0 +1,11 @@
+/* var(--app-commentedOut) in a comment is not read */
+.card {
+  --app-local: 1px;
+  padding: var(--app-local);
+  margin: var(--app-spacing-md);
+  color: var(--app-colorInk);
+  font-family: var(--app-fontSans);
+  font-size: var(--app-typography-font-family-sans);
+  border-color: var(--other-x);
+  gap: var(--app-zzzzzzzzzzzz);
+}

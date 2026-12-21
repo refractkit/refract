@@ -3,7 +3,7 @@
 import type { Level } from "./message.js";
 
 /** C6's closed list; a new area is a spec edit. */
-export const AREAS = ["shape", "ref", "name", "condition", "cascade", "value", "merge", "build", "adapter", "config", "project", "lint", "cli"] as const;
+export const AREAS = ["shape", "ref", "name", "condition", "cascade", "value", "merge", "build", "adapter", "config", "project", "check", "lint", "cli"] as const;
 export type Area = (typeof AREAS)[number];
 
 export interface CodeInfo {
@@ -149,6 +149,8 @@ export const CODES = {
   "build.not-yet": code("warning", "build", "not-yet"),
   "config.tokens-used-without-scan": code("note", "config", "tokens-used-without-scan"),
   "config.tokens-keep-unmatched": code("warning", "config", "tokens-keep-unmatched"),
+  "check.unknown-variable": code("warning", "check", "unknown-variable"),
+  "check.unknown-variable-skipped": code("note", "check", "unknown-variable-skipped"),
   "cli.content-partial-name": code("warning", "cli", "content-partial-name"),
   "cli.content-unknown-var": code("warning", "cli", "content-unknown-var"),
   "cli.content-no-files": code("warning", "cli", "content-no-files"),

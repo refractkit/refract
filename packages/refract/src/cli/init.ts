@@ -58,6 +58,7 @@ import { CONFIG_FILES, loadConfig } from "./config.js";
 import { planThemePackage, planWiring, workspaceSpec } from "./wire.js";
 import type { WireInput, WirePlan } from "./wire.js";
 import { outInfo, planMore } from "./wire-more.js";
+import { listCommand } from "./nearest.js";
 
 /** The wiring of an app: step 197's plan, then step 198b's (Jest, unlayered rules, `.dockerignore`, `link: true`) built on it. */
 const planApp = async (i: WireInput): Promise<WirePlan> => {
@@ -231,6 +232,8 @@ function workspaceApps(cwd: string): string[] {
 const INSTALL: Record<Manager, string[]> = { npm: ["install", "-D"], pnpm: ["add", "-D"], yarn: ["add", "-D"], bun: ["add", "-d"] };
 /** What runs a binary of the package manager without the app's scripts: the line printed for `refract dev`. */
 export const execOf = (m: Manager): string => ({ npm: "npx", pnpm: "pnpm exec", yarn: "yarn", bun: "bunx" })[m];
+/** The package runner a project uses, as `init` prints it (`npx`, `pnpm exec`, `yarn`, `bunx`): its lockfile or `packageManager`, else the user agent, else npm. */
+export const runnerOf = (cwd: string): string => execOf(detectManager(cwd, process.env["npm_config_user_agent"]).manager);
 /** The install command for packages (name with range): the plain manager name and its arguments, and the text shown. */
 export function installCommand(manager: Manager, packages: readonly string[]): { cmd: string; args: string[]; display: string } {
   const args = [...INSTALL[manager], ...packages];
@@ -838,7 +841,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
     return 1;
   }
   if (!ctx.json) {
-    io.stdout.write(`each app builds its own ./refract/ folder: its prepare and prebuild scripts keep it fresh (or run \`${exec} refract build\` in it); the theme package's \`prepare\` writes theme.tokens.d.ts and the declarations, and an app's \`refract dev\` keeps that theme's token types fresh while you edit\n`);
+    io.stdout.write(`each app builds its own ./refract/ folder: its prepare and prebuild scripts keep it fresh (or run \`${exec} refract build\` in it); the theme package's \`prepare\` writes theme.tokens.d.ts and the declarations, and an app's \`refract dev\` keeps that theme's token types fresh while you edit\nthe variable names an app reads are listed by \`${listCommand(exec)}\` and in the "tokens" of the manifest.json in its ./refract/ folder; an unknown one in its CSS is a \`check.unknown-variable\` warning with the nearest name\n`);
     for (const c of flat) if (c.kind === "not-yet") io.stdout.write(`${describe(c)}\n`);
   }
   return ctx.finish(0, [], result);
@@ -1013,7 +1016,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     return 1;
   }
   if (!ctx.json) {
-    io.stdout.write(`${prefixLine}\nrun \`${exec} refract dev\` (or \`${exec} refract build --watch\`) to keep the output and token types fresh\n`);
+    io.stdout.write(`${prefixLine}\nrun \`${exec} refract dev\` (or \`${exec} refract build --watch\`) to keep the output and token types fresh\nthe variable names (--${prefix.value}-…) are listed by \`${listCommand(exec)}\` and in the "tokens" of the manifest.json beside the output; an unknown one in your CSS is a \`check.unknown-variable\` warning with the nearest name\n`);
     for (const c of changes) if (c.kind === "not-yet") io.stdout.write(`${describe(c)}\n`);
     if (wired) io.stdout.write(`note: \`${manager} ${manager === "npm" ? "ci && npm run build" : "install && " + manager + " run build"}\` builds twice, once from the install script and once before the build script; the second is cheap (nothing changed, nothing written)\n`);
     // the build printed its own counts line: init adds none

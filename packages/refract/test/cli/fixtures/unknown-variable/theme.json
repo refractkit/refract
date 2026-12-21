@@ -1,0 +1,6 @@
+{
+  "format": 2,
+  "colors": { "ink": "#111111" },
+  "typography": { "fontFamily": { "sans": "Inter, sans-serif" } },
+  "layout": { "spacing": { "base": 4, "scale": { "md": 4 } } }
+}

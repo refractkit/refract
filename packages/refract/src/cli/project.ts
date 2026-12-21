@@ -17,6 +17,9 @@ import type { LoadedConfig } from "./config.js";
 import { importConfigModule } from "./load-module.js";
 import { startLoader } from "./fresh-loader.js";
 import { expandIncludes } from "./include.js";
+import { judged, makeNearest, merged, printedOf } from "./nearest.js";
+import { runnerOf } from "./init.js";
+import { STYLE_FILE, unknownVariables } from "./check.js";
 import { contentGlobs, projectFolders, scanAll } from "./scan.js";
 import type { Scan, ScanCache } from "./scan.js";
 import type { Sources } from "./watch.js";
@@ -284,6 +287,8 @@ export interface LoadOptions {
   trigger?: readonly string[];
   /** Messages the caller already has (`check --fix`'s). */
   initial?: Message[];
+  /** `refract check`: the app's CSS is read for `check.unknown-variable` (the build scan's own warning is dropped for those files). */
+  appCss?: boolean;
   /** A tool's mode: no adapter loaded, no content scan, no sizing; `theme` limits the run to the named theme. */
   modelOnly?: boolean;
   theme?: string;
@@ -557,20 +562,39 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       messages.push(m);
     }
     results.push({ theme: t, result });
-    // a scanned name no printed file holds names no token: a typo, or a variable of another system
-    if (scan !== undefined && scan.files > 0 && result.model !== undefined) {
-      const known = new Set<string>();
-      for (const text of [...Object.values(result.outputs).flatMap((f) => Object.values(f)), ...Object.values(result.files)]) if (typeof text === "string") for (const m of text.matchAll(/--[\p{L}\p{N}_-]+/gu)) known.add(m[0]);
-      for (const v of scan.vars)
-        if (!known.has(v)) {
-          const m: Message = { code: "cli.content-unknown-var", level: "warning", path: "config.content", problem: `${scan.where[v]} reads ${v}, which no token or printed variable is called`, fix: "check the name, or remove it", file: scan.where[v]! };
+    if (result.summary !== undefined) summaries.push({ theme: t.name, ...(includes.length > 0 && { includes }), ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), ...(result.summary.floor !== undefined && { floor: result.summary.floor }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
+  }
+  // the variable names an app reads (step 201, Q1108): judged once, after every theme is built, against the names all of them print. A theme that did not build prints names nobody knows, so nothing is judged then.
+  if (o.modelOnly !== true && built.length > 0 && ((scan !== undefined && scan.files > 0) || o.appCss === true)) {
+    const stopped = [...unloaded, ...results.filter((x) => x.result.model === undefined).map((x) => x.theme)].map((t) => t.name);
+    if (stopped.length > 0) {
+      // said only when there is a stylesheet or a scanned name to judge
+      const app = o.appCss === true && (rc.contentDefault || rc.content.length > 0) ? (scan ?? scanAll(cwd, rc.content, rc.prefix, outputFolders(cwd, rc), undefined)).read.some((f) => STYLE_FILE.test(f.file)) : false;
+      if ((scan !== undefined && scan.files > 0) || app) messages.push({ code: "check.unknown-variable-skipped", level: "note", path: "config.content", problem: `${stopped.length === 1 ? "the theme" : "the themes"} ${[...new Set(stopped)].join(", ")} did not build, so the variable names ${stopped.length === 1 ? "it prints are" : "they print are"} unknown: unknown variables are not checked`, fix: "fix the errors above, then run again" });
+    } else {
+      const printed = merged(results.map((x) => printedOf(x.result)));
+      const fixOf = makeNearest(rc.prefix, printed, runnerOf(cwd));
+      if (scan !== undefined && scan.files > 0) {
+        for (const v of scan.vars) {
+          // in `refract check` a name read in a stylesheet is the check's: it is judged on the parsed text (no comments, strings or declarations)
+          if (printed.names.has(v) || (o.appCss === true && STYLE_FILE.test(scan.where[v]!))) continue;
+          const m: Message = { code: "cli.content-unknown-var", level: "warning", path: "config.content", problem: `${scan.where[v]} reads ${v}, which no token or printed variable is called`, fix: judged(v, rc.prefix) ? fixOf(v).fix : "check the name, or remove it", file: scan.where[v]! };
           if (!seen.has(keyOf(m))) {
             seen.add(keyOf(m));
             messages.push(m);
           }
         }
+      }
+      if (o.appCss === true && (rc.contentDefault || rc.content.length > 0)) {
+        const files = (scan ?? scanAll(cwd, rc.content, rc.prefix, outputFolders(cwd, rc), undefined)).read.map((f) => f.file);
+        for (const m of unknownVariables(cwd, files, rc.prefix, printed, fixOf, o.strict === true).messages) {
+          if (!seen.has(keyOf(m))) {
+            seen.add(keyOf(m));
+            messages.push(m);
+          }
+        }
+      }
     }
-    if (result.summary !== undefined) summaries.push({ theme: t.name, ...(includes.length > 0 && { includes }), ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), ...(result.summary.floor !== undefined && { floor: result.summary.floor }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
   return { messages, seen, rc, only, built, results, unloaded, summaries, packageJson, contentLine, scanNote, declarations, dir: loaded.file !== undefined ? dirname(loaded.file) : cwd, unknownTheme: o.modelOnly === true && o.theme !== undefined && !rc.themes.some((t) => t.name === o.theme) };
 }
