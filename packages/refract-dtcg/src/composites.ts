@@ -1,5 +1,5 @@
 // The DTCG composites (ADR 0008 decision 3, Q376; step 205): a foundation mixin whose `css` properties are exactly a composite's fields exports as that composite, one more token at the mixin's path, its members aliases to the
-// tokens the mixin reads or literal values, marked `origin: "composite"` in the profile so the importer does not create it twice (ADR 0009 decision 2). Any other mixin exports nothing here (the profile carries mixins, step S2).
+// tokens the mixin reads or literal values, marked `origin: "composite"` in the profile so the importer does not create it twice (ADR 0009 decision 2). Any other mixin exports nothing here (the profile carries them, as owners).
 import type { Core, ThemeModel } from "@theme-registry/refract/adapter";
 import { dtcgLiteral } from "./shapes.js";
 
@@ -83,7 +83,7 @@ export const compositesOf = (model: ThemeModel, _core: Core, o: { printed: Reado
       out.left.push({ path, why, fix: why.startsWith("reads ") ? `it reads ${why.slice(6)}, which is not in the token files; fix that token and this one prints` : `${why.slice(8)} is not a value DTCG 2025.10 accepts for it (px and rem lengths only, a colour as hex or rgb(), a weight and a stroke style from DTCG's lists, a reference to a token of that type)` });
       continue;
     }
-    out.tokens.push({ path, token: { $type: type, $value: o.ref(members), $extensions: { [PROFILE]: { source: path, origin: "composite", ...(filled.length > 0 && { filled }) } } } });
+    out.tokens.push({ path, token: { $type: type, $value: o.ref(members), $extensions: { [PROFILE]: { source: path, origin: "composite", written: { default: o.ref(members) }, ...(filled.length > 0 && { filled }) } } } });
   }
   return out;
 };

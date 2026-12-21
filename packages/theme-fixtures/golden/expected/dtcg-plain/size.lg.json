@@ -1,0 +1,35 @@
+{
+  "layout": {
+    "spacing": {
+      "control-x": {
+        "$type": "dimension",
+        "$value": "{layout.spacing.lg}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "layout.spacing.control-x"
+          }
+        }
+      },
+      "control-y": {
+        "$type": "dimension",
+        "$value": "{layout.spacing.sm}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "layout.spacing.control-y"
+          }
+        }
+      }
+    },
+    "sizes": {
+      "control": {
+        "$type": "dimension",
+        "$value": "{layout.sizes.control-lg}",
+        "$extensions": {
+          "com.refractkit.profile": {
+            "source": "layout.sizes.control"
+          }
+        }
+      }
+    }
+  }
+}

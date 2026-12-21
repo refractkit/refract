@@ -189,6 +189,12 @@ export interface PrintContext {
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   first?: boolean;
+  /**
+   * The raw theme as authored: merged with `extends`, before `apply` expands (so `apply` entries are still there), deep-frozen. One object per build, shared by every instance and every call: a brand call gets the theme's raw, not the brand's.
+   * For an adapter that carries the raw theme's own entries (the DTCG profile, ADR 0009 decision 2). Absent on the call that only reads `exports`.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  raw?: Readonly<Record<string, unknown>>;
   /** Adds a message at a source path; the build prints it like any other (C1). An error fails the instance. */
   report(message: ReportInput): void;
 }

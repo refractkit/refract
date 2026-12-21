@@ -1,11 +1,13 @@
 // The 0.2 DTCG adapter, token part (ADR 0009 decision 1; step 204, M1.T7.S1): a DTCG 2025.10 resolver document (`resolver.json`) and token files (`tokens.json`, one file per registry-mode value that changes a token).
 // Written against `@theme-registry/refract/adapter` only. The value shapes are the JSON adapter's (`dtcgValue`, Q1115): one conversion. Experimental until M2.1.
 // The kinds ADR 0008 maps (step 205, M1.T7.S12): time, easing, shadow, stroke style, transition, gradient, and the typography and border composites from foundation mixins; `fromDTCGValue` is the way back, for the importer.
-// Out of this step (ADR 0009 decision 2, step S2): the profile object beyond `{ source, name?, ids?, origin? }` and a kind's own fields, combination values, brand-mode children and islands, mixins that are not composites.
+// The profile (ADR 0009 decision 2, step 206a, M1.T7.S2 part a): on a token or a group the raw entry, its `origin` and the value `written` in each cell; at the root of resolver.json the registry, the tokens left out and the owners, from `ctx.raw`.
+// Out of this step (step 206b): brand-mode children and islands, child themes exported merged with their origin, `--partial`.
 import { defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
 import type { Core, EntryValue, Expr, ModeInfo, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
 import { DTCG_TYPES, dtcgConvert, dtcgShape, dtcgValue, fromDTCGValue } from "./shapes.js";
 import { compositesOf } from "./composites.js";
+import { GENERATORS, cellKey, headOf, isPlain, leftOutOf, literalsOf, madeOf, rawAt, rootOf, same, withoutChildren } from "./profile.js";
 
 export { DTCG_TYPES, dtcgConvert, dtcgShape, dtcgValue, fromDTCGValue };
 export type { DtcgResult, FromDtcg } from "./shapes.js";
@@ -40,7 +42,7 @@ const text = (v: unknown, indent = ""): string => {
 
 // ---- modes
 
-/** The registry's modes the files are made of, in registry order: a generated mode (`brand`) is S2's. */
+/** The registry's modes the files are made of, in registry order: a generated mode (`brand`) is step 206b's. */
 const modesOf = (model: ThemeModel): [string, ModeInfo][] => Object.entries(model.context.modes).filter(([, i]) => i.generated !== true).sort(([, a], [, b]) => a.order - b.order);
 const valuesOf = (info: ModeInfo): (string | boolean)[] => (info.kind === "values" ? [...info.values] : [false, true]);
 const defaultOf = (info: ModeInfo): string | boolean => (info.kind === "values" ? info.default : false);
@@ -134,11 +136,11 @@ const nestedAt = (root: Map<string, unknown>, segments: readonly string[], leaf:
 };
 
 /** The token's `$extensions`: the ones as written, the profile key with `source` first (then the kind's own fields: a transition's `property`; name and ids as written), and the Figma id under its own key when the token carries one and the theme wrote none. */
-const extensionsOf = (e: ValueEntry, kindFields?: Dict): Dict => {
+const extensionsOf = (e: ValueEntry, kindFields?: Dict, made?: Dict): Dict => {
   const written = e.extensions ?? {};
   const mine = isDict(written[PROFILE]) ? written[PROFILE] : {};
   const { source: _source, ...rest } = mine;
-  const out: Dict = { ...written, [PROFILE]: { source: e.source, ...kindFields, ...rest } };
+  const out: Dict = { ...written, [PROFILE]: { source: e.source, ...kindFields, ...rest, ...made } };
   const ids = rest["ids"];
   if (isDict(ids) && ids["figma"] !== undefined && out[FIGMA] === undefined) out[FIGMA] = { id: ids["figma"] };
   return out;
@@ -147,8 +149,8 @@ const extensionsOf = (e: ValueEntry, kindFields?: Dict): Dict => {
 /** The folder the files print in: the first instance's name (`dtcg`); a later instance already prints under its own subpath, which core adds. */
 const folderOf = (ctx: { first?: boolean; name: string }): string => (ctx.first === false ? "" : `${ctx.name}/`);
 const FIXES: Record<string, string> = {
-  external: "its value is read from another system's stylesheet, so the build cannot compute it; it rides in the profile once the profile prints it (step S2)",
-  var: "its value is a CSS variable the build does not own, so it cannot be computed; it rides in the profile once the profile prints it (step S2)",
+  external: "its value is read from another system's stylesheet, so the build cannot compute it; it rides in the root profile's `leftOut`, with its raw entry",
+  var: "its value is a CSS variable the build does not own, so it cannot be computed; it rides in the root profile's `leftOut`, with its raw entry",
   "value not computed": "a field of this transition or gradient reads a value the build cannot compute (a derivation of an unknown value, a variable), so the whole value is unknown; write literals or references to known tokens",
   "no $type": "DTCG 2025.10 has no type for this value (a keyword, css text, a steps() or linear() easing, a stroke style of none, hidden or auto, a list of transitions or gradients); write one it has",
 };
@@ -167,7 +169,7 @@ export const dtcg = defineAdapter({
   // the package's `./<name>/*` (ADR 0009 decision 1, ADR 0010 decision 7): the resolver and its token files
   exports: (_model, _core, ctx) => (ctx.first === false ? { "./*": "*" } : { [`./${ctx.name}/*`]: `${ctx.name}/*` }),
   print(model, core, ctx) {
-    // a brand or an island call prints nothing here: brand modes (a `brand` modifier) and islands (sets) are step S2's
+    // a brand or an island call prints nothing here: brand modes (a `brand` modifier) and islands (sets) are step 206b's
     if (ctx.brand !== undefined || model.scope !== undefined) return [];
     const folder = folderOf(ctx);
     const tokenOf = new Map(model.tokens.map((t) => [t.path, t]));
@@ -182,6 +184,9 @@ export const dtcg = defineAdapter({
     const reason = new Map<string, string>(); // value-less tokens: external, var or no $type (hard: every reader goes)
     const soft = new Map<string, string>(); // a cell with no DTCG type, or invalid for it: the token is out whole, an alias to it with it
     const aliasOf = new Map<string, Set<string>>(); // path -> the paths its cells alias
+    const derivedAt = new Set<string>(); // paths with a derivation in some cell
+    const order = (m: string): number => model.context.modes[m]?.order ?? 0;
+    const isDerive = (x: Expr | undefined): boolean => { let found = false; if (x !== undefined) core.walk(x, (n) => { if (n.kind === "derive") found = true; }); return found; };
     const cellOf = (e: ValueEntry): { cell?: Cell; bad?: string } => {
       if (e.value === undefined) return {};
       const r = dtcgConvert(core, e.value as EntryValue, e.kind, e.derivation);
@@ -192,7 +197,8 @@ export const dtcg = defineAdapter({
       return { cell: { value, key: JSON.stringify(profile === undefined ? value : [value, profile]), type: typed.$type, ...(profile !== undefined && { profile }) } };
     };
     for (const e of entries) {
-      const vary = tokenOf.get(e.path)?.vary ?? [];
+      const vary = [...(tokenOf.get(e.path)?.vary ?? [])].sort((a, b) => order(a) - order(b)); // registry order, so the cells key and list in it
+      if (isDerive(e.derivation)) derivedAt.add(e.path);
       let why = unknownReason(core, e);
       let bad: string | undefined;
       const aliases = new Set<string>();
@@ -209,6 +215,7 @@ export const dtcg = defineAdapter({
         const at = raw === undefined ? undefined : filled(model, core, raw, c);
         if (at === undefined || at.value === undefined) { why ??= unknownReason(core, at ?? e) ?? "no $type"; continue; }
         if (at.alias !== undefined) aliases.add(at.alias);
+        if (isDerive(at.derivation)) derivedAt.add(e.path);
         if (STRUCTS.has(e.kind)) refsOf(at.derivation, aliases);
         const r = cellOf(at);
         if (r.cell === undefined) { bad ??= r.bad; continue; }
@@ -268,12 +275,69 @@ export const dtcg = defineAdapter({
     const place = (path: string): string[] => (roots.has(path) ? [...core.segments(path), "$root"] : core.segments(path));
     const ref = (value: unknown): unknown =>
       typeof value === "string" ? (value.startsWith("{") && value.endsWith("}") && roots.has(value.slice(1, -1)) ? `{${value.slice(1, -1)}.$root}` : value) : Array.isArray(value) ? value.map(ref) : isDict(value) ? Object.fromEntries(Object.entries(value).map(([k, x]) => [k, ref(x)])) : value;
-    const leaf = (e: ValueEntry, cell: Cell): Dict => ({ $type: cell.type, $value: ref(cell.value), ...(e.description !== undefined && { $description: e.description }), $extensions: extensionsOf(e, cell.profile) });
+    const leaf = (e: ValueEntry, cell: Cell, made?: Dict): Dict => ({ $type: cell.type, $value: ref(cell.value), ...(e.description !== undefined && { $description: e.description }), $extensions: extensionsOf(e, cell.profile, made) });
+    // the profile on a token and a group (step 206a): the raw entry where re-parsing the value would not give it back, the `origin` of a made token and the value it exports in each cell a file prints (`written`)
+    const asCell = (c: Cell): Parameters<typeof fromDTCGValue>[0] => ({ $type: c.type, $value: ref(c.value), ...(c.profile !== undefined && { $extensions: { [PROFILE]: c.profile } }) });
+    /** Whether the authored literal comes back from the cell's value. */
+    const back = (authored: unknown, c: Cell | undefined): boolean => {
+      if (c === undefined) return false;
+      const r = fromDTCGValue(asCell(c));
+      return r.value !== undefined && same(authored, r.value);
+    };
+    const printedSources = printed.filter((e) => !(e.source !== e.path && (GENERATORS as readonly string[]).includes(e.source.slice(e.source.lastIndexOf(".") + 1))));
+    const kids = new Map<string, Set<string>>(); // raw path -> the names of the child tokens written under it
+    for (const e of printedSources) { const i = e.source.lastIndexOf("."); if (i > 0) (kids.get(e.source.slice(0, i)) ?? kids.set(e.source.slice(0, i), new Set()).get(e.source.slice(0, i))!).add(e.source.slice(i + 1)); }
+    const lossy = (e: ValueEntry): boolean => {
+      const entry = rawAt(ctx.raw, e.source);
+      if (entry === undefined) return false;
+      const own = withoutChildren(entry, kids.get(e.source) ?? new Set());
+      const struct = STRUCTS.has(e.kind) && isDict(own) && !("base" in own || "modes" in own);
+      if (struct) return !back(own, base.get(e.path));
+      if (!isPlain(own)) return true;
+      const lit = literalsOf(own);
+      if (!back(lit.base, base.get(e.path))) return true;
+      // a mode entry the files cannot show (equal to the base) or write differently comes back from no file
+      return lit.modes.some((m) => !back(m.leaf, single.get(e.path)?.get(`${m.mode}\0${m.value}`)));
+    };
+    const made = madeOf(ctx.raw, printed.map((e) => ({ path: e.path, source: e.source, derived: derivedAt.has(e.path), lossy: lossy(e), root: roots.has(e.path) })));
+    const madeOn = (e: ValueEntry): Dict | undefined => {
+      const m = made.tokens.get(e.path);
+      if (m === undefined) return undefined;
+      // `written` is for edit detection: the default and each single-mode context a file prints (a combination is in no file, so no tool can edit it)
+      const written = m.origin === undefined ? undefined : { default: ref(base.get(e.path)!.value), ...Object.fromEntries([...single.get(e.path)!].map(([k, c]) => { const [mode, v] = k.split("\0"); return [cellKey(modes, { [mode!]: model.context.modes[mode!]!.kind === "values" ? v! : v === "true" }), ref(c.value)]; })) };
+      return { ...(m.raw !== undefined && { raw: m.raw }), ...(m.origin !== undefined && { origin: m.origin, written }) };
+    };
+    // the heads of the groups: a group's `$description` and `$extensions` as written, and the raw entry that sits on it
+    const heads = new Map<string, { description?: string; extensions?: Dict; own?: { source: string; raw: unknown } }>();
+    for (const e of printed) {
+      const seg = core.segments(e.path);
+      for (let i = 1; i <= seg.length; i++) {
+        const g = seg.slice(0, i).join(".");
+        if (heads.has(g) || (i === seg.length && !roots.has(e.path))) continue;
+        const own = made.groups.get(g);
+        const head = names.has(g) ? {} : headOf(ctx.raw, g); // a group that is a token has its description on the token
+        if (own !== undefined || head.description !== undefined || head.extensions !== undefined) heads.set(g, { ...head, ...(own !== undefined && { own }) });
+        else heads.set(g, {});
+      }
+    }
     const tree = new Map<string, unknown>();
-    for (const e of printed) nestedAt(tree, place(e.path), leaf(e, base.get(e.path)!));
+    const grouped = new Set<string>();
+    for (const e of printed) {
+      // a group's own keys go first in it, before the first token that sits in the group
+      const seg = core.segments(e.path);
+      for (let i = 1; i <= seg.length; i++) {
+        const g = seg.slice(0, i).join(".");
+        const h = heads.get(g);
+        if (h === undefined || grouped.has(g) || (i === seg.length && !roots.has(e.path))) continue;
+        grouped.add(g);
+        if (h.description !== undefined) nestedAt(tree, [...core.segments(g), "$description"], h.description);
+        if (h.extensions !== undefined || h.own !== undefined) nestedAt(tree, [...core.segments(g), "$extensions"], { ...h.extensions, ...(h.own !== undefined && { [PROFILE]: { ...(isDict(h.extensions?.[PROFILE]) ? h.extensions![PROFILE] : {}), source: h.own.source, raw: h.own.raw } }) });
+      }
+      nestedAt(tree, place(e.path), leaf(e, base.get(e.path)!, madeOn(e)));
+    }
     // the composites (ADR 0008 decision 3): a foundation mixin whose properties are a typography's or a border's fields, one more token at the mixin's path, its members aliases
     const composites = compositesOf(model, core, { printed: new Map(printed.map((e) => [e.path, base.get(e.path)!.type])), ref });
-    for (const c of composites.tokens) nestedAt(tree, core.segments(c.path), c.token);
+    for (const c of composites.tokens) nestedAt(tree, core.segments(c.path), c.token); // a composite's profile carries its own `origin` and `written`
     const files: { path: string; contents: string }[] = [{ path: "tokens.json", contents: `${text(tree)}\n` }];
 
     const contexts: Record<string, Record<string, string>> = {};
@@ -298,12 +362,17 @@ export const dtcg = defineAdapter({
         $extensions: { [PROFILE]: { mode: m, ...(b !== undefined && { binding: b }) } },
       };
     }
+    const sourceOf = new Map(entries.map((e) => [e.path, e.source]));
+    const sources = [...new Set([...left.keys()].map((p) => sourceOf.get(p) ?? p))];
+    const domains = new Set(model.tokens.map((t) => (t.source ?? t.path).split(".")[0]!)); // the slices the model has tokens of: the subsystems', never named here
+    const rootOwn = rootOf(ctx.raw, domains);
+    const leftOut = leftOutOf(ctx.raw, sources, composites.left.map((c) => c.path), made.homes);
     const resolver: Dict = {
       version: "2025.10",
       sets: { base: { sources: [{ $ref: "tokens.json" }] } },
       modifiers,
       resolutionOrder: [{ $ref: "#/sets/base" }, ...modes.map(([m]) => ({ $ref: `#/modifiers/${pointer(m)}` }))],
-      $extensions: { [PROFILE]: { version: 2, prefix: ctx.prefix } },
+      $extensions: { [PROFILE]: { version: 2, prefix: ctx.prefix, ...(Object.keys(rootOwn.registry).length > 0 && { registry: rootOwn.registry }), ...(Object.keys(leftOut).length > 0 && { leftOut }), ...(Object.keys(rootOwn.owners).length > 0 && { owners: rootOwn.owners }), ...(Object.keys(rootOwn.settings).length > 0 && { settings: rootOwn.settings }), ...(rootOwn.order.length > 0 && { order: rootOwn.order }) } },
     };
     files.unshift({ path: "resolver.json", contents: `${text(resolver)}\n` });
 
@@ -320,7 +389,7 @@ export const dtcg = defineAdapter({
     const total = left.size + composites.left.length;
     if (total > 0) ctx.report({ code: "dtcg.left-out-count", path: "tokens", level: "note", problem: `dtcg: ${total} of ${entries.length + composites.tokens.length + composites.left.length} tokens left out of the token files (each is listed above)`, fix: "nothing to do" });
 
-    // 5. a token two modes change: a resolver reader gets the last modifier's file for the pair, and the model may say something else (a combination value). The profile carries it (step S2).
+    // 5. a token two modes change: a resolver reader gets the last modifier's file for the pair, and the model may say something else (a combination value). The profile carries it (the token's raw `modes` table).
     for (const e of printed) {
       const mine = single.get(e.path)!;
       const prod = product.get(e.path)!;
@@ -333,7 +402,7 @@ export const dtcg = defineAdapter({
         for (const [m] of set) seen = mine.get(`${m}\0${String(c[m])}`)?.key ?? seen;
         if (seen !== key) wrong.push(set.map(([m]) => `${m}=${String(c[m])}`).join(","));
       }
-      if (wrong.length > 0) ctx.report({ code: "dtcg.combination", path: e.source, level: "note", problem: `${e.path} has a value for a combination of modes that a resolver reader does not see: it reads the later modifier's file for ${wrong.join(" and ")}`, fix: "combination values travel in the profile (step S2); until then read the pair from theme.json, or flatten the pair into one mode" });
+      if (wrong.length > 0) ctx.report({ code: "dtcg.combination", path: e.source, level: "note", problem: `${e.path} has a value for a combination of modes that a resolver reader does not see: it reads the later modifier's file for ${wrong.join(" and ")}`, fix: "the profile carries the pair (the token's `raw` has its `modes` table), so a profile reader restores it; a reader without the profile can read it from theme.json, or you can flatten the pair into one mode" });
     }
     return files.map((f) => ({ path: `${folder}${f.path}`, contents: f.contents }));
   },

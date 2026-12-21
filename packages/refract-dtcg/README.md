@@ -14,7 +14,7 @@ export default { adapters: [{ use: "dtcg" }] };
 - `resolver.json`: `{ version: "2025.10", sets: { base }, modifiers, resolutionOrder }`. Each registry mode is a modifier, in registry
   order: its values are the contexts, its `default` is the modifier's `default` (an on/off mode has the contexts `"false"` and `"true"`),
   and `$extensions["com.refractkit.profile"]` names the mode and its OS binding (`theme` is `prefers-color-scheme`). The root's profile
-  key holds `{ version: 2, prefix }`.
+  key holds `{ version: 2, prefix, registry?, leftOut?, owners? }` (see "The profile").
 - `tokens.json`: the base set, every token at its default values.
 - `<mode>.<value>.json` (`theme.dark.json`, `tone.danger.json`): one file per mode value that changes a token, holding only those
   tokens, each with its value in that single mode. A mode value that changes nothing has an empty context in the resolver.
@@ -53,7 +53,7 @@ export default { adapters: [{ use: "dtcg" }] };
 **Composites.** A foundation mixin whose `css` properties are exactly a composite's fields, on the one unconditioned entry with no `use`, exports one more token at the
 mixin's path (`typography.mixins.body`): `typography` (`fontFamily`, `fontSize`, `fontWeight`, `lineHeight`, `letterSpacing`) or `border` (`borderColor`, `borderWidth`,
 `borderStyle`, all sides). Each member is an alias to the token the mixin reads, or the literal value (a hex or `rgb()` colour, a `px` or `rem` length). The token's profile is
-`{ source, origin: "composite" }`, so an importer does not create it twice. A typography mixin without `letterSpacing` exports with `{ value: 0, unit: "px" }` filled, and the profile
+`{ source, origin: "composite", written }`, so an importer does not create it twice. A typography mixin without `letterSpacing` exports with `{ value: 0, unit: "px" }` filled, and the profile
 lists `filled: ["letterSpacing"]` so import does not write it. A mixin with a side, an outline, a radius, or two fields exports nothing; one with three or four of the
 typography fields that lacks another gets a `dtcg.near-composite` note naming what is missing. A composite that has its shape and cannot be written (a member reads a token left out, or holds
 a value DTCG has no type for: a named colour, an `em` length) is left out with a `dtcg.left-out` note naming the member (`invalid typography.letterSpacing`) and counts in `left-out-count`.
@@ -68,11 +68,41 @@ tools are: a family as one string, a stroke style object (checked, imports as `d
 A colour in another space comes back in its own CSS form (`oklch(…)`, `color(display-p3 …)`), never as sRGB. A zero `offsetX` or `spread`, a false `inset`, a zero `delay`, the curve `ease`
 and a `linear` gradient are the grammar's defaults and come back left out.
 
+## The profile
+
+Everything DTCG cannot say rides under `$extensions["com.refractkit.profile"]`, in the raw theme's own words (ADR 0002's grammar, no second one to learn). The adapter reads the raw theme from `ctx.raw`:
+the theme as authored, merged with `extends` and before `apply` expands, one frozen object for the whole build.
+
+**Where a fact lives.** Each entry of the raw theme is written once, verbatim, on the outermost node it belongs to, and never again: a group entry with `base` and children (`typography.fontSize`, a ladder, a
+scale, a harmony with its `harmony` key) sits on its group, whole, and the tokens under it carry no `raw` of their own; a token's entry sits on the token; an owner (`components`, a `mixins` group, `presets`)
+sits at the root in `owners`; a token left out sits in `leftOut` unless a node already holds its entry (a left-out composite is listed by path, `null`, its data being in `owners`). A token carries `raw` only when
+re-parsing its `$value` would not give back what was written: a non-hex colour (`oklch()`, `hsl()`, a keyword), a number the slot converts (`unit: "rem"`) or the grammar reads differently, a mode entry equal to the
+base that no file can show, any alias, derivation, combination, `when` or `at`. A struct (a shadow, a transition, a gradient) carries `raw` only for what its `$value` and the kind's profile keys do not say.
+
+On a **token or a group**, next to `{ source, name?, ids? }`:
+
+- `raw`: the entry, as above.
+- `origin`: `"ladder"`, `"scale"`, `"derived"` or `"composite"`: this `$value` was made, not written. Import rebuilds it from the nearest `raw`.
+- `written`: for a token with an `origin`, the value exported in the cells a file prints: `default` and each single-mode context that has the token in its file (`theme=dark`, in registry order), the full `$value`
+  (a colour is the DTCG colour object). It is for edit detection: import compares a cell's `$value` against it. A combination (`theme=dark,tone=danger`) is in no file, so no tool can edit it and it is not written.
+- A group also carries its `$description` (DTCG's own key) and `$extensions` as written.
+
+At the **root** of `resolver.json`, beside `version: 2` and `prefix` (a key is left out when it would be empty):
+
+- `registry`: `modes`, `breakpoints`, `containers`, `states`, `aliases`, `rootSize` and `queryUnit` as the raw theme writes them.
+- `owners`: `<domain>.mixins` (`typography: { mixins }`), the layout's structure settings, `components`, `globals`, `utilities` and `presets` (by name).
+- `settings`: every other top-level key that is not a token domain (`format`, `external`, `$description`, `$extensions`, any key a later version adds): a deny-list, so nothing is lost by not being named here.
+- `leftOut`: the tokens left out of the token files, by raw path.
+- `order`: the raw theme's top-level keys in its order.
+
+A reader that ignores the profile sees each token's value at the default of every modifier and each single-mode context's value; the profile never changes a token's `$type` or `$value`.
+
 ## Combinations
 
 DTCG has no value for a pair of modes. A token that two modes change prints its single-mode values; a resolver reader that selects both gets the
 later modifier's file for the pair, which may differ from the build. Each such token gets a `dtcg.combination` note naming the pairs. The pair
-values travel in Refract's profile (step S2); until then read the pair from `theme.json`, or flatten the pair into one mode.
+values travel in Refract's profile: the token's `raw` holds its `modes` table (`{ base, modes: { theme: { dark: { base, modes: { tone: { danger } } } } } }`), so a profile reader restores the pair, and `written` holds the value of the
+`theme=dark,tone=danger` cell. A reader without the profile can read the pair from `theme.json`, or you can flatten the pair into one mode.
 
 ## Which tools read it
 
@@ -82,4 +112,4 @@ values travel in Refract's profile (step S2); until then read the pair from `the
 - Tokens Studio does not read this layout directly.
 - A token that is also a parent (`colors.accent` with `colors.accent.hover`) sits at `$root` of its group, as 2025.10 specifies.
 
-Not printed yet: the profile object beyond `{ source, name?, ids? }`, combination values, brand-mode children and islands.
+Not printed yet: brand-mode children and islands, child themes exported merged with their origin, `--partial` (step 206b).

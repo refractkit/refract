@@ -62,7 +62,7 @@ describe("transition", () => {
   it("exports { duration, delay, timingFunction }, a ref kept as its alias, delay 0 ms and the curve ease when absent, property in the profile", async () => {
     const { all } = await at(theme());
     expect(all["animation.transitions.fade"]).toMatchObject({ $type: "transition", $value: { duration: "{animation.duration.fast}", delay: { value: 50, unit: "ms" }, timingFunction: "{animation.easing}" } });
-    expect(all["animation.transitions.fade"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "animation.transitions.fade", property: "opacity" });
+    expect(all["animation.transitions.fade"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "animation.transitions.fade", property: "opacity", raw: { property: "opacity", duration: { ref: "animation.duration.fast" }, delay: 50, timingFunction: { ref: "animation.easing" } } }); // the raw entry rides whole, the kind's own field beside it
     expect(all["animation.transitions.lit"]).toMatchObject({ $type: "transition", $value: { duration: { value: 300, unit: "ms" }, delay: { value: 0, unit: "ms" }, timingFunction: [0.42, 0, 1, 1] } });
     expect(all["animation.transitions.lit"]!["$extensions"]["com.refractkit.profile"].property).toBe("boxShadow");
     expect(all["animation.transitions.bare"]).toMatchObject({ $value: { duration: { value: 120, unit: "ms" }, delay: { value: 0, unit: "ms" }, timingFunction: [0.25, 0.1, 0.25, 1] } });
@@ -94,8 +94,8 @@ describe("gradient", () => {
       },
     });
     expect(all["effects.gradient.brand"]).toMatchObject({ $type: "gradient", $value: [{ color: "{colors.a}", position: 0 }, { color: "{colors.b}", position: 0.25 }, { color: "{colors.a}", position: 0.625 }, { color: "{colors.b}", position: 1 }] });
-    expect(all["effects.gradient.brand"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "effects.gradient.brand", type: "linear", angle: 135 });
-    expect(all["effects.gradient.ring"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "effects.gradient.ring", type: "radial", shape: "circle", position: [30, 70] });
+    expect(all["effects.gradient.brand"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "effects.gradient.brand", type: "linear", angle: 135, raw: { angle: 135, stops: [{ color: { ref: "colors.a" } }, { color: { ref: "colors.b" }, position: 0.25 }, { color: { ref: "colors.a" } }, { color: { ref: "colors.b" } }] } });
+    expect(all["effects.gradient.ring"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "effects.gradient.ring", type: "radial", shape: "circle", position: [30, 70] }); // what $value and these keys say gives the entry back: no raw
     expect(all["effects.gradient.copy"]).toMatchObject({ $type: "gradient", $value: "{effects.gradient.brand}" });
     expect(left).toEqual([["effects.gradient.layers", "no $type"], ["effects.gradient.none", "no $type"]]);
   });
@@ -170,7 +170,7 @@ describe("the composites", () => {
   it("a border mixin of exactly the three exports a border composite: members are aliases to the tokens read or literals, marked origin composite", async () => {
     const { all } = await at(theme());
     expect(all["borders.mixins.box"]).toMatchObject({ $type: "border", $value: { color: "{colors.a}", width: "{borders.width}", style: "{borders.style.$root}" } });
-    expect(all["borders.mixins.box"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "borders.mixins.box", origin: "composite" });
+    expect(all["borders.mixins.box"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "borders.mixins.box", origin: "composite", written: { default: { color: "{colors.a}", width: "{borders.width}", style: "{borders.style.$root}" } } }); // the value written is the one exported, at the one cell a mixin has
     expect(all["borders.mixins.inline"]).toMatchObject({ $type: "border", $value: { color: { colorSpace: "srgb", hex: "#112233" }, width: { value: 2, unit: "px" }, style: "dashed" } });
     expect(all["borders.mixins.rgb"]).toMatchObject({ $type: "border", $value: { color: { hex: "#112233", alpha: 0.5 }, width: { value: 0, unit: "px" } } });
   });
@@ -189,9 +189,9 @@ describe("the composites", () => {
   it("a typography mixin of the five fields exports typography; one of four that lacks only letterSpacing exports it with 0 px filled and the profile saying so", async () => {
     const { all } = await at(theme());
     expect(all["typography.mixins.body"]).toMatchObject({ $type: "typography", $value: { fontFamily: "{typography.fontFamily}", fontSize: "{typography.fontSize}", fontWeight: 400, lineHeight: 1.5, letterSpacing: { value: 0, unit: "px" } } });
-    expect(all["typography.mixins.body"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "typography.mixins.body", origin: "composite" });
+    expect(all["typography.mixins.body"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "typography.mixins.body", origin: "composite", written: { default: all["typography.mixins.body"]!["$value"] } });
     expect(all["typography.mixins.four"]).toMatchObject({ $type: "typography", $value: { letterSpacing: { value: 0, unit: "px" } } });
-    expect(all["typography.mixins.four"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "typography.mixins.four", origin: "composite", filled: ["letterSpacing"] });
+    expect(all["typography.mixins.four"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "typography.mixins.four", origin: "composite", written: { default: all["typography.mixins.four"]!["$value"] }, filled: ["letterSpacing"] });
   });
 
   it("a mixin of three or four members that lacks another one exports nothing and gets one dtcg.near-composite note naming what is missing; two members say nothing", async () => {
@@ -221,7 +221,7 @@ describe("the composites", () => {
     const x = await run(await worked());
     const all = tokensOf(x.tokens);
     expect(all["typography.mixins.control"]).toMatchObject({ $type: "typography", $value: { fontFamily: "{typography.fontFamily.$root}", fontSize: "{typography.fontSize.control}", letterSpacing: { value: 0, unit: "px" } } });
-    expect(all["typography.mixins.control"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "typography.mixins.control", origin: "composite", filled: ["letterSpacing"] });
+    expect(all["typography.mixins.control"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "typography.mixins.control", origin: "composite", written: { default: all["typography.mixins.control"]!["$value"] }, filled: ["letterSpacing"] });
     expect(x.r.messages.filter((m) => m.code === "dtcg.near-composite")).toEqual([]);
   });
 

@@ -223,6 +223,10 @@ interface State {
   outside: { config: Set<string>; adapters: Set<string> };
   shape: Message[];
   merged?: Dict;
+  /** The theme as authored: merged with `extends`, before `apply` expands (Q1122); what adapters get as `ctx.raw`. */
+  authored?: Dict;
+  /** `authored`, deep-frozen once for every instance and call. */
+  frozenAuthored?: Readonly<Record<string, unknown>>;
   layout?: BuildLayout;
   /** The `extends` chain, root first: each layer's label, kind, format, positions and what it wrote. */
   layers?: Layer[];
@@ -604,6 +608,7 @@ const valueAt = (root: unknown, path: string): unknown =>
  * tokens. The brands are merged again over the result; a scoped child's run (a file of its own) is expanded whole.
  */
 const applyStage: StageFn = (s) => {
+  s.authored = s.merged;
   const has = (x: unknown): boolean => JSON.stringify(x ?? null).includes('"apply"');
   if (!has(s.merged) && !s.brands.some((b) => has(b.theme))) return "ran";
   const subs = s.grammars.subsystems;
@@ -1282,6 +1287,9 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     let measured: { path: string; contents: string | Uint8Array } | undefined;
     let last: PrintContext | undefined;
     const prefix = adapter.name + ".";
+    const authored = s.authored ?? s.merged;
+    if (s.frozenAuthored === undefined && authored !== undefined) s.frozenAuthored = frozenCopy(authored); // once per build, shared by every instance and call (Q1122)
+    const frozenRaw = s.frozenAuthored;
     // the brands print first and the theme last, with `ctx.brands` (Q758); the gap checks above went theme first
     for (const l of [...layers.slice(1), layers[0]!]) {
       const under = (p: string): string => (l.brand === undefined || p.startsWith(`brands.${l.brand}`) ? p : p === "" ? `brands.${l.brand}` : `brands.${l.brand}.${p}`);
@@ -1294,6 +1302,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         root: config.root,
         name: instance.name,
         first: instance.first,
+        ...(frozenRaw !== undefined && { raw: frozenRaw }),
         rootSize: l.model.context.rootSize,
         theme: theme.name,
         ...(l.brand !== undefined && { brand: l.brand }),

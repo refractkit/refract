@@ -104,7 +104,7 @@ describe("modes are modifiers", () => {
     });
     expect(doc["modifiers"]["tone"]).toEqual({ default: "accent", contexts: { accent: [], danger: [{ $ref: "tone.danger.json" }] }, $extensions: { "com.refractkit.profile": { mode: "tone" } } });
     expect(doc["resolutionOrder"]).toEqual([{ $ref: "#/sets/base" }, { $ref: "#/modifiers/theme" }, { $ref: "#/modifiers/tone" }]);
-    expect(doc["$extensions"]).toEqual({ "com.refractkit.profile": { version: 2, prefix: "df" } });
+    expect(doc["$extensions"]).toEqual({ "com.refractkit.profile": { version: 2, prefix: "df", registry: { modes: small()["modes"] }, settings: { format: 2 }, order: ["format", "modes", "colors"] } }); // the registry as the raw theme writes it (the profile tests are in profile.test.ts)
     expect(names.sort()).toEqual(["resolver.json", "theme.dark.json", "tokens.json", "tone.danger.json"]);
   });
 

@@ -79,6 +79,34 @@ describe("Q757, Q758: the call, the report and the files", () => {
     expect(calls[0]!.tokens).toBeGreaterThan(0);
     expect(calls[0]!.rules).toBe(calls[1]!.rules);
   });
+  it("ctx.raw is the merged raw theme the build read (the object result.raw holds), deep-frozen, on every call, and the caller's theme is untouched (Q1121)", async () => {
+    const parent = { format: 2, colors: { ink: "#111111", brand: { ladder: "#336699" } } };
+    const child = { format: 2, extends: parent, colors: { ink: "#222222" }, brands: { ocean: { colors: { ink: "#0369a1" } } } };
+    const before = JSON.stringify(child);
+    const seen: { brand?: string; raw: unknown }[] = [];
+    const r = await build(child, { brands: "island", adapters: [{ use: make((_m, ctx) => (seen.push({ brand: ctx.brand, raw: ctx.raw }), [])) }] } as never);
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    expect(seen.map((x) => x.brand)).toEqual(["ocean", undefined]);
+    for (const x of seen) {
+      expect(x.raw).toEqual(r.raw);
+      expect(Object.isFrozen(x.raw)).toBe(true);
+      expect(Object.isFrozen((x.raw as R)["colors"])).toBe(true);
+    }
+    expect((seen[1]!.raw as R)["colors"]["ink"]).toBe("#222222"); // `extends` resolved
+    expect((seen[1]!.raw as R)["colors"]["brand"]).toEqual({ ladder: "#336699" });
+    expect(Object.isFrozen(r.raw)).toBe(false); // a copy: the result's own object is not the adapter's
+    expect(JSON.stringify(child)).toBe(before);
+  });
+  it("ctx.raw is the theme as authored: `apply` is still there, not expanded (Q1122); one object per build, shared by every call and instance", async () => {
+    const t = theme({ layout: { spacing: { base: 4, scale: { md: 4 } } }, components: { b: { apply: "px-md" } } });
+    const seen: unknown[] = [];
+    const r = await build(t, { adapters: [{ use: make((_m, ctx) => (seen.push(ctx.raw), [])) }, { use: make((_m, ctx) => (seen.push(ctx.raw), []), "second") }] } as never);
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    expect(seen).toHaveLength(2);
+    expect((seen[0] as R)["components"]).toEqual({ b: { apply: "px-md" } });
+    expect(seen[1]).toBe(seen[0]);
+    expect((r.raw as R)["components"]["b"]["apply"]).toBeUndefined(); // result.raw is the expanded form
+  });
   it("the same rules reach the brand call when the theme has rules", async () => {
     const withRules = theme({ components: { box: { parts: { root: { css: { padding: 4 } } } } }, brands: { ocean: { colors: { ink: "#0369a1" } } } });
     const seen: unknown[] = [];
