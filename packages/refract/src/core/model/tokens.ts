@@ -192,7 +192,10 @@ function derivation(v: Dict, tk: Tk): Expr {
     else if (shape === "candidates") {
       const candidates = Array.isArray(arg) ? arg : isPlain(arg) && Array.isArray(arg["candidates"]) ? (arg["candidates"] as unknown[]) : [];
       const method = isPlain(arg) && typeof arg["method"] === "string" ? arg["method"] : undefined;
-      acc = { kind: "derive", fn, args: [acc, ...candidates.map((c) => operand(c, tk))], ...(method !== undefined && { params: { method } }) };
+      // `over` (Q1056): the backgrounds follow the candidates among the arguments, `params.over` their count, so the reads graph orders and checks them like any operand
+      const over = isPlain(arg) && Array.isArray(arg["over"]) ? (arg["over"] as unknown[]) : [];
+      const params = { ...(method !== undefined && { method }), ...(over.length > 0 && { over: over.length }) };
+      acc = { kind: "derive", fn, args: [acc, ...candidates.map((c) => operand(c, tk)), ...over.map((c) => operand(c, tk))], ...(Object.keys(params).length > 0 && { params }) };
     } else acc = { kind: "derive", fn, args: [acc, operand(arg, tk)] };
   }
   return acc;

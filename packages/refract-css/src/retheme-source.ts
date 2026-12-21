@@ -130,7 +130,7 @@ function retheme(seeds, options) {
     const list = [r.source];
     for (const c of r.cells) if (c.scope === undefined) list.push(...c.chain);
     const steps = r.fn === "chain" ? r.steps : [r];
-    for (const s of steps) if (s.fn === "contrast" && Array.isArray(s.args[0])) list.push(...s.args[0]);
+    for (const s of steps) if (s.fn === "contrast" && Array.isArray(s.args[0])) list.push(...s.args[0], ...(s.args[2] || []));
     return list;
   };
   for (const p in T) for (const d of T[p].decls) if (d.scope === undefined && d.refs !== undefined) for (const r of d.refs) reads(r, p);
@@ -208,7 +208,7 @@ function retheme(seeds, options) {
         if (s.args.some((a) => a === null)) fail(p + " has a " + s.fn + " step with a non-number argument: " + EXTENDS);
         if (s.fn === "contrast") {
           const list = s.args[0].map((q) => colourAt(q, cmc));
-          c = list[functions.contrast(c, list, s.args[1]).index];
+          c = list[functions.contrast([c, ...(s.args[2] || []).map((q) => colourAt(q, cmc))], list, s.args[1]).index];
         } else c = functions[s.fn](c, ...s.args);
       }
       return r.fn === "contrast" ? c : normalize(c);

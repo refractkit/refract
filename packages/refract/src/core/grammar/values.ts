@@ -270,7 +270,7 @@ export function valueForms(source: Source, place: Place): ValueForms {
         choice(
           [
             [{ type: "array" }, list],
-            [{ type: "object" }, obj({ candidates: req(list), method: opt(oneOf([...schema.methods])) }, { what: `${fn} options`, where: `${fn} options (keys: candidates, method)` })],
+            [{ type: "object" }, obj({ candidates: req(list), method: opt(oneOf([...schema.methods])), over: opt(atomDef(`${N}Over`, () => arr(refAlone(`${N}OverReference`, { problem: `a ${fn} background is a token`, fix: "give the derived colour its own token and ref() it", code: "value.derivation-place" }), { minItems: { n: 1, msg: { problem: `${fn}.over is empty`, fix: "list the other backgrounds as refs, or drop over", code: "shape.empty" } } }))) }, { what: `${fn} options`, where: `${fn} options (keys: candidates, method, over)` })],
           ],
           { expect: schema.describe },
         ),

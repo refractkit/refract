@@ -80,6 +80,7 @@ export const CODES = {
   "value.unprintable": code("error", "value", "unprintable"),
   "value.animation-default-missing": code("error", "value", "animation-default-missing"),
   "value.contrast-near-tie": code("note", "value", "contrast-near-tie"),
+  "value.contrast-low": code("note", "value", "contrast-low"),
   "value.contrast-alpha": code("note", "value", "contrast-alpha"),
   "value.face-unnamed": code("warning", "value", "face-unnamed"),
   "value.weight-outside-face": code("warning", "value", "weight-outside-face"),

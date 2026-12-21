@@ -91,6 +91,47 @@ describe("the starter theme", () => {
     expect(bad(r)).toEqual([]);
   });
 
+  // Q1056, Q1062: `on` is picked over the role's base, hover and pressed, the base first. Per brand, what is expected: the resting state (the base) reads at AA in both modes,
+  // and where hover or pressed cannot, the build names the state and the mode in a `value.contrast-low` note. A change in any line shows here.
+  const EXPECT: { brand?: string; low: string | null }[] = [
+    { low: null }, // the starter's own brand reads on every state in both modes
+    { brand: "#e8590c", low: "on over[1] (theme: light)" }, // orange: black at rest (5.63), pressed 2.40
+    { brand: "oklch(60% 0.16 150)", low: "on over[1] (theme: light)" }, // green: black at rest (5.44), pressed 2.45
+    { brand: "#111111", low: "on over[1] (theme: dark)" }, // near-black: the dark accent is a light step, pressed lighter still
+  ];
+  for (const { brand, low } of EXPECT) {
+    it(`Q1056: accent.on over the accent's states, ${brand ?? "the starter's brand"}`, async () => {
+      const theme = brand === undefined ? starter : { format: 2, extends: starter, colors: { brand } };
+      const built = await run(theme);
+      const doc = JSON.parse(built.json);
+      const out: string[] = [];
+      for (const mode of ["light", "dark"] as const) {
+        const on = colour(doc, "colors.accent.on", mode);
+        // the resting state always reads at AA
+        expect(ratio(on, colour(doc, "colors.accent", mode)), `${mode} rest`).toBeGreaterThanOrEqual(4.5);
+        for (const bg of ["colors.accent.hover", "colors.accent.pressed"]) out.push(`${mode} ${bg} ${ratio(on, colour(doc, bg, mode)).toFixed(2)}`);
+      }
+      const notes = built.r.messages.filter((m) => m.code === "value.contrast-low" && m.path === "colors.accent.on");
+      if (low === null) {
+        expect(notes, out.join("; ")).toEqual([]);
+        expect(out.filter((l) => Number(l.split(" ").pop()) < 4.5)).toEqual([]);
+      } else {
+        expect(notes).toHaveLength(1);
+        expect(notes[0]!.problem).toContain(low);
+      }
+    });
+  }
+
+  it("Q1056: danger.on reads on the danger role's base, hover and pressed in both modes", async () => {
+    const built = await run(starter);
+    const doc = JSON.parse(built.json);
+    for (const mode of ["light", "dark"] as const) {
+      const on = colour(doc, "colors.danger.on", mode);
+      for (const bg of ["colors.danger", "colors.danger.hover", "colors.danger.pressed"]) expect(ratio(on, colour(doc, bg, mode)), `${mode} ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(built.r.messages.filter((m) => m.code === "value.contrast-low")).toEqual([]);
+  });
+
   it("a child that moves the brand seed builds clean, and the accent and the neutral change", async () => {
     const base = await run(starter);
     const child = await run({ format: 2, extends: starter, colors: { brand: { ladder: "oklch(60% 0.16 150)" } } });

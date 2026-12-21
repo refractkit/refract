@@ -256,7 +256,8 @@ export interface RangeSpec {
 /**
  * What a function's argument is, as data (spec 72 section 4). `operand`: one value (`kind`: the kind it must have, `"same"`: the source's); a `{ ref }` and a nested derivation are
  * forms of it where the flags say so. `keys`: an object of numbers, literals only, at least one key. `candidates`: a list of at least `min` values of `kind` (a ref or a literal, never a
- * derivation), or `{ candidates, method? }` with a method from `methods` (the first is the default). `describe` and `fix` are the words of the error.
+ * derivation), or `{ candidates, method?, over? }` with a method from `methods` (the first is the default) and `over` a list of `{ ref }` to more backgrounds of `kind` (Q1056).
+ * `describe` and `fix` are the words of the error.
  */
 export type ArgumentSpec =
   | {
@@ -287,7 +288,7 @@ export interface FnContext {
 /**
  * `functions`: a derivation modifier with a typed argument, a kind rule, a JS form and a format-neutral expression node. The kind rule is data: the source must be one of `takes`;
  * an operand's kind is `argument.kind`; the result is `returns` (`"same"`: the source's kind). `js` is self-contained and pure: it gets the value and the resolved argument
- * as plain data (a number, a record of numbers, `{ candidates, method }`) and returns the value of the declared kind; the evaluator checks, resolves and wraps. The source is what the
+ * as plain data (a number, a record of numbers, `{ candidates, method, over? }`) and returns the value of the declared kind; the evaluator checks, resolves and wraps. The source is what the
  * function works on: a transform takes it as its input, and `contrast` takes it as the background and picks the candidate most readable on it (Q655).
  */
 export interface FunctionSpec {
@@ -357,7 +358,7 @@ export interface ValuesQuery {
   /** In a brand's query: the theme's, to report only what the brand changes. */
   readonly theme?: ValuesQuery;
   /** What the functions handed back (`context.data`), by the token whose chain ran it, once per cell. */
-  readonly data: readonly { readonly token: string; readonly path: string; readonly data: unknown }[];
+  readonly data: readonly { readonly token: string; readonly path: string; readonly data: unknown; /** The mode combination the value was computed in, where it is not the defaults. */ readonly modes?: Readonly<Record<string, string | boolean>> }[];
   /** The token is a live seed, or reads one (it is in a live seed's tree). */
   readonly live: (path: string) => boolean;
 }

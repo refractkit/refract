@@ -2,6 +2,7 @@
 // their source chain per mode cell and ladder parameters (the generator's own derivation, `adjust` of the seed, read back: nothing runs at runtime), the ladders and scales as written and completed, and the functions the data
 // uses. No CSS text and no selectors: where a token is declared is the printer's (it knows its blocks). Core names no subsystem: a generated token is found by its `source` (`<seed>.ladder`, `<seed>.scale`), a colour
 // function's JS form is the text its subsystem owns (`FunctionSpec.source`).
+import { splitOver } from "../functions/expression.js";
 import type { ColourValue } from "../colour/convert.js";
 import { scaleForm, scaleSteps } from "../generators/scale.js";
 import { parseColour } from "../colour/parse.js";
@@ -32,9 +33,11 @@ function stepOf(v: Extract<Expr, { kind: "derive" }>): DerivationStep {
   const params = v.params;
   if (v.fn === "adjust") return { fn: v.fn, args: [{ ...(params ?? {}) }] };
   if (v.fn === "contrast") {
-    const list = rest.map((a) => (a.kind === "ref" ? a.path : undefined));
+    const paths = rest.map((a) => (a.kind === "ref" ? a.path : undefined));
     const method = params?.["method"];
-    return { fn: v.fn, args: list.every((x) => x !== undefined) ? [list, method ?? "wcag2"] : [] };
+    // the extra backgrounds (Q1056) are a third argument; a literal candidate has no path, so the step is `[null]`, which retheme refuses with its message (a child theme), never a crash
+    const { candidates: list, over } = splitOver(paths, params);
+    return { fn: v.fn, args: paths.every((x) => x !== undefined) ? [list, method ?? "wcag2", ...(over.length > 0 ? [over] : [])] : [null] };
   }
   return { fn: v.fn, args: rest.map((a) => numeric(a) ?? null) };
 }

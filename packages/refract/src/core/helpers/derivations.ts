@@ -8,7 +8,15 @@ const derive = (source: Source, modifier: Modifier): Derivation =>
   typeof source === "string" ? { ref: source, modifiers: [modifier] } : { ref: source.ref, modifiers: [...(source.modifiers ?? []), modifier] };
 
 export const alpha = (source: Source, amount: AlphaArg): Derivation => derive(source, { alpha: amount });
-export const contrast = (source: Source, candidates: ContrastArg): Derivation => derive(source, { contrast: candidates });
+/** `contrast(source, inks)`; a list of sources (Q1056), `["colors.accent", "colors.accent.hover"]`, judges the pick on every one: the first is the source, the rest are written as `over`. */
+export const contrast = (source: Source | readonly [TokenPath, ...TokenPath[]], candidates: ContrastArg): Derivation => {
+  if (!Array.isArray(source)) return derive(source as Source, { contrast: candidates });
+  const [first, ...rest] = source as readonly TokenPath[];
+  if (rest.length === 0) return derive(first!, { contrast: candidates });
+  const opts = Array.isArray(candidates) ? { candidates } : candidates;
+  const written = (opts as { over?: readonly { ref: TokenPath }[] }).over ?? [];
+  return derive(first!, { contrast: { ...opts, over: [...rest.map((ref) => ({ ref })), ...written] } as ContrastArg });
+};
 export const adjust = (source: Source, change: AdjustArg): Derivation => derive(source, { adjust: change });
 export const shift = (source: Source, points: ShiftArg): Derivation => derive(source, { shift: points });
 export const multiply = (source: Source, factor: MultiplyArg): Derivation => derive(source, { multiply: factor });

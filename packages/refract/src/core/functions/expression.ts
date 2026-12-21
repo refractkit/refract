@@ -34,12 +34,23 @@ export function chainExpression(source: Expr, modifiers: unknown, functions: Fun
       params = Object.fromEntries(Object.entries(isObj(arg) ? arg : {}).filter((e): e is [string, number] => typeof e[1] === "number"));
     } else if (form === "candidates") {
       const list = Array.isArray(arg) ? arg : isObj(arg) && Array.isArray(arg["candidates"]) ? (arg["candidates"] as unknown[]) : [];
-      operands = list.map((c) => operandExpr(c, functions));
+      const over = isObj(arg) && Array.isArray(arg["over"]) ? (arg["over"] as unknown[]) : [];
+      operands = [...list, ...over].map((c) => operandExpr(c, functions));
       if (isObj(arg) && typeof arg["method"] === "string") params = { method: arg["method"] };
+      if (over.length > 0) params = { ...params, over: over.length };
     } else operands = [operandExpr(arg, functions)];
     acc = spec?.expression ? spec.expression(acc, operands, params) : { kind: "derive", fn, args: [acc, ...operands], ...(params !== undefined && { params }) };
   }
   return acc;
+}
+
+/**
+ * A `candidates`-form node's operands, split (Q1056): the candidates, then `params.over` trailing operands, the extra backgrounds `contrast` judges on. The model keeps them as operands so
+ * the reads graph orders and checks them; every reader splits here.
+ */
+export function splitOver<T>(operands: readonly T[], params: Readonly<Record<string, unknown>> | undefined): { candidates: T[]; over: T[] } {
+  const n = typeof params?.["over"] === "number" ? params["over"] : 0;
+  return { candidates: operands.slice(0, operands.length - n), over: operands.slice(operands.length - n) };
 }
 
 /** An operand as the evaluator reads it in an argument: a number, a length string, a colour text, `{ ref }`, or `{ ref, modifiers }` for a nested derivation. Undefined where the node has no such form. */
@@ -74,7 +85,10 @@ export function chainOf(e: Expr, functions: FunctionTable, context?: EvalContext
     const raw = (o: Expr): unknown => rawOf(o, functions, context);
     let arg: unknown;
     if (form === "keys") arg = root.params;
-    else if (form === "candidates") arg = { candidates: operands.map(raw), ...(root.params?.["method"] !== undefined && { method: root.params["method"] }) };
+    else if (form === "candidates") {
+      const { candidates, over } = splitOver(operands, root.params);
+      arg = { candidates: candidates.map(raw), ...(root.params?.["method"] !== undefined && { method: root.params["method"] }), ...(over.length > 0 && { over: over.map(raw) }) };
+    }
     else arg = raw(operands[0]);
     if ((form === "keys" ? operands.length > 0 : form === "candidates" ? operands.length === 0 : operands.length !== (spec?.argument ? 1 : 0)) && spec) problem ??= `${root.fn} was given ${operands.length} operand${operands.length === 1 ? "" : "s"}, which its argument form (${form}) does not take`;
     entries.unshift({ [root.fn]: arg });

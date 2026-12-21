@@ -42,7 +42,8 @@ export type CoreDeriveFn = "add" | "adjust" | "alpha" | "contrast" | "multiply" 
 /** A derivation function's name: a core one, or one a subsystem's `derivations` hook adds (ADR 0008), so the set is open. */
 export type DeriveFn = CoreDeriveFn | (string & {});
 
-/** What a value is, as data, never a CSS string (ADR 0001 decision 3, ADR 0010 decision 10). A derivation's named arguments are `params`. */
+/** What a value is, as data, never a CSS string (ADR 0001 decision 3, ADR 0010 decision 10). A derivation's named arguments are `params`; a `candidates`-form
+ * derivation keeps its extra backgrounds after the candidates, `params.over` their count (Q1056: `splitOver` reads them). */
 export type Expr =
   | { readonly kind: "literal"; readonly value: TypedValue }
   | { readonly kind: "ref"; readonly path: string }
@@ -816,7 +817,7 @@ export interface DerivationCell {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly colour: ColourValue;
 }
-/** One function of a chain: its name and arguments as data (an opacity, `adjust`'s dials, `[candidate token paths]` or `[candidate token paths, method]` for `contrast`). */
+/** One function of a chain: its name and arguments as data (an opacity, `adjust`'s dials, `[candidate token paths, method]` or `[candidate token paths, method, background token paths]` for `contrast`, Q1056; `[null]` when a candidate is a literal). */
 export interface DerivationStep {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly fn: string;

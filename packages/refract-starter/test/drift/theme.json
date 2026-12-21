@@ -1922,8 +1922,17 @@
           },
           {
             "ref": "colors.neutral.950"
+          },
+          {
+            "ref": "colors.accent.hover"
+          },
+          {
+            "ref": "colors.accent.pressed"
           }
-        ]
+        ],
+        "params": {
+          "over": 2
+        }
       },
       "value": {
         "colorSpace": "srgb",
@@ -1951,8 +1960,17 @@
               },
               {
                 "ref": "colors.neutral.950"
+              },
+              {
+                "ref": "colors.accent.hover"
+              },
+              {
+                "ref": "colors.accent.pressed"
               }
-            ]
+            ],
+            "params": {
+              "over": 2
+            }
           },
           "value": {
             "colorSpace": "srgb",
@@ -1980,8 +1998,17 @@
               },
               {
                 "ref": "colors.neutral.950"
+              },
+              {
+                "ref": "colors.accent.hover"
+              },
+              {
+                "ref": "colors.accent.pressed"
               }
-            ]
+            ],
+            "params": {
+              "over": 2
+            }
           },
           "value": {
             "colorSpace": "srgb",
@@ -2255,8 +2282,17 @@
           },
           {
             "ref": "colors.neutral.950"
+          },
+          {
+            "ref": "colors.danger.hover"
+          },
+          {
+            "ref": "colors.danger.pressed"
           }
-        ]
+        ],
+        "params": {
+          "over": 2
+        }
       },
       "value": {
         "colorSpace": "srgb",
@@ -2284,8 +2320,17 @@
               },
               {
                 "ref": "colors.neutral.950"
+              },
+              {
+                "ref": "colors.danger.hover"
+              },
+              {
+                "ref": "colors.danger.pressed"
               }
-            ]
+            ],
+            "params": {
+              "over": 2
+            }
           },
           "value": {
             "colorSpace": "srgb",
@@ -2313,8 +2358,17 @@
               },
               {
                 "ref": "colors.neutral.950"
+              },
+              {
+                "ref": "colors.danger.hover"
+              },
+              {
+                "ref": "colors.danger.pressed"
               }
-            ]
+            ],
+            "params": {
+              "over": 2
+            }
           },
           "value": {
             "colorSpace": "srgb",

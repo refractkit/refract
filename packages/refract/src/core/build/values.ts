@@ -249,7 +249,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
     const modeValues = valuesOf(li);
     // what the evaluator saw, for the build reports: the tokens it lowered into range, and the functions' data (once per token, path and data)
     const mapped = new Set<string>();
-    const data: { token: string; path: string; data: unknown }[] = [];
+    const data: { token: string; path: string; data: unknown; modes?: Combo }[] = [];
     const dataSeen = new Set<string>();
     const ends: { token: string; mapped: Computed; unmapped: Computed }[] = [];
     const at = (combo: Combo, m: string): Mode | undefined => combo[m] ?? defOf(li, m);
@@ -354,7 +354,9 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
         const key = `${t.path}|${d.path}|${JSON.stringify(d.data)}`;
         if (!dataSeen.has(key) && quiet === 0) {
           dataSeen.add(key);
-          data.push({ token: t.path, path: d.path, data: d.data });
+          // the modes the token varies by, each at its value here (a default named too), so a note can say where (Q1056)
+          const modes = Object.fromEntries((vary.get(t.path) ?? []).map((m) => [m, at(combo, m)]).filter((e) => e[1] !== undefined)) as Combo;
+          data.push({ token: t.path, path: d.path, data: d.data, ...(Object.keys(modes).length > 0 && { modes }) });
         }
       }
       if (r.mapped && quiet === 0) {

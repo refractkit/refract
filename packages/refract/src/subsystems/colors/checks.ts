@@ -7,13 +7,14 @@
 //                     problem  `a colour in this live seed's tree goes outside sRGB: the build lowers its chroma, the browser clips each channel, and they differ by <d> (0 to 100 scale; worst <path>)`
 //                     fix      `keep the results inside sRGB (lower the chroma the functions ask for), or drop live from the seed`
 //   contrastNearTie   `value.contrast-near-tie` (note), one per token (`nearTieMessages`).
+//   contrastLow       `value.contrast-low` (note), one per token whose best pick is under AA (`lowMessages`, Q1056).
 import { clipRgb255, oklabDistance, srgbToOklch } from "../../core/colour/index.js";
 import { isColourValue } from "../../core/colour/normalize.js";
 import type { ColourValue } from "../../core/colour/index.js";
 import { message } from "../../core/messages/make.js";
 import type { Message } from "../../core/messages/index.js";
 import type { CheckQuery, CheckSpec } from "../../core/subsystem.js";
-import { nearTieMessages } from "./functions.js";
+import { lowMessages, nearTieMessages } from "./functions.js";
 
 /** More than this (OKLab, 0 to 100 scale) between the build's value and the browser's clip is a drift. */
 export const DRIFT_LIMIT = 2.0;
@@ -94,9 +95,11 @@ function liveDrift(query: CheckQuery): Message[] {
 }
 
 const contrastNearTie = (query: CheckQuery): Message[] => nearTieMessages(query.values?.data ?? []);
+const contrastLow = (query: CheckQuery): Message[] => lowMessages(query.values?.data ?? []);
 
 export const COLOUR_CHECKS = {
   mappedCount: { sort: "build", run: mappedCount },
   liveDrift: { sort: "build", run: liveDrift },
   contrastNearTie: { sort: "build", run: contrastNearTie },
+  contrastLow: { sort: "build", run: contrastLow },
 } as const satisfies Record<string, CheckSpec>;

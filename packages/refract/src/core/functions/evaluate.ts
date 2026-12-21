@@ -260,8 +260,8 @@ function candidates(schema: Extract<ArgumentSpec, { form: "candidates" }>, name:
   if (Array.isArray(arg)) list = arg;
   else if (isObj(arg)) {
     for (const k of Object.keys(arg)) {
-      if (k !== "candidates" && k !== "method") {
-        const near = nearest(k, ["candidates", "method"]);
+      if (k !== "candidates" && k !== "method" && k !== "over") {
+        const near = nearest(k, ["candidates", "method", "over"]);
         return bad(`${show(k)} is not a key of ${name}${near ? ` (did you mean ${show(near)}?)` : ""}`, schema.fix, `${at}.${k}`);
       }
     }
@@ -293,5 +293,20 @@ function candidates(schema: Extract<ArgumentSpec, { form: "candidates" }>, name:
       out.push(kind!.normalize ? kind!.normalize(p.value, { path: where, seed: false }).value : p.value);
     }
   }
-  return { ok: true, value: { candidates: out, method }, messages };
+  // `over` (Q1056): more backgrounds the pick is judged on, each a token of the kind, read in the same combination as the source
+  const over: unknown[] = [];
+  const extra = isObj(arg) ? arg["over"] : undefined;
+  if (extra !== undefined) {
+    if (!Array.isArray(extra) || extra.length === 0) return bad(`${name}.over takes a list of references`, 'write over: [ref("colors.accent.hover")], or drop over', `${at}.over`);
+    for (let i = 0; i < extra.length; i++) {
+      const where = `${at}.over[${i}]`;
+      // the grammar admits only `{ ref }` here and an unknown path is `ref.unknown-token`'s: what reaches this has a value
+      const path = refPath(extra[i])!;
+      const v = context.resolve(path);
+      if (!v) return bad(`${show(path)} is not a token`, "read a token that exists", where);
+      if (baseKind(context.kinds, v.kind) !== schema.kind) return bad(`${name} backgrounds are ${schema.kind}s, and ${show(path)} is ${a(baseKind(context.kinds, v.kind))}`, `read a ${schema.kind} token`, where, "value.function-kind");
+      over.push(v.value);
+    }
+  }
+  return { ok: true, value: { candidates: out, method, ...(over.length > 0 && { over }) }, messages };
 }

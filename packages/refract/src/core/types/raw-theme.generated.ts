@@ -340,10 +340,11 @@ export type AlphaReference = {
   /** a derived opacity gets its own token; add a token for it and ref() it here */
   readonly modifiers?: never;
 };
-/** a list of candidates, or { candidates, method } */
+/** a list of candidates, or { candidates, method, over } */
 export type ContrastArg = ContrastCandidates | {
   candidates: ContrastCandidates;
   method?: "wcag2" | "apca";
+  over?: ContrastOver;
 };
 export type ContrastCandidates = readonly ContrastCandidate[];
 /** a candidate: a reference or a colour */
@@ -355,6 +356,16 @@ export type ContrastCandidate = string | ContrastCandidateReference;
 export type ContrastCandidateReference = {
   ref: TokenPath;
   /** a contrast candidate is a reference or a colour, not a derivation; give the derived colour its own token and ref() it */
+  readonly modifiers?: never;
+};
+export type ContrastOver = readonly ContrastOverReference[];
+/**
+ * a reference
+ * a reference (keys: ref)
+ */
+export type ContrastOverReference = {
+  ref: TokenPath;
+  /** a contrast background is a token; give the derived colour its own token and ref() it */
   readonly modifiers?: never;
 };
 /**

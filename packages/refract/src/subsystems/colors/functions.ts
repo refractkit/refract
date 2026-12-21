@@ -22,7 +22,9 @@ const ADJUST = `function adjust(colour, dials) {
   };
 }`;
 const SHIFT = "function shift(colour, points) { return { l: Math.min(1, Math.max(0, colour.l + points / 100)), c: colour.c, h: colour.h, alpha: colour.alpha }; }";
-/** The candidate that reads best on the background, as the index and the two best scores (WCAG 2 or APCA, over the channels the build prints: the colour mapped into sRGB, whole 0-255); a tie keeps the first. */
+/** The candidate that reads best on the background, as the index and the two best scores (WCAG 2 or APCA, over the channels the build prints: the colour mapped into sRGB, whole 0-255); a tie keeps the first.
+ * A list of backgrounds (Q1056, Q1062), the source first: a candidate that reaches AA on the source (4.5:1, APCA Lc 60) beats one that does not; then the best worst score over every
+ * background wins. `best` and `second` are worst scores; `at` is the background where the pick scores worst (0 the source). */
 const CONTRAST = `function contrast(background, candidates, method) {
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const toSrgb = (c) => (c >= 0.0031308 ? 1.055 * Math.pow(c, 1 / 2.4) - 0.055 : 12.92 * c);
@@ -63,9 +65,7 @@ const CONTRAST = `function contrast(background, candidates, method) {
   const lum = (x) => 0.2126 * lin(x[0] / 255) + 0.7152 * lin(x[1] / 255) + 0.0722 * lin(x[2] / 255);
   const apcaY = (x) => 0.2126729 * Math.pow(x[0] / 255, 2.4) + 0.7151522 * Math.pow(x[1] / 255, 2.4) + 0.072175 * Math.pow(x[2] / 255, 2.4);
   const soft = (y) => (y > 0.022 ? y : y + Math.pow(0.022 - y, 1.414));
-  const bg = rgb(background);
-  const score = (c) => {
-    const fg = rgb(c);
+  const one = (fg, bg) => {
     if (method !== "apca") {
       const a = lum(fg);
       const b = lum(bg);
@@ -84,13 +84,15 @@ const CONTRAST = `function contrast(background, candidates, method) {
     }
     return Math.abs(out * 100);
   };
-  const scored = candidates.map((c, index) => ({ s: score(c), index })).sort((x, y) => y.s - x.s || x.index - y.index);
-  return { index: scored[0].index, best: scored[0].s, second: scored[1].s };
+  const bgs = [].concat(background).map(rgb);
+  const aa = method === "apca" ? 60 : 4.5;
+  const scored = candidates.map((c, index) => { const fg = rgb(c); const all = bgs.map((bg) => one(fg, bg)); const s = Math.min(...all); return { s, index, ok: all[0] >= aa, at: all.indexOf(s) }; }).sort((x, y) => y.ok - x.ok || y.s - x.s || x.index - y.index);
+  return { index: scored[0].index, best: scored[0].s, second: scored[1].s, at: scored[0].at };
 }`;
 const adjustFn = fromSource<(value: ColourValue, dials: { l?: number; c?: number; h?: number }) => ColourValue>(ADJUST);
 const alphaFn = fromSource<(value: ColourValue, opacity: number) => ColourValue>(ALPHA);
 const shiftFn = fromSource<(value: ColourValue, points: number) => ColourValue>(SHIFT);
-const contrastFn = fromSource<(background: ColourValue, candidates: readonly ColourValue[], method: string) => { index: number; best: number; second: number }>(CONTRAST);
+const contrastFn = fromSource<(background: ColourValue | readonly ColourValue[], candidates: readonly ColourValue[], method: string) => { index: number; best: number; second: number; at: number }>(CONTRAST);
 const SOURCE = { returns: "colour", takes: ["colour"], sourceFix: "write it on a colour" } as const;
 
 export const COLOUR_FUNCTIONS = {
@@ -109,14 +111,15 @@ export const COLOUR_FUNCTIONS = {
       kind: "colour",
       min: 2,
       methods: ["wcag2", "apca"],
-      describe: 'a list of candidates, or { candidates, method }',
+      describe: 'a list of candidates, or { candidates, method, over }',
       fix: 'the source is the background: write contrast: [ref("colors.white"), ref("colors.ink")] to pick the more readable on it; for APCA write { candidates: [...], method: "apca" }',
     },
     source: CONTRAST,
-    js: (value: ColourValue, arg: { candidates: ColourValue[]; method: string }, context): ColourValue => {
-      const { index, best, second } = contrastFn(value, arg.candidates, arg.method);
-      if (value.alpha < 1 || arg.candidates.some((c) => c.alpha < 1)) context.report("value.contrast-alpha", "contrast judges the colours without their alpha: a translucent colour is read as if opaque", "judge against the colour it sits on, or give the candidates no alpha");
-      const tie: ContrastPick = { method: arg.method, pick: index, best, second, margin: best - second };
+    js: (value: ColourValue, arg: { candidates: ColourValue[]; method: string; over?: ColourValue[] }, context): ColourValue => {
+      const backgrounds = [value, ...(arg.over ?? [])];
+      const { index, best, second, at } = contrastFn(arg.over ? backgrounds : value, arg.candidates, arg.method);
+      if (backgrounds.some((b) => b.alpha < 1) || arg.candidates.some((c) => c.alpha < 1)) context.report("value.contrast-alpha", "contrast judges the colours without their alpha: a translucent colour is read as if opaque", "judge against the colour it sits on, or give the candidates no alpha");
+      const tie: ContrastPick = { method: arg.method, pick: index, best, second, margin: best - second, ...(arg.over && { at }) };
       context.data(tie);
       return arg.candidates[index]!;
     },
@@ -147,9 +150,40 @@ export interface ContrastPick {
   readonly best: number;
   readonly second: number;
   readonly margin: number;
+  /** With `over`: the background where the pick scores worst, 0 the source, 1 the first of `over`. */
+  readonly at?: number;
 }
 /** A pick within this margin of the second best is a near tie: WCAG 2 within 0.5:1, APCA within Lc 5 (a small change to the seed could flip it). */
 export const NEAR_TIE = { wcag2: 0.5, apca: 5 } as const;
+
+/** The score under which the best pick does not reach WCAG AA for body text: 4.5:1, or APCA Lc 60 (Q1056). */
+export const LOW = { wcag2: 4.5, apca: 60 } as const;
+
+/**
+ * The `value.contrast-low` notes of a build (Q1056), one per token: the best candidate's score (its worst over the backgrounds, with `over`) is under `LOW` in some mode combination. The
+ * pick stands; the note says no candidate reaches AA there, with the lowest score.
+ */
+export function lowMessages(items: readonly { readonly token: string; readonly path: string; readonly data: unknown; readonly modes?: Readonly<Record<string, unknown>> }[]): Message[] {
+  const worst = new Map<string, { path: string; pick: ContrastPick; modes?: Readonly<Record<string, unknown>> | undefined }>();
+  for (const it of items) {
+    const d = it.data as Partial<ContrastPick> | undefined;
+    if (!d || typeof d.best !== "number" || (d.method !== "wcag2" && d.method !== "apca") || d.best >= LOW[d.method]) continue;
+    const had = worst.get(it.token);
+    if (!had || d.best < had.pick.best) worst.set(it.token, { path: it.path, pick: d as ContrastPick, modes: it.modes });
+  }
+  return [...worst.entries()].map(([token, { path, pick, modes }]) => {
+    const apca = pick.method === "apca";
+    const where = pick.at === undefined ? "" : pick.at === 0 ? " on its source" : ` on over[${pick.at - 1}]`;
+    const combo = modes && Object.keys(modes).length > 0 ? ` (${Object.entries(modes).map(([m, v]) => `${m}: ${String(v)}`).join(", ")})` : "";
+    return {
+      code: "value.contrast-low",
+      level: CODES["value.contrast-low"].level,
+      path: token || path,
+      problem: `the picked candidate reads ${apca ? "Lc " + pick.best.toFixed(1) : pick.best.toFixed(2) + ":1"}${where}${combo}, under ${apca ? "Lc 60" : "4.5:1 (WCAG AA for body text)"}`,
+      fix: "add a candidate that reads better, or move the background (or the state backgrounds in over) further from the candidates",
+    };
+  });
+}
 
 /**
  * The `value.contrast-near-tie` notes of a build (ADR 0008 `checks` row), one per token: `items` are the `data` of the chain results of every mode combination of every token, keyed by

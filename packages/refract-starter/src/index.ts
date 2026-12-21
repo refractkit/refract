@@ -36,7 +36,8 @@ export const starter = {
       pressed: [800, 200],
       subtle: [100, 900],
       text: [700, 300],
-      on: contrast("colors.accent", [ref("colors.white"), ref("colors.neutral.950")]),
+      // judged on the base, hover and pressed together, so the pick holds on every state (Q1056)
+      on: contrast(["colors.accent", "colors.accent.hover", "colors.accent.pressed"], [ref("colors.white"), ref("colors.neutral.950")]),
     },
     danger: {
       palette: "red",
@@ -45,7 +46,8 @@ export const starter = {
       pressed: [800, 200],
       subtle: [100, 900],
       text: [700, 300],
-      on: contrast("colors.danger", [ref("colors.white"), ref("colors.neutral.950")]),
+      // judged on the base, hover and pressed together, so the pick holds on every state (Q1056)
+      on: contrast(["colors.danger", "colors.danger.hover", "colors.danger.pressed"], [ref("colors.white"), ref("colors.neutral.950")]),
     },
   },
 
