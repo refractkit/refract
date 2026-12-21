@@ -25,16 +25,18 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
-import { build, formatMessage, packageFiles, parseJson } from "../build.js";
+import { build, formatMessage, mergeIncludes, packageFiles, parseJson } from "../build.js";
 import type { BuildResult, BuildSummary, CssSummary, Locator } from "../build.js";
 import { CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
 import { CORE_COMMANDS, coreClaims, lookup, packageDir } from "./commands.js";
 import { loadConfig } from "./config.js";
 import { importConfigModule } from "./load-module.js";
+import { expandIncludes } from "./include.js";
 import { scanContent } from "./scan.js";
 
 // The CLI's version is the package's: `src/cli/` and `dist/cli/` are both two folders under the package.json. (core/version.ts is not reachable from cli/: the import-direction rule.)
@@ -309,12 +311,57 @@ interface ThemeSource {
   messages: Message[];
 }
 let themeLoads = 0;
-/** Reads one theme entry: a `.json` with positions, a `.ts` or `.js` as a module, an object as it is. */
-async function readTheme(cwd: string, t: ResolvedTheme): Promise<ThemeSource | undefined> {
-  if (typeof t.theme !== "string") return { raw: t.theme, json: false, messages: [] };
-  const file = resolve(cwd, t.theme);
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+/** A message about a JSON include file gets the line of its path in that file. */
+const placeOwn = (m: Message, locators: ReadonlyMap<string, Locator>): Message => {
+  const at = m.file === undefined || m.line !== undefined ? undefined : locators.get(m.file)?.(m.path, "key");
+  return at === undefined ? m : { ...m, line: at.line, col: at.col };
+};
+/** The summary of one theme in `--json`: the core summary, the theme's name, and the include files that were read (in merge order). */
+export interface ThemeSummary extends BuildSummary {
+  theme: string;
+  includes?: string[];
+}
+/** Whether a child's `extends` names this theme: the theme's file (a path from the child's folder), the entry's name, or an object equal to the theme as written. */
+function extendsParent(cwd: string, ext: unknown, childFile: string | undefined, parent: ResolvedTheme, parentSrc: ThemeSource): boolean {
+  if (typeof ext === "string") {
+    if (ext === parent.name) return true;
+    return typeof parent.theme === "string" && childFile !== undefined && resolve(cwd, dirname(childFile), ext) === resolve(cwd, parent.theme);
+  }
+  return isDeepStrictEqual(ext, parentSrc.raw);
+}
+/** An include file of a child that repeats a name an include file of its parent wrote: `config.include-duplicate` naming both files. */
+function repeated(parent: string, parentOrigins: Readonly<Record<string, string>>, child: string, childOrigins: Readonly<Record<string, string>>, messages: Message[], locators: ReadonlyMap<string, Locator>): void {
+  for (const [key, file] of Object.entries(childOrigins)) {
+    const first = parentOrigins[key];
+    if (first === undefined) continue;
+    messages.push(placeOwn({ code: "config.include-duplicate", level: "error", path: key, problem: `${key} is written in ${first} (included by ${parent}) and in ${file} (included by ${child})`, fix: `keep it in one file: remove it from ${file} or from ${first}`, file, sources: [{ path: key, theme: first }] }, locators));
+  }
+}
+/** Expands, reads and merges the include files of a theme entry (a theme, an island or a brand-mode child) into its raw theme. Each file is read in its own format. */
+async function withIncludes(cwd: string, rc: ResolvedConfig, t: ResolvedTheme, src: ThemeSource, messages: Message[], locators: Map<string, Locator>): Promise<{ raw: {} | null; files: string[]; origins: Record<string, string> }> { // eslint-disable-line @typescript-eslint/no-empty-object-type
+  const raw = src.raw as {} | null; // eslint-disable-line @typescript-eslint/no-empty-object-type
+  if (t.include.length === 0) return { raw, files: [], origins: {} };
+  const outFolders = rc.themes.flatMap((x) => [x.out, x.packageDir]).filter((f): f is string => f !== undefined).map((f) => (isAbsolute(f) ? relative(cwd, f) : f));
+  const expanded = expandIncludes(cwd, t.include, outFolders, rc.themes.indexOf(t));
+  messages.push(...expanded.messages);
+  const read: { file: string; raw: unknown; json: boolean }[] = [];
+  for (const f of expanded.files) {
+    const inc = await readFile(cwd, f, "include");
+    messages.push(...inc.messages);
+    if (inc.raw === undefined) continue;
+    read.push({ file: f, raw: inc.raw, json: inc.json });
+    if (inc.locate !== undefined) locators.set(f, inc.locate);
+  }
+  const merged = mergeIncludes(raw, read, { ...(src.file !== undefined && { file: src.file }), json: src.json });
+  messages.push(...merged.messages.map((m) => placeOwn(m, locators)));
+  return { raw: merged.theme as {} | null, files: read.map((x) => x.file), origins: merged.origins }; // eslint-disable-line @typescript-eslint/no-empty-object-type
+}
+/** Reads one file as a theme file: a `.json` with positions, a `.ts` or `.js` as a module. `kind` names it in the message of a file that is missing. */
+async function readFile(cwd: string, path: string, kind = "theme"): Promise<ThemeSource> {
+  const file = resolve(cwd, path);
   const shown = relative(cwd, file).split(sep).join("/");
-  if (!existsSync(file)) return { raw: undefined, json: false, messages: [{ code: "config.load-failed", level: "error", path: "", problem: `the theme file ${shown} does not exist`, fix: "write the path of the theme in themes, or add the file", file: shown }] };
+  if (!existsSync(file)) return { raw: undefined, json: false, messages: [{ code: "config.load-failed", level: "error", path: "", problem: `the ${kind} file ${shown} does not exist`, fix: kind === "include" ? "fix the path in include, or add the file" : "write the path of the theme in themes, or add the file", file: shown }] };
   if (file.endsWith(".json")) {
     const parsed = parseJson(readFileSync(file, "utf8"), shown);
     return parsed.data === undefined ? { raw: undefined, json: true, file: shown, messages: parsed.messages } : { raw: parsed.data, json: true, file: shown, locate: parsed.locate, messages: [] };
@@ -322,6 +369,10 @@ async function readTheme(cwd: string, t: ResolvedTheme): Promise<ThemeSource | u
   const r = await importConfigModule(file, ++themeLoads);
   if ("failure" in r) return { raw: undefined, json: false, file: shown, messages: [{ code: "config.load-failed", level: "error", path: "", problem: r.failure.problem, fix: r.failure.fix, file: shown, ...(r.failure.line !== undefined && { line: r.failure.line }) }] };
   return { raw: r.data, json: false, file: shown, messages: [] };
+}
+/** Reads one theme entry: a file, or an object as it is. */
+async function readTheme(cwd: string, t: ResolvedTheme): Promise<ThemeSource | undefined> {
+  return typeof t.theme !== "string" ? { raw: t.theme, json: false, messages: [] } : readFile(cwd, t.theme);
 }
 
 /** Writes an instance's file under `dir`; a path that would leave the folder is refused (the build already normalises them). */
@@ -408,7 +459,9 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       messages.push({ code: "cli.content-partial-name", level: "warning", path: "config.content", problem: `${p.file} holds ${JSON.stringify(p.text)}, a variable name that ends in "-" (built at run time?): it is not read as a name`, fix: "write the whole name somewhere in the files, or keep the tokens with tokens: { keep: [...] }", file: p.file });
     }
   }
-  const summaries: ({ theme: string } & BuildSummary)[] = [];
+  const summaries: ThemeSummary[] = [];
+  const originsBy = new Map<string, Record<string, string>>();
+  const locators = new Map<string, Locator>();
   const results: { theme: ResolvedTheme; result: BuildResult }[] = [];
   const toMessage = (m: Message): Message => {
     if (m.code === "adapter.not-installed") {
@@ -423,21 +476,77 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
     }
     return m;
   };
-  for (const t of built) {
+  // each unscoped entry is read and given its include files once; one whose `extends` names another entry with include files extends that entry's merged theme (Q1044)
+  type Prepared = { src: ThemeSource; inc: Awaited<ReturnType<typeof withIncludes>> } | undefined;
+  const prepared = new Map<string, Prepared>();
+  const preparing = new Set<string>();
+  const prepare = async (t: ResolvedTheme): Promise<Prepared> => {
+    if (prepared.has(t.name) || preparing.has(t.name)) return prepared.get(t.name);
+    preparing.add(t.name);
     const src = await readTheme(cwd, t);
+    messages.push(...(src?.messages ?? []));
     if (src === undefined || src.raw === undefined) {
-      messages.push(...(src?.messages ?? []));
-      continue;
+      prepared.set(t.name, undefined);
+      return undefined;
     }
-    messages.push(...src.messages);
-    // the scoped entries this theme builds (islands and brand-mode children) are files too: read here, merged by the build
+    let raw: unknown = src.raw;
+    let parent: { entry: ResolvedTheme; inc: Awaited<ReturnType<typeof withIncludes>> } | undefined;
+    if (isRecord(raw) && raw["extends"] !== undefined)
+      for (const p of rc.themes.filter((x) => x !== t && x.kind === "unscoped" && x.include.length > 0)) {
+        const pp = await prepare(p);
+        if (pp !== undefined && extendsParent(cwd, raw["extends"], src.file, p, pp.src)) {
+          raw = { ...raw, extends: pp.inc.raw };
+          parent = { entry: p, inc: pp.inc };
+          break;
+        }
+      }
+    const inc = await withIncludes(cwd, rc, t, { ...src, raw }, messages, locators);
+    if (parent !== undefined) repeated(parent.entry.name, parent.inc.origins, t.name, inc.origins, messages, locators);
+    const done = { src, inc };
+    prepared.set(t.name, done);
+    return done;
+  };
+  for (const t of built) {
+    const pre = await prepare(t);
+    if (pre === undefined) continue;
+    const { src, inc } = pre;
+    const themeRaw = inc.raw;
+    const includes = inc.files;
+    // the include files of this theme entry, merged into it before the build; a message about a name an include file wrote names that file
+    originsBy.set(t.name, inc.origins);
+    // the scoped entries this theme builds (islands and brand-mode children) are files too: read here, with their own include files, merged by the build.
+    // A child that extends this theme's file (or its entry name, or an equal object) extends the merged theme, so it holds this theme's include files too.
     const scoped: Record<string, { raw: unknown; json: boolean; file?: string; locate?: Locator }> = {};
     for (const child of rc.themes.filter((x) => x.kind !== "unscoped" && x.builtBy === t.name && typeof x.theme === "string")) {
       const c = await readTheme(cwd, child);
       messages.push(...(c?.messages ?? []));
-      if (c?.raw !== undefined) scoped[child.name] = { raw: c.raw, json: c.json, ...(c.file !== undefined && { file: c.file }), ...(c.locate !== undefined && { locate: c.locate }) };
+      if (c === undefined || c.raw === undefined) continue;
+      let raw: unknown = c.raw;
+      if (t.include.length > 0 && isRecord(raw) && raw["extends"] !== undefined && extendsParent(cwd, raw["extends"], c.file, t, src)) raw = { ...raw, extends: themeRaw };
+      const own = await withIncludes(cwd, rc, child, { ...c, raw }, messages, locators);
+      originsBy.set(child.name, own.origins);
+      // an include file of the child that repeats a name an include file of its parent wrote
+      repeated(t.name, inc.origins, child.name, own.origins, messages, locators);
+      scoped[child.name] = { raw: own.raw, json: c.json, ...(c.file !== undefined && { file: c.file }), ...(c.locate !== undefined && { locate: c.locate }) };
     }
-    const result = await build(src.raw, full, {
+    // a message about a name an include file wrote names that file (and its line, for a JSON file), not the theme's
+    const placed = (m: Message): Message => {
+      // a scoped child's names are written `brands.<name>.components…` in the build's messages
+      const brand = /^brands\.([^.]+)\./.exec(m.path);
+      const sub = brand !== null && originsBy.has(brand[1]!) ? brand[1]! : undefined;
+      const path = sub === undefined ? m.path : m.path.slice(`brands.${sub}.`.length);
+      for (const origins of [originsBy.get(sub ?? m.theme ?? ""), originsBy.get(t.name)]) {
+        if (origins === undefined) continue;
+        const key = Object.keys(origins).filter((k) => path === k || path.startsWith(`${k}.`) || path.startsWith(`${k}[`)).sort((x, y) => y.length - x.length)[0];
+        if (key === undefined) continue;
+        const file = origins[key]!;
+        const { file: _f, line: _l, col: _c, ...rest } = m;
+        const at = locators.get(file)?.(path);
+        return { ...rest, file, ...(at !== undefined && { line: at.line, col: at.col }) };
+      }
+      return m;
+    };
+    const result = await build(themeRaw, full, {
       ...(only !== undefined && only.instances.length > 0 && { instances: only.instances }),
       theme: t.name,
       dir: cwd,
@@ -454,7 +563,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
       ...(packageJson !== undefined && { packageJson }),
     });
     for (const raw of result.messages) {
-      const m = toMessage(raw);
+      const m = placed(toMessage(raw));
       // an adapter that failed to load is said once, as `adapter.failed`
       if (m.code === "adapter.not-installed" && [...failed].some((u) => new RegExp(`the adapter "${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`).test(raw.problem))) continue;
       const k = keyOf(m);
@@ -476,7 +585,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
           }
         }
     }
-    if (result.summary !== undefined) summaries.push({ theme: t.name, ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
+    if (result.summary !== undefined) summaries.push({ theme: t.name, ...(includes.length > 0 && { includes }), ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
 
   // the files: the package writer places them (core's modules and the derivations module at the folder root, each instance's files under its folder, `raw.js`, and `package.json` under `link` or `package`);

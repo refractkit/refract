@@ -18,7 +18,6 @@ export const NOT_YET_KEYS: Readonly<Record<string, NotYet>> = {
   utilities: { feature: "utilities", milestone: "M2.5" },
   presets: { feature: "presets", milestone: "M3.1" },
   fluid: { feature: "fluid scales", milestone: "M2.6" },
-  include: { feature: "include (partials)", milestone: "M1b" },
   rootHost: { feature: 'root: ":host" (shadow roots)', milestone: "M2.4" },
   shadow: { feature: "the shadow option (shadow roots)", milestone: "M2.4" },
   classAtoms: { feature: "budget.classAtoms (atomic output)", milestone: "M4.1" },

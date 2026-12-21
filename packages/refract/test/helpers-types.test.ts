@@ -3,7 +3,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { checkShape } from "../src/core/schema/index";
 import { RawTheme as RawThemeNode } from "../src/subsystems/index";
 import { ref, tokens } from "../src/index";
-import type { RawThemeInput, RawThemePartialInput, TokenPath } from "../src/index";
+import type { RawThemeInclude, RawThemeInput, RawThemePartialInput, TokenPath } from "../src/index";
 
 describe("helper types (no augmentation)", () => {
   it("a theme without format passes", () => {
@@ -57,5 +57,17 @@ describe("helper types (no augmentation)", () => {
   it("tokens builds a value a theme accepts", () => {
     ({ borders: { width: { thin: "1px", wide: tokens`calc(-1 * ${ref("borders.width.thin")})` } } } satisfies RawThemeInput);
     expect(true).toBe(true);
+  });
+});
+
+describe("RawThemeInclude (M1.T6.S30)", () => {
+  it("components and domain mixins compile; a token or another key is a type error", () => {
+    const ok = { components: { card: { parts: { root: { css: { padding: 8 } } } } } } satisfies RawThemeInclude;
+    ({ format: 2, colors: { mixins: { ring: { css: { outlineStyle: "solid" } } } } }) satisfies RawThemeInclude;
+    // @ts-expect-error a token is not an include file's business
+    ({ colors: { brand: "#f00" } }) satisfies RawThemeInclude;
+    // @ts-expect-error nor is a mode
+    ({ modes: {} }) satisfies RawThemeInclude;
+    expect(Object.keys(ok)).toEqual(["components"]);
   });
 });

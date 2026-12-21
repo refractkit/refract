@@ -34,7 +34,7 @@ export function contentGlobs(dir: string, content: readonly string[]): string[] 
   });
 }
 
-const skipped = (p: string): boolean => p.split(/[\\/]/).some((s) => s === "node_modules" || s === ".git");
+export const skipped = (p: string): boolean => p.split(/[\\/]/).some((s) => s === "node_modules" || s === ".git");
 
 /**
  * Expands `content` (relative to `dir`; a glob starting with `!` leaves files out; `skip` are folders, relative to `dir`, that are never read: the build's own output), reads each text file once and collects the

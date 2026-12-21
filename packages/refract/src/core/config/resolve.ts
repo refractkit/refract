@@ -12,7 +12,7 @@
 //    from `package`. Under `link` or `package` the first theme's default `out` is `theme/out` and the package is written at `<out>/manifest` (`packageDir`).
 //  - an adapter instance with no `theme` builds every unscoped theme that has a folder (`themes`); a theme with none of out/alias/package that some instance names has no folder.
 //  - `tokens` of an instance: its value, else `all` when a theme it builds has `package` or `link` or the config has no `content`, else `used` (ADR 0007 decision 8); an explicit `used` with no `content` is a note and `all`.
-//  - a theme's `include` is accepted and skipped with a warning until its build exists; `content` is scanned by the CLI.
+//  - a theme's `include` (paths and globs of include files) and `content` are read by the CLI.
 import { CODES } from "../messages/index.js";
 import type { Level, Message } from "../messages/index.js";
 import { formatPath, nearest } from "../schema/index.js";
@@ -300,11 +300,8 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
     if (t.kind === "island" && t.builtBy !== undefined && options.brands?.[t.builtBy]?.includes(t.name))
       add("name.clash", ["themes", themes.indexOf(t), "name"], `the island ${t.name} has the name of a brand of ${t.builtBy}: both are values of data-${prefix === "" ? "" : `${prefix}-`}brand`, "rename the island or the brand");
 
-  // ---- content (scanned by the CLI) and include (accepted, skipped)
+  // ---- content and include (both read by the CLI)
   const content = (w["content"] as string[] | undefined) ?? [];
-  themes.forEach((t, i) => {
-    if (t.include.length > 0) add("build.not-yet", ["config", "themes", i, "include"], `include is not supported yet: the partials of ${t.name} are not merged`, "remove include for now, or put the partials' components in the theme itself");
-  });
 
   // ---- adapter instances (short forms expanded)
   // An instance that names no theme builds every unscoped theme that has a folder; one that names a theme builds that one.

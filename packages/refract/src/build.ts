@@ -2,9 +2,12 @@
 // takes the grammars as an argument (it never imports a subsystem), so the binding lives at the package root, as the main entry does. A separate entry keeps the main entry
 // (the helpers a theme file imports) at its few hundred bytes: a theme file does not carry the compiler.
 import { createBuild } from "./core/build/build.js";
+import { createMergeIncludes } from "./core/config/include.js";
 import { SUBSYSTEMS } from "./subsystems/index.js";
 
 export const build = createBuild(SUBSYSTEMS);
+/** Merges include files (`include` of a `themes` entry) into a theme: components and domain mixins only; a name written twice is an error naming both files. */
+export const mergeIncludes = createMergeIncludes(SUBSYSTEMS.map((s) => s.key));
 export type { BuildAdapter, BuildLayout, BuildOptions, BuildResult, Files, StageTrace } from "./core/build/build.js";
 export type { BuildSummary, ModeReport, ScopeReport, TrimReport } from "./core/build/padding.js";
 export type { CssSummary } from "./core/build/size.js";
@@ -16,3 +19,4 @@ export type { Locator, ParsedJson, Range } from "./core/build/json-positions.js"
 export type { LoadedLayer } from "./core/model/merge.js";
 export { packageFiles } from "./core/build/package.js";
 export type { PackageOptions } from "./core/build/package.js";
+export type { IncludeFile, MergedIncludes } from "./core/config/include.js";

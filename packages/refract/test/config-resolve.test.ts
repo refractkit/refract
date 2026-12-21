@@ -99,7 +99,7 @@ describe("95a. defaults, no config, the prefix rule, strictTokens", () => {
     });
   });
 
-  describe("include is accepted and skipped with a warning; content is scanned (no warning)", () => {
+  describe("include and content are kept as written (the CLI reads both), with no notice", () => {
     it("content: kept as written, no notice (the CLI scans it, step 184)", () => {
       const r = resolveConfig({ content: ["./src/**/*.tsx"] }, acme);
       expect(r.messages).toEqual([]);
@@ -107,15 +107,13 @@ describe("95a. defaults, no config, the prefix rule, strictTokens", () => {
     });
     it("include, on the entry it is on", () => {
       const r = resolveConfig({ themes: [{ theme: "./a.ts" }, { name: "b", theme: "./b.ts", include: ["./cards.ts"], out: "./b" }] }, acme);
-      expect(r.messages).toMatchObject([{ code: "build.not-yet", level: "warning", path: "config.themes[1].include" }]);
+      expect(r.messages).toEqual([]);
       expect(r.config!.themes[1]!.include).toEqual(["./cards.ts"]);
+      expect(r.config!.themes[0]!.include).toEqual([]);
     });
-    it("the words are the user's: no plan id, no record number, no ADR", () => {
-      const r = resolveConfig({ content: ["./a"], themes: [{ theme: "./a.ts", include: ["./b.ts"] }] }, acme);
-      for (const m of r.messages) {
-        expect(m.problem + m.fix).toContain("not supported yet");
-        expect(m.problem + (m.fix ?? "")).not.toMatch(/\bM\d|\bQ\d|ADR|S\d+|T\d+/);
-      }
+    it("an include entry is a non-empty string; a glob is as good as a path", () => {
+      expect(resolveConfig({ themes: [{ theme: "./a.ts", include: ["src/**/*.theme.ts"] }] }, acme).messages).toEqual([]);
+      expect(resolveConfig({ themes: [{ theme: "./a.ts", include: [""] }] }, acme).messages).toMatchObject([{ level: "error", path: "themes[0].include[0]" }]);
     });
   });
 
@@ -662,10 +660,10 @@ describe("the examples (build-config, child-themes, brands)", () => {
       const m = await load(B + "09-output-destinations.ts");
       expect(bad(m["config"], opts(m, { only: ["target"] }))).toMatchObject([{ code: "config.unknown-only" }]);
     });
-    it("10: the partials are accepted and skipped with a warning", async () => {
+    it("10: the include files are kept, with no warning", async () => {
       const m = await load(B + "10-figma-first.ts");
       const r = resolveConfig(structuredClone(m["config"]), opts(m, { profilePrefix: "fig" }));
-      expect(r.messages).toMatchObject([{ code: "build.not-yet", path: "config.themes[0].include" }]);
+      expect(r.messages).toEqual([]);
       expect(r.config).toMatchObject({ prefix: "fig", prefixFrom: "profile" });
       expect(r.config!.themes[0]).toMatchObject({ name: "main", theme: "./foundations.figma.json", include: ["./buttons.figma.json", "./forms.figma.json"] });
     });
@@ -691,7 +689,7 @@ describe("the examples (build-config, child-themes, brands)", () => {
     it("14: the beast config: eight instances, native with no folder, admin a package, docs its own folder, the entry's messages win", async () => {
       const m = await load(B + "14-beast-mode.ts");
       const r = resolveConfig(structuredClone(m["config"]), opts(m));
-      expect(r.messages.map((x) => [x.code, x.path])).toEqual([["build.not-yet", "config.themes[0].include"]]);
+      expect(r.messages).toEqual([]);
       const c = r.config!;
       expect(c.adapters.map((a) => a.name)).toEqual(["css", "css-dark", "shadow", "scss", "styled", "json", "json-native", "dtcg"]);
       expect(c.adapters[0]).toMatchObject({ out: "./css", minify: true, banner: "/* Acme */" });

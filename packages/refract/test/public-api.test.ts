@@ -26,9 +26,9 @@ describe("the ./config entry's runtime exports", () => {
 });
 
 describe("the ./build entry's runtime exports", () => {
-  it("are `build`, `formatMessage` (the CLI's text form of a message, C1) the JSON reader that feeds its `positions` (`parseJson`; M1.T2.S9) and the package writer (`packageFiles`, M1.T6.S14), and `build` is not in the main entry (a theme file does not carry the compiler)", async () => {
+  it("are `build`, `formatMessage` (the CLI's text form of a message, C1) the JSON reader that feeds its `positions` (`parseJson`; M1.T2.S9) the package writer (`packageFiles`, M1.T6.S14) and the include merge (`mergeIncludes`, M1.T6.S30), and `build` is not in the main entry (a theme file does not carry the compiler)", async () => {
     const entry = await import("../src/build");
-    expect(Object.keys(entry).sort()).toEqual(["build", "formatMessage", "packageFiles", "parseJson"]);
+    expect(Object.keys(entry).sort()).toEqual(["build", "formatMessage", "mergeIncludes", "packageFiles", "parseJson"]);
     expect("build" in api).toBe(false);
   });
 });

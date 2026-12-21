@@ -26,7 +26,7 @@ const ENTRY: Record<string, string> = {
   theme: "The path of the theme file, or the raw theme itself.",
   route: "Makes the entry a scoped child: island (a file of its own) or mode (inside the main sheet).",
   selector: "One class or attribute selector that also applies a mode-routed brand. Only with route: mode.",
-  include: "Partial files merged into the theme before the build.",
+  include: "Paths and globs of include files (components and domain mixins), merged into the theme before the build. A `!` entry leaves files out; node_modules, dist, build, .next, out and the output folders are never searched by a glob. Order: the entries as written, the files of one entry in path order (codepoint); that is the CSS order of their components. refract build --json lists the files read in summary.themes[].includes.",
   out: "This theme's output folder (a further unscoped theme).",
   alias: "This theme's import alias (a further unscoped theme).",
   package: "Publish this theme's output as a package under this name.",

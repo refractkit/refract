@@ -699,7 +699,7 @@ describe("the examples (build-config, child-themes, brands, states)", () => {
       const got = lines(r);
       expect(got).toEqual(expect.arrayContaining(["error[adapter.not-yet] adapters[3]", "error[adapter.not-yet] adapters[4]", "error[adapter.not-yet] adapters[1].values"]));
       expect(got).not.toContain("warning[build.not-yet] config.content"); // content is scanned now (step 184)
-      expect(got).toContain("warning[build.not-yet] config.themes[0].include");
+      expect(got).not.toContain("warning[build.not-yet] config.themes[0].include"); // include is read by the CLI now (step 187)
       expect(got).toContain("warning[build.not-yet] config.adapters[2].shadow");
       expect(got).toContain("warning[build.not-yet] config.adapters[0].sourceMap");
       expect(got.some((l) => l.includes("shape.near-key"))).toBe(false);
