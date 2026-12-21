@@ -19,4 +19,6 @@ export type { Locator, ParsedJson, Range } from "./core/build/json-positions.js"
 export type { LoadedLayer } from "./core/model/merge.js";
 export { packageFiles } from "./core/build/package.js";
 export type { PackageOptions } from "./core/build/package.js";
+export { tokenTypes, tokenTypesName } from "./core/build/token-types.js";
+export type { TokenTypesInput } from "./core/build/token-types.js";
 export type { IncludeFile, MergedIncludes } from "./core/config/include.js";

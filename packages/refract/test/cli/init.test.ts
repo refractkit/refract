@@ -899,24 +899,29 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
     expect(b.code, b.out + b.err).toBe(0);
     expect(rd(join(dir, "apps", "web"), "refract/theme.css")).toMatch(/--acme-color-brand\s*:/);
     expect(snapshot(ui)).toEqual(before);
-    // the theme package's own build (its prepare) checks the theme and writes nothing under packages/ui/refract/
+    // the theme package's own build (its prepare) checks the theme and writes its token types and declarations only (Q1099, Q1101): no CSS, no JS
     const u = await run(ui, ["build"]);
     expect(u.code, u.out + u.err).toBe(0);
-    expect(existsSync(join(ui, "refract"))).toBe(false);
+    expect(existsSync(join(ui, "theme.tokens.d.ts"))).toBe(true);
+    expect(existsSync(join(ui, "refract", "index.d.ts"))).toBe(true);
+    expect(existsSync(join(ui, "refract", "theme.css"))).toBe(false);
+    expect(existsSync(join(ui, "refract", "index.js"))).toBe(false);
     const c = await run(join(dir, "apps", "admin"), ["build"]);
     expect(c.code, c.out + c.err).toBe(0);
     expect(rd(join(dir, "apps", "admin"), "refract/theme.css")).toMatch(/--acme-color-brand\s*:/);
     expect(rd(join(dir, "apps", "admin"), "refract/theme.css")).toContain("--acme-color-brand: oklch(0.4882");
   });
-  it("a build with `adapters: []` exits 0, writes no refract/ folder and still reports theme errors", async () => {
+  it("a build with `adapters: []` exits 0, writes no CSS or JS and still reports theme errors (a theme with errors writes no types and no folder)", async () => {
     const ok = project({ "package.json": '{"name":"acme-ui"}', "refract.config.ts": "export default { adapters: [] };\n", "theme.ts": "export default { colors: { brand: '#111111' } };\n" }, { link: true });
     const r = await run(ok, ["build"]);
     expect(r.code, r.out + r.err).toBe(0);
-    expect(existsSync(join(ok, "refract"))).toBe(false);
+    expect(existsSync(join(ok, "refract", "theme.css"))).toBe(false);
+    expect(existsSync(join(ok, "theme.tokens.d.ts"))).toBe(true);
     const bad = project({ "package.json": '{"name":"acme-ui"}', "refract.config.ts": "export default { adapters: [] };\n", "theme.ts": 'export default { components: { x: { element: "div", css: { color: { ref: "colors.nothing" } } } } };\n' }, { link: true });
     const b = await run(bad, ["build"]);
     expect(b.code, b.out + b.err).toBe(1);
     expect(existsSync(join(bad, "refract"))).toBe(false);
+    expect(existsSync(join(bad, "theme.tokens.d.ts"))).toBe(false);
     // no `adapters` key: the CLI default still prints CSS
     const dflt = project({ "package.json": '{"name":"acme-ui"}', "refract.config.ts": 'export default { prefix: "acme" };\n', "theme.ts": "export default { colors: { brand: '#111111' } };\n" }, { link: true });
     expect((await run(dflt, ["build"])).code).toBe(0);

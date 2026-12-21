@@ -1105,7 +1105,7 @@ export type ThemeWireInput = Pick<WireInput, "cwd" | "pkg" | "manager" | "exec" 
 
 /**
  * Plans the wiring of a theme package of a monorepo (`init --theme packages/ui`, ADR 0006 decision 1, Q320, Q471, Q1098, Q1101): its own tolerant `prepare` (`refract build --soft || exit 0`; Yarn 2+ gets it as `postinstall`),
- * which writes `theme.tokens.d.ts` beside the theme once the build does (M1.T6.S23); the token types and the theme file in the `include` of its tsconfig; the `@refract-theme` alias (the package prints no CSS or JS, `adapters: []`,
+ * which writes `theme.tokens.d.ts` beside the theme (step 199); the token types and the theme file in the `include` of its tsconfig; the `@refract-theme` alias (the package prints no CSS or JS, `adapters: []`,
  * but its `refract/` folder will hold the declarations); the ignores (`/refract/`, `*.tokens.d.ts`); and the `sort-keys` override. It has no CSS import and no `prebuild`: an app's build writes only the app's folder. Reads files only.
  */
 export async function planThemePackage(i: ThemeWireInput): Promise<WirePlan> {

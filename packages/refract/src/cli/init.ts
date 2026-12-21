@@ -9,11 +9,11 @@
 //
 // Rules decided here for monorepos (step 198a; ADR 0006 decision 1):
 //  - `init --theme packages/ui` (a bare `--theme` is `packages/ui`) wires the theme package: the core and the CSS adapter as its dev dependencies, `theme.ts` (kept when a theme file exists), its own tolerant `prepare`
-//    (`refract build --soft || exit 0`, wire.ts's `planThemePackage`: it writes `theme.tokens.d.ts` beside the theme once the build does, M1.T6.S23; the tsconfig `include` entry is added now), the ignores, the `sort-keys`
+//    (`refract build --soft || exit 0`, wire.ts's `planThemePackage`: it writes `theme.tokens.d.ts` beside the theme, step 199; the tsconfig `include` entry is added by `init`), the ignores, the `sort-keys`
 //    override. `init --app apps/web` (repeatable, or `--app=apps/web`) is step 197's single-app wiring run in the app's folder, plus a `refract.config.ts` with the theme package's prefix written in (`prefix: "acme"`: the
 //    config of the theme package, else its package name, else the suggestion) and `themes: [{ theme: "<relative path>" }]` (POSIX separators). One run may name both flags and any number of apps: one plan, one change list.
 //  - The theme package's config holds `adapters: []` (Q1099, ADR 0001: "the model and the messages only"), plus `prefix` when its name gives none, so its `prepare` checks the theme and prints no CSS or JS. It gets the
-//    `@refract-theme` alias, its theme file and the token types in its tsconfig `include`, and `/refract/` + `*.tokens.d.ts` in the ignores (its folder will hold declarations only, Q1101, M1.T6.S23). An app gets the theme
+//    `@refract-theme` alias, its theme file and the token types in its tsconfig `include`, and `/refract/` + `*.tokens.d.ts` in the ignores (its folder holds declarations only, Q1101, step 199). An app gets the theme
 //    package as a devDependency (`workspace:*` for pnpm, Yarn 2+ and Bun, `*` for npm and Yarn 1; any listed spec counts as present, Q1100) so a task runner's graph and `turbo prune` see the edge, and a printed line for
 //    `turbo.json` / `nx.json` to declare `refract/**` as outputs. An app whose built theme is in another package gets no token types in its tsconfig `include` or `.gitignore` (Q320); one whose own theme file extends the
 //    shared one (its config names `./theme.ts`) gets them. A kept config whose prefix differs, or whose theme does not import the theme package, gets a warning line; the config is never rewritten.
@@ -838,7 +838,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
     return 1;
   }
   if (!ctx.json) {
-    io.stdout.write(`each app builds its own ./refract/ folder: its prepare and prebuild scripts keep it fresh (or run \`${exec} refract build\` in it); the theme package's \`prepare\` keeps theme.tokens.d.ts and the declarations fresh once the build writes them\n`);
+    io.stdout.write(`each app builds its own ./refract/ folder: its prepare and prebuild scripts keep it fresh (or run \`${exec} refract build\` in it); the theme package's \`prepare\` writes theme.tokens.d.ts and the declarations, and an app's \`refract dev\` keeps that theme's token types fresh while you edit\n`);
     for (const c of flat) if (c.kind === "not-yet") io.stdout.write(`${describe(c)}\n`);
   }
   return ctx.finish(0, [], result);

@@ -88,14 +88,14 @@ const real = (p: string): string => {
 };
 
 /** What git says of `paths` (relative to `cwd`): the ones it ignores, or `undefined` when there is no git or the folder is not in a work tree (or a path is outside it). */
-function gitIgnored(cwd: string, paths: readonly string[]): string[] | undefined {
+export function gitIgnored(cwd: string, paths: readonly string[]): string[] | undefined {
   const r = spawnSync("git", ["check-ignore", "--stdin", "-z"], { cwd, input: `${paths.join("\0")}\0`, encoding: "utf8" });
   if (r.error !== undefined || (r.status !== 0 && r.status !== 1)) return undefined;
   return r.stdout.split("\0").filter((p) => p !== "");
 }
 
 /** The folder the project's workspace starts at: the nearest parent (or the project) with a `pnpm-workspace.yaml`, or a `package.json` with `workspaces`; else the project folder. */
-function workspaceRoot(cwd: string): string {
+export function workspaceRoot(cwd: string): string {
   for (let d = cwd; ; d = dirname(d)) {
     if (existsSync(join(d, "pnpm-workspace.yaml"))) return d;
     try {

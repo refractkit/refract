@@ -301,7 +301,8 @@ describe("check and build agree", () => {
   });
 });
 
-describe("watch trims and rebuilds when a scanned file changes (Q1084)", () => {
+// Watch tests wait on file events; under the full suite's load they can pass 5 s, so the block gets 30 s (they take ~2 s alone).
+describe("watch trims and rebuilds when a scanned file changes (Q1084)", { timeout: 30_000 }, () => {
   const watching = (cwd: string) => {
     const ac = new AbortController();
     let out = "";

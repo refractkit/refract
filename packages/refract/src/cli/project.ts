@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { build, mergeIncludes, parseJson } from "../build.js";
+import { build, mergeIncludes, packageFiles, parseJson } from "../build.js";
 import type { BuildResult, Locator } from "../build.js";
 import { CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
@@ -117,6 +117,20 @@ export async function loadAdapters(cwd: string, uses: readonly string[], message
     }
   }
   return { adapters: found, failed };
+}
+
+/**
+ * The default css instance of an `adapters: []` build, for the declarations of the theme's folder (Q1101): its config, its resolved form, its loaded adapter, and what loading it said. The declarations are the css
+ * adapter's whatever the apps print with: another adapter's declarations (SCSS, styled-components, native) are later work (M2). Without the css adapter the declarations cannot be made: an error naming the package.
+ */
+async function typesOnlyCss(cwd: string, config: RefractConfig, more: { packageJson?: { name?: string }; defaultTheme?: string }): Promise<{ config: RefractConfig; rc: ResolvedConfig; adapters: Record<string, unknown>; name: string; messages: Message[] } | undefined> {
+  const full = { ...config, adapters: [{ use: "css" }] } as RefractConfig;
+  const resolved = resolveConfig(full, { dir: cwd, ...more });
+  if (resolved.config === undefined || resolved.config.adapters[0] === undefined) return undefined;
+  const messages: Message[] = [];
+  const { adapters, failed } = await loadAdapters(cwd, ["css"], messages);
+  if (adapters["css"] === undefined && !failed.has("css")) messages.push({ code: "adapter.not-installed", level: "error", path: "adapters", problem: `adapters: [] writes the declarations of @refract-theme/…, which come from the css adapter, and it is not installed (the package is ${adapterPackages("css")[0]})`, fix: `install it: npm install -D ${installable("css")}` });
+  return { config: full, rc: resolved.config, adapters, name: resolved.config.adapters[0].name, messages };
 }
 
 export const usesOf = (list: readonly unknown[]): string[] =>
@@ -290,6 +304,10 @@ export interface LoadedThemes {
   scanNote: string;
   /** `modelOnly` with a `theme` that no theme entry has. */
   unknownTheme: boolean;
+  /** Under `adapters: []` (Q1099, Q1101): each built theme's declarations of `@refract-theme/…`, the `.d.ts` files the default css instance would write into its folder, by theme name. A theme with none (no css adapter installed) has no entry. */
+  declarations: Map<string, Record<string, string | Uint8Array>>;
+  /** The config's folder (where the config file is; the cwd when there is none): the project the token types are written in. */
+  dir: string;
 }
 /** Loads and builds the themes of the project in `cwd`; `stop` when the run cannot go on (the exit code the CLI gives and the messages). */
 export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<LoadedThemes | Stop> {
@@ -312,7 +330,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     defaultTheme = `./${probe.file}`;
   }
   const written = (config as { adapters?: unknown[] }).adapters;
-  if (Array.isArray(written) && written.length === 0) messages.push({ code: "config.adapters-empty", level: "note", path: "adapters", problem: "adapters is empty: nothing is printed, the theme is only checked (an old output folder is left as it is)", fix: "write the adapters to print with, or remove the key for the default (css); an empty list is for a monorepo's theme package" });
+  if (Array.isArray(written) && written.length === 0) messages.push({ code: "config.adapters-empty", level: "note", path: "adapters", problem: "adapters is empty: nothing is printed but the token types and the declarations of @refract-theme: the theme is checked (files in the folder that no build wrote are left as they are)", fix: "write the adapters to print with, or remove the key for the default (css); an empty list is for a monorepo's theme package" });
   const instances = readableDefault(written !== undefined ? written : (CONFIG_DEFAULTS.adapters as unknown[]), o.readable === true);
   // `build` prints with no adapter when none is written: the list core's defaults name is handed to it
   const full = { ...config, adapters: instances } as RefractConfig;
@@ -370,6 +388,10 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       messages.push({ code: "cli.content-partial-name", level: rc.contentDefault ? "note" : "warning", path: "config.content", problem: `${p.file} holds ${JSON.stringify(p.text)}, a variable name that ends in "-" (built at run time?): it is not read as a name`, fix: "write the whole name somewhere in the files, or keep the tokens with tokens: { keep: [...] }", file: p.file });
     }
   } else if (rc.content.length === 0 && !rc.contentDefault) contentLine = "content: [], no scan, every token printed";
+  // `adapters: []` writes the declarations an app's `@refract-theme/…` import needs (Q1101): the default css instance is built in memory beside the model-only build, and only its `.d.ts` files are kept
+  const declarations = new Map<string, Record<string, string | Uint8Array>>();
+  const typesOnly = o.modelOnly !== true && Array.isArray(written) && written.length === 0;
+  const css = typesOnly ? await typesOnlyCss(cwd, config, { ...(packageJson !== undefined && { packageJson }), ...(defaultTheme !== undefined && { defaultTheme }) }) : undefined;
   const summaries: ThemeSummary[] = [];
   const originsBy = new Map<string, Record<string, string>>();
   const locators = new Map<string, Locator>();
@@ -470,7 +492,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       }
       return m;
     };
-    const result = await build(themeRaw, full, {
+    const buildOptions = {
       ...(only !== undefined && only.instances.length > 0 && { instances: only.instances }),
       theme: t.name,
       dir: cwd,
@@ -484,7 +506,43 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       ...(src.file !== undefined && { file: src.file }),
       ...(src.locate !== undefined && { locate: src.locate }),
       ...(packageJson !== undefined && { packageJson }),
-    });
+    };
+    const result = await build(themeRaw, full, buildOptions);
+    if (css !== undefined && result.model !== undefined) {
+      // what loading the css adapter said (not installed, failed to load) is an error: the declarations need it, and the folder is left as it is
+      for (const m of css.messages) {
+        const k = keyOf(m);
+        if (!seen.has(k)) {
+          seen.add(k);
+          messages.push(m);
+        }
+      }
+      if (css.adapters["css"] !== undefined) {
+        const shadow = await build(themeRaw, css.config, { ...buildOptions, adapters: css.adapters });
+        const entry = css.rc.themes.find((x) => x.name === t.name);
+        if (entry !== undefined && shadow.outputs[css.name] !== undefined) {
+          // the package.json of a linked or published folder is kept (the alias resolves through it), with only the entries that have declarations: no .js is written
+          let existing: Record<string, unknown> | undefined;
+          if (entry.package !== undefined && !entry.linked && entry.packageDir !== undefined) {
+            try {
+              existing = JSON.parse(readFileSync(resolve(cwd, entry.packageDir, "package.json"), "utf8")) as Record<string, unknown>;
+            } catch {
+              // none yet
+            }
+          }
+          const placed = packageFiles(shadow, css.rc, entry, { ...(existing !== undefined && { existing }) }).files;
+          const kept: Record<string, string | Uint8Array> = Object.fromEntries(Object.entries(placed).filter(([f]) => f.endsWith(".d.ts")));
+          const pj = placed["package.json"];
+          if (typeof pj === "string") {
+            const json = JSON.parse(pj) as { exports?: Record<string, unknown>; files?: string[] };
+            json.exports = Object.fromEntries(Object.entries(json.exports ?? {}).flatMap(([k, v]) => (typeof v === "object" && v !== null && "types" in v ? [[k, { types: (v as { types: string }).types }]] : [])));
+            if (json.files !== undefined) json.files = [...new Set(Object.keys(kept).map((f) => f.split("/")[0]!))].sort();
+            kept["package.json"] = `${JSON.stringify(json, null, 2)}\n`;
+          }
+          declarations.set(t.name, kept);
+        }
+      }
+    }
     for (const raw of result.messages) {
       const m = placed(toMessage(raw));
       // a model-only run loads no adapter: what an adapter instance says is not about the theme
@@ -512,7 +570,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     }
     if (result.summary !== undefined) summaries.push({ theme: t.name, ...(includes.length > 0 && { includes }), ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
-  return { messages, seen, rc, only, built, results, unloaded, summaries, packageJson, contentLine, scanNote, unknownTheme: o.modelOnly === true && o.theme !== undefined && !rc.themes.some((t) => t.name === o.theme) };
+  return { messages, seen, rc, only, built, results, unloaded, summaries, packageJson, contentLine, scanNote, declarations, dir: loaded.file !== undefined ? dirname(loaded.file) : cwd, unknownTheme: o.modelOnly === true && o.theme !== undefined && !rc.themes.some((t) => t.name === o.theme) };
 }
 
 /** One theme of `loadProject`: its model (absent when it did not load or build) and the messages that name it. */

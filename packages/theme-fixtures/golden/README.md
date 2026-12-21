@@ -13,6 +13,7 @@ json/                    the JSON form of both themes (brand-blue extends ./them
 constructs/              the worked example's CSS cut into constructs, one file each (see below)
 expected/full/           the manifest package for the full build (CSS, SCSS, styled-components)
 expected/css-only/       the manifest package for the CSS-only build
+expected/token-types/    the `<theme>.tokens.d.ts` the build writes beside `theme/theme.ts` and `theme/brand-blue.ts` (step 199; compared byte-equal by `packages/refract/test/cli/determinism.test.ts`)
 expected/css-components/  the files of that build that differ from css-only/ (see below)
 expected/*/css-data.json  VS Code CSS custom data the css build writes, from the model's resolved values (`full/`, `css-only/`; `css-components/` prints the same file, so it is not repeated).
                          `extras/`, `structures/` and `harmony/` list only the files their tests compare (sheets, manifest), not a whole package, so they hold no css-data.json

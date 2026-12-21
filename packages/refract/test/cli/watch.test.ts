@@ -424,7 +424,7 @@ describe("1e. the terminal lines", () => {
     try {
       await w.runs(1);
       await until(() => w.out.includes("watching"));
-      expect(w.out).toMatch(/^\[refract\] built → css: \d+ files, core: \d+ files \(\d+ ms\)$/m);
+      expect(w.out).toMatch(/^\[refract\] built → types: 1 file, css: \d+ files, core: \d+ files \(\d+ ms\)$/m);
       expect(w.out).toMatch(/^\[refract\] watching theme\.json \(\d+ files\)$/m);
       writeFileSync(join(dir, "theme.json"), theme("#777777"));
       await w.runs(2);
@@ -432,6 +432,76 @@ describe("1e. the terminal lines", () => {
     } finally {
       await w.stop();
     }
+  });
+});
+
+describe("1g. the token types (step 199)", () => {
+  it("--watch rewrites theme.tokens.d.ts on a change that adds, renames or removes a token, and only then (changed-only)", async () => {
+    const dir = project(base());
+    const file = join(dir, "theme.tokens.d.ts");
+    const w = watching(dir);
+    try {
+      await w.runs(1);
+      expect(readFileSync(file, "utf8")).toContain('"colors.ink": true');
+      // a value change keeps the paths: no types in the run's line
+      writeFileSync(join(dir, "theme.json"), theme("#222222"));
+      await w.runs(2);
+      expect(w.out).toMatch(/^\[refract\] theme\.json changed → css: \d+ files?, core: \d+ files? \(\d+ ms\)$/m);
+      // a new token: written, and said
+      writeFileSync(join(dir, "theme.json"), theme("#222222", { colors: { ink: "#222222", accent: "#ff0000" } }));
+      await w.runs(3);
+      expect(readFileSync(file, "utf8")).toContain('"colors.accent": true');
+      expect(w.out).toMatch(/^\[refract\] theme\.json changed → types: 1 file, css: /m);
+      // a rename
+      writeFileSync(join(dir, "theme.json"), theme("#222222", { colors: { ink: "#222222", signal: "#ff0000" } }));
+      await w.runs(4);
+      expect(readFileSync(file, "utf8")).toContain('"colors.signal": true');
+      expect(readFileSync(file, "utf8")).not.toContain("colors.accent");
+      // a removal
+      writeFileSync(join(dir, "theme.json"), theme("#222222"));
+      await w.runs(5);
+      expect(readFileSync(file, "utf8")).not.toContain("colors.signal");
+      // writing the types beside the theme does not start a run of its own
+      expect(w.runCount()).toBe(5);
+    } finally {
+      await w.stop();
+    }
+  });
+});
+
+describe("1h. a workspace theme's token types (Q1104)", () => {
+  it("an app's --watch writes the token types of the shared theme in packages/ui on start and when a token is added; a plain refract build in the app does not touch them", async () => {
+    const dir = project({
+      "pnpm-workspace.yaml": 'packages:\n  - "packages/*"\n  - "apps/*"\n',
+      "package.json": '{"name":"root","private":true}',
+      "packages/ui/package.json": '{"name":"acme-ui"}',
+      "packages/ui/theme.json": theme("#111111"),
+      "apps/web/package.json": '{"name":"acme-web"}',
+      "apps/web/refract.config.json": JSON.stringify({ prefix: "x", adapters: [{ use: "css" }], themes: [{ theme: "../../packages/ui/theme.json" }] }),
+    });
+    const app = join(dir, "apps", "web");
+    mkdirSync(join(app, "node_modules", "@theme-registry"), { recursive: true });
+    symlinkSync(CSS_PKG, join(app, "node_modules", "@theme-registry", "refract-css"), "dir");
+    symlinkSync(PKG, join(app, "node_modules", "@theme-registry", "refract"), "dir");
+    const file = join(dir, "packages", "ui", "theme.tokens.d.ts");
+    const w = watching(app);
+    try {
+      await w.runs(1);
+      expect(readFileSync(file, "utf8")).toContain('"colors.ink": true');
+      expect(existsSync(join(app, "theme.tokens.d.ts"))).toBe(false);
+      expect(w.out).toMatch(/built → types: 1 file, css: /);
+      writeFileSync(join(dir, "packages", "ui", "theme.json"), theme("#111111", { colors: { ink: "#111111", accent: "#ff0000" } }));
+      await w.runs(2);
+      expect(readFileSync(file, "utf8")).toContain('"colors.accent": true');
+    } finally {
+      await w.stop();
+    }
+    // `refract build` writes only what is inside the app: the shared theme's file is as the app's watch left it, and a missing one stays missing
+    rmSync(file);
+    let out = "";
+    expect(await main(["build"], { cwd: app, stdout: { write: (t) => (out += t) }, stderr: { write: (t) => (out += t) } }), out).toBe(0);
+    expect(existsSync(file)).toBe(false);
+    expect(existsSync(join(app, "refract", "theme.css"))).toBe(true);
   });
 });
 

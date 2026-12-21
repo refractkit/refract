@@ -1,0 +1,246 @@
+// Step 21. Beast mode: every components feature the steps teach, in one theme.
+import { ref, tokens, alpha, env } from "@refractkit/core";
+import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
+
+const theme = {
+  breakpoints: { sm: 640, md: 768 },
+  containers: { card: { type: "inline-size", sizes: { sm: 280, md: 440 } } },
+  // the registry short form; the table on layout.spacing.gap below is what a part's `sets` re-values
+  modes: { density: ["comfortable", "compact"] },
+  // an alias, and a core state extended with a data member (ADR 0004 d5)
+  states: {
+    busy: [{ aria: "busy" }, { data: "loading" }],
+    open: [{ data: { state: "open" } }],
+  },
+
+  // ---- the token slices the components read
+  colors: {
+    ink: "#0e1117",
+    shadow: alpha("colors.ink", 0.12),
+    white: "#ffffff",
+    brand: { ladder: "#6d28d9" },
+    neutral: { ladder: "#64748b" },
+    danger: { ladder: "#dc2626" },
+  },
+  layout: {
+    spacing: {
+      base: 4,
+      scale: { xs: 1, sm: 2, md: 4, lg: 6 },
+      gap: { base: ref("layout.spacing.md"), modes: { density: { compact: ref("layout.spacing.sm") } } },
+    },
+  },
+  typography: {
+    fontFamily: "Inter, system-ui, sans-serif",
+    fontSize: { base: 16, scale: "major-third" },
+    fontWeight: { base: 400, semibold: 600 },
+    mixins: { text: { button: { css: { fontFamily: ref("typography.fontFamily"), fontSize: ref("typography.fontSize.sm"), fontWeight: ref("typography.fontWeight.semibold") } } } },
+  },
+  borders: {
+    width: { base: 1, thick: 2 },
+    style: "solid",
+    offset: { base: 2 },
+    radius: { sm: 4, md: 8, full: 9999, control: ref("borders.radius.md") },
+    mixins: {
+      hairline: { css: { borderColor: ref("colors.neutral.200"), borderWidth: ref("borders.width"), borderStyle: ref("borders.style") } },
+      outline: { css: { outlineWidth: ref("borders.width.thick"), outlineStyle: ref("borders.style"), outlineOffset: ref("borders.offset"), outlineColor: ref("colors.brand.400") } },
+    },
+  },
+  effects: {
+    opacity: { disabled: 0.45 },
+    shadow: { md: { offsetY: 2, blur: 8, color: ref("colors.shadow") }, lg: { offsetY: 8, blur: 24, color: ref("colors.shadow") } },
+    mixins: { elevated: { css: { boxShadow: ref("effects.shadow.md") } }, raised: { css: { boxShadow: ref("effects.shadow.lg") } } },
+  },
+  animation: { duration: { fast: 150 }, easing: { base: "ease-out" } },
+
+  components: {
+    // ---- a component mixin: reads the using component's axis `tone`, with a variable named by its path
+    mixins: {
+      "control-box": {
+        vars: { line: ref("colors.neutral.300") },
+        css: { borderWidth: ref("borders.width"), borderStyle: "solid", borderColor: { local: "line" }, borderRadius: ref("borders.radius.sm"), paddingBlock: ref("layout.spacing.xs"), paddingInline: ref("layout.spacing.sm") },
+        when: [{ if: { axis: { tone: "danger" } }, vars: { line: ref("colors.danger.600") } }],
+      },
+    },
+
+    // ---- parts; value-map axes; content keyed by part, so the dot carries no attribute
+    badge: {
+      axes: {
+        tone: {
+          neutral: { css: { background: ref("colors.neutral.100"), color: ref("colors.neutral.800") } },
+          brand: { css: { background: ref("colors.brand.100"), color: ref("colors.brand.800") } },
+          danger: { css: { background: ref("colors.danger.100"), color: ref("colors.danger.800") } },
+        },
+        size: {
+          sm: { parts: { root: { css: { paddingInline: ref("layout.spacing.sm"), fontSize: "0.75rem" } }, dot: { css: { width: "0.375rem", height: "0.375rem" } } } },
+          md: { parts: { root: { css: { paddingInline: ref("layout.spacing.md"), fontSize: "0.875rem" } }, dot: { css: { width: "0.5rem", height: "0.5rem" } } } },
+        },
+      },
+      parts: {
+        root: { css: { display: "inline-flex", alignItems: "center", gap: ref("layout.spacing.xs"), paddingBlock: ref("layout.spacing.xs"), borderRadius: ref("borders.radius.full"), fontWeight: 600 } },
+        dot: { element: "i", css: { display: "inline-block", borderRadius: ref("borders.radius.full"), background: ref("colors.neutral.600") } },
+      },
+    },
+
+    // ---- one part, two axes with a state inside each kind, a compound rule inside a value, `$default`, `use` on the part and under a state, an alias, the builder form for an environment
+    button: {
+      element: "button",
+      axes: {
+        kind: {
+          solid: { css: { background: ref("colors.brand.600"), color: ref("colors.white"), fontWeight: 600 }, states: { hover: { css: { background: ref("colors.brand.700") } } } },
+          soft: {
+            css: { background: ref("colors.brand.100"), color: ref("colors.brand.800") },
+            states: {
+              hover: { css: { background: ref("colors.brand.200") } },
+            },
+            when: [{ if: { axis: { size: "sm" } }, css: { paddingInline: ref("layout.spacing.sm") } }],
+          },
+        },
+        // a small solid button's weight is a tie between the two axes: the later axis, `size`, wins (Q288), and the build reports the pair once as a note
+        size: {
+          $default: "md",
+          sm: { css: { paddingBlock: ref("layout.spacing.xs"), fontWeight: 500 } },
+          md: { css: { paddingBlock: ref("layout.spacing.sm") } },
+        },
+      },
+      use: ["typography.mixins.text.button"],
+      css: {
+        display: "inline-flex",
+        alignItems: "center",
+        gap: ref("layout.spacing.xs"),
+        paddingInline: ref("layout.spacing.md"),
+        borderRadius: ref("borders.radius.control"),
+        borderWidth: 0,
+        cursor: "pointer",
+        transitionProperty: "background-color",
+        transitionDuration: ref("animation.duration.fast"),
+        transitionTimingFunction: ref("animation.easing"),
+      },
+      states: {
+        focusVisible: { use: ["borders.mixins.outline"] },
+        disabled: { css: { opacity: ref("effects.opacity.disabled"), cursor: "not-allowed" } },
+        busy: { css: { cursor: "progress" } },
+      },
+      // the condition builder: `env("reduced-motion")` is `{ env: "reduced-motion" }`; an entry is always `{ if, … }` (Q569)
+      when: [{ if: env("reduced-motion"), css: { transitionDuration: "0ms" } }],
+    },
+
+    // ---- parts, on/off axes (one pulls in a mixin, also under hover), a variable the parts read, a container, a width, a dark rule only dark has
+    card: {
+      axes: {
+        elevated: { true: { use: ["effects.mixins.elevated"], states: { hover: { use: ["effects.mixins.raised"] } } } },
+        dense: { true: { vars: { pad: ref("layout.spacing.sm") } } },
+      },
+      parts: {
+        root: {
+          element: "article",
+          container: "card",
+          vars: { pad: ref("layout.spacing.md") },
+          css: { background: ref("colors.white"), borderRadius: ref("borders.radius.md") },
+          // the light card writes no border declarations and the dark card adds three: a rule only one mode has (step 13)
+          when: [{ if: { mode: { theme: "dark" } }, css: { borderWidth: ref("borders.width"), borderStyle: "solid", borderColor: ref("colors.neutral.700") } }],
+        },
+        header: {
+          element: "header",
+          css: { paddingBlock: ref("layout.spacing.sm"), paddingInline: { local: "pad" }, fontWeight: 600 },
+          when: [{ if: { at: "md" }, css: { paddingBlock: ref("layout.spacing.md") } }],
+        },
+        body: {
+          css: { padding: { local: "pad" } },
+          when: [{ if: { container: { card: { max: "sm" } } }, css: { fontSize: "0.875rem" } }],
+        },
+      },
+    },
+
+    // ---- has, within, a long-form axis, a component mixin with its variable set by path, a disabled input, a placeholder and forced colours
+    field: {
+      axes: { tone: { values: ["neutral", "danger"], default: "neutral" } },
+      parts: {
+        root: {
+          use: ["components.mixins.control-box"],
+          vars: { "components.mixins.control-box.line": ref("colors.brand.400") },
+          css: { display: "flex" },
+          when: [
+            { if: { has: { part: "input", state: "invalid" } }, css: { borderColor: ref("colors.danger.600") } },
+            { if: { has: { part: "input", state: "focusVisible" } }, css: { outline: tokens`2px solid ${ref("colors.brand.400")}`, outlineOffset: 2 } },
+            { if: { env: "forced-colors" }, css: { borderColor: "CanvasText" } },
+          ],
+        },
+        input: {
+          element: "input",
+          css: { paddingBlock: ref("layout.spacing.xs"), paddingInline: ref("layout.spacing.sm"), borderWidth: 0 },
+          pseudo: { placeholder: { css: { color: ref("colors.neutral.400") } } },
+          states: {
+            disabled: { css: { opacity: ref("effects.opacity.disabled"), cursor: "not-allowed" } },
+          },
+        },
+        message: {
+          css: { color: ref("colors.neutral.600") },
+          when: [{ if: { within: { part: "root", has: { state: "invalid" } } }, css: { color: ref("colors.danger.700") } }],
+        },
+      },
+    },
+
+    // ---- a component that nests in itself, with the read that needs it, an extended core state, two pseudo-elements
+    menu: {
+      nests: true,
+      parts: {
+        root: { element: "ul", css: { listStyle: "none", margin: 0, padding: 0 } },
+        item: {
+          element: "li",
+          css: { paddingBlock: ref("layout.spacing.xs") },
+          pseudo: {
+            before: { css: { content: '""', display: "inline-block", width: "0.5rem" } },
+            marker: { css: { color: ref("colors.brand.600") } },
+          },
+        },
+        submenu: {
+          element: "ul",
+          css: { display: "none" },
+          states: {
+            open: { css: { display: "block" } },
+          },
+          when: [{ if: { within: { part: "item", state: "expanded" } }, css: { display: "block" } }],
+        },
+      },
+    },
+
+    // ---- one part: a mode fixed for a subtree, a responsive axis, a foundation mixin
+    toolbar: {
+      axes: { direction: { $responsive: true, row: { css: { flexDirection: "row" } }, column: { css: { flexDirection: "column" } } } },
+      sets: { density: "compact" },
+      use: ["borders.mixins.hairline"],
+      css: { display: "flex", gap: ref("layout.spacing.gap") },
+    },
+
+    // ---- instance parts: the rail restyles a button placed in it, and reads its own axis
+    rail: {
+      axes: { collapsed: [true] },
+      parts: {
+        root: { element: "nav", css: { display: "flex", flexDirection: "column", gap: ref("layout.spacing.sm") } },
+        itemFilled: { instance: "button", css: { marginBlockStart: "auto" } },
+        itemHidden: { instance: "button", when: [{ if: { axis: { collapsed: true } }, css: { display: "none" } }] },
+      },
+    },
+  },
+
+  // ---- brands are values only; a child theme (below) overrides one declaration by its path and adds a part and a value
+  brands: {
+    blue: { colors: { brand: { ladder: "#2563eb" } } },
+    square: { borders: { radius: { control: 0 } } },
+  },
+} satisfies RawThemeInput;
+export default theme;
+
+// the child theme: components.button.root css.borderRadius changes, the entry with the condition `env: reduced-motion` goes, and, because it is unscoped, it adds a colour, a tone value and a part
+export const child = {
+  extends: theme,
+  colors: { warning: { ladder: "#d97706" } },
+  components: {
+    button: {
+      css: { borderRadius: ref("borders.radius.full") },
+      when: [{ if: { env: "reduced-motion" }, remove: true }],
+    },
+    badge: { axes: { tone: { warning: { css: { background: ref("colors.warning.100"), color: ref("colors.warning.800") } } } } },
+    card: { parts: { footer: { css: { paddingBlock: ref("layout.spacing.sm"), paddingInline: ref("layout.spacing.md") } } } },
+  },
+} satisfies RawThemePartialInput;
