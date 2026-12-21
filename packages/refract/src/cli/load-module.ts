@@ -57,23 +57,30 @@ function hint(e: unknown, file: string): string | undefined {
   return undefined;
 }
 
+/** What went wrong importing `file`, in the author's terms: `e` is what the import threw. */
+export function failureOf(e: unknown, file: string): ImportFailure {
+  const name = basename(file);
+  const at = locate(e);
+  const elsewhere = at !== undefined && realpathSync(at.file) !== realpathSync(file);
+  return {
+    problem: `${name} could not be loaded: ${first(e)}${elsewhere ? ` (in ${at.file}:${at.line})` : ""}`,
+    fix: hint(e, file) ?? "fix the error in the file (a TS config needs Node 22.18 or later)",
+    ...(at && { file: at.file, line: at.line, ...(at.col !== undefined && { col: at.col }) }),
+  };
+}
+/** The default export of an imported module, or the failure of a module that has none. */
+export function exportOf(mod: { default?: unknown }, file: string): Imported {
+  if (!("default" in mod) || mod.default === undefined) return { failure: { problem: `${basename(file)} has no default export`, fix: "write export default { … } satisfies RefractConfig" } };
+  return { data: mod.default };
+}
+
 /** Imports the config module at `file` afresh (`nonce` busts Node's module cache) and returns its default export. Never throws. */
 export async function importConfigModule(file: string, nonce: number): Promise<Imported> {
-  const name = basename(file);
   let mod: { default?: unknown };
   try {
     mod = (await import(/* @vite-ignore */ `${pathToFileURL(file).href}?refract-load=${nonce}`)) as { default?: unknown };
   } catch (e) {
-    const at = locate(e);
-    const elsewhere = at !== undefined && realpathSync(at.file) !== realpathSync(file);
-    return {
-      failure: {
-        problem: `${name} could not be loaded: ${first(e)}${elsewhere ? ` (in ${at.file}:${at.line})` : ""}`,
-        fix: hint(e, file) ?? "fix the error in the file (a TS config needs Node 22.18 or later)",
-        ...(at && { file: at.file, line: at.line, ...(at.col !== undefined && { col: at.col }) }),
-      },
-    };
+    return { failure: failureOf(e, file) };
   }
-  if (!("default" in mod) || mod.default === undefined) return { failure: { problem: `${name} has no default export`, fix: "write export default { … } satisfies RefractConfig" } };
-  return { data: mod.default };
+  return exportOf(mod, file);
 }

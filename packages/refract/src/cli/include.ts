@@ -8,7 +8,8 @@ import { skipped } from "./scan.js";
 
 const GLOB = /[*?[\]{}()!]/;
 const BUILD_FOLDERS = ["dist", "build", ".next", "out"];
-const hidden = (p: string): boolean => skipped(p) || p.split(/[\\/]/).some((s) => BUILD_FOLDERS.includes(s));
+/** A path an include glob never searches: under `node_modules` or `.git`, or in a build folder. */
+export const hiddenPath = (p: string): boolean => skipped(p) || p.split(/[\\/]/).some((s) => BUILD_FOLDERS.includes(s));
 const clean = (p: string): string => p.replace(/^\.\//, "").replace(/\\/g, "/");
 const isFile = (p: string): boolean => {
   try {
@@ -31,9 +32,9 @@ export function expandIncludes(dir: string, entries: readonly string[], skip: re
     let found: string[];
     if (isFile(resolve(dir, entry))) found = [clean(entry)];
     else if (GLOB.test(entry)) {
-      found = globSync(clean(entry), { cwd: dir, exclude: (p: string) => hidden(String(p)) })
+      found = globSync(clean(entry), { cwd: dir, exclude: (p: string) => hiddenPath(String(p)) })
         .map(clean)
-        .filter((f) => !hidden(f) && !out.some((o) => f === o || f.startsWith(`${o}/`)) && isFile(resolve(dir, f)))
+        .filter((f) => !hiddenPath(f) && !out.some((o) => f === o || f.startsWith(`${o}/`)) && isFile(resolve(dir, f)))
         .sort();
       const left = found.filter((f) => !negated.some((x) => matchesGlob(f, x)));
       if (left.length === 0) {

@@ -16,6 +16,7 @@ import type { Locator } from "../build.js";
 import { checkConfig, legacyMessage, noConfigNote } from "../config.js";
 import type { Message, RefractConfig } from "../config.js";
 import { importConfigModule } from "./load-module.js";
+import type { Imported } from "./load-module.js";
 
 /** The names a config goes by, in the order the ADR lists them. */
 export const CONFIG_FILES = ["refract.config.ts", "refract.config.js", "refract.config.json"] as const;
@@ -45,8 +46,8 @@ const fileIn = (dir: string, f: string): boolean => {
 };
 const failed = (file: string, problem: string, fix: string, at: Partial<Message> = {}): LoadedConfig => ({ file, messages: [{ code: "config.load-failed", level: "error", path: "", problem, fix, file, ...at }] });
 
-/** Finds, reads and checks the config in `dir`. Never throws for a fault in the file. */
-export async function loadConfig(dir: string): Promise<LoadedConfig> {
+/** Finds, reads and checks the config in `dir`; `load` imports a `.ts` or `.js` one (the watch gives a fresh worker's). Never throws for a fault in the file. */
+export async function loadConfig(dir: string, load: (file: string) => Promise<Imported> = (f) => importConfigModule(f, ++loads)): Promise<LoadedConfig> {
   const found = CONFIG_FILES.filter((f) => fileIn(dir, f));
   const other = OTHER_NAMES.filter((f) => fileIn(dir, f));
   if (other.length > 0) {
@@ -83,7 +84,7 @@ export async function loadConfig(dir: string): Promise<LoadedConfig> {
     data = parsed.data;
     locate = parsed.locate;
   } else {
-    const r = await importConfigModule(file, ++loads);
+    const r = await load(file);
     if ("failure" in r) {
       const f = r.failure;
       return failed(file, f.problem, f.fix, { ...(f.file !== undefined && { file: f.file }), ...(f.line !== undefined && { line: f.line }), ...(f.col !== undefined && { col: f.col }) });

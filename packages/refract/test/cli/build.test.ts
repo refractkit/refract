@@ -138,9 +138,9 @@ describe("2. --json, exit codes", () => {
     expect(c.err).toContain("cli.usage");
   });
 
-  it("init, check, dev, build --watch and build --check say cli.not-yet with exit 2; nothing is written", async () => {
+  it("init, check and build --check say cli.not-yet (dev and build --watch run since step 192a) with exit 2; nothing is written", async () => {
     const dir = project({ "refract.config.json": CONFIG, "theme.json": THEME });
-    for (const argv of [["init"], ["check"], ["dev"], ["build", "--watch"], ["build", "--check"]]) {
+    for (const argv of [["init"], ["check"], ["build", "--check"]]) {
       const r = await run(dir, ...argv);
       expect(r.code, argv.join(" ")).toBe(2);
       expect(r.err).toContain("cli.not-yet");

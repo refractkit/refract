@@ -3,8 +3,10 @@
 // arguments, the project folder and two writers, and returns the exit code (conventions C32), so a test runs it in memory.
 //
 // Rules decided here:
-//  - in this step only `build` runs. `init`, `check`, `dev`, `build --watch` and `build --check` answer `cli.not-yet` (exit 2) naming the plan step that adds
-//    them (M1.T8.S1), so a script that calls one fails loudly, never quietly.
+//  - `build` and `dev` run. `init`, `check` and `build --check` answer `cli.not-yet` (exit 2) naming the plan step that adds them (M1.T8.S1, S1b), so a script that calls one
+//    fails loudly, never quietly.
+//  - the watch loop (`build --watch`, `dev -- <cmd>`) is `watch.ts`; this file hands it one build run (`buildOnce`) and the files that run read (`Sources`). A watch run prints `readable`
+//    comments by default and writes nothing when the run has an error (the last output stays); a file whose content is unchanged is not written, and writes are atomic (ADR 0006 "Writes").
 //  - `--json` (C30): stdout carries one envelope and nothing else, whatever the exit code; the text form goes to stdout and logs to stderr. `ok` is true exactly
 //    when the exit code is 0. At exit 2 and 70 the envelope has no `result` and one `cli.usage`, `cli.not-yet` or `cli.internal` message.
 //  - exit codes (C32): 0 no errors; 1 any error message of the theme, the build or an adapter instance (the other instances' files are still written, ADR 0006
@@ -22,7 +24,7 @@
 //    package declares. Stdio is passed through; SIGINT and SIGTERM are forwarded to the child and the run ends with its code (128 + the signal when it dies of one).
 //    A package that declares a command core runs itself gets a `cli.usage` warning and is not dispatched to.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -34,10 +36,13 @@ import type { BuildResult, BuildSummary, CssSummary, Locator } from "../build.js
 import { CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
 import { CORE_COMMANDS, coreClaims, lookup, packageDir } from "./commands.js";
-import { loadConfig } from "./config.js";
+import { CONFIG_FILES, loadConfig } from "./config.js";
 import { importConfigModule } from "./load-module.js";
+import { startLoader } from "./fresh-loader.js";
 import { expandIncludes } from "./include.js";
 import { scanContent } from "./scan.js";
+import { runWatch } from "./watch.js";
+import type { Sources, WatchDeps } from "./watch.js";
 
 // The CLI's version is the package's: `src/cli/` and `dist/cli/` are both two folders under the package.json. (core/version.ts is not reachable from cli/: the import-direction rule.)
 const VERSION = ((): string => {
@@ -58,6 +63,8 @@ export interface MainOptions {
   stderr: Writer;
   /** Hand a dispatched command the real stdio (the bin does); false pipes its output into the writers (tests). */
   inherit?: boolean;
+  /** Stops `build --watch` and `dev` (a test's way out; the bin uses the process signals): the loop ends with exit 0 after the rebuild in flight, and a child is stopped. */
+  signal?: AbortSignal;
 }
 
 const HELP = `refract ${VERSION}
@@ -66,6 +73,7 @@ usage: refract <command> [options]
 
 commands:
   build        print the theme with the adapters of refract.config.* into ./refract/ (or the config's out)
+  dev          rebuild on every change of the theme and run a command: refract dev -- <command>
   init, check  not available yet
   other commands come from installed packages that declare them (for example @refractkit/tools: diff, lint, names)
 
@@ -73,6 +81,7 @@ options for build:
   --json       one JSON envelope on stdout
   --strict     warnings about unbuilt features become errors
   --only <n>   build only the named themes or adapter instances (comma separated)
+  --watch      rebuild on every change of the theme (dev always does)
   --help       this text
   --version    the version
 
@@ -89,10 +98,22 @@ const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? "" : "s"}
 /** C31's counts line: `1 error, 2 warnings`. */
 const countsLine = (c: { error: number; warning: number; note: number }): string => [plural(c.error, "error"), ...(c.warning > 0 ? [plural(c.warning, "warning")] : []), ...(c.note > 0 ? [plural(c.note, "note")] : [])].join(", ");
 
+/** What a watch run tells `finish`: its number, what triggered it, when it began, and what the build says about it. */
+interface WatchRun {
+  seq: number;
+  /** The changed files, relative to the project; `start` for the first run. */
+  trigger: string[];
+  t0: number;
+  /** The files this run wrote, counted by output (an adapter instance, or core). */
+  byOutput: Record<string, number>;
+  /** The themes with an error, and how many errors each has. */
+  errors: Record<string, number>;
+}
 interface Run {
   json: boolean;
   command: string;
   out: MainOptions;
+  watch?: WatchRun;
 }
 /** The text form of the summary (Q793): one line per padded mode. */
 function paddingLines(summary: BuildSummary, prefix = ""): string[] {
@@ -148,15 +169,31 @@ function trimLines(summary: BuildSummary, prefix = ""): string[] {
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
 function finish(r: Run, code: number, messages: Message[], result?: unknown, summary?: string): number {
   const c = counts(messages);
+  const w = r.watch;
   if (r.json) {
-    const envelope = { refract: VERSION, command: r.command, ok: code === 0, counts: c, messages, findings: [] as Message[], ...(result !== undefined && code <= 1 && { result }) };
+    const envelope = { refract: VERSION, command: r.command, ...(w !== undefined && { seq: w.seq, trigger: w.trigger }), ok: code === 0, counts: c, messages, findings: [] as Message[], ...(result !== undefined && code <= 1 && { result }) };
     r.out.stdout.write(`${JSON.stringify(envelope)}\n`);
     return code;
   }
+  if (w !== undefined) return watchLines(r, w, code, messages);
   // the note about having no config file is data for a tool (kept in --json), not a line a person needs
   for (const m of messages) if (m.code !== "config.no-config") r.out.stderr.write(`${formatMessage(m)}\n`);
   if (summary !== undefined) r.out.stdout.write(`${summary}\n`);
   if (code <= 1) r.out.stdout.write(`${countsLine(c)}\n`);
+  return code;
+}
+
+const fileCount = (n: number): string => `${n} file${n === 1 ? "" : "s"}`;
+/** The text of a watch run (Q1072): one `[refract]` line with the trigger, the files written per output and the time; then, for a theme with errors, its count and the messages. */
+function watchLines(r: Run, w: WatchRun, code: number, messages: Message[]): number {
+  const ms = Math.round(performance.now() - w.t0);
+  const first = w.trigger[0] ?? "";
+  const what = first === "start" ? "built" : `${first}${w.trigger.length > 1 ? ` (+${w.trigger.length - 1} more)` : ""} changed`;
+  const outputs = Object.entries(w.byOutput).map(([name, n]) => `${name}: ${fileCount(n)}`);
+  const result = code > 1 ? "not built, kept the last output" : outputs.length > 0 ? outputs.join(", ") : "no changes";
+  r.out.stdout.write(`[refract] ${what} → ${result} (${ms} ms)\n`);
+  for (const [theme, n] of Object.entries(w.errors)) r.out.stderr.write(`[refract] ${n} error(s) in ${theme}${w.seq > 1 ? ", kept the last output" : ""}\n`);
+  for (const m of messages) if (m.code !== "config.no-config") r.out.stderr.write(`${formatMessage(m)}\n`);
   return code;
 }
 
@@ -339,15 +376,16 @@ function repeated(parent: string, parentOrigins: Readonly<Record<string, string>
   }
 }
 /** Expands, reads and merges the include files of a theme entry (a theme, an island or a brand-mode child) into its raw theme. Each file is read in its own format. */
-async function withIncludes(cwd: string, rc: ResolvedConfig, t: ResolvedTheme, src: ThemeSource, messages: Message[], locators: Map<string, Locator>): Promise<{ raw: {} | null; files: string[]; origins: Record<string, string> }> { // eslint-disable-line @typescript-eslint/no-empty-object-type
+async function withIncludes(cwd: string, rc: ResolvedConfig, t: ResolvedTheme, src: ThemeSource, messages: Message[], locators: Map<string, Locator>, sources?: Sources): Promise<{ raw: {} | null; files: string[]; origins: Record<string, string> }> { // eslint-disable-line @typescript-eslint/no-empty-object-type
   const raw = src.raw as {} | null; // eslint-disable-line @typescript-eslint/no-empty-object-type
   if (t.include.length === 0) return { raw, files: [], origins: {} };
   const outFolders = rc.themes.flatMap((x) => [x.out, x.packageDir]).filter((f): f is string => f !== undefined).map((f) => (isAbsolute(f) ? relative(cwd, f) : f));
   const expanded = expandIncludes(cwd, t.include, outFolders, rc.themes.indexOf(t));
   messages.push(...expanded.messages);
+  sources?.includeEntries(cwd, t.include);
   const read: { file: string; raw: unknown; json: boolean }[] = [];
   for (const f of expanded.files) {
-    const inc = await readFile(cwd, f, "include");
+    const inc = await readFile(cwd, f, "include", sources);
     messages.push(...inc.messages);
     if (inc.raw === undefined) continue;
     read.push({ file: f, raw: inc.raw, json: inc.json });
@@ -358,31 +396,111 @@ async function withIncludes(cwd: string, rc: ResolvedConfig, t: ResolvedTheme, s
   return { raw: merged.theme as {} | null, files: read.map((x) => x.file), origins: merged.origins }; // eslint-disable-line @typescript-eslint/no-empty-object-type
 }
 /** Reads one file as a theme file: a `.json` with positions, a `.ts` or `.js` as a module. `kind` names it in the message of a file that is missing. */
-async function readFile(cwd: string, path: string, kind = "theme"): Promise<ThemeSource> {
+async function readFile(cwd: string, path: string, kind = "theme", sources?: Sources): Promise<ThemeSource> {
   const file = resolve(cwd, path);
+  sources?.file(file);
   const shown = relative(cwd, file).split(sep).join("/");
   if (!existsSync(file)) return { raw: undefined, json: false, messages: [{ code: "config.load-failed", level: "error", path: "", problem: `the ${kind} file ${shown} does not exist`, fix: kind === "include" ? "fix the path in include, or add the file" : "write the path of the theme in themes, or add the file", file: shown }] };
   if (file.endsWith(".json")) {
     const parsed = parseJson(readFileSync(file, "utf8"), shown);
     return parsed.data === undefined ? { raw: undefined, json: true, file: shown, messages: parsed.messages } : { raw: parsed.data, json: true, file: shown, locate: parsed.locate, messages: [] };
   }
-  const r = await importConfigModule(file, ++themeLoads);
+  const r = await (sources?.load ?? ((f: string) => importConfigModule(f, ++themeLoads)))(file);
   if ("failure" in r) return { raw: undefined, json: false, file: shown, messages: [{ code: "config.load-failed", level: "error", path: "", problem: r.failure.problem, fix: r.failure.fix, file: shown, ...(r.failure.line !== undefined && { line: r.failure.line }) }] };
   return { raw: r.data, json: false, file: shown, messages: [] };
 }
+/** The files a theme names with `extends` as a path (and the ones those name in turn): watched like the theme's own file. A name that is not a path to a file is left to the build. */
+async function followExtends(cwd: string, from: ThemeSource, sources: Sources | undefined): Promise<void> {
+  const seen = new Set<string>();
+  for (let cur = from; sources !== undefined && isRecord(cur.raw) && typeof cur.raw["extends"] === "string" && cur.file !== undefined; ) {
+    const f = resolve(cwd, dirname(cur.file), cur.raw["extends"]);
+    if (seen.has(f) || !existsSync(f) || !statSync(f).isFile()) return;
+    seen.add(f);
+    cur = await readFile(cwd, relative(cwd, f), "theme", sources);
+  }
+}
 /** Reads one theme entry: a file, or an object as it is. */
-async function readTheme(cwd: string, t: ResolvedTheme): Promise<ThemeSource | undefined> {
-  return typeof t.theme !== "string" ? { raw: t.theme, json: false, messages: [] } : readFile(cwd, t.theme);
+async function readTheme(cwd: string, t: ResolvedTheme, sources?: Sources): Promise<ThemeSource | undefined> {
+  return typeof t.theme !== "string" ? { raw: t.theme, json: false, messages: [] } : readFile(cwd, t.theme, "theme", sources);
 }
 
-/** Writes an instance's file under `dir`; a path that would leave the folder is refused (the build already normalises them). */
-function write(dir: string, rel: string, contents: string | Uint8Array): number {
+/**
+ * Writes an instance's file under `dir`, atomically (a temporary file in the same folder, then a rename) and only when the content differs from what is there: a rewrite of the same
+ * content touches nothing, so a dev server watching the folder sees no change (ADR 0006 "Writes"). A path that would leave the folder is refused (the build already normalises them).
+ * Returns the size and whether the file was written.
+ */
+function write(dir: string, rel: string, contents: string | Uint8Array): { bytes: number; changed: boolean } {
   const target = resolve(dir, rel);
   const inside = relative(dir, target);
   if (inside === "" || inside.startsWith("..") || isAbsolute(inside)) throw new Error(`a file path leaves the output folder: ${rel}`);
+  const data = typeof contents === "string" ? Buffer.from(contents) : Buffer.from(contents.buffer, contents.byteOffset, contents.byteLength);
+  let mode: number | undefined;
+  try {
+    if (readFileSync(target).equals(data)) return { bytes: data.byteLength, changed: false };
+    mode = statSync(target).mode & 0o777;
+  } catch {
+    // not there yet
+  }
   mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, contents);
-  return typeof contents === "string" ? Buffer.byteLength(contents) : contents.byteLength;
+  const tmp = join(dirname(target), `.${rel.split("/").pop()}.${process.pid}.tmp`);
+  try {
+    writeFileSync(tmp, data);
+    // the file keeps the mode it had (a tool or a person may have set one)
+    if (mode !== undefined) chmodSync(tmp, mode);
+    // Windows answers EPERM or EBUSY while a reader (a dev server, an antivirus scan) has the target open: a few tries, a short wait between
+    for (let attempt = 0; ; attempt++) {
+      try {
+        renameSync(tmp, target);
+        break;
+      } catch (e) {
+        const code = (e as { code?: string }).code;
+        if ((code !== "EPERM" && code !== "EBUSY") || attempt >= 4) throw e;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10 * 2 ** attempt);
+      }
+    }
+  } catch (e) {
+    try {
+      unlinkSync(tmp);
+    } catch {
+      // never written
+    }
+    throw e;
+  }
+  return { bytes: data.byteLength, changed: true };
+}
+
+/** Removes the `.<name>.<pid>.tmp` files that a write left behind when its process died (its pid is not running). */
+function sweepTemps(dir: string): void {
+  let entries: import("node:fs").Dirent[];
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const e of entries) {
+    const full = join(dir, e.name);
+    if (e.isDirectory()) sweepTemps(full);
+    else {
+      const m = /^\..+\.(\d+)\.tmp$/.exec(e.name);
+      if (m === null) continue;
+      const pid = Number(m[1]);
+      let alive = pid === process.pid;
+      if (!alive)
+        try {
+          process.kill(pid, 0);
+          alive = true;
+        } catch (err) {
+          alive = (err as { code?: string }).code === "EPERM";
+        }
+      if (!alive) {
+        try {
+          unlinkSync(full);
+        } catch {
+          // gone
+        }
+      }
+    }
+  }
 }
 
 /** Codes of a config that could not be read at all: exit 2 (conventions C32: "a config that doesn't load"). A config that loads and fails its check is exit 1 (Q769). */
@@ -396,17 +514,75 @@ const probeTheme = (cwd: string): { file?: string; both?: string[] } => {
   return have.length > 1 ? { both: have } : have.length === 1 ? { file: have[0]! } : {};
 };
 
-async function runBuild(r: Run, args: readonly string[]): Promise<number> {
-  const t0 = performance.now();
+/** `readable` is on for a CSS or SCSS instance that does not say (and does not minify) when `on`: the watch and dev default (ADR 0006's `readable` row). */
+function readableDefault(list: unknown[], on: boolean): unknown[] {
+  if (!on) return list;
+  return list.map((a) => {
+    const o = typeof a === "string" ? { use: a } : a;
+    if (!isRecord(o) || (o["use"] !== "css" && o["use"] !== "scss") || "readable" in o || o["minify"] === true) return a;
+    return { ...o, readable: true };
+  });
+}
+
+/** What one build run does differently under `build --watch` and `dev` (ADR 0006 "The watch loop"). */
+interface BuildContext {
+  /** The `readable` default of the CSS-family instances: true in watch and dev, false in `refract build`. */
+  readable?: boolean;
+  /** An invalid theme keeps the last output: a run with any error writes and removes nothing. */
+  keepOnError?: boolean;
+  /** Collects the files and folders the run reads, for the watcher. */
+  sources?: Sources;
+  /** The first run of a watch removes the temporary files a build that died left in the output folders. */
+  sweep?: boolean;
+}
+
+async function runBuild(r: Run, args: readonly string[], o: MainOptions): Promise<number> {
   const flags = buildFlags(args);
   if (typeof flags === "string") return finish(r, 2, [msg("cli.usage", flags, "run refract --help for the options")]);
   r.json = flags.json;
-  if (flags.watch || flags.check) {
-    const which = flags.watch ? "--watch" : "--check";
-    return finish(r, 2, [msg("cli.not-yet", `build ${which} is not available yet (plan step M1.T8.S1)`, "run refract build without it for now")]);
-  }
+  if (flags.check) return finish(r, 2, [msg("cli.not-yet", "build --check is not available yet (plan step M1.T8.S1b)", "run refract build without it for now")]);
+  if (flags.watch) return runWatch(watchDeps(r, flags), o, undefined);
+  return buildOnce(r, flags);
+}
+
+/** What the watch loop needs of the CLI: one build run that prints itself, and the files it read. */
+function watchDeps(r: Run, flags: BuildFlags): WatchDeps {
   const cwd = r.out.cwd;
-  const loaded = await loadConfig(cwd);
+  return {
+    cwd,
+    json: flags.json,
+    rebuild: async (sources, info) => {
+      // each run loads the config and the themes in a fresh worker, and the project files it loaded are sources
+      const loader = startLoader(cwd);
+      sources.load = loader.load;
+      r.watch = { seq: info.seq, trigger: info.trigger.map((t) => (isAbsolute(t) ? relative(cwd, t).split(sep).join("/") : t)), t0: performance.now(), byOutput: {}, errors: {} };
+      try {
+        const code = await buildOnce(r, flags, { readable: true, keepOnError: info.seq > 1, sources, sweep: info.seq === 1 });
+        for (const [f, h] of loader.loaded) {
+          sources.files.add(f);
+          if (!sources.hashes.has(f)) sources.hashes.set(f, h);
+        }
+        return { code };
+      } finally {
+        await loader.close();
+      }
+    },
+    started: (sources) => {
+      if (!flags.json) r.out.stdout.write(`[refract] watching ${sources.main ?? "the theme"} (${[...sources.files].filter((f) => sources.hashes.get(f) !== null).length} files)\n`);
+    },
+    stdout: r.out.stdout,
+    stderr: r.out.stderr,
+  };
+}
+
+async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Promise<number> {
+  const t0 = performance.now();
+  const sources = ctx.sources;
+  const cwd = r.out.cwd;
+  // the config is named before it is read, so the baseline is what the run reads
+  for (const f of CONFIG_FILES) if (existsSync(join(cwd, f))) sources?.file(join(cwd, f));
+  const loaded = await loadConfig(cwd, sources?.load);
+  if (loaded.file !== undefined) sources?.file(loaded.file);
   if (loaded.config === undefined) return finish(r, loaded.messages.some((m) => UNREADABLE.has(m.code)) ? 2 : 1, loaded.messages);
   const messages: Message[] = [...loaded.messages];
   for (const c of coreClaims(cwd)) messages.push(msg("cli.usage", `${c.package} declares ${c.command}, which core runs itself: it is not used`, `remove ${c.command} from the commands of ${c.package}, or use another name`, "warning"));
@@ -420,7 +596,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
     defaultTheme = `./${probe.file}`;
   }
   const written = (config as { adapters?: unknown[] }).adapters;
-  const instances = written !== undefined && written.length > 0 ? written : (CONFIG_DEFAULTS.adapters as unknown[]);
+  const instances = readableDefault(written !== undefined && written.length > 0 ? written : (CONFIG_DEFAULTS.adapters as unknown[]), ctx.readable === true);
   // `build` prints with no adapter when none is written: the list core's defaults name is handed to it
   const full = { ...config, adapters: instances } as RefractConfig;
   const packageJson = readPackageName(cwd);
@@ -483,7 +659,9 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const prepare = async (t: ResolvedTheme): Promise<Prepared> => {
     if (prepared.has(t.name) || preparing.has(t.name)) return prepared.get(t.name);
     preparing.add(t.name);
-    const src = await readTheme(cwd, t);
+    const src = await readTheme(cwd, t, sources);
+    if (src !== undefined) await followExtends(cwd, src, sources);
+    if (sources !== undefined && sources.main === undefined && src?.file !== undefined) sources.main = src.file;
     messages.push(...(src?.messages ?? []));
     if (src === undefined || src.raw === undefined) {
       prepared.set(t.name, undefined);
@@ -500,7 +678,7 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
           break;
         }
       }
-    const inc = await withIncludes(cwd, rc, t, { ...src, raw }, messages, locators);
+    const inc = await withIncludes(cwd, rc, t, { ...src, raw }, messages, locators, sources);
     if (parent !== undefined) repeated(parent.entry.name, parent.inc.origins, t.name, inc.origins, messages, locators);
     const done = { src, inc };
     prepared.set(t.name, done);
@@ -518,12 +696,13 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
     // A child that extends this theme's file (or its entry name, or an equal object) extends the merged theme, so it holds this theme's include files too.
     const scoped: Record<string, { raw: unknown; json: boolean; file?: string; locate?: Locator }> = {};
     for (const child of rc.themes.filter((x) => x.kind !== "unscoped" && x.builtBy === t.name && typeof x.theme === "string")) {
-      const c = await readTheme(cwd, child);
+      const c = await readTheme(cwd, child, sources);
+      if (c !== undefined) await followExtends(cwd, c, sources);
       messages.push(...(c?.messages ?? []));
       if (c === undefined || c.raw === undefined) continue;
       let raw: unknown = c.raw;
       if (t.include.length > 0 && isRecord(raw) && raw["extends"] !== undefined && extendsParent(cwd, raw["extends"], c.file, t, src)) raw = { ...raw, extends: themeRaw };
-      const own = await withIncludes(cwd, rc, child, { ...c, raw }, messages, locators);
+      const own = await withIncludes(cwd, rc, child, { ...c, raw }, messages, locators, sources);
       originsBy.set(child.name, own.origins);
       // an include file of the child that repeats a name an include file of its parent wrote
       repeated(t.name, inc.origins, child.name, own.origins, messages, locators);
@@ -593,8 +772,27 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   // A ledger (`.refract-files`) lists what a build wrote, so the next one removes only its own stale files (Q990).
   const files: { path: string; bytes: number }[] = [];
   const wroteTo: string[] = [];
+  // errors by the theme that owns them (a mode child or island belongs to the theme that builds it); an error that names no theme is the config's or an adapter's, and counts against all
+  const errorsBy: Record<string, number> = {};
+  let unowned = 0;
+  for (const m of messages) {
+    if (m.level !== "error") continue;
+    const entry = m.theme === undefined ? undefined : rc.themes.find((x) => x.name === m.theme);
+    if (entry === undefined) unowned++;
+    else errorsBy[entry.builtBy ?? entry.name] = (errorsBy[entry.builtBy ?? entry.name] ?? 0) + 1;
+  }
+  if (r.watch !== undefined) r.watch.errors = { ...errorsBy, ...(unowned > 0 && { config: unowned }) };
+  /** The labels of a theme's files in `byOutput`: the adapter instance that prints a file, else core. */
+  const outputOf = (theme: ResolvedTheme, result: BuildResult, path: string): string => {
+    for (const a of [...rc.adapters].sort((x, y) => y.subpath.length - x.subpath.length)) {
+      if (a.subpath !== "" ? path.startsWith(`${a.subpath}/`) : path in (result.outputs[a.name] ?? {})) return a.name;
+    }
+    void theme;
+    return "core";
+  };
   for (const { theme, result } of results) {
-    if (result.layout === undefined) continue;
+    // a watch run keeps the last output of a theme with an error (the first run writes what `refract build` would, ADR 0006 decision 2); the other themes still write
+    if (result.layout === undefined || (ctx.keepOnError === true && (unowned > 0 || (errorsBy[theme.name] ?? 0) > 0))) continue;
     const dir = resolve(cwd, theme.packageDir ?? theme.out!);
     const partial = only !== undefined && only.instances.length > 0;
     const before = readLedger(dir);
@@ -602,11 +800,20 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
     const placed = packageFiles(result, rc, theme, { ...(partial && { instances: only.instances, keep: before }), ...(existing !== undefined && { existing }) });
     messages.push(...placed.messages);
     const wrote: string[] = [];
+    if (ctx.sweep === true) sweepTemps(dir);
     for (const [path, contents] of Object.entries(placed.files)) {
       // a write that fails (a file where a folder must go, a folder where a file must) is its own message; the other files are still written
       try {
-        files.push({ path: relative(cwd, join(dir, path)).split(sep).join("/"), bytes: write(dir, path, contents) });
+        const w = write(dir, path, contents);
         wrote.push(path);
+        // a file whose content is what is already there is not written, and not counted
+        if (w.changed) {
+          files.push({ path: relative(cwd, join(dir, path)).split(sep).join("/"), bytes: w.bytes });
+          if (r.watch !== undefined) {
+            const label = outputOf(theme, result, path);
+            r.watch.byOutput[label] = (r.watch.byOutput[label] ?? 0) + 1;
+          }
+        }
       } catch (e) {
         messages.push({ code: "cli.write-failed", level: "error", path, problem: `could not write ${path}: ${e instanceof Error ? e.message : String(e)}`, fix: "check the output folder is writable, and that no file of the build is another's folder" });
       }
@@ -623,6 +830,8 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
     }
     if (wrote.length > 0) wroteTo.push(theme.packageDir ?? theme.out!);
   }
+  for (const t of rc.themes) for (const f of [t.out, t.packageDir]) if (f !== undefined) sources?.ignore(resolve(cwd, f));
+  if (rc.out !== undefined) sources?.ignore(resolve(cwd, rc.out));
   const ms = Math.round(performance.now() - t0);
   const code = messages.some((m) => m.level === "error") ? 1 : 0;
   const outs = wroteTo;
@@ -630,6 +839,19 @@ async function runBuild(r: Run, args: readonly string[]): Promise<number> {
   const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");
   return finish(r, code, messages, { files, out, summary: { themes: summaries } }, summaryText);
+}
+
+/** `refract dev [flags] -- <cmd> [args]`: the watch loop with a child. No command is a usage error. */
+async function runDev(r: Run, rest: readonly string[], o: MainOptions): Promise<number> {
+  const at = rest.indexOf("--");
+  const before = at < 0 ? rest : rest.slice(0, at);
+  r.json = before.includes("--json");
+  const flags = buildFlags(before);
+  if (typeof flags === "string") return finish(r, 2, [msg("cli.usage", flags, "run refract --help for the options")]);
+  if (flags.check || flags.watch) return finish(r, 2, [msg("cli.usage", `dev takes no ${flags.check ? "--check" : "--watch"}: it always watches`, "run refract --help for the options")]);
+  const command = at < 0 ? [] : rest.slice(at + 1);
+  if (command.length === 0) return finish(r, 2, [msg("cli.usage", "dev needs a command to run after --", "write refract dev -- <command>, for example refract dev -- vite")]);
+  return runWatch(watchDeps(r, flags), o, command);
 }
 
 /** The signals the bin answers: forwarded to a child command, else the run ends with the shell's code for it. */
@@ -673,7 +895,12 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
       o.stdout.write(HELP);
       return 0;
     }
-    if (command === "build") return await withSignals(o, () => runBuild(r, rest));
+    if (command === "build") {
+      // a watch answers the signals itself (it stops its child first)
+      if (rest.includes("--watch")) return await runBuild(r, rest, o);
+      return await withSignals(o, () => runBuild(r, rest, o));
+    }
+    if (command === "dev") return await runDev(r, rest, o);
     if (CORE_COMMANDS.includes(command)) {
       r.json = rest.includes("--json");
       return finish(r, 2, [msg("cli.not-yet", `${command} is not available yet (plan step M1.T8.S1)`, "only build runs in this version")]);

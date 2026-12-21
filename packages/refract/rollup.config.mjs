@@ -30,4 +30,12 @@ const bin = {
   plugins: [typescript({ tsconfig: './tsconfig.json', declaration: false, declarationDir: undefined }), terser()]
 };
 
-export default [lib, bin];
+// The worker a watch rebuild loads the theme in (`src/cli/fresh-loader.ts` starts `dist/cli/load-worker.js`): its own file, no import of the rest, so it stays a plain module.
+const loadWorker = {
+  input: { 'cli/load-worker': 'src/cli/load-worker.ts' },
+  external: [/^node:/],
+  output: { dir: 'dist', format: 'cjs', sourcemap: false, entryFileNames: '[name].js', dynamicImportInCjs: true },
+  plugins: [typescript({ tsconfig: './tsconfig.json', declaration: false, declarationDir: undefined }), terser()]
+};
+
+export default [lib, bin, loadWorker];
