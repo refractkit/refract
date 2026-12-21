@@ -407,6 +407,34 @@
     "animation.animations.fade-in": { "variable": "--ex-animate-fade-in", "kind": "animation" },
     "animation.transitions.fade": { "variable": "--ex-transition-fade", "kind": "transition" }
   },
+  "variables": [
+    {
+      "name": "--_ex-card-header-padding-block",
+      "kind": "generated",
+      "owner": {
+        "part": "card.header",
+        "property": "paddingBlock",
+        "modes": [
+          "density"
+        ]
+      }
+    },
+    {
+      "name": "--ex-card-pad",
+      "kind": "component",
+      "owner": {
+        "property": "components.card.pad",
+        "token": "layout.spacing.md"
+      }
+    },
+    {
+      "name": "--ex-_pad-density-1",
+      "kind": "private",
+      "owner": {
+        "mode": "density"
+      }
+    }
+  ],
   "peers": {},
   "outputs": {
     "css": {

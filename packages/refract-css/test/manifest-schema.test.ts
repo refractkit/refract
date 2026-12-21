@@ -60,6 +60,16 @@ describe("the manifest's JSON Schema", () => {
     expect(validate(schema, await one("harmony", "harmony.ts", "hm", "harmony"))).toEqual([]);
     expect(validate(schema, await one("structures", "structures.ts", "st", "structures"))).toEqual([]);
   });
+  it("variables (Q1096): the generated, component-local and private variables the build prints, each with its owner; absent when there is none", async () => {
+    const m = await one("extras", "extras.ts", "ex", "extras");
+    expect(m["variables"]).toEqual([
+      { name: "--_ex-card-header-padding-block", kind: "generated", owner: { part: "card.header", property: "paddingBlock", modes: ["density"] } },
+      { name: "--ex-card-pad", kind: "component", owner: { property: "components.card.pad", token: "layout.spacing.md" } },
+      { name: "--ex-_pad-density-1", kind: "private", owner: { mode: "density" } },
+    ]);
+    expect(validate(schema, m)).toEqual([]);
+    expect((await one("harmony", "harmony.ts", "hm", "harmony"))["variables"]).toBeUndefined();
+  });
   describe("a mutated document is refused", () => {
     const base = () => gold("expected", "css-only", "manifest.json");
     const refused = (mutate: (m: R) => void, expected: string) => {
@@ -69,6 +79,8 @@ describe("the manifest's JSON Schema", () => {
       expect(errs.length, expected).toBeGreaterThan(0);
       expect(errs.join("\n")).toContain(expected);
     };
+    it("a variable of a kind that is not generated, component or private", () => refused((m) => (m["variables"] = [{ name: "--x", kind: "toggle", owner: {} }]), "$.variables"));
+    it("a variable without its owner", () => refused((m) => (m["variables"] = [{ name: "--x", kind: "private" }]), "missing owner"));
     it("an unknown top-level key", () => refused((m) => (m["extra"] = 1), "extra is not allowed"));
     it("a missing top-level key", () => refused((m) => delete m["tokens"], "missing tokens"));
     it("another manifest version", () => refused((m) => (m["manifest"] = 2), "$.manifest"));

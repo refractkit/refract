@@ -19,7 +19,7 @@
 import { readerOf, valueAt as read } from "./core/build/readers.js";
 import type { ThemeModel } from "./core/model/types.js";
 import * as checksMod from "./core/query/checks.js";
-import { checksReport as report } from "./core/query/report.js";
+import { checksReport as report, tokenOf } from "./core/query/report.js";
 import * as lib from "./core/query/library.js";
 import * as q from "./core/query/resolve.js";
 import type { PartContext, PartEntry } from "./core/query/resolve.js";
@@ -39,8 +39,8 @@ function own(model: ThemeModel): ThemeModel {
 export const entries = (model: ThemeModel, part: string): PartEntry[] => q.entries(own(model), part);
 /** Filter entries by a context and merge them in order: the winning expression and source per property, before values. */
 export const mergeEntries = (model: ThemeModel, part: string, list: readonly PartEntry[], context: PartContext) => q.mergeEntries(own(model), part, list, context);
-/** A part's winning declarations in a context: typed values with their sources; inherited properties come from the ancestor parts (a part sits in its root). */
-export const resolve = (model: ThemeModel, part: string, context?: PartContext) => q.resolve(own(model), part, context);
+/** A part's winning declarations in a context: typed values with their sources; inherited properties come from the ancestor parts (a part sits in its root). A winner that reads a token carries it as `token: { path, when }` (Q1095), the shape `checks` uses. */
+export const resolve = (model: ThemeModel, part: string, context?: PartContext) => q.resolve(own(model), part, context, tokenOf);
 /** Every context a part distinguishes: each combination of what its rules read, one per distinct set of holding rules, times the modes. */
 export const contexts = (model: ThemeModel, part: string) => q.contexts(own(model), part);
 /** What these queries do not model for a part yet (a used mixin's conditioned entries), so a tool can say so. */

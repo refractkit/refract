@@ -2,7 +2,9 @@
 // `manifest`, `theme`, `fonts`, `modes`, `breakpoints`, `containers`, `components`, `elements`, `scopes`, `structures`, `tokens`, `peers` and `outputs`; `presets` and `utilities` print `{}` until M3 and M2.5.
 // The class side (a part's class string, an island's file) is each class-based adapter's, through its `markup` hook; a build without one lists the anchor as the class string (composed, ADR 0005 decision 3) and no island file.
 import type { ResolvedConfig, ResolvedInstance, ResolvedTheme } from "../config/resolve.js";
-import { containerAnchorName, kebab, modeAttributeName, variableName } from "../names/index.js";
+import { componentVarName, containerAnchorName, kebab, mixinVarName, modeAttributeName, partVarName, variableName } from "../names/index.js";
+import { padName } from "../names/pad.js";
+import { varyingName } from "../model/varying.js";
 import { layerNames } from "../names/layers.js";
 import type { Container, ModeInfo, ThemeModel } from "../model/types.js";
 import { componentsOf, elementsOf, listsOf, structuresOf } from "./manifest-components.js";
@@ -43,11 +45,54 @@ const container = (c: Container, prefix: string, rootSize: number): Dict => ({
 /** The containers in the order a container refinement ranks them (Q433), else as written. */
 const inOrder = (all: readonly Container[], order: readonly string[] | undefined): Container[] => (order === undefined ? [...all] : order.flatMap((n) => all.filter((k) => k.name === n)));
 
+/**
+ * Every variable the build prints that is not a token (Q1096, ADR 0011 decision 9): the generated part variables (`--_<prefix>-<component>-<part>-<property>[-<condition>]`, owner: the part, the property as written, the condition and the modes
+ * the cells read), the component-local and mixin variables (`--df-button-gap`; owner: its path and the token it reads when it is a reference) and the private padding properties of the padded modes (`--df-_pad-size-1`; owner: the mode). A name a
+ * printer would not spell (a condition with no name characters) is left out. Empty when the theme has none; the key is then absent.
+ */
+export function variablesOf(model: ThemeModel, prefix: string): Dict[] {
+  const out: Dict[] = [];
+  const seen = new Set<string>();
+  const put = (name: string, kind: string, owner: Dict): void => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    out.push({ name, kind, owner });
+  };
+  for (const rule of model.rules) {
+    if (rule.varying === undefined || (rule.owner.kind !== "part" && rule.owner.kind !== "global")) continue;
+    const component = rule.owner.kind === "global" ? "" : rule.owner.path.replace(/^components\./, "");
+    const part = rule.part ?? "root";
+    for (const v of rule.varying) {
+      const o = { prefix, ...(v.suffix !== "" && { condition: v.suffix }) };
+      try {
+        const name = v.hash !== undefined ? partVarName("g", v.hash, varyingName(v.property), o) : partVarName(component, part, varyingName(v.property), o);
+        put(name, "generated", { part: v.hash !== undefined ? `globals.${rule.owner.path.replace(/^globals\.elements\./, "")}` : `${component}.${part}`, property: v.property, ...(v.suffix !== "" && { condition: v.suffix }), modes: [...v.modes] });
+      } catch {
+        // a condition with no name characters prints no variable
+      }
+    }
+  }
+  for (const r of model.rules)
+    for (const d of r.declarations) {
+      if (!d.property.startsWith("--components.")) continue;
+      const path = d.property.slice(2);
+      const p = path.split(".");
+      const name = p[1] === "mixins" ? mixinVarName(p[2]!, p.slice(3).join("."), { prefix }) : componentVarName(p[1]!, p.slice(2).join("."), { prefix });
+      put(name, "component", { property: path, ...(d.value.kind === "ref" && { token: d.value.path }) });
+    }
+  for (const [mode, info] of Object.entries(model.context.modes)) {
+    if (info.padded !== true) continue;
+    for (let k = 1; k <= (info.kind === "onOff" ? 1 : info.values.length - 1); k++) put(padName(mode, k, { prefix }), "private", { mode });
+  }
+  return out;
+}
+
 /** The manifest of one theme (ADR 0005): the keys in the order the golden has them. */
 /** `named`: whether a kind's references print its name, so its tokens print no variable (`reference: "name"`, ADR 0008 d3): `variable: null`. */
 export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean, raw: Dict = {}, varies?: Map<string, Record<string, string[]>>, namespaces: Readonly<Record<string, string>> = {}): Dict {
   const prefix = config.prefix;
   const c = model.context;
+  const variables = variablesOf(model, prefix);
   const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
   const outputs: Dict = {};
   const peers: Dict = {};
@@ -94,6 +139,7 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
     structures: structuresOf(model, prefix, named, lists, namespaces),
     utilities: {},
     tokens: Object.fromEntries(model.tokens.map((t) => [t.path, { variable: named(t.kind) ? null : variableName(t.path, { prefix, namespaces }), kind: t.kind, ...(t.description !== undefined && { $description: t.description }), ...(t.extensions !== undefined && { $extensions: t.extensions }) }])),
+    ...(variables.length > 0 && { variables }),
     peers,
     outputs,
   };

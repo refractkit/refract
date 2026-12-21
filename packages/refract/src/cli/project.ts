@@ -1,6 +1,6 @@
 // project: loading a project the way `build` and `check` do, without writing (step 195, M1.T8.S6; ADR 0011 decision 8). `loadThemes` reads the config, its adapters, the content scan, every theme entry with its include
 // files and partials, and builds each theme in memory; the build/check/dev run in `index.ts` prints, compares or writes what it returns, and `loadProject` (`./node`) hands the models to a tool. `modelOnly` is the tool's
-// mode: no adapter is loaded, no content scan runs and no output is sized (a model does not depend on them), and `theme` picks one theme by its name. The helpers are the loader's; `index.ts` imports what it prints with.
+// mode (`loadProject({ manifest: true })`, step 196, also parses each theme's in-memory manifest, the one `check --list` reads names from): no adapter is loaded, no content scan runs and no output is sized (a model does not depend on them), and `theme` picks one theme by its name. The helpers are the loader's; `index.ts` imports what it prints with.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { createRequire } from "node:module";
@@ -333,7 +333,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
 
   // `--only`: the themes named (all when only instances are named) and the instances named (all when only themes are named)
   const only = rc.only;
-  const wantTheme = (t: ResolvedTheme): boolean => o.modelOnly === true ? o.theme === undefined || t.name === o.theme : only === undefined || only.themes.length === 0 ? true : only.themes.includes(t.name);
+  const wantTheme = (t: ResolvedTheme): boolean => o.modelOnly === true ? o.theme === undefined || t.name === o.theme || rc.themes.some((x) => x.kind === "island" && x.name === o.theme && x.builtBy === t.name) : only === undefined || only.themes.length === 0 ? true : only.themes.includes(t.name);
   const built = rc.themes.filter((t) => t.kind === "unscoped" && (o.modelOnly === true || t.out !== undefined) && wantTheme(t));
   const seen = new Set(messages.map(keyOf));
   // the scan (Q1083, Q1087): every text file of the project, plus the written `content` globs, read for `var(--<prefix>-…)`; only when some CSS instance trims (ADR 0007 decision 8). `content: []` is no scan. A scan that finds no
@@ -518,6 +518,10 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
 export interface LoadedTheme {
   name: string;
   model?: ThemeModel;
+  /** An island of `parent` (Q1094): its own model, and the attribute (`data-df-brand="blue"`) or the selector that scopes it. Absent on a theme. */
+  island?: { parent: string; attribute: string };
+  /** The theme's manifest as the build makes it in memory (`loadProject({ manifest: true })`); absent by default and for a theme that did not build. */
+  manifest?: Readonly<Record<string, unknown>>;
   messages: Message[];
 }
 /** What `loadProject` returns: every selected theme, the variable prefix of the project, and the messages that belong to no theme (the config's, the project's). */
@@ -530,25 +534,60 @@ export interface LoadedProject {
 /**
  * Loads a project the way `refract check` does (`loadThemes`: the same config, include, partial and in-memory build path), in model-only mode (no adapter, no content scan, no output sizing), and hands back each selected theme's
  * model (Q1090, ADR 0011 decision 8). Writes nothing and never throws for a fault in the project: a theme that does not load or build is a theme with messages and no model; a project that cannot start is `messages` and no theme.
- * `config` is used instead of the refract.config.* file. `theme` selects one theme entry by its name (not an adapter instance); a name that is no theme is a `cli.usage` message listing the names.
+ * `manifest: true` also returns each theme's manifest as the build makes it in memory (the printed names, per token and part; nothing is written; the default stays model-only). `config` is used instead of the refract.config.* file. `theme` selects one theme entry by its name (not an adapter instance); a name that is no theme is a `cli.usage` message listing the names.
  */
-export async function loadProject(o: { cwd: string; config?: RefractConfig; theme?: string }): Promise<LoadedProject> {
+export async function loadProject(o: { cwd: string; config?: RefractConfig; theme?: string; manifest?: boolean }): Promise<LoadedProject> {
   const p = await loadThemes(o.cwd, { modelOnly: true, ...(o.config !== undefined && { config: o.config }), ...(o.theme !== undefined && { theme: o.theme }) });
   if ("stop" in p) return { themes: [], messages: p.stop.messages };
-  if (p.unknownTheme) {
-    const names = p.rc.themes.filter((t) => t.kind === "unscoped").map((t) => t.name);
-    const scoped = p.rc.themes.find((t) => t.kind !== "unscoped" && t.name === o.theme);
-    const what = scoped === undefined ? `no theme is called ${o.theme}` : `${o.theme} is a ${scoped.kind} of the theme ${scoped.builtBy ?? "?"}, not a theme of its own`;
-    return { prefix: p.rc.prefix, themes: [], messages: [...p.messages, usage(`${what}; the themes are ${names.join(", ")}`, scoped?.builtBy !== undefined ? `audit its theme: --theme ${scoped.builtBy}` : `name one of them: --theme ${names[0] ?? "<name>"}`)] };
+  const scopedEntry = o.theme === undefined ? undefined : p.rc.themes.find((t) => t.kind !== "unscoped" && t.name === o.theme);
+  if (p.unknownTheme || scopedEntry?.kind === "mode") {
+    const themes = p.rc.themes.filter((t) => t.kind === "unscoped").map((t) => t.name);
+    const islands = p.rc.themes.filter((t) => t.kind === "island").map((t) => `${t.name} (island of ${t.builtBy ?? "?"})`);
+    const what = scopedEntry === undefined ? `no theme is called ${o.theme}` : `${o.theme} is a ${scopedEntry.kind} of the theme ${scopedEntry.builtBy ?? "?"}, not a theme of its own`;
+    return { prefix: p.rc.prefix, themes: [], messages: [...p.messages, usage(`${what}; the themes are ${themes.join(", ")}${islands.length > 0 ? `; the islands are ${islands.join(", ")}` : ""}`, `name one of them: --theme ${themes[0] ?? "<name>"}`)] };
   }
   const by = new Map<string, LoadedTheme>();
   for (const t of p.built) by.set(t.name, { name: t.name, messages: [] });
-  for (const { theme, result } of p.results) if (result.model !== undefined) by.get(theme.name)!.model = result.model;
+  const order: LoadedTheme[] = [];
+  const manifests = new Map<string, Record<string, unknown>>();
+  for (const { theme, result } of p.results) {
+    const t = by.get(theme.name)!;
+    order.push(t);
+    if (result.model === undefined) continue;
+    t.model = result.model;
+    // the manifest the build makes in memory (the one `check --list` reads names from); nothing is written
+    const text = result.files["manifest.json"];
+    let manifest: Record<string, unknown> | undefined;
+    if (typeof text === "string") {
+      try {
+        manifest = JSON.parse(text) as Record<string, unknown>;
+      } catch {
+        // an unreadable manifest is no manifest
+      }
+    }
+    if (manifest !== undefined) {
+      manifests.set(theme.name, manifest);
+      if (o.manifest === true) t.manifest = manifest;
+    }
+    // an island has its own model, marked with the parent and the attribute (or selector) that scopes it (Q1094)
+    for (const scope of result.model.scopes ?? []) {
+      if (scope.model === undefined) continue;
+      const entry = p.rc.themes.find((x) => x.kind === "island" && x.name === scope.name && x.builtBy === theme.name);
+      const attrs = (manifest?.["scopes"] as Record<string, { attributes?: Record<string, string> }> | undefined)?.[scope.name]?.attributes ?? {};
+      const [attr, value] = Object.entries(attrs)[0] ?? [];
+      const attribute = entry?.selector ?? (attr !== undefined ? `${attr}="${value}"` : scope.name);
+      const island: LoadedTheme = { name: scope.name, model: scope.model, island: { parent: theme.name, attribute }, messages: [] };
+      if (o.manifest === true && manifest !== undefined) island.manifest = manifest;
+      by.set(`island:${theme.name}:${scope.name}`, island);
+      order.push(island);
+    }
+  }
   const rest: Message[] = [];
   for (const m of p.messages) {
-    const t = m.theme === undefined ? undefined : by.get(m.theme);
+    const t = m.theme === undefined ? undefined : (by.get(m.theme) ?? [...by.values()].find((x) => x.name === m.theme));
     if (t === undefined) rest.push(m);
     else t.messages.push(m);
   }
-  return { prefix: p.rc.prefix, themes: p.built.map((t) => by.get(t.name)!), messages: rest };
+  const listed = p.built.flatMap((t) => [by.get(t.name)!, ...order.filter((x) => x.island?.parent === t.name)]);
+  return { prefix: p.rc.prefix, themes: scopedEntry?.kind === "island" ? listed.filter((x) => x.island !== undefined && x.name === o.theme) : listed, messages: rest };
 }

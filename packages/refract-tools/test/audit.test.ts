@@ -246,3 +246,14 @@ describe("refract audit", () => {
     expect(r.err).toContain("install @refractkit/tools (npm install -D @refractkit/tools)");
   });
 });
+
+describe("refract audit: islands (Q1094)", () => {
+  it("each island is audited on its own model, named under its parent, in the text and in --json", () => {
+    const golden = join(TOOLS, "..", "theme-fixtures", "golden");
+    const bin = join(TOOLS, "dist", "bin.js");
+    const text = spawnSync(process.execPath, [bin, "audit"], { cwd: golden, encoding: "utf8", maxBuffer: 1 << 28 }).stdout;
+    const j = JSON.parse(spawnSync(process.execPath, [bin, "audit", "--json"], { cwd: golden, encoding: "utf8", maxBuffer: 1 << 28 }).stdout) as J;
+    expect(j.themes.map((t) => [t["theme"], t["island"]?.parent])).toEqual([["diffract", undefined], ["blue", "diffract"]]);
+    expect(text).toMatch(/^theme blue \(island of diffract, data-df-brand="blue"\)/m);
+  }, 60000);
+});

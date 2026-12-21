@@ -1,7 +1,7 @@
 {
   "name": "@refractkit/tools",
   "version": "0.1.66",
-  "description": "Command-line tools for Refract (0.2, experimental until M2.1): refract audit. They plug into core's refract bin.",
+  "description": "Command-line tools for Refract (0.2, experimental until M2.1): refract audit, refract explain. They plug into core's refract bin.",
   "keywords": [
     "refract",
     "design-tokens",
@@ -30,7 +30,8 @@
   "types": "./dist/index.d.ts",
   "refract": {
     "commands": [
-      "audit"
+      "audit",
+      "explain"
     ],
     "bin": "./dist/bin.js"
   },

@@ -9,6 +9,8 @@
 //   const { themes, messages } = await loadProject({ cwd: process.cwd() });
 //   for (const t of themes) if (t.model) checks(t.model);
 //
+// `loadProject({ cwd, manifest: true })` (step 196, `refract explain`) adds `manifest` to each theme: the manifest the build makes in memory (variables and classes per token and part), parsed; the default stays model-only.
+//
 // Decided here: it is its own rollup entry beside `./query` (so the models share one reader registry with it, which `./query` insists on), it has no size budget (core's size
 // budget is the browser-reachable entries), and every export is @experimental until M2.1: a change ships in a 0.2.x patch with a changelog note.
 import { loadProject as load } from "./cli/project.js";
@@ -26,7 +28,7 @@ export type ProjectTheme = LoadedTheme;
  */
 export type Project = LoadedProject;
 /**
- * Loads a project from `cwd` as `refract check` does and hands back each theme's model; writes nothing. `config` stands in for the refract.config.* file; `theme` limits the run to one theme, by its name (not an adapter instance's).
+ * Loads a project from `cwd` as `refract check` does and hands back each theme's model; writes nothing. `config` stands in for the refract.config.* file; `theme` limits the run to one theme, by its name (not an adapter instance's). `manifest: true` (step 196) also returns each theme's in-memory manifest (the printed names per token and part, as `check --list` reads them; still nothing written, still no adapter loaded).
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
-export const loadProject = (options: { cwd: string; config?: RefractConfig; theme?: string }): Promise<Project> => load(options);
+export const loadProject = (options: { cwd: string; config?: RefractConfig; theme?: string; manifest?: boolean }): Promise<Project> => load(options);

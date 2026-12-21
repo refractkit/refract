@@ -47,6 +47,8 @@ export interface ThemeAudit {
   problems: Problem[];
   exempt: number;
   skipped: Skipped[];
+  /** An island (Q1094): audited on its own model, under its parent. */
+  island?: { parent: string; attribute: string };
   /** The error messages of a theme that did not build. */
   messages?: Message[];
 }
@@ -236,12 +238,12 @@ export async function audit(args: readonly string[], o: AuditOptions): Promise<n
   const themes: ThemeAudit[] = [];
   for (const t of project.themes) {
     if (t.model === undefined) {
-      themes.push({ theme: t.name, method, checked: 0, parts: 0, rows: [], problems: [], exempt: 0, skipped: [], messages: fatal(t.messages as Message[]) });
+      themes.push({ theme: t.name, ...(t.island !== undefined && { island: t.island }), method, checked: 0, parts: 0, rows: [], problems: [], exempt: 0, skipped: [], messages: fatal(t.messages as Message[]) });
       continue;
     }
     const report = checksReport(t.model);
     const rows = judgeRows(t.model, report.rows, method);
-    themes.push({ theme: t.name, method, checked: rows.length, parts: new Set(rows.map((r) => r.part)).size, rows, problems: problemsOf(rows, method), exempt: rows.filter((r) => r.verdict === "exempt").length, skipped: report.skipped });
+    themes.push({ theme: t.name, ...(t.island !== undefined && { island: t.island }), method, checked: rows.length, parts: new Set(rows.map((r) => r.part)).size, rows, problems: problemsOf(rows, method), exempt: rows.filter((r) => r.verdict === "exempt").length, skipped: report.skipped });
   }
   const broken = themes.some((t) => t.messages !== undefined) || projectErrors.length > 0;
   const code = broken || themes.some((t) => t.problems.length > 0) ? 1 : 0;
@@ -256,7 +258,7 @@ export async function audit(args: readonly string[], o: AuditOptions): Promise<n
       continue;
     }
     const contexts = t.problems.reduce((n, p) => n + p.contexts, 0);
-    o.stdout.write(`theme ${t.theme} (${method === "wcag2" ? "WCAG 2" : "APCA"})\n`);
+    o.stdout.write(`theme ${t.theme}${t.island !== undefined ? ` (island of ${t.island.parent}, ${t.island.attribute})` : ""} (${method === "wcag2" ? "WCAG 2" : "APCA"})\n`);
     o.stdout.write(`${plural(t.checked, "pairing")} in ${plural(t.parts, "part")}: ${plural(t.problems.length, "problem")} (${plural(contexts, "context")}), ${t.exempt} disabled exempt, ${t.skipped.length} not measurable\n`);
     for (const p of t.problems) {
       o.stdout.write(`${problemText(p, method)}\n`);

@@ -1,7 +1,7 @@
 # @refractkit/tools
 
 Command-line tools for Refract, 0.2 (experimental until M2.1). They plug into core's `refract` bin: install the package in the
-project and `refract audit` works. Without it, `refract audit` says which package to install.
+project and `refract audit` and `refract explain` work. Without it, they say which package to install.
 
 ```sh
 npm install -D @refractkit/tools
@@ -34,3 +34,43 @@ theme diffract (WCAG 2)
 - Exit 0 when nothing is a problem, 1 when a pairing is a problem, a theme does not build or the project has an error (an adapter's message
   never counts), 2 for a usage error or a theme name that is no theme.
 - No AAA level and no Lc 90 yet.
+
+## `refract explain`
+
+Takes a name the theme printed (a CSS variable, a class or a selector) and answers from the model where it came from. It loads the project
+as `audit` does (`loadProject` of `@theme-registry/refract/node`, with `manifest: true` for the printed names; nothing written, no adapter needed)
+and reads the part queries of `@theme-registry/refract/query`, never the printed files.
+
+```sh
+npx refract explain --variable --acme-color-surface      # the dashes and the prefix are optional: color-surface
+npx refract explain '.acme-button[data-acme-button-kind="soft"]:hover'
+npx refract explain --class acme-button --state hover --mode theme=dark
+```
+
+```
+--acme-color-surface = #ffffff (defaults)  from colors.surface
+[theme=dark]  #16181d  from colors.surface.modes.theme.dark
+[island blue][theme=light]  #ddefff  from colors.blue.ladder  via colors.blue.100
+read by
+  button.root  background  band base
+  button.root  background  band interactive  [hover,not disabled,kind=soft]
+```
+
+- A variable: its value at the defaults, one line per mode cell where it differs with the raw-theme path it comes from (`via` the aliases followed to the entry
+  that holds the value), the islands that override it (`[island blue]`), and what reads it (the parts, aliases followed to the end, with property, band and
+  condition, and the tokens). `--mode theme=dark` names the one cell: the given modes, every other mode the token varies by at its default, said in the line.
+  A generated `--_...` variable, a component-local variable (`--acme-card-pad`) and a private padding property name their owner; a mode toggle
+  (`--acme-theme-dark`) names its mode and the tokens that vary by it. They come from the manifest's `variables`.
+- A class, a class list or a selector (a selector list answers each selector): the part, the context it holds in (axes, states, modes, aria; the parts before it
+  are ancestors, with their states) and each declaration that wins there, grouped by band (the non-base bands first) as `property  value  from <raw-theme path>`,
+  an inherited one marked, and the token it reads. Properties print as CSS names (`background-color`) and times with their unit. The states are read from the
+  state vocabulary's own printed forms (`:hover`, `[aria-pressed="true"]`, the `:where(:disabled, [disabled], [aria-disabled="true"])` list, the `:not(...)` the printer adds).
+  `--state hover` and `--mode theme=dark` (both repeatable) add to the context; `--property background` filters.
+- An island's attribute in a selector (`[data-acme-brand="blue"] .acme-button`) or `--theme blue` answers from the island's model; an island's axis attributes are
+  answered at the axis defaults and said so (the island's model has no axes registry).
+- Anything in a selector the theme does not name (`:not(...)`, an unknown pseudo-class or attribute, a tag, a value the axis does not have, a sibling `+`/`~`) is listed as
+  `ignored: ...`, never guessed. A name that matches nothing exits 2 with the nearest names.
+- A project with several themes answers from each theme that has the name, under `theme <name>`; `--theme <name>` limits the run.
+- `--json` prints `{ version: 1, ok, themes: [{ theme, built, island?, messages? }], answers: [{ theme, island?, target: { kind, text, matched }, context, value?, from?, cells?, islands?, readers?, part?, declarations?, generated?, tokens?, ignored? }] }`; every `when` is an object.
+- Exit 0 when answered, 2 for a usage error, a name that matches nothing or a project that cannot start, 1 when no theme builds.
+- Not yet: source maps, global elements (named, not explained).

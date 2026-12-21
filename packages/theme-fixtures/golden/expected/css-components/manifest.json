@@ -287,6 +287,22 @@
     "animation.duration.fast": { "variable": "--df-duration-fast", "kind": "time" },
     "animation.easing": { "variable": "--df-ease", "kind": "easing" }
   },
+  "variables": [
+    {
+      "name": "--df-_pad-size-1",
+      "kind": "private",
+      "owner": {
+        "mode": "size"
+      }
+    },
+    {
+      "name": "--df-_pad-size-2",
+      "kind": "private",
+      "owner": {
+        "mode": "size"
+      }
+    }
+  ],
   "peers": {},
   "outputs": {
     "css": {

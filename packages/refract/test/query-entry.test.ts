@@ -43,7 +43,10 @@ describe.skipIf(!built)("./query (dist)", () => {
   it("equals the adapter's core on the source build; a model the build did not make throws", async () => {
     const query = await import("../src/query");
     const r = await build(structuredClone(theme) as never, { adapters: [] } as never);
-    expect(query.resolve(r.model!, "card.root")).toEqual(coreResolve(r.model!, "card.root"));
+    // `./query` adds the winner's token (Q1095); the adapter's core does not
+    const own = query.resolve(r.model!, "card.root");
+    expect(own.map(({ token: _t, ...rest }) => rest)).toEqual(coreResolve(r.model!, "card.root"));
+    expect(own.find((x) => x.property === "color")?.token).toEqual({ path: "colors.ink", when: {} });
     expect(() => query.resolve(structuredClone(r.model!), "card.root")).toThrow(/not a clone/);
     expect(() => query.parts(undefined as never)).toThrow(/no model: the build failed/);
     expect(() => query.parts(r as never)).toThrow(/not the build result itself/);

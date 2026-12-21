@@ -1,13 +1,14 @@
 // Step 195 (Q1090): the `./node` entry, `loadProject`: the project the way `refract check` loads it (config, a TS theme, its partials) in model-only mode, per selected theme `{ name, model?, messages }`, the project's
-// `prefix`, nothing written. Temp projects under the OS temp dir, removed afterwards. The dist test needs `pnpm -r build` first and fails loudly without it.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+// `prefix`, nothing written. Step 196: `manifest: true` adds each theme's in-memory manifest. Temp projects under the OS temp dir, removed afterwards. The dist test needs `pnpm -r build` first and fails loudly without it.
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { loadProject } from "../src/node";
-import { checks, checksReport, parts } from "../src/query";
+import { checks, checksReport, parts, resolve, valueAt } from "../src/query";
 
 const PKG = fileURLToPath(new URL("..", import.meta.url));
 const made: string[] = [];
@@ -142,5 +143,71 @@ describe("loadProject (./node)", () => {
     const r = await loadProject({ cwd: dir, config: { prefix: "zz" } as never });
     expect(r.prefix).toBe("zz");
     expect(r.themes[0]!.model).toBeDefined();
+  });
+});
+
+describe("loadProject({ manifest: true }) (step 196)", () => {
+  it("the default call returns no manifest and loads no adapter; manifest: true returns the manifest the build makes in memory, nothing written", async () => {
+    const dir = project({ "refract.config.json": JSON.stringify({ prefix: "px", adapters: [{ use: "scss" }] }), "theme.ts": mod(THEME), "src/Button.theme.ts": mod(BUTTON), "package.json": PKGJSON });
+    const before = snapshot(dir);
+    const plain = await loadProject({ cwd: dir });
+    expect(plain.themes[0]!.manifest).toBeUndefined();
+    // the scss adapter is not installed: a model-only run does not look for it (no adapter message), with or without the manifest
+    const r = await loadProject({ cwd: dir, manifest: true });
+    expect([...r.messages, ...r.themes[0]!.messages].filter((m) => m.code.startsWith("adapter."))).toEqual([]);
+    const m = r.themes[0]!.manifest as { tokens: Record<string, { variable: string }>; components: Record<string, { parts: Record<string, { className: string }> }> };
+    expect(m.tokens["colors.ink"]!.variable).toBe("--px-color-ink");
+    expect(m.components["button"]!.parts["root"]!.className).toBe("px-button");
+    expect(parts(r.themes[0]!.model!)).toContain("button.root");
+    expect(snapshot(dir)).toEqual(before);
+  });
+
+  it("the token variable names of the manifest are the ones a real build prints in theme.css", async () => {
+    const dir = project({ "refract.config.json": JSON.stringify({ prefix: "px", adapters: [{ use: "css" }] }), "theme.ts": mod(THEME), "src/Button.theme.ts": mod(BUTTON), "package.json": PKGJSON });
+    const bin = join(PKG, "dist", "cli", "bin.js");
+    expect(existsSync(bin), "run pnpm -r build first").toBe(true);
+    const built = spawnSync(process.execPath, [bin, "build"], { cwd: dir, encoding: "utf8" });
+    expect(built.status, built.stdout + built.stderr).toBe(0);
+    const css = readFileSync(join(dir, "refract", "theme.css"), "utf8");
+    const m = (await loadProject({ cwd: dir, manifest: true })).themes[0]!.manifest as { tokens: Record<string, { variable: string }> };
+    const names = Object.values(m.tokens).map((t) => t.variable);
+    expect(names).toContain("--px-color-ink");
+    for (const name of names) expect(css, name).toContain(`${name}:`);
+  });
+});
+
+describe("loadProject: islands (Q1094)", () => {
+  const island = (): Record<string, string> => ({
+    "refract.config.json": JSON.stringify({ prefix: "px", themes: [{ name: "main", theme: "./main.ts" }, { name: "blue", theme: "./blue.ts", route: "island" }], adapters: [{ use: "css" }] }),
+    "main.ts": mod({ format: 2, colors: { ink: "#111111", paper: "#ffffff" }, components: BUTTON.components }),
+    "blue.ts": `import main from "./main.ts";\nexport default { extends: main, colors: { ink: "#0000ff" } };\n`,
+    "package.json": PKGJSON,
+  });
+  it("an island comes after its parent with its own model, marked with the parent and the attribute; its model has its own value", async () => {
+    const r = await loadProject({ cwd: project(island()) });
+    expect(r.themes.map((t) => t.name)).toEqual(["main", "blue"]);
+    expect(r.themes[0]!.island).toBeUndefined();
+    expect(r.themes[1]!.island).toEqual({ parent: "main", attribute: 'data-px-brand="blue"' });
+    const ink = (i: number) => valueAt(r.themes[i]!.model!, "colors.ink");
+    expect(JSON.stringify(ink(0))).not.toBe(JSON.stringify(ink(1)));
+    expect(parts(r.themes[1]!.model!)).toContain("button.root");
+  });
+  it("`theme` names an island too (only that island), a name that is none lists every theme and island", async () => {
+    const dir = project(island());
+    expect((await loadProject({ cwd: dir, theme: "blue" })).themes.map((t) => t.name)).toEqual(["blue"]);
+    expect((await loadProject({ cwd: dir, theme: "main" })).themes.map((t) => t.name)).toEqual(["main", "blue"]);
+    const bad = await loadProject({ cwd: dir, theme: "nope" });
+    expect(bad.themes).toEqual([]);
+    expect(bad.messages.find((m) => m.code === "cli.usage")!.problem).toBe("no theme is called nope; the themes are main; the islands are blue (island of main)");
+  });
+});
+
+describe("resolve() returns the winner's token (Q1095)", () => {
+  it("a declaration that reads a token carries { path, when }; a literal carries none", async () => {
+    const theme = { format: 2, colors: { ink: ["#111111", "#eeeeee"] }, components: { card: { parts: { root: { css: { color: { ref: "colors.ink" }, margin: "1px" } } } } } };
+    const r = await loadProject({ cwd: project({ "theme.ts": mod(theme), "package.json": PKGJSON }) });
+    const rs = resolve(r.themes[0]!.model!, "card.root", { modes: { theme: "dark" } });
+    expect(rs.find((x) => x.property === "color")!.token).toEqual({ path: "colors.ink", when: { theme: "dark" } });
+    expect(rs.find((x) => x.property === "marginTop")!.token).toBeUndefined();
   });
 });

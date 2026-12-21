@@ -16,12 +16,12 @@
   },
   "@theme-registry/refract/build": {
     "entry": "packages/refract/dist/build.esm.js",
-    "maxGzip": 235520,
+    "maxGzip": 237568,
     "measuredGzip": 140923
   },
   "@theme-registry/refract/query": {
     "entry": "packages/refract/dist/query.esm.js",
-    "maxGzip": 17408,
+    "maxGzip": 17920,
     "measuredGzip": 0
   },
   "generated helper JS (golden: button + scope)": {

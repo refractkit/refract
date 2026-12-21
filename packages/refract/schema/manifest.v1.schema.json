@@ -666,6 +666,63 @@
         "crossorigin"
       ],
       "additionalProperties": false
+    },
+    "variable": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The printed variable, prefix included (`--_df-card-header-padding-block`, `--df-button-gap`, `--df-_pad-size-1`)."
+        },
+        "kind": {
+          "enum": [
+            "generated",
+            "component",
+            "private"
+          ],
+          "description": "generated: a part declaration that depends on a mode (a toggle expression the declaration reads); component: a component-local or mixin variable; private: the padding property of a padded mode."
+        },
+        "owner": {
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "description": "generated: the part (`card.header`) the variable is made for."
+            },
+            "property": {
+              "type": "string",
+              "description": "generated: the property as written (`paddingBlock`); component: its raw-theme path (`components.button.gap`)."
+            },
+            "condition": {
+              "type": "string",
+              "description": "generated: the condition's short string the name carries (`hover`)."
+            },
+            "modes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "generated: the modes its cells read, in registry order."
+            },
+            "mode": {
+              "type": "string",
+              "description": "private: the mode the padding belongs to."
+            },
+            "token": {
+              "type": "string",
+              "description": "component: the token path the variable reads, when it is a reference."
+            }
+          },
+          "additionalProperties": false,
+          "description": "What made the variable."
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "owner"
+      ],
+      "additionalProperties": false
     }
   },
   "type": "object",
@@ -842,6 +899,13 @@
         "$ref": "#/$defs/token"
       },
       "description": "Every token by path: its variable, kind and description."
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/variable"
+      },
+      "description": "Optional (additive to version 1): every variable the build prints that is not a token, with what made it. Absent when there is none."
     },
     "peers": {
       "type": "object",

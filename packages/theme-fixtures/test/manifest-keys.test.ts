@@ -50,9 +50,11 @@ describe("manifest keys", () => {
 
   // ADR 0005 d2: "every top-level key always prints" (Q536, Q542)
   for (const dir of SIX) {
-    it(`${dir.join("/")}: has exactly the 15 top-level keys of ADR 0005 d2, in order, none undefined (Q536, Q542)`, () => {
+    it(`${dir.join("/")}: has the 15 top-level keys of ADR 0005 d2, in order, plus variables after tokens when there are any, none undefined (Q536, Q542)`, () => {
       const m = readJson<Record<string, unknown>>(...dir, "manifest.json");
-      expect(Object.keys(m)).toEqual(TOP_LEVEL);
+      // `variables` (the non-token variables, Q1096) prints after `tokens` only when the theme has any: every other key always prints
+      expect(Object.keys(m).filter((k) => k !== "variables")).toEqual(TOP_LEVEL);
+      if ("variables" in m) expect(Object.keys(m).indexOf("variables")).toBe(TOP_LEVEL.indexOf("tokens") + 1);
       for (const k of TOP_LEVEL) expect(m[k], k).not.toBeUndefined();
     });
   }
