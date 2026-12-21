@@ -1,0 +1,30 @@
+// Step 5. Colour functions (ADR 0002 d6 + d9, Q239): `alpha`, `shift`, `adjust`, `contrast`.
+// Each derives a colour from another; builders nest into one ordered list of modifiers.
+import { ref, alpha, contrast, adjust, shift } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+const inks = [ref("colors.white"), ref("colors.gray.950")];
+
+export default {
+  colors: {
+    brand: { ladder: "#6d28d9" },
+    gray: { ladder: "#6b7280" },
+    white: "#ffffff",
+
+    overlay: alpha("colors.gray.950", 0.5), // alpha 0–1
+    hairline: alpha("colors.gray.900", 0.08),
+    accent: {
+      base: ref("colors.brand"),
+      deep: shift("colors.brand", -12), // 12 lightness points darker
+      muted: adjust("colors.brand", { c: 0.4 }), // chroma × 0.4
+      warm: adjust("colors.brand", { h: 30 }), // hue + 30°
+      ink: adjust("colors.brand", { l: 22, c: 0.8 }), // absolute lightness 22, chroma × 0.8
+      glow: alpha(shift("colors.brand", 10), 0.35), // chained: shift, then alpha
+      // the most readable of the candidates over the accent (WCAG 2 by default); a literal is a candidate too
+      on: contrast("colors.accent", inks),
+      // a list of sources judges the pick on each (Q1056): the candidate whose worst score is best, so it reads on the accent and on its deep variant.
+      // Under AA (4.5:1) on some background, the build notes value.contrast-low
+      "on-both": contrast(["colors.accent", "colors.accent.deep"], inks),
+    },
+  },
+} satisfies RawThemeInput;

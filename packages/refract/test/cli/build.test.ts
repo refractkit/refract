@@ -138,15 +138,15 @@ describe("2. --json, exit codes", () => {
     expect(c.err).toContain("cli.usage");
   });
 
-  it("init and check say cli.not-yet (dev, build --watch and build --check run since steps 192a and 192b) with exit 2; nothing is written", async () => {
+  it("init says cli.not-yet (dev, build --watch, build --check and check run since steps 192a, 192b and 193a) with exit 2; nothing is written", async () => {
     const dir = project({ "refract.config.json": CONFIG, "theme.json": THEME });
-    for (const argv of [["init"], ["check"]]) {
+    for (const argv of [["init"]]) {
       const r = await run(dir, ...argv);
       expect(r.code, argv.join(" ")).toBe(2);
       expect(r.err).toContain("cli.not-yet");
-      expect(r.err).toContain("M1.T8.S1");
+      expect(r.err).toContain("M1.T8.S4");
     }
-    const j = envelope((await run(dir, "check", "--json")).out);
+    const j = envelope((await run(dir, "init", "--json")).out);
     expect(j).toMatchObject({ ok: false, messages: [{ code: "cli.not-yet" }] });
     expect(existsSync(join(dir, "refract"))).toBe(false);
   });

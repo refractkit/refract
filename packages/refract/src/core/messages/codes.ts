@@ -219,6 +219,8 @@ export const CODES = {
   "project.folder-ignored": code("error", "project", "folder-ignored"),
   "project.dockerignore": code("warning", "project", "dockerignore"),
   "project.line-endings": code("error", "project", "line-endings"),
+  "project.peer-copies": code("warning", "project", "peer-copies"),
+  "project.scss-unlayered": code("warning", "project", "scss-unlayered"),
 } as const satisfies Record<string, CodeInfo>;
 
 export type Code = keyof typeof CODES;

@@ -1,0 +1,28 @@
+// Step 2. Extending a core state (ADR 0004 d5, d7; ADR 0012 d1, d2): a key that names a core state adds members to it, and the state keeps its band and position.
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: { ladder: "#6d28d9" }, white: "#ffffff" },
+  layout: { spacing: { base: 4, scale: { xs: 1, md: 4 } } },
+
+  // A key that names a core state extends it (ADR 0004 d5): its members join the state's own selector. `as` is not allowed on it, an error (ADR 0004 d5, ADR 0012 d1).
+  states: {
+    // a headless library marks an open part with `data-state="open"`: the one line that makes `open` hold for it too
+    open: [{ data: { state: "open" } }],
+  },
+
+  components: {
+    panel: {
+      css: { display: "none" },
+      states: {
+        // `open` now holds for the core state's own selector (`[open]`, `:popover-open`) and for `data-state="open"`; it keeps its place in the selected band
+        open: { css: { display: "block" } },
+      },
+    },
+  },
+  // Without the line above, `when: [{ if: { data: { state: "open" } } }]` is accepted too: a `data` condition no state owns sits in the base band (ADR 0004 d7).
+  // Once a member covers it, the same condition is an error that names `open` (one spelling per DOM state, ADR 0004 d5, ADR 0012 d2), so one DOM state never sits in two bands.
+  // Members are only ever added by a theme or a preset, and theme-wide: a state name means one set of selectors on every component, in atoms, in utilities and in overrides (ADR 0012 d1). A child theme can take members back out (step 10).
+  // `guard` and `native: "outside"` (ADR 0012 d1) mark a headless library's own elements; they belong to the presets tab, and these steps do not write them.
+} satisfies RawThemeInput;

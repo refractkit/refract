@@ -1,0 +1,33 @@
+// Step 17. Instance parts (ADR 0005 d4; ADR 0004 d1): a component places another component's root as one of its parts, and restyles it without the child knowing.
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: { ladder: "#6d28d9" }, white: "#ffffff" },
+  layout: { spacing: { base: 4, scale: { xs: 1, sm: 2, md: 4 } } },
+
+  components: {
+    button: {
+      element: "button",
+      css: { paddingBlock: ref("layout.spacing.xs"), paddingInline: ref("layout.spacing.md"), background: ref("colors.brand.600"), color: ref("colors.white") },
+      states: {
+        hover: { css: { background: ref("colors.brand.700") } },
+      },
+    },
+    rail: {
+      axes: { collapsed: [true] },
+      parts: {
+        root: { element: "nav", css: { display: "flex", flexDirection: "column", gap: ref("layout.spacing.sm") } },
+        // An instance part is the parent's part placed on a nested component's root: `instance` names the component (ADR 0005 d4).
+        // The child knows nothing of it. The part prints one class, `rail-item-filled`, and is never an axis carrier; it may set any property,
+        // and the build warns where it sets one the child varies by state or axis, as the override warning does (ADR 0005 d4).
+        itemFilled: { instance: "button", css: { marginBlockStart: "auto" } },
+        // Copies of one child that look different are separate instance parts (ADR 0005 d4): this one hides while the rail is collapsed.
+        // It reads the parent's axis from the parent's root, which carries the attribute: `if: { axis }` on the parent's part (ADR 0005 d4).
+        itemHidden: { instance: "button", when: [{ if: { axis: { collapsed: true } }, css: { display: "none" } }] },
+      },
+    },
+  },
+  // In markup the child's root helper takes it in its overrides argument (ADR 0005 d4): `button.root({ kind: "solid" }, { instance: rail.itemFilled() })`. It adds the one class.
+  // Written by hand it is two classes on the element, `<button class="button rail-item-filled">`. An element carries at most one instance part.
+} satisfies RawThemeInput;

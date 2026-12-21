@@ -51,7 +51,7 @@ const envelope = (out: string): Record<string, any> => JSON.parse(out); // eslin
 const theme = (ink: string): string => JSON.stringify({ format: 2, colors: { ink }, layout: { spacing: { base: 4, scale: { md: 4 } } } });
 const CONFIG = JSON.stringify({ adapters: [{ use: "css" }] });
 const base = (ink = "#111111"): Record<string, string> => ({ "refract.config.json": CONFIG, "theme.json": theme(ink), "package.json": '{"name":"app"}' });
-const codesOf = (r: { out: string }): string[] => envelope(r.out).messages.map((m: { code: string }) => m.code);
+const codesOf = (r: { out: string }): string[] => [...envelope(r.out).messages, ...envelope(r.out).findings].map((m: { code: string }) => m.code);
 /** Every file and folder of a project (not node_modules) with its size and mtime: a check must leave it as it was. */
 const snapshot = (dir: string, rel = ""): Record<string, string> => {
   const out: Record<string, string> = {};
@@ -138,7 +138,7 @@ describe("1. freshness", () => {
     expect(e["ok"]).toBe(false);
     expect(e["result"].stale).toEqual([{ folder: "refract", changed: expect.arrayContaining(["theme.css"]), missing: ["manifest.json"], extra: [] }]);
     expect("files" in e["result"]).toBe(false);
-    expect(e["messages"].map((m: { code: string }) => m.code)).toContain("project.stale");
+    expect(e["findings"].map((m: { code: string }) => m.code)).toContain("project.stale");
   });
 
   it("lists up to 10 paths, then and N more (N from the real list); every file different adds the version hint", async () => {
@@ -179,7 +179,7 @@ describe("2. CRLF (Q1073)", () => {
     expect(codesOf(r)).toEqual(["project.line-endings"]);
     expect(e["result"].stale).toEqual([]);
     expect(e["result"].lineEndings).toEqual([{ folder: "refract", files: changed.sort() }]);
-    const m = e["messages"][0];
+    const m = e["findings"][0];
     expect(m.fix).toContain("refract/** linguist-generated eol=lf");
     expect(m.fix).toContain(".gitattributes");
     expect(m.file).toBe("refract");
@@ -233,7 +233,7 @@ describe("3. a missing folder", () => {
     const dir = project(base());
     const r = await run(dir, "build", "--check", "--json");
     expect(codesOf(r)).toEqual(["project.folder-missing"]);
-    const m = envelope(r.out).messages[0];
+    const m = envelope(r.out).findings[0];
     expect(m.problem).toContain("never committed");
     expect(m.problem).toContain(".dockerignore");
   });
@@ -242,7 +242,7 @@ describe("3. a missing folder", () => {
     const dir = project({ ...base(), ".dockerignore": "node_modules\nrefract\n" });
     const r = await run(dir, "build", "--check", "--json");
     expect(codesOf(r)).toEqual(["project.folder-missing"]);
-    const m = envelope(r.out).messages[0];
+    const m = envelope(r.out).findings[0];
     expect(m.problem).toContain('the pattern "refract" in .dockerignore does');
     expect(m.fix).toContain("add the line !refract/ to .dockerignore");
   });
@@ -327,7 +327,7 @@ describe("5. .dockerignore", () => {
     const r = await run(dir, "build", "--check", "--json");
     const e = envelope(r.out);
     expect(r.code, line).toBe(0);
-    const m = e["messages"].find((x: { code: string }) => x.code === "project.dockerignore");
+    const m = e["findings"].find((x: { code: string }) => x.code === "project.dockerignore");
     expect(m, line).toBeDefined();
     expect(m).toMatchObject({ level: "warning", file: ".dockerignore" });
     expect(m.fix).toContain(`!${folder}/`);
@@ -379,7 +379,7 @@ describe("5. .dockerignore", () => {
     put(root, ".dockerignore", "packages/app/refract\n");
     await run(dir, "build");
     const r = await run(dir, "build", "--check", "--json");
-    const m = envelope(r.out).messages[0];
+    const m = envelope(r.out).findings[0];
     expect(m).toMatchObject({ code: "project.dockerignore", file: "../../.dockerignore" });
     expect(m.fix).toContain("!packages/app/refract/");
     put(root, ".dockerignore", "packages/app/refract\n!packages/app/refract/\n");
@@ -392,7 +392,7 @@ describe("5. .dockerignore", () => {
     git(top, "init", "-q");
     put(top, ".dockerignore", "app/refract\n");
     await run(dir, "build");
-    expect(envelope((await run(dir, "build", "--check", "--json")).out).messages).toMatchObject([{ code: "project.dockerignore", file: "../.dockerignore" }]);
+    expect(envelope((await run(dir, "build", "--check", "--json")).out).findings).toMatchObject([{ code: "project.dockerignore", file: "../.dockerignore" }]);
     const same = project({ ...base(), ".dockerignore": "refract\n" });
     git(same, "init", "-q");
     await run(same, "build");

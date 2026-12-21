@@ -3,11 +3,15 @@
 // arguments, the project folder and two writers, and returns the exit code (conventions C32), so a test runs it in memory.
 //
 // Rules decided here:
-//  - `build` and `dev` run. `init` and `check` answer `cli.not-yet` (exit 2) naming the plan step that adds them (M1.T8.S1), so a script that calls one fails loudly, never quietly.
+//  - `build`, `dev` and `check` run. `init` answers `cli.not-yet` (exit 2) naming the plan step that adds it (M1.T8.S4), so a script that calls it fails loudly, never quietly.
+//  - `check` (step 193a, `check.ts`) runs the same build as `refract build` in memory (same config, `--only` honoured, nothing written), prints the theme messages and the build summary as `build`
+//    does, and adds the project findings `build()` never runs: `project.folder-missing` (warning), `project.dockerignore` (an error when git tracks the output folder, else a note: the image must run `refract build`, Q1077), `project.peer-copies` (Q1076: the built manifest's peers, from the output folder and the workspace packages that use the theme) and `project.scss-unlayered` (warnings; every .scss/.sass file, matched to the manifests' parts). A theme whose build stopped still gets the folder and .dockerignore findings.
+//    No freshness comparison (that is `build --check`). Exit 0 with no error, 1 with any error, 2 for usage; `--strict` is the conventions' (C31, C33): it raises the unbuilt-feature warnings (`build.not-yet` and the per-key codes) to errors, and no other warning fails a run (`--watch` and `--check` are usage errors here).
+//    Under `--json` the result is `{ summary, scanned }`; the project messages (area `project`) are the envelope's top-level `findings` (conventions C30), never in `messages`, and `counts` counts both; the text form prints them with the messages, in order.
 //  - `build --check` (step 192b, `check.ts`) runs the same build as `refract build` (same config, `--only` honoured) and compares, per output file, the bytes it would write with the bytes
 //    on disk, plus the files the ledger says the build owns that it would no longer write. It writes nothing, not even the ledger. Messages `project.stale`, `project.folder-missing`,
 //    `project.folder-ignored`, `project.line-endings` (errors) and `project.dockerignore` (a warning; an error under `--strict`). The ledger is part of the compared output (outside `--only`). Exit 0 when fresh, 1 on any error above or any theme error; `--check` with
-//    `--watch` is `cli.usage` (exit 2). Under `--json` the result carries `stale: [{ folder, changed[], missing[], extra[] }]`, `lineEndings: [{ folder, files[] }]` and no `files`.
+//    `--watch` is `cli.usage` (exit 2). Its project messages are the envelope's `findings` too. Under `--json` the result carries `stale: [{ folder, changed[], missing[], extra[] }]`, `lineEndings: [{ folder, files[] }]` and no `files`.
 //  - the watch loop (`build --watch`, `dev -- <cmd>`) is `watch.ts`; this file hands it one build run (`buildOnce`) and the files that run read (`Sources`). A watch run prints `readable`
 //    comments by default and writes nothing when the run has an error (the last output stays); a file whose content is unchanged is not written, and writes are atomic (ADR 0006 "Writes").
 //  - `--json` (C30): stdout carries one envelope and nothing else, whatever the exit code; the text form goes to stdout and logs to stderr. `ok` is true exactly
@@ -39,8 +43,8 @@ import type { BuildResult, BuildSummary, CssSummary, Locator } from "../build.js
 import { CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
 import { CORE_COMMANDS, coreClaims, lookup, packageDir } from "./commands.js";
-import { checkFolder } from "./check.js";
-import type { Stale } from "./check.js";
+import { checkFolder, checkProject, manifestPeers, partsOf, peerCopies, peerStarts, scssUnlayered } from "./check.js";
+import type { PartInfo, Stale } from "./check.js";
 import { CONFIG_FILES, loadConfig } from "./config.js";
 import { importConfigModule } from "./load-module.js";
 import { startLoader } from "./fresh-loader.js";
@@ -79,10 +83,11 @@ usage: refract <command> [options]
 commands:
   build        print the theme with the adapters of refract.config.* into ./refract/ (or the config's out)
   dev          rebuild on every change of the theme and run a command: refract dev -- <command>
-  init, check  not available yet
+  check        build every theme in memory, print the messages and the project findings; write nothing
+  init         not available yet
   other commands come from installed packages that declare them (for example @refractkit/tools: diff, lint, names)
 
-options for build:
+options for build and check:
   --json       one JSON envelope on stdout
   --strict     warnings about unbuilt features become errors
   --only <n>   build only the named themes or adapter instances (comma separated)
@@ -177,7 +182,7 @@ function finish(r: Run, code: number, messages: Message[], result?: unknown, sum
   const c = counts(messages);
   const w = r.watch;
   if (r.json) {
-    const envelope = { refract: VERSION, command: r.command, ...(w !== undefined && { seq: w.seq, trigger: w.trigger }), ok: code === 0, counts: c, messages, findings: [] as Message[], ...(result !== undefined && code <= 1 && { result }) };
+    const envelope = { refract: VERSION, command: r.command, ...(w !== undefined && { seq: w.seq, trigger: w.trigger }), ok: code === 0, counts: c, messages: messages.filter((m) => !m.code.startsWith("project.")), findings: messages.filter((m) => m.code.startsWith("project.")), ...(result !== undefined && code <= 1 && { result }) };
     r.out.stdout.write(`${JSON.stringify(envelope)}\n`);
     return code;
   }
@@ -513,7 +518,7 @@ function sweepTemps(dir: string): void {
 const UNREADABLE = new Set(["config.load-failed", "shape.json-syntax", "config.two-files"]);
 /** Codes about the config or an adapter instance, not a theme: said once however many themes are built. */
 const ONCE = /^(?:config|adapter|cli)\./;
-const keyOf = (m: Message): string => JSON.stringify(ONCE.test(m.code) ? [m.code, m.path, m.problem] : [m.code, m.path, m.problem, m.theme ?? "", m.file ?? ""]);
+const keyOf = (m: Message): string => JSON.stringify(ONCE.test(m.code) ? [m.code, m.path, m.problem] : [m.code, m.path, m.problem, m.theme ?? "", m.file ?? "", m.line ?? 0, m.col ?? 0]);
 
 const probeTheme = (cwd: string): { file?: string; both?: string[] } => {
   const have = ["theme.ts", "theme.js", "theme.json"].filter((f) => existsSync(join(cwd, f)));
@@ -542,6 +547,8 @@ interface BuildContext {
   sweep?: boolean;
   /** `build --check`: compare what the build would write with the disk; write and remove nothing. */
   check?: boolean;
+  /** `refract check`: the project findings instead of the freshness comparison; write and remove nothing (with `check`). */
+  project?: boolean;
 }
 
 async function runBuild(r: Run, args: readonly string[], o: MainOptions): Promise<number> {
@@ -551,6 +558,15 @@ async function runBuild(r: Run, args: readonly string[], o: MainOptions): Promis
   if (flags.check && flags.watch) return finish(r, 2, [msg("cli.usage", "build takes no --watch with --check: a check is one comparison", "run refract build --check, or refract build --watch")]);
   if (flags.watch) return runWatch(watchDeps(r, flags), o, undefined);
   return buildOnce(r, flags, flags.check ? { check: true } : {});
+}
+
+/** `refract check [--json] [--strict] [--only <n>]`: the build in memory, its messages and summary, and the project findings (step 193a). */
+async function runCheck(r: Run, args: readonly string[]): Promise<number> {
+  const flags = buildFlags(args);
+  if (typeof flags === "string") return finish(r, 2, [msg("cli.usage", flags, "run refract --help for the options")]);
+  r.json = flags.json;
+  if (flags.watch || flags.check) return finish(r, 2, [msg("cli.usage", `check takes no ${flags.watch ? "--watch" : "--check"}`, flags.watch ? "run refract dev, or refract build --watch" : "run refract build --check to compare the output with the build")]);
+  return buildOnce(r, flags, { check: true, project: true });
 }
 
 /** What the watch loop needs of the CLI: one build run that prints itself, and the files it read. */
@@ -620,7 +636,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
       messages.push({ code: "adapter.not-installed", level: "error", path: `adapters[${i}]`, problem: `the adapter "${instance.use}" is not installed (the package is ${adapterPackages(instance.use)[0]}): the instance ${instance.name} writes nothing`, fix: `install it: npm install -D ${installable(instance.use)}; or remove the instance` });
       return;
     }
-    messages.push({ code: "build.not-yet", level: "warning", path: `adapters[${i}].theme`, problem: `the instance ${instance.name} builds the theme ${target.name}, which has no folder: not built yet`, fix: `give the theme ${target.name} an out, or remove the instance for now` });
+    messages.push({ code: "build.not-yet", level: flags.strict ? "error" : "warning", path: `adapters[${i}].theme`, problem: `the instance ${instance.name} builds the theme ${target.name}, which has no folder: not built yet`, fix: `give the theme ${target.name} an out, or remove the instance for now` });
   });
 
   // `--only`: the themes named (all when only instances are named) and the instances named (all when only themes are named)
@@ -782,6 +798,14 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   const stale: Stale[] = [];
   const lineEndings: { folder: string; files: string[] }[] = [];
   const freshLines: string[] = [];
+  const findings: Message[] = [];
+  const checked: { out: string; files: number | undefined }[] = [];
+  const addFinding = (m: Message): void => {
+    if (seen.has(keyOf(m))) return;
+    seen.add(keyOf(m));
+    findings.push(m);
+    messages.push(m);
+  };
   const wroteTo: string[] = [];
   // errors by the theme that owns them (a mode child or island belongs to the theme that builds it); an error that names no theme is the config's or an adapter's, and counts against all
   const errorsBy: Record<string, number> = {};
@@ -801,7 +825,30 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     void theme;
     return "core";
   };
-  for (const { theme, result } of results) {
+  const manifests: (string | Uint8Array)[] = [];
+  let scanned = 0;
+  if (ctx.project === true) {
+    // the project findings (step 193a): per theme folder, from the files the build would write; a theme whose build stopped has none, so only the findings that need paths
+    for (const t of built) {
+      const result = results.find((x) => x.theme === t)?.result;
+      const dir = resolve(cwd, t.packageDir ?? t.out!);
+      let files: Record<string, string | Uint8Array> = {};
+      if (result?.layout !== undefined) {
+        const partial = only !== undefined && only.instances.length > 0;
+        const before = readLedger(dir);
+        const existing = t.package === undefined || t.linked ? undefined : readJson(join(dir, "package.json"));
+        const placed = packageFiles(result, rc, t, { ...(partial && { instances: only.instances, keep: before }), ...(existing !== undefined && { existing }) });
+        messages.push(...placed.messages);
+        files = placed.files;
+      }
+      const manifest = files["manifest.json"];
+      if (manifest !== undefined) manifests.push(manifest);
+      const names = [t.package, t.alias, packageJson?.name].filter((n): n is string => n !== undefined);
+      for (const m of [...checkProject({ cwd, dir, files }), ...(manifest === undefined ? [] : peerCopies(cwd, dir, manifestPeers(manifest), peerStarts(cwd, names)))]) addFinding(m);
+      checked.push({ out: relative(cwd, dir).split(sep).join("/") || ".", files: result?.layout === undefined ? undefined : Object.keys(files).length });
+    }
+  }
+  for (const { theme, result } of ctx.project === true ? [] : results) {
     // a watch run keeps the last output of a theme with an error (the first run writes what `refract build` would, ADR 0006 decision 2); the other themes still write
     if (result.layout === undefined || (ctx.keepOnError === true && (unowned > 0 || (errorsBy[theme.name] ?? 0) > 0))) continue;
     const dir = resolve(cwd, theme.packageDir ?? theme.out!);
@@ -851,11 +898,23 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   }
   for (const t of rc.themes) for (const f of [t.out, t.packageDir]) if (f !== undefined) sources?.ignore(resolve(cwd, f));
   if (rc.out !== undefined) sources?.ignore(resolve(cwd, rc.out));
+  if (ctx.project === true) {
+    const skip = rc.themes.flatMap((t) => [t.out, t.packageDir]).filter((f): f is string => f !== undefined).map((f) => (isAbsolute(f) ? relative(cwd, f) : f));
+    const parts = new Map<string, PartInfo>();
+    for (const m of manifests) for (const [k, v] of partsOf(m)) parts.set(k, v);
+    const found = scssUnlayered(cwd, skip, parts);
+    scanned = found.scanned;
+    for (const m of found.messages) addFinding(m);
+  }
   const ms = Math.round(performance.now() - t0);
   const code = messages.some((m) => m.level === "error") ? 1 : 0;
   const outs = wroteTo;
   const out = outs[0] ?? rc.out;
   const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "")]);
+  if (ctx.project === true) {
+    const would = checked.map((c) => (c.files === undefined ? `checked ${c.out}/ (the build stopped: folder findings only; nothing written)` : `checked ${plural(c.files, "file")} for ${c.out}/ (nothing written)`));
+    return finish(r, code, messages, { summary: { themes: summaries }, scanned }, [...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`].join("\n"));
+  }
   if (ctx.check === true) return finish(r, code, messages, { stale, lineEndings, out: rc.out, summary: { themes: summaries } }, [...padded, ...freshLines].join("\n") || undefined);
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n");
   return finish(r, code, messages, { files, out, summary: { themes: summaries } }, summaryText);
@@ -900,7 +959,7 @@ function dispatch(bin: string, command: string, args: readonly string[], o: Main
 /** The `refract` bin without a process: arguments in, exit code out. */
 export async function main(argv: readonly string[], o: MainOptions): Promise<number> {
   const [command, ...rest] = argv;
-  const r: Run = { json: argv.includes("--json") && command === "build", command: command ?? "", out: o };
+  const r: Run = { json: argv.includes("--json") && (command === "build" || command === "check"), command: command ?? "", out: o };
   try {
     if (command === undefined || command === "--help" || command === "-h" || command === "help") {
       o.stdout.write(HELP);
@@ -921,9 +980,10 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
       return await withSignals(o, () => runBuild(r, rest, o));
     }
     if (command === "dev") return await runDev(r, rest, o);
+    if (command === "check") return await withSignals(o, () => runCheck(r, rest));
     if (CORE_COMMANDS.includes(command)) {
       r.json = rest.includes("--json");
-      return finish(r, 2, [msg("cli.not-yet", `${command} is not available yet (plan step M1.T8.S1)`, "only build runs in this version")]);
+      return finish(r, 2, [msg("cli.not-yet", `${command} is not available yet (plan step M1.T8.S4)`, "build, check and dev run in this version")]);
     }
     const found = lookup(o.cwd, command);
     r.json = rest.includes("--json");

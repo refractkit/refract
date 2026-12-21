@@ -1,6 +1,6 @@
 // check: what `refract build --check` compares and says (ADR 0006 "Freshness", "A missing or hidden folder is named"; ADR 0005 decision 5: `--check` is the freshness test, there is no build id).
 //
-// Rules decided here:
+// Rules decided here (step 193a's `refract check` is described at the end of this comment):
 //  - `--check` runs the same build as `refract build` (same config, `--only` honoured) and compares, per output folder, the bytes the build would write with the bytes on disk. The ledger
 //    (`.refract-files`) is part of the committed output (Q1074): outside `--only` it is compared with the ledger the build would write; the files the on-disk ledger lists that this build would
 //    no longer write are extra. Nothing is written, not even the ledger.
@@ -13,10 +13,25 @@
 //    `project.folder-ignored`. Outside a git work tree a missing folder is one message naming both causes (never committed, or hidden by a .dockerignore) and the file and `!` line when one hides it (Q1075).
 //  - `.dockerignore`: read at the project root, the workspace root and the git top-level (once each). The matcher follows Docker's (Go's `filepath.Match` with `**`; no braces, no extglobs: they
 //    are literal): a path is hidden when the last pattern that matches it, or one of its parent folders, is not a `!` line. The folder and each file the build would write are tried.
+//
+// `refract check` (step 193a, ADR 0011 decision 10 "Project findings"): the findings of the app around the theme, which `build()` never runs: `checkProject`, `peerCopies`, `scssUnlayered`.
+// Decided here (the user's answers Q1076 and Q1077):
+//  - `check` compares nothing with the disk (that is `build --check`, for teams that commit the output). A missing folder is `project.folder-missing` at warning level (the build makes it; the fix
+//    names `refract build`). A `.dockerignore` that hides the folder or its files is `project.dockerignore`: an error, with the `!` line, only when git tracks the folder (`git ls-files -- <out>`
+//    is not empty: the team commits the output); when the folder is not committed it is a note saying the image must run `refract build` (no `!` line). `build --check` keeps its warning.
+//  - `project.peer-copies` (warning) reads ONLY the manifest the build would write (its `peers`; never the one on disk). Each peer is looked up by walking up `node_modules/<peer>` from the output
+//    folder and from every workspace package that depends on the theme package (the workspace root's `pnpm-workspace.yaml` or `package.json` `workspaces`; the theme's `package`, `alias` and the
+//    project's own package name are the names looked for); a single app, or a workspace with no such package, is the project folder. Real paths are compared (a pnpm store's symlinks to one folder
+//    are one copy). Two or more real paths: one message naming every copy with its version; a start that finds none: "<peer> is not reachable from <folder>".
+//  - `project.scss-unlayered` (warning): every `.scss` and `.sass` file under the project (never `node_modules`, a hidden folder or an output folder; independent of `content`) is read with comments and
+//    strings blanked in one pass (`url(http://…)`, `content: "@include …"`); an `@include <anchor>(… $unlayered: true …)` whose mixin name is a part anchor of a built manifest (a namespace `ns.` is
+//    dropped) names the part and the state, disabled and env rules it now beats, from the manifest's `styles`; an unknown mixin gives no finding. The scan count is `result.scanned` and a text line.
+//  - a theme whose build stopped still gets the findings that need only paths (the folder, the `.dockerignore`); the peer and SCSS findings need its manifest, so they skip it.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { dirname, join, posix, relative, resolve, sep } from "node:path";
+import { existsSync, globSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, join, matchesGlob, posix, relative, resolve, sep } from "node:path";
 import type { Message } from "../config.js";
+import { skipped } from "./scan.js";
 
 /** One output folder that differs from what a build would write; the paths are relative to the folder. */
 export interface Stale {
@@ -195,6 +210,15 @@ function dockerHidden(cwd: string, dir: string, paths: readonly string[]): Hidde
   return out;
 }
 
+const dockerMessage = (h: Hidden, shown: string, level: Message["level"]): Message => ({
+  code: "project.dockerignore",
+  level,
+  path: h.pattern,
+  problem: h.files === undefined ? `the pattern ${JSON.stringify(h.pattern)} hides ${shown} from an image` : `the pattern ${JSON.stringify(h.pattern)} hides ${plural(h.files, "file")} of ${shown} from an image`,
+  fix: `add the line !${h.rel}/ after it, or build the output inside the image`,
+  file: h.file,
+});
+
 /** Compares a file on disk with what a build would write: equal, differing only by CRLF against LF, or different. */
 const compare = (disk: Buffer, want: Buffer): "same" | "crlf" | "differs" =>
   disk.equals(want) ? "same" : disk.toString("latin1").replace(/\r\n/g, "\n") === want.toString("latin1") ? "crlf" : "differs";
@@ -228,17 +252,7 @@ export function checkFolder(i: CheckFolderInput): CheckFolderResult {
   // a missing folder outside a git work tree gets one message naming both causes, which carries the .dockerignore finding
   const oneMessage = !exists && !inTree;
   if (!oneMessage)
-    for (const h of hidden)
-      messages.push(
-        msg(
-          "project.dockerignore",
-          i.strict ? "error" : "warning",
-          h.pattern,
-          h.files === undefined ? `the pattern ${JSON.stringify(h.pattern)} hides ${shown} from an image` : `the pattern ${JSON.stringify(h.pattern)} hides ${plural(h.files, "file")} of ${shown} from an image`,
-          `add the line !${h.rel}/ after it, or build the output inside the image`,
-          h.file,
-        ),
-      );
+    for (const h of hidden) messages.push(dockerMessage(h, shown, i.strict ? "error" : "warning"));
 
   if (!exists) {
     const stale: Stale = { folder, changed: [], missing: paths, extra: [] };
@@ -292,4 +306,257 @@ export function checkFolder(i: CheckFolderInput): CheckFolderResult {
   const all = stale.changed.length === want.length ? " (a different Refract version, or line endings?)" : "";
   messages.push(msg("project.stale", "error", "out", `${shown} is out of date: ${listed(items)}${all}`, `run refract build and commit ${shown}`));
   return { messages, stale, ...(lineEndings !== undefined && { lineEndings }) };
+}
+
+export interface ProjectFolderInput {
+  cwd: string;
+  /** The output folder, absolute. */
+  dir: string;
+  /** The files a build would write there, by path under the folder (empty when the build stopped). */
+  files: Readonly<Record<string, string | Uint8Array>>;
+}
+
+/** Whether git tracks something under the folder (the team commits the output). False outside a work tree or without git. */
+function tracked(cwd: string, dir: string): boolean {
+  const r = spawnSync("git", ["ls-files", "--", dir], { cwd, encoding: "utf8" });
+  return r.error === undefined && r.status === 0 && r.stdout.trim() !== "";
+}
+
+/** The folder findings of `refract check`: a missing folder (warning) and a `.dockerignore` that hides the folder or its files (error when git tracks the folder, else a note). Reads the disk; writes nothing. */
+export function checkProject(i: ProjectFolderInput): Message[] {
+  const shown = show(i.cwd, i.dir);
+  const folder = shown.slice(0, -1);
+  const out: Message[] = [];
+  if (!existsSync(i.dir)) out.push({ code: "project.folder-missing", level: "warning", path: "out", problem: `${shown} does not exist`, fix: `run refract build`, file: folder });
+  const hidden = dockerHidden(i.cwd, i.dir, Object.keys(i.files).sort());
+  if (hidden.length === 0) return out;
+  const commits = tracked(i.cwd, i.dir);
+  for (const h of hidden) {
+    if (commits) out.push(dockerMessage(h, shown, "error"));
+    else out.push({ ...dockerMessage(h, shown, "note"), fix: `the image must run refract build (or build the output inside the image): ${shown} is not committed` });
+  }
+  return out;
+}
+
+const versionOf = (folder: string): string => {
+  try {
+    const v = (JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as { version?: unknown }).version;
+    return typeof v === "string" ? v : "unknown version";
+  } catch {
+    return "unknown version";
+  }
+};
+/** The nearest `node_modules/<peer>` folder walking up from `from`, by real path. */
+function nearest(from: string, peer: string): string | undefined {
+  for (let d = resolve(from); ; d = dirname(d)) {
+    const p = join(d, "node_modules", ...peer.split("/"));
+    if (isFile(join(p, "package.json"))) return real(p);
+    if (dirname(d) === d) return undefined;
+  }
+}
+
+/** The peers a manifest lists (its `peers` keys). */
+export function manifestPeers(text: string | Uint8Array | undefined): string[] {
+  if (text === undefined) return [];
+  try {
+    const v = JSON.parse(typeof text === "string" ? text : Buffer.from(text).toString("utf8")) as { peers?: unknown };
+    return typeof v.peers === "object" && v.peers !== null && !Array.isArray(v.peers) ? Object.keys(v.peers) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The workspace's package folders (absolute): the patterns of `pnpm-workspace.yaml`, else of `package.json` `workspaces`, under the workspace root. Empty outside a workspace. */
+function workspacePackages(root: string): string[] {
+  const patterns: string[] = [];
+  try {
+    const yaml = readFileSync(join(root, "pnpm-workspace.yaml"), "utf8").split(/\r?\n/);
+    let inList = false;
+    for (const line of yaml) {
+      if (/^packages\s*:/.test(line)) inList = true;
+      else if (/^\S/.test(line)) inList = false;
+      else if (inList) {
+        const m = /^\s*-\s*['"]?([^'"#\s]+)['"]?/.exec(line);
+        if (m !== null) patterns.push(m[1]!);
+      }
+    }
+  } catch {
+    try {
+      const w = (JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { workspaces?: unknown }).workspaces;
+      const list = Array.isArray(w) ? w : typeof w === "object" && w !== null ? (w as { packages?: unknown }).packages : undefined;
+      if (Array.isArray(list)) for (const x of list) if (typeof x === "string") patterns.push(x);
+    } catch {
+      // no workspace
+    }
+  }
+  const negated = patterns.filter((x) => x.startsWith("!")).map((x) => x.slice(1).replace(/^\.\//, ""));
+  const found = new Set<string>();
+  for (const pat of patterns.filter((x) => !x.startsWith("!")))
+    for (const f of globSync(`${pat.replace(/^\.\//, "").replace(/\/+$/, "")}/package.json`, { cwd: root, exclude: (p: string) => skipped(String(p)) })) {
+      const folder = slash(dirname(f));
+      if (!skipped(folder) && !negated.some((x) => matchesGlob(folder, x))) found.add(resolve(root, folder));
+    }
+  return [...found].sort();
+}
+
+/** Where a peer is looked up from: every workspace package that depends on the theme package (by any of `names`), else the project folder. */
+export function peerStarts(cwd: string, names: readonly string[]): string[] {
+  const out = new Set<string>();
+  const wanted = names.filter((n) => n !== "");
+  for (const folder of workspacePackages(workspaceRoot(cwd))) {
+    let deps: Record<string, unknown> = {};
+    try {
+      const j = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as Record<string, unknown>;
+      for (const k of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) if (typeof j[k] === "object" && j[k] !== null) deps = { ...deps, ...(j[k] as Record<string, unknown>) };
+    } catch {
+      continue;
+    }
+    if (real(folder) !== real(cwd) && wanted.some((n) => n in deps)) out.add(folder);
+  }
+  return out.size > 0 ? [...out].sort() : [cwd];
+}
+
+/** `project.peer-copies`: a peer the built manifest declares that resolves to more than one real folder from the output folder and from the packages that use the theme, or from one of them not at all. */
+export function peerCopies(cwd: string, dir: string, peers: readonly string[], starts: readonly string[] = [cwd]): Message[] {
+  const out: Message[] = [];
+  const shown = show(cwd, dir);
+  const at = (f: string): string => {
+    if (resolve(f) === resolve(cwd)) return "the app";
+    const own = slash(relative(cwd, f));
+    return own.startsWith("..") ? slash(relative(workspaceRoot(cwd), f)) : own || ".";
+  };
+  const places: [string, string][] = [[shown, dir], ...starts.map((f): [string, string] => [at(f), f])];
+  for (const peer of [...new Set(peers)].sort()) {
+    const copies = new Map<string, string[]>();
+    const missing: string[] = [];
+    for (const [label, from] of places) {
+      const f = nearest(from, peer);
+      if (f === undefined) missing.push(label);
+      else copies.set(f, [...(copies.get(f) ?? []), label]);
+    }
+    const base = { code: "project.peer-copies" as const, level: "warning" as const, path: `peers.${peer}`, file: `${shown}manifest.json` };
+    if (copies.size > 1)
+      out.push({ ...base, problem: `${peer} resolves to ${copies.size} copies: ${[...copies].map(([f, from]) => `${f} (${versionOf(f)}) from ${from.join(" and ")}`).join("; ")}`, fix: `dedupe ${peer} (one copy in the tree)` });
+    if (missing.length > 0) out.push({ ...base, problem: `${peer} is not reachable from ${missing.join(" or ")}`, fix: `install ${peer} where the theme is used (npm install ${peer})` });
+  }
+  return out;
+}
+
+/** What `scssUnlayered` knows of a part: the rules it has besides its base, from the manifest's `styles`. */
+export interface PartInfo {
+  part: string;
+  state: string[];
+  disabled: string[];
+  env: string[];
+}
+/** The parts of a manifest by anchor (the mixin's name), with the state, disabled and env rules each has. */
+export function partsOf(text: string | Uint8Array | undefined): Map<string, PartInfo> {
+  const out = new Map<string, PartInfo>();
+  if (text === undefined) return out;
+  try {
+    const m = JSON.parse(typeof text === "string" ? text : Buffer.from(text).toString("utf8")) as { components?: Record<string, { parts?: Record<string, { anchor?: string; styles?: { states?: string[]; aria?: string[]; data?: string[]; properties?: Record<string, { conditions?: string[] }> } }> }> };
+    for (const [cname, c] of Object.entries(m.components ?? {}))
+      for (const [pname, p] of Object.entries(c.parts ?? {})) {
+        if (typeof p.anchor !== "string") continue;
+        const named = new Set([...(p.styles?.states ?? []), ...(p.styles?.aria ?? []), ...(p.styles?.data ?? [])]);
+        const conditions = new Set<string>();
+        for (const prop of Object.values(p.styles?.properties ?? {})) for (const k of prop.conditions ?? []) if (k !== "base") conditions.add(k);
+        const all = [...conditions].sort();
+        const disabled = all.filter((k) => /(^|[^a-z])disabled/i.test(k));
+        out.set(p.anchor, { part: `${cname}.${pname}`, disabled, state: all.filter((k) => !disabled.includes(k) && named.has(k)), env: all.filter((k) => !disabled.includes(k) && !named.has(k)) });
+      }
+  } catch {
+    // not a manifest
+  }
+  return out;
+}
+
+/** The text with comments and strings blanked (same length, newlines kept), in one pass: `//` and block comments, `'…'` and `"…"` strings, and an unquoted `url(…)` (`url(http://x)` holds `//`). */
+export function blankSass(text: string): string {
+  let out = "";
+  const blank = (s: string): string => s.replace(/[^\n]/g, " ");
+  for (let i = 0; i < text.length; ) {
+    const c = text[i]!;
+    if (c === "/" && text[i + 1] === "/") {
+      const e = text.indexOf("\n", i);
+      const end = e < 0 ? text.length : e;
+      out += blank(text.slice(i, end));
+      i = end;
+    } else if (c === "/" && text[i + 1] === "*") {
+      const e = text.indexOf("*/", i + 2);
+      const end = e < 0 ? text.length : e + 2;
+      out += blank(text.slice(i, end));
+      i = end;
+    } else if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < text.length && text[j] !== c && text[j] !== "\n") j += text[j] === "\\" ? 2 : 1;
+      const end = Math.min(j + 1, text.length);
+      out += c + blank(text.slice(i + 1, end - 1)) + (text[j] === c ? c : "");
+      i = end;
+    } else if ((c === "u" || c === "U") && /^url\(\s*[^\s"')]/i.test(text.slice(i, i + 24)) && !/[\w-]/.test(text[i - 1] ?? " ")) {
+      const e = text.indexOf(")", i);
+      const end = e < 0 ? text.length : e + 1;
+      out += "url(" + blank(text.slice(i + 4, end - 1)) + ")";
+      i = end;
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
+
+/** The index of the `)` that closes the `(` at `open`, or -1 (strings are blanked already). */
+function closing(text: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === "(") depth++;
+    else if (text[i] === ")" && --depth === 0) return i;
+  }
+  return -1;
+}
+
+const list = (items: readonly string[]): string => items.join(", ");
+/** `project.scss-unlayered`: one warning per `@include <part anchor>(… $unlayered: true …)` in the app's `.scss` and `.sass` files. `skip` are output folders, relative to `cwd`; `parts` are the manifests' parts by anchor. */
+export function scssUnlayered(cwd: string, skip: readonly string[], parts: ReadonlyMap<string, PartInfo>): { messages: Message[]; scanned: number } {
+  const outs = skip.map((f) => f.replace(/^\.\//, "").replace(/\/+$/, "")).filter((f) => f !== "" && f !== ".");
+  const hidden = (p: string): boolean => p.split(/[\\/]/).some((x) => x === "node_modules" || (x.startsWith(".") && x !== "." && x !== ".."));
+  const files = new Set<string>();
+  for (const g of ["**/*.scss", "**/*.sass"])
+    for (const f of globSync(g, { cwd, exclude: (p: string) => hidden(String(p)) })) {
+      const rel = slash(f);
+      if (!hidden(rel) && !outs.some((o) => rel === o || rel.startsWith(`${o}/`)) && isFile(resolve(cwd, rel))) files.add(rel);
+    }
+  const messages: Message[] = [];
+  let scanned = 0;
+  for (const file of [...files].sort()) {
+    let text: string;
+    try {
+      text = blankSass(readFileSync(resolve(cwd, file), "utf8"));
+    } catch {
+      continue;
+    }
+    scanned++;
+    for (const m of text.matchAll(/@include\s+([\w.-]+)\s*\(/g)) {
+      const open = m.index + m[0].length - 1;
+      const end = closing(text, open);
+      if (end < 0 || !/\$unlayered\s*:\s*true\b/.test(text.slice(open, end))) continue;
+      const info = parts.get(m[1]!.replace(/^.*\./, ""));
+      if (info === undefined) continue;
+      const beats = [...(info.state.length > 0 ? [`state rules (${list(info.state)})`] : []), ...(info.disabled.length > 0 ? [`disabled rules (${list(info.disabled)})`] : []), ...(info.env.length > 0 ? [`env rules (${list(info.env)})`] : [])];
+      const line = text.slice(0, m.index).split("\n").length;
+      const col = m.index - (text.lastIndexOf("\n", m.index - 1) + 1) + 1;
+      messages.push({
+        code: "project.scss-unlayered",
+        level: "warning",
+        path: info.part,
+        problem: `@include ${m[1]}($unlayered: true) prints the part ${info.part} outside the layers, so it now beats the part's ${beats.length > 0 ? list(beats) : "state, disabled and env rules (it has none yet)"}`,
+        fix: `drop $unlayered: true to keep ${info.part} in its layers, or keep it and check those states by hand`,
+        file,
+        line,
+        col,
+      });
+    }
+  }
+  return { messages, scanned };
 }
