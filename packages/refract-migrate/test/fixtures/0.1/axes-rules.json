@@ -1,0 +1,259 @@
+{
+  "components": {
+    "recipes": {
+      "thing": {
+        "main": {
+          "css": {
+            "color": "#111"
+          }
+        }
+      },
+      "named": {
+        "base": {
+          "css": {
+            "display": "flex",
+            "gap": "8px"
+          }
+        },
+        "label": {
+          "css": {
+            "color": "#111"
+          }
+        }
+      },
+      "cards": {
+        "cards": {
+          "css": {
+            "display": "block",
+            "padding": "16px"
+          }
+        },
+        "body": {
+          "css": {
+            "color": "#222"
+          }
+        }
+      },
+      "buttons": {
+        "solid": {
+          "css": {
+            "background": "#06f",
+            "color": "#fff",
+            "border": "none",
+            "cursor": "pointer"
+          },
+          "colors": "solid.brand"
+        },
+        "soft": {
+          "css": {
+            "background": "#cdf",
+            "color": "#06f",
+            "border": "none",
+            "cursor": "pointer"
+          },
+          "colors": "solid.brand"
+        },
+        "outline": {
+          "css": {
+            "background": "none",
+            "color": "#06f",
+            "border": "1px solid",
+            "cursor": "pointer"
+          },
+          "colors": "solid.brand"
+        }
+      },
+      "avatar": {
+        "root": {
+          "css": {
+            "display": "inline-flex",
+            "width": "32px",
+            "height": "32px",
+            "borderRadius": "50%",
+            "overflow": "hidden"
+          }
+        },
+        "square": {
+          "css": {
+            "borderRadius": "4px"
+          }
+        }
+      },
+      "list": {
+        "root": {
+          "css": {
+            "display": "grid",
+            "gap": "4px"
+          }
+        },
+        "item": {
+          "css": {
+            "padding": "8px"
+          },
+          "variants": {
+            "divided": {
+              "css": {
+                "borderBottom": "1px solid"
+              }
+            }
+          }
+        }
+      },
+      "spinner": {
+        "root": {
+          "css": {
+            "display": "inline-block",
+            "width": "16px"
+          },
+          "variants": {
+            "sm": {
+              "css": {
+                "width": "12px"
+              }
+            },
+            "lg": {
+              "css": {
+                "width": "24px"
+              }
+            }
+          }
+        }
+      },
+      "chip": {
+        "root": {
+          "css": {
+            "display": "inline-flex",
+            "padding": "4px"
+          },
+          "variants": {
+            "default": {
+              "css": {
+                "color": "#111"
+              }
+            },
+            "filled": {
+              "css": {
+                "background": "#eee"
+              }
+            }
+          }
+        }
+      },
+      "tabs": {
+        "root": {
+          "css": {
+            "display": "flex"
+          },
+          "states": [
+            {
+              "mode": "position.top",
+              "css": {
+                "flexDirection": "column"
+              }
+            },
+            {
+              "mode": [
+                "position.bottom",
+                "density.compact"
+              ],
+              "css": {
+                "flexDirection": "column-reverse"
+              }
+            }
+          ]
+        }
+      },
+      "drawer": {
+        "root": {
+          "css": {
+            "display": "flex",
+            "padding": "8px"
+          }
+        },
+        "scrim": {
+          "css": {
+            "position": "fixed",
+            "inset": 0
+          }
+        }
+      },
+      "mess": {
+        "header": {
+          "css": {
+            "color": "#111"
+          },
+          "variants": {
+            "a": {
+              "css": {
+                "color": "#222"
+              }
+            },
+            "b": {
+              "css": {
+                "color": "#333"
+              }
+            }
+          }
+        },
+        "body": {
+          "css": {
+            "margin": "0",
+            "padding": "1px"
+          }
+        }
+      },
+      "form": {
+        "root": {
+          "css": {
+            "display": "grid",
+            "gap": "8px",
+            "padding": "8px"
+          },
+          "variants": {
+            "sm": {
+              "css": {
+                "gap": "4px"
+              }
+            },
+            "lg": {
+              "css": {
+                "gap": "12px"
+              },
+              "states": [
+                {
+                  "mode": "layout.wide",
+                  "css": {
+                    "gap": "16px"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "hint": {
+          "css": {
+            "color": "#555",
+            "margin": "0"
+          },
+          "variants": {
+            "sm": {
+              "css": {
+                "margin": "2px"
+              }
+            },
+            "lg": {
+              "css": {
+                "margin": "6px"
+              }
+            }
+          }
+        },
+        "required": {
+          "css": {
+            "color": "#c00"
+          }
+        }
+      }
+    }
+  }
+}

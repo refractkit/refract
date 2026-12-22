@@ -42,8 +42,19 @@ export interface ColourChange {
   deltaE: number;
 }
 
-/** The axis map (`--axes`): its shape is settled by 215b; here it is data that is carried and not read. */
-export type AxisMap = Record<string, unknown>;
+/** One component's entry of the axis map: only the eight fixed keys (ADR 0009 decision 5, Q1180); `axes.ts` says what each holds. */
+export interface ComponentAxes {
+  axes?: Record<string, string[]>;
+  root?: string;
+  rootAxis?: Record<string, string[]>;
+  modifiers?: Record<string, { part: string }>;
+  defaults?: Record<string, string>;
+  rename?: Record<string, string>;
+  fromModes?: Record<string, { part: string }>;
+  instances?: Record<string, string>;
+}
+/** The axis map (`--axes`): 0.1 component name → its entry. */
+export type AxisMap = Record<string, ComponentAxes>;
 
 export type Dict = Record<string, unknown>;
 export type Segment = string | number;

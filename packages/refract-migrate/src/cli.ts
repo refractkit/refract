@@ -11,12 +11,13 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { build, formatMessage } from "@theme-registry/refract/build";
+import { build, formatMessage, parseJson } from "@theme-registry/refract/build";
 import type { Message } from "@theme-registry/refract/build";
+import { checkAxes, draftAxes } from "./axes.js";
 import { loadInput } from "./load.js";
 import { DEFAULT_DELTA_E, MigrateUsageError, migrate } from "./migrate.js";
-import { orderItems, renderReport } from "./report.js";
-import type { ReportItem } from "./types.js";
+import { itemLines, orderItems, renderReport } from "./report.js";
+import type { AxisMap, ReportItem } from "./types.js";
 
 export interface MigrateCliOptions {
   cwd: string;
@@ -25,12 +26,13 @@ export interface MigrateCliOptions {
 }
 
 export const REPORT_FILE = "migrate-report.md";
+export const GUESSES_FILE = "axes-guesses.md";
 
 const HELP = `usage: refract migrate <file> [--axes <axes.json>] [--draft-axes] [--out <path>] [--format json|ts] [--force] [--delta-e <n>] [--json]
 
 Converts a 0.1 raw theme (JSON, or TS/JS with a default export) once into a 0.2 raw theme and writes migrate-report.md beside it, then checks the written theme.
-  --axes <file>    the axis map for components (not built yet)
-  --draft-axes     draft the axis map from the theme (not built yet)
+  --axes <file>    the axis map of the components (axes.json); without it a map is drafted from the theme and each guess is listed in the report
+  --draft-axes     write the drafted axis map (to axes.json, or --out) instead of migrating, to edit and feed back with --axes
   --out <path>     the file to write; its extension (.json or .ts) is the format. Default: theme.json, or theme.ts with --format ts
   --format <f>     json or ts (it must agree with --out's extension)
   --force          replace an existing output or report
@@ -165,6 +167,57 @@ const counts = (ms: readonly Message[]): { error: number; warning: number; note:
 const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? "" : "s"}`;
 const countsLine = (c: { error: number; warning: number; note: number }): string => [plural(c.error, "error"), ...(c.warning > 0 ? [plural(c.warning, "warning")] : []), ...(c.note > 0 ? [plural(c.note, "note")] : [])].join(", ");
 
+/** The axis map file: parsed with positions and checked against the theme. The messages when it is not a map `migrate` takes (each with the file, and the line where the map's path is). */
+function readAxes(path: string, shown: string, theme: unknown): AxisMap | Message[] {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return [usage(`${shown} does not exist or cannot be read`, "pass the axis map: refract migrate <file> --axes axes.json (refract migrate <file> --draft-axes writes one)")];
+  }
+  const parsed = parseJson(text, shown);
+  if (parsed.data === undefined) return parsed.messages.length > 0 ? parsed.messages : [usage(`${shown} is not valid JSON`, "fix the JSON syntax")];
+  const faults = checkAxes(parsed.data, theme);
+  if (faults.length === 0) return parsed.data as AxisMap;
+  return faults.map((m) => {
+    const at = parsed.locate(m.path, "key");
+    return { ...m, file: shown, ...(at !== undefined && { line: at.line, col: at.col }) };
+  });
+}
+
+/** `--draft-axes`: writes the drafted map (axes.json, or `--out`) and lists each guess; nothing is migrated. */
+function draftAxesCommand(flags: Flags, input: string, shown: string, o: MigrateCliOptions, finish: (code: number, messages: Message[], result?: unknown, summary?: string[], quiet?: boolean) => number, stop: (problem: string, fix: string) => number): Promise<number> | number {
+  if (flags.format === "ts" || (flags.out !== undefined && extname(flags.out).toLowerCase() !== ".json")) return stop("the drafted axis map is a JSON file", "write --out <file>.json, or drop --out for axes.json");
+  const outPath = resolve(o.cwd, flags.out ?? "axes.json");
+  const out = shownPath(o.cwd, outPath);
+  if (outPath === input || same(outPath, input)) return stop(`--out is the file being migrated (${out})`, "write --out <another file>");
+  const guessesPath = join(dirname(outPath), GUESSES_FILE);
+  const guessesShown = shownPath(o.cwd, guessesPath);
+  if (guessesPath === input || same(guessesPath, input) || outPath === guessesPath || same(outPath, guessesPath)) return stop(`the guesses file ${guessesShown} would replace ${outPath === guessesPath || same(outPath, guessesPath) ? "the axis map" : "the file being migrated"}`, `write --out with another name than ${GUESSES_FILE}`);
+  if (!flags.force)
+    for (const [p, s] of [[outPath, out], [guessesPath, guessesShown]] as const) if (present(p)) return stop(`${s} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another place");
+  return loadInput(input, shown).then((loaded) => {
+    if ("problem" in loaded) return finish(2, [...(loaded.messages ?? []), usage(loaded.problem, loaded.fix)]);
+    const rel = relative(dirname(outPath), input).split(sep).join("/");
+    const named = rel.startsWith("..") || isAbsolute(rel) ? basename(input) : rel;
+    const draft = draftAxes(loaded.data, { file: named, ...(loaded.locate !== undefined && { locate: loaded.locate }) });
+    const items = orderItems(draft.items);
+    const text = `${JSON.stringify(draft.map, null, 2)}\n`;
+    const guesses = `# axes guesses: ${named} (drafted axis map)\n\n${items.length === 0 ? "No guesses: the theme has no components.\n" : `${items.flatMap(itemLines).join("\n")}\n`}`;
+    const written: string[] = [];
+    for (const [path, shownAs, content] of [[outPath, out, text], [guessesPath, guessesShown, guesses]] as const) {
+      try {
+        writeAtomic(path, content);
+        written.push(shownAs);
+      } catch (e) {
+        return finish(1, [{ code: "cli.write-failed", level: "error", path: "", problem: `${shownAs} could not be written (${errorCode(e)}); ${written.length === 0 ? "nothing was written" : `${written.join(" and ")} was written`}`, fix: "check the folder's permissions and space, or write --out <path>" }]);
+      }
+    }
+    const lines = [`wrote ${out}: the drafted axis map of ${Object.keys(draft.map).length} components, ${items.length} guesses listed in ${guessesShown} (edit the map, then refract migrate ${shown} --axes ${out})`];
+    return finish(0, [], { out, guesses: guessesShown, axes: draft.map, items }, lines, true);
+  });
+}
+
 /** The nearest folder above `cwd` (or itself) with a `package.json` or a `refract.config.*`; `cwd` when there is none. */
 function projectRoot(cwd: string): string {
   for (let d = resolve(cwd); ; d = dirname(d)) {
@@ -210,6 +263,8 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   }
   if (!st.isFile()) return stop(`${flags.file} is not a file`, "pass the 0.1 raw theme to migrate (a JSON, TS or JS file)");
 
+  if (flags.draftAxes) return draftAxesCommand(flags, input, shown, o, finish, stop);
+
   // the output: the format is `--out`'s extension (`--format` must agree), else json
   const ext = flags.out === undefined ? undefined : extname(flags.out).toLowerCase();
   const byExt = ext === ".ts" ? "ts" : ext === ".json" ? "json" : undefined;
@@ -226,15 +281,18 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   if (!flags.force) {
     for (const [p, s] of [[outPath, out], [reportPath, reportShown]] as const) if (present(p)) return stop(`${s} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another place");
   }
-  if (flags.axes !== undefined || flags.draftAxes)
-    return finish(2, [{ code: "cli.not-yet", level: "error", path: "", problem: `${flags.axes !== undefined ? "--axes" : "--draft-axes"} is not built yet: components are not migrated`, fix: "run refract migrate without it: components are listed as not built yet and copied as they are" }]);
-
   const loaded = await loadInput(input, shown);
   if ("problem" in loaded) return finish(2, [...(loaded.messages ?? []), usage(loaded.problem, loaded.fix)]);
+  let given: AxisMap | undefined;
+  if (flags.axes !== undefined) {
+    const read = readAxes(resolve(o.cwd, flags.axes), shownPath(o.cwd, resolve(o.cwd, flags.axes)), loaded.data);
+    if (Array.isArray(read)) return finish(2, read);
+    given = read;
+  }
   // the report names the input as the output folder sees it; one outside that folder is named by its file name alone (a machine's paths stay out of a file that is committed)
   const rel = relative(dirname(outPath), input).split(sep).join("/");
   const named = rel.startsWith("..") || isAbsolute(rel) ? basename(input) : rel;
-  const options = { file: named, ...(flags.deltaE !== undefined && { deltaE: flags.deltaE }), ...(loaded.locate !== undefined && { locate: loaded.locate }) };
+  const options = { file: named, ...(given !== undefined && { axes: given }), ...(flags.deltaE !== undefined && { deltaE: flags.deltaE }), ...(loaded.locate !== undefined && { locate: loaded.locate }) };
   let result;
   try {
     result = migrate(loaded.data, options);

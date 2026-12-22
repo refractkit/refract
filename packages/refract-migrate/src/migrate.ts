@@ -1,5 +1,6 @@
 // `migrate(raw01, options)`: the pure half of `refract migrate` (step 215a, Q1178). It reads a 0.1 raw theme as plain data, runs the passes in order and returns the 0.2 raw theme with the report
 // (ADR 0009 decision 5: a one-shot data transform, not syntax-preserving). It touches no file: the CLI loads, checks and writes.
+import { componentsOf, draftAxes } from "./axes.js";
 import { PASSES } from "./passes/index.js";
 import { clone, formatPath, isObj } from "./path.js";
 import { orderItems, renderReport } from "./report.js";
@@ -21,6 +22,8 @@ export interface MigrateOptions {
 export interface MigrateResult {
   /** The 0.2 raw theme, `format: 2` first. */
   raw: Dict;
+  /** The axis map the run used: the given one, else the drafted one (whose guesses are among the items). */
+  axes: AxisMap;
   /** The Markdown report (without the check's items: the CLI adds those and renders again with `renderReport`). */
   report: string;
   items: ReportItem[];
@@ -77,10 +80,20 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
   };
   const line = (path01: string): number | undefined => (options.locate === undefined ? undefined : options.locate(path01, "key")?.line);
 
+  // the axis map: a component the given map lists is taken as written, one it leaves out is drafted and each guess is a report item (Q1201)
+  const draft = draftAxes(old, { ...(options.file !== undefined && { file: options.file }), ...(options.locate !== undefined && { locate: options.locate }), ...(options.axes !== undefined && { skip: new Set(Object.keys(options.axes)) }) });
+  items.push(...draft.items);
+  const axes: AxisMap = {};
+  for (const name of componentsOf(old).keys()) {
+    const entry = options.axes?.[name] ?? draft.map[name];
+    if (entry !== undefined) axes[name] = entry;
+  }
+  for (const [name, entry] of Object.entries(options.axes ?? {})) if (!(name in axes)) axes[name] = entry;
+
   const ctx: Ctx = {
     old,
     ...(options.file !== undefined && { file: options.file }),
-    ...(options.axes !== undefined && { axes: options.axes }),
+    axes,
     deltaE,
     set(path, value, from01) {
       const p = norm(path);
@@ -155,6 +168,7 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     raw: clone(ordered),
     report: renderReport({ ...(file !== undefined && { file }), items: sorted, colours, rewrites, deltaE }),
     items: sorted,
+    axes,
     messages: [],
     colours,
     rewrites,

@@ -189,14 +189,12 @@ describe("3. the options and the input", () => {
     expect(JSON.parse(j.out)).not.toHaveProperty("result");
   });
 
-  it("--axes and --draft-axes are parsed and say cli.not-yet", async () => {
+  it("--axes and --draft-axes together are a usage error (each alone is built: see axes.test.ts)", async () => {
     const dir = temp({ "a.json": fixture("tokens-only"), "axes.json": "{}" });
-    const a = await run(dir, "a.json", "--axes", "axes.json", "--json");
-    expect(a.code).toBe(2);
-    expect(JSON.parse(a.out)).toMatchObject({ ok: false, messages: [{ code: "cli.not-yet" }] });
-    expect((await run(dir, "a.json", "--draft-axes")).code).toBe(2);
+    const r = await run(dir, "a.json", "--draft-axes", "--axes", "axes.json");
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("together");
     expect(existsSync(join(dir, "theme.json"))).toBe(false);
-    expect((await run(dir, "a.json", "--draft-axes", "--axes", "axes.json")).err).toContain("together");
   });
 
   it("--help prints the usage, exit 0", async () => {
