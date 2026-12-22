@@ -10,6 +10,7 @@ import type { Message } from "@theme-registry/refract/build";
 import { OLD_ADAPTER_PACKAGES } from "./load.js";
 import type { OldConfig } from "./load.js";
 import { clone, isObj } from "./path.js";
+import { unitSlots } from "./units.js";
 import { OLD_SCOPE_SELECTOR, entryItems, isGlobalScope, liveEntry, loadParent, parentItems, planScopes, renderEntry, scopeOf } from "./scopes.js";
 import type { ParentInfo, Plan } from "./scopes.js";
 import type { Dict, ItemKind, ReportItem } from "./types.js";
@@ -51,6 +52,8 @@ export interface ThemeKeys {
   rootSize?: number;
   reducedMotion?: true | "scoped";
   keep?: string[];
+  /** The `unit` of length slots (`layout.spacing` -> `rem`), from the 0.1 `units` option (step 220b). */
+  units?: Record<string, string>;
 }
 
 export interface ConfigResult {
@@ -198,7 +201,13 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
       configDone.push(`rootSize: ${n} in the theme (baseFontSize); em and rem media queries are at 16px whatever it says`);
     }
   }
-  if (isObj(config["units"])) classify("units", "config", "units", configDone, "config", Object.entries(config["units"]).map(([k, v]) => `${k}: ${String(v)}`));
+  if (isObj(config["units"])) {
+    // each role is one line (step 220b): written as the slot's `unit`, or listed with what 0.1 printed (one item per role, not one for the whole option)
+    const u = unitSlots(config["units"], i.raw);
+    if (Object.keys(u.slots).length > 0) theme.units = u.slots;
+    configDone.push(...u.done);
+    for (const x of u.dropped) items.push(item("dropped", x.path, file, x.what, x.fix));
+  }
   else if (config["units"] !== undefined) classify("units", "config", "units", configDone, "config");
   if (config["types"] !== undefined) classify("types", "config", "types", configDone);
   const plan = scoped ? planScopes({ config, raw: i.raw, parent: parentInfo, parentRef: theme.extends, themeRef: i.themeRef, file }) : undefined;
@@ -516,6 +525,14 @@ export function withConfigKeys(raw: Dict, t: ThemeKeys, items: ReportItem[], fil
   if (t.keep !== undefined) {
     if (!has("utilities")) put("utilities", { keep: t.keep });
     else if (!keepAt(raw["utilities"])) items.push(item("unmigrated", "utilities.keep", file, `the targets' keep (${JSON.stringify(t.keep)}) is not written: the theme's utilities already has keep, or is not an object`, "write utilities.keep in the theme by hand"));
+  }
+  // the length slots' units from 0.1's `units` option: written on the slot (a build option beat the slot's own unit in 0.1, so it replaces one)
+  for (const [slot, unit] of Object.entries(t.units ?? {})) {
+    const [d, s] = slot.split(".") as [string, string];
+    const dom = out[d];
+    const tok = isObj(dom) ? dom[s] : undefined;
+    if (isObj(tok)) (dom as Dict)[s] = { ...tok, unit };
+    else items.push(item("unmigrated", `${slot}.unit`, file, `the unit ${JSON.stringify(unit)} of ${slot} is not written: the slot is not an object of tokens`, `write { unit: ${JSON.stringify(unit)}, ... } on ${slot} by hand`));
   }
   if (t.reducedMotion !== undefined) {
     const g = out["globals"];

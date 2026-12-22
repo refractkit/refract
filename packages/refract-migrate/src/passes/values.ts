@@ -8,6 +8,7 @@ import { colourToken, reachedTones } from "./values-colour.js";
 import type { ColourEnv, Handled } from "./values-colour.js";
 import { plainToken } from "./values-plain.js";
 import { TOKEN_DOMAINS } from "./domains.js";
+import { STRUCTURE_KEYS } from "./structures.js";
 import type { Pass } from "../types.js";
 
 /** `colors.lightness: [hi, lo]`, the theme-wide range of the numeric ladder (0.1), when it is a valid one. */
@@ -17,6 +18,8 @@ function rangeOf(v: unknown): readonly [number, number] | undefined {
 
 /** The keys of a domain that are not tokens: the recipes (a later step's). `colors.lightness` is read as the range below. */
 const NOT_TOKENS = ["recipes"];
+/** layout's structure settings: a container or a column count is no token (the structures pass writes them), whatever shape it has. */
+const isStructure = (domain: string, name: string): boolean => domain === "layout" && STRUCTURE_KEYS.includes(name);
 
 export const values: Pass = {
   name: "values",
@@ -30,7 +33,7 @@ export const values: Pass = {
       const written: Record<string, unknown> = {};
       let usedRange = false;
       for (const [name, v] of Object.entries(tokens)) {
-        if (NOT_TOKENS.includes(name) || (domain === "colors" && name === "lightness" && range !== undefined)) continue;
+        if (NOT_TOKENS.includes(name) || isStructure(domain, name) || (domain === "colors" && name === "lightness" && range !== undefined)) continue;
         const done: Handled | undefined = domain === "colors" ? colourToken(name, v, env) : plainToken(domain, name, v);
         if (done === undefined) {
           written[name] = v;

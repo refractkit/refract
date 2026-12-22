@@ -38,11 +38,13 @@ describe("1. a theme of plain literal tokens", () => {
     const first = await run(dir, "tokens-only.json");
     expect(first.code).toBe(0);
     const theme = JSON.parse(read(dir, "theme.json")) as Record<string, unknown>;
-    expect(theme).toEqual({ format: 2, ...JSON.parse(fixture("tokens-only")) });
+    // plain tokens are written as they are; a layout also gets the container 0.1 printed (Q1264)
+    expect(theme).toEqual({ format: 2, ...JSON.parse(fixture("tokens-only")), layout: { ...JSON.parse(fixture("tokens-only")).layout, container: { base: "fixed" } } });
     expect(Object.keys(theme)[0]).toBe("format");
     const report = read(dir, "migrate-report.md");
     // plain tokens need no rewrite; the report says which assumption it made about the shades and that 0.2 does not generate the named tones 0.1 did (4 for each of the 2 colours, Q1181, Q1206)
-    expect(report).toContain("0 call sites · mechanical: 0 rewrites\n\nshades follow modes: no (0.1's default)\n");
+    // (1 done: the container a layout always had, Q1264)
+    expect(report).toContain("0 call sites · 1 done · mechanical: 0 rewrites\n\nshades follow modes: no (0.1's default)\n");
     expect(report).toContain("## Dropped");
     expect(report).toContain("- colors.brand: light: --<prefix>-colors-brand-light, lighter: --<prefix>-colors-brand-lighter, dark: --<prefix>-colors-brand-dark, darker: --<prefix>-colors-brand-darker\n");
     expect(report).toContain("- colors.ink: light: --<prefix>-colors-ink-light");
@@ -67,7 +69,8 @@ describe("1. a theme of plain literal tokens", () => {
 });
 
 // responsiveComponents builds clean since 217 (its components were its only check errors)
-const EXIT: Record<string, number> = { layout: 1, responsiveComponents: 0, statesTheme: 0 };
+// the layout fixture builds since 220b (its structures are rewritten, and its aspect ratios are ratios)
+const EXIT: Record<string, number> = { layout: 0, responsiveComponents: 0, statesTheme: 0 };
 describe("2. a theme with components, breakpoints and globals (reactSc)", () => {
   it("copies what no pass handles, lists each once as unmigrated, lists the check's errors as check items, exits 1, and is deterministic", async () => {
     const dir = temp({ "reactSc.json": fixture("reactSc") });
@@ -126,7 +129,9 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
         // a token domain's tokens are rewritten by the values pass (216a): the same tokens, in the same order; the rest is copied as it is
         // (a domain's `recipes` are its `mixins` since 217, in the same place)
         const tokens = (o: object): string[] => Object.keys(o).map((t) => (t === "recipes" ? "mixins" : t));
-        if (TOKEN_DOMAINS.includes(k)) expect(Object.keys(theme[k] as object), `${name}.${k}`).toEqual(tokens(old[k] as object));
+        // (layout also gets its container, written after the tokens, Q1264, unless the theme wrote one)
+        const extra = k === "layout" && Object.keys(old[k] as object).length > 0 && !("container" in (old[k] as object)) ? ["container"] : [];
+        if (TOKEN_DOMAINS.includes(k)) expect(Object.keys(theme[k] as object).sort(), `${name}.${k}`).toEqual([...tokens(old[k] as object), ...extra].sort());
         else if (k === "components") expect(Object.keys(theme[k] as object), `${name}.${k}`).toEqual(Object.keys((old[k] as { recipes: object }).recipes));
         else expect(theme[k], `${name}.${k}`).toEqual(old[k]);
       }
@@ -145,8 +150,9 @@ describe("3. the options and the input", () => {
     expect(env.result.report).toBe("sub/migrate-report.md");
     expect(env.counts.error).toBe(env.messages.length);
     const lines = read(dir, "sub/migrate-report.md").split("\n").filter((l) => l.startsWith("- [ ] "));
-    expect(lines.length).toBe(env.result.items.length);
-    for (const i of env.result.items) {
+    // a done item is a plain line of its own section, not a task to tick
+    expect(lines.length).toBe(env.result.items.filter((i) => i.kind !== "done").length);
+    for (const i of env.result.items.filter((x) => x.kind !== "done")) {
       expect(Object.keys(i).sort()).toEqual(["entries", "fix", "kind", "path", "source", "what"]);
       expect(lines.some((l) => l.startsWith(`- [ ] ${i.kind}: ${i.path} `))).toBe(true);
     }
@@ -233,7 +239,7 @@ describe("4. core's bin dispatches to the package", () => {
     expect(r.status, r.stderr).toBe(0);
     const env = JSON.parse(r.stdout) as { command: string; ok: boolean; result: { out: string } };
     expect(env).toMatchObject({ command: "migrate", ok: true, result: { out: "theme.json" } });
-    expect(JSON.parse(read(dir, "theme.json"))).toEqual({ format: 2, ...JSON.parse(fixture("tokens-only")) });
+    expect(JSON.parse(read(dir, "theme.json"))).toEqual({ format: 2, ...JSON.parse(fixture("tokens-only")), layout: { ...JSON.parse(fixture("tokens-only")).layout, container: { base: "fixed" } } });
     // the package's own bin runs the same
     execFileSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "old.json", "--force"], { cwd: dir });
     // without the package: core says which one to install
@@ -317,7 +323,7 @@ describe("6. the review's fixes", () => {
     const r = await run(dir, "reactSc.json", "--json");
     const items = (JSON.parse(r.out) as { result: { items: ReportItem[] } }).result.items;
     expect(items).toEqual(orderItems(items));
-    const expected = items.flatMap((i) => [`- [ ] ${i.kind}: ${i.path} (${i.source.file}${i.source.line === undefined ? "" : `:${i.source.line}`}) — ${end(strip(i.what))} Fix: ${end(strip(i.fix))}`, ...i.entries.map((e) => `  - ${e}`)]);
+    const expected = items.filter((i) => i.kind !== "done").flatMap((i) => [`- [ ] ${i.kind}: ${i.path} (${i.source.file}${i.source.line === undefined ? "" : `:${i.source.line}`}) — ${end(strip(i.what))} Fix: ${end(strip(i.fix))}`, ...i.entries.map((e) => `  - ${e}`)]);
     const lines = read(dir, "migrate-report.md")
       .split("\n")
       .filter((l) => l.startsWith("- [ ] ") || l.startsWith("  - "));
@@ -484,7 +490,8 @@ describe("6. the review's fixes", () => {
   it("domains lists each 0.1-only key it copies, and a check error under one is not built yet, not a decision", () => {
     // a variant the values pass cannot read keeps its token as it is, and a responsive entry it cannot read stays in a token it rewrites (the recipes are mixins since 217)
     const r = migrate({ colors: { primary: { base: "#fff", variants: { dark: { mix: 1 } } }, recipes: { solid: {} } }, layout: { spacing: { base: 8, responsive: [{ breakpoint: "sm", orientation: "landscape", base: 4 }] } } });
-    expect(r.items.map((i) => `${i.kind}:${i.path}`)).toEqual(["unmigrated:colors.primary.variants", "unmigrated:layout.spacing.responsive"]);
+    // (a token-only layout also gets the default container 0.1 printed, with its done line, Q1264)
+    expect(r.items.filter((i) => i.kind === "unmigrated").map((i) => `${i.kind}:${i.path}`)).toEqual(["unmigrated:colors.primary.variants", "unmigrated:layout.spacing.responsive"]);
     const check: ReportItem = { kind: "check", path: "colors.primary.variants", source: {}, what: "w", fix: "f", entries: [] };
     const text = renderReport({ deltaE: 2, items: [...r.items, check, { ...check, path: "colors.primary" }] });
     expect(text.slice(text.indexOf("## Decisions to make"), text.indexOf("## Not built yet"))).toContain("check: colors.primary ");

@@ -46,7 +46,7 @@ export function modeCondition(m: unknown): Dict | undefined {
 }
 
 // 0.1's breakpoints in ascending order (its defaults when the theme has none): `query: "max"` reaches up to the next one (0.1 printed `max-width: <next> - 0.02px`).
-const DEFAULT_BREAKPOINTS: Record<string, number> = { xs: 0, sm: 576, md: 768, lg: 992, xl: 1280 };
+export const DEFAULT_BREAKPOINTS: Record<string, number> = { xs: 0, sm: 576, md: 768, lg: 992, xl: 1280 };
 let ORDER: string[] = Object.keys(DEFAULT_BREAKPOINTS);
 /** Sets the breakpoint order from a 0.1 theme's `breakpoints` (the components pass calls it once per run). */
 export function useBreakpoints(bps: unknown): void {

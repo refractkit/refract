@@ -158,7 +158,7 @@ export interface WhenResult {
 
 /**
  * A token's `responsive` list as `when` entries (ADR 0009 decision 5: "`responsive` → `when` entries with `at`"). An entry with a `variant` reads that variant (its path), one with a `target` is that child's;
- * `query: "max"` is `{ max }` and the default is the breakpoint from up. An entry with an `orientation`, a `mode`, a scale of its own, or a field this does not read leaves the list as it is (undefined).
+ * `query: "max"` is `{ max }`, `min` the breakpoint from up, and the default (exact) the breakpoint's own window, `{ only }` (Q1263). An entry with an `orientation`, a `mode`, a scale of its own, or a field this does not read leaves the list as it is (undefined).
  */
 export function whenList(entries: unknown, valueOf: (v: unknown) => unknown, domain: string, name: string, acc: Acc): WhenResult | undefined {
   if (!Array.isArray(entries) || entries.length === 0) return undefined;
@@ -166,14 +166,15 @@ export function whenList(entries: unknown, valueOf: (v: unknown) => unknown, dom
   const targeted = new Map<string, Dict[]>();
   for (const e of entries) {
     if (!isObj(e) || typeof e["breakpoint"] !== "string") return undefined;
-    if (e["query"] !== undefined && e["query"] !== "min" && e["query"] !== "max") return undefined;
+    if (e["query"] !== undefined && e["query"] !== "min" && e["query"] !== "max" && e["query"] !== "exact") return undefined;
     let value: unknown;
     if (typeof e["variant"] === "string") value = { ref: ownPath(domain, name, e["variant"]) };
     else if (e["base"] !== undefined) value = valueOf(e["base"]);
     if (value === undefined) return undefined;
     for (const k of Object.keys(e)) if (!["breakpoint", "query", "base", "variant", "target"].includes(k)) return undefined;
     const bp = e["breakpoint"];
-    const entry: Dict = { if: { at: e["query"] === "max" ? { max: bp } : bp }, value };
+    // 0.1 printed a token's breakpoint value in the breakpoint's own window (its default query is exact): `only`; min is from the breakpoint up, max up to it (Q1263)
+    const entry: Dict = { if: { at: e["query"] === "max" ? { max: bp } : e["query"] === "min" ? bp : { only: bp } }, value };
     if (e["target"] === undefined) when.push(entry);
     else if (typeof e["target"] === "string") (targeted.get(e["target"]) ?? targeted.set(e["target"], []).get(e["target"])!).push(entry);
     else return undefined;

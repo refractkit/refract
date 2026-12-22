@@ -177,7 +177,7 @@ describe("4. the finishing pass", () => {
     expect(migrateWith([p], { a: { old: 1 } }, { file: "t.json", locate }).items[0]!.source.line).toBe(7);
   });
   it("references runs after carry, the same input gives the same output, and a theme with no reference to change is unchanged", () => {
-    expect(PASSES.map((p) => p.name)).toEqual(["values", "domains", "externals", "components", "carry", "references"]);
+    expect(PASSES.map((p) => p.name)).toEqual(["values", "structures", "domains", "externals", "components", "carry", "references"]);
     expect(JSON.stringify(migrate(fixture()).raw)).toBe(JSON.stringify(migrate(fixture()).raw));
     expect(migrate({ colors: { a: "#ffffff", b: { base: "#000000", variants: { x: "#111111" } } } }).rewrites["reference"]).toBeUndefined();
   });

@@ -55,6 +55,18 @@ A `{ ref }` that resolves to no token is kept as written, so `refract check` fla
 
 `externals` (before `carry`): `extends: { prefix }` is `external: { prefix }` (an `extends` with no prefix is dropped), `modes.nesting` is dropped (other `modes` keys stay), and a token `{ external: "--x" }` is `{ var: "--x" }` with its other keys. A path-form `{ external: "colors.brand" }` stays as written: the parent's renames are not known. A 0.1 build config's `parent` is the config migration's (S10); 0.1's RawTheme has no such key. The table counts `external`, `var`, `nesting`, `extends` and `reference` apart.
 
+## Structures and units
+
+Layout's structure settings migrate by the table in `src/passes/structures.ts` (`INVENTORY`: every key of 0.1's `columns`, `grids`, `stacks` and `container` types, each with what the code emits for it; `test/structures.test.ts` derives the key list from 0.1's own types and runs each row).
+
+- A bare name (`gap: "sm"`) is `ref("layout.spacing.sm")`: the domain 0.1 read (spacing for stacks, grids and a container's inset, gutters for the column gap; `"base"` is the token itself).
+- `responsive` is a `when` list of `{ if: { at }, ...settings }`: query `exact` (0.1's default) is `{ only }`, `min` the name, `max` up to the next breakpoint. A token's own `responsive` value is in the same exact window (0.1 printed it so). 0.2 orders structure entries by width where 0.1 kept the list's order: an overlap whose winner changes is a `check` line.
+- `columns: 12` is `{ size: 12 }` with the column gap 0.1 implied (`gap: { x: ref("layout.gutters") }`); `gutter` is `gap.x`. 0.2's row has no padding, so `columns.inset` is listed (`dropped`) and the container keeps its own inset; 0.1 gave every direct child of a row a full span, so a `check` line says a child that is not a `.col` is placed in one track.
+- A container always gets its `base` (0.1: fixed). A width mode (`"960px"`) is `fluid` with that `maxWidth`. `variants` are the container's children: 0.1 read an object variant with no `base` as `fixed` and gave every variant the container's cap, so `base` and `maxWidth` are written where 0.2 would inherit otherwise. A container with no `inset` was padded by spacing's base in 0.1: written. Every layout gets the container 0.1 printed, even with no structure setting.
+- A container's `responsive` entry (no `target`) is the container's `when`; in 0.2 it reaches every child, so each variant that does not set the key gets a `check` line.
+- `dropped` (a decision, with the fix; 0.2 has no setting): a container's `gutter` when it has a direction (0.1's gap of its flex box: put the gap on a stack inside), a `responsive` entry with a `target`, `columns.inset`, an aspect ratio of `auto`, a ramp inside a token's `responsive`. With no direction the gutter did nothing: a done line.
+- The `units` build option is one line per role: the `unit` of the length slots the theme has (`layout.spacing: { unit: "rem" }`), where 0.1's unit for the slot is not 0.2's default; a role that reaches shadow lengths or names a unit the slot does not take is `dropped` with what 0.1 printed.
+
 ## The config
 
 When the input is a 0.1 build config (`theme.config.ts` with `raw` and `targets`), the command also writes `refract.config.ts` beside the theme (TS even when the theme is JSON, since the file holds comments; an existing one needs `--force`; `--json` lists it as `result.config`). Its `themes` is the written theme, and it builds with `refract build`. A plain raw theme writes no config: 0.2 needs none.

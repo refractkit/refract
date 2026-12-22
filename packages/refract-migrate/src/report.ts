@@ -20,6 +20,7 @@ const SECTION_OF: Record<ItemKind, Section> = {
   rename: "renames",
   "call-site": "calls",
   unmigrated: "unbuilt",
+  dropped: "decisions",
   "colour-unmeasured": "decisions",
   "harmony-ladder": "decisions",
   config: "decisions",

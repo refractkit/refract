@@ -188,7 +188,9 @@ describe("3. every 0.1 option is rewritten or listed with core's table", () => {
     expect(read(dir, "migrate-report.md")).toContain("shades follow modes: yes (config)"); // shadesFollowModes
     expect(items.some((i) => i.path === "scope")).toBe(false); // scope is placed in the themes list (step 219)
     expect(config).toContain('{ name: "brand-x", theme: "./theme.json", route: "mode", selector: ".brand-x" },');
-    expect(items.some((i) => i.kind === "config" && i.path === "units" && i.fix === rowOf("config", "units").now)).toBe(true);
+    // units is one line per role since 220b (default and typography.fontSize reach no token of this theme), not one decision for the option
+    expect(items.some((i) => i.kind === "config" && i.path === "units")).toBe(false);
+    expect(items.find((i) => i.kind === "done" && i.path === "config")!.entries).toEqual(expect.arrayContaining(["units.default: rem reaches no token of this theme, so nothing is written", "units.typography.fontSize: rem reaches no token of this theme, so nothing is written"]));
     expect(items.some((i) => i.kind === "config" && i.path === "queryUnit" && i.fix === rowOf("config", "media").now)).toBe(true); // media.baseFontSize 20
     expect(configDone("types")).toBe(true);
     // target 0, css
@@ -303,7 +305,8 @@ describe("6. the changed defaults, the prefix and the report", () => {
     expect(done).toContain("- target 0 (css)");
     expect(done).not.toContain("- [ ]");
     expect(report.indexOf("## Done, nothing to do")).toBeGreaterThan(report.indexOf("## Decisions to make"));
-    expect(report).toContain("- [ ] config: units");
+    expect(report).toContain("  - units.default: rem reaches no token of this theme, so nothing is written");
+    expect(report).not.toContain("- [ ] config: units");
     expect(report.trimEnd().split("\n").slice(-1)[0]).toContain("prints into");
   });
 });
@@ -542,5 +545,24 @@ describe("6. scopes and child configs (steps 219, review Q1244-Q1248)", () => {
     const dir = project("other-adapter.config.ts");
     ok(migrate(dir, "other-adapter.config.ts"));
     expect(read(dir, "refract.config.ts")).toContain('themes: ["./theme.json"],');
+  });
+
+  it("the units option is the unit of the slots it names (step 220b): written on the slot where 0.1's unit is not 0.2's default, the rest listed", () => {
+    const dir = project("units.config.ts");
+    const r = migrate(dir, "units.config.ts");
+    ok(r);
+    const theme = JSON.parse(read(dir, "theme.json")) as { layout: Record<string, Record<string, unknown>>; borders: Record<string, Record<string, unknown>>; typography: Record<string, Record<string, unknown>> };
+    // default: rem reaches spacing and the border width; gutters says px; fontSize is rem in both
+    expect(theme.layout["spacing"]).toMatchObject({ unit: "rem" });
+    expect(theme.layout["gutters"]!["unit"]).toBeUndefined();
+    expect(theme.borders["width"]).toMatchObject({ unit: "rem" });
+    expect(theme.typography["fontSize"]!["unit"]).toBeUndefined();
+    const items = itemsOf(r.stdout);
+    // one line or item per role: the shadow role (no slot unit) and the sizes role (em) are listed with what 0.1 printed; the default and gutters roles are done lines
+    expect(items.filter((i) => i.kind === "dropped" && i.path.startsWith("units.")).map((i) => i.path)).toEqual(["units.layout.sizes"]);
+    expect(items.some((i) => i.path === "units" && i.kind === "config")).toBe(false);
+    const done = items.find((i) => i.kind === "done" && i.path === "config")!.entries;
+    expect(done).toContain("units.default: rem: written as unit \"rem\" on layout.spacing, borders.width; typography.fontSize already print it in 0.2");
+    expect(done.filter((l) => l.startsWith("units.layout.gutters"))).toHaveLength(1);
   });
 });

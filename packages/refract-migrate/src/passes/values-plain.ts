@@ -84,17 +84,55 @@ function fitModular(seed: number, ladder: Ladder, values: Map<string, number>, p
   return undefined;
 }
 
+const RATIO_FIX = "0.2's aspect-ratio token is a ratio (\"16/9\") or a number; `auto` is a keyword of a part's aspectRatio: write css: { aspectRatio: \"auto\" } where the token was used, and drop the references to it";
+/** 0.1 took `"1"` and `"auto"` as aspect ratios (CSS printed them as written). 0.2's token is a ratio (`16/9`) or a number: a numeric string is the number, `auto` has no token form and is listed. */
+function ratioPre(v: Dict, acc: Acc, path: readonly string[]): { v: Dict; baseDropped: boolean } {
+  const fix = (x: unknown, at: readonly string[]): unknown => {
+    if (typeof x !== "string") return x;
+    const t = x.trim();
+    if (/^[0-9]*\.?[0-9]+$/.test(t) && Number(t) > 0) {
+      acc.count("ratio");
+      return Number(t);
+    }
+    if (t === "auto") {
+      acc.items.push({ kind: "dropped", path: at, what: "0.1 took \"auto\" as an aspect ratio, and 0.2's aspectRatio token has no keyword form", fix: RATIO_FIX });
+      return undefined;
+    }
+    return x;
+  };
+  const out: Dict = { ...v };
+  let baseDropped = false;
+  if (typeof v["base"] === "string") {
+    const b = fix(v["base"], [...path, "base"]);
+    if (b === undefined) {
+      delete out["base"];
+      baseDropped = true;
+    } else out["base"] = b;
+  }
+  if (isObj(v["variants"])) {
+    const vs: Dict = {};
+    for (const [k, x] of Object.entries(v["variants"])) {
+      const f = fix(x, [...path, "variants", k]);
+      if (f !== undefined) vs[k] = f;
+    }
+    out["variants"] = vs;
+  }
+  return { v: out, baseDropped };
+}
+
 /** A 0.1 token (not a colour) as 0.2's, or undefined when it needs no rewrite or is a structure. */
-export function plainToken(domain: string, name: string, v: unknown): Handled | undefined {
-  if (!isObj(v) || isRef(v)) return undefined;
+export function plainToken(domain: string, name: string, v0: unknown): Handled | undefined {
+  if (!isObj(v0) || isRef(v0)) return undefined;
   const own = { domain, name };
-  const base = plainValue(v["base"], own);
-  if (base === undefined) return undefined;
   const acc = new Acc();
+  const ratioFix = domain === "layout" && name === "aspectRatio" ? ratioPre(v0, acc, [domain, name]) : undefined;
+  const v = ratioFix?.v ?? v0;
+  const base = ratioFix?.baseDropped === true ? undefined : plainValue(v["base"], own);
+  if (base === undefined && ratioFix?.baseDropped !== true) return undefined;
   const left = new Set<string>();
   const kids: Dict = {};
-  const out: Dict = { base };
-  let changed = false;
+  const out: Dict = ratioFix?.baseDropped === true ? {} : { base };
+  let changed = ratioFix !== undefined && (ratioFix.baseDropped || acc.items.length > 0 || acc.counts["ratio"] !== undefined);
   if (v["variants"] !== undefined && !isObj(v["variants"])) return undefined;
   const variants: Dict = isObj(v["variants"]) ? v["variants"] : {};
   for (const [k, x] of Object.entries(variants)) {
@@ -203,6 +241,13 @@ export function plainToken(domain: string, name: string, v: unknown): Handled | 
   if (v["responsive"] !== undefined && whens === undefined) left.add("responsive");
   for (const t of modes?.targeted.keys() ?? []) if (!(t in kids)) left.add("modes");
   for (const t of whens?.targeted.keys() ?? []) if (!(t in kids)) left.add("responsive");
+  // a ramp inside `responsive` regenerated the whole named scale at the breakpoint (0.1's `scale.ts`, D6); 0.2's token has no scale per breakpoint, so the list is listed and not copied (a copy only fails the check)
+  const rampList = Array.isArray(v["responsive"]) && v["responsive"].some((e) => isObj(e) && ["ratio", "step", "steps"].some((k) => k in e));
+  if (rampList) {
+    left.delete("responsive");
+    changed = true;
+    acc.items.push({ kind: "dropped", path: [domain, name, "responsive"], what: "a responsive entry with a ratio or step regenerated the whole named scale at its breakpoint in 0.1, and 0.2's token has no scale per breakpoint", fix: `write each step's value per breakpoint as a \`when\` entry on the step (${domain}.${name}.<step>: { base: 16, when: [{ if: { at: "md" }, value: 24 }] }), or use a fluid scale; the list is not written` });
+  }
   const useModes = modes !== undefined && !left.has("modes");
   const useWhens = whens !== undefined && !left.has("responsive");
   if (useModes || useWhens) changed = true;

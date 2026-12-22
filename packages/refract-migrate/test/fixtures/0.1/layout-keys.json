@@ -1,0 +1,91 @@
+{
+ "ColumnsConfig": [
+  "size",
+  "gap",
+  "gutter",
+  "inset"
+ ],
+ "GridDefinition.responsive[]": [
+  "breakpoint",
+  "query",
+  "templateColumns",
+  "templateRows",
+  "autoRows",
+  "autoColumns",
+  "justifyItems",
+  "alignItems",
+  "justifyContent",
+  "alignContent",
+  "gap"
+ ],
+ "GridDefinition": [
+  "templateColumns",
+  "templateRows",
+  "autoRows",
+  "autoColumns",
+  "justifyItems",
+  "alignItems",
+  "justifyContent",
+  "alignContent",
+  "gap",
+  "responsive"
+ ],
+ "StackDefinition.responsive[]": [
+  "breakpoint",
+  "query",
+  "direction",
+  "align",
+  "justify",
+  "wrap",
+  "inline"
+ ],
+ "StackDefinition": [
+  "direction",
+  "align",
+  "justify",
+  "wrap",
+  "inline",
+  "gap",
+  "responsive"
+ ],
+ "ContainerVariantRaw": [
+  "base",
+  "inset",
+  "gutter",
+  "direction",
+  "align",
+  "justify",
+  "maxWidth"
+ ],
+ "ContainerRaw.responsive[]": [
+  "breakpoint",
+  "query",
+  "target",
+  "direction",
+  "align",
+  "justify",
+  "inset",
+  "gutter"
+ ],
+ "ContainerRaw": [
+  "base",
+  "inset",
+  "gutter",
+  "direction",
+  "align",
+  "justify",
+  "maxWidth",
+  "variants",
+  "responsive"
+ ],
+ "LayoutScaleExtras": [
+  "ratio",
+  "step",
+  "steps"
+ ],
+ "forms": [
+  "ColumnsValue (number)",
+  "ContainerRaw (string)",
+  "ContainerVariantRaw (string)"
+ ]
+}

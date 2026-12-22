@@ -283,16 +283,17 @@ describe("5. tokens that are not colours", () => {
     expect(r.rewrites).toMatchObject({ ramp: 3, responsive: 2, modes: 2 });
     expect(r.rewrites["ladder"]).toBeGreaterThan(0);
   });
-  it("a token with a variant that is a structure, or a base that is one, is left to the copy and listed", () => {
+  it("a token with a variant that is a structure, or a base that is one, is left to the copy and listed (layout's container is the structures pass's since 220b, never a token)", () => {
     const out = migrate({ layout: { container: { base: "fixed", variants: { narrow: { base: "fixed", maxWidth: "md" } } }, spacing: { base: 4, variants: { a: 1 } } }, effects: { shadow: { base: { offsetX: 0 }, variants: { s: { offsetX: 1 } } } } });
     expect(Object.keys(out.raw["layout"] as R)).toEqual(["container", "spacing"]);
-    expect((out.raw["layout"] as R).container).toEqual({ base: "fixed", variants: { narrow: { base: "fixed", maxWidth: "md" } } });
-    expect(out.items.map((i) => `${i.kind}:${i.path}`)).toEqual(["unmigrated:effects.shadow.variants", "unmigrated:layout.container.variants"]);
+    expect((out.raw["layout"] as R).container).toEqual({ base: "fixed", inset: { ref: "layout.spacing" }, narrow: { base: "fixed", maxWidth: "md" } });
+    expect(out.items.map((i) => `${i.kind}:${i.path}`)).toEqual(expect.arrayContaining(["unmigrated:effects.shadow.variants"]));
+    expect(out.items.filter((i) => i.kind === "unmigrated").map((i) => i.path)).toEqual(["effects.shadow.variants"]);
     expect((out.raw["layout"] as R).spacing).toEqual({ base: 4, a: 1, none: 0 });
   });
   it("the tokens keep 0.1's order inside a subsystem, the rewritten ones among the copied", () => {
     const out = migrate({ layout: { a: 1, b: { base: 2, variants: { x: 3 } }, c: 3 } });
-    expect(Object.keys(out.raw["layout"] as R)).toEqual(["a", "b", "c"]);
+    expect(Object.keys(out.raw["layout"] as R)).toEqual(["a", "b", "c", "container"]); // the container 0.1 printed is written after the tokens
   });
   it("a baseFontSize other than 16 is listed as the top-level rootSize", () => {
     const out = migrate({ typography: { fontSize: { base: 16, ratio: "major-third", baseFontSize: 10 } } });

@@ -1,6 +1,6 @@
 // The shapes `migrate` works with (step 215a): the report item of step 203 §3 (plus `check` and `unmigrated`, Q1179), the context a pass reads and writes, and the pass itself.
 
-/** The fixed word list of 203 §3, plus `check` (an error of core's check of the written theme) and `unmigrated` (a 0.1 key `carry` copied because no pass handled it yet), Q1179. */
+/** The fixed word list of 203 §3, plus `check` (an error of core's check of the written theme) `unmigrated` (a 0.1 key `carry` copied because no pass handled it yet), Q1179, and `dropped` (a 0.1 setting 0.2 has no form for, with the fix: a decision, not a later release; step 220b). */
 export const ITEM_KINDS = [
   "overlap",
   "changed-winner",
@@ -17,6 +17,7 @@ export const ITEM_KINDS = [
   "scoped-rules",
   "check",
   "unmigrated",
+  "dropped",
   "colour-unmeasured",
   "harmony-ladder",
   "config",
