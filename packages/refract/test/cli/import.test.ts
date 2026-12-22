@@ -132,7 +132,28 @@ describe("1. refract import writes the raw theme", () => {
     // the same raw theme the importer returns when it is called with the same files
     const { fromDTCG } = (await import(pathToFileURL(join(PACKAGES, "refract-dtcg-import", "src", "index.ts")).href)) as { fromDTCG: (i: unknown) => Promise<{ raw: unknown }> };
     const direct = await fromDTCG({ files: Object.fromEntries(names.map((f) => [f, readFileSync(join(foreign, f), "utf8")])) });
-    expect(JSON.parse(read(dir, "theme.json"))).toEqual(JSON.parse(JSON.stringify(direct.raw)));
+    // the written file says its grammar first (the importer returned none), so `refract build` reads it as it is
+    expect(JSON.parse(read(dir, "theme.json"))).toEqual({ format: 2, ...(JSON.parse(JSON.stringify(direct.raw)) as object) });
+    expect(Object.keys(JSON.parse(read(dir, "theme.json")) as object)[0]).toBe("format");
+    const b = await run(dir, "build");
+    expect(b.out + b.err).not.toMatch(/shape\.missing-key/);
+  });
+
+  it("a format the importer wrote is kept; the TS form also starts with format: 2", async () => {
+    const dir = project({}, ["@acme/fake"]);
+    fake(dir, "@acme/fake", "fake", ["*.fake"]);
+    writeFileSync(join(dir, "x.fake"), "");
+    expect((await run(dir, "import", "x.fake", "--format", "ts")).code).toBe(0);
+    expect(read(dir, "theme.ts")).toMatch(/export default \{\s*format: 2,/);
+    // an importer that writes its own format: kept as written, once
+    const kept = project({}, ["@acme/own"]);
+    const p = join(kept, "node_modules", "@acme", "own");
+    mkdirSync(p, { recursive: true });
+    writeFileSync(join(p, "package.json"), JSON.stringify({ name: "@acme/own", version: "1.0.0", main: "index.js", refract: { importers: [{ kind: "own", patterns: ["*.own"] }] } }));
+    writeFileSync(join(p, "index.js"), `module.exports = { default: async () => ({ raw: { colors: { ink: "#111111" }, format: 2 }, messages: [] }) };`);
+    writeFileSync(join(kept, "x.own"), "");
+    expect((await run(kept, "import", "x.own")).code).toBe(0);
+    expect(read(kept, "theme.json")).toBe(`${JSON.stringify({ colors: { ink: "#111111" }, format: 2 }, null, 2)}\n`);
   });
 });
 
@@ -333,7 +354,7 @@ describe("6. a third-party importer, and what its result must be", () => {
     const r = await run(dir, "import", "in.acme");
     expect(r.code, r.err).toBe(0);
     expect(r.err).toContain("note[acme.seen] (root): got 0 files, load function, file theme.json");
-    expect(JSON.parse(read(dir, "theme.json"))).toEqual({ colors: { ink: "#111111" } });
+    expect(JSON.parse(read(dir, "theme.json"))).toEqual({ format: 2, colors: { ink: "#111111" } });
   });
 
   it("a result that is not { raw: object, messages: array } is import.bad-result naming the package, exit 1, nothing written", async () => {

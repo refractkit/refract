@@ -184,8 +184,13 @@ export function literal(v: unknown, indent = ""): string {
 }
 
 /** The text of the raw theme in the form asked for; the TS form is the one `init` writes. */
-export const rawText = (raw: unknown, format: "json" | "ts", core: string): string =>
-  format === "json" ? `${JSON.stringify(raw, null, 2)}\n` : `import type { RawThemeInput } from "${core}";\n\nexport default ${literal(raw)} satisfies RawThemeInput;\n`;
+export const rawText = (rawIn: unknown, format: "json" | "ts", core: string): string => {
+  const raw = withFormat(rawIn);
+  return format === "json" ? `${JSON.stringify(raw, null, 2)}\n` : `import type { RawThemeInput } from "${core}";\n\nexport default ${literal(raw)} satisfies RawThemeInput;\n`;
+};
+
+/** A written theme file says its grammar (`format: 2`, first), as `init` writes it and the file loader asks: an importer returns the theme's data, core's verb owns the file. A `format` the importer wrote is kept. */
+const withFormat = (raw: unknown): unknown => (isObj(raw) && !Object.prototype.hasOwnProperty.call(raw, "format") ? { format: 2, ...raw } : raw);
 
 /** Writes a file atomically (a temporary file in the folder, then a rename), as the build writes its files. */
 function writeAtomic(target: string, text: string): void {
