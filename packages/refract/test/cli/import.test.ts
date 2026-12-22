@@ -451,6 +451,18 @@ describe("8. output, messages and ease of use", () => {
     expect(read(dir, "refract/dtcg/resolver.json")).toContain("2025.10");
   });
 
+  it("the input spelt in another case is the same file on a disk that ignores case, and --force does not replace it", async (ctx) => {
+    const dir = project(exporting);
+    await run(dir, "export", "dtcg");
+    const upper = join(dir, "refract/dtcg/RESOLVER.JSON");
+    if (!existsSync(upper)) return ctx.skip(); // a case-sensitive file system: RESOLVER.JSON is another path, nothing to test
+    const before = read(dir, "refract/dtcg/resolver.json");
+    const r = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "refract/dtcg/RESOLVER.JSON", "--force");
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("is the file being imported");
+    expect(read(dir, "refract/dtcg/resolver.json")).toBe(before);
+  });
+
   it("the default output is theme.json, or theme.ts with --format ts, and it says what to do next", async () => {
     const dir = project(exporting);
     await run(dir, "export", "dtcg");

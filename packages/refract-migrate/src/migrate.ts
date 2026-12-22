@@ -1,0 +1,168 @@
+// `migrate(raw01, options)`: the pure half of `refract migrate` (step 215a, Q1178). It reads a 0.1 raw theme as plain data, runs the passes in order and returns the 0.2 raw theme with the report
+// (ADR 0009 decision 5: a one-shot data transform, not syntax-preserving). It touches no file: the CLI loads, checks and writes.
+import { PASSES } from "./passes/index.js";
+import { clone, formatPath, isObj } from "./path.js";
+import { orderItems, renderReport } from "./report.js";
+import type { AxisMap, ColourChange, Ctx, Dict, Pass, ReportItem, Segment } from "./types.js";
+import type { Locator, Message } from "@theme-registry/refract/build";
+
+export const DEFAULT_DELTA_E = 2;
+
+export interface MigrateOptions {
+  /** The 0.1 theme's file, as the author named it (the report says it). */
+  file?: string;
+  axes?: AxisMap;
+  /** The colour-change threshold (default 2.0). */
+  deltaE?: number;
+  /** Where the 0.1 theme's paths are in its file (`parseJson(text).locate`): an item then says the line. A TS input has none. */
+  locate?: Locator;
+}
+
+export interface MigrateResult {
+  /** The 0.2 raw theme, `format: 2` first. */
+  raw: Dict;
+  /** The Markdown report (without the check's items: the CLI adds those and renders again with `renderReport`). */
+  report: string;
+  items: ReportItem[];
+  messages: Message[];
+  /** What the report is made from, for a caller that adds items and renders again. */
+  colours: ColourChange[];
+  rewrites: Record<string, number>;
+  /** The 0.1 path (as core writes paths) a 0.2 path was written from, for a source line. */
+  sourceOf(path02: string): string;
+}
+
+/** The input is not a 0.1 theme (not an object, or it has a `format`): the CLI says it as a usage error. */
+export class MigrateUsageError extends Error {
+  constructor(
+    message: string,
+    readonly fix: string,
+  ) {
+    super(message);
+    this.name = "MigrateUsageError";
+  }
+}
+
+const key = (path: readonly string[]): string => JSON.stringify(path);
+const norm = (path: readonly Segment[]): string[] => path.map(String);
+/** `colors.brand["2xl"]` minus its last segment; undefined for a path of one segment. */
+const LAST = /(?:\.[A-Za-z0-9_-]+|\[(?:\d+|"(?:[^"\\]|\\.)*")\])$/;
+
+/** Runs `passes` over a 0.1 theme. Exported for tests; `migrate` runs the package's own list. */
+export function migrateWith(passes: readonly Pass[], raw01: unknown, options: MigrateOptions = {}): MigrateResult {
+  if (!isObj(raw01)) throw new MigrateUsageError("the 0.1 theme must be an object of its subsystems", "pass the raw theme itself (colors, typography, layout, ...), not an array or a value");
+  if (Object.prototype.hasOwnProperty.call(raw01, "format")) throw new MigrateUsageError("this theme has a format key: it is not a 0.1 theme", "refract migrate reads 0.1 themes, which have no format; a 0.2 theme needs no migration");
+  const old = raw01;
+  const next: Dict = {};
+  const items: ReportItem[] = [];
+  const colours: ColourChange[] = [];
+  const rewrites: Record<string, number> = {};
+  const claimed = new Set<string>();
+  const below = new Set<string>();
+  const owned = new Set<string>();
+  const ownedBelow = new Set<string>();
+  /** 0.2 path (formatted) -> the 0.1 path (formatted) it was written from. */
+  const origin = new Map<string, string>();
+  const deltaE = options.deltaE ?? DEFAULT_DELTA_E;
+
+  /** The 0.1 path a 0.2 path comes from: the nearest written path at or above it, its rest appended; the path itself when nothing was written there. */
+  const sourceOf = (path02: string): string => {
+    for (let p = path02; ; ) {
+      const o = origin.get(p);
+      if (o !== undefined) return o + path02.slice(p.length);
+      const m = LAST.exec(p);
+      if (m === null) return path02;
+      p = p.slice(0, m.index);
+    }
+  };
+  const line = (path01: string): number | undefined => (options.locate === undefined ? undefined : options.locate(path01, "key")?.line);
+
+  const ctx: Ctx = {
+    old,
+    ...(options.file !== undefined && { file: options.file }),
+    ...(options.axes !== undefined && { axes: options.axes }),
+    deltaE,
+    set(path, value, from01) {
+      const p = norm(path);
+      if (p.length === 0) throw new Error("a pass wrote a path of no segments");
+      const shown = formatPath(p);
+      let clash = owned.has(key(p)) || ownedBelow.has(key(p));
+      for (let i = 1; i < p.length && !clash; i++) clash = owned.has(key(p.slice(0, i)));
+      if (clash) throw new Error(`two passes wrote the 0.2 path ${shown}: a pass must claim what it takes, and write each path once`);
+      let at = next;
+      for (let i = 0; i < p.length - 1; i++) {
+        const k = p[i]!;
+        const have = Object.prototype.hasOwnProperty.call(at, k) ? at[k] : undefined;
+        if (have === undefined) {
+          const fresh: Dict = {};
+          Object.defineProperty(at, k, { value: fresh, enumerable: true, writable: true, configurable: true });
+          at = fresh;
+        } else if (isObj(have)) at = have;
+        else throw new Error(`a pass wrote ${shown} below ${formatPath(p.slice(0, i + 1))}, which holds a value that is not an object`);
+      }
+      Object.defineProperty(at, p[p.length - 1]!, { value, enumerable: true, writable: true, configurable: true });
+      owned.add(key(p));
+      for (let i = 1; i < p.length; i++) ownedBelow.add(key(p.slice(0, i)));
+      origin.set(shown, from01 === undefined ? shown : formatPath(norm(from01)));
+    },
+    claim(path) {
+      let p = norm(path);
+      if (p.length === 0) throw new Error("a pass claimed a path of no segments");
+      // under an array the whole array is claimed: its elements are copied with it, never one by one
+      let cur: unknown = old;
+      for (let i = 0; i < p.length; i++) {
+        if (!isObj(cur) && !Array.isArray(cur)) break;
+        cur = (cur as Record<string, unknown>)[p[i]!];
+        if (Array.isArray(cur) && i < p.length - 1) {
+          p = p.slice(0, i + 1);
+          break;
+        }
+      }
+      claimed.add(key(p));
+      for (let i = 1; i < p.length; i++) below.add(key(p.slice(0, i)));
+    },
+    claimed(path) {
+      const p = norm(path);
+      for (let i = 1; i <= p.length; i++) if (claimed.has(key(p.slice(0, i)))) return true;
+      return false;
+    },
+    claimedBelow: (path) => below.has(key(norm(path))),
+    item(i) {
+      const path = typeof i.path === "string" ? i.path : formatPath(norm(i.path));
+      const from = i.from === undefined ? sourceOf(path) : formatPath(norm(i.from));
+      const ln = line(from);
+      items.push({ kind: i.kind, path, source: { ...(options.file !== undefined && { file: options.file }), ...(ln !== undefined && { line: ln }) }, what: i.what, fix: i.fix, entries: [...(i.entries ?? [])] });
+    },
+    rewrite(kind, n = 1) {
+      rewrites[kind] = (rewrites[kind] ?? 0) + n;
+    },
+    colour(row) {
+      if (row.deltaE > deltaE) colours.push(row);
+    },
+  };
+  for (const pass of passes) pass.run(ctx);
+
+  // the written theme says its grammar first, then keeps the order the author's file had; what a pass added that 0.1 did not have follows
+  const ordered: Dict = {};
+  const put = (k: string, v: unknown): void => void Object.defineProperty(ordered, k, { value: v, enumerable: true, writable: true, configurable: true });
+  put("format", 2);
+  for (const k of Object.keys(old)) if (Object.prototype.hasOwnProperty.call(next, k)) put(k, next[k]);
+  for (const k of Object.keys(next)) if (!Object.prototype.hasOwnProperty.call(ordered, k)) put(k, next[k]);
+
+  const file = options.file;
+  const sorted = orderItems(items);
+  return {
+    raw: clone(ordered),
+    report: renderReport({ ...(file !== undefined && { file }), items: sorted, colours, rewrites, deltaE }),
+    items: sorted,
+    messages: [],
+    colours,
+    rewrites,
+    sourceOf,
+  };
+}
+
+/** Migrates a 0.1 raw theme (plain data: a `ref("x")` is the `{ ref: "x" }` it returns) to a 0.2 one, with its report. Throws `MigrateUsageError` when the input is not a 0.1 theme. */
+export function migrate(raw01: unknown, options: MigrateOptions = {}): MigrateResult {
+  return migrateWith(PASSES, raw01, options);
+}

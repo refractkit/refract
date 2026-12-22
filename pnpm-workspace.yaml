@@ -19,6 +19,7 @@ packages:
   - "packages/refract-dtcg"
   - "packages/refract-dtcg-import"
   - "packages/refract-tools"
+  - "packages/refract-migrate"
   - "packages/refract-starter"
   - "packages/toy-adapter"
   - "packages/adapter-conformance"

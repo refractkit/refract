@@ -1,0 +1,44 @@
+{
+  "breakpoints": {
+    "sm": 576,
+    "md": 768,
+    "lg": 1024,
+    "xl": 1280
+  },
+  "layout": {
+    "spacing": {
+      "base": 16,
+      "variants": {
+        "compact": 8,
+        "relaxed": 32
+      },
+      "responsive": [
+        {
+          "breakpoint": "lg",
+          "target": "relaxed",
+          "base": 40
+        }
+      ]
+    },
+    "recipes": {
+      "padding": {
+        "card": {
+          "paddingY": "relaxed",
+          "paddingX": "relaxed"
+        }
+      }
+    }
+  },
+  "components": {
+    "recipes": {
+      "cards": {
+        "default": {
+          "layout": "padding.card",
+          "css": {
+            "background": "#fff"
+          }
+        }
+      }
+    }
+  }
+}

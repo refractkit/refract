@@ -1,0 +1,81 @@
+// The shapes `migrate` works with (step 215a): the report item of step 203 §3 (plus `check` and `unmigrated`, Q1179), the context a pass reads and writes, and the pass itself.
+
+/** The fixed word list of 203 §3, plus `check` (an error of core's check of the written theme) and `unmigrated` (a 0.1 key `carry` copied because no pass handled it yet), Q1179. */
+export const ITEM_KINDS = [
+  "overlap",
+  "changed-winner",
+  "two-parts",
+  "two-ancestors",
+  "ambiguous-ref",
+  "moded-no-base",
+  "no-curve",
+  "axis-guess",
+  "rename",
+  "utility",
+  "call-site",
+  "adapter",
+  "scoped-rules",
+  "check",
+  "unmigrated",
+] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+/** One decision of the report, as `--json` prints it. `source` is 0.1's position (`line` only for a JSON input). */
+export interface ReportItem {
+  kind: ItemKind;
+  /** The 0.2 path, formatted as core formats paths (`components.button.parts.root`). */
+  path: string;
+  source: { file?: string; line?: number };
+  what: string;
+  fix: string;
+  /** The entries a decision moves, listed under it. */
+  entries: string[];
+}
+
+/** A colour whose value changed by more than `--delta-e` (215b and later fill the table). */
+export interface ColourChange {
+  token: string;
+  /** `default`, or `<modifier>=<context>` joined by `,` (203 §1). */
+  cell: string;
+  from: string;
+  to: string;
+  deltaE: number;
+}
+
+/** The axis map (`--axes`): its shape is settled by 215b; here it is data that is carried and not read. */
+export type AxisMap = Record<string, unknown>;
+
+export type Dict = Record<string, unknown>;
+export type Segment = string | number;
+
+/** What a pass is given. A pass reads `old` (0.1, never changed), writes into the 0.2 theme through `set`, claims the 0.1 paths it handled, and says what it did to the report. */
+export interface Ctx {
+  /** The 0.1 theme. */
+  readonly old: Dict;
+  readonly file?: string;
+  readonly axes?: AxisMap;
+  readonly deltaE: number;
+  /**
+   * Writes `value` at a 0.2 path. The path becomes owned: writing it again, writing above or below an owned path, or writing below a value that is not an object throws (a pass's own bug, exit 70),
+   * so one pass can never silently replace another's output. `from01` is the 0.1 path the value comes from (the report's source line); without it the 0.2 path is taken as the 0.1 one, which
+   * is right for a copy. The value is the pass's to hand over: it is stored as it is.
+   */
+  set(path: readonly Segment[], value: unknown, from01?: readonly Segment[]): void;
+  /** Marks a 0.1 path (its whole subtree) as handled, so `carry` leaves it. A path under an array claims the array; a path of no segments throws. */
+  claim(path: readonly Segment[]): void;
+  /** Whether that path, or one above it, is claimed. */
+  claimed(path: readonly Segment[]): boolean;
+  /** Whether a path below that one is claimed (the path itself being not). */
+  claimedBelow(path: readonly Segment[]): boolean;
+  /** Adds a decision to the report. `from` is the 0.1 path the source line is taken from (default: the 0.1 path the 0.2 path was written from). */
+  item(item: { kind: ItemKind; path: readonly Segment[] | string; what: string; fix: string; entries?: readonly string[]; from?: readonly Segment[] }): void;
+  /** Counts one mechanical rewrite of the given kind (ADR 0009's rewrite kinds), `n` times. */
+  rewrite(kind: string, n?: number): void;
+  /** Adds a row to the colour table. */
+  colour(row: ColourChange): void;
+}
+
+export interface Pass {
+  name: string;
+  run(ctx: Ctx): void;
+}

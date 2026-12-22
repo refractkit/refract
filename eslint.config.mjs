@@ -49,14 +49,15 @@ const packageBlocks = [
     rx("^@refractkit/(?!core/(adapter|node|query|slots\\.json)$)[^/]+/", TOOL_MSG),
   ] }] } },
   // The starter's tests build the theme to prove it, and the DTCG importer's tests build an export to import back: they may also use core's `/build` (as the adapter tests do).
-  { files: pkgGlob(["refract-starter", "refract-dtcg-import"], "test"), rules: { "no-restricted-imports": ["error", { patterns: [
+  { files: pkgGlob(["refract-starter", "refract-dtcg-import", "refract-migrate"], "test"), rules: { "no-restricted-imports": ["error", { patterns: [
     rx("^@theme-registry/refract/(?!(adapter|build)$)", TOOL_MSG),
     rx("^@theme-registry/refract-[^/]+/", TOOL_MSG),
     rx("^@refractkit/(?!core/adapter$)[^/]+/", TOOL_MSG),
   ] }] } },
 ];
+// `refract migrate` checks the theme it wrote by building it (as `refract import` does, step 215a), and loads a JSON theme with core's `parseJson`: it may use `/build` too.
 // The DTCG importer checks a pin by building the pinned theme and comparing its model with the unpinned import's (step 211b, Q1164): it may use core's `/build` too.
-packageBlocks.push({ files: pkgGlob(["refract-dtcg-import"], "src"), rules: { "no-restricted-imports": ["error", { patterns: [
+packageBlocks.push({ files: pkgGlob(["refract-dtcg-import", "refract-migrate"], "src"), rules: { "no-restricted-imports": ["error", { patterns: [
   rx("^@theme-registry/refract/(?!(adapter|build|node|query|slots\\.json)$)", TOOL_MSG),
   rx("^@theme-registry/refract-[^/]+/", TOOL_MSG),
   rx("^@refractkit/(?!core/(adapter|build|node|query|slots\\.json)$)[^/]+/", TOOL_MSG),

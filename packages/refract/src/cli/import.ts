@@ -209,10 +209,12 @@ function writeAtomic(target: string, text: string): void {
   }
 }
 
-/** Whether two paths are one file (a symlink followed); false when either is not there. */
+/** Whether two paths are one file: the same device and inode (a symlink followed, and `A.JSON` for `a.json` on a disk that ignores case); false when either is not there. */
 const same = (a: string, b: string): boolean => {
   try {
-    return realpathSync(a) === realpathSync(b);
+    const x = statSync(a, { bigint: true });
+    const y = statSync(b, { bigint: true });
+    return x.dev === y.dev && x.ino === y.ino && x.ino !== BigInt(0);
   } catch {
     return false;
   }

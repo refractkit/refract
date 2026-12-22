@@ -11,6 +11,7 @@
       "@refractkit/dtcg",
       "@refractkit/dtcg-import",
       "@refractkit/tools",
+      "@refractkit/migrate",
       "@theme-registry/refract-styled-components",
       "@theme-registry/refract-mcp"
     ]

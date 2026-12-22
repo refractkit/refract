@@ -180,7 +180,7 @@ describe("4. the hook", () => {
   it("core code and every adapter package hold no domain branch", () => {
     // core, and the `src` of every other package under packages/ (the adapters and tools; a package with no `src` yet has nothing to branch in)
     const packages = fileURLToPath(new URL("../..", import.meta.url));
-    const roots = [fileURLToPath(new URL("../src/core", import.meta.url)), ...readdirSync(packages).filter((p) => p !== "refract" && p !== "theme-fixtures").map((p) => path.join(packages, p, "src"))].filter((d) => {
+    const roots = [fileURLToPath(new URL("../src/core", import.meta.url)), ...readdirSync(packages).filter((p) => p !== "refract" && p !== "theme-fixtures" && p !== "refract-migrate") /* migrate reads 0.1 themes, whose domains it must name (step 215a) */.map((p) => path.join(packages, p, "src"))].filter((d) => {
       try {
         return statSync(d).isDirectory();
       } catch {

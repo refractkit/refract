@@ -1,0 +1,285 @@
+// `refract migrate <file>` (ADR 0009 decision 5, ADR 0011 decision 8; step 215a, Q1178, Q1179).
+//
+//  - `refract migrate <file> [--axes <axes.json>] [--draft-axes] [--out <path>] [--format json|ts] [--force] [--delta-e <n>] [--json]`. The file is a 0.1 raw theme: `.json` (read with positions) or
+//    `.ts`, `.mts`, `.js`, `.mjs` (imported by Node; the default export, else the one exported object). `--axes`, `--draft-axes` and `--delta-e` are parsed here; the passes that read them come with
+//    215b and 217, and until then `--axes` and `--draft-axes` are `cli.not-yet` (exit 2).
+//  - The output is `--out` (default `theme.json`, or `theme.ts` with `--format ts`, in the current folder; the format is `--out`'s extension and must agree with `--format`), and `migrate-report.md`
+//    beside it. An existing output or report needs `--force`; the output is never the input. Both are written atomically.
+//  - The written theme goes through core's check (the build with no adapter, as `refract import` does). Both files are written even when the check has errors (the author fixes them): each error is a
+//    report item of kind `check`, and the exit code is 1. Exit 0 otherwise, 2 for a usage error, 70 for an internal error (the bin).
+//  - `--json`: one envelope on stdout, as every command prints it: `{ refract, command, ok, counts, messages, findings, result: { out, report, items } }`.
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { build, formatMessage } from "@theme-registry/refract/build";
+import type { Message } from "@theme-registry/refract/build";
+import { loadInput } from "./load.js";
+import { DEFAULT_DELTA_E, MigrateUsageError, migrate } from "./migrate.js";
+import { orderItems, renderReport } from "./report.js";
+import type { ReportItem } from "./types.js";
+
+export interface MigrateCliOptions {
+  cwd: string;
+  stdout: { write(text: string): unknown };
+  stderr: { write(text: string): unknown };
+}
+
+export const REPORT_FILE = "migrate-report.md";
+
+const HELP = `usage: refract migrate <file> [--axes <axes.json>] [--draft-axes] [--out <path>] [--format json|ts] [--force] [--delta-e <n>] [--json]
+
+Converts a 0.1 raw theme (JSON, or TS/JS with a default export) once into a 0.2 raw theme and writes migrate-report.md beside it, then checks the written theme.
+  --axes <file>    the axis map for components (not built yet)
+  --draft-axes     draft the axis map from the theme (not built yet)
+  --out <path>     the file to write; its extension (.json or .ts) is the format. Default: theme.json, or theme.ts with --format ts
+  --format <f>     json or ts (it must agree with --out's extension)
+  --force          replace an existing output or report
+  --delta-e <n>    the colour-change threshold of the report (default ${DEFAULT_DELTA_E.toFixed(1)})
+  --json           one JSON envelope on stdout
+The report lists what needs a decision, one checkbox each. Exit 1 when the written theme has check errors (both files are still written), 2 for a usage error.
+`;
+
+interface Flags {
+  file?: string;
+  axes?: string;
+  draftAxes: boolean;
+  out?: string;
+  format?: "json" | "ts";
+  force: boolean;
+  deltaE?: number;
+  json: boolean;
+}
+
+/** The flags; the first one it does not know, or a missing or bad value, is a string saying so. */
+function parse(args: readonly string[]): Flags | string {
+  const f: Flags = { draftAxes: false, force: false, json: false };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    const value = (name: string): string | undefined => (a === name ? args[++i] : a.slice(name.length + 1));
+    const is = (name: string): boolean => a === name || a.startsWith(`${name}=`);
+    if (a === "--force") f.force = true;
+    else if (a === "--json") f.json = true;
+    else if (a === "--draft-axes") f.draftAxes = true;
+    else if (is("--axes")) {
+      const v = value("--axes");
+      if (v === undefined || v === "" || v.startsWith("-")) return "--axes needs the path of the axis map (a JSON file)";
+      f.axes = v;
+    } else if (is("--out")) {
+      const v = value("--out");
+      if (v === undefined || v === "" || v.startsWith("-")) return "--out needs the path of the file to write";
+      f.out = v;
+    } else if (is("--format")) {
+      const v = value("--format");
+      if (v !== "json" && v !== "ts") return `--format takes json or ts${v === undefined ? "" : `, not ${v}`}`;
+      f.format = v;
+    } else if (is("--delta-e")) {
+      const v = value("--delta-e");
+      const n = v !== undefined && /^\d+(\.\d+)?$/.test(v) ? Number(v) : Number.NaN;
+      if (!Number.isFinite(n)) return `--delta-e takes a plain decimal number of 0 or more (3 or 2.5)${v === undefined ? "" : `, not ${v}`}`;
+      f.deltaE = n;
+    } else if (a.startsWith("-")) return `unknown option ${a}`;
+    else if (f.file === undefined) f.file = a;
+    else return `unexpected argument ${a}: migrate takes one file`;
+  }
+  return f;
+}
+
+/** This file's folder: `__dirname` of the CommonJS bin (and of the test runner); the ES build has none, and the current folder stands in (the version then reads "unknown"). */
+const HERE = typeof __dirname === "string" ? __dirname : process.cwd();
+const VERSION = ((): string => {
+  try {
+    return (JSON.parse(readFileSync(join(HERE, "..", "package.json"), "utf8")) as { version: string }).version;
+  } catch {
+    return "unknown";
+  }
+})();
+
+/** Core's package name, for the `import type` line of a TS output: read from the peer, never guessed. */
+function corePackage(): string {
+  const name = (createRequire(join(HERE, "x.js"))("@theme-registry/refract/package.json") as { name?: unknown }).name;
+  if (typeof name !== "string" || name === "") throw new Error("cannot read the package name of the core");
+  return name;
+}
+
+const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+/** A value as TS source: JSON with the keys that are names written bare, two spaces a level. `__proto__` is a computed key. */
+export function literal(v: unknown, indent = ""): string {
+  if (Array.isArray(v)) return v.length === 0 ? "[]" : `[\n${v.map((x) => `${indent}  ${literal(x, `${indent}  `)},`).join("\n")}\n${indent}]`;
+  if (typeof v === "object" && v !== null) {
+    const e = Object.entries(v).filter(([, x]) => x !== undefined);
+    const key = (k: string): string => (k === "__proto__" ? `[${JSON.stringify(k)}]` : IDENT.test(k) ? k : JSON.stringify(k));
+    return e.length === 0 ? "{}" : `{\n${e.map(([k, x]) => `${indent}  ${key(k)}: ${literal(x, `${indent}  `)},`).join("\n")}\n${indent}}`;
+  }
+  return JSON.stringify(v) ?? "null";
+}
+
+export const themeText = (raw: unknown, format: "json" | "ts", core: string): string =>
+  format === "json" ? `${JSON.stringify(raw, null, 2)}\n` : `import type { RawThemeInput } from "${core}";\n\nexport default ${literal(raw)} satisfies RawThemeInput;\n`;
+
+/** Writes a file atomically (a temporary file in the folder, then a rename). */
+function writeAtomic(target: string, text: string): void {
+  mkdirSync(dirname(target), { recursive: true });
+  const tmp = join(dirname(target), `.${basename(target)}.${process.pid}.tmp`);
+  try {
+    writeFileSync(tmp, text);
+    renameSync(tmp, target);
+  } catch (e) {
+    try {
+      unlinkSync(tmp);
+    } catch {
+      // never written
+    }
+    throw e;
+  }
+}
+
+/** Whether two paths are one file: the same device and inode (a symlink followed, and `A.JSON` for `a.json` on a disk that ignores case); false when either is not there. */
+const same = (a: string, b: string): boolean => {
+  try {
+    const x = statSync(a, { bigint: true });
+    const y = statSync(b, { bigint: true });
+    return x.dev === y.dev && x.ino === y.ino && x.ino !== 0n;
+  } catch {
+    return false;
+  }
+};
+const present = (p: string): boolean => {
+  try {
+    lstatSync(p);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const shownPath = (cwd: string, p: string): string => {
+  const r = relative(cwd, p).split(sep).join("/");
+  return r === "" ? "." : isAbsolute(r) || r.startsWith("..") ? p : r;
+};
+
+const usage = (problem: string, fix: string): Message => ({ code: "cli.usage", level: "error", path: "", problem, fix });
+const counts = (ms: readonly Message[]): { error: number; warning: number; note: number } => ({
+  error: ms.filter((m) => m.level === "error").length,
+  warning: ms.filter((m) => m.level === "warning").length,
+  note: ms.filter((m) => m.level === "note").length,
+});
+const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? "" : "s"}`;
+const countsLine = (c: { error: number; warning: number; note: number }): string => [plural(c.error, "error"), ...(c.warning > 0 ? [plural(c.warning, "warning")] : []), ...(c.note > 0 ? [plural(c.note, "note")] : [])].join(", ");
+
+/** The nearest folder above `cwd` (or itself) with a `package.json` or a `refract.config.*`; `cwd` when there is none. */
+function projectRoot(cwd: string): string {
+  for (let d = resolve(cwd); ; d = dirname(d)) {
+    if (existsSync(join(d, "package.json")) || readdirSync(d).some((f) => /^refract\.config\./.test(f))) return d;
+    if (dirname(d) === d) return resolve(cwd);
+  }
+}
+const inside = (root: string, file: string): boolean => file === root || file.startsWith(root + sep);
+const errorCode = (e: unknown): string => (typeof e === "object" && e !== null && typeof (e as { code?: unknown }).code === "string" ? (e as { code: string }).code : "error");
+
+/** `refract migrate <file> ...`: returns the exit code. */
+export async function runMigrate(args: readonly string[], o: MigrateCliOptions): Promise<number> {
+  if (args.includes("--help") || args.includes("-h")) {
+    o.stdout.write(HELP);
+    return 0;
+  }
+  const flags = parse(args);
+  const json = typeof flags === "string" ? args.includes("--json") : flags.json;
+  const finish = (code: number, messages: Message[], result?: unknown, summary?: string[], quiet = false): number => {
+    const c = counts(messages);
+    if (json) {
+      o.stdout.write(`${JSON.stringify({ refract: VERSION, command: "migrate", ok: code === 0, counts: c, messages, findings: [], ...(result !== undefined && code <= 1 && { result }) })}\n`);
+      return code;
+    }
+    // the check's errors are in the report, one item each: the terminal gets the counts and where to read them
+    for (const m of messages) if (!quiet || m.level !== "error") o.stderr.write(`${formatMessage(m)}\n`);
+    for (const line of summary ?? []) o.stdout.write(`${line}\n`);
+    if (code <= 1) o.stdout.write(`${countsLine(c)}\n`);
+    return code;
+  };
+  const stop = (problem: string, fix: string): number => finish(2, [usage(problem, fix)]);
+  if (typeof flags === "string") return stop(flags, "run refract migrate --help for the options");
+  if (flags.file === undefined) return stop("migrate needs the 0.1 raw theme to migrate", "write refract migrate <file>, for example refract migrate theme.raw.json");
+  if (flags.axes !== undefined && flags.draftAxes) return stop("--axes and --draft-axes together: one says the map, the other drafts it", "write --draft-axes to get a map to edit, then --axes <file> with the edited one");
+
+  const input = resolve(o.cwd, flags.file);
+  const shown = shownPath(o.cwd, input);
+  let st;
+  try {
+    st = statSync(input);
+  } catch {
+    return stop(`${flags.file} does not exist`, "pass the 0.1 raw theme to migrate");
+  }
+  if (!st.isFile()) return stop(`${flags.file} is not a file`, "pass the 0.1 raw theme to migrate (a JSON, TS or JS file)");
+
+  // the output: the format is `--out`'s extension (`--format` must agree), else json
+  const ext = flags.out === undefined ? undefined : extname(flags.out).toLowerCase();
+  const byExt = ext === ".ts" ? "ts" : ext === ".json" ? "json" : undefined;
+  if (flags.out !== undefined && byExt === undefined && flags.format === undefined) return stop(`--out ${flags.out} has no .json or .ts extension to take the format from`, "name the file theme.json or theme.ts, or write --format json|ts");
+  if (byExt !== undefined && flags.format !== undefined && flags.format !== byExt) return stop(`--format ${flags.format} does not agree with --out ${flags.out}`, `write --out with a .${flags.format} name, or drop --format`);
+  const format = byExt ?? flags.format ?? "json";
+  const outPath = resolve(o.cwd, flags.out ?? `theme.${format}`);
+  const reportPath = join(dirname(outPath), REPORT_FILE);
+  const out = shownPath(o.cwd, outPath);
+  const reportShown = shownPath(o.cwd, reportPath);
+  if (outPath === input || same(outPath, input)) return stop(`--out is the file being migrated (${out})`, "write --out <another file>");
+  if (reportPath === input || same(reportPath, input)) return stop(`the report would replace the file being migrated (${reportShown})`, "write --out <a file in another folder>");
+  if (outPath === reportPath || same(outPath, reportPath)) return stop(`--out ${out} is the report's own file`, `write --out with another name than ${REPORT_FILE}`);
+  if (!flags.force) {
+    for (const [p, s] of [[outPath, out], [reportPath, reportShown]] as const) if (present(p)) return stop(`${s} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another place");
+  }
+  if (flags.axes !== undefined || flags.draftAxes)
+    return finish(2, [{ code: "cli.not-yet", level: "error", path: "", problem: `${flags.axes !== undefined ? "--axes" : "--draft-axes"} is not built yet: components are not migrated`, fix: "run refract migrate without it: components are listed as not built yet and copied as they are" }]);
+
+  const loaded = await loadInput(input, shown);
+  if ("problem" in loaded) return finish(2, [...(loaded.messages ?? []), usage(loaded.problem, loaded.fix)]);
+  // the report names the input as the output folder sees it; one outside that folder is named by its file name alone (a machine's paths stay out of a file that is committed)
+  const rel = relative(dirname(outPath), input).split(sep).join("/");
+  const named = rel.startsWith("..") || isAbsolute(rel) ? basename(input) : rel;
+  const options = { file: named, ...(flags.deltaE !== undefined && { deltaE: flags.deltaE }), ...(loaded.locate !== undefined && { locate: loaded.locate }) };
+  let result;
+  try {
+    result = migrate(loaded.data, options);
+  } catch (e) {
+    if (e instanceof MigrateUsageError) return stop(`${shown}: ${e.message}`, e.fix);
+    throw e;
+  }
+
+  const items: ReportItem[] = [...result.items];
+  if (loaded.config !== undefined) {
+    const shownKeys = loaded.config.slice(0, 4).join(", ") + (loaded.config.length > 4 ? ", ..." : "");
+    items.push({ kind: "unmigrated", path: "(config)", source: { file: named }, what: `the build config (${shownKeys}) around the raw theme migrates in a later release of migrate`, fix: "only its raw theme is migrated: write the 0.2 config (refract.config.ts) by hand", entries: [] });
+  }
+  // core's check of the written theme (the build with no adapter): its errors are report items, and the files are still written
+  const messages: Message[] = [];
+  try {
+    const built = await build(result.raw, { prefix: "df", adapters: [] } as never, { json: format === "json", adapters: [], file: outPath } as never);
+    for (const m of built.messages) {
+      if (m.level !== "error") continue;
+      const fix = m.fix ?? "fix it in the written theme";
+      messages.push({ ...m, fix, file: out });
+      const line = loaded.locate?.(result.sourceOf(m.path), "key")?.line;
+      items.push({ kind: "check", path: m.path === "" ? "(theme)" : m.path, source: { file: named, ...(line !== undefined && { line }) }, what: m.problem, fix, entries: [] });
+    }
+  } catch (e) {
+    const problem = `the written theme could not be checked: ${e instanceof Error ? e.message : String(e)}`;
+    messages.push({ code: "migrate.check-failed", level: "error", path: "", problem, fix: "report it", file: out });
+    items.push({ kind: "check", path: "(theme)", source: { file: named }, what: problem, fix: "report it", entries: [] });
+  }
+  const ordered = orderItems(items);
+  const report = renderReport({ file: named, items: ordered, colours: result.colours, rewrites: result.rewrites, deltaE: options.deltaE ?? DEFAULT_DELTA_E });
+  const text = themeText(result.raw, format, format === "ts" ? corePackage() : "");
+  const written: string[] = [];
+  for (const [path, shownAs, content] of [[outPath, out, text], [reportPath, reportShown, report]] as const) {
+    try {
+      writeAtomic(path, content);
+      written.push(shownAs);
+    } catch (e) {
+      const done = written.length === 0 ? "nothing was written" : `${written.join(" and ")} was written`;
+      return finish(1, [{ code: "cli.write-failed", level: "error", path: "", problem: `${shownAs} could not be written (${errorCode(e)}); ${done}`, fix: "check the folder's permissions and space, or write --out <path>" }]);
+    }
+  }
+  if (!inside(realpathSync(projectRoot(o.cwd)), realpathSync(dirname(outPath)))) messages.push({ code: "migrate.outside-project", level: "note", path: "", problem: `${out} is outside the project folder (${shownPath(o.cwd, projectRoot(o.cwd))})`, file: out });
+  const lines = [`wrote ${out} (${Buffer.byteLength(text)} bytes) and ${reportShown} from ${shown}`, report.split("\n")[2]!];
+  if (messages.some((m) => m.level === "error")) lines.push(`the written theme has check errors: see ${reportShown}`);
+  const code = messages.some((m) => m.level === "error") ? 1 : 0;
+  return finish(code, messages, { out, report: reportShown, items: ordered }, lines, true);
+}

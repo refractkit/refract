@@ -1,0 +1,119 @@
+{
+  "breakpoints": {
+    "sm": 576,
+    "md": 768,
+    "lg": 1024
+  },
+  "colors": {
+    "primary": {
+      "base": "#4dabf7",
+      "text": "#fff",
+      "variants": {
+        "dark": "#1c7ed6",
+        "light": "#a5d8ff"
+      }
+    },
+    "shadow": {
+      "base": "#000000",
+      "variants": {
+        "a10": {
+          "modifiers": [
+            {
+              "alpha": 10
+            }
+          ]
+        }
+      }
+    },
+    "recipes": {
+      "solid": {
+        "primary": {
+          "background": "primary",
+          "color": "primary.text",
+          "states": [
+            {
+              "state": "hover",
+              "background": "primary.dark"
+            },
+            {
+              "state": "disabled",
+              "background": "primary.light",
+              "color": "primary"
+            }
+          ],
+          "responsive": [
+            {
+              "breakpoint": "md",
+              "state": "hover",
+              "background": "primary.light"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "layout": {},
+  "effects": {
+    "shadow": {
+      "offsetY": 1,
+      "blur": 3,
+      "color": "colors.shadow.a10",
+      "variants": {
+        "lg": {
+          "offsetY": 10,
+          "blur": 20,
+          "color": "colors.shadow.a10"
+        }
+      }
+    },
+    "recipes": {
+      "card": {
+        "default": {
+          "boxShadow": "base",
+          "states": [
+            {
+              "state": "hover",
+              "boxShadow": "lg"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "borders": {
+    "radius": {
+      "base": 6,
+      "variants": {
+        "lg": 12
+      }
+    },
+    "recipes": {
+      "box": {
+        "default": {
+          "radius": "base"
+        }
+      }
+    }
+  },
+  "components": {
+    "recipes": {
+      "buttons": {
+        "primary": {
+          "colors": "solid.primary",
+          "css": {
+            "cursor": "pointer",
+            "border": "none"
+          },
+          "states": [
+            {
+              "state": "hover",
+              "css": {
+                "boxShadow": "0 6px 16px rgba(0,0,0,0.2)"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

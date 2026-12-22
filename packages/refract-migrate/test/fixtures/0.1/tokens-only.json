@@ -1,0 +1,19 @@
+{
+  "colors": {
+    "brand": "#6d28d9",
+    "ink": "#111827"
+  },
+  "typography": {
+    "fontSize": {
+      "sm": 14,
+      "md": 16
+    }
+  },
+  "layout": {
+    "spacing": {
+      "xs": 4,
+      "sm": 8,
+      "md": 16
+    }
+  }
+}
