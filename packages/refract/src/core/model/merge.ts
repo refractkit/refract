@@ -1109,7 +1109,8 @@ function normalizePath(p: string): string {
   }
   return `${q.startsWith("/") ? "/" : ""}${out.join("/")}`;
 }
-const dirname = (p: string): string => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
+/** The folder of a file path; `.` for a bare file name (a relative `extends` of `child.json` is read from the same folder, never from the root). */
+const dirname = (p: string): string => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) || "/" : ".");
 const FILE_SPEC = /^(\.{1,2}\/|\/)/;
 
 /**

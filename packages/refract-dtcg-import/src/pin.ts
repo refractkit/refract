@@ -364,11 +364,17 @@ interface View {
 const modeKey = (m: unknown): string => (isObj(m) ? Object.entries(m).map(([k, v]) => `${k}=${String(v)}`).sort().join(",") : JSON.stringify(m));
 const condKey = (c: unknown): string => (isObj(c) && Object.keys(c).length === 1 && isObj(c["mode"]) ? modeKey(c["mode"]) : JSON.stringify(c));
 
+/** How a pin's check reads a child theme's parent: the importer's `load`, and the file the raw theme will be written to (a relative `extends` is read from its folder). */
+export interface Via {
+  load: unknown;
+  file?: string;
+}
+
 /** The model of a raw theme as what each token shows in each cell (the default, each override, each cell of the table), or why it does not build. */
 async function viewOf(raw: Json, load: unknown): Promise<View> {
   let r: Awaited<ReturnType<BuildFn>>;
   try {
-    r = await (build as unknown as BuildFn)(raw, { prefix: "df", adapters: [] } as never, (load === undefined ? {} : { load }) as never);
+    r = await (build as unknown as BuildFn)(raw, { prefix: "df", adapters: [] } as never, (load === undefined ? {} : { load: (load as Via).load, ...((load as Via).file !== undefined && { file: (load as Via).file }) }) as never);
   } catch (e) {
     return { error: `the build threw: ${(e as Error).message}`, tokens: new Map() };
   }

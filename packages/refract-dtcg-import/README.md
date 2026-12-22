@@ -13,7 +13,7 @@ const { raw, messages, themes } = await fromDTCG({
 ```
 
 - `fromDTCG` is async: it builds the pinned raw theme to check every pin (see "An edit is pinned"), through core's `@theme-registry/refract/build`, the peer dependency. Nothing else of the import needs a build.
-- `options.load`: how a child theme's `extends` parent is read, as core's `load` build option does (`({ name }) => raw theme`). A pin in a child is checked by building it, so without `load` a child's edits are not pinned.
+- `options.load`: how a child theme's `extends` parent is read, as core's `load` build option does (a target `{ kind: "file", path }` or `{ kind: "package", name }` to a raw theme, or `{ theme, format }`). `options.file`: the file the raw theme will be written to, for a relative `extends`. A pin in a child is checked by building it, so without `load` a child's edits are not pinned.
 - `options.groupMapping`: places a group of a file without the profile by hand (see "A file without the profile").
 - `input.files`: each file by the name the resolver's `$ref`s use, parsed or as JSON text. `input.resolver` is optional;
   without it the importer reads `files["resolver.json"]`.
@@ -26,6 +26,18 @@ const { raw, messages, themes } = await fromDTCG({
 
 The package's `package.json` declares the importer for the CLI (ADR 0009 decision 3):
 `"refract": { "importers": [{ "kind": "dtcg", "patterns": ["*.tokens.json", "*.resolver.json", "resolver.json"] }] }`.
+
+## From the command line
+
+`refract import <file>` (core's verb, ADR 0009 decision 3) runs this importer when the file's name matches a pattern above (`--with dtcg` runs it on any file) and writes the raw theme it returns:
+
+- The output is `theme.json` (or `theme.ts` with `--format ts`), the names `refract build` reads; `--out <path>` names another file and its extension (`.json` or `.ts`) is the format. An existing file is kept unless `--force`.
+- The input is the resolver and every file its `$ref`s name: relative paths to regular files inside the project, at most 50 MB each. An absolute path or a URL is refused.
+- `options.load` is the loader `refract build` uses for `extends` (a relative file, a package and its subpath exports), and `options.file` is the file the raw theme is written to, so a child theme's relative `extends` is read from there. A child's `extends` is kept as the export recorded it: write the child beside its parent, or the check that runs before the write says the parent is not found.
+- Core's check runs on the raw theme before it is written; a message with level error (the importer's or the check's) writes nothing and exits 1. Each pin prints a line with its `unpin`.
+- A `themes` child is written beside the output as `theme.<name>.json`, and the line to add to `themes` in `refract.config.ts` is printed. Nothing is written into the config.
+
+The way back is `refract export dtcg`: a build of the config's dtcg adapter instances.
 
 ## A file with Refract's profile
 
@@ -58,7 +70,7 @@ asks you to add one.
 | `import.bad-json` | error | a file is not valid JSON (`path`: `files.<name>`) |
 | `import.bad-file` | error | a file is not a JSON object |
 | `import.missing-file` | error | the resolver names a file the input doesn't have (once per file) |
-| `import.profile-version` | error | the profile is not version 2 (`refract migrate` upgrades version 1) |
+| `import.profile-version` | error | the profile is not version 2, or the file carries 0.1's profile (`com.theme-registry.refract.profile`, version 1): `refract migrate` (coming in 0.2.x) upgrades it |
 | `import.no-base` | error | the resolver has no `sets.base` (a file with the profile) |
 | `import.bad-path` | error | a key or a profile path goes through `__proto__`, `constructor` or `prototype`; nothing is imported |
 | `import.extends-imported` | warning | a child theme extended an object: there is no `extends` to write |

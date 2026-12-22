@@ -15,6 +15,7 @@ import { coreClaims, packageDir } from "./commands.js";
 import { CONFIG_FILES, loadConfig } from "./config.js";
 import type { LoadedConfig } from "./config.js";
 import { importConfigModule } from "./load-module.js";
+import { makeLoad } from "./extends-loader.js";
 import { startLoader } from "./fresh-loader.js";
 import { expandIncludes } from "./include.js";
 import { judged, makeNearest, merged, printedOf } from "./nearest.js";
@@ -503,6 +504,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       ...(only !== undefined && only.instances.length > 0 && { instances: only.instances }),
       theme: t.name,
       dir: cwd,
+      load: makeLoad(cwd),
       scoped,
       adapters,
       json: src.json,

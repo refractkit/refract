@@ -26,6 +26,8 @@ export interface ImportOptions {
   groupMapping?: GroupMapping;
   /** Reads a child theme's `extends` parent, as core's `load` build option does (`{ name }` of the target, the parent's raw theme or a promise of it). A pin in a child theme is checked by building it, so without this a child's edit is not pinned. */
   load?: (target: { name: string }) => unknown;
+  /** The file the raw theme will be written to: a child theme's relative `extends` is read from its folder, and the pin check builds with it as the theme's file. */
+  file?: string;
 }
 export type { GroupMapping, Edit, Pin };
 
@@ -52,6 +54,10 @@ export interface ImportResult {
   pins?: Pin[];
 }
 
+/** The key of 0.1's profile: a file that has it and not the 0.2 key is a version 1 file. */
+const V1_PROFILE = "com.theme-registry.refract.profile";
+/** Whether `key` is a key anywhere in `v`. */
+const hasKey = (v: unknown, key: string): boolean => (Array.isArray(v) ? v.some((x) => hasKey(x, key)) : isObj(v) && (key in v || Object.values(v).some((x) => hasKey(x, key))));
 /** A key no import writes: it would reach an object's prototype (`__proto__`) or its constructor. */
 const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 /** The first key anywhere in `v` that is one of `BAD_KEYS`, with its path. */
@@ -140,6 +146,11 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
       bad("import.bad-path", `files.${name}`, `\`${name}\` has the key \`${k}\`, which reaches an object's prototype`, "remove the key");
       return undefined;
     }
+    // 0.1's profile (`com.theme-registry.refract.profile`, version 1) is read by the 0.1 → 0.2 transform, not here; 0.1 wrote it on the document's one file or on groups and tokens, so any depth of any file counts
+    if (hasKey(d, V1_PROFILE)) {
+      bad("import.profile-version", `files.${name}`, `\`${name}\` carries the 0.1 profile (\`${V1_PROFILE}\`, version 1), this importer reads version 2`, "upgrade the file with `refract migrate` (coming in 0.2.x), then import the result");
+      return undefined;
+    }
     return d;
   };
   const resolverIn = input.resolver ?? input.files["resolver.json"];
@@ -171,7 +182,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     return { raw: importTokens(isResolver ? { resolver, file } : { single: resolver, file }, options.groupMapping, messages), messages };
   }
   if (root["version"] !== 2)
-    return bad("import.profile-version", "", `the profile is version ${String(root["version"])}, this importer reads version 2`, "upgrade a version 1 file with `refract migrate`, or use the importer that wrote it");
+    return bad("import.profile-version", "", `the profile is version ${String(root["version"])}, this importer reads version 2`, "upgrade a version 1 file with `refract migrate` (coming in 0.2.x), or use the importer that wrote it");
 
   const themes = isObj(root["children"])
     ? Object.fromEntries(
@@ -191,7 +202,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
   /** Keeps the edits the raw theme does not take: each readable one is written into the raw theme when the pin is verified (a build, compared cell by cell), and its `import.edited` becomes an `import.pinned`; the summary counts them. */
   const pin = async (raw: Json): Promise<Json> => {
     if (edits.length === 0) return raw;
-    const done = await pinEdits(raw, edits, resolver, input.files, options.load, isObj(root["own"]));
+    const done = await pinEdits(raw, edits, resolver, input.files, options.load === undefined ? undefined : { load: options.load, ...(options.file !== undefined && { file: options.file }) }, isObj(root["own"]));
     pins = done.pins;
     for (const e of done.reverted.keys()) e.applied = false;
     const key = (e: Edit): string => `${e.raw}\0${editText(e)}`;

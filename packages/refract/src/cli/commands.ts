@@ -29,7 +29,7 @@ export const FIRST_PARTY: Readonly<Record<string, string>> = {
 };
 
 /** The commands core's own bin runs, and the ones it will run later (said `cli.not-yet` until then). */
-export const CORE_COMMANDS: readonly string[] = ["init", "build", "check", "dev"];
+export const CORE_COMMANDS: readonly string[] = ["init", "build", "check", "dev", "import", "export"];
 
 const readJson = (file: string): Record<string, unknown> | undefined => {
   try {
@@ -75,6 +75,65 @@ function describe(name: string, dir: string): CommandPackage | undefined {
   const abs = resolve(dir, rel);
   // a package's bin stays inside the package: `"../../x"` would run a file the package does not own
   return abs.startsWith(resolve(dir) + sep) ? { name, commands: list, bin: abs } : { name, commands: list, binOutside: rel };
+}
+
+/** One importer an installed package declares in `"refract": { "importers": [{ "kind", "patterns" }] }` (ADR 0009 decision 3, Q265). */
+export interface ImporterEntry {
+  /** The package that declares it. */
+  name: string;
+  /** The package's folder. */
+  dir: string;
+  kind: string;
+  /** Basename globs, `*` only. */
+  patterns: readonly string[];
+}
+
+/** Every importer the project's direct dependencies declare, in the order `package.json` lists the packages. A package that is not installed or declares none adds nothing. */
+export function importers(dir: string): ImporterEntry[] {
+  const json = readJson(join(dir, "package.json"));
+  if (json === undefined) return [];
+  const names = new Set<string>();
+  for (const key of ["dependencies", "devDependencies"]) {
+    const deps = json[key];
+    if (typeof deps === "object" && deps !== null) for (const n of Object.keys(deps)) names.add(n);
+  }
+  const found: ImporterEntry[] = [];
+  for (const name of names) {
+    const where = packageDir(dir, name);
+    const field = where === undefined ? undefined : readJson(join(where, "package.json"))?.["refract"];
+    const list = typeof field === "object" && field !== null ? (field as Record<string, unknown>)["importers"] : undefined;
+    if (where === undefined || !Array.isArray(list)) continue;
+    for (const e of list) {
+      if (typeof e !== "object" || e === null) continue;
+      const { kind, patterns } = e as { kind?: unknown; patterns?: unknown };
+      if (typeof kind !== "string" || kind === "" || !Array.isArray(patterns)) continue;
+      found.push({ name, dir: where, kind, patterns: patterns.filter((p): p is string => typeof p === "string" && p !== "") });
+    }
+  }
+  return found;
+}
+
+/** Whether a file's basename matches a pattern: `*` stands for any run of characters, everything else is itself. No regular expression: a run of stars is one, and the match backs up to the last star only, so it is linear in the pattern times the name. */
+export function matchesPattern(pattern: string, file: string): boolean {
+  const p = pattern.replace(/\*+/g, "*");
+  let pi = 0;
+  let si = 0;
+  let star = -1;
+  let mark = 0;
+  while (si < file.length) {
+    if (pi < p.length && p[pi] === "*") {
+      star = pi++;
+      mark = si;
+    } else if (pi < p.length && p[pi] === file[si]) {
+      pi++;
+      si++;
+    } else if (star >= 0) {
+      pi = star + 1;
+      si = ++mark;
+    } else return false;
+  }
+  while (p[pi] === "*") pi++;
+  return pi === p.length;
 }
 
 /** Every installed package among the project's direct dependencies that declares commands, in the order `package.json` lists them. */

@@ -9,7 +9,7 @@ The **DTCG adapter** for refract, 0.2, token part (experimental until M2.1). It 
 export default { adapters: [{ use: "dtcg" }] };
 ```
 
-`refract build` writes `<out>/dtcg/` (the package's `./dtcg/*`; a second instance writes under its own name):
+`refract build` writes `<out>/dtcg/` (the package's `./dtcg/*`; a second instance writes under its own name); `refract export dtcg` is the same as `refract build --only dtcg`, and `refract import <out>/dtcg/resolver.json` (with `@refractkit/dtcg-import`) reads it back to a raw theme:
 
 - `resolver.json`: `{ version: "2025.10", sets: { base }, modifiers, resolutionOrder }`. Each registry mode is a modifier, in registry
   order: its values are the contexts, its `default` is the modifier's `default` (an on/off mode has the contexts `"false"` and `"true"`),

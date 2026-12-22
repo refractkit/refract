@@ -120,6 +120,11 @@ describe("what it cannot read is a message", () => {
     expect(await codes({ "resolver.json": resolver, "tokens.json": [] })).toEqual(["import.bad-file files.tokens.json"]);
     expect(await codes({ "resolver.json": { ...resolver, sets: {} } })).toEqual(["import.no-base sets.base"]);
     expect(await codes({ "resolver.json": { ...resolver, $extensions: { "com.refractkit.profile": { version: 1 } } } })).toEqual(["import.profile-version "]);
+    // 0.1's profile key (version 1) is a 0.1 file: it says `refract migrate`, in the resolver or in a token file
+    const v1 = { "com.theme-registry.refract.profile": { version: 1 } };
+    expect(await codes({ "resolver.json": { ...resolver, $extensions: v1 } })).toEqual(["import.profile-version files.resolver.json"]);
+    expect(await codes({ "resolver.json": { ...resolver, $extensions: { "com.refractkit.profile": { version: 2 } } }, "tokens.json": { $extensions: v1 } })).toContain("import.profile-version files.tokens.json");
+    expect((await fromDTCG({ files: { "tokens.json": { $extensions: v1 } } })).messages[0]!.fix).toContain("refract migrate");
     // a missing file is named once, however many times the resolver names it
     expect(await codes({ "resolver.json": { ...resolver, sets: { base: { sources: [{ $ref: "tokens.json" }, { $ref: "tokens.json" }] } } } })).toEqual(["import.missing-file files.tokens.json"]);
   });

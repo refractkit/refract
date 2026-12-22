@@ -60,6 +60,9 @@ import { listCommand } from "./nearest.js";
 import { runnerOf } from "./init.js";
 import type { LoadOptions } from "./project.js";
 import { runInit } from "./init.js";
+import { IMPORT_HELP, runImport } from "./import.js";
+import { EXPORT_HELP, runExport } from "./export.js";
+import type { LoadedConfig } from "./config.js";
 import type { InitHooks } from "./init.js";
 import { runWatch } from "./watch.js";
 import type { Sources, WatchDeps } from "./watch.js";
@@ -107,6 +110,8 @@ commands:
   dev          rebuild on every change of the theme and run a command: refract dev -- <command>
   check        build every theme in memory, print the messages and the project findings; write nothing
   init         detect the project, install the core and the CSS adapter, write theme.ts and run the first build (--dry-run, --starter, --force, --adapter <name>); in a monorepo --theme <folder> and --app <folder> (repeatable)
+  import       write the raw theme an installed importer reads from a file (refract import out/dtcg/resolver.json): theme.raw.json, or --format ts; --out <path>, --with <kind>, --force
+  export       refract export dtcg: build the project's dtcg adapter instance (refract build --only dtcg), into <out>/dtcg/
   other commands come from installed packages that declare them (for example @refractkit/tools: audit)
 
 options for build and check:
@@ -469,10 +474,12 @@ interface BuildContext {
   fix?: FixReport;
   /** `loadProject` (`./node`, Q1090): called with each theme the run built, with its result and the project's prefix. Used with `dry`. */
   config?: RefractConfig;
+  /** The messages the config's own load gave, when `config` was loaded by the caller (`export`). */
+  initial?: Message[];
   capture?: (theme: ResolvedTheme, result: BuildResult, prefix: string) => void;
 }
 
-async function runBuild(r: Run, args: readonly string[], o: MainOptions): Promise<number> {
+async function runBuild(r: Run, args: readonly string[], o: MainOptions, preloaded?: LoadedConfig): Promise<number> {
   const flags = buildFlags(args);
   if (typeof flags === "string") return finish(r, 2, [msg("cli.usage", flags, "run refract --help for the options")]);
   r.json = flags.json;
@@ -484,7 +491,7 @@ async function runBuild(r: Run, args: readonly string[], o: MainOptions): Promis
   if (flags.soft) r.soft = true;
   if (flags.watch) return runWatch(watchDeps(r, flags), o, undefined);
   // soft: a theme with errors writes nothing (the last output stays), as a watch run does
-  return buildOnce(r, flags, flags.check ? { check: true } : flags.soft ? { keepOnError: true } : {});
+  return buildOnce(r, flags, { ...(flags.check ? { check: true } : flags.soft ? { keepOnError: true } : {}), ...(preloaded?.config !== undefined && { config: preloaded.config, initial: preloaded.messages }) });
 }
 
 /** `refract check [--json] [--strict] [--only <n>]`: the build in memory, its messages and summary, and the project findings (step 193a). */
@@ -596,7 +603,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
       }
     }
   };
-  const project = await loadThemes(cwd, { ...(ctx.project === true && { appCss: true }), ...(onModel !== undefined && { onModel }), strict: flags.strict, only: flags.only, ...(ctx.readable !== undefined && { readable: ctx.readable }), ...(sources !== undefined && { sources }), ...(r.watch !== undefined && { trigger: r.watch.trigger }), ...(ctx.fix !== undefined && { initial: ctx.fix.messages }) });
+  const project = await loadThemes(cwd, { ...(ctx.project === true && { appCss: true }), ...(onModel !== undefined && { onModel }), strict: flags.strict, only: flags.only, ...(ctx.readable !== undefined && { readable: ctx.readable }), ...(sources !== undefined && { sources }), ...(r.watch !== undefined && { trigger: r.watch.trigger }), ...(ctx.config !== undefined && { config: ctx.config }), ...((ctx.fix !== undefined || ctx.initial !== undefined) && { initial: ctx.fix?.messages ?? ctx.initial }) });
   // soft: a missing theme or a config that does not load is a warning too (the code 2 becomes 1, which soft turns into 0)
   if ("stop" in project) return finish(r, r.soft === true ? 1 : project.stop.code, project.stop.messages);
   const { messages, seen, rc, only, built, results, summaries, packageJson, contentLine, scanNote, declarations, dir: configDir } = project;
@@ -880,7 +887,7 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
     }
     if (command.startsWith("-")) return finish(r, 2, [msg("cli.usage", `unknown option ${command}`, "run refract --help")]);
     if (CORE_COMMANDS.includes(command) && (rest.includes("--help") || rest.includes("-h"))) {
-      o.stdout.write(HELP);
+      o.stdout.write(command === "import" ? IMPORT_HELP : command === "export" ? EXPORT_HELP : HELP);
       return 0;
     }
     if (command === "build") {
@@ -900,6 +907,14 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
         return { code, envelope: JSON.parse(out) as unknown };
       };
       return await withSignals(o, () => runInit(rest, o, { json: r.json, finish: (code, messages, result) => finish(r, code, messages, result), build }));
+    }
+    if (command === "import") {
+      r.json = rest.includes("--json");
+      return await runImport(rest, o.cwd, { json: r.json, finish: (code, messages, result, summary) => finish(r, code, messages, result, summary), core: corePackageName });
+    }
+    if (command === "export") {
+      r.json = rest.includes("--json");
+      return await withSignals(o, () => runExport(rest, o.cwd, (a, loaded) => runBuild(r, a, o, loaded), (code, messages) => finish(r, code, messages)));
     }
     const found = lookup(o.cwd, command);
     r.json = rest.includes("--json");
