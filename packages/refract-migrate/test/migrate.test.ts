@@ -66,7 +66,8 @@ describe("1. a theme of plain literal tokens", () => {
   });
 });
 
-const EXIT: Record<string, number> = { layout: 1, responsiveComponents: 1, statesTheme: 1 };
+// responsiveComponents builds clean since 217 (its components were its only check errors)
+const EXIT: Record<string, number> = { layout: 1, responsiveComponents: 0, statesTheme: 1 };
 describe("2. a theme with components, breakpoints and globals (reactSc)", () => {
   it("copies what no pass handles, lists each once as unmigrated, lists the check's errors as check items, exits 1, and is deterministic", async () => {
     const dir = temp({ "reactSc.json": fixture("reactSc") });
@@ -77,9 +78,10 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
     const items = env.result.items;
     const unmigrated = items.filter((i) => i.kind === "unmigrated").map((i) => i.path);
     // the top-level keys no pass took, and each 0.1-only key inside a copied domain (variants, recipes, ...)
-    expect(unmigrated.filter((p) => !p.includes("."))).toEqual(["breakpoints", "components", "globals"]);
+    expect(unmigrated.filter((p) => !p.includes("."))).toEqual(["breakpoints", "globals"]);
     expect(unmigrated).toContain("effects.shadow.variants");
-    expect(unmigrated).toContain("typography.recipes");
+    // the components pass (217) takes the components and the domains' recipes
+    expect(unmigrated.filter((p) => p.startsWith("components") || p.includes("recipes"))).toEqual([]);
     // the values pass took the colours' variants
     expect(unmigrated).not.toContain("colors.primary.variants");
     expect(new Set(unmigrated).size).toBe(unmigrated.length);
@@ -88,7 +90,7 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
     const report = read(dir, "migrate-report.md");
     expect(report).toContain("## Decisions to make");
     expect(report).toContain("## Not built yet");
-    expect(report.match(/- \[ \] unmigrated: components /g)).toHaveLength(1);
+    expect(report.match(/- \[ \] unmigrated: globals /g)).toHaveLength(1);
     // a check error under a 0.1-only key is "not built yet"; one elsewhere is a decision
     const [decisions, unbuilt] = [report.slice(report.indexOf("## Decisions to make"), report.indexOf("## Not built yet")), report.slice(report.indexOf("## Not built yet"))];
     expect(unbuilt).toContain("- [ ] check: effects.shadow.variants (reactSc.json:185) —");
@@ -99,7 +101,7 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
     // the carried subtrees are in the written theme
     const theme = JSON.parse(read(dir, "theme.json")) as Record<string, unknown>;
     const old = JSON.parse(fixture("reactSc")) as Record<string, unknown>;
-    expect(theme["components"]).toEqual(old["components"]);
+    expect(Object.keys(theme["components"] as object)).toEqual(Object.keys((old["components"] as { recipes: object }).recipes));
     expect(theme["globals"]).toEqual(old["globals"]);
     expect(theme["breakpoints"]).toEqual(old["breakpoints"]);
     // the same bytes on two runs
@@ -114,14 +116,18 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
       const r = await run(dir, `${name}.json`, "--json");
       const { result } = JSON.parse(r.out) as { result: { items: ReportItem[] } };
       const old = JSON.parse(fixture(name)) as Record<string, unknown>;
-      const expected = Object.keys(old).filter((k) => !["colors", "typography", "layout", "borders", "effects", "animation"].includes(k));
+      // the token domains, and the components (217), are passes'
+      const expected = Object.keys(old).filter((k) => !["colors", "typography", "layout", "borders", "effects", "animation", "components"].includes(k));
       expect(result.items.filter((i) => i.kind === "unmigrated" && !i.path.includes(".")).map((i) => i.path)).toEqual(expected.sort());
       // what each fixture does: the exit code, and every domain it has copied as it is
       expect(r.code, name).toBe(EXIT[name]);
       const theme = JSON.parse(read(dir, "theme.json")) as Record<string, unknown>;
       for (const k of Object.keys(old)) {
         // a token domain's tokens are rewritten by the values pass (216a): the same tokens, in the same order; the rest is copied as it is
-        if (TOKEN_DOMAINS.includes(k)) expect(Object.keys(theme[k] as object), `${name}.${k}`).toEqual(Object.keys(old[k] as object));
+        // (a domain's `recipes` are its `mixins` since 217, in the same place)
+        const tokens = (o: object): string[] => Object.keys(o).map((t) => (t === "recipes" ? "mixins" : t));
+        if (TOKEN_DOMAINS.includes(k)) expect(Object.keys(theme[k] as object), `${name}.${k}`).toEqual(tokens(old[k] as object));
+        else if (k === "components") expect(Object.keys(theme[k] as object), `${name}.${k}`).toEqual(Object.keys((old[k] as { recipes: object }).recipes));
         else expect(theme[k], `${name}.${k}`).toEqual(old[k]);
       }
     }
@@ -476,9 +482,9 @@ describe("6. the review's fixes", () => {
   });
 
   it("domains lists each 0.1-only key it copies, and a check error under one is not built yet, not a decision", () => {
-    // a variant the values pass cannot read keeps its token as it is, and a responsive entry it cannot read stays in a token it rewrites
+    // a variant the values pass cannot read keeps its token as it is, and a responsive entry it cannot read stays in a token it rewrites (the recipes are mixins since 217)
     const r = migrate({ colors: { primary: { base: "#fff", variants: { dark: { mix: 1 } } }, recipes: { solid: {} } }, layout: { spacing: { base: 8, responsive: [{ breakpoint: "sm", orientation: "landscape", base: 4 }] } } });
-    expect(r.items.map((i) => `${i.kind}:${i.path}`)).toEqual(["unmigrated:colors.primary.variants", "unmigrated:colors.recipes", "unmigrated:layout.spacing.responsive"]);
+    expect(r.items.map((i) => `${i.kind}:${i.path}`)).toEqual(["unmigrated:colors.primary.variants", "unmigrated:layout.spacing.responsive"]);
     const check: ReportItem = { kind: "check", path: "colors.primary.variants", source: {}, what: "w", fix: "f", entries: [] };
     const text = renderReport({ deltaE: 2, items: [...r.items, check, { ...check, path: "colors.primary" }] });
     expect(text.slice(text.indexOf("## Decisions to make"), text.indexOf("## Not built yet"))).toContain("check: colors.primary ");

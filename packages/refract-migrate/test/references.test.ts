@@ -4,10 +4,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { build } from "@theme-registry/refract/build";
 import { parseJson } from "@theme-registry/refract/build";
-import { migrate, migrateWith, PASSES, renamesOf, renderReport } from "../src/index.ts";
+import { migrateWith, PASSES, renamesOf, renderReport } from "../src/index.ts";
+import { migrate as migrateAll } from "../src/index.ts";
 import type { Pass } from "../src/index.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+// 216b's tests read the references inside 0.1's recipes as written: they run every pass but `components` (217), which makes the recipes mixins; the last describe checks the same references reach them.
+const BEFORE_217 = PASSES.filter((p) => p.name !== "components");
+const migrate = (t: R, o: Parameters<typeof migrateAll>[1] = {}): ReturnType<typeof migrateAll> => migrateWith(BEFORE_217, t, o);
 const text = readFileSync(`${__dirname}/fixtures/0.1/references.json`, "utf8");
 const fixture = (): R => JSON.parse(text) as R;
 const errorsOf = async (raw: unknown): Promise<string[]> => {
@@ -173,8 +177,19 @@ describe("4. the finishing pass", () => {
     expect(migrateWith([p], { a: { old: 1 } }, { file: "t.json", locate }).items[0]!.source.line).toBe(7);
   });
   it("references runs after carry, the same input gives the same output, and a theme with no reference to change is unchanged", () => {
-    expect(PASSES.map((p) => p.name)).toEqual(["values", "domains", "externals", "carry", "references"]);
+    expect(PASSES.map((p) => p.name)).toEqual(["values", "domains", "externals", "components", "carry", "references"]);
     expect(JSON.stringify(migrate(fixture()).raw)).toBe(JSON.stringify(migrate(fixture()).raw));
     expect(migrate({ colors: { a: "#ffffff", b: { base: "#000000", variants: { x: "#111111" } } } }).rewrites["reference"]).toBeUndefined();
+  });
+});
+
+describe("5. with the components pass (217)", () => {
+  it("the references reach the mixins and the components, renamed", () => {
+    const raw = migrateAll(fixture()).raw as R;
+    expect(raw.colors.mixins.solid.primary.css).toMatchObject({ background: { ref: "colors.brand" }, color: { ref: "colors.brand.text" }, borderColor: { ref: "colors.brand-complement" }, outlineColor: "white", fill: "900" });
+    expect(raw.typography.mixins.heading.h1.css).toMatchObject({ fontSize: { ref: "typography.fontSize.3xl" }, fontFamily: { ref: "typography.fontFamily" } });
+    expect(raw.layout.mixins.padding.card.css).toMatchObject({ paddingBlock: { ref: "layout.spacing.md" }, gap: { ref: "layout.spacing" } });
+    expect(JSON.stringify(raw.components)).toContain('"ref":"colors.brand-complement"');
+    expect(JSON.stringify(raw.components)).not.toContain("colors.brand.complement");
   });
 });

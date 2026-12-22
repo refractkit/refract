@@ -35,7 +35,9 @@ export const varyingName = (property: string): string => {
 function combos(modes: readonly string[], context: Context): Record<string, string | boolean>[] {
   let out: Record<string, string | boolean>[] = [{}];
   for (const m of modes) {
-    const info = context.modes[m]!;
+    // a mode nothing declares is the registry check's error (build.mode-unknown): it adds no combination here
+    const info = context.modes[m];
+    if (info === undefined) continue;
     const values: (string | boolean)[] = info.kind === "values" ? [...info.values] : [true, false];
     out = out.flatMap((c) => values.map((v) => ({ ...c, [m]: v })));
   }

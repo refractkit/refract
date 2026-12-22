@@ -304,9 +304,10 @@ describe("6. the pass shares the domains with `domains`", () => {
   it("a token the values pass writes is not copied again, and an untouched one is copied once with its 0.1-only keys listed", () => {
     const out = migrate({ colors: { a: { base: "#fff", variants: { x: "#000" } }, plain: "#111", recipes: { solid: {} } } });
     const colors = out.raw["colors"] as R;
-    expect(Object.keys(colors)).toEqual(["a", "plain", "recipes"]);
+    // the recipes are the components pass's (217): an empty group is an empty mixin group
+    expect(Object.keys(colors)).toEqual(["a", "plain", "mixins"]);
     expect(colors.a).toEqual({ base: "#fff", x: "#000" });
-    expect(out.items.map((i) => `${i.kind}:${i.path}`)).toEqual(["unmigrated:colors.recipes"]);
+    expect(out.items.map((i) => `${i.kind}:${i.path}`)).toEqual([]);
   });
 });
 

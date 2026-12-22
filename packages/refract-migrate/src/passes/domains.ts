@@ -30,7 +30,8 @@ export const domains: Pass = {
         continue;
       }
       for (const [name, token] of Object.entries(v)) {
-        if (ctx.claimed([key, name])) continue;
+        // a domain's recipes are no token: the components pass makes them mixins (without it, carry copies them)
+        if (ctx.claimed([key, name]) || name === "recipes") continue;
         ctx.set([key, name], clone(token), [key, name]);
         ctx.claim([key, name]);
         const found: string[][] = [];

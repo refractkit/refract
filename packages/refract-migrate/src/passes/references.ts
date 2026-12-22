@@ -12,56 +12,11 @@
 // nothing is guessed. `{ external: "--x" }` is `{ var: "--x", ... }` (Q468); a path-form external stays (the parent's renames are not known).
 import { formatPath, isObj } from "../path.js";
 import { renamesOf } from "./values-colour.js";
-import { HARMONY_DEGREES } from "./values-colour.js";
+import { FIELD_TOKEN, NOT_FIELDS, tokenPaths } from "./recipe-fields.js";
 import { TOKEN_DOMAINS } from "./domains.js";
 import type { Ctx, Dict, Pass, Segment } from "../types.js";
 
-const GRAMMAR = ["base", "modes", "when", "ladder", "harmony", "scale", "palette", "live"];
-/** The recipe keys that are not a composition field (a condition, a swap, a scope, a block of raw CSS). */
-const NOT_FIELDS = ["breakpoint", "query", "state", "env", "variant", "target", "orientation", "mode", "container", "size", "css", "vars", "within"];
-/** A recipe field's token, by domain: `RecipeToken` of 0.1's `core/paths.ts`. The value is a variant of it (`"base"` is the token itself). */
-const FIELD_TOKEN: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  typography: Object.fromEntries(["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "fontStyle", "textTransform", "textDecoration", "textAlign"].map((f) => [f, `typography.${f}`])),
-  layout: { paddingY: "layout.spacing", paddingX: "layout.spacing", marginY: "layout.spacing", marginX: "layout.spacing", gap: "layout.spacing", width: "layout.sizes", minWidth: "layout.sizes", maxWidth: "layout.sizes", height: "layout.sizes", minHeight: "layout.sizes", maxHeight: "layout.sizes" },
-  effects: { boxShadow: "effects.shadow", backgroundImage: "effects.gradient", opacity: "effects.opacity", blur: "effects.blur", transition: "effects.transitions", zIndex: "effects.zIndex" },
-  animation: { duration: "animation.duration", easing: "animation.easing", delay: "animation.delay", keyframes: "animation.keyframes" },
-  borders: { width: "borders.width", style: "borders.style", offset: "borders.offset", radius: "borders.radius" },
-};
 const SHOWN = 8;
-
-/** Every token path the written theme holds, generated ones included (ladder steps, scale steps, harmony members and their ladders, children). */
-function tokenPaths(tree: Dict): Set<string> {
-  const out = new Set<string>();
-  const add = (path: string, tok: unknown, depth: number): void => {
-    out.add(path);
-    if (!isObj(tok)) return;
-    if (isObj(tok["ladder"]) && Array.isArray(tok["ladder"]["labels"])) for (const l of tok["ladder"]["labels"] as unknown[]) out.add(`${path}.${String(l)}`);
-    if (isObj(tok["scale"])) {
-      const sc = tok["scale"];
-      for (const n of Array.isArray(sc["steps"]) ? (sc["steps"] as unknown[]) : []) out.add(`${path}.${String(n)}`);
-      if (isObj(sc["factors"])) for (const n of Object.keys(sc["factors"])) out.add(`${path}.${n}`);
-      if (isObj(sc["at"])) for (const n of Object.keys(sc["at"])) out.add(`${path}.${n}`);
-    }
-    // a structured token's 0.1 `variants` are not migrated yet (they stay as written), and still name its variants
-    if (isObj(tok["variants"])) for (const k of Object.keys(tok["variants"])) out.add(`${path}.${k}`);
-    if (depth < 3) for (const [k, v] of Object.entries(tok)) if (!GRAMMAR.includes(k) && !k.startsWith("$")) add(`${path}.${k}`, v, depth + 1);
-  };
-  for (const domain of TOKEN_DOMAINS) {
-    const d = tree[domain];
-    if (!isObj(d)) continue;
-    for (const [name, tok] of Object.entries(d)) {
-      if (name === "recipes" || name === "lightness") continue;
-      add(`${domain}.${name}`, tok, 0);
-      if (domain === "colors" && isObj(tok) && tok["harmony"] !== undefined) {
-        for (const m of HARMONY_DEGREES(tok["harmony"]).keys()) {
-          out.add(`colors.${name}-${m}`);
-          if (isObj(tok["ladder"]) && Array.isArray(tok["ladder"]["labels"])) for (const l of tok["ladder"]["labels"] as unknown[]) out.add(`colors.${name}-${m}.${String(l)}`);
-        }
-      }
-    }
-  }
-  return out;
-}
 
 export const references: Pass = {
   name: "references",
@@ -194,6 +149,10 @@ export const references: Pass = {
       for (const [name, tok] of Object.entries(value)) {
         if (name === "recipes") {
           recipeFields(key, tok, [key, name]);
+          continue;
+        }
+        if (name === "mixins") {
+          walk(tok, [key, name], undefined);
           continue;
         }
         walk(tok, [key, name], `${key}.${name}`);

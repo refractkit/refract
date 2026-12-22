@@ -1,0 +1,53 @@
+{
+  "colors": {
+    "brand": "#6d28d9",
+    "ink": "#111111",
+    "white": "#ffffff",
+    "recipes": { "solid": { "brand": { "background": "brand", "color": "white", "states": [{ "state": "hover", "background": "ink" }] } } }
+  },
+  "typography": {
+    "fontSize": { "base": "16px", "variants": { "sm": "14px", "lg": "18px" } },
+    "recipes": { "button": { "md": { "fontSize": "base" }, "sm": { "fontSize": "sm" }, "lg": { "fontSize": "lg" } } }
+  },
+  "layout": {
+    "spacing": { "base": "8px", "variants": { "sm": "4px", "lg": "16px" }, "modes": [{ "mode": "size.sm", "base": "4px" }] },
+    "recipes": { "padding": { "button": { "paddingY": "sm", "paddingX": "lg" } } }
+  },
+  "components": {
+    "recipes": {
+      "button": {
+        "root": {
+          "colors": "solid.brand",
+          "typography": "button.md",
+          "layout": "padding.button",
+          "css": { "display": "inline-flex", "cursor": "pointer" },
+          "states": [
+            { "state": "disabled", "css": { "opacity": "0.5" } },
+            { "state": "aria-disabled", "css": { "opacity": "0.5" } },
+            { "state": "hover", "css": { "outline": "none" } },
+            { "state": "hover", "css": { "transform": "translateY(-1px)" } }
+          ],
+          "responsive": [{ "breakpoint": "md", "query": "min", "css": { "gap": "8px" } }],
+          "variants": {
+            "sm": { "typography": "button.sm", "css": { "padding": "4px", "cursor": "pointer" } },
+            "lg": { "typography": "button.lg", "css": { "padding": "12px" } }
+          }
+        },
+        "icon": { "css": { "width": "16px" } },
+        "square": { "css": { "aspectRatio": "1" } }
+      },
+      "alert": {
+        "info": { "css": { "display": "flex", "padding": "8px", "background": "#eeeeff" } },
+        "warning": { "css": { "display": "flex", "padding": "8px", "background": "#ffee99" } },
+        "danger": { "css": { "display": "flex", "padding": "8px", "background": "#ffdddd" } }
+      },
+      "chip": {
+        "root": { "css": { "display": "inline-flex" }, "variants": { "base": { "css": { "color": "black" } }, "subtle": { "css": { "color": "gray" } } } }
+      },
+      "rail": { "root": { "css": { "display": "flex" } }, "item": { "css": { "marginBlockStart": "auto" } } },
+      "step": { "root": { "css": { "padding": "8px" }, "states": [{ "mode": "size.sm", "css": { "padding": "4px" } }] } },
+      "tabs": { "root": { "css": { "display": "flex" }, "states": [{ "mode": "density.compact", "css": { "gap": "2px" } }] } }
+    }
+  },
+  "breakpoints": { "md": 768 }
+}

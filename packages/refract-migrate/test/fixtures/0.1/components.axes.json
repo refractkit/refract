@@ -1,0 +1,8 @@
+{
+  "button": { "root": "root", "axes": { "size": ["sm", "lg"] }, "defaults": { "size": "md" }, "modifiers": { "square": { "part": "root" } } },
+  "alert": { "rootAxis": { "tone": ["info", "warning", "danger"] }, "defaults": { "tone": "info" } },
+  "chip": { "root": "root", "axes": { "look": ["base", "subtle"] }, "rename": { "base": "plain" }, "defaults": { "look": "standard" } },
+  "rail": { "root": "root", "instances": { "item": "button" } },
+  "step": { "root": "root" },
+  "tabs": { "root": "root", "fromModes": { "density": { "part": "root" } } }
+}
