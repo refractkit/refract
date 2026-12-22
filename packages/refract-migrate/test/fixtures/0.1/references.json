@@ -1,0 +1,215 @@
+{
+  "extends": {
+    "prefix": "ds"
+  },
+  "modes": {
+    "nesting": [
+      "theme",
+      "tone"
+    ]
+  },
+  "colors": {
+    "brand": {
+      "base": "#6d28d9",
+      "text": "#ffffff",
+      "steps": [
+        500,
+        900
+      ],
+      "harmony": "complement",
+      "variants": {
+        "hover": "#5b21b6",
+        "pressed": {
+          "ref": "hover"
+        }
+      }
+    },
+    "sage": {
+      "base": "#2f9e44",
+      "steps": [
+        500,
+        900
+      ],
+      "variants": {}
+    },
+    "ink": {
+      "base": "#111111",
+      "variants": {
+        "soft": "#333333"
+      },
+      "modes": [
+        {
+          "mode": "dark",
+          "ref": "soft",
+          "modifiers": [
+            {
+              "darken": 5
+            }
+          ]
+        }
+      ]
+    },
+    "link": {
+      "base": "#1c7ed6",
+      "variants": {
+        "hover": "#1971c2",
+        "again": {
+          "ref": "hover",
+          "modifiers": [
+            {
+              "darken": 5
+            }
+          ]
+        }
+      }
+    },
+    "accent": {
+      "ref": "colors.brand.complement"
+    },
+    "onHover": {
+      "ref": "colors.brand.hover.text"
+    },
+    "parent": {
+      "external": "--mat-sys-surface"
+    },
+    "named": {
+      "external": "colors.brand"
+    },
+    "recipes": {
+      "solid": {
+        "primary": {
+          "background": "brand",
+          "color": "brand.text",
+          "borderColor": "brand.complement",
+          "outlineColor": "white",
+          "fill": "900"
+        }
+      }
+    }
+  },
+  "typography": {
+    "fontSize": {
+      "base": 16,
+      "variants": {
+        "3xl": 30,
+        "lg": 20,
+        "big": {
+          "ref": "lg"
+        },
+        "same": {
+          "ref": "base"
+        }
+      }
+    },
+    "recipes": {
+      "heading": {
+        "h1": {
+          "fontSize": "3xl",
+          "lineHeight": "tight",
+          "fontFamily": "base"
+        }
+      }
+    },
+    "lineHeight": {
+      "base": 1.5,
+      "variants": {
+        "tight": 1.2
+      }
+    },
+    "fontFamily": {
+      "base": "system-ui"
+    }
+  },
+  "layout": {
+    "spacing": {
+      "base": 4,
+      "step": 4
+    },
+    "recipes": {
+      "padding": {
+        "card": {
+          "paddingY": "md",
+          "paddingX": "none",
+          "gap": "base"
+        }
+      }
+    }
+  },
+  "components": {
+    "recipes": {
+      "buttons": {
+        "primary": {
+          "colors": "solid.primary",
+          "css": {
+            "color": {
+              "ref": "colors.brand.complement"
+            },
+            "outlineColor": {
+              "join": [
+                "1px solid ",
+                {
+                  "ref": "colors.brand.hover.text"
+                }
+              ]
+            },
+            "background": {
+              "ref": "colors.sage.900"
+            }
+          }
+        }
+      }
+    }
+  },
+  "effects": {
+    "shadow": {
+      "base": {
+        "offsetX": 0,
+        "offsetY": 1,
+        "blur": 2,
+        "color": "colors.brand.complement"
+      },
+      "variants": {
+        "lift": {
+          "offsetX": 0,
+          "offsetY": 4,
+          "blur": 8,
+          "color": "colors.brand.hover.text"
+        }
+      }
+    },
+    "gradient": {
+      "variants": {
+        "fade": {
+          "stops": [
+            {
+              "color": "colors.brand.complement"
+            },
+            {
+              "color": "transparent"
+            }
+          ]
+        }
+      }
+    },
+    "recipes": {
+      "card": {
+        "x": {
+          "boxShadow": "lift"
+        }
+      }
+    }
+  },
+  "borders": {
+    "radius": {
+      "base": 4
+    },
+    "recipes": {
+      "frame": {
+        "card": {
+          "color": "colors.brand.complement",
+          "radius": "base"
+        }
+      }
+    }
+  }
+}

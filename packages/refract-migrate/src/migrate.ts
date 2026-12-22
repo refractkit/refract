@@ -56,6 +56,22 @@ export class MigrateUsageError extends Error {
   }
 }
 
+/** A view of the theme a pass may read and not change (a write through it throws). */
+function readOnly(v: unknown): unknown {
+  if (typeof v !== "object" || v === null) return v;
+  return new Proxy(v, {
+    get: (t, k, r) => readOnly(Reflect.get(t, k, r)),
+    set: () => {
+      throw new Error("ctx.tree is read only: edit through ctx.edit");
+    },
+    defineProperty: () => {
+      throw new Error("ctx.tree is read only: edit through ctx.edit");
+    },
+    deleteProperty: () => {
+      throw new Error("ctx.tree is read only: edit through ctx.edit");
+    },
+  });
+}
 const key = (path: readonly string[]): string => JSON.stringify(path);
 const norm = (path: readonly Segment[]): string[] => path.map(String);
 /** `colors.brand["2xl"]` minus its last segment; undefined for a path of one segment. */
@@ -66,6 +82,7 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
   if (!isObj(raw01)) throw new MigrateUsageError("the 0.1 theme must be an object of its subsystems", "pass the raw theme itself (colors, typography, layout, ...), not an array or a value");
   if (Object.prototype.hasOwnProperty.call(raw01, "format")) throw new MigrateUsageError("this theme has a format key: it is not a 0.1 theme", "refract migrate reads 0.1 themes, which have no format; a 0.2 theme needs no migration");
   const old = raw01;
+  for (let i = 1; i < passes.length; i++) if (passes[i - 1]!.finishing === true && passes[i]!.finishing !== true) throw new Error(`the pass ${passes[i]!.name} runs after the finishing pass ${passes[i - 1]!.name}: a finishing pass comes last`);
   const next: Dict = {};
   const items: ReportItem[] = [];
   const colours: ColourChange[] = [];
@@ -109,6 +126,7 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     shadesFollowModes: options.shadesFollowModes === true,
     keepTones: options.keepTones === true,
     set(path, value, from01) {
+      if (running?.finishing === true) throw new Error(`the finishing pass ${running.name} called ctx.set: it may only edit what the other passes wrote`);
       const p = norm(path);
       if (p.length === 0) throw new Error("a pass wrote a path of no segments");
       const shown = formatPath(p);
@@ -156,7 +174,14 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     item(i) {
       const path = typeof i.path === "string" ? i.path : formatPath(norm(i.path));
       const from = i.from === undefined ? sourceOf(path) : formatPath(norm(i.from));
-      const ln = line(from);
+      // an item under a value a pass restructured: the nearest 0.1 path that exists gives the line
+      let ln = line(from);
+      for (let up = from; ln === undefined; ) {
+        const m = LAST.exec(up);
+        if (m === null) break;
+        up = up.slice(0, m.index);
+        ln = line(up);
+      }
       items.push({ kind: i.kind, path, source: { ...(options.file !== undefined && { file: options.file }), ...(ln !== undefined && { line: ln }) }, what: i.what, fix: i.fix, entries: [...(i.entries ?? [])] });
     },
     rewrite(kind, n = 1) {
@@ -168,8 +193,29 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     drop(row) {
       dropped.push(row);
     },
+    tree: readOnly(next) as Dict,
+    edit(path, value) {
+      if (running?.finishing !== true) throw new Error(`the pass ${running?.name ?? "?"} called ctx.edit, which only a finishing pass may`);
+      const p = norm(path);
+      if (p.length === 0) throw new Error("a pass edited a path of no segments");
+      let held = false;
+      for (let i = 1; i <= p.length && !held; i++) held = owned.has(key(p.slice(0, i)));
+      if (!held) throw new Error(`a pass edited the 0.2 path ${formatPath(p)}, which no pass wrote`);
+      let at: unknown = next;
+      for (let i = 0; i < p.length - 1; i++) {
+        at = (at as Record<string, unknown>)[p[i]!];
+        if (typeof at !== "object" || at === null) throw new Error(`a pass edited ${formatPath(p)}, which is not there`);
+      }
+      if (!Object.prototype.hasOwnProperty.call(at, p[p.length - 1]!)) throw new Error(`a pass edited ${formatPath(p)}, which is not there: edit replaces a value, it never adds a key`);
+      Object.defineProperty(at, p[p.length - 1]!, { value, enumerable: true, writable: true, configurable: true });
+    },
   };
-  for (const pass of passes) pass.run(ctx);
+  let running: Pass | undefined;
+  for (const pass of passes) {
+    running = pass;
+    pass.run(ctx);
+  }
+  running = undefined;
 
   // the written theme says its grammar first, then keeps the order the author's file had; what a pass added that 0.1 did not have follows
   const ordered: Dict = {};

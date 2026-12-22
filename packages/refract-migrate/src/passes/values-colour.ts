@@ -324,7 +324,7 @@ function palette(name: string, o: Dict, env: ColourEnv): Handled | undefined {
   // the renames
   const renames = paletteRenames(name, o);
   if (renames.length > 0) {
-    acc.items.push({ kind: "rename", path: ["colors", name], what: "some of this palette's 0.1 paths have new names in 0.2", fix: "write the new names where you name them by hand; the references in the theme follow in a later release of migrate", entries: renames.map(([a, b]) => `${a} -> ${b}`) });
+    acc.items.push({ kind: "rename", path: ["colors", name], what: "some of this palette's 0.1 paths have new names in 0.2", fix: "the references in the theme are already rewritten; write the new names where you name them by hand (markup, CSS, code)", entries: renames.map(([a, b]) => `${a} -> ${b}`) });
     changed = true;
   }
   if (!changed) return undefined;

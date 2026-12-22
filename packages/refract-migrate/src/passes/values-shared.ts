@@ -92,7 +92,7 @@ export function modeOf(s: unknown): [string, string] | undefined {
 }
 
 /** A reference written without a path means the same property (0.1's "bare name = same property"): the path it has in 0.2. */
-export const ownPath = (domain: string, name: string, ref: string | undefined): string => (ref === undefined ? `${domain}.${name}` : ref.includes(".") ? ref : `${domain}.${name}.${ref}`);
+export const ownPath = (domain: string, name: string, ref: string | undefined): string => (ref === undefined || ref === "base" ? `${domain}.${name}` : ref.includes(".") ? ref : `${domain}.${name}.${ref}`);
 
 export interface TableResult {
   /** The token's own `modes` table (mode → value → entry). */

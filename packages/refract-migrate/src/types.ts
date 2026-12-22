@@ -100,9 +100,18 @@ export interface Ctx {
   colour(row: ColourChange): void;
   /** Lists a 0.1 token the 0.2 theme does not hold (it is not a rewrite). */
   drop(row: Dropped): void;
+  /** The 0.2 theme as written so far (read only; a finishing pass walks it). */
+  readonly tree: Dict;
+  /**
+   * Replaces the value at a 0.2 path some pass already wrote (or a path below one), keeping its ownership and its 0.1 line. Only a finishing pass (`finishing: true`, run after `carry`) may call it: it is how
+   * `references` rewrites a string inside what the other passes wrote. A path nothing wrote, or a call from another pass, throws.
+   */
+  edit(path: readonly Segment[], value: unknown): void;
 }
 
 export interface Pass {
   name: string;
+  /** A finishing pass runs after `carry`, reads the written tree and edits it in place with `ctx.edit`; it writes nothing new. */
+  finishing?: boolean;
   run(ctx: Ctx): void;
 }
