@@ -3459,7 +3459,7 @@ export type StateGuard = {
 } | Record<string, never>;
 /** a member list or { as?, guard?, members } */
 export type StateAlias = readonly StateMember[] | {
-  as?: "first" | "last" | "only" | "odd" | "even" | "empty" | "link" | "visited" | "target" | "placeholderShown" | "required" | "optional" | "autofill" | "hover" | "focus" | "focusVisible" | "focusWithin" | "active" | "current" | "checked" | "indeterminate" | "selected" | "expanded" | "open" | "pressed" | "invalid" | "userInvalid" | "readOnly" | "disabled";
+  as?: "first" | "last" | "only" | "odd" | "even" | "empty" | "link" | "visited" | "target" | "placeholderShown" | "required" | "optional" | "autofill" | "hover" | "focus" | "focusVisible" | "focusWithin" | "active" | "current" | "checked" | "indeterminate" | "selected" | "expanded" | "open" | "pressed" | "invalid" | "userInvalid" | "readOnly" | "disabled" | (string & {});
   guard?: StateGuard;
   members: readonly StateMember[];
   /** native limits a core state's own selector: an alias has none; write native on the core state you extend (hover: { guard, native: "outside", members }) */
@@ -7709,7 +7709,7 @@ export type StateGuardPartial = {
 } | Record<string, never>;
 /** a member list or { as?, guard?, members } */
 export type StateAliasPartial = readonly StateMemberPartial[] | {
-  as?: "first" | "last" | "only" | "odd" | "even" | "empty" | "link" | "visited" | "target" | "placeholderShown" | "required" | "optional" | "autofill" | "hover" | "focus" | "focusVisible" | "focusWithin" | "active" | "current" | "checked" | "indeterminate" | "selected" | "expanded" | "open" | "pressed" | "invalid" | "userInvalid" | "readOnly" | "disabled";
+  as?: "first" | "last" | "only" | "odd" | "even" | "empty" | "link" | "visited" | "target" | "placeholderShown" | "required" | "optional" | "autofill" | "hover" | "focus" | "focusVisible" | "focusWithin" | "active" | "current" | "checked" | "indeterminate" | "selected" | "expanded" | "open" | "pressed" | "invalid" | "userInvalid" | "readOnly" | "disabled" | (string & {});
   guard?: StateGuardPartial;
   members?: readonly StateMemberPartial[];
   /** native limits a core state's own selector: an alias has none; write native on the core state you extend (hover: { guard, native: "outside", members }) */

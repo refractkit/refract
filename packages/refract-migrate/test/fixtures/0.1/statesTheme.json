@@ -54,29 +54,10 @@
   },
   "layout": {},
   "effects": {
-    "shadow": {
-      "offsetY": 1,
-      "blur": 3,
-      "color": "colors.shadow.a10",
+    "opacity": {
+      "base": 1,
       "variants": {
-        "lg": {
-          "offsetY": 10,
-          "blur": 20,
-          "color": "colors.shadow.a10"
-        }
-      }
-    },
-    "recipes": {
-      "card": {
-        "default": {
-          "boxShadow": "base",
-          "states": [
-            {
-              "state": "hover",
-              "boxShadow": "lg"
-            }
-          ]
-        }
+        "disabled": 0.5
       }
     }
   },
@@ -109,6 +90,98 @@
               "state": "hover",
               "css": {
                 "boxShadow": "0 6px 16px rgba(0,0,0,0.2)"
+              }
+            }
+          ]
+        }
+      },
+      "fields": {
+        "root": {
+          "css": {
+            "display": "flex",
+            "background": "#fff"
+          },
+          "states": [
+            {
+              "state": "hover",
+              "css": {
+                "background": "#eee"
+              }
+            },
+            {
+              "state": "data-loading",
+              "css": {
+                "opacity": "0.6",
+                "background": "#fdd"
+              }
+            },
+            {
+              "state": "aria-busy",
+              "css": {
+                "cursor": "progress",
+                "background": "#ffd"
+              }
+            },
+            {
+              "state": "aria-current=page",
+              "css": {
+                "fontWeight": "700"
+              }
+            }
+          ],
+          "responsive": [
+            {
+              "breakpoint": "lg",
+              "query": "min",
+              "variant": "compact"
+            }
+          ],
+          "pseudo": {
+            "before": {
+              "css": {
+                "content": "\"\"",
+                "display": "block"
+              },
+              "states": [
+                {
+                  "state": "hover",
+                  "css": {
+                    "opacity": "0.5"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "compact": {
+          "css": {
+            "padding": "2px"
+          }
+        },
+        "icon": {
+          "css": {
+            "opacity": "0"
+          },
+          "states": [
+            {
+              "has": "checked",
+              "within": "root",
+              "css": {
+                "opacity": "1"
+              }
+            },
+            {
+              "state": "hover",
+              "within": "root",
+              "css": {
+                "color": "red"
+              }
+            },
+            {
+              "state": "data-loading",
+              "within": "root",
+              "css": {
+                "opacity": "0.3"
               }
             }
           ]

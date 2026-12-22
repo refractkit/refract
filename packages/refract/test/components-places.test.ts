@@ -55,8 +55,9 @@ describe("band and position (S0 §4.1)", () => {
     expect(place({ state: { all: ["busy"] } })).toEqual(place({ aria: { busy: "true" } }));
     expect(pos("busy")).toBe(7); // the base band has 7 positions (ADR 0004 d7: comma-separated states share one; step 144)
   });
-  it("an alias at as, else at its latest member", () => {
-    expect(place({ state: { all: ["pressing"] } })).toEqual({ layer: 0, band: BANDS.interactive, position: pos("active") });
+  it("an alias directly after as (Q1258), else at its latest member", () => {
+    const p = place({ state: { all: ["pressing"] } });
+    expect([p.band, p.position > pos("active"), p.position < pos("active") + 1]).toEqual([BANDS.interactive, true, true]);
     expect(place({ state: { all: ["loud"] } })).toEqual({ layer: 0, band: BANDS.selected, position: pos("checked") });
   });
   it("an accessibility env is layer 1, keeping the state's band and position (Q869); print is layer 0", () => {

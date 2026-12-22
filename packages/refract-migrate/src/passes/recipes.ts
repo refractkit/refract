@@ -5,6 +5,7 @@ import { clone, isObj } from "../path.js";
 import { BORDER_ASPECTS, borderProperty, FIELD_CSS, FIELD_TOKEN, LITERAL_FIELDS } from "./recipe-fields.js";
 import type { FieldReader } from "./recipe-fields.js";
 import { CONDITION_KEYS, entryCondition } from "./conditions.js";
+import type { CondOpts } from "./conditions.js";
 import type { Dict } from "../types.js";
 
 /** The keys a component recipe composes from: a domain's recipe each (0.1's composition fields), in the order 0.1 printed the domains (a later class wins at equal specificity). */
@@ -17,6 +18,10 @@ export interface Entry {
   target?: string;
   /** A pseudo-element the entry styles (a 0.1 `pseudo` block, or the `placeholder` state). */
   pseudo?: string;
+  /** A responsive `variant` swap: the sibling recipe (or `recipe.variant`) the entry adopts at its breakpoint. */
+  swap?: string;
+  /** Where 0.1 sorted the entry's own state (a lone state). */
+  order?: number;
   css: Dict;
   vars: Dict;
   use: string[];
@@ -27,7 +32,7 @@ export interface Entry {
 export interface Unread {
   from: (string | number)[];
   why: string;
-  /** What the author does about it (default: S13 converts it). */
+  /** What the author does about it (default: a later release converts it). */
   fix?: string;
 }
 /** A 0.1 recipe read: its base content, its entries and what could not be read. */
@@ -89,19 +94,20 @@ export function stateList(states: unknown): Dict[] {
 }
 
 /** A recipe's own entries (`states`, `responsive`, and, for a component, `pseudo` blocks), read with `body` for each entry's declarations. */
-function readEntries(item: Dict, from: (string | number)[], body: (e: Dict, at: (string | number)[]) => Pick<Entry, "css" | "vars" | "use">, unread: Unread[], pseudo?: string): Entry[] {
+function readEntries(item: Dict, from: (string | number)[], body: (e: Dict, at: (string | number)[]) => Pick<Entry, "css" | "vars" | "use">, unread: Unread[], opts: CondOpts, pseudo?: string): Entry[] {
   const out: Entry[] = [];
   const one = (e: Dict, at: (string | number)[]): void => {
-    const c = entryCondition(e);
+    if (opts.aliases !== undefined) opts.aliases.at = at;
+    const c = entryCondition(e, opts);
     if (!c.ok) {
-      unread.push({ from: at, why: c.why });
+      unread.push({ from: at, why: c.why, ...(c.fix !== undefined && { fix: c.fix }) });
       return;
     }
     if (c.pseudo !== undefined && pseudo !== undefined) {
       unread.push({ from: at, why: "a pseudo-element state inside a pseudo block" });
       return;
     }
-    out.push({ cond: c.cond, ...(c.target !== undefined && { target: c.target }), ...((c.pseudo ?? pseudo) !== undefined && { pseudo: (c.pseudo ?? pseudo)! }), ...body(e, at), from: at });
+    out.push({ cond: c.cond, ...(c.target !== undefined && { target: c.target }), ...((c.pseudo ?? pseudo) !== undefined && { pseudo: (c.pseudo ?? pseudo)! }), ...(c.swap !== undefined && { swap: c.swap }), ...(c.order !== undefined && { order: c.order }), ...body(e, at), from: at });
   };
   const states = item["states"];
   stateList(states).forEach((e, i) => one(e, Array.isArray(states) ? [...from, "states", i] : [...from, "states", e["state"] as string]));
@@ -110,27 +116,27 @@ function readEntries(item: Dict, from: (string | number)[], body: (e: Dict, at: 
 }
 
 /** A domain recipe read (its base, entries, and with `inherit` the borders `as`/`side` of the recipe a variant sits on). */
-export function readDomainRecipe(domain: string, item: Dict, reader: FieldReader, from: (string | number)[]): ReadRecipe {
+export function readDomainRecipe(domain: string, item: Dict, reader: FieldReader, from: (string | number)[], opts: CondOpts = {}): ReadRecipe {
   const unread: Unread[] = [];
   const as = { as: typeof item["as"] === "string" ? item["as"] : "border", ...(typeof item["side"] === "string" && { side: item["side"] }) };
   const css = domainCss(domain, item, reader, from, unread);
-  const entries = readEntries(item, from, (e, at) => ({ css: domainCss(domain, e, reader, at, unread, as), vars: {}, use: [] }), unread);
+  const entries = readEntries(item, from, (e, at) => ({ css: domainCss(domain, e, reader, at, unread, as), vars: {}, use: [] }), unread, opts);
   return { css, vars: {}, fields: {}, entries, unread };
 }
 
 /** A component recipe read: its composition fields, own `css`/`vars`, `modes` (→ `sets`), entries and `pseudo` blocks. */
-export function readComponentRecipe(item: Dict, from: (string | number)[]): ReadRecipe {
+export function readComponentRecipe(item: Dict, from: (string | number)[], opts: CondOpts = {}): ReadRecipe {
   const unread: Unread[] = [];
   const fields: Record<string, string | null> = {};
   for (const d of COMPOSITION) if (item[d] !== undefined) fields[d] = typeof item[d] === "string" ? (item[d] as string) : null;
   const body = (e: Dict): Pick<Entry, "css" | "vars" | "use"> => ({ css: isObj(e["css"]) ? clone(e["css"]) : {}, vars: isObj(e["vars"]) ? clone(e["vars"]) : {}, use: [] });
-  const entries = readEntries(item, from, body, unread);
+  const entries = readEntries(item, from, body, unread, opts);
   if (isObj(item["pseudo"])) {
     for (const [p, block] of Object.entries(item["pseudo"])) {
       if (!isObj(block)) continue;
       const at = [...from, "pseudo", p];
       entries.push({ cond: {}, pseudo: p, ...body(block), from: at });
-      entries.push(...readEntries(block, at, body, unread, p));
+      entries.push(...readEntries(block, at, body, unread, opts, p));
     }
   }
   for (const k of Object.keys(item))

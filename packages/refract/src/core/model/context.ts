@@ -346,7 +346,14 @@ function buildStates(written: Raw["states"], messages: Message[]): StateInfo[] {
     const e = merged[name]!;
     const d = detail(e);
     let rank: Rank | null = null;
-    if (d.as !== undefined && coreSet.has(d.as)) rank = rankOfCore(d.as);
+    if (d.as !== undefined && (coreSet.has(d.as) || aliasNames.has(d.as))) {
+      // directly after what `as` names: a core state (half a place after it) or another alias (half the rest of the way); two aliases naming one `as` tie (Q1258, Q1261)
+      const after = coreSet.has(d.as) ? rankOfCore(d.as) : rankOfAlias(d.as);
+      if (after) {
+        const base = Math.floor(after.position);
+        rank = { band: after.band, position: after.position + (base + 1 - after.position) / 2 };
+      }
+    }
     else {
       membersOf(e).forEach((m, idx) => {
         let r: Rank | null = BASE_UNOWNED;
@@ -384,9 +391,9 @@ function buildStates(written: Raw["states"], messages: Message[]): StateInfo[] {
       continue;
     }
     const d = detail(e!);
-    if (d.as !== undefined && !coreSet.has(d.as)) messages.push(msg("build.state-as", `states.${name}.as`, `as ${JSON.stringify(d.as)} is not a core state: as names the core state whose band and position this alias takes`, `write one of ${CORE_STATES.join(", ")}`));
+    if (d.as !== undefined && !coreSet.has(d.as) && !aliasNames.has(d.as)) messages.push(msg("build.state-as", `states.${name}.as`, `as ${JSON.stringify(d.as)} is neither a core state nor an alias: as names the state this alias sorts directly after`, `write a core state (${CORE_STATES.slice(0, 6).join(", ")}, …) or an alias declared in states`));
     const r = rankOfAlias(name) ?? BASE_UNOWNED;
-    out.push({ name, core: false, band: BANDS[r.band]!, position: r.position, ...(d.as !== undefined && coreSet.has(d.as) && { as: d.as }), ...(d.guard && { guard: d.guard }), members: membersOf(e!) });
+    out.push({ name, core: false, band: BANDS[r.band]!, position: r.position, ...(d.as !== undefined && (coreSet.has(d.as) || aliasNames.has(d.as)) && { as: d.as }), ...(d.guard && { guard: d.guard }), members: membersOf(e!) });
   }
   return out;
 }

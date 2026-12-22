@@ -120,13 +120,13 @@ export function statePaint(parts: readonly PlacedPart[], context: Context): Mess
       const text = conditionText(c, texts);
       const list = withProps([...lost.keys()].sort(), (q) => lost.get(q));
       let fix: string;
-      if (alias.length > 0) fix = `give the state ${alias[0]} \`as: "active"\` so it sits after hover, or write the combination entry ${conditionText(canonical(c, "hover"), texts)}`;
+      if (alias.length > 0) fix = `give the state ${alias[0]} \`as: "hover"\` so it sits directly after hover (Q1258), or write the combination entry ${conditionText(canonical(c, "hover"), texts)}`;
       else {
         const a = attrKind === "data" ? c.data! : c.aria!;
         const name = Object.keys(a)[0]!;
         const val = a[name]!;
         const member = attrKind === "aria" ? (val === "true" ? `{ aria: "${name}" }` : `{ aria: { ${name}: "${val}" } }`) : val === "" ? `{ data: "${name}" }` : `{ data: { ${name}: "${val}" } }`;
-        fix = `declare it as a state alias with \`as\` (\`states: { ${name}: { members: [${member}], as: "active" } }\`) and read it with \`state\``;
+        fix = `declare it as a state alias with \`as\` (\`states: { ${name}: { members: [${member}], as: "hover" } }\`) and read it with \`state\``;
       }
       out.push(msg("cascade.hover-loses", e.source, `${text} sets ${list}, and hover also sets it: hover wins, so ${noun} in ${text} never shows it under hover (this entry sits in the base band, hover in the interactive one)`, fix));
     }

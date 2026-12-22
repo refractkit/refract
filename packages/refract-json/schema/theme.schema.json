@@ -413,7 +413,7 @@
                 "$ref": "#/$defs/band"
               },
               "position": {
-                "type": "integer"
+                "type": "number"
               },
               "as": {
                 "type": "string"

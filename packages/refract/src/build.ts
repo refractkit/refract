@@ -15,6 +15,9 @@ export type { LiveTree } from "./core/build/live.js";
 export type { Message } from "./core/messages/index.js";
 export { formatMessage } from "./core/messages/index.js";
 export { parseJson } from "./core/build/json-positions.js";
+// The state grammar's tables (the four bands, the aria forms a core state holds, the attributes that sit at a state): `refract migrate` places the aliases it writes by them (step 220a).
+export { CORE_BANDS, STATE_ARIA } from "./core/grammar/conditions.js";
+export { ARIA_ATTRIBUTE_STATE } from "./core/model/context.js";
 export type { Locator, ParsedJson, Range } from "./core/build/json-positions.js";
 export type { LoadedLayer } from "./core/model/merge.js";
 export { packageFiles } from "./core/build/package.js";

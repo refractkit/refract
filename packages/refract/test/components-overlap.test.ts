@@ -32,7 +32,6 @@ describe("S0 §4.4: overlap errors (one property, different values)", () => {
     ["{ min sm, max lg } against { min md, max xl } (partial)", { at: { min: "sm", max: "lg" } }, { at: { min: "md", max: "xl" } }],
     ["at md against print", { at: "md" }, { env: "print" }],
     ["at md against rtl", { at: "md" }, { env: { dir: "rtl" } }],
-    ["an alias with as focusVisible against focusVisible", { state: "highlighted" }, { state: "focusVisible" }],
     ["reduced-motion against more-contrast (Q869)", { env: "reduced-motion" }, { env: "more-contrast" }],
   ])("%s", async (_t, a, b) => {
     const m = await tie(a, b);

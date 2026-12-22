@@ -164,8 +164,15 @@ export function findOverlaps<E extends Sortable & { readonly declarations: Place
             options.seen.add(`${dk}\u0000${p}`);
           }
           any = true;
+          // two aliases placed after one state tie; naming one in the other's `as` orders them (Q1261)
+          const lone = (c: Condition) => {
+            const all = (c.state as { all?: readonly string[] } | undefined)?.all;
+            return all?.length === 1 ? o.context.vocabulary.states.find((s) => s.name === all[0] && !s.core && s.as !== undefined) : undefined;
+          };
+          const [sa, sb] = [lone(first.condition), lone(later.condition)];
+          const chain = sa && sb && sa.as === sb.as ? `, or order the two states: give ${sb.name} as: "${sa.name}"` : "";
           const fix = combo
-            ? `add the entry ${conditionText(combo, texts)} setting ${p}, or set ${p} in only one of them`
+            ? `add the entry ${conditionText(combo, texts)} setting ${p}, or set ${p} in only one of them${chain}`
             : typeof cut === "object" && "clash" in cut && first.condition.within && later.condition.within && first.condition.within.part !== later.condition.within.part
               ? `set ${p} in only one of them, or read one of the two subjects through a state alias, so one entry can hold both`
               : `set ${p} in only one of them`;

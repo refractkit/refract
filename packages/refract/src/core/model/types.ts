@@ -582,12 +582,12 @@ export interface StateInfo {
    */
   readonly band: Band;
   /**
-   * The place within the band (ADR 0004 decision 7, key 2): a core state's index in its band; an alias takes `as`'s, else its latest member's; a member no core state owns sits at the base band's last place, after `autofill` (Q876).
+   * The place within the band (ADR 0004 decision 7, key 2): a core state's index in its band; an alias with `as` sits directly after it (a fraction between `as` and the next core state; aliases sharing one `as` in the order they're declared, Q1258), else at its latest member's; a member no core state owns sits at the base band's last place, after `autofill` (Q876).
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly position: number;
   /**
-   * An alias: the core state whose band and position it takes.
+   * An alias: the core state it sorts directly after (in its band).
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly as?: string;

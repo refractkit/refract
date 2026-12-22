@@ -218,10 +218,10 @@ describe("the states vocabulary", () => {
     expect(state({}, "checked")).toMatchObject({ band: "selected", position: 1 });
     expect(state({}, "first")).toMatchObject({ band: "base", position: 0 });
   });
-  it("aliases are added; as sets the band and position; without as the latest member in band order decides", () => {
+  it("aliases are added; as sets the band and a place directly after it (Q1258); without as the latest member in band order decides", () => {
     const raw = { states: { busy: [{ aria: "busy" }], highlighted: { as: "focusVisible", members: [{ data: "highlighted" }] }, picked: { members: [{ state: "selected" }] } } };
     expect(state(raw, "busy")).toMatchObject({ core: false, band: "base", position: 7, members: [{ aria: "busy" }] });
-    expect(state(raw, "highlighted")).toMatchObject({ band: "interactive", position: 2, as: "focusVisible" });
+    expect(state(raw, "highlighted")).toMatchObject({ band: "interactive", position: 2.5, as: "focusVisible" });
     expect(state(raw, "picked")).toMatchObject({ band: "selected", position: 3 });
     expect(build(raw).context.vocabulary.states.slice(-3).map((s) => s.name)).toEqual(["busy", "highlighted", "picked"]);
   });
@@ -331,10 +331,10 @@ const FACTS: Record<string, Facts> = {
   "states/01-core-states.ts": { states: "" },
   "states/02-extending-a-core-state.ts": { states: "open:selected:5" },
   "states/03-an-alias.ts": { states: "busy:base:7" },
-  "states/04-an-alias-with-as.ts": { states: "highlighted:interactive:2 picked:selected:3" },
+  "states/04-an-alias-with-as.ts": { states: "highlighted:interactive:2.5 picked:selected:3.5" },
   "states/06-form-field-states.ts": { states: "" },
-  "states/08-aliases-in-conditions.ts": { bp: "md:768", states: "busy:base:7 highlighted:interactive:2" },
-  "states/10-brands-and-child-themes.ts": { states: "open:selected:5 busy:base:7 highlighted:interactive:2 picked:selected:3" },
+  "states/08-aliases-in-conditions.ts": { bp: "md:768", states: "busy:base:7 highlighted:interactive:2.5" },
+  "states/10-brands-and-child-themes.ts": { states: "open:selected:5 busy:base:7 highlighted:interactive:2.5 picked:selected:3.5" },
 };
 const FOLDERS = { breakpoints: [1, 4, 5, 6, 12, 13], containers: [1, 2, 5, 9, 10], modes: [1, 2, 3, 4, 5, 6, 7, 11, 12], states: [1, 2, 3, 4, 6, 8, 10] } as const;
 const found = existsSync(EXAMPLES)

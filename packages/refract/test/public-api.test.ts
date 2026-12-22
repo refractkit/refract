@@ -26,9 +26,9 @@ describe("the ./config entry's runtime exports", () => {
 });
 
 describe("the ./build entry's runtime exports", () => {
-  it("are `build`, `formatMessage` (the CLI's text form of a message, C1) the JSON reader that feeds its `positions` (`parseJson`; M1.T2.S9) the package writer (`packageFiles`, M1.T6.S14), the token types' text and file name (`tokenTypes`, `tokenTypesName`, M1.T6.S23) and the include merge (`mergeIncludes`, M1.T6.S30), and `build` is not in the main entry (a theme file does not carry the compiler)", async () => {
+  it("are `build`, `formatMessage` (the CLI's text form of a message, C1) the JSON reader that feeds its `positions` (`parseJson`; M1.T2.S9) the package writer (`packageFiles`, M1.T6.S14), the token types' text and file name (`tokenTypes`, `tokenTypesName`, M1.T6.S23) and the include merge (`mergeIncludes`, M1.T6.S30), the state grammar's tables (`CORE_BANDS`, `STATE_ARIA`, `ARIA_ATTRIBUTE_STATE`, step 220a), and `build` is not in the main entry (a theme file does not carry the compiler)", async () => {
     const entry = await import("../src/build");
-    expect(Object.keys(entry).sort()).toEqual(["build", "formatMessage", "mergeIncludes", "packageFiles", "parseJson", "tokenTypes", "tokenTypesName"]);
+    expect(Object.keys(entry).sort()).toEqual(["ARIA_ATTRIBUTE_STATE", "CORE_BANDS", "STATE_ARIA", "build", "formatMessage", "mergeIncludes", "packageFiles", "parseJson", "tokenTypes", "tokenTypesName"]);
     expect("build" in api).toBe(false);
   });
 });

@@ -82,12 +82,11 @@ describe("components (217)", () => {
     expect(c["tabs"]["when"]).toEqual([{ if: { axis: { density: "compact" } }, css: { gap: "2px" } }]);
   });
 
-  it("a within read is left out and listed for S13", () => {
+  it("a within read is 0.2's within on the ancestor part (220a)", () => {
     const t = { components: { recipes: { box: { root: { css: { display: "flex" } }, tick: { css: { opacity: "0" }, states: [{ has: "checked", within: "root", css: { opacity: "1" } }] } } } } };
     const out = migrate(t, { axes: { box: { root: "root" } } });
-    const item = out.items.find((i) => i.kind === "unmigrated" && i.path === "components.box");
-    expect(item?.what).toMatch(/within/);
-    expect(((out.raw as Dict)["components"]["box"]["parts"]["tick"])).toEqual({ css: { opacity: "0" } });
+    expect(out.items.filter((i) => i.kind === "unmigrated" && String(i.path).startsWith("components"))).toEqual([]);
+    expect(((out.raw as Dict)["components"]["box"]["parts"]["tick"])).toEqual({ css: { opacity: "0" }, when: [{ if: { within: { part: "root", has: { state: "checked" } } }, css: { opacity: "1" } }] });
   });
 
   it("the drafted map gives a theme that builds for the 0.1 fixtures", async () => {

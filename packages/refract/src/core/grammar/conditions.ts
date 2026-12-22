@@ -1203,7 +1203,7 @@ const EXTEND = def("StateExtension", () =>
     { expect: "a member list or { guard?, native?, members }" },
   ),
 );
-/** Any other key is an alias: its band and position from `as`, else its latest member. */
+/** Any other key is an alias: directly after what `as` names (a core state or an alias, Q1258, Q1261), else at its latest member. */
 const ALIAS = def("StateAlias", () =>
   choice(
     [
@@ -1212,14 +1212,8 @@ const ALIAS = def("StateAlias", () =>
         { type: "object" },
         obj(
           {
-            as: opt(
-              oneOf(CORE_STATES, {
-                msg: (v) => ({
-                  problem: `as ${typeof v === "string" ? JSON.stringify(v) : "value"} is not a core state`,
-                  fix: 'name the core state whose band and position the alias takes (as: "focusVisible")',
-                }),
-              }),
-            ),
+            // a core state or another alias: the alias sorts directly after it (Q1258, Q1261); the build checks the name
+            as: opt(stateName),
             guard: opt(GUARD),
             members: req(MEMBERS),
           },

@@ -361,11 +361,15 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   try {
     const built = await build(raw, { prefix: "df", adapters: [] } as never, { json: format === "json", adapters: [], file: outPath, load: parentLoader(outPath) } as never);
     for (const m of built.messages) {
-      if (m.level !== "error") continue;
+      // every error and every warning of the build is a check line (Q1227, B11): none is hidden; the notes are not decisions
+      if (m.level === "note") continue;
       const fix = m.fix ?? "fix it in the written theme";
       messages.push({ ...m, fix, file: out });
-      const line = loaded.locate?.(result.sourceOf(m.path), "key")?.line;
-      items.push({ kind: "check", path: m.path === "" ? "(theme)" : m.path, source: { file: named, ...(line !== undefined && { line }) }, what: m.problem, fix, entries: [] });
+      // a warning at an entry that reads a state alias is the line of the 0.1 state that first read it (the alias was written from there)
+      const alias = m.code === "cascade.hover-loses" ? /\.states\.([A-Za-z0-9]+)$/.exec(m.path)?.[1] : undefined;
+      const at = alias !== undefined && result.sourceOf(`states.${alias}`) !== `states.${alias}` ? result.sourceOf(`states.${alias}`) : result.sourceOf(m.path);
+      const line = loaded.locate?.(at, "key")?.line;
+      items.push({ kind: "check", path: m.path === "" ? "(theme)" : m.path, source: { file: named, ...(line !== undefined && { line }) }, what: m.level === "error" ? m.problem : `warning: ${m.problem}`, fix, entries: [] });
     }
   } catch (e) {
     const problem = `the written theme could not be checked: ${e instanceof Error ? e.message : String(e)}`;

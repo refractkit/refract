@@ -4,19 +4,24 @@
 //    parts (an `instances` recipe an instance part, `instance: "<child>"`); a modifier recipe an on/off axis on its part; variants the values of the map's axes (`defaults` names what the base
 //    class stood for); `rename` the new names; a mode only this component reads (`fromModes`) an axis. The composition fields are the part's `use`, in the order 0.1 printed the domains.
 //  - Hoisting (Q1184): what every alternative of the root axis sets alike moves to the root's own content once, and an axis value's entry keeps only what differs from the part's base.
-//  - Conditions (Q1185): a 0.1 state is a core state, an aria or data condition or an env (`conditions.ts`); a `within` read, an orientation, a container query and a responsive swap are left out
-//    and listed for S13. A mode block is `if: { mode }` (Q1186). Two 0.1 entries that are one 0.2 condition (`disabled` and `aria-disabled`, or one state written twice) are one entry, counted.
+//  - Conditions (Q1185): a 0.1 state is a core state, an alias (an aria or data state no core state holds: one theme-level `states` entry, placed where 0.1 sorted it, Q1225) or an env (`conditions.ts`);
+//    a `within` is 0.2's `within` on the part the axis map says (Q1226), a responsive `variant` swap is a `when` with `at` (Q1227); an orientation and a container
+//    query are left out and listed. A mode block is `if: { mode }` (Q1186). Two 0.1 entries that are one 0.2 condition (`disabled` and `aria-disabled`, or one state written twice) are one entry, counted.
 import { clone, isObj } from "../path.js";
 import { TOKEN_DOMAINS } from "./domains.js";
 import { fieldReader } from "./recipe-fields.js";
 import { COMPOSITION, rawVariant, readComponentRecipe, readDomainRecipe } from "./recipes.js";
-import { useBreakpoints } from "./conditions.js";
+import { CORE_BANDS } from "@theme-registry/refract/build";
+import { AliasBook, atCondition, CORE_STATES, scanStates, useBreakpoints } from "./conditions.js";
+import type { CondOpts } from "./conditions.js";
 import type { Entry, Unread } from "./recipes.js";
 import { canon, emit } from "./emit.js";
+import { combinationEntries } from "./states.js";
+import type { Combination } from "./states.js";
 import type { Content, Merge } from "./emit.js";
 import type { ComponentAxes, Ctx, Dict, Pass, Segment } from "../types.js";
 
-const NOT_YET = "S13 converts it (a later release of migrate): rewrite it by hand in the 0.2 grammar until then";
+const NOT_YET = "a later release of migrate converts it: rewrite it by hand in the 0.2 grammar until then";
 
 /** A composition field's 0.1 recipe reference (`"solid.primary"`, `"solid.primary.sm"`, `"solid.primary-sm"`) → the mixin path. */
 export function mixinPath(domain: string, ref: string): string | undefined {
@@ -31,16 +36,37 @@ export const components: Pass = {
   run(ctx: Ctx) {
     const reader = fieldReader(ctx.tree, ctx.old);
     useBreakpoints(ctx.old["breakpoints"]);
+    // the names an alias may not take: breakpoints and containers (one namespace, ADR 0007 decision 4)
+    const names = (v: unknown, dflt: string[] = []): string[] => (isObj(v) ? Object.keys(v) : dflt);
+    const aliases = new AliasBook([...names(ctx.old["breakpoints"], ["xs", "sm", "md", "lg", "xl"]), ...names(ctx.old["containers"])]);
+    // every aria and data state the recipes read, in 0.1's order, so the alias names never depend on which recipe is read first (Q1257)
+    for (const d of [...TOKEN_DOMAINS, "components"]) scanStates(isObj(ctx.old[d]) ? (ctx.old[d] as Dict)["recipes"] : undefined, aliases);
+    aliases.finalize();
     // each mixin written, and the properties it sets (anywhere: base, states, when, pseudo), for the order checks of the components
     const mixinProps = new Map<string, Set<string>>();
+    // and the entries of each (the part that uses it is checked against them)
+    const mixinEntries = new Map<string, Content[]>();
     const listUnread = (base: readonly Segment[], list: readonly Unread[]): void => {
-      for (const u of list) ctx.item({ kind: "unmigrated", path: base, from: u.from, what: `${u.why}: left out`, fix: u.fix ?? NOT_YET, entries: [JSON.stringify(at(ctx.old, u.from))] });
+      for (const u of list) {
+        ctx.item({ kind: "unmigrated", path: base, from: u.from, what: `${u.why}: left out`, fix: u.fix ?? NOT_YET, entries: [JSON.stringify(at(ctx.old, u.from))] });
+      }
     };
     const overlap = (path: readonly Segment[], m: Merge): void => {
       if (m.clash.length > 0)
         ctx.item({ kind: "overlap", path, from: m.from[1], what: `${m.from.map((f) => f.join(".")).join(" and ")} are one 0.2 condition and set ${m.clash.join(", ")} differently: the later one is kept`, fix: "check the merged entry, and keep the value you mean", entries: m.from.map((f) => f.join(".")) });
     };
     let merged = 0;
+    let combos = 0;
+    // two states at one place that set a property differently (Q1254): the combination entry with 0.1's winner, and a `done` line for it
+    const tie = (list: Content[], path: readonly Segment[]): void => {
+      const { combos: made, uncovered } = combinationEntries(list, aliases);
+      for (const c of made) {
+        list.push(c.entry);
+        combos++;
+        ctx.item(comboItem(c, path));
+      }
+      for (const u of uncovered) ctx.item({ kind: "check", path, from: u.from, what: u.text, fix: `write the entry for both, setting ${u.props.join(", ")} as ${u.winner} did in 0.1`, entries: [] });
+    };
     // the modes the tokens declare (a token's `modes` table)
     const tokenModes = new Map<string, Set<string>>();
     const scanModes = (v: unknown): void => {
@@ -67,9 +93,11 @@ export const components: Pass = {
           const from = [domain, "recipes", group, name];
           const variants = isObj(item["variants"]) ? item["variants"] : {};
           const one = (raw: Dict, mixin: string, at: Segment[]): void => {
-            const read = readDomainRecipe(domain, raw, reader, at);
+            const read = readDomainRecipe(domain, raw, reader, at, { aliases });
             for (const e of read.entries) if (e.target !== undefined && !(e.target in variants)) read.unread.push({ from: e.from, why: `target ${JSON.stringify(e.target)} names no variant of ${name}` });
             const list: Content[] = [{ cond: {}, css: read.css, vars: {}, use: [], from: at }, ...read.entries.filter((e) => e.target === undefined).map(toContent)];
+            tie(list, [domain, "mixins", group, mixin]);
+            mixinEntries.set(`${domain}.mixins.${group}.${mixin}`, list);
             const { out: m, merges } = emit(list);
             out[mixin] = Object.keys(m).length > 0 ? m : { css: {} };
             mixinProps.set(`${domain}.mixins.${group}.${mixin}`, propsIn(m));
@@ -93,6 +121,8 @@ export const components: Pass = {
     // ---- component recipe groups → components
     const groups = isObj(ctx.old["components"]) ? (ctx.old["components"] as Dict)["recipes"] : undefined;
     let hoisted = 0;
+    let swapped = 0;
+    let within = 0;
     let deltas = 0;
     for (const [comp, items] of Object.entries(isObj(groups) ? groups : {})) {
       if (!isObj(items)) continue;
@@ -104,9 +134,18 @@ export const components: Pass = {
         },
         props: (path) => mixinProps.get(path) ?? new Set(),
         tokenModes,
+        aliases,
+        entries: (path) => mixinEntries.get(path) ?? [],
+        other: (name) => {
+          const g = isObj(groups) ? groups[name] : undefined;
+          return isObj(g) ? { map: ctx.axes?.[name] ?? {}, items: g } : undefined;
+        },
       });
       hoisted += built.hoisted;
+      swapped += built.swaps;
+      within += built.withins;
       deltas += built.deltas;
+      combos += built.combos;
       for (const m of built.merges) {
         merged++;
         overlap(["components", comp], m);
@@ -145,11 +184,37 @@ export const components: Pass = {
         ctx.rewrite("mode", Object.keys(add).length);
       }
     }
+    // a 0.1 top-level `states` key was never read (0.1 had none): listed, never carried
+    if ("states" in ctx.old) {
+      ctx.claim(["states"]);
+      ctx.item({ kind: "unmigrated", path: ["states"], what: "this 0.1 key was not read (0.1 had no top-level states)", fix: aliases.size > 0 ? "merge what you need of it into the written states by hand" : "write the 0.2 states you need by hand", entries: [JSON.stringify(ctx.old["states"])] });
+    }
+    // the aliases, in 0.1's order (core sorts those sharing one `as` in the order they are declared, Q1258), each written from the 0.1 place that first read it
+    if (aliases.size > 0) {
+      const out = aliases.out();
+      for (const m of aliases.list()) ctx.set(["states", m.name], out[m.name], m.from);
+      ctx.rewrite("alias", aliases.size);
+      for (const m of aliases.list()) {
+        const short = m.attr === "data:state" && m.value !== undefined ? m.value.replace(/-+([a-z0-9])/g, (_, c: string) => c.toUpperCase()) : undefined;
+        const hint = short !== undefined && CORE_STATES.has(short) ? `; the shorter form states: { ${short}: [{ data: { state: ${JSON.stringify(m.value)} } }] } adds it to the core state ${short}, which also matches [${short}] and sorts in the ${bandOf(short)} band, so ${m.source} would no longer sort last` : "";
+        ctx.item({ kind: "done", path: ["states", m.name], from: m.from ?? ["states", m.name], what: `${m.source} → ${m.name}, as: ${m.as}${hint}`, fix: "", entries: [] });
+      }
+    }
+    if (combos > 0) ctx.rewrite("combination", combos);
+    if (within > 0) ctx.rewrite("within", within);
+    if (swapped > 0) ctx.rewrite("swap", swapped);
     if (hoisted > 0) ctx.rewrite("hoist", hoisted);
     if (deltas > 0) ctx.rewrite("delta", deltas);
     if (merged > 0) ctx.rewrite("merge", merged);
   },
 };
+
+/** The `done` line of a combination entry. */
+export function comboItem(c: Combination, path: readonly Segment[]): { kind: "done"; path: readonly Segment[]; from: readonly Segment[]; what: string; fix: string; entries: string[] } {
+  const all = c.names.length === 2 ? `${c.names[0]} and ${c.names[1]}` : `${c.names.slice(0, -1).join(", ")} and ${c.names[c.names.length - 1]}`;
+  return { kind: "done", path, from: c.entry.from, what: `${all}: the entry for ${c.names.length === 2 ? "both" : "all"} keeps 0.1's winner, ${c.winner} (0.2 sorts them the other way round)`, fix: "", entries: c.props.map((p) => `${p}: ${JSON.stringify(((p.startsWith("--") ? c.entry.vars : c.entry.css) as Dict)[p.replace(/^--/, "")])}`) };
+}
+const bandOf = (state: string): string => (Object.entries(CORE_BANDS) as [string, readonly string[]][]).find(([, l]) => l.includes(state))?.[0] ?? "base";
 
 /** The properties a written mixin or entry sets, anywhere in it. */
 function propsIn(v: unknown, out = new Set<string>()): Set<string> {
@@ -163,11 +228,15 @@ function propsIn(v: unknown, out = new Set<string>()): Set<string> {
 }
 
 const at = (o: unknown, path: readonly Segment[]): unknown => path.reduce<unknown>((x, k) => (isObj(x) || Array.isArray(x) ? (x as Record<string, unknown>)[k as string] : undefined), o);
-const toContent = (e: Entry): Content => ({ cond: e.cond, ...(e.pseudo !== undefined && { pseudo: e.pseudo }), css: e.css, vars: e.vars, use: e.use, from: e.from });
+const toContent = (e: Entry): Content => ({ cond: e.cond, ...(e.pseudo !== undefined && { pseudo: e.pseudo }), ...(e.order !== undefined && { order: e.order }), css: e.css, vars: e.vars, use: e.use, from: e.from });
 
 interface Built {
   out: Dict;
   hoisted: number;
+  /** Responsive swaps and `within` reads written (counted for the report). */
+  swaps: number;
+  withins: number;
+  combos: number;
   /** Axis-value declarations dropped as equal to the part's base. */
   deltas: number;
   merges: Merge[];
@@ -182,13 +251,16 @@ export interface Lookup {
   props: (path: string) => Set<string>;
   /** The modes the tokens declare, with their values. */
   tokenModes: Map<string, Set<string>>;
+  /** The theme's state aliases (Q1225). */
+  aliases?: AliasBook;
+  /** The entries of a written mixin. */
+  entries?: (path: string) => readonly Content[];
+  /** Another component's group and axis map, for a `within` that reads it (Q1226). */
+  other?: (name: string) => { map: ComponentAxes; items: Dict } | undefined;
 }
 
-/** One 0.1 component group → its 0.2 component. */
-export function component(comp: string, items: Dict, map: ComponentAxes, look: Lookup): Built {
-  const { mixin } = look;
-  const unread: Unread[] = [];
-  const itemsOut: Built["items"] = [];
+/** What the axis map says of a component's recipes: the part each lands on, the final name of a value, the axis each variant is a value of. Shared by the component being written and by a `within` that reads another one. */
+export function shapeOf(map: ComponentAxes, items: Dict) {
   const recipes = Object.keys(items).filter((r) => isObj(items[r]));
   const rename = map.rename ?? {};
   const defaults = map.defaults ?? {};
@@ -202,15 +274,90 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
     if (m !== undefined && !seen.has(r)) return partOf(m.part, new Set([...seen, r]));
     return r;
   };
+  // the axis each `<recipe>.<variant>` is a value of
+  const axisOfVariant = new Map<string, { axis: string; value: string | true }>();
+  for (const [a, vals] of Object.entries(map.axes ?? {})) {
+    const onOff = vals.length === 1 && defaults[a] === undefined;
+    for (const v of vals) {
+      const [r, bare] = v.includes(".") ? (v.split(".") as [string, string]) : [undefined, v];
+      for (const rec of r !== undefined ? [r] : recipes.filter((x) => isObj((items[x] as Dict)["variants"]) && bare in ((items[x] as Dict)["variants"] as Dict))) axisOfVariant.set(`${rec}.${bare}`, { axis: a, value: onOff ? true : finalOf(rec, bare) });
+    }
+  }
+  return { recipes, rename, defaults, rootAxisName, rootMembers, finalOf, memberName, modifierOf, partOf, axisOfVariant };
+}
+
+/** One 0.1 component group → its 0.2 component. */
+export function component(comp: string, items: Dict, map: ComponentAxes, look: Lookup): Built {
+  const { mixin } = look;
+  const unread: Unread[] = [];
+  const itemsOut: Built["items"] = [];
+  const shape = shapeOf(map, items);
+  let swaps = 0;
+  let withins = 0;
+  const swapTargets = new Set<string>();
+  const readWithin = new Set<string>();
+  let tied = 0;
+  const { recipes, defaults, rootAxisName, rootMembers, finalOf, memberName, modifierOf, partOf, axisOfVariant } = shape;
+
+  // a 0.1 `within` ("root", "root.sm", "components:rating.root.lg") → 0.2's `within: { part, axis? }` by the axis maps (Q1226): the part the recipe lands on, the root axis value or on/off axis it is, the axis a variant is a value of
+  const resolveWithin = (w: string, own: string): { ok: true; subject: Dict } | { ok: false; why: string } => {
+    let name = comp;
+    let rest = w;
+    if (w.startsWith("components:")) {
+      const body = w.slice("components:".length);
+      const dot = body.indexOf(".");
+      if (dot < 0) return { ok: false, why: `the within ${JSON.stringify(w)} names no part` };
+      name = body.slice(0, dot);
+      rest = body.slice(dot + 1);
+    }
+    const target = name === comp ? { shape, items } : (() => {
+      const o = look.other?.(name);
+      return o === undefined ? undefined : { shape: shapeOf(o.map, o.items), items: o.items };
+    })();
+    if (target === undefined) return { ok: false, why: `the within ${JSON.stringify(w)} names the component ${name}, which does not exist` };
+    const [rec, variant, ...more] = rest.split(".");
+    if (rec === undefined || more.length > 0 || !isObj(target.items[rec])) return { ok: false, why: `the within ${JSON.stringify(w)} names no recipe of ${name}` };
+    const t = target.shape;
+    const part = t.partOf(rec);
+    if (name === comp && part === own) return { ok: false, why: `the within ${JSON.stringify(w)} names the entry's own part (${part})` };
+    const axis: Dict = {};
+    if (t.rootAxisName !== undefined && t.rootMembers.includes(rec)) axis[t.rootAxisName] = t.memberName(rec);
+    else if (t.modifierOf(rec) !== undefined) axis[t.memberName(rec)] = true;
+    if (variant !== undefined) {
+      const a = t.axisOfVariant.get(`${rec}.${variant}`);
+      if (a === undefined) return { ok: false, why: `the within ${JSON.stringify(w)}: the variant ${variant} of ${rec} is on no axis of the map` };
+      axis[a.axis] = a.value;
+    }
+    withins++;
+    if (name === comp) readWithin.add(rec);
+    return { ok: true, subject: { part: name === comp ? part : `${name}.${part}`, ...(Object.keys(axis).length > 0 && { axis }) } };
+  };
+  const optsFor = (own: string): CondOpts => ({ ...(look.aliases !== undefined && { aliases: look.aliases }), within: (w) => resolveWithin(w, own), swap: true });
+  // a responsive `variant` swap: what the sibling recipe (or `recipe.variant`) sets, which the entry sets again from its breakpoint up (Q1227)
+  const swapOf = (name: string, at: (string | number)[]): { css: Dict; vars: Dict; fields: Record<string, string | null> } | undefined => {
+    const [rec, v, ...more] = name.split(".");
+    if (rec !== undefined && v === undefined) swapTargets.add(rec);
+    const raw = rec === undefined ? undefined : items[rec];
+    const delta = v === undefined || !isObj(raw) || !isObj(raw["variants"]) ? undefined : raw["variants"][v];
+    if (!isObj(raw) || more.length > 0 || (v !== undefined && !isObj(delta))) {
+      unread.push({ from: at, why: `the swap to ${JSON.stringify(name)} names no recipe or variant of ${comp}` });
+      return undefined;
+    }
+    // a sibling recipe is its whole self; `recipe.variant` is the variant's own delta (the entry sits over the current value, as 0.1's did)
+    const target = v === undefined ? raw : (delta as Dict);
+    const { states, responsive, pseudo, variants: _v, ...flat } = target;
+    if ((Array.isArray(states) ? states.length : isObj(states) ? Object.keys(states).length : 0) + (Array.isArray(responsive) ? responsive.length : 0) + (isObj(pseudo) ? Object.keys(pseudo).length : 0) > 0)
+      unread.push({ from: at, why: `the states, responsive entries and pseudo-elements of ${name} are not carried to the breakpoint of the swap`, fix: `write them under the breakpoint by hand if they matter there, or, where ${name} is a value of an axis, give that axis \`$responsive: true\` and set it per breakpoint in the markup` });
+    const read = readComponentRecipe(flat, at);
+    return { css: read.css, vars: read.vars, fields: read.fields };
+  };
 
   // the axes: name → { values, default } (on/off: values [true]); which recipes' variants each holds
   const axisDecl = new Map<string, { values: (string | true)[]; default?: string }>();
-  const axisOfVariant = new Map<string, { axis: string; value: string | true }>();
   for (const [a, vals] of Object.entries(map.axes ?? {})) {
     const onOff = vals.length === 1 && defaults[a] === undefined;
     const finals = vals.map((v) => {
       const [r, bare] = v.includes(".") ? (v.split(".") as [string, string]) : [undefined, v];
-      for (const rec of r !== undefined ? [r] : recipes.filter((x) => isObj((items[x] as Dict)["variants"]) && bare in ((items[x] as Dict)["variants"] as Dict))) axisOfVariant.set(`${rec}.${bare}`, { axis: a, value: onOff ? true : finalOf(rec, bare) });
       return onOff ? (true as const) : finalOf(r ?? "", bare);
     });
     let def = defaults[a];
@@ -238,13 +385,13 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   }
 
   // the entries, every recipe's: its base under the condition that selects it (a root alternative's axis value, a modifier's on), its own entries, its variants
-  type Item = Content & { part: string; recipe: string; kind: "base" | "variant" | "entry" | "filled"; fields?: Record<string, string | null> };
+  type Item = Content & { part: string; recipe: string; kind: "base" | "variant" | "entry" | "filled"; fields?: Record<string, string | null>; keep?: true };
   const contents: Item[] = [];
   for (const r of recipes) {
     const item = items[r] as Dict;
     const part = partOf(r);
     const axis: Dict = rootMembers.includes(r) ? { [rootAxisName!]: memberName(r) } : modifierOf(r) !== undefined ? { [memberName(r)]: true } : {};
-    const read = readComponentRecipe(item, ["components", "recipes", comp, r]);
+    const read = readComponentRecipe(item, ["components", "recipes", comp, r], optsFor(part));
     unread.push(...read.unread);
     const withAxis = (cond: Dict, extra: Dict): Dict => (Object.keys({ ...axis, ...extra }).length > 0 ? { ...cond, axis: { ...axis, ...extra } } : cond);
     contents.push({ part, recipe: r, kind: "base", cond: withAxis({}, {}), css: read.css, vars: read.vars, use: [], fields: read.fields, ...(read.sets && { sets: read.sets }), from: ["components", "recipes", comp, r] });
@@ -252,8 +399,24 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
     const targetedLater: Item[] = [];
     if (map.instances?.[r] !== undefined && isObj(item["variants"]) && Object.keys(item["variants"]).length > 0)
       itemsOut.push({ kind: "axis-guess", path: ["components", comp, "parts", part], from: ["components", "recipes", comp, r, "variants"], what: `the variants of the instance part ${r} are axes of ${comp}: an attribute on the root styles every ${r} in it (0.1: the class of one)`, fix: `give the instance its own axis on ${map.instances[r]}, or keep the component axis if every ${r} changes together`, entries: Object.keys(item["variants"]) });
+    // an entry as content: a swap entry sets what the swapped-to recipe sets (its composition fields as `use`), then its own declarations
+    const contentOf = (e: Entry): Content | undefined => {
+      if (e.swap === undefined) return toContent(e);
+      const sw = swapOf(e.swap, e.from);
+      if (sw === undefined) return undefined;
+      swaps++;
+      // 0.2 takes `use` under a state or an axis value, not under `at`: the swapped-to recipe's mixins are listed
+      const used = Object.entries(sw.fields).filter(([, ref]) => typeof ref === "string").map(([d, ref]) => `${d}: ${ref}`);
+      if (used.length > 0) unread.push({ from: e.from, why: `the swap to ${JSON.stringify(e.swap)} also sets ${used.join(", ")}, and 0.2 takes no \`use\` under a breakpoint`, fix: "write what those mixins set under the breakpoint (their declarations as css), or, where the swapped-to recipe is a value of an axis, give that axis `$responsive: true` and set it per breakpoint in the markup" });
+      return { ...toContent(e), css: { ...sw.css, ...e.css }, vars: { ...sw.vars, ...e.vars } };
+    };
+    // 0.1's variants inherited the recipe's responsive entries, so a swap reached `root-sm` too and won over its own values (they printed first): where a value of an axis sets a property the swap sets, 0.2's
+    // axis entry would beat the `at` entry, so the swap is written under that value too (an entry with `at` and the axis beats the axis alone)
+    const swapped: { e: Entry; ec: Content }[] = [];
     for (const e of read.entries) {
       let extra: Dict = {};
+      const ec = contentOf(e);
+      if (ec === undefined) continue;
       if (e.target !== undefined) {
         const a = axisOfVariant.get(`${r}.${e.target}`);
         if (a === undefined) {
@@ -261,10 +424,11 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
           continue;
         }
         extra = { [a.axis]: a.value };
-        targetedLater.push({ part, recipe: r, kind: "entry", ...toContent(e), cond: withAxis(e.cond, extra) });
+        targetedLater.push({ part, recipe: r, kind: "entry", ...ec, cond: withAxis(e.cond, extra) });
         continue;
       }
-      contents.push({ part, recipe: r, kind: "entry", ...toContent(e), cond: withAxis(e.cond, extra) });
+      contents.push({ part, recipe: r, kind: "entry", ...ec, cond: withAxis(e.cond, extra) });
+      if (e.swap !== undefined) swapped.push({ e, ec });
     }
     for (const [v, delta] of Object.entries(isObj(item["variants"]) ? item["variants"] : {})) {
       if (!isObj(delta)) continue;
@@ -275,12 +439,41 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
         continue;
       }
       if (isObj(delta["pseudo"])) for (const [pe, b] of Object.entries(delta["pseudo"])) if (b === null) unread.push({ from: [...at, "pseudo", pe], why: `null drops the base's ::${pe} for ${v}, which 0.2 cannot remove`, fix: `move the ::${pe} block of ${r} under the other values of the axis by hand` });
-      const d = readComponentRecipe(delta, at);
+      const d = readComponentRecipe(delta, at, optsFor(part));
       unread.push(...d.unread);
       contents.push({ part, recipe: r, kind: "variant", cond: withAxis({}, { [a.axis]: a.value }), css: d.css, vars: d.vars, use: [], fields: d.fields, ...(d.sets && { sets: d.sets }), from: at });
-      for (const e of d.entries) contents.push({ part, recipe: r, kind: "entry", ...toContent(e), cond: withAxis(e.cond, { [a.axis]: a.value }) });
+      for (const e of d.entries) {
+        const ec = contentOf(e);
+        if (ec !== undefined) contents.push({ part, recipe: r, kind: "entry", ...ec, cond: withAxis(e.cond, { [a.axis]: a.value }) });
+      }
     }
     contents.push(...targetedLater);
+    // the recipe's value of an axis (a variant), or an on/off recipe on this part (a modifier), that sets a property the swap sets: the swap is written under it too, minus what its own responsive entry at the same breakpoint
+    // sets (0.1 appended that entry after the swap, so it won)
+    const sets = (raw: Dict, ec: Content, at: unknown): { css: Dict; vars: Dict } => {
+      const own = (k: "css" | "vars"): Set<string> => new Set(isObj(raw[k]) ? Object.keys(raw[k] as Dict) : []);
+      const fromMixins = new Set(COMPOSITION.flatMap((d) => (typeof raw[d] === "string" ? [...look.props(mixin(d, raw[d] as string) ?? "")] : [])));
+      const later = { css: new Set<string>(), vars: new Set<string>() };
+      for (const x of Array.isArray(raw["responsive"]) ? raw["responsive"] : [])
+        if (isObj(x) && typeof x["breakpoint"] === "string" && canon(atCondition(x["breakpoint"], x["query"])) === canon(at) && x["state"] === undefined && x["mode"] === undefined && x["has"] === undefined && x["within"] === undefined) {
+          for (const k of isObj(x["css"]) ? Object.keys(x["css"]) : []) later.css.add(k);
+          for (const k of isObj(x["vars"]) ? Object.keys(x["vars"]) : []) later.vars.add(k);
+        }
+      const css = Object.keys(ec.css).filter((k) => (own("css").has(k) || fromMixins.has(k)) && !later.css.has(k));
+      const vars = Object.keys(ec.vars).filter((k) => own("vars").has(k) && !later.vars.has(k));
+      return { css: Object.fromEntries(css.map((k) => [k, ec.css[k]])), vars: Object.fromEntries(vars.map((k) => [k, ec.vars[k]])) };
+    };
+    for (const { e, ec } of swapped) {
+      const copy = (raw: Dict, axis: Dict): void => {
+        const x = sets(raw, ec, e.cond["at"]);
+        if (Object.keys(x.css).length + Object.keys(x.vars).length > 0) contents.push({ part, recipe: r, kind: "entry", keep: true, ...ec, css: x.css, vars: x.vars, use: [], cond: withAxis(e.cond, axis) });
+      };
+      for (const [v, delta] of Object.entries(isObj(item["variants"]) ? item["variants"] : {})) {
+        const a = axisOfVariant.get(`${r}.${v}`);
+        if (a !== undefined && isObj(delta)) copy(delta, { [a.axis]: a.value });
+      }
+      for (const [m, to] of Object.entries(map.modifiers ?? {})) if (m !== r && partOf(to.part) === part && isObj(items[m])) copy(items[m] as Dict, { [memberName(m)]: true });
+    }
   }
 
   // a mode the map moves to the component: its conditions become the axis (Q1186)
@@ -401,7 +594,7 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   // an axis value keeps only its delta: a declaration equal to the part's base under the same other conditions is dropped
   for (const c of contents) {
     const ax = c.cond["axis"];
-    if (!isObj(ax)) continue;
+    if (!isObj(ax) || c.keep === true) continue;
     for (const key of Object.keys(ax)) {
       if (key === rootAxisName) continue;
       const { [key]: _v, ...restAxis } = ax;
@@ -419,9 +612,12 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   }
 
   // the parts, root first
+  // a recipe only a responsive swap adopts (no within reads it, no axis has its variants) has its declarations under the swap's breakpoint: it is not a part
+  const dead = new Set([...swapTargets].filter((r) => partOf(r) === r && !readWithin.has(r) && modifierOf(r) === undefined && map.instances?.[r] === undefined && ![...axisOfVariant.keys()].some((k) => k.startsWith(`${r}.`))));
+  for (const r of dead) itemsOut.push({ kind: "done", path: ["components", comp], from: ["components", "recipes", comp, r], what: `${r} is only adopted by a responsive swap: its declarations are written under that breakpoint, so it is not a part of ${comp}`, fix: "", entries: [] });
   const parts = new Map<string, Content[]>();
   if (map.root === undefined && rootAxisName === undefined) parts.set("root", []);
-  for (const c of contents) parts.set(c.part, [...(parts.get(c.part) ?? []), c]);
+  for (const c of contents) if (!dead.has(c.part)) parts.set(c.part, [...(parts.get(c.part) ?? []), c]);
   const order = ["root", ...[...parts.keys()].filter((p) => p !== "root")];
   const out: Dict = {};
   const axes: Dict = {};
@@ -431,6 +627,18 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   const partsOut: Dict = {};
   for (const p of order) {
     if (!parts.has(p)) continue;
+    // the entries of the mixins the part uses (at its base or under an axis value), which 0.1 printed before the part's own
+    const more = parts.get(p)!.flatMap((c) =>
+      c.use.flatMap((u) => [...(look.entries?.(u) ?? [])].filter((e) => Object.keys(e.cond).length > 0).map((e) => ({ ...e, cond: isObj(c.cond["axis"]) ? { ...e.cond, axis: c.cond["axis"] } : e.cond }))),
+    );
+    const here = order.length === 1 ? ["components", comp] : ["components", comp, "parts", p];
+    const { combos: made, uncovered } = combinationEntries(parts.get(p)!, look.aliases ?? new AliasBook(), more);
+    for (const c of made) {
+      parts.get(p)!.push(c.entry);
+      tied++;
+      itemsOut.push(comboItem(c, here));
+    }
+    for (const u of uncovered) itemsOut.push({ kind: "check", path: here, from: u.from, what: u.text, fix: `write the entry for both, setting ${u.props.join(", ")} as ${u.winner} did in 0.1`, entries: [] });
     const { out: content, merges: m, lost } = emit(parts.get(p)!);
     merges.push(...m);
     for (const l of lost) unread.push({ from: l.from, why: "vars or use in a pseudo block", fix: "move them to the part, or write the pseudo-element's declarations as css" });
@@ -439,5 +647,5 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   }
   if (order.length === 1 && partsOut["root"] !== undefined) Object.assign(out, partsOut["root"]);
   else out["parts"] = partsOut;
-  return { out: clone(out), hoisted, deltas, merges, unread, items: itemsOut };
+  return { out: clone(out), hoisted, swaps, withins, combos: tied, deltas, merges, unread, items: itemsOut };
 }

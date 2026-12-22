@@ -71,7 +71,7 @@ describe("cascade.value-state-paint (Q287, F4)", () => {
 
 describe("cascade.hover-loses (Q445, Q447)", () => {
   const C = (extra: R) => ({ css: { background: "#fff" }, states: { hover: { css: { background: "#eee" } } }, ...extra });
-  const AS = 'declare it as a state alias with `as` (`states: { loading: { members: [{ data: "loading" }], as: "active" } }`) and read it with `state`';
+  const AS = 'declare it as a state alias with `as` (`states: { loading: { members: [{ data: "loading" }], as: "hover" } }`) and read it with `state`';
   it("a data condition setting a property hover sets", async () => {
     const m = await only("cascade.hover-loses", C({ when: [{ if: { data: "loading" }, css: { background: "#ccc" } }] }));
     expect(m).toHaveLength(1);
@@ -86,8 +86,7 @@ describe("cascade.hover-loses (Q445, Q447)", () => {
     expect(a[0]!.fix).toContain('members: [{ aria: "busy" }]');
     const m = await only("cascade.hover-loses", C({ states: { hover: { css: { background: "#eee" } }, busy: { css: { background: "#ccc" } } } }), { states: { busy: [{ data: "busy" }] } });
     expect(m).toHaveLength(1);
-    expect(m[0]!.fix).toContain('give the state busy `as: "active"`');
-    expect(m[0]!.fix).not.toContain('"hover"');
+    expect(m[0]!.fix).toContain('give the state busy `as: "hover"` so it sits directly after hover');
   });
   it("one warning per entry, listing the properties; the hover's own property is named (L3)", async () => {
     const c = { css: { background: "#fff", color: "#000" }, states: { hover: { css: { backgroundColor: "#eee", color: "#111" } } }, when: [{ if: { data: "loading" }, css: { background: "#ccc", color: "#222" } }] };

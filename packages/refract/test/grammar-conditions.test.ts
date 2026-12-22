@@ -491,7 +491,6 @@ describe("5. the states registry (A0004.5, ADR 0012 decision 1)", () => {
       "condition.one-spelling states.is-open",
       "name.reserved states.dataLoading",
       "shape.near-key states.checked2",
-      "shape.wrong-form states.checked2.as",
       "shape.empty states.checked2.members[0]",
       "condition.one-spelling states.toggled[0].aria",
       "shape.empty states.empty",

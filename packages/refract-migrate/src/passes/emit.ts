@@ -11,6 +11,8 @@ export interface Content {
   vars: Dict;
   use: string[];
   sets?: Dict;
+  /** Where 0.1 sorted the entry's lone state (for the order checks). */
+  order?: number;
   from: (string | number)[];
 }
 

@@ -181,11 +181,32 @@ describe("rule 5: 0.1's order through as (Q445, Q915)", () => {
     expect([x.hover.band, x.busy.band]).toEqual(["interactive", "base"]);
     expect(x.busy.order).toBeLessThan(x.hover.order);
   });
-  it("as: hover ties with hover: on one property it is the overlap error, on two it is the same band", async () => {
+  it("as: hover sorts directly after hover (Q1258): on one property busy wins with no overlap error, and focus still beats it", async () => {
     const states = { busy: { as: "hover", members: [{ aria: "busy" }] } };
-    expect(errs((await rulesOf(states, true)).r.messages).map((m) => m.code)).toEqual(["cascade.overlap"]);
-    const x = await rulesOf(states);
+    const x = await rulesOf(states, true);
     expect(errs(x.r.messages)).toEqual([]);
     expect(x.busy.band).toBe(x.hover.band);
+    expect(x.busy.order).toBeGreaterThan(x.hover.order);
   });
+  it("as may name an alias (Q1261): a chain sorts in its written order, and positions don't move when another alias is added", () => {
+    const pos = (states: object) => {
+      const st = buildContext({ format: 2, states } as RawThemeInput).context.vocabulary.states;
+      return Object.fromEntries(st.filter((s) => !s.core || s.name === "disabled").map((s) => [s.name, s.position]));
+    };
+    const chain = { busy: { as: "loading", members: [{ aria: "busy" }] }, loading: { as: "disabled", members: [{ data: "loading" }] } };
+    const p = pos(chain);
+    expect(p["disabled"]! < p["loading"]! && p["loading"]! < p["busy"]! && p["busy"]! < p["disabled"]! + 1).toBe(true);
+    expect(pos({ ...chain, other: { as: "disabled", members: [{ data: "other" }] } })["busy"]).toBe(p["busy"]);
+  });
+  it("two aliases whose as names one state tie: on one property that is the overlap error (Q1261)", async () => {
+    const two = { loading: { as: "disabled", members: [{ data: "loading" }] }, busy: { as: "disabled", members: [{ aria: "busy" }] } };
+    const st = buildContext({ format: 2, states: two } as RawThemeInput).context.vocabulary.states;
+    expect(st.find((s) => s.name === "loading")!.position).toBe(st.find((s) => s.name === "busy")!.position);
+    expect(buildContext({ format: 2, states: { x: { as: "nope", members: [{ data: "x" }] } } } as RawThemeInput).messages.map((m) => m.code)).toContain("build.state-as");
+    const r = await built(part([{ if: { state: "loading" }, css: { color: "red" } }, { if: { state: "busy" }, css: { color: "blue" } }], two));
+    const o = r.messages.filter((m) => m.code === "cascade.overlap");
+    expect(o).toHaveLength(1);
+    expect(o[0]!.fix).toMatch(/order the two states: give (busy as: "loading"|loading as: "busy")/);
+  });
+
 });

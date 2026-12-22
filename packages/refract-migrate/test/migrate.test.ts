@@ -67,7 +67,7 @@ describe("1. a theme of plain literal tokens", () => {
 });
 
 // responsiveComponents builds clean since 217 (its components were its only check errors)
-const EXIT: Record<string, number> = { layout: 1, responsiveComponents: 0, statesTheme: 1 };
+const EXIT: Record<string, number> = { layout: 1, responsiveComponents: 0, statesTheme: 0 };
 describe("2. a theme with components, breakpoints and globals (reactSc)", () => {
   it("copies what no pass handles, lists each once as unmigrated, lists the check's errors as check items, exits 1, and is deterministic", async () => {
     const dir = temp({ "reactSc.json": fixture("reactSc") });
