@@ -236,3 +236,27 @@ export const short = (v: unknown): string => {
   const j = JSON.stringify(v);
   return j.length > 60 ? `${j.slice(0, 57)}...` : j;
 };
+
+/** A colour or a length object: one value, not a composite to look inside. */
+const measure = (v: unknown): boolean => isObj(v) && ("colorSpace" in v || ("value" in v && "unit" in v));
+/**
+ * What changed between two `$value`s, member by member for a composite (`shadow[0].color`, `fontSize`), as people read them; one entry with an empty `at` for a value that is one thing
+ * (a colour, a length, a string, an alias, or a composite whose shape changed).
+ */
+export function changes(old: unknown, now: unknown): { at: string; old: string; new: string }[] {
+  const out: { at: string; old: string; new: string }[] = [];
+  const go = (a: unknown, b: unknown, at: string): void => {
+    if (JSON.stringify(a) === JSON.stringify(b)) return;
+    if (Array.isArray(a) && Array.isArray(b) && a.length === b.length) a.forEach((x, i) => go(x, b[i], `${at}[${i}]`));
+    else if (isObj(a) && isObj(b) && !measure(a) && !measure(b)) for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) go(a[k], b[k], at === "" ? k : `${at}.${k}`);
+    else out.push({ at, old: short(a), new: short(b) });
+  };
+  go(old, now, "");
+  return out.length > 0 ? out : [{ at: "", old: short(old), new: short(now) }];
+}
+/** The one line of what changed: `#66656b → #99636b`, or `shadow[0].color: #000000 → #ff0000` for the changed members of a composite. */
+export const changeText = (old: unknown, now: unknown): { old: string; new: string; line: string } => {
+  const c = changes(old, now);
+  const side = (k: "old" | "new"): string => c.map((x) => (x.at === "" ? x[k] : `${x.at}: ${x[k]}`)).join("; ");
+  return { old: side("old"), new: side("new"), line: c.map((x) => `${x.at === "" ? "" : `${x.at}: `}${x.old} → ${x.new}`).join("; ") };
+};

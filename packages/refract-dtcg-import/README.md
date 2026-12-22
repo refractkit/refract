@@ -1,17 +1,19 @@
 # @refractkit/dtcg-import
 
 The **DTCG importer** for refract, 0.2 (experimental until M2.1). It turns a [DTCG 2025.10](https://www.designtokens.org/)
-resolver document and its token files into a raw theme: `fromDTCG(input, options?) → { raw, messages }`, the shape every importer
+resolver document and its token files into a raw theme: `await fromDTCG(input, options?) → { raw, messages }`, the shape every importer
 returns (R-IN-7). Core checks the raw theme like a hand-written one.
 
 ```ts
 import { fromDTCG } from "@refractkit/dtcg-import";
 
-const { raw, messages, themes } = fromDTCG({
+const { raw, messages, themes } = await fromDTCG({
   files: { "resolver.json": resolverText, "tokens.json": tokensText, "theme.dark.json": darkText },
 });
 ```
 
+- `fromDTCG` is async: it builds the pinned raw theme to check every pin (see "An edit is pinned"), through core's `@theme-registry/refract/build`, the peer dependency. Nothing else of the import needs a build.
+- `options.load`: how a child theme's `extends` parent is read, as core's `load` build option does (`({ name }) => raw theme`). A pin in a child is checked by building it, so without `load` a child's edits are not pinned.
 - `options.groupMapping`: places a group of a file without the profile by hand (see "A file without the profile").
 - `input.files`: each file by the name the resolver's `$ref`s use, parsed or as JSON text. `input.resolver` is optional;
   without it the importer reads `files["resolver.json"]`.
@@ -20,6 +22,7 @@ const { raw, messages, themes } = fromDTCG({
 - `themes`: the scoped `themes` children the export carried (`{ route, selector?, theme }` per name), when there are any.
   They are config, not raw theme, so they come back beside it.
 - `edits`: the cells another tool changed, `{ path, raw, cell, old, new, file, applied, readable }` each, when there are any (see "Edits made by another tool").
+- `pins`: the edits the import kept in the raw theme, `{ path, cell, old, new, unpin }` each, when there are any (see "An edit is pinned").
 
 The package's `package.json` declares the importer for the CLI (ADR 0009 decision 3):
 `"refract": { "importers": [{ "kind": "dtcg", "patterns": ["*.tokens.json", "*.resolver.json", "resolver.json"] }] }`.
@@ -72,6 +75,7 @@ asks you to add one.
 | `import.group-mapping` | warning | a `groupMapping` entry names a slot the table does not have; it is ignored |
 | `import.resolver-skipped` | warning | something of the resolver was not applied: a set or modifier `resolutionOrder` leaves out, an entry it cannot read, a pointer source |
 | `import.tokens-studio-sets` | warning | a Tokens Studio single-file export (`$themes`, `$metadata`): its sets are top-level keys, so aliases cannot resolve; export one file per set, or use `@tokens-studio/sd-transforms` |
+| `import.pinned` | note, warning | an edit was kept in the raw theme: `<path> (<cell>): <old> → <new>, kept as …`; `path` is where the pin is, `fix` how to unpin it (see "An edit is pinned") |
 | `import.edited` | note, warning | a cell's `$value` differs from the profile's `written` beyond the kind's tolerance, or a file added a cell (see "Edits made by another tool"): a note when the edit is applied (a plain token), a warning when it is not or cannot be read; `path` is the raw path |
 | `import.edits` | note | the summary: how many edits were found, applied and not applied |
 | `import.alias-inlined` | note | a tool replaced aliases by the values they resolve to: not an edit |
@@ -96,7 +100,7 @@ A DTCG file from any other tool (a Style Dictionary build, a Figma variables exp
 with no error. No generator, ladder or derivation is guessed; values are literals. Messages of one kind are one message that lists the paths.
 
 ```ts
-const { raw, messages } = fromDTCG({ files }, { groupMapping: { misc: "layout.sizes" } });
+const { raw, messages } = await fromDTCG({ files }, { groupMapping: { misc: "layout.sizes" } });
 ```
 
 - **The resolver** is read as DTCG 2025.10 reads it: `resolutionOrder` when present (else every set, then every modifier), sources in order
@@ -160,7 +164,7 @@ edit depends on the token:
   **applied** to the raw theme and listed (`applied: true`).
 - Any other token is rebuilt from its `raw` or its generator (a ladder or scale step, a derivation, a composite, a member
   of a group that carries `raw`), and every token of a child theme's export imports from `own`. Its edit is listed and
-  **not applied** (`applied: false`): the raw theme is what the profile says. Pinning it comes in a later version.
+  **not applied** (`applied: false`): the raw theme is what the profile says. It is **pinned** instead (see "An edit is pinned").
 
 A cell counts as edited when its `$value` differs from the `written` for it beyond the kind's tolerance, never by
 comparing with a re-derivation: a seed changed in a tool that doesn't know the profile leaves every derived cell equal to
@@ -191,11 +195,66 @@ can edit it. A cell a file holds that the profile did not write (a dark value ad
   `{ base, modes }`, `<entry>.ladder` for a bare seed, the cell's entry `<entry>.modes.<mode>.<context>` for a context
   cell, and for a generator's step the generator (`colors.neutral.ladder`; the step is the last segment of `path`, pinned by `at`).
 - `cell`, `old`, `new`: the cell's key, the `$value` the profile wrote, the `$value` now (as in the files).
-- `readable`: `false` when the new value is one this import cannot read; it is never applied and never to be pinned.
+- `readable`: `false` when the new value is one this import cannot read; it is never applied and never pinned.
 
-Messages: one `import.edited` per cell (`path` the `raw` path; level `note` when applied, `warning` when not applied or
-not readable; `problem` `<cell>: <old> → <new>` as `#66656b → #99636b` or `16px → 18px`; `fix` names the file and the raw
-place), one `import.edits` summary note (`N edits found: A applied, B not applied`), and grouped notes for what is not an
+Messages: one `import.edited` per cell that is not kept (`path` the `raw` path; level `note` when applied, `warning` when not
+applied or not readable; `problem` `<cell>: <old> → <new>` as `#66656b → #99636b` or `16px → 18px`; `fix` names the file and
+the raw place; a pinned cell's is the `import.pinned` below), one `import.edits` summary note (`N edits found: A applied, B not applied`, or `A applied, P pinned, K not kept` when any was pinned), and grouped notes for what is not an
 edit: `import.alias-inlined`, `import.unit-changed` (px for rem), and `import.deleted` (a cell the files lost: a made
 token or cell is rebuilt from the profile; a token no file holds is left out, and one removed from every file leaves nothing to compare).
 
+### An edit is pinned
+
+Each readable edit the import does not apply is written into the raw theme, so the edit is kept (ADR 0009 decision 3), but
+only when the pin is **verified** (Q1164): the pinned raw theme is built (core's `build`, no adapters) and its model compared,
+cell by cell, with the model of the import without the pin. Only the edited cells and the tokens that read them may differ,
+and each pinned cell must **show the edit** (a colour within one 8-bit step of the file's; any other value by its numbers and
+text, at 16 px per rem). A pin that does not build, moves any other cell, or does not show its edit (another pin of the run
+decides it) is undone, and its edit stays an `import.edited` warning whose `fix` says why and what to write by hand. The pins
+are verified together first; when that fails each is checked alone, and the ones that hold are verified together, so the good
+pins stay (a pin that fails costs one build). The result is deterministic. A pinned step or cell **stops following the
+seed**: it is the value the other tool wrote, until the pin is removed.
+
+The applied edits are checked by the same build. A plain edit that makes the raw theme unbuildable (an opacity of 1.3) is
+undone, the value the profile wrote stays, and its `import.edited` becomes a warning naming the build error; the pins are
+then verified as usual.
+
+- A **ladder step** is pinned with `ladder.at`. A **default** edit is every context without a cell of its own (the files
+  resolve them to the base), so it goes in the token's `ladder` (`colors.brand.ladder.at.600`), and each context that has its
+  own written cell and was not edited to that colour is pinned back to the colour it had, as `ladder.at` in that cell's entry.
+  A **mode cell's** edit is `ladder.at` inside that cell's entry (`colors.brand.modes.theme.dark.ladder.at.600`): only `at`
+  is written there, it merges with the token's ladder (with or without a seed in the cell), and nothing of the ladder is
+  copied. A bare `ladder: "#6d28d9"` seed becomes `{ base: "#6d28d9", ladder: { at } }`; editing the seed itself is a literal
+  in its place (the entry's `base` once a step of it was pinned in the same run). A seed pin says how many tokens follow it.
+- **Any other** made or `raw` cell becomes a literal where it already lives: a `{ base, modes }` entry's `base` for `default`
+  (its mode cells stay; so does a group's `palette`), the cell's entry in a group's mode-first table
+  (`colors.accent.modes.theme.dark.subtle`) or in the token's own `modes` table, and a bare value becomes `{ base, modes }`. An
+  alias or a derivation (a `contrast` pick too) whose cell was edited becomes a literal there; an edit to another alias is kept
+  as the alias. A colour is written as hex (`oklch(...)` becomes `#1ae61a`). A cell that held a number takes a number: a length
+  of 14 px is `14`, and 1.125 rem, which the export writes for 18 px, is `18` (16 px per rem; the line says so). A composite is
+  written whole, without a member the export filled in and the raw theme did not have.
+- A **child theme's** edit is pinned into the child's own layer, in the same forms, so it stays a delta on the parent; the
+  check builds the child through `options.load` (without it the warning says to pass it). A step of a parent's bare
+  `ladder: "#…"` is not pinned: the warning gives the form to write in the child, `{ base: <the parent's seed>, ladder: { at } }`.
+- Not kept (the warning's `fix` says why): a step of a `scale` or a `harmony` (no pin form yet: its steps are generated and a
+  token of the same name would clash), a ladder step whose new value is an alias, the ladder's own (anchor) step, which
+  re-anchors the ladder, a pin that does not build (a literal colour inside a shadow), and any pin of a theme the import
+  itself cannot build. A mixin's edit is checked by the build only (the model has no mixin values to compare).
+- `import.pinned` is a **warning** when the pin replaces a value the raw theme had in that place (a literal, a seed, a
+  reference, an `at`, a derivation) and a **note** when it adds a place. The line says "in the base" only where the entry has one.
+
+`pins` has one `{ path, cell, old, new, unpin }` per pinned cell: the token's path, the cell key, the old and new value as a
+person reads them (`#c9c8ce`, `16px`, `{colors.neutral.700}`, `(none)` for a cell a file added), and `unpin`, the sentence that
+undoes it. **Each `unpin` is independent** of the others (Q1168): it is computed against the final raw theme, as the difference
+to the same theme without that pin, so executing any one of them, alone or in any order, restores that cell only. It is
+``delete `colors.brand.ladder.at.600` `` (the leaf the pin made), ``restore `colors.brand.ladder.at.600` to {"l":80,"c":0.5}``
+(the author's value the pin replaced), or, for the first pin on a bare seed, the sentences that give the seed back
+(``restore `colors.brand.ladder` to "#6d28d9"; delete `colors.brand.base` ``); when other pins share the entry it names the
+leaf. Several operations are joined by `; `, each ``delete `path` `` or ``restore `path` to <JSON>``. For a composite, `old` and
+`new` are the changed members (`[0].blur: 0px`). Following every `unpin` and building again gives the model of the export; when
+two pins shared a bare seed, the last one undone leaves it as `{ base, ladder: { at: {} } }`, the same model and another
+export. A child's seed pin gives the seed back as the hex the profile wrote (the parent's own text is only in the parent). Each
+pin is one `import.pinned` note or warning (`path` where the pin is, `fix` the unpin sentence) in place of that cell's `import.edited`.
+
+A cell a context file **adds** (a token the profile did not write there) is applied when its token carries a profile `source`
+(the import reads it) and is pinned otherwise, so the raw theme has it either way.

@@ -38,7 +38,7 @@ describe("export, then import: the same raw theme and model", () => {
     it(name, async () => {
       const t = await theme();
       const files = await exported(t);
-      const { raw, messages } = fromDTCG({ files });
+      const { raw, messages } = await fromDTCG({ files });
       expect(messages.filter((m) => m.level === "error")).toEqual([]);
       expect(raw).toEqual(plain(t));
       expect(JSON.stringify(raw)).toBe(JSON.stringify(plain(t))); // key order too: it means something (ADR 0002 decision 9)
@@ -54,14 +54,14 @@ describe("relatives come back as themselves", () => {
     const r = await build(child, { prefix: "df", adapters: ["dtcg"] } as never, { adapters: { dtcg }, load: async (t: { name: string }) => (t.name === "@acme/system/raw" ? parent : undefined) } as never);
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     const out = Object.fromEntries(Object.entries(r.outputs["dtcg"] as Record<string, string>).map(([k, v]) => [k.replace(/^dtcg\//, ""), v]));
-    const { raw, messages } = fromDTCG({ files: out });
+    const { raw, messages } = await fromDTCG({ files: out });
     expect(messages).toEqual([]);
     expect(JSON.stringify(raw)).toBe(JSON.stringify(child));
   });
 
   it("a child that extended an object imports to its own layer with a warning: no `extends` to write", async () => {
     const blue = await load("theme", "brand-blue.ts");
-    const { raw, messages } = fromDTCG({ files: await exported(blue) });
+    const { raw, messages } = await fromDTCG({ files: await exported(blue) });
     expect(messages.map((m) => m.code)).toEqual(["import.extends-imported"]);
     const { extends: _parent, ...own } = blue;
     expect(JSON.stringify(raw)).toBe(JSON.stringify(plain(own)));
@@ -72,7 +72,7 @@ describe("relatives come back as themselves", () => {
   it("the `themes` children of the export come back beside the raw theme, each as a config entry's parts", async () => {
     const t = await load("theme", "theme.ts");
     const files = await exported(t, { themes: [{ name: "main", theme: t }, { name: "blue", theme: { extends: t, colors: { accent: { palette: "blue" } } }, route: "island" }] });
-    const { themes, messages } = fromDTCG({ files });
+    const { themes, messages } = await fromDTCG({ files });
     // the island extended the parent object: its theme is its own layer, with the warning that no `extends` can be written
     expect(themes).toEqual({ blue: { route: "island", theme: { colors: { accent: { palette: "blue" } } } } });
     expect(messages.map((m) => `${m.code} ${m.path}`)).toEqual(["import.extends-imported themes.blue.extends"]);
@@ -82,7 +82,7 @@ describe("relatives come back as themselves", () => {
 /** Export `theme`, import it back: the raw theme with its key order, and the model, are the original's. */
 const same = async (theme: R): Promise<void> => {
   const t = plain(theme) as R;
-  const { raw, messages } = fromDTCG({ files: await exported(t) });
+  const { raw, messages } = await fromDTCG({ files: await exported(t) });
   expect(messages).toEqual([]);
   const { format: _f, ...back } = raw;
   expect(JSON.stringify(back)).toBe(JSON.stringify(t));
@@ -106,29 +106,29 @@ describe("the forms the fixtures don't show", () => {
 });
 
 describe("what it cannot read is a message", () => {
-  it("no resolver, a missing file, no profile", () => {
-    expect(fromDTCG({ files: {} }).messages.map((m) => m.code)).toEqual(["import.no-resolver"]);
+  it("no resolver, a missing file, no profile", async () => {
+    expect((await fromDTCG({ files: {} })).messages.map((m) => m.code)).toEqual(["import.no-resolver"]);
     const resolver = { version: "2025.10", sets: { base: { sources: [{ $ref: "tokens.json" }] } }, resolutionOrder: [{ $ref: "#/sets/base" }], $extensions: { "com.refractkit.profile": { version: 2 } } };
-    expect(fromDTCG({ files: { "resolver.json": resolver } }).messages.map((m) => m.code)).toEqual(["import.missing-file"]);
+    expect((await fromDTCG({ files: { "resolver.json": resolver } })).messages.map((m) => m.code)).toEqual(["import.missing-file"]);
   });
 
-  it("the file is not what Refract wrote: bad JSON, not an object, no base set, another profile version", () => {
+  it("the file is not what Refract wrote: bad JSON, not an object, no base set, another profile version", async () => {
     const profile = { "com.refractkit.profile": { version: 2 } };
     const resolver = { version: "2025.10", sets: { base: { sources: [{ $ref: "tokens.json" }] } }, resolutionOrder: [{ $ref: "#/sets/base" }], $extensions: profile };
-    const codes = (files: Record<string, unknown>): string[] => fromDTCG({ files }).messages.map((m) => `${m.code} ${m.path}`);
-    expect(codes({ "resolver.json": "{ nope" })).toEqual(["import.bad-json files.resolver.json"]);
-    expect(codes({ "resolver.json": resolver, "tokens.json": [] })).toEqual(["import.bad-file files.tokens.json"]);
-    expect(codes({ "resolver.json": { ...resolver, sets: {} } })).toEqual(["import.no-base sets.base"]);
-    expect(codes({ "resolver.json": { ...resolver, $extensions: { "com.refractkit.profile": { version: 1 } } } })).toEqual(["import.profile-version "]);
+    const codes = async (files: Record<string, unknown>): Promise<string[]> => (await fromDTCG({ files })).messages.map((m) => `${m.code} ${m.path}`);
+    expect(await codes({ "resolver.json": "{ nope" })).toEqual(["import.bad-json files.resolver.json"]);
+    expect(await codes({ "resolver.json": resolver, "tokens.json": [] })).toEqual(["import.bad-file files.tokens.json"]);
+    expect(await codes({ "resolver.json": { ...resolver, sets: {} } })).toEqual(["import.no-base sets.base"]);
+    expect(await codes({ "resolver.json": { ...resolver, $extensions: { "com.refractkit.profile": { version: 1 } } } })).toEqual(["import.profile-version "]);
     // a missing file is named once, however many times the resolver names it
-    expect(codes({ "resolver.json": { ...resolver, sets: { base: { sources: [{ $ref: "tokens.json" }, { $ref: "tokens.json" }] } } } })).toEqual(["import.missing-file files.tokens.json"]);
+    expect(await codes({ "resolver.json": { ...resolver, sets: { base: { sources: [{ $ref: "tokens.json" }, { $ref: "tokens.json" }] } } } })).toEqual(["import.missing-file files.tokens.json"]);
   });
 
-  it("a key or a path that reaches an object's prototype is refused, and nothing is polluted", () => {
+  it("a key or a path that reaches an object's prototype is refused, and nothing is polluted", async () => {
     const resolver = { version: "2025.10", sets: { base: { sources: [{ $ref: "tokens.json" }] } }, $extensions: { "com.refractkit.profile": { version: 2 } } };
     const viaSource = { colors: { a: { $type: "color", $value: { colorSpace: "srgb", components: [0, 0, 0], hex: "#000000" }, $extensions: { "com.refractkit.profile": { source: "__proto__.polluted", raw: "#111111" } } } } };
-    expect(fromDTCG({ files: { "resolver.json": resolver, "tokens.json": viaSource } }).messages.map((m) => `${m.code} ${m.path}`)).toEqual(["import.bad-path __proto__.polluted"]);
-    expect(fromDTCG({ files: { "resolver.json": resolver, "tokens.json": '{ "__proto__": { "polluted": 1 } }' } }).messages.map((m) => m.code)).toEqual(["import.bad-path"]);
+    expect((await fromDTCG({ files: { "resolver.json": resolver, "tokens.json": viaSource } })).messages.map((m) => `${m.code} ${m.path}`)).toEqual(["import.bad-path __proto__.polluted"]);
+    expect((await fromDTCG({ files: { "resolver.json": resolver, "tokens.json": '{ "__proto__": { "polluted": 1 } }' } })).messages.map((m) => m.code)).toEqual(["import.bad-path"]);
     expect(({} as R)["polluted"]).toBeUndefined();
   });
 
@@ -140,7 +140,7 @@ describe("what it cannot read is a message", () => {
     dark["colors"]["ink"]["$value"] = "not a colour";
     const resolver = JSON.parse(files["resolver.json"]!) as R;
     resolver["$extensions"]["com.refractkit.profile"]["order"] = ["colors", "modes"];
-    const { raw, messages } = fromDTCG({ files: { ...files, "resolver.json": resolver, "tokens.json": tokens, "theme.dark.json": dark } });
+    const { raw, messages } = await fromDTCG({ files: { ...files, "resolver.json": resolver, "tokens.json": tokens, "theme.dark.json": dark } });
     expect(messages.map((m) => `${m.code} ${m.level} ${m.path}`)).toEqual(["import.edits note ", "import.edited warning colors.ink.modes.theme.dark", "import.no-source warning colors.added", "import.value-unread warning colors.ink"]); // `ink` carries `raw`, so the broken cell is also an unreadable edit (211a)
     expect(Object.keys(raw)).toEqual(["colors", "modes", "format"]);
   });
@@ -151,7 +151,7 @@ describe("what it cannot read is a message", () => {
 
   it("the imported raw theme builds with the same messages as the original, like a hand-written one (R-IN-7)", async () => {
     const t = await load("extras", "theme", "extras.ts");
-    const { raw } = fromDTCG({ files: await exported(t) });
+    const { raw } = await fromDTCG({ files: await exported(t) });
     const r = await build(raw, { prefix: "df", adapters: [] } as never);
     expect(r.messages.filter((m) => m.level !== "note")).toEqual((await build(plain(t) as R, { prefix: "df", adapters: [] } as never)).messages.filter((m) => m.level !== "note"));
   });

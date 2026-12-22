@@ -4,7 +4,7 @@
 import type { Message } from "@theme-registry/refract/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
 import { type Json, filesOf, isObj, profileOf } from "./util.js";
-import { type Seen, aliasOf, edited, short } from "./tolerance.js";
+import { type Seen, aliasOf, changeText, edited } from "./tolerance.js";
 
 /** One cell another tool changed. */
 export interface Edit {
@@ -28,6 +28,8 @@ export interface Edit {
 
 const GENERATORS = ["ladder", "scale", "harmony"];
 const last = (path: string): string => path.slice(path.lastIndexOf(".") + 1);
+/** The `import.edited` problem of an edit: its cell, and what changed (the changed members of a composite). */
+export const editText = (e: Pick<Edit, "cell" | "old" | "new" | "readable">): string => `${e.cell}: ${changeText(e.old, e.new).line}${e.readable ? "" : " (unreadable)"}`;
 const SHOWN = 8;
 const list = (items: string[]): string => `${items.slice(0, SHOWN).join(", ")}${items.length > SHOWN ? `, and ${items.length - SHOWN} more` : ""}`;
 
@@ -86,7 +88,7 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
   const loaded = new Set<string>(); // the cells whose file was read
   const inlined: string[] = [];
   const rem: string[] = [];
-  const pending: Omit<Edit, "applied">[] = [];
+  const pending: (Omit<Edit, "applied"> & { held: boolean })[] = []; // `held`: the import reads the cell from its file (a context file token with a profile `source`)
   const cells: (() => void)[] = []; // the comparisons, run once every base token is known (an alias resolves to a token that may come later in a file)
   const orphans: string[] = []; // a context file's token whose base token is gone
 
@@ -106,7 +108,7 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
     return v;
   };
   const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
-  const judge = (tok: Tok, cell: string, now: unknown, name: string, type: unknown): void => {
+  const judge = (tok: Tok, cell: string, now: unknown, name: string, type: unknown, held = true): void => {
     const key = `${tok.path}\0${cell}`;
     if (seen.has(key)) return; // a file listed twice
     seen.add(key);
@@ -126,16 +128,32 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
       }
     }
     const readable = fromDTCGValue({ $type: String(type), $value: now } as never).value !== undefined;
-    pending.push({ path: tok.path, raw: rawPath(tok, cell), cell, old: added ? undefined : old, new: now, file: name, readable });
+    pending.push({ path: tok.path, raw: rawPath(tok, cell), cell, old: added ? undefined : old, new: now, file: name, readable, held });
+  };
+  /** The raw entry at a raw path, when a `raw` carries it (its own, or a group above's, read down to the path). */
+  const entryAt = (p: string): unknown => {
+    if (entries.has(p)) return entries.get(p);
+    for (const c of carried) {
+      if (!p.startsWith(`${c}.`)) continue;
+      let o: unknown = entries.get(c);
+      for (const k of p.slice(c.length + 1).split(".")) o = isObj(o) ? o[k] : undefined;
+      return o;
+    }
+    return undefined;
   };
   const rawPath = (tok: Tok, cell: string): string => {
     const src = tok.source;
     if (src !== tok.path && GENERATORS.includes(last(src))) return src; // a generator's step
     if (cell !== "default") {
       const at = cell.indexOf("=");
-      return `${src}.modes.${cell.slice(0, at)}.${cell.slice(at + 1)}`;
+      const [m, c] = [cell.slice(0, at), cell.slice(at + 1)];
+      // a cell the raw holds in its group's mode-first table (`colors.accent.modes.theme.dark.subtle`) lives there, not in a table of its own
+      const g = src.slice(0, Math.max(0, src.lastIndexOf(".")));
+      const table = isObj(entryAt(g)) ? ((entryAt(g) as Json)["modes"] as Json | undefined)?.[m] : undefined;
+      if (src.includes(".") && isObj(table) && isObj(table[c]) && last(src) in (table[c] as Json)) return `${g}.modes.${m}.${c}.${last(src)}`;
+      return `${src}.modes.${m}.${c}`;
     }
-    const entry = entries.get(src);
+    const entry = entryAt(src);
     if (isObj(entry) && "base" in entry) return `${src}.base`;
     if (isObj(entry) && "ladder" in entry) return `${src}.ladder`;
     return src;
@@ -193,7 +211,7 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
               if (typeof profileOf(t)?.["source"] === "string") orphans.push(`${path} (default)`);
               return;
             }
-            cells.push(() => judge(tok, cell, t["$value"], name, t["$type"] ?? type ?? tok.type));
+            cells.push(() => judge(tok, cell, t["$value"], name, t["$type"] ?? type ?? tok.type, typeof profileOf(t)?.["source"] === "string"));
           },
         });
       }
@@ -203,9 +221,10 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
   for (const run of cells) run();
 
   // the edits, applied or not: a plain token's cell is read from its `$value` (the profile holds no entry for it, no origin, and no group above carries one); a child theme imports from `own`
-  for (const e of pending) {
+  for (const { held, ...e } of pending) {
     const tok = toks.get(e.path)!;
-    const applied = !child && e.readable && tok.profile["raw"] === undefined && tok.profile["origin"] === undefined && !under(tok.source);
+    // a cell a context file added is read only when its token carries a profile `source`; else the raw theme does not take it (it is not applied, and can be pinned)
+    const applied = !child && e.readable && tok.profile["raw"] === undefined && tok.profile["origin"] === undefined && !under(tok.source) && (e.cell === "default" || e.old !== undefined || held);
     edits.push({ ...e, applied });
   }
   const done = edits.filter((e) => e.applied).length;
@@ -219,7 +238,7 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
         : child
           ? `${e.file} changed \`${e.path}\`, but a child theme imports from its own layer, so the edit is not kept; to keep it, change \`${e.raw}\` in the child's raw theme`
           : `${e.file} changed \`${e.path}\`, which is rebuilt from the raw theme, so the edit is not kept; to keep it, change \`${e.raw}\` in the raw theme${step ? ` (pin the step with \`at\`)` : ""}`;
-    messages.push({ code: "import.edited", level: e.applied ? "note" : "warning", path: e.raw, problem: `${e.cell}: ${short(e.old)} → ${short(e.new)}${e.readable ? "" : " (unreadable)"}`, fix });
+    messages.push({ code: "import.edited", level: e.applied ? "note" : "warning", path: e.raw, problem: editText(e), fix });
   }
   if (inlined.length > 0) messages.push({ code: "import.alias-inlined", level: "note", path: "", problem: `${inlined.length} alias${inlined.length === 1 ? " was" : "es were"} replaced by the value it resolves to (${list(inlined)}): not an edit, the alias stays`, fix: "nothing to do; to detach a token from its alias, write the new value in the raw theme" });
   if (rem.length > 0) messages.push({ code: "import.unit-changed", level: "note", path: "", problem: `${rem.length} length${rem.length === 1 ? " is" : "s are"} written in rem for px (or px for rem) at 16 px per rem (${list(rem)}): not an edit`, fix: "nothing to do" });

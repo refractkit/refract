@@ -7,7 +7,8 @@
 import type { Message } from "@theme-registry/refract/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
 import { type Json, filesOf, isObj, PROFILE, profileOf, walk } from "./util.js";
-import { type Edit, editsOf } from "./edits.js";
+import { type Edit, editText, editsOf } from "./edits.js";
+import { type Pin, pinEdits } from "./pin.js";
 import { type GroupMapping, importTokens } from "./tokens.js";
 
 
@@ -23,8 +24,10 @@ export interface DTCGInput {
 export interface ImportOptions {
   /** A DTCG path prefix (one or more whole segments) to the slot path every token under it goes to (`{ "misc": "layout.sizes" }`); the longest prefix wins, over the path hints. Used by the tokens-only import. */
   groupMapping?: GroupMapping;
+  /** Reads a child theme's `extends` parent, as core's `load` build option does (`{ name }` of the target, the parent's raw theme or a promise of it). A pin in a child theme is checked by building it, so without this a child's edit is not pinned. */
+  load?: (target: { name: string }) => unknown;
 }
-export type { GroupMapping, Edit };
+export type { GroupMapping, Edit, Pin };
 
 /** What every importer returns (R-IN-7, ADR 0009 decision 3): the raw theme and messages in the conventions' shape. */
 export interface ImportResult {
@@ -41,6 +44,12 @@ export interface ImportResult {
    * Each is also an `import.edited` message. Absent when there are none.
    */
   edits?: Edit[];
+  /**
+   * The edits the import kept in the raw theme (M1.T7.S5 part b): each readable edit it did not apply is pinned, a ladder step by `ladder.at`, any other cell as a literal in its place in the `modes` table or the `base`
+   * (a child theme's into its `own`). One line each: the token's path, the cell, the old and the new value as a person reads them, and `unpin`, the sentence that undoes it. Each is an `import.pinned` note in place of that cell's `import.edited`.
+   * Absent when there are none.
+   */
+  pins?: Pin[];
 }
 
 /** A key no import writes: it would reach an object's prototype (`__proto__`) or its constructor. */
@@ -95,10 +104,10 @@ const clone = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(
  * one the file was exported from (ADR 0009 decision 3); a child theme comes back as the child (`extends` and its own
  * layer). Never throws on a well-formed document: what it cannot read is a message.
  */
-export function fromDTCG(input: DTCGInput, options: ImportOptions = {}): ImportResult {
+export async function fromDTCG(input: DTCGInput, options: ImportOptions = {}): Promise<ImportResult> {
   const messages: Message[] = [];
   try {
-    return read(input, messages, options);
+    return await read(input, messages, options);
   } catch (e) {
     if (!(e instanceof BadPath)) throw e;
     messages.push({ code: "import.bad-path", level: "error", path: e.at, problem: "the profile names a path through `__proto__`, `constructor` or `prototype`, which no raw theme has", fix: "the file was not written by Refract's exporter, or was edited: fix the path" });
@@ -106,7 +115,7 @@ export function fromDTCG(input: DTCGInput, options: ImportOptions = {}): ImportR
   }
 }
 
-function read(input: DTCGInput, messages: Message[], options: ImportOptions): ImportResult {
+async function read(input: DTCGInput, messages: Message[], options: ImportOptions): Promise<ImportResult> {
   const bad = (code: string, path: string, problem: string, fix: string): ImportResult => {
     messages.push({ code, level: "error", path, problem, fix });
     return { raw: {}, messages };
@@ -178,14 +187,46 @@ function read(input: DTCGInput, messages: Message[], options: ImportOptions): Im
   const found = editsOf(resolver, input.files, isObj(root["own"]));
   messages.push(...found.messages);
   const edits = found.edits;
-  const withThemes = (r: ImportResult): ImportResult => ({ ...r, ...(Object.keys(themes).length > 0 && { themes }), ...(edits.length > 0 && { edits }) });
+  let pins: Pin[] = [];
+  /** Keeps the edits the raw theme does not take: each readable one is written into the raw theme when the pin is verified (a build, compared cell by cell), and its `import.edited` becomes an `import.pinned`; the summary counts them. */
+  const pin = async (raw: Json): Promise<Json> => {
+    if (edits.length === 0) return raw;
+    const done = await pinEdits(raw, edits, resolver, input.files, options.load, isObj(root["own"]));
+    pins = done.pins;
+    for (const e of done.reverted.keys()) e.applied = false;
+    const key = (e: Edit): string => `${e.raw}\0${editText(e)}`;
+    const gone = new Set(done.pinned.map(key));
+    const fixes = new Map([...done.refused, ...done.reverted].map(([e, fix]) => [key(e), fix]));
+    const undone = new Set([...done.reverted.keys()].map(key));
+    let first = -1;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i]!;
+      if (m.code !== "import.edited") continue;
+      const k = `${m.path}\0${m.problem}`;
+      if (gone.has(k)) {
+        messages.splice(i, 1);
+        first = i;
+      } else if (fixes.has(k)) messages[i] = { ...m, ...(undone.has(k) && { level: "warning" as const }), fix: fixes.get(k)! };
+    }
+    if (done.pinned.length > 0 || done.reverted.size > 0) {
+      const sum = messages.findIndex((m) => m.code === "import.edits");
+      const applied = edits.filter((e) => e.applied).length; // (an applied edit that was undone is not applied any more)
+      if (sum >= 0)
+        messages[sum] = { ...messages[sum]!, problem: `${edits.length} edit${edits.length === 1 ? "" : "s"} found: ${applied} applied, ${done.pinned.length} pinned, ${edits.length - applied - done.pinned.length} not kept`, fix: "an applied edit is in the raw theme and a pinned one is kept as its line says; for each other one, change the raw theme where its message says" };
+      messages.splice(sum >= 0 ? sum + 1 : Math.max(first, 0), 0, ...done.messages);
+    }
+    return done.raw;
+  };
+  const withThemes = (r: ImportResult): ImportResult => ({ ...r, ...(Object.keys(themes).length > 0 && { themes }), ...(edits.length > 0 && { edits }), ...(pins.length > 0 && { pins }) });
 
   // A child theme comes back as the child: its own layer verbatim and its `extends` (ADR 0009 decision 1, Q1131).
   if (isObj(root["own"])) {
     const own = clone(root["own"]) as Json;
     if (root["extendsImported"] === true)
       messages.push({ code: "import.extends-imported", level: "warning", path: "extends", problem: "the theme extended an object, not a named theme or package, so the import has no `extends` to write", fix: "add `extends` naming the parent theme's file or package" });
-    return withThemes({ raw: typeof root["extends"] === "string" ? { extends: root["extends"], ...own } : own, messages });
+    const childRaw: Json = typeof root["extends"] === "string" ? { extends: root["extends"], ...own } : own;
+    const pinned = await pin(childRaw);
+    return withThemes({ raw: pinned, messages });
   }
 
   const raw: Json = {};
@@ -329,7 +370,8 @@ function read(input: DTCGInput, messages: Message[], options: ImportOptions): Im
     const last = keys[keys.length - 1]!;
     if (isObj(parent) && isObj(parent[last])) parent[last] = reorder(parent[last] as Json, orders[path]);
   }
-  return withThemes({ raw: ordered, messages });
+  const pinned = await pin(ordered);
+  return withThemes({ raw: pinned, messages });
 }
 
 export default fromDTCG;

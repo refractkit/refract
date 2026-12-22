@@ -55,6 +55,12 @@ const packageBlocks = [
     rx("^@refractkit/(?!core/adapter$)[^/]+/", TOOL_MSG),
   ] }] } },
 ];
+// The DTCG importer checks a pin by building the pinned theme and comparing its model with the unpinned import's (step 211b, Q1164): it may use core's `/build` too.
+packageBlocks.push({ files: pkgGlob(["refract-dtcg-import"], "src"), rules: { "no-restricted-imports": ["error", { patterns: [
+  rx("^@theme-registry/refract/(?!(adapter|build|node|query|slots\\.json)$)", TOOL_MSG),
+  rx("^@theme-registry/refract-[^/]+/", TOOL_MSG),
+  rx("^@refractkit/(?!core/(adapter|build|node|query|slots\\.json)$)[^/]+/", TOOL_MSG),
+] }] } });
 const boundaries = [nodeBan, ...packageBlocks];
 
 export default tseslint.config(

@@ -11,8 +11,8 @@ import { fromDTCG } from "../src/index.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 /** `fromDTCG` with the raw theme typed for the assertions. */
-const imp = (...a: Parameters<typeof fromDTCG>): { raw: R; messages: ReturnType<typeof fromDTCG>["messages"] } => {
-  const r = fromDTCG(...a);
+const imp = async (...a: Parameters<typeof fromDTCG>): Promise<{ raw: R; messages: Awaited<ReturnType<typeof fromDTCG>>["messages"] }> => {
+  const r = await fromDTCG(...a);
   return { raw: r.raw as R, messages: r.messages };
 };
 const dir = (name: string): Record<string, string> => {
@@ -50,15 +50,16 @@ const codes = (ms: { code: string }[]): string[] => ms.map((m) => m.code);
 const msg = (ms: { code: string; problem: string; fix?: string; path?: string }[], code: string): { code: string; problem: string; fix?: string; path?: string } => ms.find((m) => m.code === code)!;
 /** Imports `files`, and when no error is expected checks the raw theme builds. */
 const impBuilds = async (files: Record<string, unknown>, options?: Parameters<typeof fromDTCG>[1]): Promise<ReturnType<typeof imp>> => {
-  const r = imp({ files }, options);
+  const r = await imp({ files }, options);
   expect(errors(r.messages)).toEqual([]);
   await builds(r.raw);
   return r;
 };
 const unplacedOf = (raw: R): R => raw["$extensions"]?.[PROFILE]?.unplaced ?? {};
 
+const foreignImport = await imp({ files: foreign });
 describe("the foreign fixture (a Figma variables export through a resolver)", () => {
-  const { raw, messages } = imp({ files: foreign });
+  const { raw, messages } = foreignImport;
 
   it("each modifier is a registry mode, its contexts the values", () => {
     expect(raw["modes"]).toEqual({
@@ -115,20 +116,20 @@ describe("the foreign fixture (a Figma variables export through a resolver)", ()
 
 describe("groupMapping", () => {
   it("places a group by hand, and the warning for it goes away", async () => {
-    const { raw, messages } = imp({ files: foreign }, { groupMapping: { misc: "layout.sizes" } });
+    const { raw, messages } = await imp({ files: foreign }, { groupMapping: { misc: "layout.sizes" } });
     expect(entry(raw, "layout.sizes.thing").base).toBe(7);
     expect(msg(messages, "import.unplaced").problem).not.toMatch(/misc/);
     expect(Object.keys(unplacedOf(raw))).toEqual(["gap.radius.tight"]);
     await builds(raw);
   });
-  it("the longest prefix wins, and it wins over hints", () => {
-    const { raw } = imp({ files: single }, { groupMapping: { size: "layout.sizes", "size.font": "typography.fontSize", "size.padding": "layout.gutters" } });
+  it("the longest prefix wins, and it wins over hints", async () => {
+    const { raw } = await imp({ files: single }, { groupMapping: { size: "layout.sizes", "size.font": "typography.fontSize", "size.padding": "layout.gutters" } });
     expect(tok(raw, "typography.fontSize.small")).toBe("12px");
     expect(tok(raw, "layout.gutters.medium")).toBe(16); // `size.padding` would be layout.spacing by hint
     expect(raw["layout"].spacing).toBeUndefined();
   });
-  it("a slot the table does not have is a warning, and the hints place the token", () => {
-    const { raw, messages } = imp({ files: single }, { groupMapping: { "size.padding": "layout.nope" } });
+  it("a slot the table does not have is a warning, and the hints place the token", async () => {
+    const { raw, messages } = await imp({ files: single }, { groupMapping: { "size.padding": "layout.nope" } });
     expect(messages.filter((m) => m.level === "warning").map((m) => m.code)).toEqual(["import.group-mapping"]);
     expect(tok(raw, "layout.spacing.medium")).toBe(16);
   });
@@ -142,13 +143,14 @@ describe("groupMapping", () => {
     const t = { type: { $type: "typography", body: { $value: { fontFamily: "Inter", fontSize: px(16), fontWeight: 400, lineHeight: 1.5, letterSpacing: px(0) } } } };
     const { raw } = await impBuilds({ "tokens.json": t }, { groupMapping: { type: "typography.fontSize" } });
     expect(tok(raw, "typography.mixins.body").css.fontFamily).toBe("Inter");
-    const other = imp({ files: { "tokens.json": t } }, { groupMapping: { type: "layout.spacing" } });
+    const other = await imp({ files: { "tokens.json": t } }, { groupMapping: { type: "layout.spacing" } });
     expect(Object.keys(unplacedOf(other.raw))).toEqual(["type.body"]);
   });
 });
 
+const singleImport = await imp({ files: single });
 describe("a single token file, no resolver (Style Dictionary style)", () => {
-  const { raw, messages } = imp({ files: single });
+  const { raw, messages } = singleImport;
   it("imports with no modes and builds", async () => {
     expect(codes(messages)).toEqual(["import.prefix-dropped", "import.renamed", "import.summary"]); // size.padding.medium: `size` is dropped
     expect(raw["modes"]).toBeUndefined();
@@ -160,8 +162,8 @@ describe("a single token file, no resolver (Style Dictionary style)", () => {
     expect(tok(raw, "layout.spacing.medium")).toBe(16);
     await builds(raw);
   });
-  it("a file with several files and no resolver is still an error", () => {
-    expect(codes(imp({ files: { "a.json": "{}", "b.json": "{}" } }).messages)).toEqual(["import.no-resolver"]);
+  it("a file with several files and no resolver is still an error", async () => {
+    expect(codes((await imp({ files: { "a.json": "{}", "b.json": "{}" } })).messages)).toEqual(["import.no-resolver"]);
   });
 });
 
@@ -182,9 +184,9 @@ describe("the resolver (A)", () => {
     const { raw } = await impBuilds(files);
     expect(tok(raw, "layout.spacing.md")).toBe(3);
   });
-  it("a set the resolutionOrder leaves out is not applied, and a message says so", () => {
+  it("a set the resolutionOrder leaves out is not applied, and a message says so", async () => {
     const files = { ...sets, "resolver.json": { version: "2025.10", sets: { base: { sources: [{ $ref: "a.json" }] }, brand: { sources: [{ $ref: "c.json" }] } }, resolutionOrder: [{ $ref: "#/sets/base" }] } };
-    const { raw, messages } = imp({ files });
+    const { raw, messages } = await imp({ files });
     expect(tok(raw, "layout.spacing.md")).toBe(1);
     expect(tok(raw, "layout.spacing.xl")).toBeUndefined();
     expect(msg(messages, "import.resolver-skipped").problem).toMatch(/sets\.brand/);
@@ -215,9 +217,9 @@ describe("the resolver (A)", () => {
     const { raw } = await impBuilds(files);
     expect(entry(raw, "layout.spacing.md").modes).toEqual({ density: { tight: 4 } });
   });
-  it("a file nothing is read from says so, and a lone resolver-shaped file with no tokens too", () => {
-    expect(codes(imp({ files: { "my.resolver.json": { version: "2025.10", sets: {} } } }).messages)).toEqual(["import.no-tokens"]);
-    expect(codes(imp({ files: { "tokens.json": {} } }).messages)).toEqual(["import.no-tokens"]);
+  it("a file nothing is read from says so, and a lone resolver-shaped file with no tokens too", async () => {
+    expect(codes((await imp({ files: { "my.resolver.json": { version: "2025.10", sets: {} } } })).messages)).toEqual(["import.no-tokens"]);
+    expect(codes((await imp({ files: { "tokens.json": {} } })).messages)).toEqual(["import.no-tokens"]);
   });
 });
 
@@ -249,8 +251,8 @@ describe("names (B)", () => {
     expect(tok(raw, "layout.sizes.body-large-size")).toBe(16);
     expect(entry(raw, "layout.spacing").base).toBeUndefined();
   });
-  it("a path that is only the hint is unplaced", () => {
-    expect(Object.keys(unplacedOf(imp({ files: { "tokens.json": { padding: dim(4) } } }).raw))).toEqual(["padding"]);
+  it("a path that is only the hint is unplaced", async () => {
+    expect(Object.keys(unplacedOf((await imp({ files: { "tokens.json": { padding: dim(4) } } })).raw))).toEqual(["padding"]);
   });
   it("a member named base is base_ in every slot, and `on` under a colour is on_", async () => {
     const { raw } = await impBuilds({ "tokens.json": { radius: { base: dim(4) }, color: { fill: { on: colour("#ffffff") } } } });
@@ -305,16 +307,16 @@ describe("types (D)", () => {
     expect(tok(raw, "animation.duration.fast")).toBe(200);
     expect(messages.filter((m) => m.code === "import.legacy-values")).toHaveLength(1);
   });
-  it("a Tokens Studio file: its types are named in one warning, the tokens are kept", () => {
+  it("a Tokens Studio file: its types are named in one warning, the tokens are kept", async () => {
     const files = { "tokens.json": { spacing: { md: { $type: "spacing", $value: "16" } }, radius: { sm: { $type: "borderRadius", $value: "4" } }, font: { size: { $type: "fontSizes", $value: "14" } }, shadow: { md: { $type: "boxShadow", $value: "0 2px 4px #000" } } } };
-    const { raw, messages } = imp({ files });
+    const { raw, messages } = await imp({ files });
     expect(codes(messages)).toEqual(["import.tokens-studio", "import.summary"]);
     expect(msg(messages, "import.tokens-studio").problem).toMatch(/\(4\)/);
     expect(msg(messages, "import.tokens-studio").fix).toMatch(/sd-transforms/);
     expect(Object.keys(unplacedOf(raw))).toHaveLength(4);
   });
-  it("a legacy Style Dictionary file ({ value, type }) says what it is, and never gives {} in silence", () => {
-    const { raw, messages } = imp({ files: { "tokens.json": { color: { base: { red: { value: "#ff0000", type: "color" } } }, size: { m: { value: "16px" } } } } });
+  it("a legacy Style Dictionary file ({ value, type }) says what it is, and never gives {} in silence", async () => {
+    const { raw, messages } = await imp({ files: { "tokens.json": { color: { base: { red: { value: "#ff0000", type: "color" } } }, size: { m: { value: "16px" } } } } });
     expect(raw).toEqual({});
     expect(codes(messages)).toEqual(["import.legacy-format", "import.no-tokens"]);
     expect(msg(messages, "import.legacy-format").problem).toMatch(/\(2\): color\.base\.red, size\.m/);
@@ -364,9 +366,9 @@ describe("nothing is silent (E)", () => {
     expect(msg(messages, "import.alias-cycle").problem).toMatch(/\(2\): color\.a, color\.b/);
     expect(tok(raw, "colors.ok")).toBe("#000000");
   });
-  it("an alias to a composite says it is a mixin, not that it is unplaced", () => {
+  it("an alias to a composite says it is a mixin, not that it is unplaced", async () => {
     const body = { $type: "typography", $value: { fontFamily: "Inter", fontSize: px(16), fontWeight: 400, lineHeight: 1.5, letterSpacing: px(0) } };
-    const { messages } = imp({ files: { "tokens.json": { typography: { body, alt: { $type: "typography", $value: "{typography.body}" } } } } });
+    const { messages } = await imp({ files: { "tokens.json": { typography: { body, alt: { $type: "typography", $value: "{typography.body}" } } } } });
     expect(msg(messages, "import.alias-unplaced").problem).toMatch(/is placed as the mixin `typography\.mixins\.body`/);
   });
   it("shadow and easing are placed with their values", async () => {
@@ -377,15 +379,15 @@ describe("nothing is silent (E)", () => {
     expect(tok(raw, "colors.shadow-md-color")).toBe("#000000");
     expect(tok(raw, "animation.easing.out")).toBe("cubic-bezier(0, 0, 0.2, 1)");
   });
-  it("the summary counts placed, unplaced and renamed tokens", () => {
-    const { messages } = imp({ files: { "tokens.json": { spacing: { Md: dim(1) }, misc: { x: dim(2) } } } });
+  it("the summary counts placed, unplaced and renamed tokens", async () => {
+    const { messages } = await imp({ files: { "tokens.json": { spacing: { Md: dim(1) }, misc: { x: dim(2) } } } });
     expect(msg(messages, "import.summary").problem).toBe("placed 1, unplaced 1, renamed 1 of 2 tokens");
   });
 });
 
 describe("export, then import again", () => {
   it("the foreign theme re-exports with every placed value at its new path, and `unplaced` stays in the root's settings", async () => {
-    const { raw } = imp({ files: foreign });
+    const { raw } = await imp({ files: foreign });
     const r = await build(raw as never, { prefix: "df", adapters: ["dtcg"] } as never, { adapters: { dtcg } });
     expect(errors(r.messages)).toEqual([]);
     const out = Object.fromEntries(Object.entries(r.outputs["dtcg"] as Record<string, string>).map(([k, v]) => [k.replace(/^dtcg\//, ""), v]));
@@ -400,7 +402,7 @@ describe("export, then import again", () => {
     const profile = JSON.parse(out["resolver.json"]!).$extensions[PROFILE] as R;
     expect(profile.settings.$extensions[PROFILE].unplaced).toEqual(raw["$extensions"][PROFILE].unplaced);
     // a second import reads the profile: the same raw theme, but for `settings.format`, and the ids, which the exporter writes as `com.refractkit.figma.id`
-    const again = imp({ files: out });
+    const again = await imp({ files: out });
     expect(errors(again.messages)).toEqual([]);
     const idsOf = (o: R): string[] => {
       const found: string[] = [];
@@ -424,11 +426,11 @@ describe("the built package loads the slots table (ESM and CJS, Node 24)", () =>
     expect(statSync(`${root}dist/index.esm.js`).mtimeMs, "dist is older than src: run `pnpm -r build`").toBeGreaterThanOrEqual(newest(`${root}src`));
   });
   it("import of dist/index.esm.js", () => {
-    const code = `const { fromDTCG } = await import("./dist/index.esm.js"); const r = fromDTCG({ files: { "tokens.json": ${tokens} } }); ${show}`;
+    const code = `const { fromDTCG } = await import("./dist/index.esm.js"); const r = await fromDTCG({ files: { "tokens.json": ${tokens} } }); ${show}`;
     expect(execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd: root, encoding: "utf8" }).trim()).toBe("16");
   });
   it("require of dist/index.cjs.js", () => {
-    const code = `const { fromDTCG } = require("./dist/index.cjs.js"); const r = fromDTCG({ files: { "tokens.json": ${tokens} } }); ${show}`;
+    const code = `const { fromDTCG } = require("./dist/index.cjs.js"); (async () => { const r = await fromDTCG({ files: { "tokens.json": ${tokens} } }); ${show} })();`;
     expect(execFileSync(process.execPath, ["-e", code], { cwd: root, encoding: "utf8" }).trim()).toBe("16");
   });
 });
@@ -608,8 +610,8 @@ describe("L15 one unplaced shape", () => {
 });
 
 describe("Tokens Studio single file", () => {
-  it("is said once: the sets are top-level keys", () => {
-    const { messages } = imp({ files: { "tokens.json": { $themes: [], $metadata: { tokenSetOrder: ["global", "light"] }, global: { color: { blue: colour("#3b82f6") } }, light: { bg: { $type: "color", $value: "{color.blue}" } } } } });
+  it("is said once: the sets are top-level keys", async () => {
+    const { messages } = await imp({ files: { "tokens.json": { $themes: [], $metadata: { tokenSetOrder: ["global", "light"] }, global: { color: { blue: colour("#3b82f6") } }, light: { bg: { $type: "color", $value: "{color.blue}" } } } } });
     const w = messages.filter((m) => m.code === "import.tokens-studio-sets");
     expect(w).toHaveLength(1);
     expect(w[0]!.problem).toMatch(/sets .* are top-level keys/);
