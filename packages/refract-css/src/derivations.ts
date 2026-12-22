@@ -1,7 +1,7 @@
 // The derivation data in the shape the derivations module holds (ADR 0008 decision 6, Q261), written from core's neutral data (`model.derivations`): names through `core.variableName`, printed forms as the sheets print
 // them (the declarations `tokenBlock` and `scopeBlock` plan, so the data cannot say what the CSS does not), colours spelled as `oklch()`, layer names as the CSS layers. The golden is
 // `packages/theme-fixtures/golden/expected/css-only/derivations.json`.
-import type { Core, PrintContext, ThemeModel } from "@theme-registry/refract/adapter";
+import type { Core, DerivationScale, PrintContext, ThemeModel } from "@theme-registry/refract/adapter";
 import { layerNames } from "./layers.js";
 import { hashOf } from "./printed-hash.js";
 import { PRINTED_MIN } from "./printed-min.js";
@@ -11,6 +11,19 @@ import { modeSelector, scopeBlock } from "./tokens.js";
 import type { Block, DeclRecord } from "./tokens.js";
 
 type Json = Record<string, unknown>;
+
+/** A pin as the text the sheet prints for it (a number of px is `20px`, in a rem slot `1.25rem`), so `retheme` writes a pinned step as it is. */
+/** A step's cells where a scale pins it: the cells whose pin differs from the base's (no `v`: it follows the seed there), then the base's own. */
+function pinCells(path: string, scale: string | undefined, scales: Readonly<Record<string, DerivationScale>>, rootSize: number): Json {
+  const sc = scale === undefined ? undefined : scales[scale];
+  if (sc === undefined || (sc.at === undefined && sc.cells === undefined)) return {};
+  const step = path.slice(scale!.length + 1);
+  const text = (v: number | string | undefined): Json => (v === undefined ? {} : { v: pinText(v, sc.unit, rootSize) });
+  const own = (sc.cells ?? []).filter((c) => c.at[step] !== sc.at?.[step]);
+  return own.length === 0 && sc.at?.[step] === undefined ? {} : { cells: [...own.map((c) => ({ modes: c.modes, ...text(c.at[step]) })), text(sc.at?.[step])] };
+}
+const pinText = (v: number | string, unit: string | null, rootSize: number): string =>
+  typeof v === "string" ? v : unit === "rem" ? `${Math.round((v / rootSize) * 1e4) / 1e4 || v / rootSize}rem` : unit === "px" || unit === "ms" ? `${v}${unit}` : String(v);
 
 /** The data of the module: `{ prefix, layer, rootSize, modes, scopes, seeds, tokens, resolved, ladders, scales }` (the golden's `data`), and the names of the functions it uses. */
 export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext, block: Block, full: Block = block): { data: Json; functions: string[] } | undefined {
@@ -87,6 +100,7 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
       ...(t.seed !== undefined && { seed: t.seed }),
       dep: t.dep.filter((m) => !generated.has(m)),
       ...(t.scale !== undefined && { scale: t.scale }),
+      ...pinCells(path, t.scale, d.scales, ctx.rootSize),
       decls: records.map((r) => ({
         ...(t.form === "expression" ? { text: atDefaultBrand(r.value), refs: refsOf(atDefaultBrand(r.value)) } : { value: r.value }),
         ...(r.mode !== undefined && { mode: r.mode, modeValue: r.modeValue }),
@@ -167,8 +181,8 @@ const DATA_TYPES = [
   "export interface Seed { token: string | null; value?: string | number; px?: number; unit?: string | null; live?: true }",
   'export interface Decl { text?: string; refs?: string[]; value?: string; mode?: string; modeValue?: string | boolean; bind?: true; scope?: string }',
   "/** `off`: the sheet leaves this token out (tokens: used). retheme works it out and never writes it. */",
-  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; scale?: string; off?: true; decls: Decl[] }',
-  'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; px?: number; precision?: number; steps: Record<string, number> }',
+  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; scale?: string; cells?: { modes?: Record<string, string>; v?: string }[]; off?: true; decls: Decl[] }',
+  'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; px?: number; precision?: number; steps: Record<string, number>; at?: Record<string, number | string>; cells?: { modes: Record<string, string>; at: Record<string, number | string> }[] }',
   "export interface Data {",
   "  prefix: string;",
   "  layer: string;",

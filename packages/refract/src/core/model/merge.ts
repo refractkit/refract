@@ -671,6 +671,9 @@ function mergeNodeIn(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx)
           ctx.messages.push(msg((refused.code ?? "merge.ratio-over-factors") as Code, at(path), refused.problem, refused.fix));
           return clone(p);
         }
+        // an object of one form over a parent's object of another (`{ at }` over a scale's factor map): the parent in the child's form, when the child changes only what both forms share
+        const lifted = ct.tag === "obj" && isPlain(p) && isPlain(c) ? ct.opts.liftFrom?.(p as Record<string, unknown>, c as Record<string, unknown>) : undefined;
+        if (lifted !== undefined) return mergeObj(ct as ObjNode, lifted, c as Dict, path, ctx);
         if (ps !== undefined && isPlain(p) && scalar(c)) return mergeObj(pt as ObjNode, p, { [ps]: c }, path, ctx);
         if (cs !== undefined && isPlain(c) && scalar(p)) return mergeObj(ct as ObjNode, { [cs]: p }, c, path, ctx);
       }

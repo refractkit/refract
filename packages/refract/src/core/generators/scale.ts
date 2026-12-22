@@ -1,7 +1,7 @@
 // Core's scale generators (ADR 0008 decision 3 "generators", ADR 0002 decision 9, spec 72 section 2.2; M1.T3.S7): `modular` and `multiples`, shared by every domain that has a scaled slot.
 // A generator returns each step as a DERIVATION of the seed through registered functions (`multiply`, `pow`, `round`), never a value: a mode, a child theme or `retheme` that changes
 // the seed re-derives it, and a step is evaluated by the one evaluator (`functions/evaluate.ts`), so core's two generators and a subsystem's own go through the same maths.
-//   scale: number | "<named ratio>" | { [step]: factor } | { curve?, ratio?, steps?, anchor?, factors?, precision? }
+//   scale: number | "<named ratio>" | { [step]: factor } | { curve?, ratio?, steps?, anchor?, factors?, precision?, at? }
 // A leaf module (types only come in), so `core-registry.ts` and the scale grammar can both read it. The shape of `scale` was checked before this runs.
 import { message } from "../messages/make.js";
 import type { Expr, Override, Token } from "../model/types.js";
@@ -22,7 +22,7 @@ export const SCALE_RATIOS = {
 /** The steps a scale shorthand (`scale: 1.25`, `scale: "major-third"`, or a modular scale with no `steps`) makes (ADR 0002 decision 9). */
 export const DEFAULT_SCALE_STEPS = ["xs", "sm", "md", "lg", "xl", "2xl"] as const;
 /** The parameter names of the full form: an object holding any of them is the full form, any other object is a factor map. */
-export const SCALE_PARAMS = ["curve", "ratio", "steps", "anchor", "factors", "precision"] as const;
+export const SCALE_PARAMS = ["curve", "ratio", "steps", "anchor", "factors", "precision", "at"] as const;
 /** The decimal places of a length scale's px value, by curve (spec 72 section 2.2, P7: 0.1's four places for factors, so `1.1 × 3` is `3.3`). */
 const DEFAULT_PRECISION = { modular: 0, multiples: 4 } as const;
 
@@ -38,7 +38,13 @@ export interface ScaleForm {
   readonly factors?: Readonly<Record<string, number>>;
   /** Written; the default (by curve) applies when absent. */
   readonly precision?: number;
+  /** The pins as written: a step → its literal (a number, or a length string); a pinned step is that value in every cell that holds the pin, whatever the seed and the ratio (Q1175). */
+  readonly at?: Readonly<Record<string, number | string>>;
 }
+/** The pins as written: a step set to `null` is unpinned (a mode entry or a child that takes a parent's pin away). */
+type AtWritten = Readonly<Record<string, number | string | null>>;
+/** The pins without the steps set to `null`. */
+const livePins = (at: AtWritten): Readonly<Record<string, number | string>> => Object.fromEntries(Object.entries(at).filter((e): e is [string, number | string] => e[1] !== null));
 
 /** A named ratio or a number as a number; undefined for anything else. */
 export function ratioOf(v: unknown): number | undefined {
@@ -55,6 +61,7 @@ function fields(d: Plain, curve: ScaleForm["curve"]): ScaleForm {
     ...(typeof d["anchor"] === "string" && { anchor: d["anchor"] }),
     ...(isObj(d["factors"]) && { factors: { ...(d["factors"] as Record<string, number>) } }),
     ...(typeof d["precision"] === "number" && { precision: d["precision"] }),
+    ...(isObj(d["at"]) && { at: { ...(d["at"] as Record<string, number | string>) } }),
   };
 }
 
@@ -66,7 +73,8 @@ export function scaleForm(data: unknown): ScaleForm | undefined {
   }
   if (!isObj(data)) return undefined;
   if (!hasParams(data)) return { curve: "multiples", factors: { ...(data as Record<string, number>) } };
-  return fields(data, data["curve"] === "multiples" || data["curve"] === "modular" ? data["curve"] : "factors" in data ? "multiples" : "modular");
+  const f = fields(data, data["curve"] === "multiples" || data["curve"] === "modular" ? data["curve"] : "factors" in data ? "multiples" : "modular"); // a `null` pin has nothing to take away on its own
+  return f.at === undefined ? f : { ...f, at: livePins(f.at as AtWritten) };
 }
 
 /**
@@ -90,13 +98,15 @@ export function mergeScale(parent: ScaleForm, data: unknown): ScaleForm | typeof
   if (!hasParams(data)) {
     // a factor map: step by step over a multiples parent's factors, or the whole of a new multiples scale
     if (parent.curve === "multiples") return { ...parent, factors: { ...parent.factors, ...(data as Record<string, number>) } };
-    return { curve: "multiples", factors: { ...(data as Record<string, number>) }, ...(parent.precision !== undefined && { precision: parent.precision }) };
+    return { curve: "multiples", factors: { ...(data as Record<string, number>) }, ...(parent.precision !== undefined && { precision: parent.precision }), ...(parent.at !== undefined && { at: parent.at }) };
   }
   const curve = data["curve"] === "multiples" || data["curve"] === "modular" ? data["curve"] : "factors" in data ? "multiples" : parent.curve;
   const child = fields(data, curve);
-  if (curve === parent.curve) return { ...parent, ...child };
-  // the curve changes: the parent's own parameters of the other curve go, the shared `precision` stays
-  return { ...child, ...(child.precision === undefined && parent.precision !== undefined && { precision: parent.precision }) };
+  // the pins merge step by step over the parent's, in either case
+  const at = parent.at !== undefined || child.at !== undefined ? { at: livePins({ ...parent.at, ...child.at } as AtWritten) } : {};
+  if (curve === parent.curve) return { ...parent, ...child, ...at };
+  // the curve changes: the parent's own parameters of the other curve go, the shared `precision` and the pins stay
+  return { ...child, ...(child.precision === undefined && parent.precision !== undefined && { precision: parent.precision }), ...at };
 }
 
 /** One step of a scale: a modular step's exponent (the ratio's power) or a multiples step's factor. */
@@ -160,6 +170,20 @@ const stringSeed = (value: Expr): boolean => value.kind === "literal" && ((value
 const asFn = (value: Expr): FnValue | undefined => (value.kind === "literal" ? { kind: value.value.kind, value: (value.value as { value: unknown }).value, ...((value.value as { unit?: string }).unit !== undefined && { unit: (value.value as { unit?: string }).unit }) } : undefined);
 const same = (a: Expr, b: Expr): boolean => JSON.stringify(a) === JSON.stringify(b);
 
+/** A pin's length string: a number with `px`, `rem` or `em` (no function, no keyword, no other unit: a pin is a value, Q1188). */
+export const PIN_LENGTH = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:px|rem|em)$/;
+/** The refusal of a pin that is no number and no such length. */
+export const pinProblem = (v: unknown): { readonly problem: string; readonly fix: string } => ({ problem: `${JSON.stringify(v)} is not a length a step can be pinned to: a pin is a number of px or a px/rem/em length`, fix: 'write a number of px (20), or a length in px, rem or em ("1.25rem")' });
+/**
+ * A pin's literal as the token's own kind holds it (`base` takes the same): a number is px in a length slot (em in an `em` one) and a plain number elsewhere; a length string is a
+ * length in its unit. No reference and no function: a pin is a value (Q1175).
+ */
+function pinLiteral(token: Token, v: unknown): Expr | { readonly problem: string; readonly fix: string } {
+  if (typeof v === "number" && Number.isFinite(v)) return { kind: "literal", value: token.kind === "length" ? { kind: "length", value: v, unit: token.unit === "em" ? "em" : "px" } : { kind: "number", value: v } };
+  const m = token.kind === "length" && typeof v === "string" && PIN_LENGTH.test(v.trim()) ? /^(.*?)(px|rem|em)$/.exec(v.trim()) : null;
+  return m ? { kind: "literal", value: { kind: "length", value: Number(m[1]), unit: m[2] as "px" | "rem" | "em", from: "string" } } : pinProblem(v);
+}
+
 /** One place a scale holds: the token's own, or a mode entry's (the entry's seed value and the scale it writes merged over the token's). */
 interface Cell {
   readonly override?: Override;
@@ -194,6 +218,30 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
   const roundFor = (f: ScaleForm): number | undefined => (live && length && f.curve === "multiples" && f.precision === undefined ? undefined : roundOf(f));
   const names = new Set(steps.map((s) => s.name));
 
+  /** The `at` an author wrote, checked: a step the scale has, a literal of the token's kind. Reported once, where it is written (a cell's merged `at` is read quietly). */
+  const checkAt = (written: unknown, source: string): void => {
+    if (!isObj(written)) return;
+    for (const [step, v] of Object.entries(written)) {
+      if (!names.has(step)) {
+        report(`${source}.at`, `${JSON.stringify(step)} is not a step of ${seed}.scale, and a pin adds none (steps: ${[...names].join(", ")})`, `pin one of ${[...names].join(", ")}`);
+        continue;
+      }
+      if (v === null) continue;
+      const p = pinLiteral(token, v);
+      if ("problem" in p) report(`${source}.at.${step}`, p.problem, p.fix);
+    }
+  };
+  /** The valid pins of a form, step → literal. */
+  const pinsOf = (f: ScaleForm): Map<string, Expr> => {
+    const out = new Map<string, Expr>();
+    for (const [step, v] of Object.entries(f.at ?? {})) {
+      const p = pinLiteral(token, v);
+      if (names.has(step) && !("problem" in p)) out.set(step, p);
+    }
+    return out;
+  };
+  checkAt(isObj(data) ? data["at"] : undefined, where);
+
   const cells: Cell[] = [];
   for (const o of token.overrides) {
     const u = o.generators?.find((g) => g.key === "scale");
@@ -202,6 +250,7 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
       report(u!.source, m.problem, m.fix, m.code);
       continue;
     }
+    checkAt(u !== undefined && isObj(u.data) ? u.data["at"] : undefined, u?.source ?? o.source);
     const more = scaleSteps(m);
     if ("problem" in more) {
       report(u!.source, more.problem, more.fix);
@@ -241,7 +290,7 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
   }
 
   /** The kind's check of a step in one cell, through the evaluator: the problem text, or undefined. */
-  const problemOf = (step: ScaleStep, expr: Expr, f: ScaleForm, seedValue: Expr): string | undefined => {
+  const problemOf = (step: ScaleStep, expr: Expr, f: ScaleForm, seedValue: Expr): { text: string; problem: string; fix: string; value: unknown } | undefined => {
     const sv = asFn(seedValue);
     if (!sv || !from.check) return undefined;
     const values: Record<string, FnValue> = { [seed]: sv };
@@ -251,24 +300,31 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
     const r = from.evaluate(expr, values);
     if (!r) return undefined;
     const bad = from.check({ kind: r.kind, value: r.value, ...(r.unit !== undefined && { unit: r.unit }) });
-    return bad ? `the step ${step.name} is ${r.value} (${bad.problem})` : undefined;
+    return bad ? { text: `the step ${step.name} is ${r.value} (${bad.problem})`, problem: bad.problem, fix: bad.fix, value: r.value } : undefined;
   };
 
+  const basePins = pinsOf(form);
   for (const s of steps) {
-    const value = stepExpression(s, parts(form));
+    const value = basePins.get(s.name) ?? stepExpression(s, parts(form));
     const own = problemOf(s, value, form, token.value);
     if (own) {
-      report(where, own, `lower the factor of ${s.name}, or change the seed ${seed}`);
+      if (basePins.has(s.name)) report(`${where}.at.${s.name}`, `the pin of ${s.name} is ${own.value}: ${own.problem}`, own.fix);
+      else report(where, own.text, `lower the factor of ${s.name}, or change the seed ${seed}`);
       continue;
     }
     const overrides: Override[] = [];
     for (const c of cells) {
-      const cs = (scaleSteps(c.form) as readonly ScaleStep[]).find((x) => x.name === s.name);
+      const pin = pinsOf(c.form).get(s.name);
+      // a pin is read before the cell's own steps: a cell that writes `factors` and `at` may name fewer steps than the base, and the pin still holds
+      const cs = (scaleSteps(c.form) as readonly ScaleStep[]).find((x) => x.name === s.name) ?? (pin !== undefined ? s : undefined);
       if (!cs) continue;
-      const e = stepExpression(cs, parts(c.form));
+      const e = pin ?? stepExpression(cs, parts(c.form));
       const bad = problemOf(cs, e, c.form, c.override!.value);
       if (bad) {
-        report(c.source, `${bad}, under ${JSON.stringify(c.override!.condition.mode ?? c.override!.condition)}`, `lower the factor of ${s.name} for this mode, or change its base`);
+        const under = JSON.stringify(c.override!.condition.mode ?? c.override!.condition);
+        // an inherited pin that held in the base holds here too: a bad pin is this entry's own
+        if (pin === undefined) report(c.source, `${bad.text}, under ${under}`, `lower the factor of ${s.name} for this mode, or change its base`);
+        else report(`${c.source}.at.${s.name}`, `the pin of ${s.name} is ${bad.value}: ${bad.problem}, under ${under}`, bad.fix);
         continue;
       }
       if (!same(e, value)) overrides.push({ condition: c.override!.condition, value: e, source: c.source });

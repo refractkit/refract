@@ -136,14 +136,31 @@ function withoutFilled(lit: unknown, filled: string[]): unknown {
 
 /** Whether an edit has a pin form at all, else why not (the sentence of the warning). */
 function noForm(index: Map<string, Cells>, e: Edit): string | undefined {
-  if (e.raw !== e.path && ["scale", "harmony"].includes(last(e.raw)))
+  if (e.raw !== e.path && last(e.raw) === "harmony")
     return `a ${last(e.raw)}'s step has no pin form yet (its steps are generated, and a token of the same name would clash with it); to keep ${changeText(e.old, e.new).new}, change the ${last(e.raw)}'s settings so the step comes out as it, or write it as a token of its own and refer to that`;
   if (e.raw !== e.path && last(e.raw) === "ladder" && head(e.path) === head(e.raw) && typeof literalOf(index, e) !== "string")
     return "a ladder step's `at` takes a colour or `{ l, c, h }`, not an alias; to keep the alias, write the step as its own token";
+  if (e.raw !== e.path && last(e.raw) === "scale" && !pinnable(atLiteral(literalOf(index, e))))
+    return `${isAlias(e.new) ? "a scale step's `at` takes a number of px or a px/rem/em length, not an alias" : "a scale step's `at` takes a number of px or a px/rem/em length, not this value"}; to keep it, write the step as its own token, or change the scale's settings so the step comes out as it`;
   if (literalOf(index, e) === undefined) return "the new value is not one the raw theme can hold";
   return undefined;
 }
-const isStep = (e: Edit): boolean => e.raw !== e.path && last(e.raw) === "ladder" && head(e.path) === head(e.raw);
+/** A step a generator made, which `<generator>.at` pins: a ladder's or a scale's. */
+const isStep = (e: Edit): boolean => e.raw !== e.path && ["ladder", "scale"].includes(last(e.raw)) && head(e.path) === head(e.raw);
+/**
+ * The parameter names of a scale's object form (the others are a factor map's steps): a copy of core's `SCALE_PARAMS`, which is not on a public entry (a package that needs only this list must not make it API); `test/pin.test.ts` reads core's list and
+ * fails when the two differ.
+ */
+export const SCALE_PARAMS = ["curve", "ratio", "steps", "anchor", "factors", "precision", "at"];
+const hasScaleParams = (v: unknown): v is Json => isObj(v) && SCALE_PARAMS.some((k) => k in v);
+/** A scale pin's literal as `at` takes it (a number of px, a px/rem/em length, or for a time a number of ms): px and ms are numbers, rem and em stay the string in their own unit (a rem is never converted: the root size is the theme's). */
+const PIN_LENGTH = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em)$/;
+const atLiteral = (lit: unknown): unknown => {
+  const m = typeof lit === "string" ? /^(-?\d*\.?\d+)(px|ms|s)$/.exec(lit) : null;
+  return m === null ? lit : Math.round(Number(m[1]) * (m[2] === "s" ? 1000 : 1) * 1e6) / 1e6;
+};
+/** Whether a literal is one `scale.at` takes. */
+const pinnable = (lit: unknown): boolean => (typeof lit === "number" && Number.isFinite(lit)) || (typeof lit === "string" && PIN_LENGTH.test(lit.trim()));
 
 /** Writes the pins of `edits` into `raw`, in order; the edits that have no pin form are left out. */
 function write(raw: Json, edits: Edit[], index: Map<string, Cells>): Written[] {
@@ -182,11 +199,15 @@ const splitCell = (cell: string): [string, string] => [cell.slice(0, cell.indexO
 /**
  * A ladder step: the default cell's pin goes in the base, where the files resolve every context without a cell of its own to it; each context that has its own written cell and was not
  * edited to that colour is pinned back to the colour it had (a pin in the base reaches every cell). A mode cell's edit is `ladder.at` inside that cell's entry.
+ * A scale step is the same with `scale.at`. A shorthand scale (`1.25`, a factor map) becomes the object form to hold the pin, and its unpin restores the shorthand whole when this pin alone made the form, so the raw theme comes back as it was (Q1189);
+ * when other pins share the scale each unpin names its own leaf, and the last one undone leaves `{ ratio, at: {} }` (the same model, as a ladder's `at: {}`).
  */
 function pinStep(raw: Json, edited: Edit[], index: Map<string, Cells>): Written[] {
   const group = [...edited].sort((a, b) => (a.cell === "default" ? -1 : b.cell === "default" ? 1 : 0)); // the default cell's pin first: the others may be the same colour
   const first = group[0]!;
-  const ladderPath = first.raw; // colors.neutral.ladder
+  const ladderPath = first.raw; // colors.neutral.ladder, or layout.spacing.scale
+  const key = last(ladderPath) as "ladder" | "scale";
+  const litOf = (v: unknown): unknown => (key === "scale" ? atLiteral(v) : v);
   const tokenPath = head(ladderPath);
   const label = last(first.path);
   const all = index.get(first.path)?.cells ?? [first.cell];
@@ -200,7 +221,7 @@ function pinStep(raw: Json, edited: Edit[], index: Map<string, Cells>): Written[
       setAt(raw, tokenPath, entry);
     }
     const E = entry as Json;
-    if (typeof E["ladder"] === "string") {
+    if (key === "ladder" && typeof E["ladder"] === "string") {
       // `ladder: "#6d28d9"` is the seed and the default ladder, `{ base: "#6d28d9", ladder: true }`
       const seed = E["ladder"];
       const rest = Object.entries(E).filter(([k]) => k !== "ladder");
@@ -213,13 +234,31 @@ function pinStep(raw: Json, edited: Edit[], index: Map<string, Cells>): Written[
   };
   const atOf = (l: Json): Json => (isObj(l["at"]) ? (l["at"] as Json) : ((l["at"] = {}) as Json));
   // a mode cell's `ladder.at` alone merges with the token's ladder (the cell reads the base ladder with that step replaced), so nothing else is copied into the cell
-  const ladderOf = (o: Json): Json => {
-    if (!isObj(o["ladder"])) o["ladder"] = {};
-    return o["ladder"] as Json;
+  // a scale's shorthand is the object form once it holds a pin (\`scale: 1.25\` is \`{ ratio: 1.25, at }\`, a factor map \`{ factors, at }\`; in a mode cell a map is merged over the token's own)
+  let converted: string | undefined;
+  const ladderOf = (o: Json, E?: Json, path = ""): Json => {
+    if (key === "ladder") {
+      if (!isObj(o["ladder"])) o["ladder"] = {};
+      return o["ladder"] as Json;
+    }
+    let sc = o["scale"];
+    if (hasScaleParams(sc)) return sc;
+    if (sc === undefined) sc = {};
+    else {
+      converted = path;
+      if (isObj(sc)) {
+        // the token's own factors (a bare map, or `factors` of the object form) are what the cell's map merges over
+        const base = E !== undefined && o !== E && isObj(E["scale"]) ? (hasScaleParams(E["scale"]) ? (E["scale"] as Json)["factors"] : E["scale"]) : undefined;
+        const own = isObj(base) ? (base as Json) : {};
+        sc = { factors: { ...own, ...sc } };
+      } else sc = { ratio: sc };
+    }
+    o["scale"] = sc;
+    return sc as Json;
   };
   const baseAt = (): Json | undefined => {
     const E = getAt(raw, tokenPath);
-    const l = isObj(E) ? E["ladder"] : undefined;
+    const l = isObj(E) ? E[key] : undefined;
     return isObj(l) && isObj(l["at"]) ? (l["at"] as Json) : undefined;
   };
   const defaultEdit = byCell.get("default");
@@ -235,11 +274,17 @@ function pinStep(raw: Json, edited: Edit[], index: Map<string, Cells>): Written[
     if (e.cell === "default") {
       const E = entryOf();
       authored = baseAt()?.[label] !== undefined;
-      atOf(ladderOf(E))[label] = clone(lit);
+      atOf(ladderOf(E, undefined, ladderPath))[label] = clone(litOf(lit));
+      const madeObject = converted;
+      converted = undefined;
       where = `${ladderPath}.at.${label}`;
       places.push(where);
       how = "kept as a pin: the step no longer follows the seed";
-      if (typeof getAt(before, tokenPath) === "object" && typeof (getAt(before, tokenPath) as Json)["ladder"] === "string") how += ` (\`ladder: "#…"\` is now \`{ base, ladder: { at } }\`)`;
+      if (key === "ladder" && typeof getAt(before, tokenPath) === "object" && typeof (getAt(before, tokenPath) as Json)["ladder"] === "string") how += ` (\`ladder: "#…"\` is now \`{ base, ladder: { at } }\`)`;
+      if (madeObject !== undefined) {
+        how += ` (\`scale: ${JSON.stringify(getAt(before, ladderPath))}\` is now \`${JSON.stringify(getAt(raw, ladderPath))}\`)`;
+        places.push(madeObject);
+      }
       // the other cells that have their own value: the base pin reaches them, so each keeps the colour it had
       const kept: string[] = [];
       for (const c of all) {
@@ -250,12 +295,15 @@ function pinStep(raw: Json, edited: Edit[], index: Map<string, Cells>): Written[
         if (want === undefined) continue; // no colour to pin back: the build check decides
         const [mode, ctx] = splitCell(c);
         const cell = cellOf(E, mode, ctx);
-        authored = authored || (isObj(cell["ladder"]) && isObj((cell["ladder"] as Json)["at"]) && ((cell["ladder"] as Json)["at"] as Json)[label] !== undefined);
-        atOf(ladderOf(cell))[label] = clone(want);
-        places.push(`${tokenPath}.modes.${mode}.${ctx}.ladder.at.${label}`);
+        authored = authored || (isObj(cell[key]) && isObj((cell[key] as Json)["at"]) && ((cell[key] as Json)["at"] as Json)[label] !== undefined);
+        const cellPath = `${tokenPath}.modes.${mode}.${ctx}.${key}`;
+        atOf(ladderOf(cell, E, cellPath))[label] = clone(litOf(want));
+        places.push(`${cellPath}.at.${label}`);
+        if (converted !== undefined) places.push(converted);
+        converted = undefined;
         kept.push(c);
       }
-      if (kept.length > 0) how += `; ${kept.join(", ")} keep${kept.length === 1 ? "s" : ""} the colour ${kept.length === 1 ? "it" : "they"} had, pinned in ${kept.length === 1 ? "its" : "their"} own cell${kept.length === 1 ? "" : "s"}`;
+      if (kept.length > 0) how += `; ${kept.join(", ")} keep${kept.length === 1 ? "s" : ""} the ${key === "scale" ? "value" : "colour"} ${kept.length === 1 ? "it" : "they"} had, pinned in ${kept.length === 1 ? "its" : "their"} own cell${kept.length === 1 ? "" : "s"}`;
     } else {
       // an edit in every cell, to the colour the default cell has, was written with the default's pin
       if (defaultEdit !== undefined && same(lit, baseLit)) {
@@ -266,11 +314,14 @@ function pinStep(raw: Json, edited: Edit[], index: Map<string, Cells>): Written[
       const E = entryOf();
       const [mode, ctx] = splitCell(e.cell);
       const cell = cellOf(E, mode, ctx);
-      const at = atOf(ladderOf(cell));
+      const cellPath = `${tokenPath}.modes.${mode}.${ctx}.${key}`;
+      const at = atOf(ladderOf(cell, E, cellPath));
       authored = at[label] !== undefined;
-      at[label] = clone(lit);
-      where = `${tokenPath}.modes.${mode}.${ctx}.ladder.at.${label}`;
+      at[label] = clone(litOf(lit));
+      where = `${cellPath}.at.${label}`;
       places.push(where);
+      if (converted !== undefined) places.push(converted);
+      converted = undefined;
       how = `kept as a pin in ${e.cell}: the step no longer follows the seed there`;
     }
     out.push({ edit: e, rep: e, where, value: lit, how, unpin: "", places, authored });
@@ -510,7 +561,7 @@ async function verify(raw0: Json, base: View, subset: Edit[], ctx: { index: Map<
   const covered = written.map((w) => w.edit);
   const moved = strays(base, view, covered, ctx.index);
   if (moved.length > 0) {
-    const sibling = covered.length === 1 && isStep(covered[0]!) && moved.some((m) => m.startsWith(`${head(covered[0]!.path)}.`) && !m.startsWith(`${covered[0]!.path}`));
+    const sibling = covered.length === 1 && isStep(covered[0]!) && last(covered[0]!.raw) === "ladder" && moved.some((m) => m.startsWith(`${head(covered[0]!.path)}.`) && !m.startsWith(`${covered[0]!.path}`));
     return `${sibling ? "it re-anchors the ladder (the step is the seed's own), so " : "it "}changes ${moved.length} cell${moved.length === 1 ? "" : "s"} that were not edited (${moved.slice(0, 4).join(", ")}${moved.length > 4 ? ", …" : ""})`;
   }
   for (const w of written) {
@@ -587,7 +638,7 @@ export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files:
   const refused = new Map<Edit, string>();
   const cand: Edit[] = [];
   const tokenOf = (e: Edit): string => head(e.raw);
-  const tokenKey = (e: Edit): string => (e.raw.includes(".modes.") ? e.raw.slice(0, e.raw.indexOf(".modes.")) : /\.(ladder|base)$/.test(e.raw) ? head(e.raw) : e.raw);
+  const tokenKey = (e: Edit): string => (e.raw.includes(".modes.") ? e.raw.slice(0, e.raw.indexOf(".modes.")) : /\.(ladder|scale|base)$/.test(e.raw) ? head(e.raw) : e.raw);
   for (const e of todo) {
     const why = noForm(index, e);
     if (why !== undefined) refused.set(e, handFix(e, why, child));
@@ -644,12 +695,20 @@ export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files:
     const mine = new Set(written.filter((x) => x.rep === w.rep).map((x) => x.edit));
     const rest = clone(rawIn);
     write(rest, keep.filter((x) => !mine.has(x)), index);
-    const places = written.filter((x) => x.rep === w.rep).flatMap((x) => x.places);
+    let places = written.filter((x) => x.rep === w.rep).flatMap((x) => x.places);
     // a token that another pin writes into too shares its shape (a bare seed made into an entry, a cell made an entry): this pin's unpin then undoes its own places only, so the others stay in any order
-    const shared = written.some((x) => x.rep !== w.rep && tokenKey(x.edit) === tokenKey(w.edit));
+    const others = written.some((x) => x.rep !== w.rep && tokenKey(x.edit) === tokenKey(w.edit));
+    // a scale's pin names its leaf (`scale.at.lg`); the one that made the object form of a shorthand, and is alone in its token, restores the shorthand whole (the raw theme comes back as it was)
+    const scale = last(w.edit.raw) === "scale";
+    const made = scale ? places.filter((p) => p.endsWith(".scale")) : [];
+    if (scale) places = places.filter((p) => !p.endsWith(".scale") || (!others && made.includes(p)));
+    const whole = scale && !others && made.length > 0;
+    const shared = (scale && !whole) || others;
     unpins.set(
       w.rep,
-      shared
+      whole
+        ? unpinFor(rest, raw, made)
+        : shared
         ? places
             .map((p) => {
               let v = getAt(rest, p);
@@ -666,7 +725,7 @@ export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files:
   for (const e of cand) {
     if (keep.includes(e)) continue;
     // a child that has no entry of its own for a parent's bare `ladder: "#…"` cannot pin a step there: the form to write is `{ base: <the parent's seed>, ladder: { at } }`
-    const bare = child && isStep(e) && getAt(rawIn, tokenOf(e)) === undefined && (reasons.get(e) ?? "").startsWith("it does not build");
+    const bare = child && isStep(e) && last(e.raw) === "ladder" && getAt(rawIn, tokenOf(e)) === undefined && (reasons.get(e) ?? "").startsWith("it does not build");
     const seed = oldLiteral(index, tokenOf(e), "default");
     const advice = bare ? `The parent writes \`${tokenOf(e)}\` as a bare ladder. To keep it, write \`${JSON.stringify({ base: seed ?? "<the parent's seed>", ladder: { at: { [last(e.path)]: literalOf(index, e) } } })}\` at \`${tokenOf(e)}\` in the child's raw theme, and check the build` : undefined;
     refused.set(e, handFix(e, reasons.get(e) ?? "it was held back with a pin that failed", child, attempt.find((w) => w.edit === e), advice));

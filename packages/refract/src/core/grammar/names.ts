@@ -93,6 +93,8 @@ export const RESERVED = {
   step: { names: ["curve", "ratio", "factors", "steps", "anchor", "precision"], why: "a scale parameter" },
   /** A step name, beside `step` (A0008.3, Q368): `px` and `fluid` are the generated children of a live scale seed (`ratio` is in `step`). */
   scaleStep: { names: ["px", "fluid"], why: "a scale parameter: a generated child of a live scale" },
+  /** A step name, beside `step` (Q1174): `at` holds the scale's pins, so no step is named `at`. */
+  scaleAt: { names: ["at"], why: "the pins of the scale (scale: { at: { lg: 20 } })" },
 } as const satisfies Record<string, ReservedRow>;
 
 export interface NameOptions {

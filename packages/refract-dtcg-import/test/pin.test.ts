@@ -301,15 +301,119 @@ describe("the check: a pin is kept only when it builds and moves nothing else", 
     expect(w[0]!.fix).toContain("by hand");
   });
 
-  it("a scale step has no pin form: the warning says what to do", async () => {
+  it("a scale step is pinned in the scale's `at`: a factor map becomes the object form, and the unpin deletes the leaf", async () => {
     const t: R = { format: 2, layout: { spacing: { base: 4, scale: { sm: 2, md: 4, lg: 8 } } } };
     const files = await exported(t);
     const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.md")["$value"] = { value: 99, unit: "px" }));
     expect(r.edits).toMatchObject([{ path: "layout.spacing.md", raw: "layout.spacing.scale", applied: false, readable: true }]);
-    expect(r.pins).toBeUndefined();
-    expect(JSON.stringify(r.raw)).toBe(JSON.stringify(t));
-    expect(level(r, "import.edited")[0]!.fix).toContain("has no pin form yet");
-    expect(level(r, "import.edits")[0]!.problem).toBe("1 edit found: 0 applied, 1 not applied");
+    expect(r.raw).toEqual({ format: 2, layout: { spacing: { base: 4, scale: { factors: { sm: 2, md: 4, lg: 8 }, at: { md: 99 } } } } });
+    expect(r.pins).toHaveLength(1);
+    expect(r.pins![0]!.unpin).toBe('restore `layout.spacing.scale` to {"sm":2,"md":4,"lg":8}'); // the one pin that made the object form puts the map back whole
+    expect(undo(r.raw as R, r.pins![0]!.unpin)).toEqual(t);
+    expect(level(r, "import.edited")).toEqual([]);
+    expect(level(r, "import.pinned")).toHaveLength(1);
+  });
+
+  it("a ratio shorthand becomes { ratio, at }; an edit in one mode is that cell's scale.at", async () => {
+    const t: R = { format: 2, modes: { density: { values: ["roomy", "compact"], flip: false } }, layout: { spacing: { base: 4, scale: 1.5 } } };
+    const files = await exported(t);
+    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.lg")["$value"] = { value: 30, unit: "px" }));
+    expect(r.raw).toEqual({ format: 2, modes: t["modes"], layout: { spacing: { base: 4, scale: { ratio: 1.5, at: { lg: 30 } } } } });
+    expect(r.pins![0]!.unpin).toBe("restore `layout.spacing.scale` to 1.5");
+    expect(undo(r.raw as R, r.pins![0]!.unpin)).toEqual(t);
+  });
+
+  it("a theme with scale.at round-trips through the export and the import: the same raw theme and model", async () => {
+    const t: R = { format: 2, modes: { density: { values: ["roomy", "compact"], flip: false } }, layout: { spacing: { base: 4, scale: { ratio: 1.5, at: { lg: 20 } }, modes: { density: { compact: { scale: { at: { lg: 22, sm: 3 } } } } } } } };
+    const files = await exported(t);
+    const r = await fromDTCG({ files }, {});
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    expect(r.raw).toEqual(t);
+    expect(await modelOf(r.raw as R)).toEqual(await modelOf(t));
+  });
+
+  it("a rem edit of a scale step stays rem whatever the root size, and re-exports as the same rem (rootSize 10)", async () => {
+    const t: R = { format: 2, rootSize: 10, layout: { spacing: { base: 4, scale: { ratio: 1.5 } } } };
+    const files = await exported(t);
+    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.lg")["$value"] = { value: 2, unit: "rem" }));
+    expect((r.raw as R)["layout"]["spacing"]["scale"]).toEqual({ ratio: 1.5, at: { lg: "2rem" } });
+    expect(level(r, "import.edited")).toEqual([]);
+    expect(at(filesOf(await exported(r.raw as R))["tokens.json"]!, "layout.spacing.lg")["$value"]).toEqual({ value: 2, unit: "rem" });
+    // a px edit is a number, and a time a number of ms
+    const p = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.lg")["$value"] = { value: 30, unit: "px" }));
+    expect((p.raw as R)["layout"]["spacing"]["scale"]).toEqual({ ratio: 1.5, at: { lg: 30 } });
+  });
+
+  it("a mode cell edit over a base { factors }: the cell is written so it builds, with the factors merged in", async () => {
+    const t: R = { format: 2, modes: { density: { values: ["roomy", "compact"], flip: false } }, layout: { spacing: { base: 4, scale: { factors: { sm: 2, md: 4, lg: 8 } }, modes: { density: { compact: { base: 3, scale: { md: 5 } } } } } } };
+    const files = await exported(t);
+    const file = Object.keys(files).find((k) => /compact/.test(k))!;
+    const r = await importEdited(files, (doc) => (at(doc(file), "layout.spacing.lg")["$value"] = { value: 31, unit: "px" }));
+    expect(r.pins).toHaveLength(1);
+    expect(level(r, "import.edited")).toEqual([]);
+    expect((r.raw as R)["layout"]["spacing"]["modes"]["density"]["compact"]["scale"]).toEqual({ factors: { sm: 2, md: 5, lg: 8 }, at: { lg: 31 } });
+    expect(r.pins![0]!.unpin).toBe('restore `layout.spacing.modes.density.compact.scale` to {"md":5}'); // the cell's own bare map comes back whole
+    const after = await modelOf(r.raw as R);
+    expect(JSON.parse(after.get("layout.spacing.lg")!)[1]).toEqual([[{ mode: { density: "compact" } }, { kind: "length", value: 31, unit: "px" }]]);
+  });
+
+  it("a child's pin over a parent's bare factor map is { at } and builds", async () => {
+    const parent: R = { format: 2, layout: { spacing: { base: 4, scale: { sm: 2, md: 4, lg: 8 } } } };
+    const child: R = { extends: "@acme/base" };
+    const options = { load: async (t: { name: string }) => (t.name === "@acme/base" ? parent : undefined) };
+    const files = await exported(child, options);
+    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.md")["$value"] = { value: 99, unit: "px" }), options);
+    expect(r.pins).toHaveLength(1);
+    expect(level(r, "import.edited")).toEqual([]);
+    expect((r.raw as R)["layout"]["spacing"]["scale"]).toEqual({ at: { md: 99 } });
+    expect(r.pins![0]!.unpin).toBe("delete `layout.spacing.scale.at.md`");
+    const built = await modelOf(r.raw as R, options);
+    expect(JSON.parse(built.get("layout.spacing.md")!)[0]).toEqual({ kind: "length", value: 99, unit: "px" });
+    expect(JSON.parse(built.get("layout.spacing.sm")!)[0]).toEqual({ kind: "length", value: 8, unit: "px" });
+  });
+
+  it("the pin-back line says value for a length, an alias edit of a scale step has its own sentence", async () => {
+    const t: R = { format: 2, modes: { density: { values: ["roomy", "compact"], flip: false } }, layout: { spacing: { base: 4, scale: { ratio: 1.5 }, modes: { density: { compact: { base: 3 } } } } } };
+    const files = await exported(t);
+    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.lg")["$value"] = { value: 30, unit: "px" }));
+    const line = level(r, "import.pinned")[0]!.problem;
+    expect(line).toContain("keeps the value it had");
+    expect(line).not.toContain("colour");
+    const alias = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.lg")["$value"] = "{layout.spacing.md}"));
+    expect(alias.pins).toBeUndefined();
+    const w = level(alias, "import.edited")[0]!;
+    expect(w.fix).toContain("a scale step's `at` takes a number of px or a px/rem/em length, not an alias");
+    expect(w.fix).not.toContain("ladder");
+  });
+
+  it("a mode cell's scale pin is undone by its unpin (the entry keeps its other keys), and the model is the import's", async () => {
+    const t: R = { format: 2, modes: { density: { values: ["roomy", "compact"], flip: false } }, layout: { spacing: { base: 4, scale: { ratio: 1.5, at: { sm: 3 } }, modes: { density: { compact: { base: 3 } } } } } };
+    const files = await exported(t);
+    const file = Object.keys(files).find((k) => /compact/.test(k))!;
+    const r = await importEdited(files, (doc) => (at(doc(file), "layout.spacing.lg")["$value"] = { value: 31, unit: "px" }));
+    const undone = undo(r.raw as R, r.pins![0]!.unpin);
+    expect(await modelOf(undone)).toEqual(await modelOf(await fromDTCG({ files }, {}).then((x) => x.raw as R)));
+    expect((undone["layout"] as R)["spacing"]["modes"]["density"]["compact"]["base"]).toBe(3);
+  });
+
+  it("a scale that is already the object form: the unpin names the leaf", async () => {
+    const t: R = { format: 2, layout: { spacing: { base: 4, scale: { ratio: 1.5 } } } };
+    const files = await exported(t);
+    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.lg")["$value"] = { value: 30, unit: "px" }));
+    expect((r.raw as R)["layout"]["spacing"]["scale"]).toEqual({ ratio: 1.5, at: { lg: 30 } });
+    expect(r.pins![0]!.unpin).toBe("delete `layout.spacing.scale.at.lg`");
+  });
+
+  it("a scale step edited in one mode only: that cell's scale.at, the other cells keep following the seed", async () => {
+    const t: R = { format: 2, modes: { density: { values: ["roomy", "compact"], flip: false } }, layout: { spacing: { base: 4, scale: { ratio: 1.5, at: { sm: 3 } }, modes: { density: { compact: { base: 3 } } } } } };
+    const files = await exported(t);
+    const file = Object.keys(files).find((k) => /compact/.test(k))!;
+    const r = await importEdited(files, (doc) => (at(doc(file), "layout.spacing.lg")["$value"] = { value: 31, unit: "px" }));
+    expect(r.pins).toHaveLength(1);
+    expect(r.pins![0]!.unpin).toBe("delete `layout.spacing.modes.density.compact.scale.at.lg`");
+    expect((r.raw as R)["layout"]["spacing"]["modes"]["density"]["compact"]).toEqual({ base: 3, scale: { at: { lg: 31 } } });
+    expect((r.raw as R)["layout"]["spacing"]["scale"]).toEqual({ ratio: 1.5, at: { sm: 3 } });
+    expect(level(r, "import.edited")).toEqual([]);
   });
 
   it("a ladder step edited to an alias has no `at` form: not pinned", async () => {

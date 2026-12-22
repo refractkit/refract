@@ -329,6 +329,7 @@ describe("every cell of the worked example is reported or applied", () => {
     const count = { applied: 0, pinned: 0, warning: 0 };
     const reasons: Record<string, number> = {};
     const failures: string[] = [];
+    const scalePins: string[] = [];
     for (const [name, p, type] of cells) {
       if (!(type in lit)) continue;
       const cell = name === "tokens.json" ? "default" : name.replace(/\.json$/, "").replace(".", "=");
@@ -347,6 +348,7 @@ describe("every cell of the worked example is reported or applied", () => {
         continue;
       }
       const pin = (r.pins ?? []).filter((x) => x.path === p && x.cell === cell);
+      if (pin.length > 0 && e[0]!.raw.endsWith(".scale")) scalePins.push(id);
       if (pin.length === 0) {
         // a warning: the raw theme is the profile's, and the message says why and what to write
         count.warning++;
@@ -391,8 +393,10 @@ describe("every cell of the worked example is reported or applied", () => {
     expect(failures).toEqual([]);
     expect(count.pinned).toBeGreaterThan(100);
     expect(count.applied).toBeGreaterThan(10);
-    // what is not kept: a scale's step (no pin form yet) and the ladder's own step (it would re-anchor the ladder)
-    expect(Object.keys(reasons).sort()).toEqual(["a scale's step has no pin form yet", "it re-anchors the ladder"]);
+    // what is not kept: only the ladder's own step (it would re-anchor the ladder); a scale's step is pinned by `scale.at` (M1.T7.S16)
+    expect(Object.keys(reasons).sort()).toEqual(["it re-anchors the ladder"]);
+    // the worked example's 13 scale cells (fontSize, spacing, ...) are each pinned in `scale.at`, none is a warning
+    expect(scalePins).toHaveLength(13);
   }, 300_000);
 });
 

@@ -903,6 +903,10 @@ export interface DerivationScale {
   readonly precision?: number;
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly steps: Readonly<Record<string, number>>;
+  /** The pins as written in the base, step → literal; a pinned step is fixed under `retheme`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly at?: Readonly<Record<string, number | string>>;
+  /** The mode cells whose pins differ from the base's: the mode combination, and every pin that holds there (the base's with the entry's merged over). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly cells?: readonly { readonly modes: Readonly<Record<string, string>>; readonly at: Readonly<Record<string, number | string>> }[];
 }
 /** What a token is to `retheme`: where it comes from (`seed`, `scale`), how it prints (`form`) and the modes its printed declaration depends on. */
 export interface DerivationToken {

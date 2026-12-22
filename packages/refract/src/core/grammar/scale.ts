@@ -1,12 +1,12 @@
 // The scale generator's data (A0002.9, step 72 section 2.2): core ships the curves (ADR 0008 d3), so the node lives here
 // and each scale slot takes it through its `token()` options (`keys({ scale: "length" | "other" })`).
-//   scale: number | "<named ratio>" | { [step]: number } | { curve?, ratio?, steps?, anchor?, factors?, precision? }
+//   scale: number | "<named ratio>" | { [step]: number } | { curve?, ratio?, steps?, anchor?, factors?, precision?, at? }
 // An object with any parameter key is the parameter form; any other object is a factor map (Q274). What the curves
 // produce is M1.T3.S7's; that `anchor` is in the default steps, and that a mode entry's partial form completes into a
 // full one (Q356), are the model's.
 import { CORE_GENERATORS } from "../core-registry.js";
-import { DEFAULT_SCALE_STEPS, refuseRatioOver, SCALE_PARAMS, SCALE_RATIOS } from "../generators/scale.js";
-import { arr, choice, def, generates, isPlain, nearest, num, obj, oneOf, opt, rec } from "../schema/builder.js";
+import { DEFAULT_SCALE_STEPS, PIN_LENGTH, pinProblem, refuseRatioOver, SCALE_PARAMS, SCALE_RATIOS } from "../generators/scale.js";
+import { arr, choice, nil, str, def, generates, isPlain, nearest, num, obj, oneOf, opt, rec } from "../schema/builder.js";
 import type { DefNode, GeneratedNames, GeneratorFrom, IssueText, RefineIssue } from "../schema/builder.js";
 import { name, RESERVED } from "./names.js";
 
@@ -22,7 +22,7 @@ const ratioName = oneOf(RATIO_NAMES, {
 });
 /** A ratio: a number above 1 or a named ratio (the scale's, and a fluid large end's). */
 export const ratio = def("ScaleRatio", () => choice([[{ type: "number" }, num({ gt: 1 })], [{ type: "string" }, ratioName]], { expect: "a number above 1 or a named ratio" }));
-const step = name({ reserved: [RESERVED.step, RESERVED.scaleStep] });
+const step = name({ reserved: [RESERVED.step, RESERVED.scaleStep, RESERVED.scaleAt] });
 const steps = def("ScaleSteps", () =>
   arr(step, {
     minItems: { n: 1, msg: { problem: "an empty steps list", fix: "name the steps (steps: [\"sm\", \"md\", \"lg\"]), or remove steps for the default six", code: "shape.empty" } },
@@ -52,6 +52,24 @@ const precisionDenied = (r?: Rounding): IssueText => ({
   fix: r ? `remove precision (${r.text})` : "remove precision",
 });
 
+const pinLength = def("ScalePinLength", () =>
+  str({
+    pattern: PIN_LENGTH,
+    what: "a pin",
+    tsType: "`${number}px` | `${number}rem` | `${number}em`",
+    patternMsg: pinProblem,
+  }),
+);
+/** `at`: step → the literal the step is pinned to (a number of px, or a px/rem/em length; any other kind, a number), or `null` to take a parent's pin away. No reference, no function (Q1175, Q1187, Q1188). */
+const pins = (length: boolean, r?: Rounding): DefNode =>
+  def(length ? "LengthScalePins" : `${r?.id ?? ""}ScalePins`, () =>
+    rec(
+      step,
+      choice([[{ type: "null" }, nil()], [{ type: "number" }, num({})], ...(length ? ([[{ type: "string" }, pinLength]] as const) : [])], { expect: length ? "a number of px, a px/rem/em length, or null" : "a number, or null" }),
+      { what: "a map of steps to values" },
+    ),
+  );
+
 const params = (length: boolean, r?: Rounding): DefNode =>
   def(length ? "LengthScaleParams" : `${r?.id ?? ""}ScaleParams`, () =>
     obj(
@@ -61,6 +79,7 @@ const params = (length: boolean, r?: Rounding): DefNode =>
         steps: opt(steps),
         anchor: opt(step),
         factors: opt(factors),
+        at: opt(pins(length, r)),
         ...(length && { precision: opt(num({ int: true, min: 0, max: 4, rangeMsg: (v) => ({ problem: `precision ${v} is outside 0–4`, fix: "use a whole number from 0 to 4 (decimal places of the px value)" }) })) }),
       },
       {
@@ -68,6 +87,13 @@ const params = (length: boolean, r?: Rounding): DefNode =>
         shorthand: "ratio",
         refuseShorthand: refuseRatioOver,
         where: length ? `a scale (keys: ${PARAMS.join(", ")})` : `a scale (keys: ${PARAMS.filter((k) => k !== "precision").join(", ")})`,
+        // steps written beside the parameters (`{ sm: 2, md: 4, at: {…} }`): one message, with the form that works
+        unknownOnce: (keys, v): IssueText | undefined =>
+          keys.every((k) => typeof v[k] === "number")
+            ? { problem: `${keys.map((k) => JSON.stringify(k)).join(", ")} written beside a scale's parameters`, fix: `move the steps under \`factors\`: { factors: { ${keys.map((k) => `${k}: ${String(v[k])}`).join(", ")} }, … }` }
+            : undefined,
+        // `{ at }` (or `{ precision }`) over a parent's factor map keeps the parent's curve and factors
+        liftFrom: (parent, child) => (Object.keys(child).every((k) => k === "at" || k === "precision") && !PARAMS.some((k) => k in parent) ? { factors: parent } : undefined),
         ...(!length && { deny: { precision: precisionDenied(r) } }),
         refine: {
           reads: ["curve", "ratio", "steps", "anchor", "factors"],
@@ -120,7 +146,7 @@ export const scale = (length: boolean, rounding?: Rounding): DefNode => {
           [{ has: PARAMS }, p],
           [{ type: "object" }, factors],
         ],
-        { expect: "a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors" },
+        { expect: "a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor, factors or at" },
       ),
     ));
     nodes.set(id, n);

@@ -286,7 +286,8 @@ function retheme(seeds, options) {
   const valueAt = (p, cm) => {
     const t = T[p];
     if (t.form === "expression") return exprAt(p, cm);
-    if (t.scale !== undefined) return stepText(p);
+    // a step a scale pins in some cell has cells: the text there, or none where it follows the seed
+    if (t.scale !== undefined) return (t.cells && cellFor(t, cm).v) || stepText(p);
     if (t.form === "seed" && t.seed !== undefined && !isColour(t.seed)) return seedText(t.seed, p, cm);
     if (R[p] !== undefined) {
       // a live colour tree is printed as an expression the browser recomputes from the seed's variable: re-declared as printed; a table step's lightness depends on the seed's, so it is the one number written again

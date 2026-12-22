@@ -163,13 +163,13 @@ describe("derivations.js", () => {
     for (const n of ["data", "normalize", "ladder", "alpha", "contrast", "modular", "multiples", "retheme"]) expect(dts, n).toMatch(new RegExp(`export declare (const|function) ${n}\\b`));
     expect(dts).toContain("namespace retheme");
   });
-  it("Q846, Q848, Q849: the printed code (retheme and retheme.apply, not the data) is at most 7,232 B gzip (7 KB + 64 B, the user 2026-12-21 for Q1056), on the worked example and on a small ladder theme", async () => {
+  it("Q846, Q848, Q849: the printed code (retheme and retheme.apply, not the data) is at most 7,248 B gzip (7 KB + 80 B: the user 2026-12-21 for Q1056, raised 2026-12-22 for scale.at per-cell pins, Q1190), on the worked example and on a small ladder theme", async () => {
     const codeOf = (js: string): string => js.slice(js.indexOf("\n", js.indexOf("export const data")));
     const js = (await example()).files["derivations.js"]!;
     const ladder = { format: 2, colors: { ink: { base: "#112233", ladder: true }, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } };
     const small = (await run(ladder, { themes: [{ name: "diffract", theme: ladder }] })).files["derivations.js"]!;
     expect(gzipSync(js, { level: 9 }).length).toBeLessThan(Buffer.byteLength(js) / 5);
-    for (const [what, text] of [["worked example", js], ["small ladder theme", small]] as const) expect(gzipSync(codeOf(text), { level: 9 }).length, what).toBeLessThanOrEqual(7232);
+    for (const [what, text] of [["worked example", js], ["small ladder theme", small]] as const) expect(gzipSync(codeOf(text), { level: 9 }).length, what).toBeLessThanOrEqual(7248);
   });
   it("Q846: the printed code is the minified source: retheme and every function print as the table says, with the error messages kept", async () => {
     const js = (await example()).files["derivations.js"]!;

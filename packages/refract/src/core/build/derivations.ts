@@ -4,7 +4,7 @@
 // function's JS form is the text its subsystem owns (`FunctionSpec.source`).
 import { splitOver } from "../functions/expression.js";
 import type { ColourValue } from "../colour/convert.js";
-import { scaleForm, scaleSteps } from "../generators/scale.js";
+import { mergeScale, scaleForm, scaleSteps } from "../generators/scale.js";
 import { parseColour } from "../colour/parse.js";
 import { isObj } from "../is-obj.js";
 import type { DerivationCell, DerivationLadder, DerivationResolved, DerivationScale, DerivationSeed, DerivationStep, DerivationToken, Derivations, Expr, ThemeModel, Token } from "../model/types.js";
@@ -65,6 +65,16 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
   };
   const seedPath = (t: Token): string => t.rawPath;
 
+  /** The mode cells of a scale whose pins differ from the base's, each with the pins that hold there. */
+  const pinCells = (t: Token, form: NonNullable<ReturnType<typeof scaleForm>>): { modes: Record<string, string>; at: Record<string, number | string> }[] =>
+    t.overrides.flatMap((o) => {
+      const u = o.generators?.find((g) => g.key === "scale");
+      const merged = u === undefined ? undefined : mergeScale(form, u.data);
+      const modes = o.condition.mode;
+      if (merged === undefined || "problem" in merged || modes === undefined || JSON.stringify(merged.at ?? {}) === JSON.stringify(form.at ?? {})) return [];
+      return [{ modes: { ...modes } as Record<string, string>, at: { ...merged.at } }];
+    });
+
   const seeds: Record<string, DerivationSeed> = {};
   const seedOf = new Map<string, string>(); // token path -> raw path
   const scales: Record<string, DerivationScale> = {};
@@ -90,6 +100,7 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
         if (form.curve === "modular" && form.ratio !== undefined) seeds[ratio] = { token: null, value: form.ratio, unit: null, ...(t.live === true && { live: true as const }) };
         const unit = (seeds[base] as { unit?: string | null } | undefined)?.unit ?? null;
         const precision = t.kind === "length" ? form.precision ?? (form.curve === "modular" ? 0 : 4) : form.precision;
+        const cells = pinCells(t, form);
         scales[t.path] = {
           curve: form.curve,
           base,
@@ -98,6 +109,8 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
           ...(unit === "rem" && { px: model.context.rootSize }),
           ...(precision !== undefined && { precision }),
           steps: Object.fromEntries(steps.map((s) => [s.name, (s.exponent ?? s.factor ?? 0) as number])),
+          ...(form.at !== undefined && { at: form.at }),
+          ...(cells.length > 0 && { cells }),
         };
       } else if (g.key === "ladder") {
         const d = isObj(g.data) ? g.data : {};

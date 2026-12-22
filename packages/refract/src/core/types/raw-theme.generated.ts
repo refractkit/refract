@@ -858,11 +858,11 @@ export type LengthWhenPartial = {
 export type LengthAtPartial = {
   [k: string]: null | LengthValue;
 };
-/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
-export type LengthScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | LengthScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
+/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor, factors or at */
+export type LengthScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | LengthScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never; at?: never };
 /**
  * a scale
- * a scale (keys: curve, ratio, steps, anchor, factors, precision)
+ * a scale (keys: curve, ratio, steps, anchor, factors, precision, at)
  */
 export type LengthScaleParamsPartial = {
   curve?: "modular" | "multiples";
@@ -870,6 +870,7 @@ export type LengthScaleParamsPartial = {
   steps?: ScaleStepsPartial;
   anchor?: string;
   factors?: ScaleFactorsPartial;
+  at?: LengthScalePinsPartial;
   precision?: number;
 };
 /** a number above 1 or a named ratio */
@@ -879,6 +880,12 @@ export type ScaleStepsPartial = readonly string[];
 export type ScaleFactorsPartial = {
   [k: string]: null | number;
 };
+/** a map of steps to values */
+export type LengthScalePinsPartial = {
+  [k: string]: null | number | ScalePinLength;
+};
+/** a pin */
+export type ScalePinLength = `${number}px` | `${number}rem` | `${number}em`;
 /** a fluid range, or null to remove it */
 export type FluidEntryPartial = null | FluidRangePartial;
 /**
@@ -2326,11 +2333,11 @@ export type OpacityWhenPartial = {
 export type OpacityAtPartial = {
   [k: string]: null | OpacityValue;
 };
-/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
-export type OpacityScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | OpacityScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
+/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor, factors or at */
+export type OpacityScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | OpacityScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never; at?: never };
 /**
  * a scale
- * a scale (keys: curve, ratio, steps, anchor, factors)
+ * a scale (keys: curve, ratio, steps, anchor, factors, at)
  */
 export type OpacityScaleParamsPartial = {
   curve?: "modular" | "multiples";
@@ -2338,8 +2345,13 @@ export type OpacityScaleParamsPartial = {
   steps?: ScaleStepsPartial;
   anchor?: string;
   factors?: ScaleFactorsPartial;
+  at?: OpacityScalePinsPartial;
   /** precision is for length scales; this kind rounds by its own rule; remove precision (opacity steps round to 2 places) */
   readonly precision?: never;
+};
+/** a map of steps to values */
+export type OpacityScalePinsPartial = {
+  [k: string]: null | number;
 };
 /** a value or a mode entry */
 export type OpacityChildEntryPartial = OpacityValue | {
@@ -2487,11 +2499,11 @@ export type IntegerWhenPartial = {
 export type IntegerAtPartial = {
   [k: string]: null | IntegerValue;
 };
-/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
-export type IntegerScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | IntegerScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
+/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor, factors or at */
+export type IntegerScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | IntegerScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never; at?: never };
 /**
  * a scale
- * a scale (keys: curve, ratio, steps, anchor, factors)
+ * a scale (keys: curve, ratio, steps, anchor, factors, at)
  */
 export type IntegerScaleParamsPartial = {
   curve?: "modular" | "multiples";
@@ -2499,8 +2511,13 @@ export type IntegerScaleParamsPartial = {
   steps?: ScaleStepsPartial;
   anchor?: string;
   factors?: ScaleFactorsPartial;
+  at?: IntegerScalePinsPartial;
   /** precision is for length scales; this kind rounds by its own rule; remove precision (whole-number steps, such as zIndex, round to an integer) */
   readonly precision?: never;
+};
+/** a map of steps to values */
+export type IntegerScalePinsPartial = {
+  [k: string]: null | number;
 };
 /** a value or a mode entry */
 export type IntegerChildEntryPartial = IntegerValue | {
@@ -2641,11 +2658,11 @@ export type TimeWhenPartial = {
 export type TimeAtPartial = {
   [k: string]: null | TimeValue;
 };
-/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
-export type TimeScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | TimeScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
+/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor, factors or at */
+export type TimeScalePartial = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | TimeScaleParamsPartial | ScaleFactorsPartial & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never; at?: never };
 /**
  * a scale
- * a scale (keys: curve, ratio, steps, anchor, factors)
+ * a scale (keys: curve, ratio, steps, anchor, factors, at)
  */
 export type TimeScaleParamsPartial = {
   curve?: "modular" | "multiples";
@@ -2653,8 +2670,13 @@ export type TimeScaleParamsPartial = {
   steps?: ScaleStepsPartial;
   anchor?: string;
   factors?: ScaleFactorsPartial;
+  at?: TimeScalePinsPartial;
   /** precision is for length scales; this kind rounds by its own rule; remove precision (time steps round to whole ms) */
   readonly precision?: never;
+};
+/** a map of steps to values */
+export type TimeScalePinsPartial = {
+  [k: string]: null | number;
 };
 /** a value or a mode entry */
 export type TimeChildEntryPartial = TimeValue | {
@@ -4173,11 +4195,11 @@ export type LengthWhen = {
 export type LengthAt = {
   [k: string]: LengthValue;
 };
-/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
-export type LengthScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | LengthScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
+/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor, factors or at */
+export type LengthScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | LengthScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never; at?: never };
 /**
  * a scale
- * a scale (keys: curve, ratio, steps, anchor, factors, precision)
+ * a scale (keys: curve, ratio, steps, anchor, factors, precision, at)
  */
 export type LengthScaleParams = {
   curve?: "modular" | "multiples";
@@ -4185,6 +4207,7 @@ export type LengthScaleParams = {
   steps?: ScaleSteps;
   anchor?: string;
   factors?: ScaleFactors;
+  at?: LengthScalePins;
   precision?: number;
 };
 /** a number above 1 or a named ratio */
@@ -4193,6 +4216,10 @@ export type ScaleSteps = readonly string[];
 /** a map of steps to factors */
 export type ScaleFactors = {
   [k: string]: number;
+};
+/** a map of steps to values */
+export type LengthScalePins = {
+  [k: string]: null | number | ScalePinLength;
 };
 /** a fluid range, or null to remove it */
 export type FluidEntry = null | FluidRange;
@@ -5635,11 +5662,11 @@ export type OpacityWhen = {
 export type OpacityAt = {
   [k: string]: OpacityValue;
 };
-/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
-export type OpacityScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | OpacityScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
+/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor, factors or at */
+export type OpacityScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | OpacityScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never; at?: never };
 /**
  * a scale
- * a scale (keys: curve, ratio, steps, anchor, factors)
+ * a scale (keys: curve, ratio, steps, anchor, factors, at)
  */
 export type OpacityScaleParams = {
   curve?: "modular" | "multiples";
@@ -5647,8 +5674,13 @@ export type OpacityScaleParams = {
   steps?: ScaleSteps;
   anchor?: string;
   factors?: ScaleFactors;
+  at?: OpacityScalePins;
   /** precision is for length scales; this kind rounds by its own rule; remove precision (opacity steps round to 2 places) */
   readonly precision?: never;
+};
+/** a map of steps to values */
+export type OpacityScalePins = {
+  [k: string]: null | number;
 };
 /** a value or a mode entry */
 export type OpacityChildEntry = OpacityValue | {
@@ -5761,11 +5793,11 @@ export type IntegerWhen = {
 export type IntegerAt = {
   [k: string]: IntegerValue;
 };
-/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
-export type IntegerScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | IntegerScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
+/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor, factors or at */
+export type IntegerScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | IntegerScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never; at?: never };
 /**
  * a scale
- * a scale (keys: curve, ratio, steps, anchor, factors)
+ * a scale (keys: curve, ratio, steps, anchor, factors, at)
  */
 export type IntegerScaleParams = {
   curve?: "modular" | "multiples";
@@ -5773,8 +5805,13 @@ export type IntegerScaleParams = {
   steps?: ScaleSteps;
   anchor?: string;
   factors?: ScaleFactors;
+  at?: IntegerScalePins;
   /** precision is for length scales; this kind rounds by its own rule; remove precision (whole-number steps, such as zIndex, round to an integer) */
   readonly precision?: never;
+};
+/** a map of steps to values */
+export type IntegerScalePins = {
+  [k: string]: null | number;
 };
 /** a value or a mode entry */
 export type IntegerChildEntry = IntegerValue | {
@@ -5904,11 +5941,11 @@ export type TimeWhen = {
 export type TimeAt = {
   [k: string]: TimeValue;
 };
-/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor or factors */
-export type TimeScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | TimeScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never };
+/** a ratio above 1, a named ratio, a factor map or a scale with curve, ratio, steps, anchor, factors or at */
+export type TimeScale = number | "minor-second" | "major-second" | "minor-third" | "major-third" | "perfect-fourth" | "augmented-fourth" | "perfect-fifth" | "golden" | TimeScaleParams | ScaleFactors & { curve?: never; ratio?: never; steps?: never; anchor?: never; factors?: never; precision?: never; at?: never };
 /**
  * a scale
- * a scale (keys: curve, ratio, steps, anchor, factors)
+ * a scale (keys: curve, ratio, steps, anchor, factors, at)
  */
 export type TimeScaleParams = {
   curve?: "modular" | "multiples";
@@ -5916,8 +5953,13 @@ export type TimeScaleParams = {
   steps?: ScaleSteps;
   anchor?: string;
   factors?: ScaleFactors;
+  at?: TimeScalePins;
   /** precision is for length scales; this kind rounds by its own rule; remove precision (time steps round to whole ms) */
   readonly precision?: never;
+};
+/** a map of steps to values */
+export type TimeScalePins = {
+  [k: string]: null | number;
 };
 /** a value or a mode entry */
 export type TimeChildEntry = TimeValue | {

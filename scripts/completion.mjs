@@ -103,7 +103,7 @@ const PROBES = [
   // T3 grammar (M1.T3.S12): inside a ladder, a function's argument, a scale, a font face, a shadow layer, a gradient stop, an animation, a structure, a harmony
   { name: "ladder: { |  (curve)", marker: "ladder", code: "", back: 0, expect: "curve" },
   { name: "adjust(x, { |  (l)", marker: "adjust", code: "", back: 0, expect: "l" },
-  { name: "scale: { |  (steps)", marker: "scale", code: "", back: 0, expect: "steps", expectOnly: ["anchor", "factors", "precision", "steps"] },
+  { name: "scale: { |  (steps)", marker: "scale", code: "", back: 0, expect: "steps", expectOnly: ["anchor", "at", "factors", "precision", "steps"] },
   { name: 'scale ratio: "|  (named ratio)', marker: "ratio", code: '""', back: 1, eat: '"major-third"', expect: "perfect-fourth", own: 1, expectOnly: ["minor-second", "major-second", "minor-third", "major-third", "perfect-fourth", "augmented-fourth", "perfect-fifth", "golden"] },
   { name: "fontFaces face: { |  (src)", marker: "face", code: "{  }", back: 2, expect: "src", own: 1 },
   { name: "shadow layer: { |  (blur)", marker: "layer", code: "{ offsetY: 1,  }", back: 2, expect: "blur", own: 1 },

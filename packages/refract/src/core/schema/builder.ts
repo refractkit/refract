@@ -423,6 +423,10 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   refuseShorthand?: (parent: unknown) => IssueText | undefined;
   /** A map whose absence means something else than an empty map (`breakpoints`, `modes`, `containers`: the implied set returns): a merge keeps it empty and reports, never deletes it. */
   absenceMeans?: true;
+  /** Keys this object does not have, said once at the object (the keys and the value): a message, or undefined for the usual message per key. */
+  unknownOnce?: (keys: readonly string[], value: Record<string, unknown>) => IssueText | undefined;
+  /** A child's object of this form over a parent's object of another form of the same choice (`{ at }` over a factor map): the parent as this form, or undefined when the child does not change only what both forms share. */
+  liftFrom?: (parent: Record<string, unknown>, child: Record<string, unknown>) => Record<string, unknown> | undefined;
   /** "unknown key in <where>". */
   where?: string;
   /** Describes the object in "expected …". Default "an object". */
@@ -522,8 +526,12 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
       if (o.missingAt && lacking.length > 0) pushMessage(e, p, "missing", o.missingAt, `add ${lacking.map(([k]) => `"${k}"`).join(", ")}`);
       else for (const [k, pr] of lacking) push(e, [...p, k], "missing", "missing", pr.missingHint ?? `add "${k}"`, undefined, pr.missingEdit && { edit: pr.missingEdit });
       const checked = e.length;
+      const strays = o.unknownOnce ? Object.keys(v).filter((k) => v[k] !== undefined && !has(props, k) && !(o.deny && has(o.deny, k)) && !o.rest) : [];
+      const once = strays.length > 0 ? o.unknownOnce!(strays, v) : undefined;
+      if (once) pushMessage(e, p, "unknown-key", once, "remove them");
       for (const [k, x] of Object.entries(v)) {
         if (x === undefined) continue;
+        if (once && strays.includes(k)) continue;
         if (has(props, k)) props[k]!.node.check(x, [...p, k], e);
         else if (o.deny && has(o.deny, k)) pushMessage(e, [...p, k], "unknown-key", o.deny[k]!, "remove it");
         else if (o.rest) {

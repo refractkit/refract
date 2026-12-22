@@ -238,6 +238,13 @@ then verified as usual.
   is written there, it merges with the token's ladder (with or without a seed in the cell), and nothing of the ladder is
   copied. A bare `ladder: "#6d28d9"` seed becomes `{ base: "#6d28d9", ladder: { at } }`; editing the seed itself is a literal
   in its place (the entry's `base` once a step of it was pinned in the same run). A seed pin says how many tokens follow it.
+- A **scale step** is pinned with `scale.at`, the same way (the default cell's edit in the token's `scale`, a mode cell's in that cell's
+  entry, other cells with their own written value pinned back). A number of px is written as a number, a time as a number of ms, and a
+  length in `rem` or `em` as the string in its unit (`"2rem"`; a rem is never converted, the root size is the theme's). A scale written as a
+  shorthand becomes the object form to hold the pin (`scale: 1.25` is `{ ratio: 1.25, at }`, a factor map `{ factors, at }`); a pin alone
+  on such a scale is undone by restoring the shorthand whole (``restore `layout.spacing.scale` to 1.25``), so the raw theme comes back as
+  it was (Q1189). When other pins share the scale, each unpin names its own leaf (``delete `layout.spacing.scale.at.lg` ``), and the last
+  one undone leaves `{ ratio, at: {} }`: the same model and another export, as for a ladder.
 - **Any other** made or `raw` cell becomes a literal where it already lives: a `{ base, modes }` entry's `base` for `default`
   (its mode cells stay; so does a group's `palette`), the cell's entry in a group's mode-first table
   (`colors.accent.modes.theme.dark.subtle`) or in the token's own `modes` table, and a bare value becomes `{ base, modes }`. An
@@ -248,8 +255,8 @@ then verified as usual.
 - A **child theme's** edit is pinned into the child's own layer, in the same forms, so it stays a delta on the parent; the
   check builds the child through `options.load` (without it the warning says to pass it). A step of a parent's bare
   `ladder: "#…"` is not pinned: the warning gives the form to write in the child, `{ base: <the parent's seed>, ladder: { at } }`.
-- Not kept (the warning's `fix` says why): a step of a `scale` or a `harmony` (no pin form yet: its steps are generated and a
-  token of the same name would clash), a ladder step whose new value is an alias, the ladder's own (anchor) step, which
+- Not kept (the warning's `fix` says why): a step of a `harmony` (no pin form yet: its steps are generated and a
+  token of the same name would clash), a ladder or scale step whose new value is an alias (a scale step takes a number or a px/rem/em length), the ladder's own (anchor) step, which
   re-anchors the ladder, a pin that does not build (a literal colour inside a shadow), and any pin of a theme the import
   itself cannot build. A mixin's edit is checked by the build only (the model has no mixin values to compare).
 - `import.pinned` is a **warning** when the pin replaces a value the raw theme had in that place (a literal, a seed, a
