@@ -44,8 +44,13 @@ function text(e: ValueEntry, n: Names, i: number, name: string, f: Expr | undefi
   return exprText(x, n);
 }
 const time = (e: ValueEntry, n: Names, i: number, name: string, f: Expr | undefined): string | undefined => {
-  const x = f?.kind === "literal" ? (f.value as { kind: string; value?: unknown; unit?: string }) : undefined;
-  if (x?.kind === "number" && typeof x.value === "number") return `${digits(x.value)}ms`;
+  // a time literal prints as its ms whatever the per-name flag says (it is one flag for every layer: a ref layer beside it makes the name "expression"): a string time (`"0.3s"`) is read from the resolved layer
+  if (f?.kind === "literal") {
+    const own = f.value as { kind: string; value?: unknown };
+    const r = resolvedLayers(e)[i]?.[name];
+    const x = own.kind === "number" ? own : r?.kind === "literal" ? (r.value as { kind: string; value?: unknown }) : undefined;
+    if (x?.kind === "number" && typeof x.value === "number") return `${digits(x.value)}ms`;
+  }
   return text(e, n, i, name, f);
 };
 const plain = (f: Expr | undefined): unknown => {
@@ -96,6 +101,10 @@ function animation(e: ValueEntry, n: Names): string {
     .join(" ");
 }
 
+const noForm = (what: string): never => {
+  throw new NoForm(`${what} has no CSS form (the grammar takes a number)`);
+};
+
 /** A gradient: `linear-gradient(135deg, <stop>, …)`, `radial-gradient(circle at 50% 50%, …)`, `conic-gradient(from 90deg at 50% 50%, …)` per layer, joined with `, `. A stop is its colour and its position as a percentage. */
 function gradient(e: ValueEntry, n: Names): string {
   const layers = layersOf(e);
@@ -104,7 +113,7 @@ function gradient(e: ValueEntry, n: Names): string {
   return layers
     .map((l, i) => {
       const type = (plain(l["type"]) as string | undefined) ?? "linear";
-      const angle = l["angle"] === undefined ? undefined : l["angle"].kind === "literal" ? `${digits(plain(l["angle"]) as number)}deg` : `${exprText(l["angle"], n)}deg`;
+      const angle = l["angle"] === undefined ? undefined : l["angle"].kind === "literal" ? `${digits(plain(l["angle"]) as number)}deg` : noForm("a gradient angle that is a reference");
       const centre = plain(l["position"]) as number[] | undefined;
       const at = centre === undefined ? undefined : `at ${centre.map((c) => `${digits(c)}%`).join(" ")}`;
       const shape = plain(l["shape"]) as string | undefined;
@@ -117,7 +126,7 @@ function gradient(e: ValueEntry, n: Names): string {
         const colour = c.kind === "derive" && e.fields?.["stops"] === "resolved" && theirs[k]?.["color"] !== undefined ? theirs[k]!["color"]! : c;
         const col = colour.kind === "literal" ? literalText(colour.value as never, n) : exprText(colour, n);
         const p = s["position"];
-        const pos = p === undefined ? undefined : p.kind === "literal" ? `${digits((plain(p) as number) * 100)}%` : `calc(${exprText(p, n)} * 100%)`;
+        const pos = p === undefined ? undefined : p.kind === "literal" ? `${digits((plain(p) as number) * 100)}%` : noForm("a gradient stop position that is a reference");
         return pos === undefined ? col : `${col} ${pos}`;
       });
       const args = [...head.filter((x) => x !== undefined && x !== "").join(" ") === "" ? [] : [head.filter((x) => x !== undefined).join(" ")], ...stops];

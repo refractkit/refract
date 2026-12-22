@@ -80,7 +80,7 @@ export function seedUnitOf(model: ThemeModel, core: Core, path: string): string 
 export function declarationValue(e: ValueEntry, n: Names): string {
   // a live scale step's value is a bare number of px; its slot's unit is its seed's (the scale's parent token), so a rounded step can print it back (ADR 0002 decision 9, Q833)
   const unit = (e.value as { unit?: string } | undefined)?.unit ?? (e.kind === "length" ? n.seedUnit?.(e.path) : undefined);
-  const at: Names = { ...n, ...(unit !== undefined && { unit }) };
+  const at: Names = { ...n, ...(unit !== undefined && { unit }), ...(e.kind === "time" && { time: true }) };
   // a transition, animation or gradient core cannot resolve (a field over a value it cannot know) still prints from its fields' expressions
   if (e.value === undefined && e.derivation?.kind === "struct" && STRUCTURED_KINDS.has(e.kind)) return structuredText(e, at);
   if (e.value === undefined || (e.print === "expression" && e.derivation !== undefined && e.derivation.kind !== "struct")) {

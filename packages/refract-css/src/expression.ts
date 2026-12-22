@@ -17,6 +17,8 @@ export interface Names {
   nameForm?: ReadonlySet<string>;
   /** The instance's `readable` option (never with `minify`): a rule's declarations that are expressions are followed by a comment with the value they resolve to. */
   readable?: boolean;
+  /** The token being printed is a time: a literal part of a `join` written in seconds is converted to ms (ADR 0008 decision 3, Q1140). */
+  time?: boolean;
 }
 
 /** A function or expression this printer has no CSS form for: the token is reported by name (`css.no-form`), the build goes on. */
@@ -43,6 +45,13 @@ export function literalText(v: TypedValue, n?: Names): string {
   if (typeof x.value === "string") return x.value;
   throw new NoForm(`a ${x.kind} literal has no CSS text here`);
 }
+
+/** Every time written in seconds in a text, in ms (`0.2s, 150ms` is `200ms, 150ms`). */
+const literalOf = (x: Expr): string | undefined => {
+  const v = (x as { value: { text?: unknown; value?: unknown } }).value;
+  return typeof v.text === "string" ? v.text : typeof v.value === "string" ? v.value : undefined;
+};
+const msText = (t: string): string => t.replace(/(-?(?:\d+\.?\d*|\.\d+))(ms|s)(?![\w-])/g, (m, num: string, u: string) => (u === "ms" ? m : `${digits(Math.round(Number(num) * 1e7) / 1e4)}ms`));
 
 /** The expression as CSS. */
 export function exprText(e: Expr, n: Names): string {
@@ -90,7 +99,8 @@ export function exprText(e: Expr, n: Names): string {
           return `round(${a[0]}, ${text})`;
         }
         case "join":
-          return a.join("");
+          // a time token's join reads its literal parts and converts them: `0.2s` is `200ms`; a reference stays `var()`
+          return n.time === true ? e.args.map((x, i) => (x.kind === "literal" && literalOf(x) !== undefined ? msText(literalOf(x)!) : a[i])).join("") : a.join("");
         case "alpha":
           return `oklch(from ${a[0]} l c h / ${a[1]})`;
         case "adjust": {
