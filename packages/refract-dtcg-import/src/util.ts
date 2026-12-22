@@ -15,3 +15,26 @@ export function filesOf(resolver: Json, refs: unknown): string[] {
     return [ref];
   });
 }
+
+/** The key of Refract's profile under a node's `$extensions`. */
+export const PROFILE = "com.refractkit.profile";
+/** A node's profile object, when it has one. */
+export const profileOf = (node: Json): Json | undefined => {
+  const ext = node["$extensions"];
+  const p = isObj(ext) ? ext[PROFILE] : undefined;
+  return isObj(p) ? p : undefined;
+};
+
+/** Walks a token file: every token with its DTCG path (a `$root` token at its group's path) and every group with its path. */
+export function walk(doc: Json, visit: { token: (path: string, t: Json, root: boolean) => void; group: (path: string, g: Json) => void }, prefix = ""): void {
+  for (const [k, v] of Object.entries(doc)) {
+    if (!isObj(v) || (k.startsWith("$") && k !== "$root")) continue;
+    const path = k === "$root" ? prefix.replace(/\.$/, "") : `${prefix}${k}`;
+    if ("$value" in v) visit.token(path, v, k === "$root");
+    else {
+      visit.group(path, v);
+      walk(v, visit, `${path}.`);
+    }
+  }
+}
+

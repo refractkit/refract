@@ -19,6 +19,7 @@ const { raw, messages, themes } = fromDTCG({
   `problem`, `fix`). The importer does not throw on a well-formed document.
 - `themes`: the scoped `themes` children the export carried (`{ route, selector?, theme }` per name), when there are any.
   They are config, not raw theme, so they come back beside it.
+- `edits`: the cells another tool changed, `{ path, raw, cell, old, new, file, applied, readable }` each, when there are any (see "Edits made by another tool").
 
 The package's `package.json` declares the importer for the CLI (ADR 0009 decision 3):
 `"refract": { "importers": [{ "kind": "dtcg", "patterns": ["*.tokens.json", "*.resolver.json", "resolver.json"] }] }`.
@@ -71,6 +72,12 @@ asks you to add one.
 | `import.group-mapping` | warning | a `groupMapping` entry names a slot the table does not have; it is ignored |
 | `import.resolver-skipped` | warning | something of the resolver was not applied: a set or modifier `resolutionOrder` leaves out, an entry it cannot read, a pointer source |
 | `import.tokens-studio-sets` | warning | a Tokens Studio single-file export (`$themes`, `$metadata`): its sets are top-level keys, so aliases cannot resolve; export one file per set, or use `@tokens-studio/sd-transforms` |
+| `import.edited` | note, warning | a cell's `$value` differs from the profile's `written` beyond the kind's tolerance, or a file added a cell (see "Edits made by another tool"): a note when the edit is applied (a plain token), a warning when it is not or cannot be read; `path` is the raw path |
+| `import.edits` | note | the summary: how many edits were found, applied and not applied |
+| `import.alias-inlined` | note | a tool replaced aliases by the values they resolve to: not an edit |
+| `import.unit-changed` | note | a length written in rem for px, or the reverse, at 16 px per rem: not an edit |
+| `import.deleted` | note | cells of the profile are gone from the files |
+| `import.context-unmatched` | warning | a modifier context the profile did not write (renamed by another tool): its files are not compared |
 | `import.renamed` | note | a name was written as the grammar's name rule needs it: normalised (`Brand Blue` is `brand-blue`), joined (a slot holds tokens one level deep), a reserved name (`base`, `default`, `at`, `unit`, `step`, `var`… and `on` under a colour) given a trailing `_`, a modifier named `brand` made `brand_` |
 | `import.prefix-kept` | note | dropping the prefix before a hint would have clashed with another token, so the prefix stays in the name (`filled-button-container`); one note per prefix |
 | `import.context-only` | note | a token exists only in a context that is not the default: it is the base |
@@ -145,8 +152,50 @@ const { raw, messages } = fromDTCG({ files }, { groupMapping: { misc: "layout.si
 
 ## Edits made by another tool
 
-The import reads a profile-bearing file as the export wrote it. An edit to a plain token's `$value`, or to one of its
-mode cells, comes back. These edits are not read yet, and no message says so (a later version pins and reports them):
-- a token whose profile carries `raw` (a non-hex colour, an alias, `"12px"`);
-- a made token (a ladder step, a scale step);
-- anything in a child theme's export (it imports from `own`).
+Every token of an export carries `written` (`@refractkit/dtcg`'s "The profile"): the value it exported in each cell a file
+prints. The import compares each cell's `$value` with it, and reports every cell another tool changed. What happens to the
+edit depends on the token:
+
+- A **plain** token (no `raw`, no `origin`, no group above carrying `raw`) is read from its `$value`, so its edit is
+  **applied** to the raw theme and listed (`applied: true`).
+- Any other token is rebuilt from its `raw` or its generator (a ladder or scale step, a derivation, a composite, a member
+  of a group that carries `raw`), and every token of a child theme's export imports from `own`. Its edit is listed and
+  **not applied** (`applied: false`): the raw theme is what the profile says. Pinning it comes in a later version.
+
+A cell counts as edited when its `$value` differs from the `written` for it beyond the kind's tolerance, never by
+comparing with a re-derivation: a seed changed in a tool that doesn't know the profile leaves every derived cell equal to
+its `written`, so none of them is reported, and a tool that re-serialises values reports nothing. Both sides are read to
+one form first (`src/tolerance.ts`):
+
+| Kind (`$type`) | Edited when |
+|---|---|
+| `color` | a channel (read in 8 bits) differs by more than one step, or alpha does. A hex string, a colour in `srgb-linear`, `display-p3`, `oklab`, `oklch`, `hsl` or `hwb`, and a `hex` that disagrees with the components are read as the main import reads them (the valid `hex` wins). Another space is compared in its own space, a hue wrapping at 360 |
+| `dimension` | another unit, or `\|Δ\| > 0.001` in the same unit; `"12px"` is `{ value: 12, unit: "px" }`; px and rem that are equal at 16 px per rem are not an edit |
+| `number`, `fontWeight` | `\|Δ\| > 1e-6 × max(1, \|written\|)`; a named weight against a number is an edit |
+| `duration` | another unit, or `\|Δ\| > 0.5` ms (`0.0005` s) |
+| `cubicBezier` | any of the four `\|Δ\| > 0.001` |
+| `fontFamily`, `strokeStyle` keywords, strings | not equal after trimming; a family list item by item |
+| composites | any member by its own kind; arrays by position, a length change is an edit |
+
+`$type` is read from the token, else from the groups above it, else (in a context file) from the base token. An alias is
+compared as text, trimmed and without `.$root`; an alias a tool replaced by the value it resolves to (in that cell, through
+chains, member by member for a composite) is **not** an edit. A combination cell (`theme=dark,tone=danger`) is in no file, so no tool
+can edit it. A cell a file holds that the profile did not write (a dark value added to a ladder step) is an edit with
+`old: undefined`. A context whose name the profile does not know (a renamed modifier or context) is a warning
+(`import.context-unmatched`) and its files are not compared.
+
+`edits` holds one entry per cell: `{ path, raw, cell, old, new, file, applied, readable }`.
+
+- `path`: the token's DTCG path (a `$root` token at its group's path).
+- `raw`: the raw path to change to keep the edit. The token's entry (`colors.border`), `<entry>.base` when the entry is
+  `{ base, modes }`, `<entry>.ladder` for a bare seed, the cell's entry `<entry>.modes.<mode>.<context>` for a context
+  cell, and for a generator's step the generator (`colors.neutral.ladder`; the step is the last segment of `path`, pinned by `at`).
+- `cell`, `old`, `new`: the cell's key, the `$value` the profile wrote, the `$value` now (as in the files).
+- `readable`: `false` when the new value is one this import cannot read; it is never applied and never to be pinned.
+
+Messages: one `import.edited` per cell (`path` the `raw` path; level `note` when applied, `warning` when not applied or
+not readable; `problem` `<cell>: <old> → <new>` as `#66656b → #99636b` or `16px → 18px`; `fix` names the file and the raw
+place), one `import.edits` summary note (`N edits found: A applied, B not applied`), and grouped notes for what is not an
+edit: `import.alias-inlined`, `import.unit-changed` (px for rem), and `import.deleted` (a cell the files lost: a made
+token or cell is rebuilt from the profile; a token no file holds is left out, and one removed from every file leaves nothing to compare).
+

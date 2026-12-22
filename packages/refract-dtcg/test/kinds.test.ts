@@ -62,11 +62,11 @@ describe("transition", () => {
   it("exports { duration, delay, timingFunction }, a ref kept as its alias, delay 0 ms and the curve ease when absent, property in the profile", async () => {
     const { all } = await at(theme());
     expect(all["animation.transitions.fade"]).toMatchObject({ $type: "transition", $value: { duration: "{animation.duration.fast}", delay: { value: 50, unit: "ms" }, timingFunction: "{animation.easing}" } });
-    expect(all["animation.transitions.fade"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "animation.transitions.fade", property: "opacity", raw: { property: "opacity", duration: { ref: "animation.duration.fast" }, delay: 50, timingFunction: { ref: "animation.easing" } } }); // the raw entry rides whole, the kind's own field beside it
+    expect(all["animation.transitions.fade"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "animation.transitions.fade", property: "opacity", raw: { property: "opacity", duration: { ref: "animation.duration.fast" }, delay: 50, timingFunction: { ref: "animation.easing" } }, written: { default: all["animation.transitions.fade"]!["$value"] } }); // the raw entry rides whole, the kind's own field beside it, and the value written (211a)
     expect(all["animation.transitions.lit"]).toMatchObject({ $type: "transition", $value: { duration: { value: 300, unit: "ms" }, delay: { value: 0, unit: "ms" }, timingFunction: [0.42, 0, 1, 1] } });
     expect(all["animation.transitions.lit"]!["$extensions"]["com.refractkit.profile"].property).toBe("boxShadow");
     expect(all["animation.transitions.bare"]).toMatchObject({ $value: { duration: { value: 120, unit: "ms" }, delay: { value: 0, unit: "ms" }, timingFunction: [0.25, 0.1, 0.25, 1] } });
-    expect(all["animation.transitions.bare"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "animation.transitions.bare" });
+    expect(all["animation.transitions.bare"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "animation.transitions.bare", written: { default: all["animation.transitions.bare"]!["$value"] } });
     expect(all["animation.transitions.same"]).toMatchObject({ $type: "transition", $value: "{animation.transitions.fade}" });
   });
 
@@ -94,8 +94,8 @@ describe("gradient", () => {
       },
     });
     expect(all["effects.gradient.brand"]).toMatchObject({ $type: "gradient", $value: [{ color: "{colors.a}", position: 0 }, { color: "{colors.b}", position: 0.25 }, { color: "{colors.a}", position: 0.625 }, { color: "{colors.b}", position: 1 }] });
-    expect(all["effects.gradient.brand"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "effects.gradient.brand", type: "linear", angle: 135, raw: { angle: 135, stops: [{ color: { ref: "colors.a" } }, { color: { ref: "colors.b" }, position: 0.25 }, { color: { ref: "colors.a" } }, { color: { ref: "colors.b" } }] } });
-    expect(all["effects.gradient.ring"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "effects.gradient.ring", type: "radial", shape: "circle", position: [30, 70] }); // what $value and these keys say gives the entry back: no raw
+    expect(all["effects.gradient.brand"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "effects.gradient.brand", type: "linear", angle: 135, raw: { angle: 135, stops: [{ color: { ref: "colors.a" } }, { color: { ref: "colors.b" }, position: 0.25 }, { color: { ref: "colors.a" } }, { color: { ref: "colors.b" } }] }, written: { default: all["effects.gradient.brand"]!["$value"] } });
+    expect(all["effects.gradient.ring"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "effects.gradient.ring", type: "radial", shape: "circle", position: [30, 70], written: { default: all["effects.gradient.ring"]!["$value"] } }); // what $value and these keys say gives the entry back: no raw
     expect(all["effects.gradient.copy"]).toMatchObject({ $type: "gradient", $value: "{effects.gradient.brand}" });
     expect(left).toEqual([["effects.gradient.layers", "no $type"], ["effects.gradient.none", "no $type"]]);
   });

@@ -2,14 +2,14 @@
 // resolver document and its token files into `{ raw, messages }`: a raw theme core checks like a hand-written one.
 // A file carrying Refract's profile (`com.refractkit.profile`, version 2, written by `@refractkit/dtcg`) imports to the
 // raw theme it was exported from: every entry is read back from the one place the writer put it (the README's
-// "where a fact lives"). A file without the profile is the tokens-only import (M1.T7.S4); edited generated values
-// are pinned by M1.T7.S5.
+// "where a fact lives"). A file without the profile is the tokens-only import (M1.T7.S4); an edited cell is reported
+// (M1.T7.S5 part a, `edits.ts`; pinning it is part b).
 import type { Message } from "@theme-registry/refract/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
-import { type Json, filesOf, isObj } from "./util.js";
+import { type Json, filesOf, isObj, PROFILE, profileOf, walk } from "./util.js";
+import { type Edit, editsOf } from "./edits.js";
 import { type GroupMapping, importTokens } from "./tokens.js";
 
-const PROFILE = "com.refractkit.profile";
 
 /** The importer's input: the resolver document and the token files it names, by the name its `$ref`s use; a value may be the JSON text. */
 export interface DTCGInput {
@@ -24,7 +24,7 @@ export interface ImportOptions {
   /** A DTCG path prefix (one or more whole segments) to the slot path every token under it goes to (`{ "misc": "layout.sizes" }`); the longest prefix wins, over the path hints. Used by the tokens-only import. */
   groupMapping?: GroupMapping;
 }
-export type { GroupMapping };
+export type { GroupMapping, Edit };
 
 /** What every importer returns (R-IN-7, ADR 0009 decision 3): the raw theme and messages in the conventions' shape. */
 export interface ImportResult {
@@ -35,6 +35,12 @@ export interface ImportResult {
    * layer). They are config, not raw theme, so they are returned beside it for `refract import` to write as `themes` entries. Absent when there are none.
    */
   themes?: Record<string, { route: string; selector?: string; theme: Json }>;
+  /**
+   * The cells another tool changed (ADR 0009 decision 3, M1.T7.S5): a `$value` that differs from the profile's `written` for it beyond the kind's tolerance (or a cell a file added), each as an `Edit`
+   * (the token's path, the raw path to change, the cell key as in `written`, the DTCG `$value`s as in the files, whether the import applied it, whether it could read it). A plain token's edit is applied and listed; any other is not applied.
+   * Each is also an `import.edited` message. Absent when there are none.
+   */
+  edits?: Edit[];
 }
 
 /** A key no import writes: it would reach an object's prototype (`__proto__`) or its constructor. */
@@ -56,11 +62,6 @@ const badKey = (v: unknown, at = ""): string | undefined => {
     if (b !== undefined) return b;
   }
   return undefined;
-};
-const profileOf = (node: Json): Json | undefined => {
-  const ext = node["$extensions"];
-  const p = isObj(ext) ? ext[PROFILE] : undefined;
-  return isObj(p) ? p : undefined;
 };
 /** A copy of `node`'s `$extensions` without the profile; undefined when nothing else is there. */
 const otherExtensions = (node: Json): Json | undefined => {
@@ -88,19 +89,6 @@ class BadPath extends Error {
   }
 }
 const clone = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
-
-/** Walks a token file: every token with its DTCG path (a `$root` token at its group's path) and every group with its path. */
-function walk(doc: Json, visit: { token: (path: string, t: Json, root: boolean) => void; group: (path: string, g: Json) => void }, prefix = ""): void {
-  for (const [k, v] of Object.entries(doc)) {
-    if (!isObj(v) || (k.startsWith("$") && k !== "$root")) continue;
-    const path = k === "$root" ? prefix.replace(/\.$/, "") : `${prefix}${k}`;
-    if ("$value" in v) visit.token(path, v, k === "$root");
-    else {
-      visit.group(path, v);
-      walk(v, visit, `${path}.`);
-    }
-  }
-}
 
 /**
  * Turns a DTCG resolver document and its token files into a raw theme (R-IN-7). With the profile the raw theme is the
@@ -186,7 +174,11 @@ function read(input: DTCGInput, messages: Message[], options: ImportOptions): Im
         }),
       )
     : {};
-  const withThemes = (r: ImportResult): ImportResult => (Object.keys(themes).length > 0 ? { ...r, themes } : r);
+  // the edits another tool made (a child theme's too: its token files are not read for values, but they carry `written` the same way)
+  const found = editsOf(resolver, input.files, isObj(root["own"]));
+  messages.push(...found.messages);
+  const edits = found.edits;
+  const withThemes = (r: ImportResult): ImportResult => ({ ...r, ...(Object.keys(themes).length > 0 && { themes }), ...(edits.length > 0 && { edits }) });
 
   // A child theme comes back as the child: its own layer verbatim and its `extends` (ADR 0009 decision 1, Q1131).
   if (isObj(root["own"])) {

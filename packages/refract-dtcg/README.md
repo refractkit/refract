@@ -86,8 +86,9 @@ On a **token or a group**, next to `{ source, name?, ids? }`:
 
 - `raw`: the entry, as above.
 - `origin`: `"ladder"`, `"scale"`, `"derived"` or `"composite"`: this `$value` was made, not written. Import rebuilds it from the nearest `raw`.
-- `written`: for a token with an `origin`, the value exported in the cells a file prints: `default` and each single-mode context that has the token in its file (`theme=dark`, in registry order), the full `$value`
-  (a colour is the DTCG colour object). It is for edit detection: import compares a cell's `$value` against it. A combination (`theme=dark,tone=danger`) is in no file, so no tool can edit it and it is not written.
+- `written`: on every token of an export (a child theme's too), the value exported in the cells a file prints: `default` and each single-mode context that has the token in its file (`theme=dark`, in registry order), the full `$value`
+  (a colour is the DTCG colour object). It is for edit detection: a made token, a token that carries `raw` and a member of a group that carries it are rebuilt from the raw theme, and a child theme imports from `own`, so their `$value`
+  says nothing; import compares a cell's `$value` against it, within the kind's tolerance, and reports an edit. A plain token's edit is also read from its `$value` and applied; `written` lets the report list it. A combination (`theme=dark,tone=danger`) is in no file, so no tool can edit it and it is not written.
 - A group also carries its `$description` (DTCG's own key) and `$extensions` as written, and in the profile its `settings`: the slot settings
   written beside its tokens that are no token (`unit: "rem"`), when no `raw` on it holds them already. A group no file has a node for (all
   its tokens left out) keeps its head too: a domain's goes into `owners`, a deeper group goes into `leftOut` whole, in its members' place.

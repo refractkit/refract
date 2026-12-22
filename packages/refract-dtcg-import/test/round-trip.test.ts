@@ -141,7 +141,7 @@ describe("what it cannot read is a message", () => {
     const resolver = JSON.parse(files["resolver.json"]!) as R;
     resolver["$extensions"]["com.refractkit.profile"]["order"] = ["colors", "modes"];
     const { raw, messages } = fromDTCG({ files: { ...files, "resolver.json": resolver, "tokens.json": tokens, "theme.dark.json": dark } });
-    expect(messages.map((m) => `${m.code} ${m.level} ${m.path}`)).toEqual(["import.no-source warning colors.added", "import.value-unread warning colors.ink"]);
+    expect(messages.map((m) => `${m.code} ${m.level} ${m.path}`)).toEqual(["import.edits note ", "import.edited warning colors.ink.modes.theme.dark", "import.no-source warning colors.added", "import.value-unread warning colors.ink"]); // `ink` carries `raw`, so the broken cell is also an unreadable edit (211a)
     expect(Object.keys(raw)).toEqual(["colors", "modes", "format"]);
   });
 

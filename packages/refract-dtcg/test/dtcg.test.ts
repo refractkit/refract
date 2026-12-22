@@ -138,7 +138,7 @@ describe("modes are modifiers", () => {
     const { json } = await run(t);
     const flat = tokensOf(json("tokens.json"))["colors.flat"]!;
     expect(flat["$description"]).toBe("Flat blue");
-    expect(flat["$extensions"]["com.refractkit.profile"]).toEqual({ source: "colors.flat", name: "Flat / Blue", ids: { figma: "VariableID:12:34" } });
+    expect(flat["$extensions"]["com.refractkit.profile"]).toEqual({ source: "colors.flat", name: "Flat / Blue", ids: { figma: "VariableID:12:34" }, written: { default: flat["$value"] } });
     expect(flat["$extensions"]["com.refractkit.figma"]).toEqual({ id: "VariableID:12:34" });
   });
 });

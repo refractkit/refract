@@ -347,10 +347,10 @@ export const dtcg = defineAdapter({
       if (island) return undefined;
       const m = made.tokens.get(e.path);
       const from = fromTok(e);
-      if (m === undefined) return from === undefined ? undefined : { from };
-      // `written` is for edit detection: the default and each single-mode context a file prints (a combination is in no file, so no tool can edit it)
-      const written = m.origin === undefined ? undefined : { default: ref(base.get(e.path)!.value), ...Object.fromEntries([...single.get(e.path)!].map(([k, c]) => { const [mode, v] = k.split("\0"); return [cellKey(modes, { [mode!]: model.context.modes[mode!]!.kind === "values" ? v! : v === "true" }), ref(c.value)]; })) };
-      return { ...(m.raw !== undefined && { raw: m.raw }), ...(m.origin !== undefined && { origin: m.origin, written }), ...(from !== undefined && { from }) };
+      // `written` is for edit detection (M1.T7.S5, Q1161): on every token of an export, parent or child: the default and each single-mode context a file prints (a combination is in no file, so no tool can edit it).
+      // A made token, a token carrying `raw` and a member of a group that carries it are rebuilt from the raw theme, a child theme imports from `own`, so their `$value` says nothing; a plain token's edit is read from its `$value`, and `written` is what lets the report say it.
+      const written = { default: ref(base.get(e.path)!.value), ...Object.fromEntries([...(single.get(e.path) ?? [])].map(([k, c]) => { const [mode, v] = k.split("\0"); return [cellKey(modes, { [mode!]: model.context.modes[mode!]!.kind === "values" ? v! : v === "true" }), ref(c.value)]; })) };
+      return { ...(m?.raw !== undefined && { raw: m.raw }), ...(m?.origin !== undefined && { origin: m.origin }), written, ...(from !== undefined && { from }) };
     };
     // the heads of the groups: a group's `$description` and `$extensions` as written, and the raw entry that sits on it
     const heads = new Map<string, { description?: string; extensions?: Dict; settings?: Dict; own?: { source: string; raw: unknown } }>();

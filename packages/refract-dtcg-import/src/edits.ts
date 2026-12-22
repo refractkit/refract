@@ -1,0 +1,229 @@
+// Edit detection (ADR 0009 decision 3, M1.T7.S5): a cell counts as edited when its `$value` differs from the profile's `written` for it beyond the kind's
+// tolerance, never by comparing with a re-derivation. The files are read here a second time and quietly: a missing or unreadable one is the main import's message.
+// Every token of an export carries `written` (Q1161): a plain token's edit is also read from its `$value` (`applied`), any other is rebuilt from the raw theme (not applied).
+import type { Message } from "@theme-registry/refract/adapter";
+import { fromDTCGValue } from "@refractkit/dtcg";
+import { type Json, filesOf, isObj, profileOf } from "./util.js";
+import { type Seen, aliasOf, edited, short } from "./tolerance.js";
+
+/** One cell another tool changed. */
+export interface Edit {
+  /** The token's DTCG path (a `$root` token at its group's path). */
+  path: string;
+  /** The raw path the author changes to keep the edit: the token's entry (`colors.border`), its `.base` when the entry is `{ base, modes }`, the cell's `modes.<mode>.<context>` entry for a context cell, a generator for one of its steps (`colors.neutral.ladder`; the step is `path`'s last segment, pinned by `at`). */
+  raw: string;
+  /** The cell's key: `default`, or `<mode>=<context>` as in the profile's `written`. */
+  cell: string;
+  /** The `$value` the profile wrote for the cell; `undefined` when the cell is one the file added. */
+  old: unknown;
+  /** The `$value` the file holds now, as in the file. */
+  new: unknown;
+  /** The file the cell is in. */
+  file: string;
+  /** Whether the import takes the new value into the raw theme: a plain token's cell, read from its `$value`. Any other token is rebuilt from the raw theme, a child theme from its own layer. */
+  applied: boolean;
+  /** Whether the new value is one this import can read. When not, it is never applied or pinned. */
+  readable: boolean;
+}
+
+const GENERATORS = ["ladder", "scale", "harmony"];
+const last = (path: string): string => path.slice(path.lastIndexOf(".") + 1);
+const SHOWN = 8;
+const list = (items: string[]): string => `${items.slice(0, SHOWN).join(", ")}${items.length > SHOWN ? `, and ${items.length - SHOWN} more` : ""}`;
+
+interface Tok {
+  path: string;
+  type: unknown;
+  value: unknown;
+  profile: Json;
+  written: Json;
+  source: string;
+}
+
+/** Walks a token file, a `$type` inherited from the groups above (DTCG lets a group set it), a `$root` token at its group's path. */
+function walkTyped(doc: Json, visit: { token: (path: string, t: Json, type: unknown) => void; group: (path: string, g: Json) => void }, prefix = "", inherited: unknown = doc["$type"]): void {
+  for (const [k, v] of Object.entries(doc)) {
+    if (!isObj(v) || (k.startsWith("$") && k !== "$root")) continue;
+    const path = k === "$root" ? prefix.replace(/\.$/, "") : `${prefix}${k}`;
+    const type = v["$type"] ?? inherited;
+    if ("$value" in v) visit.token(path, v, type);
+    else {
+      visit.group(path, v);
+      walkTyped(v, visit, `${path}.`, type);
+    }
+  }
+}
+
+/**
+ * Every edited cell of the token files, in the files' order: the base set (the `default` cell), then each modifier's context files (`<mode>=<context>`), with the messages that say so: one
+ * `import.edited` per cell (a warning when the edit is not applied or not readable, a note when it is), a summary, and the grouped notes (an alias a tool inlined, a px length written in rem,
+ * a cell the files lost) and warnings (a context the profile does not know).
+ * @param child whether the export is a child theme's (it imports from `own`: no edit is applied).
+ */
+export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>, child: boolean): { edits: Edit[]; messages: Message[] } {
+  const edits: Edit[] = [];
+  const messages: Message[] = [];
+  const cache = new Map<string, Json | undefined>();
+  const file = (name: string): Json | undefined => {
+    if (!cache.has(name)) {
+      let d: unknown = files[name];
+      if (typeof d === "string") {
+        try {
+          d = JSON.parse(d);
+        } catch {
+          d = undefined;
+        }
+      }
+      cache.set(name, isObj(d) ? d : undefined);
+    }
+    return cache.get(name);
+  };
+  const toks = new Map<string, Tok>(); // the base token of each path: its profile holds `written` for every cell (a context file's token carries none)
+  const carried = new Set<string>(); // raw paths whose entry a `raw` already holds
+  const entries = new Map<string, unknown>(); // those entries
+  const under = (source: string): boolean => [...carried].some((c) => source === c || source.startsWith(`${c}.`));
+  const seen = new Set<string>(); // path + cell, the cells the files hold
+  const loaded = new Set<string>(); // the cells whose file was read
+  const inlined: string[] = [];
+  const rem: string[] = [];
+  const pending: Omit<Edit, "applied">[] = [];
+  const cells: (() => void)[] = []; // the comparisons, run once every base token is known (an alias resolves to a token that may come later in a file)
+  const orphans: string[] = []; // a context file's token whose base token is gone
+
+  /** An alias's value in a cell: the target's `written` for it (else for the default), else its `$value`, through chains. */
+  const resolve = (alias: string, cell: string, depth = 0): unknown => {
+    const t = toks.get(alias);
+    if (t === undefined || depth > 20) return undefined;
+    const v = t.written[cell] ?? t.written["default"] ?? t.value;
+    const next = aliasOf(v);
+    return next === undefined ? v : resolve(next, cell, depth + 1);
+  };
+  const inline = (v: unknown, cell: string): unknown => {
+    const a = aliasOf(v);
+    if (a !== undefined) return resolve(a, cell) ?? v;
+    if (Array.isArray(v)) return v.map((x) => inline(x, cell));
+    if (isObj(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, inline(x, cell)]));
+    return v;
+  };
+  const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+  const judge = (tok: Tok, cell: string, now: unknown, name: string, type: unknown): void => {
+    const key = `${tok.path}\0${cell}`;
+    if (seen.has(key)) return; // a file listed twice
+    seen.add(key);
+    const added = !(cell in tok.written);
+    const old = tok.written[cell];
+    if (!added) {
+      const flags: Seen = { unit: false };
+      // a tool that inlines an alias writes the value it resolves to: in the cell, through chains, member by member for a composite; that is no edit
+      const was = inline(old, cell);
+      if (was !== old && !same(was, old) && !edited(type, was, now)) {
+        inlined.push(`${tok.path} (${cell})`);
+        return;
+      }
+      if (!edited(type, old, now, flags)) {
+        if (flags.unit) rem.push(`${tok.path} (${cell})`);
+        return;
+      }
+    }
+    const readable = fromDTCGValue({ $type: String(type), $value: now } as never).value !== undefined;
+    pending.push({ path: tok.path, raw: rawPath(tok, cell), cell, old: added ? undefined : old, new: now, file: name, readable });
+  };
+  const rawPath = (tok: Tok, cell: string): string => {
+    const src = tok.source;
+    if (src !== tok.path && GENERATORS.includes(last(src))) return src; // a generator's step
+    if (cell !== "default") {
+      const at = cell.indexOf("=");
+      return `${src}.modes.${cell.slice(0, at)}.${cell.slice(at + 1)}`;
+    }
+    const entry = entries.get(src);
+    if (isObj(entry) && "base" in entry) return `${src}.base`;
+    if (isObj(entry) && "ladder" in entry) return `${src}.ladder`;
+    return src;
+  };
+
+  const sets = isObj(resolver["sets"]) ? (resolver["sets"] as Json) : {};
+  if (isObj(sets["base"])) {
+    for (const name of filesOf(resolver, [{ $ref: "#/sets/base" }])) {
+      const doc = file(name);
+      if (doc === undefined) continue;
+      loaded.add("default");
+      walkTyped(doc, {
+        group: (path, g) => {
+          const p = profileOf(g);
+          if (p?.["raw"] === undefined) return;
+          const at = typeof p["source"] === "string" ? p["source"] : path;
+          carried.add(at);
+          entries.set(at, p["raw"]);
+        },
+        token: (path, t, type) => {
+          const p = profileOf(t);
+          if (p === undefined || typeof p["source"] !== "string" || !isObj(p["written"])) return;
+          if (p["raw"] !== undefined) {
+            carried.add(p["source"]);
+            entries.set(p["source"], p["raw"]);
+          }
+          const tok: Tok = { path, type, value: t["$value"], profile: p, written: p["written"], source: p["source"] };
+          if (!toks.has(path)) toks.set(path, tok);
+          cells.push(() => judge(tok, "default", t["$value"], name, type));
+        },
+      });
+    }
+  }
+  // the cells the profile knows, so a context the tool renamed is told from one it did not touch
+  const known = new Set([...toks.values()].flatMap((t) => Object.keys(t.written)));
+  const modifiers = isObj(resolver["modifiers"]) ? (resolver["modifiers"] as Json) : {};
+  for (const [m, mod] of Object.entries(modifiers)) {
+    if (!isObj(mod) || !isObj(mod["contexts"])) continue;
+    const mode = (profileOf(mod)?.["mode"] as string | undefined) ?? m;
+    for (const [ctx, refs] of Object.entries(mod["contexts"] as Json)) {
+      const cell = `${mode}=${ctx}`;
+      const names = filesOf(resolver, refs).filter((n) => file(n) !== undefined);
+      if (names.length === 0) continue;
+      if (!known.has(cell)) {
+        messages.push({ code: "import.context-unmatched", level: "warning", path: `modifiers.${m}.contexts.${ctx}`, problem: `the context \`${ctx}\` of \`${m}\` (cell \`${cell}\`) is not one the profile wrote a value for, so its files are not compared`, fix: "keep the modifier and context names the export wrote, or add the values to the raw theme by hand" });
+        continue;
+      }
+      loaded.add(cell);
+      for (const name of names) {
+        walkTyped(file(name)!, {
+          group: () => {},
+          token: (path, t, type) => {
+            const tok = toks.get(path);
+            if (tok === undefined) {
+              if (typeof profileOf(t)?.["source"] === "string") orphans.push(`${path} (default)`);
+              return;
+            }
+            cells.push(() => judge(tok, cell, t["$value"], name, t["$type"] ?? type ?? tok.type));
+          },
+        });
+      }
+    }
+  }
+
+  for (const run of cells) run();
+
+  // the edits, applied or not: a plain token's cell is read from its `$value` (the profile holds no entry for it, no origin, and no group above carries one); a child theme imports from `own`
+  for (const e of pending) {
+    const tok = toks.get(e.path)!;
+    const applied = !child && e.readable && tok.profile["raw"] === undefined && tok.profile["origin"] === undefined && !under(tok.source);
+    edits.push({ ...e, applied });
+  }
+  const done = edits.filter((e) => e.applied).length;
+  if (edits.length > 0) messages.push({ code: "import.edits", level: "note", path: "", problem: `${edits.length} edit${edits.length === 1 ? "" : "s"} found: ${done} applied, ${edits.length - done} not applied`, fix: "an applied edit is in the raw theme; for each other one, change the raw theme where its message says" });
+  for (const e of edits) {
+    const step = e.raw !== e.path && GENERATORS.includes(last(e.raw));
+    const fix = !e.readable
+      ? `${e.file} holds a value this import cannot read there: it is ignored, and the raw theme keeps its own`
+      : e.applied
+        ? `read from ${e.file}: the raw theme takes the new value at \`${e.raw}\``
+        : child
+          ? `${e.file} changed \`${e.path}\`, but a child theme imports from its own layer, so the edit is not kept; to keep it, change \`${e.raw}\` in the child's raw theme`
+          : `${e.file} changed \`${e.path}\`, which is rebuilt from the raw theme, so the edit is not kept; to keep it, change \`${e.raw}\` in the raw theme${step ? ` (pin the step with \`at\`)` : ""}`;
+    messages.push({ code: "import.edited", level: e.applied ? "note" : "warning", path: e.raw, problem: `${e.cell}: ${short(e.old)} → ${short(e.new)}${e.readable ? "" : " (unreadable)"}`, fix });
+  }
+  if (inlined.length > 0) messages.push({ code: "import.alias-inlined", level: "note", path: "", problem: `${inlined.length} alias${inlined.length === 1 ? " was" : "es were"} replaced by the value it resolves to (${list(inlined)}): not an edit, the alias stays`, fix: "nothing to do; to detach a token from its alias, write the new value in the raw theme" });
+  if (rem.length > 0) messages.push({ code: "import.unit-changed", level: "note", path: "", problem: `${rem.length} length${rem.length === 1 ? " is" : "s are"} written in rem for px (or px for rem) at 16 px per rem (${list(rem)}): not an edit`, fix: "nothing to do" });
+  const gone = orphans.concat([...toks.values()].flatMap((t) => Object.keys(t.written).filter((c) => loaded.has(c) && !seen.has(`${t.path}\0${c}`)).map((c) => `${t.path} (${c})`)));
+  if (gone.length > 0) messages.push({ code: "import.deleted", level: "note", path: "", problem: `${gone.length} cell${gone.length === 1 ? "" : "s"} of the profile ${gone.length === 1 ? "is" : "are"} gone from the files (${list(gone)}): a made token or a cell is rebuilt from the profile, a plain token no file holds is left out of the import`, fix: "nothing to do; to remove a token, remove it from the raw theme" });
+  return { edits, messages };
+}

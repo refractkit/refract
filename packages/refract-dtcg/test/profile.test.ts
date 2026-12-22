@@ -67,7 +67,7 @@ describe("on a token and a group", () => {
       expect(p["raw"], String(step)).toBeUndefined();
       expect(p["written"], String(step)).toEqual({ default: all[`colors.brand.${step}`]!["$value"] });
     }
-    expect(profileOf(all["colors.brand"]!)).toEqual({ source: "colors.brand" }); // the seed is a literal: the group has the generator
+    expect(profileOf(all["colors.brand"]!)).toEqual({ source: "colors.brand", written: { default: all["colors.brand"]!["$value"] } }); // the seed is a literal: the group has the generator; the seed has `written` (211a)
     // a derived colour: its authoring form, and the value in every cell its modes make (registry order)
     const soft = profileOf(all["colors.soft"]!);
     expect(soft["origin"]).toBe("derived");
@@ -78,8 +78,8 @@ describe("on a token and a group", () => {
     expect(soft["written"]["tone=danger"]["alpha"]).toBe(0.4);
     expect(soft["written"]["theme=dark,tone=danger"]).toBeUndefined(); // no file shows it, so no tool can edit it
     // plain literals, a single-mode table of literals and an alias: nothing to restore from a literal; an alias is not a literal
-    for (const p of ["colors.flat", "colors.ink"]) expect(profileOf(all[p]!), p).toEqual({ source: p });
-    expect(profileOf(all["colors.same"]!)).toEqual({ source: "colors.same", raw: { ref: "colors.flat" } });
+    for (const p of ["colors.flat", "colors.ink"]) expect(profileOf(all[p]!), p).toEqual({ source: p, written: { default: all[p]!["$value"], ...(p === "colors.ink" && { "theme=dark": json("theme.dark.json")["colors"]["ink"]["$value"] }) } }); // `written` on every token (Q1161)
+    expect(profileOf(all["colors.same"]!)).toEqual({ source: "colors.same", raw: { ref: "colors.flat" }, written: { default: "{colors.flat}" } });
     // a scale: its group has the scale with its base, each step origin scale
     expect(groupsOf(doc)["layout.spacing"]!["$extensions"][PROFILE]).toEqual({ source: "layout.spacing", raw: { base: 4, scale: { sm: 2, md: 4 } } });
     expect(profileOf(all["layout.spacing.md"]!)).toMatchObject({ source: "layout.spacing.scale", origin: "scale", written: { default: all["layout.spacing.md"]!["$value"] } });
@@ -96,8 +96,8 @@ describe("on a token and a group", () => {
     expect(json("tone.danger.json")["colors"]["fill"]["$value"]).toBe("{colors.ink}");
     expect(profileOf(all["layout.gutters"]!)["raw"]).toEqual({ base: 16, at: { md: 24 } });
     expect(all["layout.gutters"]!["$value"]).toEqual({ value: 16, unit: "px" });
-    // an alias carries no origin and no written: DTCG says it itself
-    expect(profileOf(all["colors.fill"]!)["written"]).toBeUndefined();
+    // a token carrying `raw` has `written` (211a, Q1145): its cells are aliases here, which a tool may change; it has no origin
+    expect(profileOf(all["colors.fill"]!)["written"]).toEqual({ default: "{colors.flat}", "theme=dark": "{colors.brand.300}", "tone=danger": "{colors.ink}" });
     expect(profileOf(all["colors.fill"]!)["origin"]).toBeUndefined();
   });
 
@@ -215,7 +215,7 @@ describe("written", () => {
 
   it("every written value equals the $value printed in that cell's file (every cell of every token with an origin), the combination cells held for the profile", async () => {
     const small = await walk(theme());
-    expect(small.cells).toBe(16); // 11 ladder steps, 2 scale steps, soft's default and two single-mode cells
+    expect(small.cells).toBe(26); // 11 ladder steps, 2 scale steps, soft's default and two single-mode cells, and every other token's cells (Q1161): the seed, fill (3), same, gutters, spacing, flat, ink (2), link
     expect(small.combos).toBe(0);
     const w = await walk(await worked());
     expect(w.cells).toBeGreaterThan(60);
@@ -267,7 +267,7 @@ describe("the pieces", () => {
     const t = theme();
     t["colors"]["flat"] = { base: "#336699", $extensions: { [PROFILE]: { name: "Flat", ids: { figma: "VariableID:1:2" } } } };
     const { json } = await run(t);
-    expect(profileOf(tokensOf(json("tokens.json"))["colors.flat"]!)).toEqual({ source: "colors.flat", name: "Flat", ids: { figma: "VariableID:1:2" } });
+    expect(profileOf(tokensOf(json("tokens.json"))["colors.flat"]!)).toEqual({ source: "colors.flat", name: "Flat", ids: { figma: "VariableID:1:2" }, written: { default: tokensOf(json("tokens.json"))["colors.flat"]!["$value"] } });
   });
 });
 
@@ -425,5 +425,24 @@ describe("every leaf of the raw theme is recoverable from the export", () => {
     expect(root["settings"]).toEqual({ format: 2, $description: "a root note", external: { prefix: "ds" } });
     expect(root["owners"]["components"]).toEqual({ chip: { apply: "px-md" } }); // as authored, not expanded
     await check(coverageTheme(), "fixture");
+  });
+});
+
+describe("written, for edit detection (step 211a, Q1145)", () => {
+  it("every token has `written`: a token that carries `raw`, a `$root` whose group carries it, a made token and a plain one", async () => {
+    const { json, errors } = await run({
+      format: 2,
+      modes: { theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" }, scheme: { light: "light", dark: "dark" } } },
+      colors: { brand: { ladder: "#6d28d9" }, flat: "#336699", fill: { base: { ref: "colors.brand.600" }, modes: { theme: { dark: { ref: "colors.brand.300" } } } } },
+      layout: { sizes: { pad: "12px", plain: 4 } },
+    });
+    expect(errors).toEqual([]);
+    const all = tokensOf(json("tokens.json"));
+    expect(profileOf(all["colors.fill"]!)["written"]).toEqual({ default: "{colors.brand.600}", "theme=dark": "{colors.brand.300}" });
+    expect(profileOf(all["layout.sizes.pad"]!)["written"]).toEqual({ default: { value: 12, unit: "px" } }); // raw "12px"
+    expect(profileOf(all["colors.brand"]!)["written"]).toEqual({ default: all["colors.brand"]!["$value"] }); // the seed: its group carries the raw
+    expect(profileOf(all["colors.brand.600"]!)["written"]).toEqual({ default: all["colors.brand.600"]!["$value"] });
+    expect(profileOf(all["colors.flat"]!)["written"]).toEqual({ default: all["colors.flat"]!["$value"] }); // a plain token too (Q1161): its edit is listed as applied
+    expect(profileOf(all["layout.sizes.plain"]!)["written"]).toEqual({ default: { value: 4, unit: "px" } });
   });
 });
