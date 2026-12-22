@@ -375,3 +375,17 @@ describe("the round trip: raw theme, export, fromDTCGValue, the same raw values"
     expect(all["typography.mixins.five"]!["$extensions"]["com.refractkit.profile"].filled).toBeUndefined();
   });
 });
+
+describe("DTCG's named font weights (found by the Figma importer's gate run, step 214)", () => {
+  it("convert to their numbers, except normal and bold, which the raw theme takes as keywords; a composite member too", () => {
+    expect(fromDTCGValue({ $type: "fontWeight", $value: "semi-bold" }).value).toBe(600);
+    expect(fromDTCGValue({ $type: "fontWeight", $value: "extra-light" }).value).toBe(200);
+    expect(fromDTCGValue({ $type: "fontWeight", $value: "ultra-black" }).value).toBe(950);
+    expect(fromDTCGValue({ $type: "fontWeight", $value: "bold" }).value).toBe("bold");
+    expect(fromDTCGValue({ $type: "fontWeight", $value: "normal" }).value).toBe("normal");
+    expect(fromDTCGValue({ $type: "fontWeight", $value: 450 }).value).toBe(450);
+    const t = fromDTCGValue({ $type: "typography", $value: { fontFamily: "Inter", fontSize: { value: 16, unit: "px" }, fontWeight: "medium", lineHeight: 1.5, letterSpacing: { value: 0, unit: "px" } } }).value as { css?: Record<string, unknown> } & Record<string, unknown>;
+    expect(JSON.stringify(t)).toContain("500");
+    expect(JSON.stringify(t)).not.toContain("medium");
+  });
+});

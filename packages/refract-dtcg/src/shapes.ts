@@ -279,7 +279,9 @@ const timeRaw = (v: unknown, where: string): number | string => (isDimension(v, 
 /** A family list as the raw theme's string: a name with a space or a leading digit quoted. */
 const familyText = (names: readonly string[]): string => names.map((n) => (/^[A-Za-z_-][A-Za-z0-9_-]*$/.test(n) ? n : `'${n}'`)).join(", ");
 const familyRaw = (v: unknown, where: string): string => (typeof v === "string" && v.trim() !== "" ? v : Array.isArray(v) && v.length > 0 && v.every((n) => typeof n === "string") ? familyText(v as string[]) : fail(`invalid ${where}`));
-const weightRaw = (v: unknown, where: string): number | string => (valid("fontWeight", v) ? (v as number | string) : fail(`invalid ${where}`));
+/** DTCG's named weights as numbers (2025.10, fontWeight), except `normal` and `bold`, which CSS and the raw theme also take as keywords (so a Refract export round-trips as written). */
+const WEIGHT_NUMBERS: Readonly<Record<string, number>> = { thin: 100, hairline: 100, "extra-light": 200, "ultra-light": 200, light: 300, regular: 400, book: 400, medium: 500, "semi-bold": 600, "demi-bold": 600, "extra-bold": 800, "ultra-bold": 800, black: 900, heavy: 900, "extra-black": 950, "ultra-black": 950 };
+const weightRaw = (v: unknown, where: string): number | string => (valid("fontWeight", v) ? (typeof v === "string" && Object.prototype.hasOwnProperty.call(WEIGHT_NUMBERS, v) ? WEIGHT_NUMBERS[v]! : (v as number | string)) : fail(`invalid ${where}`));
 const numberRaw = (v: unknown, where: string): number => (typeof v === "number" && Number.isFinite(v) ? v : fail(`invalid ${where}`));
 const curveRaw = (v: unknown, where: string): string => (valid("cubicBezier", v) ? easingText(v as number[]) : fail(`invalid ${where}`));
 const LINE_CAPS = new Set(["round", "butt", "square"]);
