@@ -408,7 +408,15 @@
       "settings": {
         "format": 2
       },
-      "order": ["format", "modes", "colors", "typography", "layout", "borders", "effects", "animation", "components", "globals"]
+      "order": {
+        "": ["format", "modes", "colors", "typography", "layout", "borders", "effects", "animation", "components", "globals"],
+        "colors": ["neutral", "violet", "blue", "red", "white", "accent", "danger", "surface", "text", "border", "focus", "tone"],
+        "typography": ["fontFamily", "fontWeight", "lineHeight", "fontSize", "mixins"],
+        "layout": ["spacing", "sizes"],
+        "borders": ["radius", "width"],
+        "effects": ["opacity", "shadow"],
+        "animation": ["duration", "easing"]
+      }
     }
   }
 }

@@ -295,7 +295,7 @@ describe("fromDTCGValue", () => {
 
   it("composites come back as the mixin's { css }, a border's object style as dashed with the object kept, the filled members dropped, a partial one accepted", () => {
     const o = { dashArray: [{ value: 2, unit: "px" }], lineCap: "butt" };
-    expect(f("border", { color: "{colors.a}", width: { value: 2, unit: "px" }, style: o })).toEqual({ value: { css: { borderColor: { ref: "colors.a" }, borderWidth: "2px", borderStyle: "dashed" } }, extensions: { "com.refractkit.profile": { borderStyle: o } } });
+    expect(f("border", { color: "{colors.a}", width: { value: 2, unit: "px" }, style: o })).toEqual({ value: { css: { borderColor: { ref: "colors.a" }, borderWidth: 2, borderStyle: "dashed" } }, extensions: { "com.refractkit.profile": { borderStyle: o } } });
     expect(f("typography", { fontFamily: "{typography.fontFamily}", fontSize: { value: 1, unit: "rem" }, fontWeight: 400, lineHeight: 1.5, letterSpacing: { value: 0, unit: "px" } }, { "com.refractkit.profile": { filled: ["letterSpacing"] } })).toEqual({
       value: { css: { fontFamily: { ref: "typography.fontFamily" }, fontSize: "1rem", fontWeight: 400, lineHeight: 1.5 } },
     });
@@ -344,6 +344,9 @@ describe("the round trip: raw theme, export, fromDTCGValue, the same raw values"
   ];
   const back = (t: R): unknown => (fromDTCGValue({ $type: t["$type"], $value: t["$value"], $extensions: t["$extensions"] }) as { value: unknown }).value;
 
+  /** `"12px"` and `"150ms"` as the numbers import reads them as, anywhere in a value. */
+  const asNumbers = (v: unknown): unknown =>
+    typeof v === "string" && /^-?[\d.]+(px|ms)$/.test(v) ? Number(v.replace(/(px|ms)$/, "")) : Array.isArray(v) ? v.map(asNumbers) : v !== null && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, asNumbers(x)])) : v;
   it("every token of the fixture, written back from its export, equals what the theme wrote, aliases included", async () => {
     const x = await run(fixture);
     expect(x.r.messages.filter((m) => m.level === "error").map((m) => `${m.code} ${m.problem}`)).toEqual([]);
@@ -351,7 +354,9 @@ describe("the round trip: raw theme, export, fromDTCGValue, the same raw values"
     const all = tokensOf(x.tokens);
     for (const [path, want] of expected) {
       expect(all[path], path).toBeDefined();
-      expect(back(all[path]!), path).toEqual(want);
+      // the export reads back as the value written, up to the spelling of a px length or a ms time (import gives both as numbers; a
+      // value written as `"12px"` keeps its spelling in the profile's `raw`, checked by the import's round trip)
+      expect(back(all[path]!), path).toEqual(asNumbers(want));
     }
   });
 

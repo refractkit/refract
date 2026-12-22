@@ -42,7 +42,7 @@ describe("1. brand-mode brands are the contexts of the `brand` modifier", () => 
     expect(Object.keys(resolver["modifiers"])).toEqual(["theme", "brand"]);
     expect(resolver["modifiers"]["brand"]["default"]).toBe("default");
     expect(resolver["modifiers"]["brand"]["contexts"]).toEqual({ default: [], ocean: [{ $ref: "brand.ocean.json" }], sun: [{ $ref: "brand.sun.json" }], acme: [{ $ref: "brand.acme.json" }] });
-    expect(resolver["modifiers"]["brand"]["$extensions"][PROFILE]).toEqual({ mode: "brand" });
+    expect(resolver["modifiers"]["brand"]["$extensions"][PROFILE]).toEqual({ mode: "brand", generated: true });
     expect(names).toEqual(["brand.acme.json", "brand.ocean.json", "brand.sun.json", "resolver.json", "theme.dark.json", "tokens.json"]);
     expect(Object.keys(tokensOf(json("brand.ocean.json"))).sort()).toEqual(["colors.ink", "colors.line", "colors.soft"]); // soft reads ink
     expect(hex(tokensOf(json("brand.ocean.json"))["colors.ink"]!)).toBe("#0369a1");

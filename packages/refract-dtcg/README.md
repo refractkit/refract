@@ -13,7 +13,7 @@ export default { adapters: [{ use: "dtcg" }] };
 
 - `resolver.json`: `{ version: "2025.10", sets: { base }, modifiers, resolutionOrder }`. Each registry mode is a modifier, in registry
   order: its values are the contexts, its `default` is the modifier's `default` (an on/off mode has the contexts `"false"` and `"true"`),
-  and `$extensions["com.refractkit.profile"]` names the mode and its OS binding (`theme` is `prefers-color-scheme`). The root's profile
+  and `$extensions["com.refractkit.profile"]` names the mode and its OS binding (`theme` is `prefers-color-scheme`), and says `generated: true` on the `brand` modifier the build makes for brand-mode brands (their values are in the root's `owners.brands`). The root's profile
   key holds `{ version: 2, prefix, extends?, extendsImported?, own?, partial?, children?, registry?, leftOut?, owners?, settings?, order? }` (see "The profile" and "Brands, islands and child themes").
 - `tokens.json`: the base set, every token at its default values.
 - `<mode>.<value>.json` (`theme.dark.json`, `tone.danger.json`, `brand.ocean.json`): one file per mode value that changes a token, holding only those
@@ -77,7 +77,10 @@ the theme as authored, merged with `extends` and before `apply` expands, one fro
 scale, a harmony with its `harmony` key) sits on its group, whole, and the tokens under it carry no `raw` of their own; a token's entry sits on the token; an owner (`components`, a `mixins` group, `presets`)
 sits at the root in `owners`; a token left out sits in `leftOut` unless a node already holds its entry (a left-out composite is listed by path, `null`, its data being in `owners`). A token carries `raw` only when
 re-parsing its `$value` would not give back what was written: a non-hex colour (`oklch()`, `hsl()`, a keyword), a number the slot converts (`unit: "rem"`) or the grammar reads differently, a mode entry equal to the
-base that no file can show, any alias, derivation, combination, `when` or `at`. A struct (a shadow, a transition, a gradient) carries `raw` only for what its `$value` and the kind's profile keys do not say.
+base that no file can show, any alias, derivation, combination, `when` or `at`, a px length or ms time written as a string (`"12px"`: import reads a px
+length and a ms time back as a number, the grammar's own form), a leaf written `{ base: v }` alone (import writes a leaf with no modes bare),
+and an entry whose keys are not in the order import writes them (`base`, `modes`, `$description`, `$extensions`; the modes in registry order,
+each mode's values in its order). A struct (a shadow, a transition, a gradient) carries `raw` only for what its `$value` and the kind's profile keys do not say.
 
 On a **token or a group**, next to `{ source, name?, ids? }`:
 
@@ -85,7 +88,9 @@ On a **token or a group**, next to `{ source, name?, ids? }`:
 - `origin`: `"ladder"`, `"scale"`, `"derived"` or `"composite"`: this `$value` was made, not written. Import rebuilds it from the nearest `raw`.
 - `written`: for a token with an `origin`, the value exported in the cells a file prints: `default` and each single-mode context that has the token in its file (`theme=dark`, in registry order), the full `$value`
   (a colour is the DTCG colour object). It is for edit detection: import compares a cell's `$value` against it. A combination (`theme=dark,tone=danger`) is in no file, so no tool can edit it and it is not written.
-- A group also carries its `$description` (DTCG's own key) and `$extensions` as written.
+- A group also carries its `$description` (DTCG's own key) and `$extensions` as written, and in the profile its `settings`: the slot settings
+  written beside its tokens that are no token (`unit: "rem"`), when no `raw` on it holds them already. A group no file has a node for (all
+  its tokens left out) keeps its head too: a domain's goes into `owners`, a deeper group goes into `leftOut` whole, in its members' place.
 
 At the **root** of `resolver.json`, beside `version: 2` and `prefix` (a key is left out when it would be empty):
 
@@ -93,7 +98,10 @@ At the **root** of `resolver.json`, beside `version: 2` and `prefix` (a key is l
 - `owners`: `<domain>.mixins` (`typography: { mixins }`), the layout's structure settings, `components`, `globals`, `utilities`, `presets` and `brands` (by name).
 - `settings`: every other top-level key that is not a token domain (`format`, `external`, `$description`, `$extensions`, any key a later version adds): a deny-list, so nothing is lost by not being named here.
 - `leftOut`: the tokens left out of the token files, by raw path.
-- `order`: the raw theme's top-level keys in its order.
+- `order`: the key order import needs (key order means something in a raw theme): `""` the raw theme's top-level keys, each token domain's keys
+  (its tokens interleave with its owners and left-out entries), and any group below a domain whose order import would not give back. Import
+  writes a group's `$description`, `$extensions` and settings, then its `base`, then its keys in the files' order, the left-out ones in
+  `leftOut` order, the rest as written, and its own `modes` last; a group whose written order differs is listed with that order.
 
 A reader that ignores the profile sees each token's value at the default of every modifier and each single-mode context's value; the profile never changes a token's `$type` or `$value`.
 

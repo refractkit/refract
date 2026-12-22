@@ -54,49 +54,59 @@ const OWNERS = new Set(["components", "globals", "utilities", "presets", "brands
 /** The keys the root profile records another way (`extends` as the root's `extends`), not the root's settings. */
 const HANDLED = new Set(["extends", "themes"]);
 /** The keys of a domain slice that are owners, not tokens: its foundation mixins and the layout's structure settings. */
-const SLICE_OWNERS = new Set(["mixins", "container", "columns", "stacks", "grids"]);
 
 export interface Root {
   registry: Dict;
   owners: Dict;
   /** Every other top-level key that is not a token domain (`format`, `external`, `$description`, `$extensions`, any future key), verbatim. */
   settings: Dict;
-  /** The raw theme's top-level keys in its order, where a reader cannot infer it from the three above. */
-  order: string[];
+  /**
+   * The key order a reader cannot infer from the files (M1.T7.S3: import gives back the same raw theme, and key order means something, ADR 0002 decision 9): `""` the raw theme's
+   * top-level keys, and each token domain's keys (its tokens and groups in the files' order interleave with its owners and left-out entries, which sit at the root).
+   */
+  order: Record<string, string[]>;
 }
 /**
  * What the root carries: a deny-list, not an allow-list. Every top-level key is the registry's, an owner's, a token domain's (its tokens are in the token files; its `mixins` and structure settings are owners) or a setting.
  * @param domains the top-level keys that are token domains (the subsystems' slices).
+ * @param tokenKeys `<domain>.<key>` for every key of a domain some token comes from (printed or left out).
  */
-export const rootOf = (raw: Dict | undefined, domains: ReadonlySet<string>): Root => {
-  const out: Root = { registry: {}, owners: {}, settings: {}, order: [] };
+export const rootOf = (raw: Dict | undefined, domains: ReadonlySet<string>, tokenKeys: ReadonlySet<string>): Root => {
+  const out: Root = { registry: {}, owners: {}, settings: {}, order: {} };
+  const top: string[] = [];
   for (const [k, v] of Object.entries(raw ?? {})) {
     if (v === undefined) continue;
-    out.order.push(k);
+    top.push(k);
+    if (domains.has(k) && isDict(v)) out.order[k] = Object.keys(v).filter((s) => v[s] !== undefined);
     if (REGISTRY.has(k)) out.registry[k] = v;
     else if (OWNERS.has(k)) out.owners[k] = v;
     else if (domains.has(k)) {
       if (!isDict(v)) continue;
-      const mine = Object.fromEntries(Object.entries(v).filter(([s, x]) => SLICE_OWNERS.has(s) && x !== undefined));
+      // a domain's key no token comes from is an owner (`mixins`, `fontFaces`, the structure settings, any later one): a deny-list, like `settings`
+      const mine = Object.fromEntries(Object.entries(v).filter(([s, x]) => !s.startsWith("$") && !tokenKeys.has(`${k}.${s}`) && x !== undefined));
       if (Object.keys(mine).length > 0) out.owners[k] = mine;
     } else if (!HANDLED.has(k)) out.settings[k] = v;
   }
+  if (top.length > 0) out.order = { "": top, ...out.order };
   return out;
 };
 
 /** A group's own `$description` and `$extensions` as the raw theme writes them (a group that is no token: a slice, a palette of written-out shades). */
-export const headOf = (raw: Dict | undefined, group: string): { description?: string; extensions?: Dict } => {
+export const headOf = (raw: Dict | undefined, group: string, isTokenKey: (path: string) => boolean = () => false): { description?: string; extensions?: Dict; settings?: Dict } => {
   const node = rawAt(raw, group);
   if (!isDict(node)) return {};
-  return { ...(typeof node["$description"] === "string" && { description: node["$description"] }), ...(isDict(node["$extensions"]) && { extensions: node["$extensions"] }) };
+  // a slot setting beside the tokens (`unit`, ADR 0002 decision 6): a key no token comes from, whose value is no group (M1.T7.S3)
+  const settings = Object.fromEntries(Object.entries(node).filter(([k, v]) => !k.startsWith("$") && k !== "base" && k !== "modes" && v !== undefined && !isDict(v) && !Array.isArray(v) && !isTokenKey(`${group}.${k}`)));
+  return {
+    ...(typeof node["$description"] === "string" && { description: node["$description"] }),
+    ...(isDict(node["$extensions"]) && { extensions: node["$extensions"] }),
+    ...(Object.keys(settings).length > 0 && { settings }),
+  };
 };
 
-/** Whether the authored literal is what re-parsing the exported value gives: the same value, or a number that is the px or ms the grammar reads a bare number as. */
+/** Whether the authored literal is what re-parsing the exported value gives, exactly. */
 export const same = (authored: unknown, reparsed: unknown): boolean => {
-  if (typeof authored === "number" && typeof reparsed === "string") {
-    const m = /^(-?[\d.]+)(px|ms)$/.exec(reparsed);
-    return m !== null && Number(m[1]) === authored;
-  }
+  // strict: import gives a px length and a ms time back as a number, so an authored `"12px"` is not the same and rides in the profile (M1.T7.S3)
   if (Array.isArray(authored) || isDict(authored)) return JSON.stringify(authored) === JSON.stringify(reparsed);
   return authored === reparsed;
 };

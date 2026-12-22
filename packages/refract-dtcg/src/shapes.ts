@@ -271,9 +271,9 @@ const colourRaw = (v: unknown, where: string): string => {
   return fail(`invalid ${where}`);
 };
 /** A length as the raw theme writes it: `"1.5rem"`, `"16px"`. */
-const dimensionRaw = (v: unknown, where: string): string => (isDimension(v, ["px", "rem"]) ? `${(v as Dict)["value"]}${(v as Dict)["unit"]}` : fail(`invalid ${where}`));
-/** A shadow's length: a number is px, a `rem` length a string. */
-const shadowDimRaw = (v: unknown, where: string): string | number => (isDimension(v, ["px"]) ? ((v as Dict)["value"] as number) : dimensionRaw(v, where));
+/** A length as the raw theme writes it: px as a number (the grammar's own form), a `rem` length the string it was (M1.T7.S3: the export writes the entry in the profile when the author wrote `"12px"`). */
+const dimensionRaw = (v: unknown, where: string): string | number => (isDimension(v, ["px"]) ? ((v as Dict)["value"] as number) : isDimension(v, ["rem"]) ? `${(v as Dict)["value"]}rem` : fail(`invalid ${where}`));
+const shadowDimRaw = dimensionRaw;
 /** A time as the raw theme writes it: milliseconds as a number, seconds as the string they were. */
 const timeRaw = (v: unknown, where: string): number | string => (isDimension(v, ["ms"]) ? ((v as Dict)["value"] as number) : isDimension(v, ["s"]) ? `${(v as Dict)["value"]}s` : fail(`invalid ${where}`));
 /** A family list as the raw theme's string: a name with a space or a leading digit quoted. */

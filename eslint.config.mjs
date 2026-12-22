@@ -48,8 +48,8 @@ const packageBlocks = [
     rx("^@theme-registry/refract-[^/]+/", TOOL_MSG),
     rx("^@refractkit/(?!core/(adapter|node|query)$)[^/]+/", TOOL_MSG),
   ] }] } },
-  // The starter's tests build the theme to prove it: they may also use core's `/build` (as the adapter tests do).
-  { files: pkgGlob(["refract-starter"], "test"), rules: { "no-restricted-imports": ["error", { patterns: [
+  // The starter's tests build the theme to prove it, and the DTCG importer's tests build an export to import back: they may also use core's `/build` (as the adapter tests do).
+  { files: pkgGlob(["refract-starter", "refract-dtcg-import"], "test"), rules: { "no-restricted-imports": ["error", { patterns: [
     rx("^@theme-registry/refract/(?!(adapter|build)$)", TOOL_MSG),
     rx("^@theme-registry/refract-[^/]+/", TOOL_MSG),
     rx("^@refractkit/(?!core/adapter$)[^/]+/", TOOL_MSG),

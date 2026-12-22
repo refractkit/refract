@@ -45,6 +45,10 @@ const text = (v: unknown, indent = ""): string => {
 
 // ---- modes
 
+/** The order import writes a token entry's keys in. */
+const ENTRY_ORDER = ["base", "modes", "$description", "$extensions"];
+/** Whether `keys` are in the order `ranking` gives them (a key it doesn't name ranks first). */
+const inOrder = (keys: readonly string[], ranking: readonly string[]): boolean => keys.every((k, i) => i === 0 || ranking.indexOf(keys[i - 1]!) <= ranking.indexOf(k));
 /** The modes the files are made of, in registry order: the theme's own, then the generated `brand` mode of its brand-mode brands (its contexts are the brands). */
 const modesOf = (model: ThemeModel): [string, ModeInfo][] => Object.entries(model.context.modes).sort(([, a], [, b]) => a.order - b.order);
 const valuesOf = (info: ModeInfo): (string | boolean)[] => (info.kind === "values" ? [...info.values] : [false, true]);
@@ -310,6 +314,7 @@ export const dtcg = defineAdapter({
     if (movers.length > 0 && !island) ctx.report({ code: "dtcg.partial-registry", path: "tokens", level: "note", problem: `the child's layer sets ${movers.join(", ")}, which moves values the token files do not show: every token is written`, fix: "read the root's registry and own for what changed; an overlay on the parent's export is complete" });
     if (gone.length > 0) ctx.report({ code: "dtcg.partial-removed", path: "tokens", level: "note", problem: `the child's layer removes ${gone.join(", ")}: a token file cannot say a token is gone`, fix: "an overlay reader takes the removals from the root's own (a null entry), not from the token files" });
     const children = childrenOf(model, layers?.children);
+    const modeNames = modesOf(model).map(([m]) => m);
     const lossy = (e: ValueEntry): boolean => {
       const entry = rawAt(ctx.raw, e.source);
       if (entry === undefined) return false;
@@ -317,6 +322,21 @@ export const dtcg = defineAdapter({
       const struct = STRUCTS.has(e.kind) && isDict(own) && !("base" in own || "modes" in own);
       if (struct) return !back(own, base.get(e.path));
       if (!isPlain(own)) return true;
+      // import writes a leaf token with no mode cells as the bare literal: a leaf written `{ base: v }` alone rides in the profile (M1.T7.S3)
+      if (isDict(own) && !roots.has(e.path) && Object.keys(own).every((k) => k === "base")) return true;
+      // import writes an entry's keys as `base`, `modes`, `$description`, `$extensions`, the modes in registry order and each mode's values in
+      // its order (a group that is a token: its order rides in the root's `order`); an entry written in another order rides in the profile
+      if (isDict(own)) {
+        if (!roots.has(e.path) && !inOrder(Object.keys(own).filter((k) => own[k] !== undefined), ENTRY_ORDER)) return true;
+        const table = own["modes"];
+        if (isDict(table)) {
+          if (!inOrder(Object.keys(table), modeNames)) return true;
+          for (const [m, cells] of Object.entries(table)) {
+            const info = model.context.modes[m];
+            if (isDict(cells) && info !== undefined && !inOrder(Object.keys(cells), valuesOf(info).map(String))) return true;
+          }
+        }
+      }
       const lit = literalsOf(own);
       if (!back(lit.base, base.get(e.path))) return true;
       // a mode entry the files cannot show (equal to the base) or write differently comes back from no file
@@ -333,7 +353,7 @@ export const dtcg = defineAdapter({
       return { ...(m.raw !== undefined && { raw: m.raw }), ...(m.origin !== undefined && { origin: m.origin, written }), ...(from !== undefined && { from }) };
     };
     // the heads of the groups: a group's `$description` and `$extensions` as written, and the raw entry that sits on it
-    const heads = new Map<string, { description?: string; extensions?: Dict; own?: { source: string; raw: unknown } }>();
+    const heads = new Map<string, { description?: string; extensions?: Dict; settings?: Dict; own?: { source: string; raw: unknown } }>();
     // a partial export writes the tokens the child wrote, the groups they sit in and the files that have any
     // a partial file holds the tokens the child wrote and the ones whose value derives from them (a colour with an alpha over a token the child set), which the overlay would otherwise leave stale
     const childTokens = wantsPartial ? new Set(printed.filter((e) => fromTok(e) === "child").map((e) => e.path)) : new Set<string>();
@@ -399,14 +419,16 @@ export const dtcg = defineAdapter({
       const at = raw === undefined ? undefined : filled(model, core, raw, { [m]: valuesOf(model.context.modes[m]!).find((x) => String(x) === v) as string | boolean });
       return at === undefined ? undefined : cellOf(at).cell;
     };
+    const tokenPrefixes = new Set(model.tokens.flatMap((t) => { const sg = core.segments(t.source ?? t.path); return sg.map((_, i) => sg.slice(0, i + 1).join(".")); }));
+    const isTokenKey = (p: string): boolean => tokenPrefixes.has(p);
     for (const e of island ? [] : inFiles) {
       const seg = core.segments(e.path);
       for (let i = 1; i <= seg.length; i++) {
         const g = seg.slice(0, i).join(".");
         if (heads.has(g) || (i === seg.length && !roots.has(e.path))) continue;
         const own = made.groups.get(g);
-        const head = names.has(g) ? {} : headOf(ctx.raw, g); // a group that is a token has its description on the token
-        if (own !== undefined || head.description !== undefined || head.extensions !== undefined) heads.set(g, { ...head, ...(own !== undefined && { own }) });
+        const head = names.has(g) ? {} : headOf(ctx.raw, g, isTokenKey); // a group that is a token has its description on the token
+        if (own !== undefined || head.description !== undefined || head.extensions !== undefined || head.settings !== undefined) heads.set(g, { ...head, ...(own !== undefined && { own }) });
         else heads.set(g, {});
       }
     }
@@ -421,7 +443,7 @@ export const dtcg = defineAdapter({
         if (h === undefined || grouped.has(g) || (i === seg.length && !roots.has(e.path))) continue;
         grouped.add(g);
         if (h.description !== undefined) nestedAt(tree, [...core.segments(g), "$description"], h.description);
-        if (h.extensions !== undefined || h.own !== undefined) nestedAt(tree, [...core.segments(g), "$extensions"], { ...h.extensions, ...(h.own !== undefined && { [PROFILE]: { ...(isDict(h.extensions?.[PROFILE]) ? h.extensions![PROFILE] : {}), source: h.own.source, raw: h.own.raw } }) });
+        if (h.extensions !== undefined || h.own !== undefined || h.settings !== undefined) nestedAt(tree, [...core.segments(g), "$extensions"], { ...h.extensions, ...((h.own !== undefined || h.settings !== undefined) && { [PROFILE]: { ...(isDict(h.extensions?.[PROFILE]) ? h.extensions![PROFILE] : {}), ...(h.own !== undefined && { source: h.own.source, raw: h.own.raw }), ...(h.own === undefined && h.settings !== undefined && { settings: h.settings }) } }) });
       }
       nestedAt(tree, place(e.path), leaf(e, base.get(e.path)!, madeOn(e)));
     }
@@ -454,21 +476,87 @@ export const dtcg = defineAdapter({
       modifiers[m] = {
         default: String(defaultOf(info)),
         contexts: Object.fromEntries(valuesOf(info).map((v) => [String(v), contexts[m]?.[String(v)] === undefined ? [] : [{ $ref: contexts[m]![String(v)] }]])),
-        $extensions: { [PROFILE]: { mode: m, ...(b !== undefined && { binding: b }) } },
+        $extensions: { [PROFILE]: { mode: m, ...(b !== undefined && { binding: b }), ...(info.generated === true && { generated: true }) } },
       };
     }
     const sourceOf = new Map(entries.map((e) => [e.path, e.source]));
     const sources = [...new Set([...left.keys()].map((p) => sourceOf.get(p) ?? p))];
     const domains = new Set(model.tokens.map((t) => (t.source ?? t.path).split(".")[0]!)); // the slices the model has tokens of: the subsystems', never named here
-    const rootOwn = rootOf(ctx.raw, domains);
+    const tokenKeys = new Set(model.tokens.map((t) => (t.source ?? t.path).split(".").slice(0, 2).join(".")));
+    const rootOwn = rootOf(ctx.raw, domains, tokenKeys);
     const leftOut = leftOutOf(ctx.raw, sources, composites.left.map((c) => c.path), made.homes);
+    // a group no file has a node for (all its tokens left out) still has its head: a domain's `$description`, `$extensions` and settings go
+    // with its owners, a deeper group goes into `leftOut` whole, in the place of its members (M1.T7.S3)
+    if (!island) {
+      const inFileGroups = new Set(inFiles.flatMap((e) => { const sg = core.segments(e.source); return sg.map((_, i) => sg.slice(0, i + 1).join(".")); }));
+      const groups = [...new Set(model.tokens.flatMap((t) => { const sg = core.segments(t.source ?? t.path); return sg.slice(0, -1).map((_, i) => sg.slice(0, i + 1).join(".")); }))];
+      for (const g of groups.sort((a, b) => core.segments(a).length - core.segments(b).length)) {
+        const sg = core.segments(g);
+        if (inFileGroups.has(g) || sg.some((_, i) => made.groups.has(sg.slice(0, i + 1).join(".")))) continue;
+        if (Object.keys(leftOut).some((k) => g === k || g.startsWith(`${k}.`))) continue;
+        const ownedBy = rootOwn.owners[sg[0]!];
+        if (sg.length > 1 && isDict(ownedBy) && ownedBy[sg[1]!] !== undefined) continue;
+        const head = headOf(ctx.raw, g, isTokenKey);
+        if (head.description === undefined && head.extensions === undefined && head.settings === undefined) continue;
+        if (sg.length === 1) {
+          const into = (rootOwn.owners[g] ??= {}) as Dict;
+          if (head.description !== undefined) into["$description"] = head.description;
+          if (head.extensions !== undefined) into["$extensions"] = head.extensions;
+          Object.assign(into, head.settings);
+          continue;
+        }
+        const entries = Object.entries(leftOut);
+        const at = entries.findIndex(([k]) => k.startsWith(`${g}.`));
+        for (const k of Object.keys(leftOut)) delete leftOut[k];
+        const kept = entries.filter(([k]) => !k.startsWith(`${g}.`));
+        const place = at < 0 ? kept.length : entries.slice(0, at).filter(([k]) => !k.startsWith(`${g}.`)).length;
+        for (const [k, v] of [...kept.slice(0, place), [g, rawAt(ctx.raw, g)] as [string, unknown], ...kept.slice(place)]) leftOut[k] = v;
+      }
+    }
+    // a group below a domain whose key order an import would not give back (M1.T7.S3): import writes a group's `$description`,
+    // `$extensions` and settings (`unit`), then its own `base`, then its keys in the order the files print them, the left-out ones in `leftOut` order, the rest in written order, and its own `modes` last
+    if (!island) {
+      const fileKeys = new Map<string, string[]>();
+      for (const e of inFiles) {
+        const sg = core.segments(e.source);
+        for (let i = 2; i < sg.length; i++) {
+          const g = sg.slice(0, i).join(".");
+          const list = fileKeys.get(g) ?? fileKeys.set(g, []).get(g)!;
+          if (!list.includes(sg[i]!)) list.push(sg[i]!);
+        }
+      }
+      // the left-out entries come back after the files' tokens, in the order `leftOut` lists them
+      const leftKeys = new Map<string, string[]>();
+      for (const path of Object.keys(leftOut)) {
+        const sg = core.segments(path);
+        for (let i = 2; i < sg.length; i++) {
+          const g = sg.slice(0, i).join(".");
+          const list = leftKeys.get(g) ?? leftKeys.set(g, []).get(g)!;
+          if (!list.includes(sg[i]!)) list.push(sg[i]!);
+        }
+      }
+      for (const g of leftKeys.keys()) if (!fileKeys.has(g)) fileKeys.set(g, []);
+      const carriedGroup = (g: string): boolean => core.segments(g).some((_, i, sg) => made.groups.has(sg.slice(0, i + 1).join("."))); // its raw rides whole: its order with it
+      for (const [g, printedKeys] of fileKeys) {
+        if (carriedGroup(g)) continue;
+        const node = rawAt(ctx.raw, g);
+        if (!isDict(node)) continue;
+        const written = Object.keys(node).filter((k) => node[k] !== undefined);
+        const settings = Object.keys((names.has(g) ? {} : headOf(ctx.raw, g, isTokenKey)).settings ?? {});
+        const predicted = ["$description", "$extensions", ...settings, "base"].filter((k) => written.includes(k));
+        for (const k of [...printedKeys, ...(leftKeys.get(g) ?? [])]) if (written.includes(k) && k !== "modes" && !predicted.includes(k)) predicted.push(k);
+        for (const k of written) if (!predicted.includes(k) && k !== "modes") predicted.push(k);
+        if (written.includes("modes")) predicted.push("modes"); // a group's own `modes` after its children
+        if (predicted.join("\0") !== written.join("\0")) rootOwn.order[g] = written;
+      }
+    }
         const resolver: Dict = {
       version: "2025.10",
       // an island is a set of its own, complete, and not in the resolution order (a reader loads it by name)
       sets: { base: { sources: [{ $ref: "tokens.json" }] }, ...Object.fromEntries((model.scopes ?? []).map((sc) => [`island.${sc.name}`, { sources: [{ $ref: `island.${fileSafe(sc.name)}.tokens.json` }] }])) },
       modifiers,
       resolutionOrder: [{ $ref: "#/sets/base" }, ...modes.map(([m]) => ({ $ref: `#/modifiers/${pointer(m)}` }))],
-      $extensions: { [PROFILE]: { version: 2, prefix: ctx.prefix, ...(own !== undefined && typeof layers?.extends === "string" && { extends: layers.extends }), ...(own !== undefined && layers?.extends === true && { extendsImported: true }), ...(wantsPartial && { partial: true }), ...(Object.keys(children).length > 0 && { children }), ...(Object.keys(rootOwn.registry).length > 0 && { registry: rootOwn.registry }), ...(Object.keys(leftOut).length > 0 && { leftOut }), ...(Object.keys(rootOwn.owners).length > 0 && { owners: rootOwn.owners }), ...(Object.keys(rootOwn.settings).length > 0 && { settings: rootOwn.settings }), ...(rootOwn.order.length > 0 && { order: rootOwn.order }), ...(own !== undefined && { own }) } },
+      $extensions: { [PROFILE]: { version: 2, prefix: ctx.prefix, ...(own !== undefined && typeof layers?.extends === "string" && { extends: layers.extends }), ...(own !== undefined && layers?.extends === true && { extendsImported: true }), ...(wantsPartial && { partial: true }), ...(Object.keys(children).length > 0 && { children }), ...(Object.keys(rootOwn.registry).length > 0 && { registry: rootOwn.registry }), ...(Object.keys(leftOut).length > 0 && { leftOut }), ...(Object.keys(rootOwn.owners).length > 0 && { owners: rootOwn.owners }), ...(Object.keys(rootOwn.settings).length > 0 && { settings: rootOwn.settings }), ...(Object.keys(rootOwn.order).length > 0 && { order: rootOwn.order }), ...(own !== undefined && { own }) } },
     };
     files.unshift({ path: "resolver.json", contents: `${text(resolver)}\n` });
 

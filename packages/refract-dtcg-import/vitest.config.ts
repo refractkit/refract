@@ -1,0 +1,8 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+
+// The examples corpus imports the library by its package name, as the examples do.
+export default defineConfig({
+  resolve: { alias: { "@refractkit/core": fileURLToPath(new URL("../refract/src/index.ts", import.meta.url)) } },
+  test: { include: ["test/**/*.test.ts"], testTimeout: 60000 },
+});

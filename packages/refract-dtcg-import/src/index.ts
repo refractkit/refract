@@ -1,0 +1,339 @@
+// @refractkit/dtcg-import: the DTCG importer (ADR 0009 decision 3, R-IN-7). `fromDTCG(input)` turns a DTCG 2025.10
+// resolver document and its token files into `{ raw, messages }`: a raw theme core checks like a hand-written one.
+// A file carrying Refract's profile (`com.refractkit.profile`, version 2, written by `@refractkit/dtcg`) imports to the
+// raw theme it was exported from: every entry is read back from the one place the writer put it (the README's
+// "where a fact lives"). A file without the profile is the tokens-only import (M1.T7.S4); edited generated values
+// are pinned by M1.T7.S5.
+import type { Message } from "@theme-registry/refract/adapter";
+import { fromDTCGValue } from "@refractkit/dtcg";
+
+type Json = Record<string, unknown>;
+const PROFILE = "com.refractkit.profile";
+
+/** The importer's input: the resolver document and the token files it names, by the name its `$ref`s use; a value may be the JSON text. */
+export interface DTCGInput {
+  /** The resolver document; when absent, `files["resolver.json"]`. */
+  resolver?: unknown;
+  /** Each token file by name (`"tokens.json"`, `"theme.dark.json"`), parsed or as text. */
+  files: Readonly<Record<string, unknown>>;
+}
+
+/** What every importer returns (R-IN-7, ADR 0009 decision 3): the raw theme and messages in the conventions' shape. */
+export interface ImportResult {
+  raw: Json;
+  messages: Message[];
+  /**
+   * The scoped `themes` children the export carried (ADR 0009 decision 1, Q1132), each as its config entry's parts: its route, its selector and its theme (its `extends` and own
+   * layer). They are config, not raw theme, so they are returned beside it for `refract import` to write as `themes` entries. Absent when there are none.
+   */
+  themes?: Record<string, { route: string; selector?: string; theme: Json }>;
+}
+
+const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
+/** A key no import writes: it would reach an object's prototype (`__proto__`) or its constructor. */
+const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+/** The first key anywhere in `v` that is one of `BAD_KEYS`, with its path. */
+const badKey = (v: unknown, at = ""): string | undefined => {
+  if (Array.isArray(v)) {
+    for (const [i, x] of v.entries()) {
+      const b = badKey(x, `${at}[${i}]`);
+      if (b !== undefined) return b;
+    }
+    return undefined;
+  }
+  if (!isObj(v)) return undefined;
+  for (const k of Object.keys(v)) {
+    const here = at === "" ? k : `${at}.${k}`;
+    if (BAD_KEYS.has(k)) return here;
+    const b = badKey(v[k], here);
+    if (b !== undefined) return b;
+  }
+  return undefined;
+};
+const profileOf = (node: Json): Json | undefined => {
+  const ext = node["$extensions"];
+  const p = isObj(ext) ? ext[PROFILE] : undefined;
+  return isObj(p) ? p : undefined;
+};
+/** A copy of `node`'s `$extensions` without the profile; undefined when nothing else is there. */
+const otherExtensions = (node: Json): Json | undefined => {
+  const ext = node["$extensions"];
+  if (!isObj(ext)) return undefined;
+  const rest = Object.fromEntries(Object.entries(ext).filter(([k]) => k !== PROFILE));
+  return Object.keys(rest).length > 0 ? rest : undefined;
+};
+const segments = (path: string): string[] => (path === "" ? [] : path.split("."));
+/** Puts `value` at `path`, creating the objects on the way; an existing object at the place takes `value`'s keys over its own when both are objects. */
+const put = (raw: Json, path: string, value: unknown): void => {
+  const keys = segments(path);
+  if (keys.some((k) => BAD_KEYS.has(k))) throw new BadPath(path);
+  let o: Json = raw;
+  for (const k of keys.slice(0, -1)) {
+    if (!isObj(o[k])) o[k] = {};
+    o = o[k] as Json;
+  }
+  const last = keys[keys.length - 1]!;
+  o[last] = isObj(o[last]) && isObj(value) ? { ...(o[last] as Json), ...value } : value;
+};
+class BadPath extends Error {
+  constructor(readonly at: string) {
+    super(at);
+  }
+}
+const clone = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
+
+/** Walks a token file: every token with its DTCG path (a `$root` token at its group's path) and every group with its path. */
+function walk(doc: Json, visit: { token: (path: string, t: Json, root: boolean) => void; group: (path: string, g: Json) => void }, prefix = ""): void {
+  for (const [k, v] of Object.entries(doc)) {
+    if (!isObj(v) || (k.startsWith("$") && k !== "$root")) continue;
+    const path = k === "$root" ? prefix.replace(/\.$/, "") : `${prefix}${k}`;
+    if ("$value" in v) visit.token(path, v, k === "$root");
+    else {
+      visit.group(path, v);
+      walk(v, visit, `${path}.`);
+    }
+  }
+}
+
+/** The files a set or a context lists, by `$ref` name (`#/sets/x` resolved through the resolver's `sets`). */
+function filesOf(resolver: Json, refs: unknown): string[] {
+  if (!Array.isArray(refs)) return [];
+  return refs.flatMap((r) => {
+    const ref = isObj(r) ? r["$ref"] : undefined;
+    if (typeof ref !== "string") return [];
+    if (ref.startsWith("#/sets/")) {
+      const set = (resolver["sets"] as Json | undefined)?.[ref.slice("#/sets/".length)];
+      return isObj(set) ? filesOf(resolver, set["sources"]) : [];
+    }
+    return [ref];
+  });
+}
+
+/**
+ * Turns a DTCG resolver document and its token files into a raw theme (R-IN-7). With the profile the raw theme is the
+ * one the file was exported from (ADR 0009 decision 3); a child theme comes back as the child (`extends` and its own
+ * layer). Never throws on a well-formed document: what it cannot read is a message.
+ */
+export function fromDTCG(input: DTCGInput): ImportResult {
+  const messages: Message[] = [];
+  try {
+    return read(input, messages);
+  } catch (e) {
+    if (!(e instanceof BadPath)) throw e;
+    messages.push({ code: "import.bad-path", level: "error", path: e.at, problem: "the profile names a path through `__proto__`, `constructor` or `prototype`, which no raw theme has", fix: "the file was not written by Refract's exporter, or was edited: fix the path" });
+    return { raw: {}, messages };
+  }
+}
+
+function read(input: DTCGInput, messages: Message[]): ImportResult {
+  const bad = (code: string, path: string, problem: string, fix: string): ImportResult => {
+    messages.push({ code, level: "error", path, problem, fix });
+    return { raw: {}, messages };
+  };
+  /** A document, parsed: invalid JSON or a document that is not an object is a message, never a throw. */
+  const doc = (name: string, v: unknown): Json | undefined => {
+    let d: unknown = v;
+    if (typeof v === "string") {
+      try {
+        d = JSON.parse(v);
+      } catch (e) {
+        bad("import.bad-json", `files.${name}`, `\`${name}\` is not valid JSON: ${(e as Error).message}`, "pass the file's text as it was written, or the parsed object");
+        return undefined;
+      }
+    }
+    if (!isObj(d)) {
+      bad("import.bad-file", `files.${name}`, `\`${name}\` is not a JSON object`, "a DTCG document is an object of groups and tokens");
+      return undefined;
+    }
+    const k = badKey(d);
+    if (k !== undefined) {
+      bad("import.bad-path", `files.${name}`, `\`${name}\` has the key \`${k}\`, which reaches an object's prototype`, "remove the key");
+      return undefined;
+    }
+    return d;
+  };
+  const resolverIn = input.resolver ?? input.files["resolver.json"];
+  if (resolverIn === undefined) return bad("import.no-resolver", "", "no resolver document", "pass the resolver document (`resolver.json`) with its token files");
+  const resolver = doc("resolver.json", resolverIn);
+  if (resolver === undefined) return { raw: {}, messages };
+  const files = new Map<string, Json | undefined>();
+  const file = (name: string): Json | undefined => {
+    if (!files.has(name)) {
+      const v = input.files[name];
+      if (v === undefined) {
+        bad("import.missing-file", `files.${name}`, `the resolver names \`${name}\` but the input has no such file`, `pass \`${name}\` in \`files\``);
+        files.set(name, undefined);
+      } else files.set(name, doc(name, v));
+    }
+    return files.get(name);
+  };
+  const root = profileOf(resolver);
+  if (root === undefined) return bad("import.no-profile", "", "the document carries no Refract profile (`com.refractkit.profile`)", "the tokens-only import (a DTCG file from another tool) arrives with M1.T7.S4");
+  if (root["version"] !== 2)
+    return bad("import.profile-version", "", `the profile is version ${String(root["version"])}, this importer reads version 2`, "upgrade a version 1 file with `refract migrate`, or use the importer that wrote it");
+
+  const themes = isObj(root["children"])
+    ? Object.fromEntries(
+        Object.entries(root["children"] as Json).flatMap(([name, c]) => {
+          if (!isObj(c) || !isObj(c["own"])) return [];
+          if (c["extendsImported"] === true) messages.push({ code: "import.extends-imported", level: "warning", path: `themes.${name}.extends`, problem: `the \`${name}\` theme extended an object, not a named theme or package, so the import has no \`extends\` to write`, fix: "add `extends` naming the parent theme's file or package" });
+          const theme = typeof c["extends"] === "string" ? { extends: c["extends"], ...(clone(c["own"]) as Json) } : (clone(c["own"]) as Json);
+          return [[name, { route: String(c["route"]), ...(typeof c["selector"] === "string" && { selector: c["selector"] }), theme }]];
+        }),
+      )
+    : {};
+  const withThemes = (r: ImportResult): ImportResult => (Object.keys(themes).length > 0 ? { ...r, themes } : r);
+
+  // A child theme comes back as the child: its own layer verbatim and its `extends` (ADR 0009 decision 1, Q1131).
+  if (isObj(root["own"])) {
+    const own = clone(root["own"]) as Json;
+    if (root["extendsImported"] === true)
+      messages.push({ code: "import.extends-imported", level: "warning", path: "extends", problem: "the theme extended an object, not a named theme or package, so the import has no `extends` to write", fix: "add `extends` naming the parent theme's file or package" });
+    return withThemes({ raw: typeof root["extends"] === "string" ? { extends: root["extends"], ...own } : own, messages });
+  }
+
+  const raw: Json = {};
+  // the root's facts, each from its one home
+  for (const key of ["settings", "registry"] as const) if (isObj(root[key])) for (const [k, v] of Object.entries(root[key] as Json)) raw[k] = clone(v);
+  const deep = (into: Json, from: Json): void => {
+    for (const [k, v] of Object.entries(from)) {
+      if (isObj(v) && isObj(into[k])) deep(into[k] as Json, v);
+      else into[k] = clone(v);
+    }
+  };
+  if (isObj(root["owners"])) deep(raw, root["owners"] as Json);
+
+  // the token files: the base set and each modifier's context files
+  if (!isObj((resolver["sets"] as Json | undefined)?.["base"])) return bad("import.no-base", "sets.base", "the resolver has no `sets.base`, the set Refract's export writes every token to", "pass the resolver Refract's DTCG export wrote");
+  const base = filesOf(resolver, [{ $ref: "#/sets/base" }]);
+  const cells = new Map<string, Map<string, Map<string, unknown>>>(); // source path -> mode -> context -> raw value
+  const carried = new Set<string>(); // raw paths whose entry a `raw` already holds (a token under them carries nothing of its own)
+  const under = (path: string): boolean => [...carried].some((c) => path === c || path.startsWith(`${c}.`));
+  const plain: [string, Json, boolean][] = []; // source, token, whether it is its group's `$root` (its entry is the group object: `{ base, … }`)
+  for (const name of base) {
+    const doc = file(name);
+    if (doc === undefined) continue;
+    walk(doc, {
+      group: (path, g) => {
+        const p = profileOf(g);
+        if (p?.["raw"] !== undefined) {
+          const at = typeof p["source"] === "string" ? p["source"] : path;
+          put(raw, at, clone(p["raw"]));
+          carried.add(at);
+        } else if (!under(path)) {
+          // a group that is not a token keeps its `$description` and other extensions (step 206a), then its settings beside its tokens (`unit`), before its tokens
+          if (typeof g["$description"] === "string") put(raw, `${path}.$description`, g["$description"]);
+          const ext = otherExtensions(g);
+          if (ext !== undefined) put(raw, `${path}.$extensions`, ext);
+          if (isObj(p?.["settings"])) for (const [k, v] of Object.entries(p["settings"] as Json)) put(raw, `${path}.${k}`, clone(v));
+        }
+      },
+      token: (path, t, isRoot) => {
+        const p = profileOf(t);
+        if (p === undefined || typeof p["source"] !== "string") {
+          messages.push({ code: "import.no-source", level: "warning", path, problem: `the token \`${path}\` carries no profile \`source\` (added by another tool?), so this import doesn't place it`, fix: "add it to the raw theme by hand; the tokens-only import (M1.T7.S4) places such tokens" });
+          return;
+        }
+        if (p["raw"] !== undefined) {
+          put(raw, p["source"], clone(p["raw"]));
+          carried.add(p["source"]);
+        } else if (p["origin"] === undefined) {
+          plain.push([p["source"], t, isRoot]);
+          // keep the token's place in the files' order: its key (a `$root`'s `base`) is reserved now and filled below
+          if (!under(p["source"])) put(raw, p["source"], isRoot ? { base: undefined } : undefined);
+        }
+      },
+    });
+  }
+  // the single-mode cells of plain tokens, from each modifier's context files
+  const modifiers = isObj(resolver["modifiers"]) ? (resolver["modifiers"] as Json) : {};
+  for (const [m, mod] of Object.entries(modifiers)) {
+    if (!isObj(mod) || !isObj(mod["contexts"])) continue;
+    const mode = (profileOf(mod)?.["mode"] as string | undefined) ?? m;
+    // the generated modifier (`brand`, of the brand-mode brands) is no authored mode: its values are in the root's `brands`, not a token's `modes`
+    if (profileOf(mod)?.["generated"] === true) continue;
+    for (const [ctx, refs] of Object.entries(mod["contexts"] as Json)) {
+      for (const name of filesOf(resolver, refs)) {
+        const doc = file(name);
+        if (doc === undefined) continue;
+        walk(doc, {
+          group: () => {},
+          token: (_path, t) => {
+            const p = profileOf(t);
+            if (p === undefined || typeof p["source"] !== "string") return;
+            const v = fromDTCGValue(t as never);
+            if (v.value === undefined) {
+              messages.push({ code: "import.value-unread", level: "warning", path: p["source"], problem: `the \`${String(t["$type"])}\` value for ${mode}=${ctx} could not be read: ${"reason" in v ? v.reason : "no value"}`, fix: "write the token's value for that mode by hand" });
+              return;
+            }
+            const byMode = cells.get(p["source"]) ?? new Map<string, Map<string, unknown>>();
+            const byCtx = byMode.get(mode) ?? new Map<string, unknown>();
+            byCtx.set(ctx, v.value);
+            byMode.set(mode, byCtx);
+            cells.set(p["source"], byMode);
+          },
+        });
+      }
+    }
+  }
+  for (const [source, t, isRoot] of plain) {
+    if (under(source)) continue;
+    const v = fromDTCGValue(t as never);
+    if (v.value === undefined) {
+      messages.push({ code: "import.value-unread", level: "warning", path: source, problem: `the \`${String(t["$type"])}\` value could not be read: ${"reason" in v ? v.reason : "no value"}`, fix: "write the token's value by hand" });
+      continue;
+    }
+    const byMode = cells.get(source);
+    const description = typeof t["$description"] === "string" ? t["$description"] : undefined;
+    const ext = otherExtensions(t);
+    if (!isRoot && byMode === undefined && description === undefined && ext === undefined) {
+      put(raw, source, v.value);
+      continue;
+    }
+    const entry: Json = { base: v.value };
+    if (isRoot) {
+      // a group that is a token, as a group is written: its metadata and `base`, then its children, then its own `modes`
+      const head: Json = { ...(description !== undefined && { $description: description }), ...(ext !== undefined && { $extensions: ext }), base: v.value };
+      const keys = segments(source);
+      const parent = keys.slice(0, -1).reduce<unknown>((o, k) => (isObj(o) ? o[k] : undefined), raw) as Json;
+      const group = parent[keys[keys.length - 1]!];
+      parent[keys[keys.length - 1]!] = {
+        ...head,
+        ...(isObj(group) ? Object.fromEntries(Object.entries(group).filter(([k]) => !(k in head) && k !== "modes")) : {}),
+        ...(byMode !== undefined && { modes: Object.fromEntries([...byMode].map(([mode, byCtx]) => [mode, Object.fromEntries(byCtx)])) }),
+      };
+      continue;
+    }
+    if (byMode !== undefined) entry["modes"] = Object.fromEntries([...byMode].map(([mode, byCtx]) => [mode, Object.fromEntries(byCtx)]));
+    if (description !== undefined) entry["$description"] = description;
+    if (ext !== undefined) entry["$extensions"] = ext;
+    put(raw, source, entry);
+  }
+
+  // the tokens left out of the files, after the ones in them (the order below puts each back in its place)
+  if (isObj(root["leftOut"])) for (const [path, entry] of Object.entries(root["leftOut"] as Json)) if (entry !== null) put(raw, path, clone(entry));
+
+  // the key order: the raw theme's top-level keys and each token domain's keys, as the profile records them; a key it doesn't name keeps its place after them
+  // an array is the first version 2 shape (the top-level keys only); anything else is ignored with a note
+  const orders: Json = Array.isArray(root["order"]) ? { "": root["order"] } : isObj(root["order"]) ? (root["order"] as Json) : {};
+  if (root["order"] !== undefined && !Array.isArray(root["order"]) && !isObj(root["order"]))
+    messages.push({ code: "import.order-ignored", level: "note", path: "order", problem: "the profile's `order` is neither a map nor a list, so keys keep the files' order", fix: "nothing to do unless the order matters to you" });
+  const reorder = (o: Json, keys: unknown): Json => {
+    if (!Array.isArray(keys)) return o;
+    const out: Json = {};
+    for (const k of keys) if (typeof k === "string" && k in o) out[k] = o[k];
+    for (const [k, v] of Object.entries(o)) if (!(k in out)) out[k] = v;
+    return out;
+  };
+  const ordered = reorder(JSON.parse(JSON.stringify(raw)) as Json, orders[""]); // a reserved key nothing filled (a value it could not read) drops out here
+  // each recorded group, outermost first (a domain, then a group below it)
+  for (const path of Object.keys(orders).filter((k) => k !== "").sort((a, b) => segments(a).length - segments(b).length)) {
+    const keys = segments(path);
+    const parent = keys.slice(0, -1).reduce<unknown>((o, k) => (isObj(o) ? o[k] : undefined), ordered);
+    const last = keys[keys.length - 1]!;
+    if (isObj(parent) && isObj(parent[last])) parent[last] = reorder(parent[last] as Json, orders[path]);
+  }
+  return withThemes({ raw: ordered, messages });
+}
+
+export default fromDTCG;

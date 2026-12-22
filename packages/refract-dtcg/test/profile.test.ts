@@ -146,14 +146,23 @@ describe("at the root", () => {
     expect(Object.keys(root["owners"]["presets"])).toEqual(["local"]);
     // every other top-level key that is no token domain, so `external` (without it a re-import fails value.external-no-prefix) and any future key survive
     expect(root["settings"]).toEqual({ format: 2, $description: "a root note", external: { prefix: "ds" } });
-    expect(root["order"]).toEqual(Object.keys(t));
+    expect(root["order"][""]).toEqual(Object.keys(t));
+    expect(root["order"]["colors"]).toEqual(Object.keys(t["colors"]));
   });
 
   it("a top-level key nobody knows travels in settings (a deny-list: only the token domains stay out)", () => {
     const raw = { format: 2, colors: { ink: "#000" }, future: { x: 1 }, $extensions: { a: 1 }, extends: "x", brands: {} };
-    const r = rootOf(raw, new Set(["colors"]));
+    const r = rootOf(raw, new Set(["colors"]), new Set(["colors.ink"]));
     expect(r.settings).toEqual({ format: 2, future: { x: 1 }, $extensions: { a: 1 } });
-    expect(r.order).toEqual(["format", "colors", "future", "$extensions", "extends", "brands"]);
+    expect(r.order).toEqual({ "": ["format", "colors", "future", "$extensions", "extends", "brands"], colors: ["ink"] });
+    expect(r.owners).toEqual({ brands: {} }); // `ink` is a token's: no `colors` owner
+  });
+
+  it("a domain key no token comes from is an owner, whatever its name (`fontFaces`, `mixins`, a later one)", () => {
+    const raw = { typography: { fontFamily: { sans: "Inter" }, fontFaces: { Inter: "/i.woff2" }, mixins: { body: { fontFamily: { ref: "typography.fontFamily.sans" } } }, later: { x: 1 } } };
+    const r = rootOf(raw, new Set(["typography"]), new Set(["typography.fontFamily"]));
+    expect(r.owners).toEqual({ typography: { fontFaces: raw.typography.fontFaces, mixins: raw.typography.mixins, later: { x: 1 } } });
+    expect(r.order["typography"]).toEqual(["fontFamily", "fontFaces", "mixins", "later"]);
   });
 
   it("the worked example: the registry and the owners are the raw theme's own objects", async () => {
@@ -245,9 +254,10 @@ describe("the pieces", () => {
     expect(leftOutOf(raw, ["d", "d.e"], [], new Set())).toEqual({ d: raw.d }); // d.e is inside d
   });
 
-  it("same: a number is the px or ms the grammar reads, and nothing else is loose", () => {
-    expect(same(16, "16px")).toBe(true);
-    expect(same(150, "150ms")).toBe(true);
+  it("same: exact (import gives a px length and a ms time back as a number, so `\"16px\"` is not `16`)", () => {
+    expect(same(16, 16)).toBe(true);
+    expect(same("16px", 16)).toBe(false);
+    expect(same(16, "16px")).toBe(false);
     expect(same(16, "1rem")).toBe(false);
     expect(same("#fff", "#ffffff")).toBe(false);
     expect(same({ ref: "a" }, { ref: "a" })).toBe(true);
