@@ -245,13 +245,13 @@ describe("4. modes, variants, shadesFollowModes and responsive", () => {
     expect(migrate(raw, { deltaE: 50 }).colours).toEqual([]);
   });
 
-  it("a palette's mode and breakpoint lists it cannot read stay, listed once under the token", () => {
+  it("a palette's mode and breakpoint lists it cannot read stay, listed once under the token (the theme names md, so 0.1's default widths are written: step 221's done line)", () => {
     const out = migrate({ colors: { a: { base: "#fff", variants: { hover: "#eee" }, modes: [{ mode: "dark", base: "#000", target: "steps.500" }], responsive: [{ breakpoint: "md", orientation: "landscape", base: "#ccc" }] } } });
     const a = (out.raw["colors"] as R).a;
     expect(a.hover).toBe("#eee");
     expect(a.modes).toEqual([{ mode: "dark", base: "#000", target: "steps.500" }]);
     expect(a.responsive).toEqual([{ breakpoint: "md", orientation: "landscape", base: "#ccc" }]);
-    expect(out.items.map((i) => `${i.kind}:${i.path}`)).toEqual(["unmigrated:colors.a.modes", "unmigrated:colors.a.responsive"]);
+    expect(out.items.map((i) => `${i.kind}:${i.path}`)).toEqual(["done:breakpoints", "unmigrated:colors.a.modes", "unmigrated:colors.a.responsive"]);
   });
 
   it("a variant's extra is a child named for it, and the rename is listed", () => {

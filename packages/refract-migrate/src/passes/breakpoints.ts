@@ -1,0 +1,35 @@
+// What the migrated theme's `breakpoints` is (step 221, Q1229, Q1265, ADR 0002 decision 13). 0.1's `breakpoints: { name: px }` is 0.2's `breakpoints` with the same names and widths. 0.1's "omit for the default
+// breakpoints" (xs 0, sm 576, md 768, lg 992, xl 1280) is kept: a theme that names a breakpoint and wrote none gets 0.1's defaults written, so every query prints the same widths (0.2's starter set has other ones).
+// The structures pass reads `effective` for its overlap check, so it compares the widths the built theme has.
+import { isObj } from "../path.js";
+import { DEFAULT_BREAKPOINTS } from "./conditions.js";
+import type { Dict } from "../types.js";
+
+export interface BreakpointPlan {
+  /** Where the widths come from: the 0.1 theme's own key, or 0.1's defaults written because the theme names a breakpoint and wrote none (Q1265). `none`: the theme names no breakpoint. */
+  how: "written" | "defaults" | "none";
+  /** What the 0.2 theme's `breakpoints` is, before the zero-width rule; undefined when nothing is written. */
+  write: Dict | undefined;
+  /** The widths the built theme has (numbers only; the zero-width breakpoint is counted, it holds at every width). */
+  effective: Record<string, number>;
+}
+
+/** Every string a 0.1 `breakpoint` key holds, anywhere in the theme. */
+export function namedBreakpoints(node: unknown, out: Set<string> = new Set()): Set<string> {
+  if (Array.isArray(node)) node.forEach((x) => namedBreakpoints(x, out));
+  else if (isObj(node))
+    for (const [k, v] of Object.entries(node)) {
+      if (k === "breakpoint" && typeof v === "string") out.add(v);
+      else namedBreakpoints(v, out);
+    }
+  return out;
+}
+
+export function planBreakpoints(old: Dict): BreakpointPlan {
+  const own = old["breakpoints"];
+  const numbers = (o: Dict): Record<string, number> => Object.fromEntries(Object.entries(o).filter((e): e is [string, number] => typeof e[1] === "number"));
+  if (isObj(own)) return { how: "written", write: { ...own }, effective: numbers(own) };
+  // no key: 0.1 applied its own defaults, so a theme that names a breakpoint keeps them (Q1265); 0.2's starter set has other widths
+  if (namedBreakpoints(old).size > 0) return { how: "defaults", write: { ...DEFAULT_BREAKPOINTS }, effective: { ...DEFAULT_BREAKPOINTS } };
+  return { how: "none", write: undefined, effective: {} };
+}

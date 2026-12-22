@@ -12,7 +12,7 @@ import { TOKEN_DOMAINS } from "./domains.js";
 import { fieldReader } from "./recipe-fields.js";
 import { COMPOSITION, rawVariant, readComponentRecipe, readDomainRecipe } from "./recipes.js";
 import { CORE_BANDS } from "@theme-registry/refract/build";
-import { AliasBook, atCondition, CORE_STATES, scanStates, useBreakpoints } from "./conditions.js";
+import { AliasBook, atCondition, CORE_STATES, scanStates, useBreakpoints, useContainers } from "./conditions.js";
 import type { CondOpts } from "./conditions.js";
 import type { Entry, Unread } from "./recipes.js";
 import { canon, emit } from "./emit.js";
@@ -36,6 +36,7 @@ export const components: Pass = {
   run(ctx: Ctx) {
     const reader = fieldReader(ctx.tree, ctx.old);
     useBreakpoints(ctx.old["breakpoints"]);
+    useContainers(ctx.old["containers"]);
     // the names an alias may not take: breakpoints and containers (one namespace, ADR 0007 decision 4)
     const names = (v: unknown, dflt: string[] = []): string[] => (isObj(v) ? Object.keys(v) : dflt);
     const aliases = new AliasBook([...names(ctx.old["breakpoints"], ["xs", "sm", "md", "lg", "xl"]), ...names(ctx.old["containers"])]);

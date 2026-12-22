@@ -1,0 +1,7 @@
+{
+  "colors": {
+    "surface": { "base": "#ffffff", "modes": [{ "mode": "dark", "base": "#111827" }] },
+    "accent": { "base": "#2563eb", "modes": [{ "mode": "density.compact", "base": "#1d4ed8" }] },
+    "ink": "#0e1117"
+  }
+}

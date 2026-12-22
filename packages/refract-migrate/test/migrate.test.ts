@@ -81,7 +81,7 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
     const items = env.result.items;
     const unmigrated = items.filter((i) => i.kind === "unmigrated").map((i) => i.path);
     // the top-level keys no pass took, and each 0.1-only key inside a copied domain (variants, recipes, ...)
-    expect(unmigrated.filter((p) => !p.includes("."))).toEqual(["breakpoints", "globals"]);
+    expect(unmigrated.filter((p) => !p.includes("."))).toEqual(["globals"]);
     expect(unmigrated).toContain("effects.shadow.variants");
     // the components pass (217) takes the components and the domains' recipes
     expect(unmigrated.filter((p) => p.startsWith("components") || p.includes("recipes"))).toEqual([]);
@@ -120,7 +120,7 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
       const { result } = JSON.parse(r.out) as { result: { items: ReportItem[] } };
       const old = JSON.parse(fixture(name)) as Record<string, unknown>;
       // the token domains, and the components (217), are passes'
-      const expected = Object.keys(old).filter((k) => !["colors", "typography", "layout", "borders", "effects", "animation", "components"].includes(k));
+      const expected = Object.keys(old).filter((k) => !["colors", "typography", "layout", "borders", "effects", "animation", "components", "breakpoints", "containers"].includes(k));
       expect(result.items.filter((i) => i.kind === "unmigrated" && !i.path.includes(".")).map((i) => i.path)).toEqual(expected.sort());
       // what each fixture does: the exit code, and every domain it has copied as it is
       expect(r.code, name).toBe(EXIT[name]);
@@ -133,6 +133,8 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
         const extra = k === "layout" && Object.keys(old[k] as object).length > 0 && !("container" in (old[k] as object)) ? ["container"] : [];
         if (TOKEN_DOMAINS.includes(k)) expect(Object.keys(theme[k] as object).sort(), `${name}.${k}`).toEqual([...tokens(old[k] as object), ...extra].sort());
         else if (k === "components") expect(Object.keys(theme[k] as object), `${name}.${k}`).toEqual(Object.keys((old[k] as { recipes: object }).recipes));
+        // breakpoints keep their names and widths, minus a zero-width first one nothing names (221): 0.2's base holds at every width
+        else if (k === "breakpoints") expect(theme[k], `${name}.${k}`).toEqual(Object.fromEntries(Object.entries(old[k] as Record<string, number>).filter(([, w]) => w !== 0)));
         else expect(theme[k], `${name}.${k}`).toEqual(old[k]);
       }
     }

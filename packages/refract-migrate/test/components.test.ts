@@ -21,8 +21,8 @@ describe("components (217)", () => {
 
   it("migrates the fixture to a theme that builds, with nothing 217 covers left unmigrated", async () => {
     expect(await errorsOf(r.raw)).toEqual([]);
-    // breakpoints are S14's
-    expect(r.items.filter((i) => i.kind === "unmigrated").map((i) => i.path)).toEqual(["breakpoints"]);
+    // (the breakpoints are written since step 221)
+    expect(r.items.filter((i) => i.kind === "unmigrated").map((i) => i.path)).toEqual([]);
   });
 
   it("writes each domain recipe as a mixin, its fields as css with ref()", () => {

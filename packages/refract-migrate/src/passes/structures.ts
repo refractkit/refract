@@ -6,7 +6,8 @@
 //  - what 0.2 has no setting for is listed, never invented: a container's `gutter` (0.1 printed it as `gap`), a `responsive` entry with a `target`.
 // It runs before `domains`, so `domains` copies only what is left.
 import { clone, formatPath, isObj } from "../path.js";
-import { atCondition, DEFAULT_BREAKPOINTS, useBreakpoints } from "./conditions.js";
+import { planBreakpoints } from "./breakpoints.js";
+import { atCondition, DEFAULT_BREAKPOINTS, isZeroBreakpoint, useBreakpoints } from "./conditions.js";
 import type { Dict, Pass, Segment } from "../types.js";
 
 /** One row of the inventory: a 0.1 key, what the code does with it (`emits`), and its 0.2 form. */
@@ -122,9 +123,11 @@ export const structures: Pass = {
     const layout = ctx.old["layout"];
     if (!isObj(layout)) return;
     useBreakpoints(ctx.old["breakpoints"]);
-    // 0.1's default breakpoints when the theme has none (the overlap check and a fluid cap read them)
+    // 0.1's default breakpoints when the theme has none (a fluid cap's breakpoint name is converted at 0.1's width)
     const bps: Record<string, number> = isObj(ctx.old["breakpoints"]) ? {} : { ...DEFAULT_BREAKPOINTS };
     if (isObj(ctx.old["breakpoints"])) for (const [k, v] of Object.entries(ctx.old["breakpoints"])) if (typeof v === "number") bps[k] = v;
+    // the widths the built theme has: the overlap check compares those (the media pass writes `breakpoints`, or nothing when 0.2's starter set applies)
+    const ebps = planBreakpoints(ctx.old).effective;
     const sizes = layout["sizes"];
     // 0.1's `collectSizeNames`: the variants of `sizes` and `base`
     const sizeNames = new Set<string>(isObj(sizes) ? [...(sizes["base"] !== undefined ? ["base"] : []), ...(isObj(sizes["variants"]) ? Object.keys(sizes["variants"]) : [])] : []);
@@ -158,15 +161,18 @@ export const structures: Pass = {
         const settings = read(e, here);
         // 0.1 printed nothing for an entry that wrote no setting
         if (Object.keys(settings).length === 0) return;
-        if (at === undefined) return void item("dropped", here, `${e["breakpoint"]} is the last breakpoint, so a max query has no upper end in 0.2`, "write the entry as a `when` entry with an `at` (a min or an only), or move its settings to the base");
+        if (at === undefined)
+          return void (isZeroBreakpoint(e["breakpoint"])
+            ? item("dropped", here, `${e["breakpoint"]} is the zero-width breakpoint, which 0.2 does not write: from it up is every width`, "write the entry's settings in the base")
+            : item("dropped", here, `${e["breakpoint"]} is the last breakpoint, so a max query has no upper end in 0.2`, "write the entry as a `when` entry with an `at` (a min or an only), or move its settings to the base"));
         out.push({ if: { at }, ...settings });
         ranges.push({ at, keys: Object.keys(settings), index: i });
         ctx.rewrite("structure-when");
       });
       // 0.1 printed the entries in the list's order, 0.2 sorts them by width: an overlap whose winner changes is listed
-      const px = (n: string): number => bps[n] ?? 0;
+      const px = (n: string): number => ebps[n] ?? 0;
       const sort = (at: unknown): number => (typeof at === "string" ? px(at) : isObj(at) && typeof at["only"] === "string" ? px(at["only"]) + 0.5 : isObj(at) && typeof at["max"] === "string" ? -1e6 - px(at["max"]) : 0);
-      const span = (at: unknown): [number, number] => (typeof at === "string" ? [px(at), Infinity] : isObj(at) && typeof at["only"] === "string" ? [px(at["only"]), Math.min(...Object.values(bps).filter((v) => v > px(at["only"] as string)), Infinity)] : [0, isObj(at) && typeof at["max"] === "string" ? px(at["max"]) : Infinity]);
+      const span = (at: unknown): [number, number] => (typeof at === "string" ? [px(at), Infinity] : isObj(at) && typeof at["only"] === "string" ? [px(at["only"]), Math.min(...Object.values(ebps).filter((v) => v > px(at["only"] as string)), Infinity)] : [0, isObj(at) && typeof at["max"] === "string" ? px(at["max"]) : Infinity]);
       for (let a = 0; a < ranges.length; a++)
         for (let b = a + 1; b < ranges.length; b++) {
           const x = ranges[a]!;

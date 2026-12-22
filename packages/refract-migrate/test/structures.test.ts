@@ -116,8 +116,8 @@ describe("2. the layout fixture", () => {
   const raw01 = fixture("layout.json");
   const result = migrate(raw01);
 
-  it("migrates with the breakpoints (step 221's) as its only unmigrated item, lists what 0.2 has no form for as dropped, and builds with no error", async () => {
-    expect(unmigrated(result.items)).toEqual(["breakpoints"]);
+  it("migrates with nothing unmigrated (the breakpoints are written since step 221), lists what 0.2 has no form for as dropped, and builds with no error", async () => {
+    expect(unmigrated(result.items)).toEqual([]);
     // the canonical 0.1 fixture: its aspect ratio "auto" has no token form, and its container's gutter is a gap of a column flex box
     expect(result.items.filter((i) => i.kind === "dropped").map((i) => i.path).sort()).toEqual(["layout.aspectRatio.base", "layout.container.gutter"]);
     expect(at(result.items, "layout.aspectRatio.base")[0]!.fix).toContain('css: { aspectRatio: "auto" }');
@@ -125,8 +125,8 @@ describe("2. the layout fixture", () => {
     expect((result.raw["layout"] as R).aspectRatio).toEqual({ square: 1, video: "16/9", portrait: "3/4" });
     const b = await build(result.raw as never, { prefix: "df", adapters: [] } as never, { adapters: [] } as never);
     expect(b.messages.filter((m) => m.level === "error").map((m) => `${m.path}: ${m.problem}`)).toEqual([]);
-    // the one warning is the 0.1 breakpoint xs: 0, which 221 reads (0.1 had the same breakpoint; a structure adds none)
-    expect(b.messages.filter((m) => m.level === "warning").map((m) => `${m.code} ${m.path}`)).toEqual(["build.breakpoint-zero breakpoints.xs"]);
+    // no warning: the 0.1 breakpoint xs: 0 is not written (0.2's base holds at every width, and no entry names it; the media pass, step 221)
+    expect(b.messages.filter((m) => m.level === "warning").map((m) => `${m.code} ${m.path}`)).toEqual([]);
   });
 
   it("a token's breakpoint value is in the breakpoint's own window, as 0.1 printed it (Q1263)", () => {
@@ -411,8 +411,8 @@ describe("3. the forms of each structure", () => {
     });
     const b = await build(r.raw as never, { prefix: "df", adapters: [] } as never, { adapters: [] } as never);
     expect(b.messages.filter((m) => m.level === "error").map((m) => `${m.path}: ${m.problem}`)).toEqual([]);
-    // no new warning either: the only one is the 0.1 breakpoint xs: 0 (221's)
-    expect(b.messages.filter((m) => m.level === "warning").map((m) => m.code)).toEqual(["build.breakpoint-zero"]);
+    // no warning either (xs: 0 is not written, step 221)
+    expect(b.messages.filter((m) => m.level === "warning").map((m) => m.code)).toEqual([]);
   });
 });
 
@@ -439,9 +439,15 @@ describe("3b. what changed without a line before (F4)", () => {
     expect(at(r.items, "layout.columns")[0]!.what).toContain("`.col` only");
   });
 
-  it("the overlap check reads 0.1's default breakpoints when the theme has none", () => {
-    const r = migrate({ layout: { grids: { a: { responsive: [{ breakpoint: "lg", query: "min", templateColumns: "3" }, { breakpoint: "md", query: "min", templateColumns: "2" }] } } } });
-    expect(at(r.items, "layout.grids.a.responsive[1]").map((i) => i.kind)).toEqual(["check"]);
+  it("the overlap check reads the widths the built theme has: 0.1's defaults when the theme wrote none (they are written), its own table when it has one (the two order lg and md differently)", () => {
+    const grids = { a: { responsive: [{ breakpoint: "lg", query: "min", templateColumns: "3" }, { breakpoint: "md", query: "min", templateColumns: "2" }] } };
+    // defaults: md 768 < lg 992, so 0.2 sorts md first and lg wins where 0.1's list order had md win: a check line
+    const defaults = migrate({ layout: { grids } });
+    expect(defaults.raw["breakpoints"]).toEqual({ sm: 576, md: 768, lg: 992, xl: 1280 });
+    expect(at(defaults.items, "layout.grids.a.responsive[1]").map((i) => i.kind)).toEqual(["check"]);
+    // a table where lg (800) is below md (1000): the width order is the list order, so nothing changes
+    const own = migrate({ breakpoints: { lg: 800, md: 1000 }, layout: { grids } });
+    expect(at(own.items, "layout.grids.a.responsive[1]")).toEqual([]);
   });
 
   it("a container gutter: with no direction the gap did nothing (done), with one it is listed with the stack fix", () => {

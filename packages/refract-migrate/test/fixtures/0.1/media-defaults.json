@@ -1,0 +1,70 @@
+{
+  "colors": {
+    "ink": "#0e1117"
+  },
+  "components": {
+    "recipes": {
+      "card": {
+        "root": {
+          "css": {
+            "display": "block"
+          },
+          "responsive": [
+            {
+              "breakpoint": "sm",
+              "query": "min",
+              "css": {
+                "lineHeight": "1.2"
+              }
+            },
+            {
+              "breakpoint": "lg",
+              "css": {
+                "paddingTop": "2px"
+              }
+            },
+            {
+              "breakpoint": "md",
+              "query": "max",
+              "css": {
+                "paddingBottom": "3px"
+              }
+            },
+            {
+              "breakpoint": "xl",
+              "css": {
+                "marginTop": "4px"
+              }
+            },
+            {
+              "breakpoint": "xs",
+              "css": {
+                "columnGap": "5px"
+              }
+            },
+            {
+              "breakpoint": "xs",
+              "query": "min",
+              "css": {
+                "rowGap": "6px"
+              }
+            },
+            {
+              "breakpoint": "xs",
+              "query": "max",
+              "css": {
+                "marginBottom": "7px"
+              }
+            },
+            {
+              "breakpoint": "sm",
+              "css": {
+                "marginLeft": "8px"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

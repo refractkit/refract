@@ -4,6 +4,7 @@
 // "typography's `algorithm` function -> `scale` data where a curve reproduces it, otherwise written-out steps"; "0.1's harmony variants (`colors.brand.complement`) -> the promoted palettes".
 import { isObj } from "../path.js";
 import { modeRows } from "./colour-modes.js";
+import { useBreakpoints } from "./breakpoint-order.js";
 import { colourToken, reachedTones } from "./values-colour.js";
 import type { ColourEnv, Handled } from "./values-colour.js";
 import { plainToken } from "./values-plain.js";
@@ -24,6 +25,7 @@ const isStructure = (domain: string, name: string): boolean => domain === "layou
 export const values: Pass = {
   name: "values",
   run(ctx) {
+    useBreakpoints(ctx.old["breakpoints"]);
     const reached = reachedTones(ctx.old);
     for (const domain of TOKEN_DOMAINS) {
       const tokens = ctx.old[domain];

@@ -1,6 +1,8 @@
 // 0.1 condition keys → 0.2 conditions (step 217, ADR 0004 decisions 4, 5, 7; Q1185; P5's `stateAtom`, scratch/probes-0.2/p5-migration/convert.mjs). A 0.1 state is a CSS state, an aria state, a data
 // attribute, a direction or a reader setting (0.1's "Recipes and states"); 0.2 names a core state in camelCase, an aria form that a core state holds by that state (one spelling, C21), any other aria or data
 // attribute as `aria` / `data`, a direction and a reader setting as `env`. A 0.1 `within` is placed by the caller (the component's axis map, Q1226); a state no core state holds is an alias (Q1225).
+import { isKnownBreakpoint, isZeroBreakpoint, nextBreakpoint } from "./breakpoint-order.js";
+export { DEFAULT_BREAKPOINTS, isZeroBreakpoint, nextBreakpoint, useBreakpoints } from "./breakpoint-order.js";
 import { ARIA_ATTRIBUTE_STATE, CORE_BANDS, STATE_ARIA } from "@theme-registry/refract/build";
 import { isObj } from "../path.js";
 import { canon } from "./emit.js";
@@ -45,22 +47,45 @@ export function modeCondition(m: unknown): Dict | undefined {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-// 0.1's breakpoints in ascending order (its defaults when the theme has none): `query: "max"` reaches up to the next one (0.1 printed `max-width: <next> - 0.02px`).
-export const DEFAULT_BREAKPOINTS: Record<string, number> = { xs: 0, sm: 576, md: 768, lg: 992, xl: 1280 };
-let ORDER: string[] = Object.keys(DEFAULT_BREAKPOINTS);
-/** Sets the breakpoint order from a 0.1 theme's `breakpoints` (the components pass calls it once per run). */
-export function useBreakpoints(bps: unknown): void {
-  const b = (typeof bps === "object" && bps !== null && !Array.isArray(bps) ? bps : DEFAULT_BREAKPOINTS) as Record<string, unknown>;
-  ORDER = Object.entries(b).filter(([, v]) => typeof v === "number").sort(([, x], [, y]) => (x as number) - (y as number)).map(([k]) => k);
+// 0.1's containers: the sizes of each, in ascending order (a container condition reaches the next size up with `max`, as a breakpoint does).
+let CONTAINERS: Record<string, string[]> = {};
+/** Sets the container sizes from a 0.1 theme's `containers` (the components pass calls it once per run). */
+export function useContainers(containers: unknown): void {
+  CONTAINERS = {};
+  if (!isObj(containers)) return;
+  for (const [name, c] of Object.entries(containers)) {
+    const sizes = isObj(c) ? c["sizes"] : undefined;
+    if (isObj(sizes)) CONTAINERS[name] = Object.entries(sizes).filter(([, v]) => typeof v === "number").sort(([, x], [, y]) => (x as number) - (y as number)).map(([k]) => k);
+  }
+}
+/**
+ * A 0.1 container entry (`container`, `size`, `query`) as 0.2's `if.container`, `{ <name>: <at> }`. 0.1's default query is min (the size and up), which is the bare size; `max` reaches up to the next size (`{ max: <next> }`, none for
+ * the widest) and `exact` is the size's own range (`{ only }`). `undefined` for a container or size the theme does not declare, or a `max` with no upper end.
+ */
+export function containerCondition(container: unknown, size: unknown, query: unknown): Dict | undefined {
+  if (typeof container !== "string" || typeof size !== "string") return undefined;
+  const order = Object.prototype.hasOwnProperty.call(CONTAINERS, container) ? CONTAINERS[container] : undefined;
+  if (order === undefined || !order.includes(size)) return undefined;
+  if (query === undefined || query === "min") return { [container]: size };
+  if (query === "exact") return { [container]: { only: size } };
+  if (query !== "max") return undefined;
+  const next = order[order.indexOf(size) + 1];
+  return next === undefined ? undefined : { [container]: { max: next } };
 }
 
 /** A 0.1 breakpoint entry's `at`: `query` min (from the breakpoint up), max (0.1: up to the next breakpoint, so 0.2's `{ max: <next> }`, none for the last one), or exact, 0.1's default for a recipe (the breakpoint's own range). `undefined`: no condition. */
 export function atCondition(breakpoint: string, query: unknown): unknown {
+  // the zero-width breakpoint is not written (Q1266): from it up is every width (the base), its own window and a max reach up to the next breakpoint
+  if (isZeroBreakpoint(breakpoint)) {
+    if (query === "min") return undefined;
+    const next = nextBreakpoint(breakpoint);
+    return next === undefined ? undefined : { max: next };
+  }
   if (query === "min") return breakpoint;
   if (query === "max") {
-    const i = ORDER.indexOf(breakpoint);
-    if (i < 0) return { max: breakpoint };
-    return i + 1 < ORDER.length ? { max: ORDER[i + 1] } : undefined;
+    if (!isKnownBreakpoint(breakpoint)) return { max: breakpoint };
+    const next = nextBreakpoint(breakpoint);
+    return next === undefined ? undefined : { max: next };
   }
   return { only: breakpoint };
 }
@@ -269,7 +294,11 @@ export function entryCondition(e: Dict, opts: CondOpts = {}): ConditionResult {
     swap = e["variant"];
   }
   if (e["orientation"] !== undefined) return { ok: false, why: "an orientation condition" };
-  if (e["container"] !== undefined) return { ok: false, why: "a container condition" };
+  let container: Dict | undefined;
+  if (e["container"] !== undefined) {
+    container = containerCondition(e["container"], e["size"], e["query"]);
+    if (container === undefined) return { ok: false, why: typeof e["container"] !== "string" || typeof e["size"] !== "string" ? "a container condition with no container or size" : `the container condition ${JSON.stringify(e["container"])} ${JSON.stringify(e["size"])}${e["query"] === undefined ? "" : ` (${JSON.stringify(e["query"])})`}: the theme's containers declare no such size, or it has no upper end`, fix: "declare the container and its sizes in `containers`, or write the entry by hand" };
+  }
   // an aria or data condition no core state holds is its alias, in the place 0.1 sorted it
   const placed = (s: string, c: Dict): Dict => (opts.aliases !== undefined ? opts.aliases.place(s, c) : c);
   let pseudo: string | undefined;
@@ -305,6 +334,7 @@ export function entryCondition(e: Dict, opts: CondOpts = {}): ConditionResult {
     const a = atCondition(e["breakpoint"], e["query"]);
     if (a !== undefined) cond["at"] = a;
   }
+  if (container !== undefined) cond["container"] = container;
   if (subject !== undefined) cond["within"] = subject;
   const target = typeof e["target"] === "string" ? e["target"] : undefined;
   // where 0.1 sorted the entry (its state, else its `has`'s state): the order checks compare it

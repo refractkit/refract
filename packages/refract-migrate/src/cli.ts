@@ -17,6 +17,9 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { build, formatMessage, parseJson } from "@theme-registry/refract/build";
 import type { Message } from "@theme-registry/refract/build";
 import { checkAxes, draftAxes } from "./axes.js";
+import { namingItems } from "./naming.js";
+import type { Naming } from "./naming.js";
+import { resolveConfig } from "@theme-registry/refract/config";
 import { migrateConfig, nearestPackage, scriptItems, withConfigKeys } from "./config.js";
 import { loadInput } from "./load.js";
 import { DEFAULT_DELTA_E, MigrateUsageError, migrate } from "./migrate.js";
@@ -333,6 +336,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   let next: string[] = [];
   let migratedPlan: import("./scopes.js").Plan | undefined;
   let migratedParent: import("./scopes.js").ParentInfo | undefined;
+  let naming: Naming | undefined;
   if (loaded.config !== undefined) {
     if (configPath === input || same(configPath, input)) return stop(`the config would replace the file being migrated (${configShown})`, "write --out <a file in another folder>");
     const others = ["refract.config.js", "refract.config.json"].filter((f) => present(join(dirname(outPath), f)));
@@ -343,6 +347,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
     next = migrated.next;
     migratedPlan = migrated.plan;
     migratedParent = migrated.parent;
+    naming = migrated.naming;
     items.push(...migrated.items);
     raw = withConfigKeys(raw, migrated.theme, items, named);
     for (const m of migrated.messages) {
@@ -389,6 +394,16 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
     } catch {
       // the parent could not be built here: the standing line of "Next steps" stands
     }
+  }
+  // the names the written theme prints that 0.1 printed another way (a mode's attribute, a container's class and name), with the prefix the build will use
+  naming ??= { was: "dt", now: resolveConfig(undefined, { ...(pkg?.json !== undefined && { packageJson: pkg.json as { name?: string } }) }).config?.prefix ?? "df" };
+  items.push(...namingItems(raw, naming, named));
+  for (const it of items) {
+    if (!/^(modes|containers)(\.|$)/.test(it.path)) continue;
+    const fill = (t: string): string => t.replace(/<prefix>-/g, naming!.now === "" ? "" : `${naming!.now}-`).replace(/<prefix>/g, naming!.now);
+    it.what = fill(it.what);
+    it.fix = fill(it.fix);
+    it.entries = it.entries.map(fill);
   }
   const ordered = orderItems(items);
   const report = renderReport({ file: named, items: ordered, colours: result.colours, rewrites: result.rewrites, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped: result.dropped, shades: result.shades, next });

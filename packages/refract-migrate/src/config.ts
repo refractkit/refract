@@ -11,6 +11,7 @@ import { OLD_ADAPTER_PACKAGES } from "./load.js";
 import type { OldConfig } from "./load.js";
 import { clone, isObj } from "./path.js";
 import { unitSlots } from "./units.js";
+import type { Naming } from "./naming.js";
 import { OLD_SCOPE_SELECTOR, entryItems, isGlobalScope, liveEntry, loadParent, parentItems, planScopes, renderEntry, scopeOf } from "./scopes.js";
 import type { ParentInfo, Plan } from "./scopes.js";
 import type { Dict, ItemKind, ReportItem } from "./types.js";
@@ -54,6 +55,8 @@ export interface ThemeKeys {
   keep?: string[];
   /** The `unit` of length slots (`layout.spacing` -> `rem`), from the 0.1 `units` option (step 220b). */
   units?: Record<string, string>;
+  /** What the targets' colour-scheme options say of the theme mode (step 221, Q1230): `bind` binds it to the OS query, `off` is `bind: false`. `lines` say where each came from. */
+  scheme?: { want: "bind" | "off"; lines: string[] };
 }
 
 export interface ConfigResult {
@@ -71,6 +74,8 @@ export interface ConfigResult {
   plan?: Plan;
   /** The parent, as loaded (a 0.2 theme's data is there for the added-tokens check). */
   parent: ParentInfo;
+  /** What 0.1 printed and what 0.2's prefix is, for the rename items of `naming.ts`. */
+  naming: Naming;
 }
 
 const item = (kind: ItemKind, path: string, file: string, what: string, fix: string, entries: string[] = []): ReportItem => ({ kind, path, source: { file }, what, fix, entries });
@@ -186,6 +191,9 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     if (unit === "em" || unit === "rem") {
       theme.queryUnit = unit;
       configDone.push(`queryUnit: ${text(unit)} in the theme (media.unit)`);
+      // 0.1 printed a container's thresholds in the same unit; 0.2 prints them in px whatever queryUnit says (a container query's em is the container's own font size)
+      const kept = isObj(i.raw) && isObj(i.raw["containers"]) ? Object.keys(i.raw["containers"]) : [];
+      if (kept.length > 0) items.push(item("done", "containers", file, `0.1 printed container thresholds in ${unit} with media.unit; 0.2 prints them in px whatever queryUnit says, the same widths (${kept.join(", ")})`, "", []));
     } else if (unit !== undefined && unit !== "px") items.push(item("unmigrated", "queryUnit", file, `the media unit ${JSON.stringify(unit)} is not px, em or rem`, "write queryUnit (\"px\", \"em\" or \"rem\") in the theme"));
     const base = num(media["baseFontSize"]);
     if (base !== undefined && base !== 16) classify("queryUnit", "config", "media", [], "config", [`media.baseFontSize was ${base}: em and rem queries are at 16px`]);
@@ -221,8 +229,13 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   const targets = Array.isArray(config["targets"]) ? (config["targets"] as unknown[]) : [];
   const instances: Instance[] = [];
   const prefixes: { from: number; use: string; value: string | undefined }[] = [];
+  /** 0.1's `classPrefix` and `modePrefix` of the targets that set one: the names 0.1 printed (the migrate CLI lists what moved, `naming.ts`). */
+  const classPrefixes: string[] = [];
+  const modePrefixes: string[] = [];
   const motion: { from: number; value: true | "scoped" }[] = [];
   const keep: string[] = [];
+  /** The colour-scheme option of each target that has one (`colorScheme` on css, `scheme` on styled-components): 0.1 followed the OS and took the attribute unless it was attribute-only. */
+  const schemes: { from: number; label: string; key: string; sc?: true; value: "light-dark" | "blocks" | "media" | "both" | "attribute" }[] = [];
   const stop = (k: number): string => `config.adapters[${k}]`;
 
   targets.forEach((t, k) => {
@@ -275,6 +288,8 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     if (use === "styled-components" && options["language"] !== "js") inst["js"] = false;
     for (const [key, v] of Object.entries(options)) {
       if (v === undefined || key === "language") continue;
+      if (key === "classPrefix" && typeof v === "string") classPrefixes.push(v);
+      if (key === "modePrefix" && typeof v === "string") modePrefixes.push(v);
       if (key === "prefix") prefixes.push({ from: k, use, value: typeof v === "string" ? v : undefined });
       else if (key === "inline") {
         if (v === true) inst["values"] = "baked";
@@ -285,7 +300,10 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
       } else if (key === "reducedMotion") {
         if (v === true || v === "scoped") motion.push({ from: k, value: v });
       } else if (key === "layer" || key === "colorFormat") continue; // the defaults below
-      else classify(path, "adapter", key, done);
+      else if ((key === "colorScheme" && (v === "light-dark" || v === "blocks")) || (key === "scheme" && (v === "media" || v === "both" || v === "attribute"))) {
+        schemes.push({ from: k, label, key, ...(use === "styled-components" && { sc: true as const }), value: v });
+        if (v === "blocks") done.push(`colorScheme: "blocks" is 0.1's default, and 0.2's theme mode follows the OS and takes data-<prefix>-theme with no setting`);
+      } else classify(path, "adapter", key, done);
     }
     // defaults that changed with no key to show it (Q1240)
     const printsCss = use === "css" || use === "scss";
@@ -304,6 +322,31 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     if ((use === "css" || use === "scss" || use === "styled-components") && options["prefix"] === undefined) prefixes.push({ from: k, use, value: undefined });
     instances.push({ use, fields: inst, from: k, ...(outAbs !== undefined && { outAbs }) });
   });
+
+  // ---- the colour scheme: 0.1's css `colorScheme: "light-dark"` and styled-components `scheme` are the theme mode's binding to the OS in 0.2 (Q1230)
+  const explicit = new Set(schemes.map((x) => x.from));
+  const follows = (x: (typeof schemes)[number]): boolean => x.value !== "attribute";
+  // a css, scss or styled-components target with no option followed the OS (css's blocks and styled-components' media are the defaults)
+  const implicit = instances.filter((x) => ["css", "scss", "styled-components"].includes(x.use) && !explicit.has(x.from));
+  const attrOnly = schemes.filter((x) => !follows(x));
+  const binds = schemes.filter((x) => follows(x) && x.value !== "blocks");
+  const schemeLine = (x: (typeof schemes)[number]): string =>
+    x.value === "light-dark"
+      ? `${x.label}: colorScheme "light-dark": 0.2 prints no light-dark(): each dark value is a block under the OS query and under data-<prefix>-theme, and the attribute beats the OS as color-scheme did`
+      : x.value === "media"
+        ? `${x.label}: scheme "media": the OS decides; 0.2's theme mode also takes data-<prefix>-theme, which 0.1's media-only recipes ignored`
+        : x.value === "both"
+          ? `${x.label}: scheme "both": the OS and data-<prefix>-theme, as in 0.1`
+          : `${x.label}: scheme "attribute": 0.1 set the theme from [data-theme] only and never read the OS; 0.2's theme mode follows the OS unless it is told not to, so bind is off (the attribute is data-<prefix>-theme)${x.sc ? "; 0.1's token variables in the styled-components GlobalStyle obeyed the same scheme (attribute blocks only, no prefers-color-scheme block), so bind: false keeps them as they were" : ""}`;
+  if (attrOnly.length > 0 && (binds.length > 0 || implicit.length > 0 || schemes.some((x) => x.value === "blocks")))
+    items.push(item("adapter", "modes.theme", file, "the targets disagree on the theme mode: some follow the OS (prefers-color-scheme) and some are attribute-only, and 0.2 has one theme mode for every output", "0.2 binds the theme mode to the OS by default, so every output follows it (nothing is written): write modes.theme.bind: false in the theme to make the theme mode attribute-only for every output", [...attrOnly.map(schemeLine), ...binds.map(schemeLine)]));
+  else if (attrOnly.length > 0) theme.scheme = { want: "off", lines: attrOnly.map(schemeLine) };
+  else if (binds.length > 0) theme.scheme = { want: "bind", lines: binds.map(schemeLine) };
+
+  // ---- `theme.media`: the styled-components output had it (`theme.media.md.min`, `theme.media.min("md")`, `max`, `between`, `exact`); it is code that calls the generated helpers, not theme (Q1229)
+  const scTargets = instances.filter((x) => x.use === "styled-components");
+  if (scTargets.length > 0)
+    items.push(item("call-site", "theme.media", file, "0.1's styled-components output put media helpers on the theme (theme.media.min(\"md\"), theme.media.md.min, max, between, exact), and code that calls them is not migrated", "import media from the generated theme file and call media.up(name) for 0.1's min (from the breakpoint up), media.only(name) for exact (the breakpoint up to the next one), media.down(name) for below a breakpoint (0.1's max(name) reached up to the next breakpoint, so write media.down(<the next breakpoint>) for the same query) and media.between(a, b) from a up to below b", scTargets.map((x) => `target ${x.from} (${typeof x.fields["name"] === "string" ? `${x.fields["name"]}, ` : ""}styled-components)`)));
 
   // ---- names: a second instance of one adapter needs a name of its own, made from its outDir when 0.1's target had none
   const seen = new Map<string, number>();
@@ -477,7 +520,13 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     const where = landing.get(x) ?? defaultOut;
     next.push(`${typeof x.fields["name"] === "string" ? `${x.fields["name"]} (${x.use})` : x.use} prints into ${landed(posix(relative(i.outDir, where)))}; its files are named as 0.2 names them, so imports of 0.1's files are call sites to update`);
   }
-  return { text: lines.join("\n"), items, theme, instances, messages, next, ...(plan !== undefined && { plan }), parent: parentInfo };
+  const naming: Naming = {
+    was: prefixes[0]?.value ?? OLD_DEFAULT_PREFIX,
+    ...(classPrefixes[0] !== undefined && { classPrefix: classPrefixes[0] }),
+    ...(modePrefixes[0] !== undefined && { modePrefix: modePrefixes[0] }),
+    now: resolved.config?.prefix ?? prefix ?? "df",
+  };
+  return { text: lines.join("\n"), items, theme, instances, messages, next, ...(plan !== undefined && { plan }), parent: parentInfo, naming };
 }
 
 /** `refract build` as a script runs it: bare, through npx, pnpm (exec) or yarn, or by the library's package name. */
@@ -505,13 +554,35 @@ export function scriptItems(pkg: { file: string; json: Dict } | undefined, shown
   return out;
 }
 
+/** Whether the written theme uses the theme mode: a token's `modes` table, a `mode` condition or a `sets` that names `theme` (the registry's own `modes` key does not count: it only adjusts a mode). */
+function usesThemeMode(tree: Dict): boolean {
+  const walk = (node: unknown): boolean => {
+    if (Array.isArray(node)) return node.some(walk);
+    if (!isObj(node)) return false;
+    return Object.entries(node).some(([k, v]) => ((k === "modes" || k === "mode" || k === "sets") && isObj(v) && "theme" in v) || walk(v));
+  };
+  return Object.entries(tree).some(([k, v]) => k !== "modes" && walk(v));
+}
+
 /** The migrated theme with the keys the config held: `extends`, `queryUnit`, `rootSize` after `format`, `globals.reducedMotion`, and `utilities.keep`. A key the migrated theme already has is not replaced: it is listed. */
 export function withConfigKeys(raw: Dict, t: ThemeKeys, items: ReportItem[], file: string): Dict {
   const out: Dict = {};
   const put = (k: string, v: unknown): void => void Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true });
   const has = (k: string): boolean => Object.prototype.hasOwnProperty.call(raw, k);
   if (has("format")) put("format", raw["format"]);
-  const keys: [string, unknown][] = [["extends", t.extends], ["queryUnit", t.queryUnit], ["rootSize", t.rootSize]];
+  // the colour-scheme options (Q1230): the theme mode's binding, written when the theme uses a theme mode
+  let themeMode: Dict | undefined;
+  if (t.scheme !== undefined) {
+    if (!usesThemeMode(raw)) items.push(item("done", "modes.theme", file, "the theme uses no theme mode (no token, condition or pair names a theme value), so there is nothing to bind", "", t.scheme.lines));
+    // 0.2's theme mode follows the OS with no setting (ADR 0003 decision 1), so a theme that followed it in 0.1 writes nothing (Q1268)
+    else if (t.scheme.want === "bind") items.push(item("done", "modes.theme", file, "the theme mode follows the OS (prefers-color-scheme: dark) and takes data-<prefix>-theme above it, as in 0.1: that is 0.2's default, so nothing is written", "", t.scheme.lines));
+    else if (has("modes") && !(isObj(raw["modes"]) && !("theme" in raw["modes"]))) items.push(item("unmigrated", "modes.theme", file, "the theme mode's binding (bind: false) is not written: the theme's modes already has a theme entry, or is not a map", "write modes.theme.bind: false in the theme by hand", t.scheme.lines));
+    else {
+      themeMode = { bind: false };
+      items.push(item("adapter", "modes.theme", file, "the theme mode is attribute-only: modes.theme.bind is false, so the OS is not followed and data-<prefix>-theme alone sets it (0.2 binds the theme mode to the OS unless told not to)", "write modes.theme.bind: { dark: \"(prefers-color-scheme: dark)\" } to follow the OS again", t.scheme.lines));
+    }
+  }
+  const keys: [string, unknown][] = [["extends", t.extends], ["queryUnit", t.queryUnit], ["rootSize", t.rootSize], ...(themeMode !== undefined && !has("modes") ? [["modes", { theme: themeMode }] as [string, unknown]] : [])];
   for (const [k, v] of keys) {
     if (v === undefined) continue;
     if (has(k)) items.push(item("unmigrated", k, file, `the config's ${k === "extends" ? "parent" : k === "queryUnit" ? "media.unit" : "baseFontSize"} (${JSON.stringify(v)}) is not written: the theme already has ${k}`, `merge them by hand: write ${k} once in the theme`));
@@ -520,7 +591,7 @@ export function withConfigKeys(raw: Dict, t: ThemeKeys, items: ReportItem[], fil
   const keepAt = (u: unknown): boolean => isObj(u) && !Object.prototype.hasOwnProperty.call(u, "keep");
   for (const [k, v] of Object.entries(raw)) {
     if (k === "format") continue;
-    put(k, k === "utilities" && t.keep !== undefined && keepAt(v) ? { ...(v as Dict), keep: t.keep } : v);
+    put(k, k === "utilities" && t.keep !== undefined && keepAt(v) ? { ...(v as Dict), keep: t.keep } : k === "modes" && themeMode !== undefined && isObj(v) ? { theme: themeMode, ...v } : v);
   }
   if (t.keep !== undefined) {
     if (!has("utilities")) put("utilities", { keep: t.keep });

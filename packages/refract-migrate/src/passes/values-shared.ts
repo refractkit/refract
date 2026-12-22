@@ -2,6 +2,7 @@
 // value forms of 0.1 (a tuple, a `{ ref }`, a colour function), a token's `modes` array as 0.2's table (ADR 0002 decision 5) and its `responsive` list as `when` entries.
 import { clone, isObj } from "../path.js";
 import { toHex } from "../colour.js";
+import { isZeroBreakpoint, nextBreakpoint } from "./breakpoint-order.js";
 import type { Ctx, Dict, Dropped, ItemKind, Segment } from "../types.js";
 
 export type Ref = { ref: string };
@@ -174,7 +175,14 @@ export function whenList(entries: unknown, valueOf: (v: unknown) => unknown, dom
     for (const k of Object.keys(e)) if (!["breakpoint", "query", "base", "variant", "target"].includes(k)) return undefined;
     const bp = e["breakpoint"];
     // 0.1 printed a token's breakpoint value in the breakpoint's own window (its default query is exact): `only`; min is from the breakpoint up, max up to it (Q1263)
-    const entry: Dict = { if: { at: e["query"] === "max" ? { max: bp } : e["query"] === "min" ? bp : { only: bp } }, value };
+    // the zero-width breakpoint is not written (Q1266): its own window is up to the next breakpoint; from it up or below it has no `when` form, so the list stays and is listed
+    let at: unknown = e["query"] === "max" ? { max: bp } : e["query"] === "min" ? bp : { only: bp };
+    if (isZeroBreakpoint(bp)) {
+      const next = nextBreakpoint(bp);
+      if (e["query"] === "min" || e["query"] === "max" || next === undefined) return undefined;
+      at = { max: next };
+    }
+    const entry: Dict = { if: { at }, value };
     if (e["target"] === undefined) when.push(entry);
     else if (typeof e["target"] === "string") (targeted.get(e["target"]) ?? targeted.set(e["target"], []).get(e["target"])!).push(entry);
     else return undefined;

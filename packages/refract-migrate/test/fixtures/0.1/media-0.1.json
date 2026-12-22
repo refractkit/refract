@@ -1,0 +1,103 @@
+{
+ "defaultBreakpoints": {
+  "xs": 0,
+  "sm": 576,
+  "md": 768,
+  "lg": 992,
+  "xl": 1280
+ },
+ "px": {
+  "css": ":root {\n  --df-colors-ink: rgb(14, 17, 23);\n  --df-colors-ink-light: rgb(37, 40, 47);\n  --df-colors-ink-lighter: rgb(62, 65, 73);\n  --df-colors-ink-dark: rgb(1, 1, 4);\n  --df-colors-ink-darker: rgb(0, 0, 0);\n  --df-colors-surface: rgb(255, 255, 255);\n  --df-colors-surface-light: rgb(255, 255, 255);\n  --df-colors-surface-lighter: rgb(255, 255, 255);\n  --df-colors-surface-dark: rgb(222, 222, 222);\n  --df-colors-surface-darker: rgb(190, 190, 190);\n  --df-layout-spacing: 4px;\n  --df-layout-spacing-sm: 2px;\n  --df-layout-spacing-md: 4px;\n  --df-layout-spacing-lg: 6px;\n  --df-layout-spacing-none: 0px;\n}\n\n@media (min-width: 768px) {\n  :root {\n    --df-layout-spacing: 8px;\n  }\n}\n\n:root {\n  --df-layout-container-inset: var(--df-layout-spacing);\n}\n.df-cq-card {\n  container-type: inline-size;\n  container-name: card;\n}\n\n.df-cq-mainnav {\n  container-type: size;\n  container-name: mainNav;\n}\n\n.df-layout-container {\n  box-sizing: border-box;\n  width: 100%;\n  margin-inline: auto;\n  padding-inline: var(--df-layout-container-inset);\n  max-width: 576px;\n}\n\n@media (min-width: 768px) {\n  .df-layout-container {\n    max-width: 768px;\n  }\n}\n\n@media (min-width: 1024px) {\n  .df-layout-container {\n    max-width: 1024px;\n  }\n}\n\n.df-components-card-root {\n  display: block;\n}\n\n@media (min-width: 576px) {\n  .df-components-card-root {\n    line-height: 1.2;\n  }\n}\n\n@media (min-width: 768px) and (max-width: 1023.98px) {\n  .df-components-card-root {\n    padding-top: 2px;\n  }\n}\n\n@media (max-width: 1023.98px) {\n  .df-components-card-root {\n    padding-bottom: 3px;\n  }\n}\n\n@container card (min-width: 440px) {\n  .df-components-card-root {\n    display: grid;\n  }\n}\n\n@container card (max-width: 439.98px) {\n  .df-components-card-root {\n    gap: 1px;\n  }\n}\n\n@container card (min-width: 440px) and (max-width: 639.98px) {\n  .df-components-card-root {\n    margin: 0;\n  }\n}\n\n.df-components-nav-root {\n  display: flex;\n}\n\n@container mainNav (min-width: 100px) {\n  .df-components-nav-root {\n    color: red;\n  }\n}",
+  "media": [
+   "(min-width: 768px) ",
+   "(min-width: 1024px) ",
+   "(min-width: 576px) ",
+   "(min-width: 768px) and (max-width: 1023.98px) ",
+   "(max-width: 1023.98px) "
+  ],
+  "container": [
+   "card (min-width: 440px) ",
+   "card (max-width: 439.98px) ",
+   "card (min-width: 440px) and (max-width: 639.98px) ",
+   "mainNav (min-width: 100px) "
+  ],
+  "anchors": [
+   "df-cq-card",
+   "df-cq-mainnav"
+  ],
+  "containerNames": [
+   "card",
+   "mainNav"
+  ]
+ },
+ "em": {
+  "css": ":root {\n  --df-colors-ink: rgb(14, 17, 23);\n  --df-colors-ink-light: rgb(37, 40, 47);\n  --df-colors-ink-lighter: rgb(62, 65, 73);\n  --df-colors-ink-dark: rgb(1, 1, 4);\n  --df-colors-ink-darker: rgb(0, 0, 0);\n  --df-colors-surface: rgb(255, 255, 255);\n  --df-colors-surface-light: rgb(255, 255, 255);\n  --df-colors-surface-lighter: rgb(255, 255, 255);\n  --df-colors-surface-dark: rgb(222, 222, 222);\n  --df-colors-surface-darker: rgb(190, 190, 190);\n  --df-layout-spacing: 4px;\n  --df-layout-spacing-sm: 2px;\n  --df-layout-spacing-md: 4px;\n  --df-layout-spacing-lg: 6px;\n  --df-layout-spacing-none: 0px;\n}\n\n@media (min-width: 48em) {\n  :root {\n    --df-layout-spacing: 8px;\n  }\n}\n\n:root {\n  --df-layout-container-inset: var(--df-layout-spacing);\n}\n.df-cq-card {\n  container-type: inline-size;\n  container-name: card;\n}\n\n.df-cq-mainnav {\n  container-type: size;\n  container-name: mainNav;\n}\n\n.df-layout-container {\n  box-sizing: border-box;\n  width: 100%;\n  margin-inline: auto;\n  padding-inline: var(--df-layout-container-inset);\n  max-width: 36em;\n}\n\n@media (min-width: 48em) {\n  .df-layout-container {\n    max-width: 48em;\n  }\n}\n\n@media (min-width: 64em) {\n  .df-layout-container {\n    max-width: 64em;\n  }\n}\n\n.df-components-card-root {\n  display: block;\n}\n\n@media (min-width: 36em) {\n  .df-components-card-root {\n    line-height: 1.2;\n  }\n}\n\n@media (min-width: 48em) and (max-width: 63.9988em) {\n  .df-components-card-root {\n    padding-top: 2px;\n  }\n}\n\n@media (max-width: 63.9988em) {\n  .df-components-card-root {\n    padding-bottom: 3px;\n  }\n}\n\n@container card (min-width: 27.5em) {\n  .df-components-card-root {\n    display: grid;\n  }\n}\n\n@container card (max-width: 27.4988em) {\n  .df-components-card-root {\n    gap: 1px;\n  }\n}\n\n@container card (min-width: 27.5em) and (max-width: 39.9988em) {\n  .df-components-card-root {\n    margin: 0;\n  }\n}\n\n.df-components-nav-root {\n  display: flex;\n}\n\n@container mainNav (min-width: 6.25em) {\n  .df-components-nav-root {\n    color: red;\n  }\n}",
+  "media": [
+   "(min-width: 48em) ",
+   "(min-width: 64em) ",
+   "(min-width: 36em) ",
+   "(min-width: 48em) and (max-width: 63.9988em) ",
+   "(max-width: 63.9988em) "
+  ],
+  "container": [
+   "card (min-width: 27.5em) ",
+   "card (max-width: 27.4988em) ",
+   "card (min-width: 27.5em) and (max-width: 39.9988em) ",
+   "mainNav (min-width: 6.25em) "
+  ],
+  "anchors": [
+   "df-cq-card",
+   "df-cq-mainnav"
+  ],
+  "containerNames": [
+   "card",
+   "mainNav"
+  ]
+ },
+ "rem": {
+  "css": ":root {\n  --df-colors-ink: rgb(14, 17, 23);\n  --df-colors-ink-light: rgb(37, 40, 47);\n  --df-colors-ink-lighter: rgb(62, 65, 73);\n  --df-colors-ink-dark: rgb(1, 1, 4);\n  --df-colors-ink-darker: rgb(0, 0, 0);\n  --df-colors-surface: rgb(255, 255, 255);\n  --df-colors-surface-light: rgb(255, 255, 255);\n  --df-colors-surface-lighter: rgb(255, 255, 255);\n  --df-colors-surface-dark: rgb(222, 222, 222);\n  --df-colors-surface-darker: rgb(190, 190, 190);\n  --df-layout-spacing: 4px;\n  --df-layout-spacing-sm: 2px;\n  --df-layout-spacing-md: 4px;\n  --df-layout-spacing-lg: 6px;\n  --df-layout-spacing-none: 0px;\n}\n\n@media (min-width: 48rem) {\n  :root {\n    --df-layout-spacing: 8px;\n  }\n}\n\n:root {\n  --df-layout-container-inset: var(--df-layout-spacing);\n}\n.df-cq-card {\n  container-type: inline-size;\n  container-name: card;\n}\n\n.df-cq-mainnav {\n  container-type: size;\n  container-name: mainNav;\n}\n\n.df-layout-container {\n  box-sizing: border-box;\n  width: 100%;\n  margin-inline: auto;\n  padding-inline: var(--df-layout-container-inset);\n  max-width: 36rem;\n}\n\n@media (min-width: 48rem) {\n  .df-layout-container {\n    max-width: 48rem;\n  }\n}\n\n@media (min-width: 64rem) {\n  .df-layout-container {\n    max-width: 64rem;\n  }\n}\n\n.df-components-card-root {\n  display: block;\n}\n\n@media (min-width: 36rem) {\n  .df-components-card-root {\n    line-height: 1.2;\n  }\n}\n\n@media (min-width: 48rem) and (max-width: 63.9988rem) {\n  .df-components-card-root {\n    padding-top: 2px;\n  }\n}\n\n@media (max-width: 63.9988rem) {\n  .df-components-card-root {\n    padding-bottom: 3px;\n  }\n}\n\n@container card (min-width: 27.5rem) {\n  .df-components-card-root {\n    display: grid;\n  }\n}\n\n@container card (max-width: 27.4988rem) {\n  .df-components-card-root {\n    gap: 1px;\n  }\n}\n\n@container card (min-width: 27.5rem) and (max-width: 39.9988rem) {\n  .df-components-card-root {\n    margin: 0;\n  }\n}\n\n.df-components-nav-root {\n  display: flex;\n}\n\n@container mainNav (min-width: 6.25rem) {\n  .df-components-nav-root {\n    color: red;\n  }\n}",
+  "media": [
+   "(min-width: 48rem) ",
+   "(min-width: 64rem) ",
+   "(min-width: 36rem) ",
+   "(min-width: 48rem) and (max-width: 63.9988rem) ",
+   "(max-width: 63.9988rem) "
+  ],
+  "container": [
+   "card (min-width: 27.5rem) ",
+   "card (max-width: 27.4988rem) ",
+   "card (min-width: 27.5rem) and (max-width: 39.9988rem) ",
+   "mainNav (min-width: 6.25rem) "
+  ],
+  "anchors": [
+   "df-cq-card",
+   "df-cq-mainnav"
+  ],
+  "containerNames": [
+   "card",
+   "mainNav"
+  ]
+ },
+ "media-defaults": {
+  "css": ":root {\n  --df-colors-ink: rgb(14, 17, 23);\n  --df-colors-ink-light: rgb(37, 40, 47);\n  --df-colors-ink-lighter: rgb(62, 65, 73);\n  --df-colors-ink-dark: rgb(1, 1, 4);\n  --df-colors-ink-darker: rgb(0, 0, 0);\n}\n.df-components-card-root {\n  display: block;\n}\n\n@media (min-width: 576px) {\n  .df-components-card-root {\n    line-height: 1.2;\n  }\n}\n\n@media (min-width: 992px) and (max-width: 1279.98px) {\n  .df-components-card-root {\n    padding-top: 2px;\n  }\n}\n\n@media (max-width: 991.98px) {\n  .df-components-card-root {\n    padding-bottom: 3px;\n  }\n}\n\n@media (min-width: 1280px) {\n  .df-components-card-root {\n    margin-top: 4px;\n  }\n}\n\n@media (min-width: 0px) and (max-width: 575.98px) {\n  .df-components-card-root {\n    column-gap: 5px;\n  }\n}\n\n@media (min-width: 0px) {\n  .df-components-card-root {\n    row-gap: 6px;\n  }\n}\n\n@media (max-width: 575.98px) {\n  .df-components-card-root {\n    margin-bottom: 7px;\n  }\n}\n\n@media (min-width: 576px) and (max-width: 767.98px) {\n  .df-components-card-root {\n    margin-left: 8px;\n  }\n}"
+ },
+ "media-zero": {
+  "css": ":root {\n  --df-colors-ink: rgb(14, 17, 23);\n  --df-colors-ink-light: rgb(37, 40, 47);\n  --df-colors-ink-lighter: rgb(62, 65, 73);\n  --df-colors-ink-dark: rgb(1, 1, 4);\n  --df-colors-ink-darker: rgb(0, 0, 0);\n}\n.df-components-card-root {\n  display: block;\n}\n\n@media (min-width: 600px) {\n  .df-components-card-root {\n    line-height: 1.2;\n  }\n}\n\n@media (min-width: 1200px) and (max-width: 1499.98px) {\n  .df-components-card-root {\n    padding-top: 2px;\n  }\n}\n\n@media (max-width: 1199.98px) {\n  .df-components-card-root {\n    padding-bottom: 3px;\n  }\n}\n\n@media (min-width: 1500px) {\n  .df-components-card-root {\n    margin-top: 4px;\n  }\n}\n\n@media (min-width: 0px) and (max-width: 599.98px) {\n  .df-components-card-root {\n    column-gap: 5px;\n  }\n}\n\n@media (min-width: 0px) {\n  .df-components-card-root {\n    row-gap: 6px;\n  }\n}\n\n@media (max-width: 599.98px) {\n  .df-components-card-root {\n    margin-bottom: 7px;\n  }\n}\n\n@media (min-width: 600px) and (max-width: 899.98px) {\n  .df-components-card-root {\n    margin-left: 8px;\n  }\n}"
+ },
+ "classPrefix": {
+  "anchors": [
+   "ui-cq-card",
+   "ui-cq-mainnav"
+  ]
+ },
+ "modes": {
+  "attributes": [
+   "data-theme",
+   "data-density"
+  ],
+  "withModePrefix": [
+   "data-app-theme",
+   "data-app-density"
+  ]
+ }
+}

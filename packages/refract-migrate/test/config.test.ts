@@ -198,16 +198,16 @@ describe("3. every 0.1 option is rewritten or listed with core's table", () => {
     for (const k of ["helpers", "guide", "preview", "trimComponents"]) expect(done(0, "target", k), `target ${k}`).toBe(true);
     expect(decision(0, "target", "content")).toBe(true);
     for (const k of ["classPrefix", "naming", "layer", "shareVariantBase", "modePrefix"]) expect(done(0, "adapter", k), `css ${k}`).toBe(true);
-    expect(decision(0, "adapter", "colorScheme")).toBe(true);
+    // colorScheme and scheme are the theme mode's binding since step 221 (the mixed targets here are one `adapter` item on modes.theme; the theme has no theme mode, so nothing is bound)
+    expect(items.find((i) => i.kind === "adapter" && i.path === "modes.theme")!.entries).toEqual([expect.stringContaining('target 2 (sc, styled-components): scheme "attribute"'), expect.stringContaining('target 0 (css): colorScheme "light-dark"')]);
     expect(items.some((i) => i.path === at(0) && i.entries.some((e) => e.startsWith("colorFormat: 0.1 printed colours as hex")))).toBe(true);
     expect(theme["globals"]).toEqual({ reducedMotion: true }); // reducedMotion
     expect(theme["utilities"]).toEqual({ keep: ["acme-*"] }); // keep
     // target 1, scss
     for (const k of ["indent", "layer", "shareVariantBase", "modePrefix", "naming"]) expect(done(1, "adapter", k), `scss ${k}`).toBe(true);
-    expect(decision(1, "adapter", "colorScheme")).toBe(true);
+    expect(items.some((i) => i.kind === "done" && i.path === at(1) && i.entries.some((e) => e.startsWith('colorScheme: "blocks"')))).toBe(true);
     // target 2, styled-components
     for (const k of ["helpers", "classPrefix", "naming", "modePrefix"]) expect(done(2, k === "helpers" ? "target" : "adapter", k), `sc ${k}`).toBe(true);
-    expect(decision(2, "adapter", "scheme")).toBe(true);
     expect(config).toContain('// { use: "styled-components", name: "sc", out: "./sc", forcedColors: true },'); // language: "js" writes no js: false
     // target 3, json
     for (const k of ["refs", "indent"]) expect(done(3, "adapter", k), `json ${k}`).toBe(true);
@@ -301,7 +301,9 @@ describe("6. the changed defaults, the prefix and the report", () => {
     ok(migrate(dir, "every-key.config.ts"));
     const report = read(dir, "migrate-report.md");
     expect(report).toMatch(/\d+ decisions to make · .* · \d+ done ·/);
-    const done = report.slice(report.indexOf("## Done, nothing to do"), report.indexOf("## Not built yet"));
+    // the Done section runs to the next heading (the styled-components target's `theme.media` call-site item, step 221, is a section after it)
+    const from = report.indexOf("## Done, nothing to do");
+    const done = report.slice(from, report.indexOf("\n## ", from + 3));
     expect(done).toContain("- target 0 (css)");
     expect(done).not.toContain("- [ ]");
     expect(report.indexOf("## Done, nothing to do")).toBeGreaterThan(report.indexOf("## Decisions to make"));
