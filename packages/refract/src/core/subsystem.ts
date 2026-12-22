@@ -10,6 +10,7 @@ import type { LiteralResult } from "./grammar/literals.js";
 import { BASE_KINDS } from "./kinds.js";
 import { META } from "./grammar/meta.js";
 import { name, RESERVED, tokenName } from "./grammar/names.js";
+import { FLUID_NAMES } from "./grammar/reserved-names.js";
 import type { ReservedRow } from "./grammar/names.js";
 import { tokenNodes } from "./grammar/token.js";
 import type { Props, Slot, StepSpec } from "./grammar/token.js";
@@ -421,7 +422,7 @@ export interface KeyOptions {
   fluid?: boolean | "entry";
 }
 
-const NO_FLUID: ReservedRow = { names: ["fluid"], why: "a scaled length slot's key" };
+const NO_FLUID: ReservedRow = { names: FLUID_NAMES, why: "a scaled length slot's key" };
 
 /** A `unit` outside a slot's list, with the reason: em is letterSpacing's (it follows the font size); rem and px are the lengths' (rem follows `rootSize`). */
 const unitMessage = (units: readonly string[]) => (v: unknown): IssueText => {

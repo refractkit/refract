@@ -3,6 +3,7 @@ import { kebab } from "../names/index.js";
 import { str } from "../schema/builder.js";
 import type { IssueText, Path, StrNode } from "../schema/builder.js";
 import type { Code } from "../messages/codes.js";
+import { COLOUR_CHILD_NAMES, COLOUR_TOKEN_NAMES, DOMAIN_TOKEN_NAMES, MIXINS_NAMES, SCALE_SEED_CHILD_NAMES, VALUE_FORM_NAMES } from "./reserved-names.js";
 
 export interface ReservedRow {
   names: readonly string[];
@@ -27,7 +28,7 @@ const COLOR = 'colors.accent: { palette: "violet", base: 400 }';
 export const RESERVED = {
   /** A token or child name in a domain. */
   domainToken: {
-    names: ["base", "default", "modes", "when", "at", "ladder", "scale", "live", "unit"],
+    names: DOMAIN_TOKEN_NAMES,
     why: "a grammar key at that position",
     messages: {
       base: own("base", "a token's value key", 'colors.brand: { base: "#0a5" }'),
@@ -49,13 +50,13 @@ export const RESERVED = {
   },
   /** On colour tokens only. */
   colorToken: {
-    names: ["palette", "step", "harmony"],
+    names: COLOUR_TOKEN_NAMES,
     why: "a grammar key at that position",
     messages: { palette: own("palette", "a colour token's own key", COLOR), step: own("step", "a colour token's own key", COLOR), harmony: { problem: '"harmony" is a colour token\'s own key', fix: 'write it on the token, beside its base (colors.brand: { base: "#0a5", harmony: "complement" }); the members follow the token\'s modes, so a mode entry has none of its own' } },
   },
   /** In every domain: a value-form key would make its parent a value (Q518, Q528). */
   valueForm: {
-    names: ["ref", "modifiers", "join", "external", "var", "local", "literal"],
+    names: VALUE_FORM_NAMES,
     why: "a value-form key would make its parent a value",
     messages: {
       ref: valueForm("ref", 'colors.accent: { ref: "colors.violet.400" } is a token named accent'),
@@ -70,12 +71,12 @@ export const RESERVED = {
   /** Every name node, at every position. */
   everyName: { names: ["__proto__", "constructor", "prototype"], why: "a program reads a theme through plain objects" },
   /** A child name of a colour token. `colors.on` as a token is an ordinary name. */
-  colorChild: { names: ["on"], why: "the colour extra", messages: { on: own("on", "a colour token's own key", 'colors.brand: { base: "#0a5", on: "#fff" }') } },
+  colorChild: { names: COLOUR_CHILD_NAMES, why: "the colour extra", messages: { on: own("on", "a colour token's own key", 'colors.brand: { base: "#0a5", on: "#fff" }') } },
   /** A token name in a domain (the domain's mixins key; a prop of the domain, so the clash rule covers it). */
-  mixins: { names: ["mixins"], why: "the domain's mixins key" },
+  mixins: { names: MIXINS_NAMES, why: "the domain's mixins key" },
   /** A child of a scale seed. */
   scaleSeedChild: {
-    names: ["ratio", "px"],
+    names: SCALE_SEED_CHILD_NAMES,
     why: "a generated child token of a live scale",
     messages: {
       ratio: { problem: '"ratio" is generated: a live scale makes the child token ratio from the scale, and no token of that name is written', fix: 'write the ratio in the scale (scale: { ratio: 1.5 }, or scale: "perfect-fifth"): the scale.ratio key is the input, the token is generated' },

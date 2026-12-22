@@ -1,0 +1,17 @@
+{
+  "spacing": {
+    "md": {
+      "$type": "dimension",
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.figma": {
+          "variableId": "VariableID:1:17",
+          "hiddenFromPublishing": false
+        }
+      }
+    }
+  }
+}

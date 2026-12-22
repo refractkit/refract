@@ -1,0 +1,218 @@
+{
+  "color": {
+    "brand": {
+      "600": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1686,
+            0.3725,
+            0.851
+          ],
+          "alpha": 1,
+          "hex": "#2b5fd9"
+        },
+        "$extensions": {
+          "com.figma": {
+            "variableId": "VariableID:1:1",
+            "hiddenFromPublishing": false
+          }
+        }
+      }
+    },
+    "surface": {
+      "base": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1,
+            1,
+            1
+          ],
+          "alpha": 1,
+          "hex": "#ffffff"
+        },
+        "$extensions": {
+          "com.figma": {
+            "variableId": "VariableID:1:2",
+            "hiddenFromPublishing": false
+          }
+        }
+      }
+    },
+    "action": {
+      "$type": "color",
+      "$value": "{color.brand.600}",
+      "$extensions": {
+        "com.figma": {
+          "variableId": "VariableID:1:3",
+          "hiddenFromPublishing": false
+        }
+      }
+    }
+  },
+  "spacing": {
+    "4": {
+      "$type": "number",
+      "$value": 16,
+      "$extensions": {
+        "com.figma": {
+          "variableId": "VariableID:1:4",
+          "hiddenFromPublishing": false
+        }
+      }
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.figma": {
+          "variableId": "VariableID:1:5",
+          "hiddenFromPublishing": false
+        }
+      }
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.figma": {
+          "variableId": "VariableID:1:6",
+          "hiddenFromPublishing": false
+        }
+      }
+    }
+  },
+  "radius": {
+    "sm": {
+      "$type": "dimension",
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.figma": {
+          "variableId": "VariableID:1:7",
+          "hiddenFromPublishing": false
+        }
+      }
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.figma": {
+          "variableId": "VariableID:1:8",
+          "hiddenFromPublishing": false
+        }
+      }
+    }
+  },
+  "font-size": {
+    "sm": {
+      "$type": "dimension",
+      "$value": {
+        "value": 14,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.figma": {
+          "variableId": "VariableID:1:9",
+          "hiddenFromPublishing": false
+        }
+      }
+    },
+    "base": {
+      "$type": "dimension",
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.figma": {
+          "variableId": "VariableID:1:10",
+          "hiddenFromPublishing": false
+        }
+      }
+    }
+  },
+  "line-height": {
+    "body": {
+      "$type": "dimension",
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.figma": {
+          "variableId": "VariableID:1:11",
+          "hiddenFromPublishing": false
+        }
+      }
+    }
+  },
+  "typography": {
+    "body": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Inter",
+        "fontSize": "{font-size.base}",
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "$extensions": {
+        "com.figma": {
+          "variableId": "VariableID:1:12",
+          "hiddenFromPublishing": false
+        }
+      }
+    }
+  },
+  "misc": {
+    "thing": {
+      "$type": "dimension",
+      "$value": {
+        "value": 7,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.figma": {
+          "variableId": "VariableID:1:13",
+          "hiddenFromPublishing": false
+        }
+      }
+    }
+  },
+  "gap": {
+    "radius": {
+      "tight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 2,
+          "unit": "px"
+        },
+        "$extensions": {
+          "com.figma": {
+            "variableId": "VariableID:1:14",
+            "hiddenFromPublishing": false
+          }
+        }
+      }
+    }
+  }
+}

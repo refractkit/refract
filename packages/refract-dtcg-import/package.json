@@ -32,6 +32,9 @@
     "/dist"
   ],
   "sideEffects": false,
+  "engines": {
+    "node": ">=22.18"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -54,6 +57,7 @@
     "@rollup/plugin-terser": "^0.4.4",
     "@rollup/plugin-typescript": "^11.1.6",
     "@theme-registry/refract": "workspace:*",
+    "@theme-registry/refract-css": "workspace:*",
     "@theme-registry/theme-fixtures": "workspace:*",
     "@types/node": "^24",
     "rimraf": "^5.0.5",

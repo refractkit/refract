@@ -110,8 +110,6 @@ describe("what it cannot read is a message", () => {
     expect(fromDTCG({ files: {} }).messages.map((m) => m.code)).toEqual(["import.no-resolver"]);
     const resolver = { version: "2025.10", sets: { base: { sources: [{ $ref: "tokens.json" }] } }, resolutionOrder: [{ $ref: "#/sets/base" }], $extensions: { "com.refractkit.profile": { version: 2 } } };
     expect(fromDTCG({ files: { "resolver.json": resolver } }).messages.map((m) => m.code)).toEqual(["import.missing-file"]);
-    const { $extensions: _e, ...bare } = resolver;
-    expect(fromDTCG({ files: { "resolver.json": bare, "tokens.json": {} } }).messages.map((m) => m.code)).toEqual(["import.no-profile"]);
   });
 
   it("the file is not what Refract wrote: bad JSON, not an object, no base set, another profile version", () => {

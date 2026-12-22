@@ -232,6 +232,9 @@ importers:
       '@theme-registry/refract':
         specifier: workspace:*
         version: link:../refract
+      '@theme-registry/refract-css':
+        specifier: workspace:*
+        version: link:../refract-css
       '@theme-registry/theme-fixtures':
         specifier: workspace:*
         version: link:../theme-fixtures

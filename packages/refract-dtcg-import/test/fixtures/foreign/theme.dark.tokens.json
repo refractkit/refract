@@ -1,0 +1,25 @@
+{
+  "color": {
+    "surface": {
+      "base": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0549,
+            0.0667,
+            0.0902
+          ],
+          "alpha": 1,
+          "hex": "#0e1117"
+        },
+        "$extensions": {
+          "com.figma": {
+            "variableId": "VariableID:1:16",
+            "hiddenFromPublishing": false
+          }
+        }
+      }
+    }
+  }
+}

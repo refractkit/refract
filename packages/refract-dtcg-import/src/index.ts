@@ -6,8 +6,9 @@
 // are pinned by M1.T7.S5.
 import type { Message } from "@theme-registry/refract/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
+import { type Json, filesOf, isObj } from "./util.js";
+import { type GroupMapping, importTokens } from "./tokens.js";
 
-type Json = Record<string, unknown>;
 const PROFILE = "com.refractkit.profile";
 
 /** The importer's input: the resolver document and the token files it names, by the name its `$ref`s use; a value may be the JSON text. */
@@ -17,6 +18,13 @@ export interface DTCGInput {
   /** Each token file by name (`"tokens.json"`, `"theme.dark.json"`), parsed or as text. */
   files: Readonly<Record<string, unknown>>;
 }
+
+/** The importer's options. */
+export interface ImportOptions {
+  /** A DTCG path prefix (one or more whole segments) to the slot path every token under it goes to (`{ "misc": "layout.sizes" }`); the longest prefix wins, over the path hints. Used by the tokens-only import. */
+  groupMapping?: GroupMapping;
+}
+export type { GroupMapping };
 
 /** What every importer returns (R-IN-7, ADR 0009 decision 3): the raw theme and messages in the conventions' shape. */
 export interface ImportResult {
@@ -29,7 +37,6 @@ export interface ImportResult {
   themes?: Record<string, { route: string; selector?: string; theme: Json }>;
 }
 
-const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 /** A key no import writes: it would reach an object's prototype (`__proto__`) or its constructor. */
 const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 /** The first key anywhere in `v` that is one of `BAD_KEYS`, with its path. */
@@ -95,29 +102,15 @@ function walk(doc: Json, visit: { token: (path: string, t: Json, root: boolean) 
   }
 }
 
-/** The files a set or a context lists, by `$ref` name (`#/sets/x` resolved through the resolver's `sets`). */
-function filesOf(resolver: Json, refs: unknown): string[] {
-  if (!Array.isArray(refs)) return [];
-  return refs.flatMap((r) => {
-    const ref = isObj(r) ? r["$ref"] : undefined;
-    if (typeof ref !== "string") return [];
-    if (ref.startsWith("#/sets/")) {
-      const set = (resolver["sets"] as Json | undefined)?.[ref.slice("#/sets/".length)];
-      return isObj(set) ? filesOf(resolver, set["sources"]) : [];
-    }
-    return [ref];
-  });
-}
-
 /**
  * Turns a DTCG resolver document and its token files into a raw theme (R-IN-7). With the profile the raw theme is the
  * one the file was exported from (ADR 0009 decision 3); a child theme comes back as the child (`extends` and its own
  * layer). Never throws on a well-formed document: what it cannot read is a message.
  */
-export function fromDTCG(input: DTCGInput): ImportResult {
+export function fromDTCG(input: DTCGInput, options: ImportOptions = {}): ImportResult {
   const messages: Message[] = [];
   try {
-    return read(input, messages);
+    return read(input, messages, options);
   } catch (e) {
     if (!(e instanceof BadPath)) throw e;
     messages.push({ code: "import.bad-path", level: "error", path: e.at, problem: "the profile names a path through `__proto__`, `constructor` or `prototype`, which no raw theme has", fix: "the file was not written by Refract's exporter, or was edited: fix the path" });
@@ -125,7 +118,7 @@ export function fromDTCG(input: DTCGInput): ImportResult {
   }
 }
 
-function read(input: DTCGInput, messages: Message[]): ImportResult {
+function read(input: DTCGInput, messages: Message[], options: ImportOptions): ImportResult {
   const bad = (code: string, path: string, problem: string, fix: string): ImportResult => {
     messages.push({ code, level: "error", path, problem, fix });
     return { raw: {}, messages };
@@ -153,7 +146,14 @@ function read(input: DTCGInput, messages: Message[]): ImportResult {
     return d;
   };
   const resolverIn = input.resolver ?? input.files["resolver.json"];
-  if (resolverIn === undefined) return bad("import.no-resolver", "", "no resolver document", "pass the resolver document (`resolver.json`) with its token files");
+  if (resolverIn === undefined) {
+    // no resolver: one token file (`tokens.json`, or the only file) imports on its own, as tokens only
+    const names = Object.keys(input.files);
+    const only = input.files["tokens.json"] !== undefined ? "tokens.json" : names.length === 1 ? names[0]! : undefined;
+    if (only === undefined) return bad("import.no-resolver", "", "no resolver document", "pass the resolver document (`resolver.json`) with its token files, or one token file alone");
+    const d = doc(only, input.files[only]);
+    return d === undefined ? { raw: {}, messages } : { raw: importTokens({ single: d, file: () => undefined }, options.groupMapping, messages), messages };
+  }
   const resolver = doc("resolver.json", resolverIn);
   if (resolver === undefined) return { raw: {}, messages };
   const files = new Map<string, Json | undefined>();
@@ -168,7 +168,11 @@ function read(input: DTCGInput, messages: Message[]): ImportResult {
     return files.get(name);
   };
   const root = profileOf(resolver);
-  if (root === undefined) return bad("import.no-profile", "", "the document carries no Refract profile (`com.refractkit.profile`)", "the tokens-only import (a DTCG file from another tool) arrives with M1.T7.S4");
+  if (root === undefined) {
+    // no profile: a DTCG file from another tool, imported as tokens only (a document with no sets, modifiers or resolutionOrder is itself the one token file)
+    const isResolver = ["sets", "modifiers", "resolutionOrder"].some((k) => k in resolver);
+    return { raw: importTokens(isResolver ? { resolver, file } : { single: resolver, file }, options.groupMapping, messages), messages };
+  }
   if (root["version"] !== 2)
     return bad("import.profile-version", "", `the profile is version ${String(root["version"])}, this importer reads version 2`, "upgrade a version 1 file with `refract migrate`, or use the importer that wrote it");
 
