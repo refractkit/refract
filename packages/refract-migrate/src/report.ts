@@ -14,7 +14,7 @@ const SECTION_OF: Record<ItemKind, Section> = {
   "no-curve": "decisions",
   utility: "decisions",
   adapter: "decisions",
-  "scoped-rules": "decisions",
+  "scoped-rules": "unbuilt",
   check: "decisions",
   "axis-guess": "guesses",
   rename: "renames",

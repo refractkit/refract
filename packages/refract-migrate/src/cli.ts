@@ -331,14 +331,18 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   const configShown = shownPath(o.cwd, configPath);
   let configText: string | undefined;
   let next: string[] = [];
+  let migratedPlan: import("./scopes.js").Plan | undefined;
+  let migratedParent: import("./scopes.js").ParentInfo | undefined;
   if (loaded.config !== undefined) {
     if (configPath === input || same(configPath, input)) return stop(`the config would replace the file being migrated (${configShown})`, "write --out <a file in another folder>");
     const others = ["refract.config.js", "refract.config.json"].filter((f) => present(join(dirname(outPath), f)));
     if (others.length > 0) return stop(`${others[0]} is a config already, and refract.config.ts would be a second one`, `remove ${others[0]}, or write --out <a file in another folder>`);
     if (!flags.force && present(configPath)) return stop(`${configShown} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another place");
-    const migrated = await migrateConfig({ config: loaded.config, inputDir: dirname(input), outDir: dirname(outPath), themeRef: `./${basename(outPath)}`, file: named, core: corePackage() });
+    const migrated = await migrateConfig({ config: loaded.config, inputDir: dirname(input), outDir: dirname(outPath), themeRef: `./${basename(outPath)}`, raw: loaded.data, file: named, core: corePackage() });
     configText = migrated.text;
     next = migrated.next;
+    migratedPlan = migrated.plan;
+    migratedParent = migrated.parent;
     items.push(...migrated.items);
     raw = withConfigKeys(raw, migrated.theme, items, named);
     for (const m of migrated.messages) {
@@ -367,6 +371,20 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
     const problem = `the written theme could not be checked: ${e instanceof Error ? e.message : String(e)}`;
     messages.push({ code: "migrate.check-failed", level: "error", path: "", problem, fix: "report it", file: out });
     items.push({ kind: "check", path: "(theme)", source: { file: named }, what: problem, fix: "report it", entries: [] });
+  }
+  // a scoped child may change tokens only: with a parent that loads as a 0.2 theme, the tokens the child adds are listed (merge.scoped-structure would fail the build, ADR 0001 §9)
+  const parent = migratedParent;
+  if (migratedPlan !== undefined && !migratedPlan.isolate && parent?.state === "v2" && parent.file !== undefined) {
+    try {
+      const paths = (b: { model?: unknown }): string[] => ((b.model as { tokens?: { path: string }[] } | undefined)?.tokens ?? []).map((t) => t.path);
+      const mine = await build(raw, { prefix: "df", adapters: [] } as never, { json: format === "json", adapters: [], file: outPath, load: parentLoader(outPath) } as never);
+      const theirs = await build(parent.data, { prefix: "df", adapters: [] } as never, { json: parent.file.endsWith(".json"), adapters: [], file: parent.file, load: parentLoader(parent.file) } as never);
+      const had = new Set(paths(theirs));
+      for (const p of paths(mine).filter((x) => !had.has(x)))
+        items.push({ kind: "config", path: p, source: { file: named }, what: `the scoped child adds the token ${p}, which the parent ${parent.spec ?? ""} does not have: a scoped child changes tokens only, and the build fails (merge.scoped-structure)`, fix: "add it to the parent, or make the child unscoped (white-label)", entries: [] });
+    } catch {
+      // the parent could not be built here: the standing line of "Next steps" stands
+    }
   }
   const ordered = orderItems(items);
   const report = renderReport({ file: named, items: ordered, colours: result.colours, rewrites: result.rewrites, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped: result.dropped, shades: result.shades, next });

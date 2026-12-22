@@ -2,14 +2,16 @@
 // `scope`, `targets`, `media`, `units`, `baseFontSize`, `shadesFollowModes`, `types`) is read as plain data (see `load.ts`: an adapter is `{ __refractAdapter, options }`). Each key, target key and adapter
 // option is rewritten into `refract.config.ts` or into the theme (`extends`, `queryUnit`, `rootSize`, `globals.reducedMotion`, `utilities.keep`), or listed in the report with what replaces it. The table of
 // which 0.1 option is kept, moved or dropped, and its replacement text, is core's `LEGACY_OPTIONS`; what the build does not print yet is core's `NOT_YET_ADAPTERS` and `NOT_YET_BAKED`: this file holds no copy.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { NOT_YET_ADAPTERS, NOT_YET_BAKED, checkConfig, legacyOption, whenOf } from "@theme-registry/refract/config";
+import { NOT_YET_ADAPTERS, NOT_YET_BAKED, checkConfig, legacyOption, resolveConfig, whenOf } from "@theme-registry/refract/config";
 import type { NotYet } from "@theme-registry/refract/config";
 import type { Message } from "@theme-registry/refract/build";
-import { OLD_ADAPTER_PACKAGES, loadInput } from "./load.js";
+import { OLD_ADAPTER_PACKAGES } from "./load.js";
 import type { OldConfig } from "./load.js";
 import { clone, isObj } from "./path.js";
+import { OLD_SCOPE_SELECTOR, entryItems, isGlobalScope, liveEntry, loadParent, parentItems, planScopes, renderEntry, scopeOf } from "./scopes.js";
+import type { ParentInfo, Plan } from "./scopes.js";
 import type { Dict, ItemKind, ReportItem } from "./types.js";
 
 /** One 0.1 target as a 0.2 adapter instance. `use` is the adapter; `fields` its keys; `comment` is the not-yet line when it is written commented out. */
@@ -37,6 +39,8 @@ export interface ConfigInput {
   themeRef: string;
   /** The input as the report names it. */
   file: string;
+  /** The 0.1 raw theme (its rules decide whether a scoped child is token-only). */
+  raw?: unknown;
   /** The core package name, for the `import type` line. */
   core: string;
 }
@@ -60,6 +64,10 @@ export interface ConfigResult {
   messages: Message[];
   /** The lines of the report's "Next steps". */
   next: string[];
+  /** The scope's entries, when the config had one. */
+  plan?: Plan;
+  /** The parent, as loaded (a 0.2 theme's data is there for the added-tokens check). */
+  parent: ParentInfo;
 }
 
 const item = (kind: ItemKind, path: string, file: string, what: string, fix: string, entries: string[] = []): ReportItem => ({ kind, path, source: { file }, what, fix, entries });
@@ -152,25 +160,20 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
 
   // ---- config keys -> theme keys (Q1221)
   const parent = config["parent"];
+  const parentInfo = await loadParent(config, i.inputDir);
+  // the scope places the child in the themes list (Q1223, Q1224); a scope 0.1 would not have built, or that is no selector, is listed
+  const sc = scopeOf(config["scope"]);
+  const scoped = sc !== undefined && OLD_SCOPE_SELECTOR.test(sc.selector) && config["parent"] !== undefined;
+  const hasParentEntry = scoped && !sc.isolate && !isGlobalScope(sc.selector);
   if (typeof parent === "string") {
     const abs = resolve(i.inputDir, parent);
     const isPath = parent.startsWith(".") || isAbsolute(parent) || existsSync(abs);
     if (isPath) {
       const rel = posix(relative(i.outDir, abs));
       theme.extends = rel.startsWith(".") ? rel : `./${rel}`;
-      // a parent that is a 0.1 theme or config is not migrated in this run: extends still names it, and the report says to migrate it first (Q1242)
-      let isFile = false;
-      try {
-        isFile = statSync(abs).isFile();
-      } catch {
-        // not there: core's check says so
-      }
-      if (isFile) {
-        const loaded = await loadInput(abs, parent);
-        if (!("problem" in loaded) && isObj(loaded.data) && loaded.data["format"] !== 2)
-          items.push(item("unmigrated", "extends", file, `the parent ${parent} is a 0.1 theme: extends cannot read it`, `migrate it first (refract migrate ${parent}) and point extends at its output`));
-      }
     } else theme.extends = parent;
+    // a parent that is not a 0.2 theme is not migrated in this run: extends (and the themes entry) still name it, and the report says to migrate it first (Q1242, Q1245)
+    items.push(...parentItems(parentInfo, hasParentEntry, file));
     configDone.push(`extends: ${text(theme.extends!)} in the theme (the config's parent)`);
   } else if (parent !== undefined) items.push(item("unmigrated", "extends", file, "the config's parent is a raw theme object, and extends takes a path or a package name", "export the parent theme from a file and write extends: \"<its path>\" in the migrated theme"));
 
@@ -198,7 +201,11 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   if (isObj(config["units"])) classify("units", "config", "units", configDone, "config", Object.entries(config["units"]).map(([k, v]) => `${k}: ${String(v)}`));
   else if (config["units"] !== undefined) classify("units", "config", "units", configDone, "config");
   if (config["types"] !== undefined) classify("types", "config", "types", configDone);
-  if (config["scope"] !== undefined) items.push(item("unmigrated", "scope", file, "scope has no rewrite yet (a later release of migrate)", row("config", "scope")?.now ?? "rewrite it by hand"));
+  const plan = scoped ? planScopes({ config, raw: i.raw, parent: parentInfo, parentRef: theme.extends, themeRef: i.themeRef, file }) : undefined;
+  if (plan !== undefined) items.push(...plan.items);
+  else if (config["scope"] !== undefined)
+    items.push(item("unmigrated", "scope", file, sc === undefined ? "the config's scope is not a selector string or { selector, isolate }" : !OLD_SCOPE_SELECTOR.test(sc.selector) ? `0.1 would not have built the scope ${JSON.stringify(sc.selector)}: a scope is one compound selector with no space, comma or combinator, and no :where()` : "0.1 would not have built this scope: a scope needs the parent it is written against", row("config", "scope")?.now ?? "rewrite it by hand"));
+  const unscopedChild = plan?.unscoped === true;
   for (const k of Object.keys(config)) if (!KNOWN_CONFIG.includes(k)) items.push(item("unmigrated", k, file, `the 0.1 config key ${k} is not in core's table of 0.1 options`, "rewrite it by hand: it is not copied"));
 
   // ---- targets -> adapter instances (Q1220)
@@ -346,6 +353,14 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     }
   }
 
+  if (plan !== undefined) {
+    // the 0.1 selector that is the default brand attribute of the entry is not written: the attribute applies the brand already, and a selector would print its block twice (Q1250)
+    if (prefix !== undefined)
+      for (const e of plan.entries)
+        if (e.selector !== undefined && new RegExp(`^\\[data-${prefix === "" ? "" : `${prefix.replace(/[^\w-]/g, "\\$&")}-`}brand=["']?${e.name.replace(/[^\w-]/g, "\\$&")}["']?\\]$`).test(e.selector)) delete e.selector;
+    items.push(...entryItems(plan.entries, prefix, file, i.raw));
+  }
+
   // reducedMotion and keep: theme keys
   if (motion.length > 0) {
     theme.reducedMotion = motion[0]!.value;
@@ -372,7 +387,7 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   const live = (): Dict => ({
     ...(prefix !== undefined && { prefix }),
     ...(topOut !== undefined && { out: topOut }),
-    themes: [i.themeRef],
+    themes: plan === undefined ? [i.themeRef] : plan.entries.filter((e) => e.comment === undefined).map((e) => liveEntry(e)),
     ...(instances.length > 0 && { adapters: instances.filter((x) => x.comment === undefined).map((x) => x.fields) }),
   });
   let messages: Message[] = [];
@@ -403,6 +418,10 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     if (!changed) break;
   }
 
+  // core's resolver on the live config: a config that checks but cannot build (a scoped child no theme builds, a folder inside another) is a check error of the written config (Q1253)
+  const resolved = resolveConfig(clone(live()) as never, { file: "refract.config.ts", ...(nearestPackage(i.inputDir)?.json !== undefined && { packageJson: nearestPackage(i.inputDir)!.json as { name?: string } }) });
+  for (const m of resolved.messages) if (m.level === "error" && !messages.some((x) => x.path === m.path && x.problem === m.problem)) messages.push(m);
+
   // ---- the file
   const lines: string[] = [
     `// Written by refract migrate from ${file} (a 0.1 build config). Each 0.1 key it could not rewrite is a line of migrate-report.md.`,
@@ -412,7 +431,12 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   ];
   if (prefix !== undefined) lines.push(`  prefix: ${text(prefix)},`);
   if (topOut !== undefined) lines.push(`  out: ${text(topOut)},`);
-  lines.push(`  themes: [${text(i.themeRef)}],`);
+  if (plan === undefined) lines.push(`  themes: [${text(i.themeRef)}],`);
+  else {
+    lines.push("  themes: [");
+    for (const e of plan.entries) lines.push(e.comment === undefined ? `    ${renderEntry(e)},` : `    // ${e.comment}: it is written commented out until then`, ...(e.comment === undefined ? [] : [`    // ${renderEntry(e)},`]));
+    lines.push("  ],");
+  }
   if (instances.length > 0) {
     lines.push("  adapters: [");
     for (const x of instances) {
@@ -427,11 +451,24 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   const next: string[] = [`delete ${file}, the 0.1 config: refract.config.ts replaces it`];
   const packages = [...new Set(instances.flatMap((x) => (Object.prototype.hasOwnProperty.call(OLD_ADAPTER_PACKAGES, x.use) ? [OLD_ADAPTER_PACKAGES[x.use]!] : [])))];
   if (packages.length > 0) next.push(`uninstall the 0.1 adapter packages it imported: ${packages.join(", ")}; each 0.2 adapter is its own package (@refractkit/<adapter>)`);
+  if (plan !== undefined && !unscopedChild) {
+    const where = topOut ?? "./refract";
+    const child = plan.entries.find((e) => e.own === true)!;
+    if (child.route === "island") next.push(`the brand ${child.name} is ${where}/scopes/${child.name}.css: load it after the theme's CSS`);
+    else next.push(`the folder ${where} now holds the whole build (the parent with the brand folded in), not a delta: stop loading the parent's 0.1 CSS beside it`);
+    if (parentInfo.state !== "v2") next.push("a scoped child may change tokens only; check it adds none");
+    for (const x of instances.filter((y) => y.comment === undefined && (y.use === "json" || y.use === "styled-components"))) {
+      const label = typeof x.fields["name"] === "string" ? `${x.fields["name"]} (${x.use})` : x.use;
+      const folder = `${where}${typeof x.fields["out"] === "string" ? `/${(x.fields["out"] as string).replace(/^\.\//, "")}` : ""}`;
+      if (x.use === "json") next.push(child.route === "island" ? `${label}: ${folder}/scopes/${child.name}.json holds only the tokens the island changes (at the defaults and per mode), with no rules and no registry` : `${label}: ${folder}/theme.json holds every token with the brand ${child.name} as a value of the brand mode, not a separate delta file`);
+    }
+    if (instances.some((y) => y.use === "styled-components")) next.push(`styled-components: the target is written commented out (not built yet), so the brand ${child.name} has no styled-components output until that adapter is built`);
+  } else if (plan !== undefined) next.push(`the folder ${topOut ?? "./refract"} holds the whole white-label build (the parent with the child folded in): load it in place of the parent's CSS on that page`);
   for (const x of instances.filter((y) => y.comment === undefined)) {
     const where = landing.get(x) ?? defaultOut;
     next.push(`${typeof x.fields["name"] === "string" ? `${x.fields["name"]} (${x.use})` : x.use} prints into ${landed(posix(relative(i.outDir, where)))}; its files are named as 0.2 names them, so imports of 0.1's files are call sites to update`);
   }
-  return { text: lines.join("\n"), items, theme, instances, messages, next };
+  return { text: lines.join("\n"), items, theme, instances, messages, next, ...(plan !== undefined && { plan }), parent: parentInfo };
 }
 
 /** `refract build` as a script runs it: bare, through npx, pnpm (exec) or yarn, or by the library's package name. */

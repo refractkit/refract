@@ -15,7 +15,7 @@ const TOP: Record<string, string> = {
   content: "Files the build scans for var(--<prefix>-…) (a CSS build prints only the tokens something reads). Not written: every text file of the project (git-ignored files, node_modules, dot-folders outside git, the output folders and binaries left out). Written globs ADD to that and may point into node_modules or a sibling package (\"../ui/src/**\"); a \"!glob\" entry leaves files out; [] turns the scan off.",
   additions: "What an unscoped child's addition not marked $new: true is: a note (default) or an error.",
   brands: "How a theme's brands print: as a mode in the main sheet (default) or as islands.",
-  themes: "The themes to build: theme file paths, or entries. The first unscoped entry takes out and alias.",
+  themes: "The themes to build: theme file paths or package names, or entries. The first unscoped entry takes out and alias.",
   adapters: "The adapter instances to print with: names, or { use, ...options }. Default: css. An empty list prints no CSS or JS: the theme is checked and only its token types and the declarations of the import alias are written (a monorepo's theme package).",
   budget: "Size budgets for the output. They warn unless strict is true.",
   messages: "Changes a message code's level: off, note, warning or error. A code that is an error can't be lowered.",
@@ -23,7 +23,7 @@ const TOP: Record<string, string> = {
 };
 const ENTRY: Record<string, string> = {
   name: "The theme's name: its brand value, its folder name and what an adapter's theme names. Default: the file name.",
-  theme: "The path of the theme file, or the raw theme itself.",
+  theme: "The path of the theme file, the name of a package that exports one (@acme/base), or the raw theme itself.",
   route: "Makes the entry a scoped child: island (a file of its own) or mode (inside the main sheet).",
   selector: "One class or attribute selector that also applies a mode-routed brand. Only with route: mode.",
   include: "Paths and globs of include files (components and domain mixins), merged into the theme before the build. A `!` entry leaves files out; node_modules, dist, build, .next, out and the output folders are never searched by a glob. Order: the entries as written, the files of one entry in path order (codepoint); that is the CSS order of their components. refract build --json lists the files read in summary.themes[].includes.",

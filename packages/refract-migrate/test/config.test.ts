@@ -36,7 +36,7 @@ function project(config: string, extra: Record<string, string> = {}, pkg: unknow
 }
 const BASE = { "node_modules/@acme/base/package.json": JSON.stringify({ name: "@acme/base", main: "theme.json" }), "node_modules/@acme/base/theme.json": JSON.stringify({ format: 2, colors: { ink: "#111111" } }) };
 const migrate = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "--json", ...args], { cwd, encoding: "utf8" });
-const buildIn = (cwd: string) => spawnSync(process.execPath, [join(PACKAGES, "refract/dist/cli/bin.js"), "build"], { cwd, encoding: "utf8" });
+const buildIn = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PACKAGES, "refract/dist/cli/bin.js"), "build", ...args], { cwd, encoding: "utf8" });
 const read = (dir: string, f: string): string => readFileSync(join(dir, f), "utf8");
 const itemsOf = (stdout: string): ReportItem[] => (JSON.parse(stdout) as { result: { items: ReportItem[] } }).result.items;
 const ok = (r: { status: number | null; stderr: string; stdout: string }, code = 0): void => expect(r.status, r.stderr + r.stdout).toBe(code);
@@ -168,7 +168,7 @@ describe("3. every 0.1 option is rewritten or listed with core's table", () => {
   });
 
   it("each key is rewritten, or the item for that key and that target carries the row's own text", () => {
-    const dir = project("every-key.config.ts", { "base.json": JSON.stringify({ format: 2, colors: { ink: "#111111" } }) }, { name: "acme-web", version: "1.0.0", license: "MIT" });
+    const dir = project("every-key.config.ts", { "base.json": JSON.stringify({ format: 2, colors: { ink: "#111111", brand: "#4c6ef5" } }) }, { name: "acme-web", version: "1.0.0", license: "MIT" });
     const r = migrate(dir, "every-key.config.ts");
     ok(r);
     const items = itemsOf(r.stdout);
@@ -186,7 +186,8 @@ describe("3. every 0.1 option is rewritten or listed with core's table", () => {
     expect(theme["queryUnit"]).toBe("em"); // media.unit
     expect(theme["rootSize"]).toBe(18); // baseFontSize
     expect(read(dir, "migrate-report.md")).toContain("shades follow modes: yes (config)"); // shadesFollowModes
-    expect(items.some((i) => i.kind === "unmigrated" && i.path === "scope" && i.fix === rowOf("config", "scope").now)).toBe(true);
+    expect(items.some((i) => i.path === "scope")).toBe(false); // scope is placed in the themes list (step 219)
+    expect(config).toContain('{ name: "brand-x", theme: "./theme.json", route: "mode", selector: ".brand-x" },');
     expect(items.some((i) => i.kind === "config" && i.path === "units" && i.fix === rowOf("config", "units").now)).toBe(true);
     expect(items.some((i) => i.kind === "config" && i.path === "queryUnit" && i.fix === rowOf("config", "media").now)).toBe(true); // media.baseFontSize 20
     expect(configDone("types")).toBe(true);
@@ -269,7 +270,7 @@ describe("5. the parent, and the rewrites of smaller keys", () => {
     const r = migrate(dir, "parent-file.config.ts");
     expect(r.status, r.stderr + r.stdout).toBeLessThanOrEqual(1);
     expect((JSON.parse(read(dir, "theme.json")) as { extends: string }).extends).toBe("./parent.raw.ts");
-    expect(itemsOf(r.stdout)).toContainEqual(expect.objectContaining({ kind: "unmigrated", path: "extends", fix: "migrate it first (refract migrate ./parent.raw.ts) and point extends at its output" }));
+    expect(itemsOf(r.stdout)).toContainEqual(expect.objectContaining({ kind: "unmigrated", path: "extends", fix: "migrate the parent first (refract migrate ./parent.raw.ts), and point extends at its output" }));
     expect(read(dir, "refract.config.ts")).toContain('files: "components", banner: "/*! inner 3.1.0 */"');
   });
 
@@ -338,5 +339,208 @@ describe("7. the CLI's own flags", () => {
 describe("the loader keeps the whole config", () => {
   it("themeOf returns every key of the config but raw, as data", () => {
     expect(themeOf({ default: { raw: { colors: {} }, targets: [], media: { unit: "em" }, parent: "@a/b" } })).toEqual({ data: { colors: {} }, config: { targets: [], media: { unit: "em" }, parent: "@a/b" } });
+  });
+});
+
+describe("6. scopes and child configs (steps 219, review Q1244-Q1248)", () => {
+  const themesOf = (config: string): string => /themes: \[([\s\S]*?)\n {2}\],/.exec(config)?.[1] ?? "";
+  const BASE_BRANDS = { "node_modules/@acme/base/package.json": JSON.stringify({ name: "@acme/base", main: "theme.json" }), "node_modules/@acme/base/theme.json": JSON.stringify({ format: 2, colors: { ink: "#111111" }, brands: { ocean: { colors: { ink: "#0000aa" } } } }) };
+  const BASE_RULES = { ...BASE, "node_modules/@acme/base/theme.json": JSON.stringify({ format: 2, colors: { ink: "#111111" }, components: { button: { css: { display: "block" } } } }) };
+  /** a project from config text (a fixture is a file; these vary one scope) */
+  const inline = (scope: string, extra: Record<string, string> = BASE): { dir: string; r: ReturnType<typeof migrate> } => {
+    const text = `import { defineConfig } from "@theme-registry/refract/build";\nimport { createCssAdapter } from "@theme-registry/refract-css";\nexport default defineConfig({ parent: "@acme/base", scope: ${scope}, raw: { colors: { ink: "#2255aa" } }, targets: [{ adapter: createCssAdapter({ prefix: "df", layer: true, colorFormat: "oklch" }), outDir: "dist" }] });\n`;
+    const dir = project("scope-attr.config.ts", extra);
+    writeFileSync(join(dir, "scope-attr.config.ts"), text);
+    return { dir, r: migrate(dir, "scope-attr.config.ts") };
+  };
+  const decisions = (report: string): string => /(\d+) decisions to make/.exec(report)?.[1] ?? "?";
+
+  it("1. an attribute-selector scope on a package parent: the entry names the package, the child is a brand-mode child, the build runs, and a token-only child ends with no decision", () => {
+    const dir = project("scope-attr.config.ts", BASE);
+    const r = migrate(dir, "scope-attr.config.ts");
+    ok(r);
+    const theme = JSON.parse(read(dir, "theme.json")) as Record<string, unknown>;
+    expect(theme["extends"]).toBe("@acme/base");
+    expect(theme["colors"]).toEqual({ ink: "#2255aa" });
+    expect(themesOf(read(dir, "refract.config.ts"))).toBe(`\n    { name: "base", theme: "@acme/base" },\n    { name: "blue", theme: "./theme.json", route: "mode" },`); // the 0.1 selector is the default brand attribute: no selector is written
+    const items = itemsOf(r.stdout);
+    expect(items.some((i) => i.path === "scope")).toBe(false);
+    expect(items.find((i) => i.kind === "done" && i.path === "config.themes[1]")?.entries[0]).toContain('brands: { blue: { … } }');
+    const report = read(dir, "migrate-report.md");
+    expect(decisions(report)).toBe("0");
+    expect(report).toContain("now holds the whole build (the parent with the brand folded in)");
+    expect(report).toContain("## Next steps");
+    const built = buildIn(dir, "--json");
+    ok(built);
+    expect((JSON.parse(built.stdout) as { messages: { code: string }[] }).messages.map((m) => m.code)).not.toContain("css.brand-selector");
+    const css = read(dir, "dist/theme.css");
+    expect(css.match(/data-df-brand="blue"/g)).toHaveLength(1); // the brand block once, holding the child's value
+    expect(css).toMatch(/data-df-brand="blue"\][^}]*--df-color-ink: oklch/);
+  });
+
+  it("2. the selectors 0.1 took: one class or attribute is a mode child; a compound one is an island with a rename item and a name that never comes from :not(); one 0.1 would not build is listed", () => {
+    const modes: [string, string][] = [["'[data-theme=dark]'", "dark"], ["'.brand'", "brand"]];
+    for (const [sel, name] of modes) {
+      const { dir, r } = inline(sel);
+      ok(r);
+      expect(themesOf(read(dir, "refract.config.ts")), sel).toContain(`name: "${name}", theme: "./theme.json", route: "mode", selector: ${sel.replace(/^'(.*)'$/, "$1").includes('"') ? sel : JSON.stringify(sel.slice(1, -1))}`);
+      expect(itemsOf(r.stdout).some((i) => i.kind === "rename")).toBe(false);
+    }
+    const islands: [string, string][] = [[".a.b", "a"], ["div.brand", "brand"], ["#app", "app"], ["html.acme", "acme"], [".x:not(.y)", "x"]];
+    for (const [sel, name] of islands) {
+      const { dir, r } = inline(JSON.stringify(sel));
+      ok(r);
+      expect(themesOf(read(dir, "refract.config.ts")), sel).toContain(`{ name: "${name}", theme: "./theme.json", route: "island" },`);
+      const renames = itemsOf(r.stdout).filter((i) => i.kind === "rename");
+      expect(renames, sel).toHaveLength(1);
+      expect(renames[0]!.entries).toEqual([`${sel} -> data-df-brand="${name}"`]);
+      expect(renames[0]!.fix).toContain("change the markup");
+    }
+    const { dir, r } = inline('".a.b"');
+    ok(r);
+    ok(buildIn(dir));
+    expect(existsSync(join(dir, "dist/scopes/a.css"))).toBe(true);
+    expect(read(dir, "migrate-report.md")).toContain("dist/scopes/a.css: load it after the theme's CSS");
+    const bad = inline('".app .brand-x"');
+    ok(bad.r);
+    expect(itemsOf(bad.r.stdout)).toContainEqual(expect.objectContaining({ kind: "unmigrated", path: "scope", what: expect.stringContaining("0.1 would not have built the scope") }));
+    expect(read(bad.dir, "refract.config.ts")).toContain('themes: ["./theme.json"],');
+  });
+
+  it("3. isolate: a white-label child that extends the parent and builds alone: no parent entry, no ./refract folder, a decision about the prefix", () => {
+    const dir = project("scope-isolate.config.ts", BASE);
+    const r = migrate(dir, "scope-isolate.config.ts");
+    ok(r);
+    const config = read(dir, "refract.config.ts");
+    expect(themesOf(config)).toBe('\n    { name: "mfe-a", theme: "./theme.json" },');
+    expect(config).not.toContain('theme: "mfe-a"');
+    const decision = itemsOf(r.stdout).find((i) => i.kind === "config" && i.path === "config.themes[0]");
+    expect(decision?.what).toContain("overwrites the host's variables");
+    expect(decision?.fix).toContain("its own prefix");
+    expect(decision?.fix).toContain('a route: "island" entry that extends it');
+    ok(buildIn(dir));
+    expect(existsSync(join(dir, "dist/theme.css"))).toBe(true);
+    expect(existsSync(join(dir, "refract"))).toBe(false);
+  });
+
+  it("4. a scoped child that changes rules: the item says no route prints them, is in Not built yet, names the rules, and the migrated child still builds", () => {
+    const dir = project("scope-rules.config.ts", BASE_RULES);
+    const r = migrate(dir, "scope-rules.config.ts");
+    ok(r);
+    const rules = itemsOf(r.stdout).filter((i) => i.kind === "scoped-rules");
+    expect(rules).toHaveLength(1);
+    expect(rules[0]!.what).toContain("prints a scoped child's rule changes on neither route");
+    expect(rules[0]!.fix).toBe("keep the change in the parent (a rule cannot be scoped to a brand yet: a condition cannot name the generated brand mode), or wait for a later 0.2 release");
+    expect(rules[0]!.entries).toEqual(["components.recipes.button"]);
+    const report = read(dir, "migrate-report.md");
+    expect(report.indexOf("## Not built yet")).toBeGreaterThan(-1);
+    expect(report.indexOf("promo changes rules")).toBeGreaterThan(report.indexOf("## Not built yet"));
+    const built = buildIn(dir, "--json");
+    ok(built);
+    // core says the brand's rule changes have no carrier yet, and the gap is pinned: the rule is not in the CSS
+    expect((JSON.parse(built.stdout) as { messages: { code: string; level: string; problem: string }[] }).messages).toContainEqual(expect.objectContaining({ code: "build.brand-rules", level: "note", problem: expect.stringContaining("brand promo changes 1 rule") }));
+    const css = read(dir, "dist/theme.css");
+    expect(css).toContain("display: block");
+    expect(css).not.toContain("inline-flex");
+  });
+
+  it("5. a token the child adds that the parent lacks is one decision item each; with a parent that does not load, a standing line in Next steps", () => {
+    const dir = project("scope-extra.config.ts", BASE);
+    const r = migrate(dir, "scope-extra.config.ts");
+    ok(r);
+    const added = itemsOf(r.stdout).filter((i) => i.what.includes("adds the token"));
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({ kind: "config", path: expect.stringContaining("colors.extra"), fix: "add it to the parent, or make the child unscoped (white-label)" });
+    expect(read(dir, "migrate-report.md")).not.toContain("a scoped child may change tokens only; check it adds none");
+    const dir2 = project("scope-attr.config.ts");
+    const r2 = migrate(dir2, "scope-attr.config.ts");
+    ok(r2, 1);
+    expect(read(dir2, "migrate-report.md")).toContain("a scoped child may change tokens only; check it adds none");
+  });
+
+  it("6. a 0.1 parent (a package whose main is a JS module exporting raw; one with exports import-only) keeps its specifier, with one item at themes[0] and one at extends; a 0.1 build config as a parent is a commented-out entry", () => {
+    const old = {
+      "node_modules/@acme/old/package.json": JSON.stringify({ name: "@acme/old", main: "dist/index.js" }),
+      "node_modules/@acme/old/dist/index.js": 'exports.raw = { colors: { ink: "#111111" } };\n',
+      "node_modules/acme-old-esm/package.json": JSON.stringify({ name: "acme-old-esm", type: "module", exports: { ".": { import: "./raw.js" } } }),
+      "node_modules/acme-old-esm/raw.js": 'export const raw = { colors: { ink: "#111111" } };\n',
+    };
+    const want = "migrate the parent first (refract migrate";
+    for (const [fixture, spec] of [["scope-old-main.config.ts", "@acme/old"], ["scope-old-exports.config.ts", "acme-old-esm"]] as const) {
+      const dir = project(fixture, { ...old, ...BASE });
+      const r = migrate(dir, fixture);
+      ok(r, 1); // core's check of the written theme: extends is not a 0.2 theme yet
+      expect((JSON.parse(read(dir, "theme.json")) as { extends: string }).extends).toBe(spec);
+      expect(themesOf(read(dir, "refract.config.ts")), fixture).toContain(`theme: ${JSON.stringify(spec)} }`);
+      const items = itemsOf(r.stdout).filter((i) => i.kind === "unmigrated" && i.fix.startsWith(want));
+      expect(items.map((i) => i.path).sort(), fixture).toEqual(["config.themes[0]", "extends"]);
+      expect(items[0]!.fix).toBe(`${want} ${spec}), and point both at its output`);
+    }
+    const dir = project("scope-config-parent.config.ts", { "scope-a.config.ts": readFileSync(join(CONFIGS, "scope-a.config.ts"), "utf8"), ...BASE });
+    const r = migrate(dir, "scope-config-parent.config.ts");
+    ok(r, 1);
+    expect((JSON.parse(read(dir, "theme.json")) as { extends: string }).extends).toBe("./scope-a.config.ts");
+    expect(themesOf(read(dir, "refract.config.ts"))).toContain('    // { name: "scope-a", theme: "./scope-a.config.ts" },');
+    const items = itemsOf(r.stdout);
+    expect(items).toContainEqual(expect.objectContaining({ kind: "config", path: "config.themes[0]", fix: "the parent is a 0.1 build config: migrate it first and point this entry and extends at its theme" }));
+    expect(items).toContainEqual(expect.objectContaining({ kind: "unmigrated", path: "extends" }));
+  });
+
+  it("7. a name a brand of the parent has gets -scope, listed; an object parent is a decision and a config core rejects (exit 1 here and from build)", () => {
+    const dir = project("scope-brand-clash.config.ts", BASE_BRANDS);
+    const r = migrate(dir, "scope-brand-clash.config.ts");
+    ok(r);
+    expect(themesOf(read(dir, "refract.config.ts"))).toContain('name: "ocean-scope", theme: "./theme.json", route: "mode", selector: ".ocean"');
+    expect(itemsOf(r.stdout).some((i) => i.what.includes("which a brand of the parent has"))).toBe(true);
+    ok(buildIn(dir));
+    const dir2 = project("scope-object-parent.config.ts");
+    const r2 = migrate(dir2, "scope-object-parent.config.ts");
+    ok(r2, 1);
+    expect(themesOf(read(dir2, "refract.config.ts"))).toContain('    // { name: "parent", theme: "./parent.json" },');
+    const items = itemsOf(r2.stdout);
+    expect(items).toContainEqual(expect.objectContaining({ kind: "config", path: "config.themes[0]", fix: expect.stringContaining("migrate the parent and point here") }));
+    expect(items).toContainEqual(expect.objectContaining({ kind: "check", what: expect.stringContaining("no theme builds it") }));
+    expect(buildIn(dir2).status).not.toBe(0);
+  });
+
+  it("8. a scope 0.1 would not build is listed with no entry; a scope on the root element is an unscoped entry with no parent entry", () => {
+    for (const sel of ['":where(.a)"', '".a .b"', '".a, .b"', '".a > .b"']) {
+      const { dir, r } = inline(sel);
+      ok(r);
+      expect(itemsOf(r.stdout), sel).toContainEqual(expect.objectContaining({ kind: "unmigrated", path: "scope", what: expect.stringContaining("0.1 would not have built the scope") }));
+      expect(read(dir, "refract.config.ts"), sel).toContain('themes: ["./theme.json"],');
+    }
+    const noParent = project("scope-attr.config.ts");
+    writeFileSync(join(noParent, "scope-attr.config.ts"), 'import { defineConfig } from "@theme-registry/refract/build";\nexport default defineConfig({ scope: ".x", raw: { colors: { ink: "#111111" } }, targets: [] });\n');
+    const rn = migrate(noParent, "scope-attr.config.ts");
+    ok(rn);
+    expect(itemsOf(rn.stdout)).toContainEqual(expect.objectContaining({ kind: "unmigrated", path: "scope", what: expect.stringContaining("needs the parent") }));
+    expect(read(noParent, "refract.config.ts")).toContain('themes: ["./theme.json"],');
+    for (const sel of ['":root"', '"html"', '"body"']) {
+      const { dir, r } = inline(sel);
+      ok(r);
+      expect(themesOf(read(dir, "refract.config.ts")), sel).toMatch(/^\n {4}\{ name: "[a-z-]+", theme: "\.\/theme\.json" \},$/);
+      expect(itemsOf(r.stdout), sel).toContainEqual(expect.objectContaining({ kind: "done", path: "config.themes[0]", what: expect.stringContaining("which 0.1 applied to the whole page") }));
+      ok(buildIn(dir));
+    }
+  });
+
+  it("9. a scoped child's json and styled-components targets: one Next steps line each, from what the adapters print", () => {
+    const text = (sel: string) => `import { defineConfig } from "@theme-registry/refract/build";\nimport { createCssAdapter } from "@theme-registry/refract-css";\nimport { createJsonAdapter } from "@theme-registry/refract-json";\nimport { createStyledComponentsAdapter } from "@theme-registry/refract-styled-components";\nexport default defineConfig({ parent: "@acme/base", scope: ${sel}, raw: { colors: { ink: "#2255aa" } }, targets: [{ adapter: createCssAdapter({ prefix: "df", layer: true, colorFormat: "oklch" }), outDir: "dist/css" }, { adapter: createJsonAdapter(), outDir: "dist/json" }, { adapter: createStyledComponentsAdapter({ prefix: "df" }), outDir: "dist/sc" }] });\n`;
+    for (const [sel, line] of [['".brand"', "dist/json/theme.json holds every token with the brand brand as a value of the brand mode"], ['".a.b"', "dist/json/scopes/a.json holds only the tokens the island changes"]] as const) {
+      const dir = project("scope-attr.config.ts", BASE);
+      writeFileSync(join(dir, "scope-attr.config.ts"), text(sel));
+      const r = migrate(dir, "scope-attr.config.ts");
+      ok(r);
+      const report = read(dir, "migrate-report.md");
+      expect(report, sel).toContain(line);
+      expect(report, sel).toContain("styled-components: the target is written commented out (not built yet)");
+    }
+  });
+
+  it("a config with no scope keeps the plain themes list", () => {
+    const dir = project("other-adapter.config.ts");
+    ok(migrate(dir, "other-adapter.config.ts"));
+    expect(read(dir, "refract.config.ts")).toContain('themes: ["./theme.json"],');
   });
 });

@@ -754,6 +754,17 @@ const valuesStage: StageFn = (s) => {
   const modeBrands = brands.filter((b) => b.route === "mode");
   const changes = brandChanges(written, modeBrands.map((b) => ({ name: b.name, tokens: b.tokens! })));
   emit(s, changes.added.filter((a) => a.kind !== "fontFamily").map((a) => msg("merge.scoped-structure", `brands.${a.brand}.${a.path}`, `the brand ${a.brand} adds the token ${a.path}: a brand that shares the main sheet changes values and adds no token (a font family is the one exception)`, "make it an unscoped child (white-label) or add it to the parent")));
+  // a brand-mode child's rule changes have no carrier yet: it prints its token values in the main sheet, so a component or a global it writes differently from its parent's is printed nowhere (Q1252)
+  for (const b of modeBrands) {
+    const changed: string[] = [];
+    for (const key of ["components", "globals"]) {
+      const mine = b.theme[key];
+      const theirs = s.merged![key];
+      if (isPlain(mine)) for (const [n, v] of Object.entries(mine)) if (JSON.stringify(v) !== JSON.stringify(isPlain(theirs) ? theirs[n] : undefined)) changed.push(`${key}.${n}`);
+    }
+    if (changed.length > 0)
+      emit(s, [msg("build.brand-rules", b.entry !== undefined ? `themes[${b.entry.index}]` : `brands.${b.name}`, `the brand ${b.name} changes ${changed.length} rule${changed.length === 1 ? "" : "s"} of its parent (first: ${changed[0]}): a brand-mode child's rule changes have no carrier yet, so they are printed nowhere and its token values are all it adds`, "nothing to do for the tokens; keep the rule change in the parent, or wait for a release that prints it")]);
+  }
   // an island changes values and adds no token either (C91, Q806: a font family is the exception)
   const islandAdds = brandChanges(written, brands.filter((b) => b.route === "island").map((b) => ({ name: b.name, tokens: b.tokens! }))).added;
   emit(s, islandAdds.filter((a) => a.kind !== "fontFamily").map((a) => msg("merge.scoped-structure", `brands.${a.brand}.${a.path}`, `the island ${a.brand} adds the token ${a.path}: an island changes values and adds no token (a font family is the one exception)`, "add the token to the parent, or make the island an unscoped child (white-label)")));

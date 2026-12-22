@@ -132,7 +132,7 @@
           },
           "minItems": 1,
           "uniqueItems": true,
-          "description": "The themes to build: theme file paths, or entries. The first unscoped entry takes out and alias."
+          "description": "The themes to build: theme file paths or package names, or entries. The first unscoped entry takes out and alias."
         },
         "adapters": {
           "type": "array",
@@ -273,7 +273,7 @@
               ]
             }
           },
-          "description": "The path of the theme file, or the raw theme itself."
+          "description": "The path of the theme file, the name of a package that exports one (@acme/base), or the raw theme itself."
         },
         "route": {
           "enum": [

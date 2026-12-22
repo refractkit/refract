@@ -14,6 +14,7 @@
 // Decided here: it is its own rollup entry beside `./query` (so the models share one reader registry with it, which `./query` insists on), it has no size budget (core's size
 // budget is the browser-reachable entries), and every export is @experimental until M2.1: a change ships in a 0.2.x patch with a changelog note.
 import { loadProject as load } from "./cli/project.js";
+import { resolvePackage as resolve } from "./cli/extends-loader.js";
 import type { LoadedProject, LoadedTheme } from "./cli/project.js";
 import type { RefractConfig } from "./config.js";
 
@@ -32,3 +33,9 @@ export type Project = LoadedProject;
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
 export const loadProject = (options: { cwd: string; config?: RefractConfig; theme?: string; manifest?: boolean }): Promise<Project> => load(options);
+
+/**
+ * The entry file of an installed package (`@acme/base`, `acme-theme/theme.json`), looked up from `cwd` up to the project (or workspace) root, never beyond: `exports["."]` under import, node, default, require; else `module`, `main`. `undefined` when it is not installed. The lookup a `themes` entry and `extends` use.
+ * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+ */
+export const resolvePackage = (cwd: string, spec: string): string | undefined => resolve(cwd, spec);

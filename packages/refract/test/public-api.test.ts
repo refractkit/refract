@@ -16,9 +16,9 @@ describe("the main entry's runtime exports", () => {
 });
 
 describe("the ./config entry's runtime exports", () => {
-  it("are the check, the grammar, the defaults, the resolver, the 0.1 options and the not-yet table (`refract migrate` reads it)", async () => {
+  it("are the check, the grammar, the defaults, the resolver, the 0.1 options and the not-yet table and the selector grammar (`refract migrate` reads them)", async () => {
     const config = await import("../src/config");
-    expect(Object.keys(config).sort()).toEqual(["CONFIG_DEFAULTS", "LEGACY_OPTIONS", "NOT_YET_ADAPTERS", "NOT_YET_BAKED", "RefractConfigSchema", "checkConfig", "legacyMessage", "legacyOption", "noConfigNote", "resolveConfig", "whenOf"].sort());
+    expect(Object.keys(config).sort()).toEqual(["CONFIG_DEFAULTS", "LEGACY_OPTIONS", "NOT_YET_ADAPTERS", "NOT_YET_BAKED", "RefractConfigSchema", "SELECTOR", "checkConfig", "legacyMessage", "legacyOption", "noConfigNote", "resolveConfig", "whenOf"].sort());
   });
   it("are not in the main entry", () => {
     for (const n of ["checkConfig", "noConfig", "CONFIG_DEFAULTS"]) expect(n in api).toBe(false);
@@ -45,7 +45,7 @@ describe("the ./query entry's readers of a finished model for `check --list` (st
 describe("the ./node entry's runtime exports (step 195, Q1090)", () => {
   it("is `loadProject` alone; no other entry has it", async () => {
     const node = await import("../src/node");
-    expect(Object.keys(node)).toEqual(["loadProject"]);
+    expect(Object.keys(node)).toEqual(["loadProject", "resolvePackage"]);
     expect("loadProject" in api).toBe(false);
     expect("loadProject" in (await import("../src/build"))).toBe(false);
     expect("loadProject" in (await import("../src/query"))).toBe(false);

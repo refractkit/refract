@@ -18,6 +18,7 @@ import { importConfigModule } from "./load-module.js";
 import { makeLoad } from "./extends-loader.js";
 import { startLoader } from "./fresh-loader.js";
 import { expandIncludes } from "./include.js";
+import { resolvePackage } from "./extends-loader.js";
 import { judged, makeNearest, merged, printedOf } from "./nearest.js";
 import { runnerOf } from "./init.js";
 import { STYLE_FILE, unknownVariables } from "./check.js";
@@ -158,8 +159,8 @@ export const placeOwn = (m: Message, locators: ReadonlyMap<string, Locator>): Me
 /** Whether a child's `extends` names this theme: the theme's file (a path from the child's folder), the entry's name, or an object equal to the theme as written. */
 export function extendsParent(cwd: string, ext: unknown, childFile: string | undefined, parent: ResolvedTheme, parentSrc: ThemeSource): boolean {
   if (typeof ext === "string") {
-    if (ext === parent.name) return true;
-    return typeof parent.theme === "string" && childFile !== undefined && resolve(cwd, dirname(childFile), ext) === resolve(cwd, parent.theme);
+    if (ext === parent.name || (typeof parent.theme === "string" && ext === parent.theme && isPackageSpec(cwd, ext))) return true;
+    return typeof parent.theme === "string" && childFile !== undefined && resolve(cwd, dirname(childFile), ext) === themeFile(cwd, parent.theme);
   }
   return isDeepStrictEqual(ext, parentSrc.raw);
 }
@@ -202,7 +203,8 @@ export async function neverPartials(cwd: string, rc: ResolvedConfig): Promise<Ne
   try {
     for (const t of rc.themes) {
       if (typeof t.theme !== "string") continue;
-      const file = resolve(cwd, t.theme);
+      const file = themeFile(cwd, t.theme);
+      if (file === undefined) continue;
       found.add(file);
       if (!existsSync(file)) continue;
       const loaded = await loader.load(file);
@@ -248,9 +250,33 @@ export async function followExtends(cwd: string, from: ThemeSource, sources: Sou
     cur = await readFile(cwd, relative(cwd, f), "theme", sources);
   }
 }
-/** Reads one theme entry: a file, or an object as it is. */
+const THEME_EXT = /\.(?:json|[cm]?[jt]s)$/;
+const isFileAt = (p: string): boolean => {
+  try {
+    return statSync(p).isFile();
+  } catch {
+    return false;
+  }
+};
+/** A path form: `./x`, `../x`, `/x`, `C:\\x`. Anything else is a path or a package name, told apart by what is there. */
+const pathForm = (spec: string): boolean => spec === "" || spec.startsWith(".") || isAbsolute(spec) || /^[A-Za-z]:[\\/]/.test(spec);
+/** Whether a `themes[].theme` string names an installed package (`@acme/base`, `acme-theme`, `acme-theme/theme.json`) and not a file: not a path form, no regular file by that name beside the config (a folder does not count), and either the package is installed or it looks like a name (a scoped name with a subpath, or a bare name with no theme file extension) (Q1244, Q1249). */
+export function isPackageSpec(cwd: string, spec: string): boolean {
+  if (pathForm(spec) || isFileAt(resolve(cwd, spec))) return false;
+  if (resolvePackage(cwd, spec) !== undefined) return true;
+  return spec.startsWith("@") ? spec.includes("/") : !THEME_EXT.test(spec);
+}
+/** The file a `themes[].theme` string names: a path from the config's folder, or a package's entry file (its `exports` under import, node, default, require; else module, main) looked up from the config's folder up to the project (or workspace) root. A package that is not installed has no file. */
+export function themeFile(cwd: string, spec: string): string | undefined {
+  return isPackageSpec(cwd, spec) ? resolvePackage(cwd, spec) : resolve(cwd, spec);
+}
+/** Reads one theme entry: a file or a package's theme file, or an object as it is. */
 export async function readTheme(cwd: string, t: ResolvedTheme, sources?: Sources): Promise<ThemeSource | undefined> {
-  return typeof t.theme !== "string" ? { raw: t.theme, json: false, messages: [] } : readFile(cwd, t.theme, "theme", sources);
+  if (typeof t.theme !== "string") return { raw: t.theme, json: false, messages: [] };
+  if (!isPackageSpec(cwd, t.theme)) return readFile(cwd, t.theme, "theme", sources);
+  const file = resolvePackage(cwd, t.theme);
+  if (file === undefined) return { raw: undefined, json: false, messages: [{ code: "config.load-failed", level: "error", path: "", problem: `the theme package ${t.theme} is not installed (looked up from the config's folder up to the project (or workspace) root), or has no entry file`, fix: "install it, or write the path of a theme file in themes", file: t.theme }] };
+  return readFile(cwd, file, "theme", sources);
 }
 
 

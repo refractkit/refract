@@ -55,7 +55,7 @@ import { overlaySources, runFix } from "./fix.js";
 import { listLines, listTheme, SECTIONS } from "./list.js";
 import type { Section, ThemeList } from "./list.js";
 import type { FixResult, Planned } from "./fix.js";
-import { keyOf, loadThemes } from "./project.js";
+import { keyOf, loadThemes, themeFile } from "./project.js";
 import { listCommand } from "./nearest.js";
 import { runnerOf } from "./init.js";
 import type { LoadOptions } from "./project.js";
@@ -360,7 +360,8 @@ function tokenTypeTargets(cwd: string, root: string, rc: ResolvedConfig, theme: 
   const entries = [{ entry: theme, model: result.model }, ...rc.themes.filter((x) => x.kind === "island" && x.builtBy === theme.name).map((entry) => ({ entry, model: result.model?.scopes?.find((s) => s.name === entry.name)?.model }))];
   for (const { entry, model } of entries) {
     if (typeof entry.theme !== "string" || model === undefined) continue;
-    const file = resolve(cwd, entry.theme);
+    const file = themeFile(cwd, entry.theme);
+    if (file === undefined) continue;
     const inside = relative(root, file);
     if (inside.startsWith("..") || isAbsolute(inside) || inside.split(sep).includes("node_modules")) continue;
     const paths = model.tokens.map((t) => t.path);
@@ -588,7 +589,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     if (e.messages.some((m) => m.level === "error")) return;
     const targets = tokenTypeTargets(cwd, workspaceRoot(e.dir), e.rc, e.theme, { model: e.model } as BuildResult);
     for (const t of targets) {
-      const shared = e.rc.themes.some((x) => x !== e.theme && x.builtBy !== e.theme.name && x.name !== e.theme.name && typeof x.theme === "string" && join(dirname(resolve(cwd, x.theme)), tokenTypesName(basename(x.theme))) === t.file);
+      const shared = e.rc.themes.some((x) => x !== e.theme && x.builtBy !== e.theme.name && x.name !== e.theme.name && typeof x.theme === "string" && join(dirname(themeFile(cwd, x.theme) ?? ""), tokenTypesName(basename(x.theme))) === t.file);
       if (shared) continue;
       try {
         const w = write(dirname(t.file), basename(t.file), t.text);
