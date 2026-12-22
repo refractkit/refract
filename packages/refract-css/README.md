@@ -22,6 +22,28 @@ Emit modes (`single` / `split` / `subsystem` / `components`), inline value bakin
 an opt-in cascade `@layer`, and naming overrides — see the [CSS adapter docs](https://refract.style/adapters/css.html).
 Peer-depends on `@theme-registry/refract`.
 
+## Font files
+
+A theme with `typography.fontFaces` also gets `fonts.css` beside `theme.css` (subpath `./fonts.css`, listed in the manifest's `outputs`): one `@font-face` per face, in written order, then each family's `"<Family> Fallback"` face over `local()`. Families an island or a `route: "mode"` child adds are in the same file. A theme with no faces writes no `fonts.css`; it holds no layered rule, so it has no `@layer` statement. The build copies no font file.
+
+`fontsBase` is the deploy root, not the fonts folder: it goes in front of every root-absolute `src` (`"https://cdn.example.com"` + `/fonts/inter.woff2`), the way Vite's `base` does. It takes `/…`, `//…` or `http(s)://…` with no `?` or `#`; a full URL `src` is printed as written.
+
+Link it next to the theme sheet, and turn the manifest's `fonts` into preload links (a brand-specific face lists its `brands`):
+
+```html
+<link rel="stylesheet" href="/theme.css" />
+<link rel="stylesheet" href="/fonts.css" />
+```
+
+```ts
+import manifest from "./refract/manifest.json" with { type: "json" };
+const links = manifest.fonts
+  .filter((f) => f.brands === undefined || f.brands.includes(activeBrand))
+  .map((f) => `<link rel="preload" as="font" href="${f.href}"${f.type ? ` type="${f.type}"` : ""} crossorigin="${f.crossorigin}">`);
+```
+
+A one-line family (`Inter: "/fonts/inter.woff2"`) is weight 400: for a variable font write `weight: "100 900"`. For the `fallback` metrics (`sizeAdjust`, `ascentOverride`, ...) take the numbers from a metrics tool such as fontaine or capsize.
+
 ## Browser targets
 
 **The build summary's floor** (`refract build`, `--json`, `refract dev`): the base is Chrome and Edge 111, Safari 15.4, Firefox 113, and each feature the printer wrote beyond it raises a line (range media, `forced-colors`, `:has()`, containers, `:dir()`, `:user-invalid`, `:popover-open`, `round()`, `pow()`, relative colour). The line reads `floor (Refract's output): Chrome 111, Safari 16.4 (range media), Firefox 113`; `--json` also lists every feature found in `floor.features`. It covers what Refract prints for tokens, rules and the reset; the text of your own `css` fields is not scanned. The table is `src/floor.ts`; its numbers are checked against caniuse-lite, and `PREFIXED` against Lightning CSS, in `packages/browser-tests`. The paragraph below is the older, stricter contract the allow-list test still uses.

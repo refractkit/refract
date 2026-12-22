@@ -628,7 +628,7 @@ export type FontFormat = "woff2" | "woff" | "truetype" | "opentype";
 /** One `@font-face` face of a family (ADR 0002 decision 9, Q674): the descriptors as written, with the defaults filled. */
 export interface FontFace {
   /**
-   * The font files, as written (root-absolute paths or full URLs; `fontsBase` is the print's), each with its format: from the extension (a `data:` URL: from its MIME type); `null` for one the build does not know (the file is still listed, with no `format()`).
+   * The font files as the page loads them (the config's `fontsBase` already in front of a root-absolute path; a full URL or a `data:` URL as written), each with its format: from the extension (a `data:` URL: from its MIME type); `null` for one the build does not know (the file is still listed, with no `format()`).
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly src: readonly { url: string; format: FontFormat | null }[];

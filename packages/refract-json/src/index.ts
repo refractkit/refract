@@ -133,6 +133,22 @@ const registryOf = (model: ThemeModel): Record<string, Json> => {
   };
 };
 
+/** `fonts` (ADR 0002 decision 9: "JSON holds them as data"): per family in written order, its `faces` (`src` as `{ url, format }` with the URL after `fontsBase`, `weight`, `display` and the descriptors written, `preload`) and its `fallback` metrics. Only the theme's file, only with faces. */
+const fontsOf = (model: ThemeModel): Json[] =>
+  model.context.fontFaces.map((f) => ({
+    family: f.family,
+    faces: f.faces.map((x) => ({
+      src: x.src.map((s) => ({ url: s.url, format: s.format })),
+      weight: x.weight,
+      ...(x.style !== undefined && { style: x.style }),
+      ...(x.stretch !== undefined && { stretch: x.stretch }),
+      display: x.display,
+      ...(x.unicodeRange !== undefined && { unicodeRange: x.unicodeRange }),
+      ...(x.preload !== undefined && { preload: { ...x.preload } }),
+    })),
+    ...(f.fallback !== undefined && { fallback: { family: f.fallback.family, local: f.fallback.local, ...(f.fallback.sizeAdjust !== undefined && { sizeAdjust: f.fallback.sizeAdjust }), ...(f.fallback.ascentOverride !== undefined && { ascentOverride: f.fallback.ascentOverride }), ...(f.fallback.descentOverride !== undefined && { descentOverride: f.fallback.descentOverride }), ...(f.fallback.lineGapOverride !== undefined && { lineGapOverride: f.fallback.lineGapOverride }) } }),
+  }));
+
 export const json = defineAdapter({
   name: "json",
   capabilities: { kinds: FIRST_PARTY_KINDS, cascade: "tokens" },
@@ -165,7 +181,8 @@ export const json = defineAdapter({
     const scope = model.scope === undefined ? {} : { route: "island", name: model.scope.name, depth: model.scope.depth };
     // the theme's file carries `registry` and `rules`; an island's file carries neither: the model holds no per-island rule difference to print (D7, step 162 Open 2), and the registry is the theme's
     const rest = model.scope === undefined ? { registry: registryOf(model), rules: rulesOf(model, core) } : {};
+    const fonts = model.scope === undefined && model.context.fontFaces.length > 0 ? fontsOf(model) : undefined;
     const { registry, ...afterTokens } = rest;
-    return [{ path: ctx.brand === undefined ? "theme.json" : `scopes/${ctx.brand}.json`, contents: `${JSON.stringify({ version: 0, ...scope, rootSize: ctx.rootSize, modes, ...(registry !== undefined && { registry }), tokens, ...afterTokens }, null, 2)}\n` }];
+    return [{ path: ctx.brand === undefined ? "theme.json" : `scopes/${ctx.brand}.json`, contents: `${JSON.stringify({ version: 0, ...scope, rootSize: ctx.rootSize, modes, ...(registry !== undefined && { registry }), ...(fonts !== undefined && { fonts }), tokens, ...afterTokens }, null, 2)}\n` }];
   },
 });

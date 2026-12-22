@@ -70,6 +70,7 @@ import { namespaceTable, settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameForms, checkNameKinds, kindEntry } from "./kind-check.js";
 import { externalPaths, liveNotLiteral, liveTables, reportLive } from "./live.js";
 import { reportModes, withPadding } from "./padding.js";
+import { withFaces } from "./fonts.js";
 import { floorProblem, mergeFloors } from "./floor.js";
 import type { BrandReport, BuildSummary, TrimReport } from "./padding.js";
 import { keptBy, usedTokens } from "../model/used.js";
@@ -795,6 +796,8 @@ const valuesStage: StageFn = (s) => {
     const modes = reportModes(s.model, (k) => tables.kindOf(k)?.fold === true, brands.map((b) => b.tokens!));
     s.summary = { modes: modes.summary, live: reportLive(written), scopes: [], brands: brandReports(modeBrands, changes.changed, s.tokens, r.at[0]!, s.context!), ...(modeBrands.length > 0 && { brandRebuildsMain: true as const }) };
     s.context = withPadding(s.context!, modes.padded);
+    // the faces: the families the children add join the theme's, every URL is final (ADR 0002 decision 9, Q1135, Q1137)
+    s.context = withFaces(s.context, brands, s.config?.fontsBase);
     s.model = { ...s.model, context: s.context };
     for (const b of brands) b.context = withPadding(b.context!, modes.padded);
     registerValues(s.model, r.at[0]!, r.query[0]!);
@@ -1160,7 +1163,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   // the manifest: core's own file, once per theme, whatever instances printed (ADR 0005 decision 1); an instance that printed nothing is not listed
   if (s.model !== undefined) {
     const varies = new Map<string, Record<string, string[]>>();
-    const make = (): Record<string, unknown> => manifestOf(s.model!, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged, varies, namespaceTable(s.grammars.subsystems));
+    const make = (): Record<string, unknown> => manifestOf(s.model!, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged, varies, namespaceTable(s.grammars.subsystems), s.brandModels);
     let manifest = make();
     // the index and component modules, beside `_runtime.js` in the class side's folder (ADR 0005 decision 4, plan M1.T6.S12). An instance that prints one of those names itself fails alone, and then the manifest is made again, so it lists no instance that is not printed
     if (classSide !== undefined && files[classSide.instance.name] !== undefined) {

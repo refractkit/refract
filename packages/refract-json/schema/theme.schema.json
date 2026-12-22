@@ -968,6 +968,130 @@
       "required": [
         "part"
       ]
+    },
+    "fonts": {
+      "description": "The font faces (`typography.fontFaces`) as data, one entry per family in written order, the families a child adds after the theme's; every `url` is final (the config's `fontsBase` already in front).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "family",
+          "faces"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "family": {
+            "type": "string"
+          },
+          "faces": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "src",
+                "weight",
+                "display"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "src": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "url",
+                      "format"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "url": {
+                        "type": "string"
+                      },
+                      "format": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "woff2",
+                              "woff",
+                              "truetype",
+                              "opentype"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "weight": {
+                  "type": "string"
+                },
+                "style": {
+                  "type": "string"
+                },
+                "stretch": {
+                  "type": "string"
+                },
+                "display": {
+                  "type": "string"
+                },
+                "unicodeRange": {
+                  "type": "string"
+                },
+                "preload": {
+                  "type": "object",
+                  "required": [
+                    "href",
+                    "crossorigin"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "href": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "crossorigin": {
+                      "const": "anonymous"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "fallback": {
+            "type": "object",
+            "required": [
+              "family",
+              "local"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "family": {
+                "type": "string"
+              },
+              "local": {
+                "type": "string"
+              },
+              "sizeAdjust": {
+                "type": "string"
+              },
+              "ascentOverride": {
+                "type": "string"
+              },
+              "descentOverride": {
+                "type": "string"
+              },
+              "lineGapOverride": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "anyOf": [
@@ -986,6 +1110,9 @@
           "additionalProperties": {
             "$ref": "#/$defs/mode"
           }
+        },
+        "fonts": {
+          "$ref": "#/$defs/fonts"
         },
         "tokens": {
           "type": "object",

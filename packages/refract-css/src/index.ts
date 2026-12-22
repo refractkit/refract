@@ -13,6 +13,9 @@ import type { Names } from "./expression.js";
 import { bannerComment } from "./minify.js";
 import { cssDataFile } from "./css-data.js";
 import { floorOf } from "./floor.js";
+import { fontsFile } from "./fonts.js";
+
+export { fontsFile } from "./fonts.js";
 
 export { cssPropertyName } from "./css-names.js";
 export { exprText } from "./expression.js";
@@ -81,12 +84,18 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
     const split = ctx.options["files"] === "components";
     const rules = ruleBlocks(model, core, ctx, deepest, min, split, readableOn);
     const derivations = ctx.options["derivations"] === false || ctx.first === false ? undefined : derivationsModule(model, core, ctx, plain, model.context.tokens === undefined ? plain : tokenBlock(model, core, ctx.prefix, ctx.rootSize, { untrimmed: true }));
+    const fonts = fontsFile(model, min);
+    // a root-absolute src after a base that ends in the same folder (`/fonts` + `/fonts/x.woff2`) prints the folder twice: one warning (the fontsBase is the deploy root, not the fonts folder)
+    const twice = model.context.fontFaces.flatMap((f) => f.faces.flatMap((x) => x.src.map((s) => s.url))).find((u) => /\/([^/]+)\/\1\//.test(u.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "")));
+    if (twice !== undefined) ctx.report({ code: "css.fonts-base-doubled", path: "typography.fontFaces", level: "warning", problem: `${twice} repeats a folder: fontsBase is the deploy root, not the fonts folder`, fix: "drop the folder from fontsBase or from the src" });
     const head = layerStatement(deepest, min) + sep;
     // theme.css loads before the component files (the anchor classes in it and the parts' own rules tie in refract.base.parts; the part wins when it comes later). A component with no printable rule still gets
     // its file, the statement alone, so an import of it never fails (Q955); the file name is the printed kebab name, so core's name.clash covers case and dash clashes (Q954).
     const perComponent = [...rules.components].map(([name, text]) => ({ path: `components/${kebab(name)}.css`, contents: `${head}${text}` }));
     return [
       { path: "theme.css", contents: `${layerStatement(deepest, min)}${sep}${block.text}${rules.text === "" ? "" : `${min ? "" : "\n"}${rules.text}`}` },
+      // the faces, once, in their own document-level file (ADR 0002 decision 9): a theme with none writes none
+      ...(fonts === undefined ? [] : [{ path: "fonts.css", contents: fonts }]),
       ...perComponent,
       // the editor's CSS custom data, beside the main sheet: the variables the instance printed (the trimmed ones are not in `block`), listed once whatever the files option
       { path: "css-data.json", contents: cssDataFile(model, core, ctx.prefix, ctx.rootSize, block, min) },
@@ -101,12 +110,13 @@ export const css = defineAdapter({
   print: (model, core, ctx) => finish(printFiles(model, core, ctx), ctx),
   // the manifest's class side (ADR 0005 decision 1): each part's class string, and the file of each island that prints one (`print` prints none for an island that changes nothing)
   markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter((x) => x.changed.length > 0).map((x) => [x.name, `./scopes/${kebab(x.name)}.css`])) }),
-  // the manifest's `outputs.<instance>` (ADR 0005 decision 2): the main sheet, then the islands' files and the component files when they print; `./fonts.css` joins with the font faces (M1.T6.S21)
+  // the manifest's `outputs.<instance>` (ADR 0005 decision 2): the main sheet, then the islands' files and the component files when they print; `./fonts.css` follows the main sheet when the theme has font faces
   // the build summary's floor (ADR 0010 decision 1): what the printed sheets need, from one table
   floor: floorOf,
   defaults: { files: "single", values: "live", forcedColors: false },
   exports: (model, _core, ctx) => ({
     "./theme.css": "theme.css",
+    ...(model.context.fontFaces.length > 0 && { "./fonts.css": "fonts.css" }),
     ...((model.scopes ?? []).some((x) => x.changed.length > 0) && { "./scopes/*.css": "scopes/*.css" }),
     ...(ctx.options["files"] === "components" && { "./components/*.css": "components/*.css" }),
   }),

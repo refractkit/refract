@@ -30,7 +30,6 @@ describe("every construct of the goldens prints byte-equal to the hand-traced fi
   for (const source of CONSTRUCT_SOURCES) {
     it(`${source.id}: token blocks, toggle expressions, --_ variables, selectors and layers, the scope and nests chains, the composed rules${source.unorderedParts === true ? " (part layers as a set per key, Q940)" : ", and the whole file"}`, async () => {
       const file = (await printed(source.build.config))[source.build.file];
-      if (source.owed?.kinds.includes("font-face") === true) return expect(file, source.owed.why).toBeUndefined(); // owed: flips to a failure when fonts.css prints, so the source is then compared
       expect(file, `the build prints ${source.build.file}`).toBeTypeOf("string");
       expectConstructs(file!, source.id);
     });

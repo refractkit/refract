@@ -76,7 +76,7 @@ describe("several components, instance parts, forced colors", () => {
     for (const k of names) {
       expect(f[k]!.startsWith("/*")).toBe(true);
       expect(f[k]!).toContain("built by refract");
-      expect(f[k]!).toContain("@layer refract.tokens,");
+      if (k !== "fonts.css") expect(f[k]!).toContain("@layer refract.tokens,"); // fonts.css holds no layered rule, so no statement (Q1138)
       expect(f[k]!).not.toMatch(/\n\s/);
     }
   });

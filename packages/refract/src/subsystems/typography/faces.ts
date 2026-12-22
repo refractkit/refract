@@ -12,7 +12,6 @@ import { buildFontFaces } from "./face-data.js";
 import type { ReservedRow } from "../../core/grammar/index.js";
 
 const WRONG = (problem: string, fix: string): IssueText => ({ problem, fix, code: "shape.wrong-form" });
-const nonEmpty = (what: string, fix: string) => str({ pattern: /\S/, what, patternMsg: () => WRONG(`${what} is not empty`, fix) });
 
 const srcMessage = (v: string): IssueText => {
   if (/^url\(/i.test(v)) return { problem: `the src ${JSON.stringify(v)} is written as CSS`, fix: `write the path without url(): ${JSON.stringify(v.replace(/^url\(\s*["']?/i, "").replace(/["']?\s*\)\s*$/, ""))}`, code: "shape.wrong-form" };
@@ -24,7 +23,10 @@ const srcMessage = (v: string): IssueText => {
     code: "value.relative-src",
   };
 };
+// stretch and unicode-range print bare into a rule: no `;`, braces or control characters (a src and a local() name sit inside a quoted string the printer escapes)
 const src = def("FaceSrc", () => str({ pattern: /^(?:\/|https?:\/\/|data:)/, what: "a font file URL", patternMsg: srcMessage }));
+const nonEmpty = (what: string, fix: string) => str({ pattern: /\S/, what, patternMsg: () => WRONG(`${what} is not empty`, fix) });
+const plain = (what: string, fix: string) => str({ pattern: new RegExp(`^[^;{}${"\\u0000-\\u001f\\u007f"}]+$`), what, patternMsg: (v) => ({ problem: `${JSON.stringify(v)} holds ";", a brace or a control character`, fix, code: "shape.wrong-form" }) });
 const srcOrList = def("FaceSrcs", () =>
   choice(
     [
@@ -81,9 +83,9 @@ const FACE_KEYS = {
   src: req(srcOrList, 'add the font file (src: "/fonts/inter.woff2")'),
   weight: opt(weight),
   style: opt(style),
-  stretch: opt(nonEmpty("a font stretch", 'write a percentage range or keyword ("75% 125%", "condensed")')),
+  stretch: opt(plain("a font stretch", 'write a percentage range or keyword ("75% 125%", "condensed")')),
   display: opt(display),
-  unicodeRange: opt(nonEmpty("a unicode range", 'write the range ("U+0000-00FF")')),
+  unicodeRange: opt(plain("a unicode range", 'write the range ("U+0000-00FF")')),
   preload: opt(bool()),
 };
 /** A weight range reads low to high (a refine rule: JSON Schema can't compare). */

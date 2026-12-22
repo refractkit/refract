@@ -7,6 +7,7 @@ import { padName } from "../names/pad.js";
 import { varyingName } from "../model/varying.js";
 import { layerNames } from "../names/layers.js";
 import type { Container, ModeInfo, ThemeModel } from "../model/types.js";
+import { fontsOf } from "./manifest-fonts.js";
 import { componentsOf, elementsOf, listsOf, structuresOf } from "./manifest-components.js";
 
 type Dict = Record<string, unknown>;
@@ -89,7 +90,7 @@ export function variablesOf(model: ThemeModel, prefix: string): Dict[] {
 
 /** The manifest of one theme (ADR 0005): the keys in the order the golden has them. */
 /** `named`: whether a kind's references print its name, so its tokens print no variable (`reference: "name"`, ADR 0008 d3): `variable: null`. */
-export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean, raw: Dict = {}, varies?: Map<string, Record<string, string[]>>, namespaces: Readonly<Record<string, string>> = {}): Dict {
+export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean, raw: Dict = {}, varies?: Map<string, Record<string, string[]>>, namespaces: Readonly<Record<string, string>> = {}, islands: readonly { name: string; model: ThemeModel }[] = []): Dict {
   const prefix = config.prefix;
   const c = model.context;
   const variables = variablesOf(model, prefix);
@@ -128,7 +129,7 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
   return {
     manifest: 1,
     theme: { name: theme.name, prefix, strategy: config.strategy, root: config.root, layers: layerNames(deepest) },
-    fonts: [],
+    fonts: fontsOf(model, generated?.kind === "values" ? generated.values.slice(1) : [], islands),
     modes: Object.fromEntries(Object.entries(c.modes).filter(([, m]) => m.generated !== true).map(([k, m]) => [k, mode(k, m, prefix)])),
     breakpoints: Object.fromEntries(c.breakpoints.map((b) => [b.name, { px: b.px, query: `(width >= ${unit(b.px, c.queryUnit)})` }])),
     containers: Object.fromEntries(inOrder(c.containers, c.containerOrder).map((k) => [k.name, container(k, prefix, c.rootSize)])),

@@ -108,7 +108,7 @@ const faceUnnamed: CheckSpec = {
         message(
           "value.face-unnamed",
           f.source,
-          `no fontFamily token names ${JSON.stringify(f.family)}: its faces print but nothing in the theme uses them`,
+          `no fontFamily token names ${JSON.stringify(f.family)}: its faces print but nothing in the theme uses them${f.faces.some((x) => x.preload) ? " (not preloaded)" : ""}`,
           "name it in a fontFamily stack, or remove it (or switch the code off if a literal font-family uses it)",
         ),
       );
@@ -198,7 +198,7 @@ function weightFindings(tokens: readonly Token[], theme: Readonly<Record<string,
           "value.weight-outside-face",
           formatPath([...path, "fontWeight"]),
           `weight ${w} is outside the faces of ${JSON.stringify(hosted.family)} (${have}): the browser substitutes the nearest weight or synthesises it`,
-          `give the face its range (weight: "100 900"), or add a ${w} face`,
+          `give the face its range (weight: "100 900" for a variable font; a one-line family is weight 400), or add a ${w} face`,
         );
         found.push({ key, message: { ...m, sources: [{ path: hosted.source }] } });
       }

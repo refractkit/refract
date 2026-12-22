@@ -61,14 +61,14 @@ describe("the extras and harmony goldens", () => {
     expect(errors(r)).toEqual([]);
     return JSON.parse(r.files["manifest.json"] as string) as R;
   };
-  it("extras: contract keys equal in order (containers in the order Q433 ranks them); fonts wait for T6.S21", async () => {
+  it("extras: contract keys equal in order (containers in the order Q433 ranks them); the fonts and the css subpaths too (T6.S21)", async () => {
     const m = await one(await load("extras", "theme", "extras.ts"), "ex", "extras");
     const g = gold("extras", "expected", "manifest.json");
-    same(m, g, [...SHARED, "components", "elements", "scopes", "structures"]);
+    same(m, g, [...SHARED, "fonts", "components", "elements", "scopes", "structures"]);
     expect(Object.keys(m["containers"])).toEqual(Object.keys(g["containers"]));
     expect(JSON.stringify(m["outputs"]["css"]["options"])).toBe(JSON.stringify(g["outputs"]["css"]["options"]));
-    expect(m["outputs"]["css"]["subpath"]).toBe("./theme.css"); // ./fonts.css joins with the font faces
-    expect(m["fonts"]).toEqual([]);
+    expect(m["outputs"]["css"]["subpath"]).toBe("./theme.css");
+    expect(m["outputs"]["css"]["subpaths"]).toEqual(g["outputs"]["css"]["subpaths"]); // ./fonts.css follows the main sheet
   });
   it("structures: the generated owners, grouped by kind first, equal in order (ADR 0005 decision 8)", async () => {
     const m = await one(await load("structures", "theme", "structures.ts"), "st", "structures");

@@ -73,8 +73,8 @@
         },
         "fontsBase": {
           "type": "string",
-          "pattern": "\\S",
-          "description": "A base put before every font file's URL (a CDN or a deploy path)."
+          "pattern": "^(?:\\/|https?:\\/\\/)[^?#\\s]*$",
+          "description": "The deploy root put before every root-absolute font URL."
         },
         "content": {
           "type": "array",

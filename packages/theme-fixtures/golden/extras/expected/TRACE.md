@@ -211,11 +211,11 @@ Nothing new is moded and nothing folds per mode; `fluid` is skipped, so the spac
 | Block | Record |
 |---|---|
 | the file itself | A0010.2 and A0002.9 "Outputs" (Q482, Q488): every CSS-family output prints the faces once to its own document-level subpath `fonts.css` |
-| the layer statement first | C38 "at the top of every CSS file": pick P19 (the file has no layered rule; the statement still fixes the order when it loads first) |
+| no layer statement | C38 "at the top of every CSS file with layered rules": pick P19, amended by step 207 (Q1138): `fonts.css` holds no layered rule, so it carries no statement (it would be most of the file, churn its cache, and declare the layer order when SCSS or styled-components link it) |
 | one `@font-face` per face; families in key order | A0002.9: `typography.fontFaces` keyed by family; the long form is a list of faces (a single face object accepted), the one-line form one face with defaults |
 | `font-family: "Inter"` | the family key, quoted (double quotes: pick P20) |
 | `src: url("/fonts/inter-var.woff2") format("woff2")` | A0002.9 "`src` is a URL or a list, printed as written after `fontsBase` (`format` from the extension; the build copies nothing)"; no `fontsBase` set |
-| `font-weight: 100 900` on Inter; none on Inter Display | A0002.9 "Field values are the `@font-face` descriptors, printed as written"; the one-line form has no `weight` (it counts as 400 for the weight check only, Q487, step 53); a descriptor not written is not printed |
+| `font-weight: 100 900` on Inter; `400` on Inter Display | A0002.9 "Field values are the `@font-face` descriptors, printed as written"; the one-line form has no `weight`, and the model fills it with 400 (step 53; step 207: the printer cannot tell it from a written 400, and 400 is the descriptor's own default), so every face prints one |
 | `font-display: swap` on both | A0002.9 "`display` defaults to `"swap"`" |
 | descriptor order | pick P20: `font-family`, `src`, `font-weight`, `font-style`, `font-stretch`, `unicode-range`, `font-display` |
 | `preload: true` on Inter prints nothing here | A0002.9: "`preload: true` lists a face in the manifest (ADR 0005)" (run 4) |
@@ -249,7 +249,7 @@ Nothing new is moded and nothing folds per mode; `fluid` is skipped, so the spac
 - **P18.** The floor's selector and body: `*, ::before, ::after { animation-duration: 0.01ms;
   animation-iteration-count: 1; transition-duration: 0.01ms; scroll-behavior: auto; }`, 0.1's block without
   `!important`.
-- **P19.** `fonts.css` starts with the same layer statement as `theme.css`.
+- **P19.** Every file with layered rules starts with the layer statement; `fonts.css` holds none, so it has none (amended by step 207, Q1138).
 - **P20.** `@font-face` quotes the family in double quotes and prints descriptors in the order `font-family`, `src`,
   `font-weight`, `font-style`, `font-stretch`, `unicode-range`, `font-display`.
 - **P21.** The messages golden holds `code`, `level`, `path`, `problem`, `fix` only: no `file` or `line`.

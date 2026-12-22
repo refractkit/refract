@@ -14,6 +14,7 @@ import { json } from "@theme-registry/refract-json";
 
 - `version: 0` until M2.1 (experimental). From M2.1, additive changes do not bump it; a removal or a change of meaning does.
 - `rootSize`: px per `rem`.
+- `fonts` (only the theme's file, only with `typography.fontFaces`): `[{ family, faces: [{ src: [{ url, format }], weight, style?, stretch?, display, unicodeRange?, preload? }], fallback? }]` in written order; `url` is after the config's `fontsBase`, `fallback` is `{ family, local, sizeAdjust?, ascentOverride?, descentOverride?, lineGapOverride? }`. The build copies no font file.
 - `modes`: `{ <mode>: { values: [...], default } }` in registry order (an on/off mode is `values: [false, true]`, `default: false`).
 - A token: `{ kind, $description?, $extensions?, source, alias? | derivation?, unknown?, value?, values? }`.
   - The top-level `value`, `alias` and `derivation` are the token **at the defaults** of every mode.

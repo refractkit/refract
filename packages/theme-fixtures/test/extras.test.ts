@@ -95,9 +95,9 @@ describe("extras golden: fonts.css", () => {
   };
   const declared = (extras as { typography: { fontFaces: Record<string, unknown> } }).typography.fontFaces;
 
-  it("parses with canonCss and starts with the same layer statement as theme.css", () => {
-    expect(canonCss(fonts).length).toBeGreaterThan(1);
-    expect(fonts.split("\n")[0]).toBe(css.split("\n")[0]);
+  it("parses with canonCss and holds only @font-face rules (no layer statement: P19 amended, Q1138)", () => {
+    expect(canonCss(fonts).length).toBeGreaterThan(0);
+    expect(fonts).not.toContain("@layer");
   });
 
   it("has one @font-face per face of extras.ts, each family a key of fontFaces", () => {
@@ -163,7 +163,7 @@ describe("extras golden: derived checks", () => {
     expect(statement()).toEqual(c38);
   });
 
-  it("prints each font face's descriptors from extras.ts (A0002.9; pick P20's order; display defaults to swap)", () => {
+  it("prints each font face's descriptors from extras.ts (A0002.9; pick P20's order; weight defaults to 400, display to swap)", () => {
     type Face = { src: string; weight?: string | number; style?: string; display?: string };
     const declared = (extras as { typography: { fontFaces: Record<string, string | Face> } }).typography.fontFaces;
     const expected = Object.entries(declared).map(([family, f]) => {
@@ -172,7 +172,7 @@ describe("extras golden: derived checks", () => {
       return [
         `font-family: "${family}"`,
         `src: url("${face.src}") format("${ext}")`,
-        ...(face.weight !== undefined ? [`font-weight: ${face.weight}`] : []),
+        `font-weight: ${face.weight ?? 400}`, // step 207: a face with no weight prints the default, 400
         ...(face.style !== undefined ? [`font-style: ${face.style}`] : []),
         `font-display: ${face.display ?? "swap"}`,
       ];
