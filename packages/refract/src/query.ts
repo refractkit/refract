@@ -85,3 +85,5 @@ export const colourHex = (colour: import("./core/colour/convert.js").ColourValue
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
 export { tokenCells } from "./core/query/library.js";
+/** One token slot of the published table `@theme-registry/refract/slots.json` (`{ version: 1, slots: SlotRow[] }`): path, kind, unit, strong `hints` and `weak` hints (ADR 0008). A type only: the table is data a tool imports itself. */
+export type { SlotRow } from "./core/slot-rows.js";

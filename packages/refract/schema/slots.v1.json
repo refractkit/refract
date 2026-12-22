@@ -1,0 +1,323 @@
+{
+  "version": 1,
+  "slots": [
+    {
+      "path": "colors",
+      "kind": "colour",
+      "hints": [
+        "color",
+        "colors",
+        "colour",
+        "colours",
+        "palette",
+        "palettes"
+      ],
+      "weak": []
+    },
+    {
+      "path": "typography.fontFamily",
+      "kind": "fontFamily",
+      "hints": [
+        "font-family",
+        "font-families",
+        "font.family",
+        "fonts",
+        "typeface",
+        "typefaces",
+        "family"
+      ],
+      "weak": []
+    },
+    {
+      "path": "typography.fontSize",
+      "kind": "length",
+      "unit": "rem",
+      "hints": [
+        "font-size",
+        "font-sizes",
+        "font.size",
+        "font.sizes",
+        "text-size",
+        "text-sizes",
+        "text.size",
+        "size.font",
+        "type.size"
+      ],
+      "weak": []
+    },
+    {
+      "path": "typography.fontWeight",
+      "kind": "fontWeight",
+      "hints": [
+        "font-weight",
+        "font-weights",
+        "font.weight"
+      ],
+      "weak": [
+        "weight"
+      ]
+    },
+    {
+      "path": "typography.lineHeight",
+      "kind": "lineHeight",
+      "hints": [
+        "line-height",
+        "line-heights",
+        "line.height",
+        "font.line-height",
+        "leading"
+      ],
+      "weak": []
+    },
+    {
+      "path": "typography.letterSpacing",
+      "kind": "length",
+      "unit": "em",
+      "hints": [
+        "letter-spacing",
+        "letter-spacings",
+        "letter.spacing",
+        "tracking"
+      ],
+      "weak": []
+    },
+    {
+      "path": "typography.textTransform",
+      "kind": "textTransform",
+      "hints": [
+        "text-transform",
+        "text-transforms"
+      ],
+      "weak": []
+    },
+    {
+      "path": "layout.spacing",
+      "kind": "length",
+      "hints": [
+        "spacing",
+        "spacings",
+        "space",
+        "spaces",
+        "spacer",
+        "spacers",
+        "gap",
+        "padding",
+        "margin",
+        "inset"
+      ],
+      "weak": []
+    },
+    {
+      "path": "layout.gutters",
+      "kind": "length",
+      "hints": [
+        "gutter",
+        "gutters"
+      ],
+      "weak": []
+    },
+    {
+      "path": "layout.sizes",
+      "kind": "length",
+      "hints": [],
+      "weak": [
+        "size",
+        "sizes",
+        "width",
+        "height"
+      ]
+    },
+    {
+      "path": "layout.aspectRatio",
+      "kind": "ratio",
+      "hints": [
+        "aspect-ratio",
+        "aspect-ratios",
+        "aspect",
+        "ratio",
+        "ratios"
+      ],
+      "weak": []
+    },
+    {
+      "path": "borders.width",
+      "kind": "length",
+      "hints": [
+        "border-width",
+        "border-widths",
+        "border.width",
+        "stroke-width",
+        "stroke-widths",
+        "stroke.width",
+        "stroke.weight",
+        "stroke-weight",
+        "stroke",
+        "outline-width",
+        "outline.width",
+        "ring-width",
+        "ring.width"
+      ],
+      "weak": []
+    },
+    {
+      "path": "borders.radius",
+      "kind": "length",
+      "hints": [
+        "radius",
+        "radii",
+        "rounded",
+        "corner",
+        "corners",
+        "border-radius",
+        "border-radii",
+        "border.radius",
+        "border.radii"
+      ],
+      "weak": []
+    },
+    {
+      "path": "borders.offset",
+      "kind": "length",
+      "hints": [
+        "outline-offset",
+        "outline.offset",
+        "ring-offset",
+        "ring.offset"
+      ],
+      "weak": [
+        "offset"
+      ]
+    },
+    {
+      "path": "borders.style",
+      "kind": "strokeStyle",
+      "hints": [
+        "border-style",
+        "border-styles",
+        "border.style",
+        "stroke-style",
+        "stroke.style"
+      ],
+      "weak": [
+        "style"
+      ]
+    },
+    {
+      "path": "effects.shadow",
+      "kind": "shadow",
+      "hints": [
+        "shadow",
+        "shadows",
+        "box-shadow",
+        "box-shadows",
+        "drop-shadow",
+        "drop-shadows",
+        "elevation",
+        "elevations"
+      ],
+      "weak": []
+    },
+    {
+      "path": "effects.gradient",
+      "kind": "gradient",
+      "hints": [
+        "gradient",
+        "gradients"
+      ],
+      "weak": []
+    },
+    {
+      "path": "effects.blur",
+      "kind": "length",
+      "hints": [
+        "blur",
+        "blurs",
+        "backdrop-blur"
+      ],
+      "weak": []
+    },
+    {
+      "path": "effects.opacity",
+      "kind": "opacity",
+      "hints": [
+        "opacity",
+        "opacities",
+        "alpha"
+      ],
+      "weak": []
+    },
+    {
+      "path": "effects.zIndex",
+      "kind": "integer",
+      "hints": [
+        "z-index",
+        "z-indexes",
+        "z-indices"
+      ],
+      "weak": [
+        "z"
+      ]
+    },
+    {
+      "path": "animation.duration",
+      "kind": "time",
+      "hints": [
+        "duration",
+        "durations",
+        "motion.duration",
+        "motion.durations"
+      ],
+      "weak": []
+    },
+    {
+      "path": "animation.delay",
+      "kind": "time",
+      "hints": [
+        "delay",
+        "delays"
+      ],
+      "weak": []
+    },
+    {
+      "path": "animation.easing",
+      "kind": "easing",
+      "hints": [
+        "easing",
+        "easings",
+        "ease",
+        "curve",
+        "curves",
+        "timing-function",
+        "timing-functions",
+        "motion.easing"
+      ],
+      "weak": []
+    },
+    {
+      "path": "animation.keyframes",
+      "kind": "keyframes",
+      "hints": [
+        "keyframes"
+      ],
+      "weak": []
+    },
+    {
+      "path": "animation.animations",
+      "kind": "animation",
+      "hints": [
+        "animation",
+        "animations"
+      ],
+      "weak": []
+    },
+    {
+      "path": "animation.transitions",
+      "kind": "transition",
+      "hints": [
+        "transition",
+        "transitions"
+      ],
+      "weak": []
+    }
+  ]
+}

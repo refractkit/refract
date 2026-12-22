@@ -30,9 +30,9 @@ export const borders = defineSubsystem({
   },
   kinds: { strokeStyle: { literal: strokeStyle, check: (v) => keywordProblem(v, STYLES, "a border style"), print: (v) => printText(v) } },
   schema: {
-    width: token("length", { ...length, min: 0, namespace: "border-width" }),
-    radius: token("length", { ...length, min: 0, namespace: "radius" }),
-    offset: token("length", { ...length, namespace: "outline-offset" }),
-    style: token("strokeStyle", { namespace: "border-style" }),
+    width: token("length", { hints: ["border-width", "border-widths", "border.width", "stroke-width", "stroke-widths", "stroke.width", "stroke.weight", "stroke-weight", "stroke", "outline-width", "outline.width", "ring-width", "ring.width"], ...length, min: 0, namespace: "border-width" }),
+    radius: token("length", { hints: ["radius", "radii", "rounded", "corner", "corners", "border-radius", "border-radii", "border.radius", "border.radii"], ...length, min: 0, namespace: "radius" }),
+    offset: token("length", { hints: ["outline-offset", "outline.offset", "ring-offset", "ring.offset"], weakHints: ["offset"], ...length, namespace: "outline-offset" }),
+    style: token("strokeStyle", { hints: ["border-style", "border-styles", "border.style", "stroke-style", "stroke.style"], weakHints: ["style"], namespace: "border-style" }),
   },
 });

@@ -59,12 +59,12 @@ export const typography = defineSubsystem({
   tokens: fontFamilyTokens,
   checks: typographyChecks,
   schema: {
-    fontFamily: token("fontFamily", { reserved, namespace: "font" }),
-    fontSize: token("length", { ...length, namespace: "text" }),
-    fontWeight: token("fontWeight", { reserved, namespace: "font-weight" }),
-    lineHeight: token("lineHeight", { reserved, namespace: "leading" }),
-    letterSpacing: token("length", { unit: "em", extras: keys({ unit: ["em", "px"] }), reserved, namespace: "tracking" }), // em by default, negatives allowed
-    textTransform: token("textTransform", { reserved, namespace: "text-transform" }),
+    fontFamily: token("fontFamily", { hints: ["font-family", "font-families", "font.family", "fonts", "typeface", "typefaces", "family"], reserved, namespace: "font" }),
+    fontSize: token("length", { hints: ["font-size", "font-sizes", "font.size", "font.sizes", "text-size", "text-sizes", "text.size", "size.font", "type.size"], ...length, namespace: "text" }),
+    fontWeight: token("fontWeight", { hints: ["font-weight", "font-weights", "font.weight"], weakHints: ["weight"], reserved, namespace: "font-weight" }),
+    lineHeight: token("lineHeight", { hints: ["line-height", "line-heights", "line.height", "font.line-height", "leading"], reserved, namespace: "leading" }),
+    letterSpacing: token("length", { hints: ["letter-spacing", "letter-spacings", "letter.spacing", "tracking"], unit: "em", extras: keys({ unit: ["em", "px"] }), reserved, namespace: "tracking" }), // em by default, negatives allowed
+    textTransform: token("textTransform", { hints: ["text-transform", "text-transforms"], reserved, namespace: "text-transform" }),
     fontFaces: setting(() => opt(fontFaces), { root: true, placement: "shape.face-placement", context: { key: "fontFaces", build: buildFontFaces } }),
   },
 });

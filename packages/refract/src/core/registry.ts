@@ -6,7 +6,7 @@ import { mergeCatalogue } from "./catalogue.js";
 import type { Catalogue } from "./catalogue.js";
 import { CORE_CATALOGUE, CORE_FUNCTIONS, CORE_GENERATORS } from "./core-registry.js";
 import { BASE_KINDS } from "./kinds.js";
-import { CORE_CONTEXT_KEYS } from "./subsystem.js";
+import { checkHints, CORE_CONTEXT_KEYS } from "./subsystem.js";
 import type { Subsystem } from "./subsystem.js";
 
 export const CORE_OWNER = "core";
@@ -37,6 +37,7 @@ function registrations(sub: Subsystem): [Namespace, string][] {
 
 /** Throws when two owners register the same name in one namespace; the message names both. A repeat inside one owner is its own table's, not a clash between two. */
 export function checkRegistry(subsystems: readonly Subsystem[]): void {
+  checkHints(subsystems);
   const owners = new Map<string, string>();
   const keys = new Set<string>();
   const contextKeys = new Map<string, string>();

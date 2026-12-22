@@ -44,9 +44,9 @@ const packageBlocks = [
   // Adapter tests may also use the core root (to build a theme to print).
   { files: pkgGlob(ADAPTERS, "test"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(true) }] } },
   { files: [...pkgGlob(TOOLS, "src"), ...pkgGlob(TOOLS, "test")], rules: { "no-restricted-imports": ["error", { patterns: [
-    rx("^@theme-registry/refract/(?!(adapter|node|query)$)", TOOL_MSG),
+    rx("^@theme-registry/refract/(?!(adapter|node|query|slots\\.json)$)", TOOL_MSG),
     rx("^@theme-registry/refract-[^/]+/", TOOL_MSG),
-    rx("^@refractkit/(?!core/(adapter|node|query)$)[^/]+/", TOOL_MSG),
+    rx("^@refractkit/(?!core/(adapter|node|query|slots\\.json)$)[^/]+/", TOOL_MSG),
   ] }] } },
   // The starter's tests build the theme to prove it, and the DTCG importer's tests build an export to import back: they may also use core's `/build` (as the adapter tests do).
   { files: pkgGlob(["refract-starter", "refract-dtcg-import"], "test"), rules: { "no-restricted-imports": ["error", { patterns: [

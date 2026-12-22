@@ -22,6 +22,7 @@ export const colors = defineSubsystem({
   },
   schema: {
     "*": token("colour", {
+      hints: ["color", "colors", "colour", "colours", "palette", "palettes"],
       name: "Color",
       namespace: "color",
       steps: {

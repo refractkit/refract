@@ -147,6 +147,10 @@ export interface TokenOptions {
   min?: number;
   /** The slot's variable namespace: Tailwind v4's (`color`, `font`, `text`, `spacing`, ...), kebab (ADR 0010 decision 6, Q1013). A token prints `--<prefix>-<namespace>-<rest>`; absent: the path (`<subsystem>-<slot>`). */
   namespace?: string;
+  /** Path hints (ADR 0008): synonyms an importer reads to place a foreign token in this slot, each one or more whole path segments, lower-case, dot-joined (`radius`, `border-width`, `border.width`). Neutral data: core checks them at start-up (lower-case segments, none shared by two slots of one kind) and does nothing else with them. */
+  hints?: readonly string[];
+  /** Weak path hints: generic names (`size`, `width`, `weight`, `z`) an importer tries only when no other hint of any candidate slot matches (ADR 0008, Q1147). Same grammar and uniqueness as `hints`. */
+  weakHints?: readonly string[];
 }
 
 /** A token slot: a token (a value, or the token form) of a kind. */
@@ -556,13 +560,29 @@ function checkHooks(sub: Record<string, unknown>): void {
   table("checks", '{ sort: "build" | "audit", run: function }', (e) => (e["sort"] === "build" || e["sort"] === "audit") && isFn(e["run"]));
 }
 
-/** Declares a subsystem. Returns its argument, typed with its literal key and slots. A bad schema or hook is a programming error, so it throws, naming the subsystem and the hook. */
+const HINT = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*$/;
+/** The path hints (strong and weak) of the subsystems' token slots are kebab-case whole segments joined by `.`, and a hint names one slot of all the subsystems', whatever its kind (one DTCG type reaches slots of several kinds; ADR 0008, Q1148): a programming error, naming the subsystem, the slot and the hint. */
+export function checkHints(subsystems: readonly Subsystem[]): void {
+  const seen = new Map<string, string>();
+  for (const sub of subsystems)
+    for (const [k, sp] of Object.entries(sub.schema)) {
+      if (sp.tag !== "token") continue;
+      const where = k === "*" ? sub.key : `${sub.key}.${k}`;
+      for (const h of [...(sp.hints ?? []), ...(sp.weakHints ?? [])]) {
+        if (typeof h !== "string" || !HINT.test(h)) throw new Error(`defineSubsystem: ${where}: the path hint ${JSON.stringify(h)} is not kebab-case whole segments (lower-case letters and digits joined by \`-\`, segments joined by \`.\`)`);
+        const other = seen.get(h);
+        if (other !== undefined) throw new Error(`defineSubsystem: ${where}: the path hint ${JSON.stringify(h)} is ${other === where ? "listed twice" : `also on ${other}`}; a hint names one slot`);
+        seen.set(h, where);
+      }
+    }
+}
 export function defineSubsystem<const K extends string, const S extends Schema>(subsystem: Subsystem<K, S>): Subsystem<K, S> {
   slotName(subsystem.key);
   checkHooks(subsystem as unknown as Record<string, unknown>);
   for (const k of Object.keys(subsystem.schema)) if (k !== "*") slotName(k);
   for (const [k, sp] of Object.entries(subsystem.schema))
     if (sp.tag === "token" && sp.namespace !== undefined && !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(sp.namespace)) throw new Error(`defineSubsystem: ${subsystem.key}.${k}: the namespace ${JSON.stringify(sp.namespace)} is not kebab-case (lowercase letters, digits and \`-\`, a letter first)`);
+  checkHints([subsystem]);
   slotData([subsystem]); // a "*" slot with a unit or a min is an error here, not a silent skip
   return subsystem;
 }
