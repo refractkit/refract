@@ -17,7 +17,7 @@ export const OLD_TOP_KEYS: readonly string[] = ["extends", "breakpoints", "conta
 export const CONFIG_KEYS: readonly string[] = ["parent", "scope", "targets", "media", "units", "baseFontSize", "shadesFollowModes", "types"];
 const NAMED = ["raw", "theme", "rawTheme"];
 
-export type Loaded = { data: unknown; locate?: Locator; config?: string[] } | { problem: string; fix: string; messages?: Message[] };
+export type Loaded = { data: unknown; locate?: Locator; config?: string[]; shadesFollowModes?: boolean } | { problem: string; fix: string; messages?: Message[] };
 
 const nativeImport = (url: string): Promise<Record<string, unknown>> => import(/* @vite-ignore */ url) as Promise<Record<string, unknown>>;
 
@@ -59,7 +59,7 @@ function standIn(dir: string): void {
 }
 
 /** The theme a module exports: the default export or a named one (`raw`, `theme`, `rawTheme`, then any) that is an object with a 0.1 key; a 0.1 config gives its `raw` (and the config's keys). */
-export function themeOf(mod: Record<string, unknown>): { data: unknown; config?: string[] } | { exports: string[]; why?: string } {
+export function themeOf(mod: Record<string, unknown>): { data: unknown; config?: string[]; shadesFollowModes?: boolean } | { exports: string[]; why?: string } {
   const exported = Object.keys(mod).filter((k) => k !== "default");
   const order = [...(mod["default"] !== undefined ? ["default"] : []), ...NAMED.filter((n) => n in mod), ...exported.filter((k) => !NAMED.includes(k))];
   let why: string | undefined;
@@ -67,7 +67,7 @@ export function themeOf(mod: Record<string, unknown>): { data: unknown; config?:
     const v = mod[name];
     if (!isObj(v)) continue;
     const keys = Object.keys(v);
-    if (isObj(v["raw"]) && keys.some((k) => CONFIG_KEYS.includes(k))) return { data: v["raw"], config: keys.filter((k) => k !== "raw") };
+    if (isObj(v["raw"]) && keys.some((k) => CONFIG_KEYS.includes(k))) return { data: v["raw"], config: keys.filter((k) => k !== "raw"), ...(v["shadesFollowModes"] === true && { shadesFollowModes: true }) };
     if (typeof v["raw"] === "string" && keys.some((k) => CONFIG_KEYS.includes(k))) why = `its \`raw\` is the path ${JSON.stringify(v["raw"])}: migrate that file`;
     else if (keys.some((k) => OLD_TOP_KEYS.includes(k))) return { data: v };
   }
@@ -98,5 +98,5 @@ export async function loadInput(path: string, shown: string): Promise<Loaded> {
       problem: `${shown} exports no 0.1 raw theme (it exports ${found.exports.length === 0 ? "nothing" : names(found.exports)}${found.why === undefined ? "" : `; ${found.why}`})`,
       fix: `export the raw theme (an object with colors, typography, layout, ... ) as the default export, or as \`raw\`, \`theme\` or \`rawTheme\``,
     };
-  return { data: found.data, ...(found.config !== undefined && { config: found.config }) };
+  return { data: found.data, ...(found.config !== undefined && { config: found.config }), ...(found.shadesFollowModes === true && { shadesFollowModes: true }) };
 }

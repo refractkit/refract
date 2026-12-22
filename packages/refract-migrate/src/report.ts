@@ -1,7 +1,7 @@
 // `migrate-report.md` (step 203 §3, Q1113; step 215a): the summary line, then the sections in order, an empty one left out. Items sort by 0.2 path, then kind, then text; the table rows by their own
 // keys. The same input gives the same bytes (no date, no machine path, no locale).
 import { byText } from "./path.js";
-import type { ColourChange, ItemKind, ReportItem } from "./types.js";
+import type { ColourChange, Dropped, ItemKind, ReportItem } from "./types.js";
 
 type Section = "decisions" | "guesses" | "renames" | "calls" | "unbuilt";
 const SECTION_OF: Record<ItemKind, Section> = {
@@ -20,6 +20,8 @@ const SECTION_OF: Record<ItemKind, Section> = {
   rename: "renames",
   "call-site": "calls",
   unmigrated: "unbuilt",
+  "colour-unmeasured": "decisions",
+  "harmony-ladder": "decisions",
 };
 export const sectionOf = (kind: ItemKind): Section => SECTION_OF[kind];
 
@@ -31,6 +33,10 @@ export interface ReportInput {
   /** Mechanical rewrites by kind. */
   rewrites?: Readonly<Record<string, number>>;
   deltaE: number;
+  /** The 0.1 named tones nothing reads. */
+  dropped?: readonly Dropped[];
+  /** Whether 0.1's generated shades followed a mode's seed, and why that was assumed. */
+  shades?: string;
 }
 
 /** The text without its final full stop (the line adds its own); a `?` or `!` stays and takes none. */
@@ -81,6 +87,7 @@ export function renderReport(r: ReportInput): string {
   if (unbuilt.length > 0) summary.push(`${unbuilt.length} not built yet`);
   summary.push(`mechanical: ${total} rewrites`);
   out.push(summary.join(" · "), "");
+  if (r.shades !== undefined) out.push(`shades follow modes: ${r.shades}`, "");
   const list = (title: string, items: ReportItem[]): void => {
     if (items.length === 0) return;
     out.push(`## ${title}`, "", ...items.flatMap(itemLines), "");
@@ -88,13 +95,20 @@ export function renderReport(r: ReportInput): string {
   list("Decisions to make", decisions);
   list("Guesses to review (drafted axis map)", guesses);
   if (colours.length > 0) {
-    out.push(`## Colour changes (ΔE > ${threshold(r.deltaE)})`, "", "| token | cell | 0.1 | 0.2 | ΔE |", "| --- | --- | --- | --- | --- |");
-    for (const c of colours) out.push(`| ${cell(c.token)} | ${cell(c.cell)} | ${cell(c.from)} | ${cell(c.to)} | ${c.deltaE.toFixed(2)} |`);
-    out.push("", "Fix: to keep the 0.1 colour, pin it: write the 0.1 value at that cell of the token in the 0.2 theme (a literal at the cell stays as written).", "");
+    out.push(`## Colour changes (ΔE > ${threshold(r.deltaE)})`, "", "0.1 kept each of these colours at its default-mode value when a mode changed its seed; 0.2 derives it from the mode's seed.", "");
+    out.push("| token | cell | 0.1 | 0.2 | ΔE | pin the 0.1 colour at |", "| --- | --- | --- | --- | --- | --- |");
+    for (const c of colours) out.push(`| ${cell(c.token)} | ${cell(c.cell)} | ${cell(c.from)} | ${cell(c.to)} | ${c.deltaE.toFixed(2)} | ${cell(c.pin ?? "")} |`);
+    out.push("", "Fix: to keep the 0.1 colour, write it at the cell named in the last column (a literal there stays as written).", "");
   }
   list("Renames", renames);
   list("Call sites to update by hand", calls);
   list("Not built yet", unbuilt);
+  const dropped = [...(r.dropped ?? [])].sort((a, b) => byText(a.token, b.token));
+  if (dropped.length > 0) {
+    out.push("## Dropped", "", "0.2 generates nothing unless asked: these 0.1 named tones are not written because nothing in the theme reads them. Anything outside the theme that reads their CSS variable loses it; write them again with --keep-tones, or by hand.", "");
+    for (const d of dropped) out.push(`- ${d.token}: ${d.names.join(", ")}`);
+    out.push("");
+  }
   if (rewrites.length > 0) {
     out.push("## Mechanical rewrites", "", "| rewrite | count |", "| --- | --- |");
     for (const [kind, n] of rewrites) out.push(`| ${cell(kind)} | ${n} |`);

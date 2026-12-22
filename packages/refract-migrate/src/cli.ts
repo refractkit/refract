@@ -28,7 +28,7 @@ export interface MigrateCliOptions {
 export const REPORT_FILE = "migrate-report.md";
 export const GUESSES_FILE = "axes-guesses.md";
 
-const HELP = `usage: refract migrate <file> [--axes <axes.json>] [--draft-axes] [--out <path>] [--format json|ts] [--force] [--delta-e <n>] [--json]
+const HELP = `usage: refract migrate <file> [--axes <axes.json>] [--draft-axes] [--out <path>] [--format json|ts] [--force] [--delta-e <n>] [--keep-tones] [--shades-follow-modes] [--json]
 
 Converts a 0.1 raw theme (JSON, or TS/JS with a default export) once into a 0.2 raw theme and writes migrate-report.md beside it, then checks the written theme.
   --axes <file>    the axis map of the components (axes.json); without it a map is drafted from the theme and each guess is listed in the report
@@ -37,6 +37,8 @@ Converts a 0.1 raw theme (JSON, or TS/JS with a default export) once into a 0.2 
   --format <f>     json or ts (it must agree with --out's extension)
   --force          replace an existing output or report
   --delta-e <n>    the colour-change threshold of the report (default ${DEFAULT_DELTA_E.toFixed(1)})
+  --keep-tones     write every 0.1 named tone (light, lighter, dark, darker), not only the ones the theme reads
+  --shades-follow-modes  0.1's generated shades followed a mode's seed (its shadesFollowModes option; a build config's is read)
   --json           one JSON envelope on stdout
 The report lists what needs a decision, one checkbox each. Exit 1 when the written theme has check errors (both files are still written), 2 for a usage error.
 `;
@@ -49,12 +51,14 @@ interface Flags {
   format?: "json" | "ts";
   force: boolean;
   deltaE?: number;
+  keepTones: boolean;
+  shadesFollowModes: boolean;
   json: boolean;
 }
 
 /** The flags; the first one it does not know, or a missing or bad value, is a string saying so. */
 function parse(args: readonly string[]): Flags | string {
-  const f: Flags = { draftAxes: false, force: false, json: false };
+  const f: Flags = { draftAxes: false, force: false, keepTones: false, shadesFollowModes: false, json: false };
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     const value = (name: string): string | undefined => (a === name ? args[++i] : a.slice(name.length + 1));
@@ -62,6 +66,8 @@ function parse(args: readonly string[]): Flags | string {
     if (a === "--force") f.force = true;
     else if (a === "--json") f.json = true;
     else if (a === "--draft-axes") f.draftAxes = true;
+    else if (a === "--keep-tones") f.keepTones = true;
+    else if (a === "--shades-follow-modes") f.shadesFollowModes = true;
     else if (is("--axes")) {
       const v = value("--axes");
       if (v === undefined || v === "" || v.startsWith("-")) return "--axes needs the path of the axis map (a JSON file)";
@@ -140,7 +146,7 @@ const same = (a: string, b: string): boolean => {
   try {
     const x = statSync(a, { bigint: true });
     const y = statSync(b, { bigint: true });
-    return x.dev === y.dev && x.ino === y.ino && x.ino !== 0n;
+    return x.dev === y.dev && x.ino === y.ino && x.ino !== BigInt(0);
   } catch {
     return false;
   }
@@ -292,7 +298,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   // the report names the input as the output folder sees it; one outside that folder is named by its file name alone (a machine's paths stay out of a file that is committed)
   const rel = relative(dirname(outPath), input).split(sep).join("/");
   const named = rel.startsWith("..") || isAbsolute(rel) ? basename(input) : rel;
-  const options = { file: named, ...(given !== undefined && { axes: given }), ...(flags.deltaE !== undefined && { deltaE: flags.deltaE }), ...(loaded.locate !== undefined && { locate: loaded.locate }) };
+  const options = { file: named, ...(given !== undefined && { axes: given }), ...(flags.deltaE !== undefined && { deltaE: flags.deltaE }), ...(flags.shadesFollowModes || loaded.shadesFollowModes === true ? { shadesFollowModes: true, shadesSource: flags.shadesFollowModes ? ("flag" as const) : ("config" as const) } : {}), ...(flags.keepTones && { keepTones: true }), ...(loaded.locate !== undefined && { locate: loaded.locate }) };
   let result;
   try {
     result = migrate(loaded.data, options);
@@ -323,7 +329,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
     items.push({ kind: "check", path: "(theme)", source: { file: named }, what: problem, fix: "report it", entries: [] });
   }
   const ordered = orderItems(items);
-  const report = renderReport({ file: named, items: ordered, colours: result.colours, rewrites: result.rewrites, deltaE: options.deltaE ?? DEFAULT_DELTA_E });
+  const report = renderReport({ file: named, items: ordered, colours: result.colours, rewrites: result.rewrites, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped: result.dropped, shades: result.shades });
   const text = themeText(result.raw, format, format === "ts" ? corePackage() : "");
   const written: string[] = [];
   for (const [path, shownAs, content] of [[outPath, out, text], [reportPath, reportShown, report]] as const) {

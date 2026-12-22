@@ -1,0 +1,81 @@
+{
+  "breakpoints": {
+    "sm": 576,
+    "xl": 1280
+  },
+  "colors": {
+    "brand": {
+      "base": "#6d28d9",
+      "steps": [
+        100,
+        500,
+        900
+      ],
+      "modes": [
+        {
+          "mode": "dark",
+          "base": "#a78bfa"
+        }
+      ]
+    },
+    "accent": {
+      "base": "#e64980",
+      "text": "#ffffff",
+      "variants": {
+        "dark": "#a61e4d"
+      },
+      "modes": [
+        {
+          "mode": "dark",
+          "base": "#f783ac",
+          "text": "#000000"
+        },
+        {
+          "mode": "dark",
+          "target": "dark",
+          "base": "#c2255c"
+        }
+      ],
+      "responsive": [
+        {
+          "breakpoint": "xl",
+          "query": "min",
+          "base": "#f03e3e"
+        },
+        {
+          "breakpoint": "sm",
+          "query": "max",
+          "target": "dark",
+          "base": "#c92a2a"
+        }
+      ]
+    },
+    "danger": {
+      "base": "#c92a2a"
+    },
+    "fill": {
+      "base": "#4c6ef5",
+      "variants": {
+        "hover": "#4263eb"
+      },
+      "modes": [
+        {
+          "mode": "tone.danger",
+          "ref": "colors.danger"
+        }
+      ]
+    },
+    "surface": {
+      "base": "#ffffff",
+      "variants": {
+        "raised": "#f8f9fa"
+      },
+      "modes": [
+        {
+          "mode": "dark",
+          "base": "#111827"
+        }
+      ]
+    }
+  }
+}

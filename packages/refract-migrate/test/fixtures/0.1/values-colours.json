@@ -1,0 +1,112 @@
+{
+  "colors": {
+    "lightness": [
+      98,
+      12
+    ],
+    "brand": {
+      "base": "#6d28d9",
+      "steps": [
+        50,
+        100,
+        200,
+        300,
+        400,
+        500,
+        600,
+        700,
+        800,
+        900,
+        950
+      ],
+      "harmony": "complement",
+      "variants": {
+        "50": {
+          "modifiers": [
+            {
+              "adjust": {
+                "l": 95,
+                "c": 0.28
+              }
+            }
+          ]
+        },
+        "900": "#1e1b4b"
+      }
+    },
+    "accent": {
+      "base": "#e64980",
+      "lightenBy": 12,
+      "darkenBy": 15,
+      "text": "#ffffff",
+      "variants": {
+        "dark": "#a61e4d"
+      }
+    },
+    "neutral": {
+      "base": [
+        134,
+        142,
+        150
+      ],
+      "tones": false,
+      "variants": {
+        "hover": {
+          "modifiers": [
+            {
+              "darken": 8
+            },
+            {
+              "alpha": 90
+            }
+          ]
+        }
+      }
+    },
+    "shadow": {
+      "base": "#000000",
+      "variants": {
+        "a7": {
+          "modifiers": [
+            {
+              "alpha": 7
+            }
+          ]
+        },
+        "a40": {
+          "ref": "colors.neutral",
+          "modifiers": [
+            {
+              "alpha": 40
+            }
+          ]
+        }
+      }
+    },
+    "ink": "#111827",
+    "wide": {
+      "base": "#0d9488",
+      "steps": [
+        10,
+        500,
+        990
+      ]
+    },
+    "info": {
+      "base": "#1c7ed6",
+      "variants": {
+        "line": {
+          "base": "#74c0fc",
+          "text": "#0b7285"
+        }
+      }
+    },
+    "link": {
+      "ref": "colors.ink.light"
+    },
+    "sky": "#339af0",
+    "skyLink": {
+      "ref": "colors.sky.dark"
+    }
+  }
+}

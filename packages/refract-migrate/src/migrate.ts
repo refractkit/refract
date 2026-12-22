@@ -4,7 +4,7 @@ import { componentsOf, draftAxes } from "./axes.js";
 import { PASSES } from "./passes/index.js";
 import { clone, formatPath, isObj } from "./path.js";
 import { orderItems, renderReport } from "./report.js";
-import type { AxisMap, ColourChange, Ctx, Dict, Pass, ReportItem, Segment } from "./types.js";
+import type { AxisMap, ColourChange, Ctx, Dict, Dropped, Pass, ReportItem, Segment } from "./types.js";
 import type { Locator, Message } from "@theme-registry/refract/build";
 
 export const DEFAULT_DELTA_E = 2;
@@ -15,6 +15,12 @@ export interface MigrateOptions {
   axes?: AxisMap;
   /** The colour-change threshold (default 2.0). */
   deltaE?: number;
+  /** `shadesFollowModes: true` in the 0.1 build config (read by the loader from a config export). */
+  shadesFollowModes?: boolean;
+  /** Where the assumption came from: a config export, or the flag (default: the flag). */
+  shadesSource?: "config" | "flag";
+  /** Write every 0.1 named tone, read by something or not (`--keep-tones`, Q1206). */
+  keepTones?: boolean;
   /** Where the 0.1 theme's paths are in its file (`parseJson(text).locate`): an item then says the line. A TS input has none. */
   locate?: Locator;
 }
@@ -31,6 +37,10 @@ export interface MigrateResult {
   /** What the report is made from, for a caller that adds items and renders again. */
   colours: ColourChange[];
   rewrites: Record<string, number>;
+  /** The 0.1 named tones nothing reads, by palette (Q1206). */
+  dropped: Dropped[];
+  /** What the report says of the shades: whether they follow a mode's seed, and why that was assumed (Q1207). */
+  shades: string;
   /** The 0.1 path (as core writes paths) a 0.2 path was written from, for a source line. */
   sourceOf(path02: string): string;
 }
@@ -60,6 +70,7 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
   const items: ReportItem[] = [];
   const colours: ColourChange[] = [];
   const rewrites: Record<string, number> = {};
+  const dropped: Dropped[] = [];
   const claimed = new Set<string>();
   const below = new Set<string>();
   const owned = new Set<string>();
@@ -95,6 +106,8 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     ...(options.file !== undefined && { file: options.file }),
     axes,
     deltaE,
+    shadesFollowModes: options.shadesFollowModes === true,
+    keepTones: options.keepTones === true,
     set(path, value, from01) {
       const p = norm(path);
       if (p.length === 0) throw new Error("a pass wrote a path of no segments");
@@ -152,6 +165,9 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     colour(row) {
       if (row.deltaE > deltaE) colours.push(row);
     },
+    drop(row) {
+      dropped.push(row);
+    },
   };
   for (const pass of passes) pass.run(ctx);
 
@@ -161,17 +177,30 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
   put("format", 2);
   for (const k of Object.keys(old)) if (Object.prototype.hasOwnProperty.call(next, k)) put(k, next[k]);
   for (const k of Object.keys(next)) if (!Object.prototype.hasOwnProperty.call(ordered, k)) put(k, next[k]);
+  // inside a subsystem the same: the tokens a pass rewrote and the ones copied come in the author's order
+  for (const k of Object.keys(ordered)) {
+    const was = old[k];
+    const now = ordered[k];
+    if (!isObj(was) || !isObj(now)) continue;
+    const sorted: Dict = {};
+    for (const j of Object.keys(was)) if (Object.prototype.hasOwnProperty.call(now, j)) Object.defineProperty(sorted, j, { value: now[j], enumerable: true, writable: true, configurable: true });
+    for (const j of Object.keys(now)) if (!Object.prototype.hasOwnProperty.call(sorted, j)) Object.defineProperty(sorted, j, { value: now[j], enumerable: true, writable: true, configurable: true });
+    put(k, sorted);
+  }
 
   const file = options.file;
+  const shades = options.shadesFollowModes === true ? `yes (${options.shadesSource ?? "flag"})` : "no (0.1's default)";
   const sorted = orderItems(items);
   return {
     raw: clone(ordered),
-    report: renderReport({ ...(file !== undefined && { file }), items: sorted, colours, rewrites, deltaE }),
+    report: renderReport({ ...(file !== undefined && { file }), items: sorted, colours, rewrites, deltaE, dropped, shades }),
     items: sorted,
     axes,
     messages: [],
     colours,
     rewrites,
+    dropped,
+    shades,
     sourceOf,
   };
 }

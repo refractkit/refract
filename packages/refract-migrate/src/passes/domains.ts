@@ -1,9 +1,9 @@
-// The `domains` pass (step 215a, Q1197): the token domains of 0.1 (its subsystems that hold tokens: colors, typography, layout, borders, effects, animation) copied as they are, so a theme of plain
-// literal tokens migrates to a 0.2 theme that builds. What is 0.1-only inside them (`variants`, `recipes`, `responsive`, ...) is copied too and listed, one `unmigrated` item each, so a check error
-// under it reads as "not built yet", not as a decision. The rewrites of those keys come with later releases. `components` and `globals` are subsystems too, but not token domains.
+// The `domains` pass (step 215a, Q1197; 216a): the token domains of 0.1 (its subsystems that hold tokens: colors, typography, layout, borders, effects, animation), each token a pass did not take copied as it
+// is, so a theme of plain literal tokens migrates to a 0.2 theme that builds. What is 0.1-only inside what it copies (`variants`, `recipes`, `responsive`, ...) is listed, one `unmigrated` item each, so a
+// check error under it reads as "not built yet", not as a decision. `values` runs first and takes the tokens it can rewrite. `components` and `globals` are subsystems too, but not token domains.
 import { clone, isObj } from "../path.js";
 import { FIX, WHAT } from "./carry.js";
-import type { Dict, Pass } from "../types.js";
+import type { Pass } from "../types.js";
 
 // 0.1's token domains: migrate names them, since it reads 0.1's shape (core's no-domain-branch test, `grammar-slices`, leaves this package out).
 export const TOKEN_DOMAINS: readonly string[] = ["colors", "typography", "layout", "borders", "effects", "animation"];
@@ -14,22 +14,29 @@ export const OLD_KEYS: readonly string[] = ["variants", "recipes", "responsive",
 export const domains: Pass = {
   name: "domains",
   run(ctx) {
-    const find = (node: Dict, path: readonly string[], found: string[][]): void => {
-      for (const [key, value] of Object.entries(node)) {
-        const here = [...path, key];
-        if (OLD_KEYS.includes(key) || (key === "modes" && Array.isArray(value))) found.push(here);
-        else if (isObj(value)) find(value, here, found);
-      }
+    // the 0.1-only keys inside a copied token, and a token that is one (a domain's `recipes`)
+    const find = (key: string, value: unknown, path: readonly string[], found: string[][]): void => {
+      if (OLD_KEYS.includes(key) || (key === "modes" && Array.isArray(value))) found.push([...path]);
+      else if (isObj(value)) for (const [k, x] of Object.entries(value)) find(k, x, [...path, k], found);
     };
     for (const key of Object.keys(ctx.old)) {
       if (!TOKEN_DOMAINS.includes(key)) continue;
       const v = ctx.old[key];
       if (!isObj(v)) continue;
-      ctx.set([key], clone(v));
-      ctx.claim([key]);
-      const found: string[][] = [];
-      find(v, [key], found);
-      for (const path of found) ctx.item({ kind: "unmigrated", path, what: WHAT, fix: FIX });
+      // a pass may have written some of the domain's tokens: the rest is copied token by token, and the 0.1-only keys listed inside what is copied
+      if (Object.keys(v).length === 0) {
+        ctx.set([key], {});
+        ctx.claim([key]);
+        continue;
+      }
+      for (const [name, token] of Object.entries(v)) {
+        if (ctx.claimed([key, name])) continue;
+        ctx.set([key, name], clone(token), [key, name]);
+        ctx.claim([key, name]);
+        const found: string[][] = [];
+        find(name, token, [key, name], found);
+        for (const path of found) ctx.item({ kind: "unmigrated", path, what: WHAT, fix: FIX });
+      }
     }
   },
 };

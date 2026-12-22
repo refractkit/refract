@@ -7,7 +7,7 @@ export type { MigrateCliOptions } from "./cli.js";
 export { orderItems, renderReport, sectionOf } from "./report.js";
 export type { ReportInput } from "./report.js";
 export { loadInput, themeOf } from "./load.js";
-export { PASSES, TOKEN_DOMAINS, carry, domains } from "./passes/index.js";
+export { PASSES, TOKEN_DOMAINS, carry, domains, paletteRenames, renamesOf, values } from "./passes/index.js";
 export { ITEM_KINDS } from "./types.js";
 export type { AxisMap, ColourChange, ComponentAxes, Ctx, ItemKind, Pass, ReportItem } from "./types.js";
 export { AXIS_KEYS, JACCARD, SCALES, checkAxes, componentsOf, draftAxes, modeRegistry, nearest } from "./axes.js";

@@ -305,6 +305,9 @@ importers:
       '@theme-registry/refract':
         specifier: workspace:*
         version: link:../refract
+      '@theme-registry/refract-css':
+        specifier: workspace:*
+        version: link:../refract-css
       '@types/node':
         specifier: ^24
         version: 24.13.3

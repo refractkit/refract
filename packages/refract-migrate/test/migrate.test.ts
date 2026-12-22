@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { build } from "@theme-registry/refract/build";
-import { carry, migrate, migrateWith, orderItems, renderReport, runMigrate, themeOf } from "../src/index.ts";
+import { TOKEN_DOMAINS, carry, migrate, migrateWith, orderItems, renderReport, runMigrate, themeOf } from "../src/index.ts";
 import type { Pass, ReportItem } from "../src/index.ts";
 
 const HERE = `${__dirname}/`;
@@ -41,8 +41,13 @@ describe("1. a theme of plain literal tokens", () => {
     expect(theme).toEqual({ format: 2, ...JSON.parse(fixture("tokens-only")) });
     expect(Object.keys(theme)[0]).toBe("format");
     const report = read(dir, "migrate-report.md");
-    expect(report).toBe("# migrate report: tokens-only.json (0.1 → 0.2)\n\n0 decisions to make · 0 guesses to review · 0 colour changes · 0 renames · 0 call sites · mechanical: 0 rewrites\n");
-    expect(report).not.toContain("## ");
+    // plain tokens need no rewrite; the report says which assumption it made about the shades and that 0.2 does not generate the named tones 0.1 did (4 for each of the 2 colours, Q1181, Q1206)
+    expect(report).toContain("0 call sites · mechanical: 0 rewrites\n\nshades follow modes: no (0.1's default)\n");
+    expect(report).toContain("## Dropped");
+    expect(report).toContain("- colors.brand: light: --<prefix>-colors-brand-light, lighter: --<prefix>-colors-brand-lighter, dark: --<prefix>-colors-brand-dark, darker: --<prefix>-colors-brand-darker\n");
+    expect(report).toContain("- colors.ink: light: --<prefix>-colors-ink-light");
+    expect(report).not.toContain("## Mechanical rewrites");
+    expect(report).not.toContain("## Decisions");
     // it builds
     expect(errors((await build(theme, { prefix: "df", adapters: [] } as never, { json: true } as never)).messages)).toBe(0);
 
@@ -73,8 +78,10 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
     const unmigrated = items.filter((i) => i.kind === "unmigrated").map((i) => i.path);
     // the top-level keys no pass took, and each 0.1-only key inside a copied domain (variants, recipes, ...)
     expect(unmigrated.filter((p) => !p.includes("."))).toEqual(["breakpoints", "components", "globals"]);
-    expect(unmigrated).toContain("colors.primary.variants");
+    expect(unmigrated).toContain("effects.shadow.variants");
     expect(unmigrated).toContain("typography.recipes");
+    // the values pass took the colours' variants
+    expect(unmigrated).not.toContain("colors.primary.variants");
     expect(new Set(unmigrated).size).toBe(unmigrated.length);
     const checks = items.filter((i) => i.kind === "check");
     expect(checks.length).toBeGreaterThan(0);
@@ -84,9 +91,9 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
     expect(report.match(/- \[ \] unmigrated: components /g)).toHaveLength(1);
     // a check error under a 0.1-only key is "not built yet"; one elsewhere is a decision
     const [decisions, unbuilt] = [report.slice(report.indexOf("## Decisions to make"), report.indexOf("## Not built yet")), report.slice(report.indexOf("## Not built yet"))];
-    expect(unbuilt).toContain("- [ ] check: colors.primary.variants (reactSc.json:12) —");
-    expect(unbuilt).toContain("- [ ] unmigrated: colors.primary.variants (reactSc.json:12) —");
-    expect(decisions).not.toContain("colors.primary.variants");
+    expect(unbuilt).toContain("- [ ] check: effects.shadow.variants (reactSc.json:185) —");
+    expect(unbuilt).toContain("- [ ] unmigrated: effects.shadow.variants (reactSc.json:185) —");
+    expect(decisions).not.toContain("effects.shadow.variants");
     expect(decisions).toContain("- [ ] check: effects.shadow.color (reactSc.json:184) —");
     expect(report.split("\n").filter((l) => l.startsWith("- [ ] check:"))).toHaveLength(checks.length);
     // the carried subtrees are in the written theme
@@ -112,7 +119,11 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
       // what each fixture does: the exit code, and every domain it has copied as it is
       expect(r.code, name).toBe(EXIT[name]);
       const theme = JSON.parse(read(dir, "theme.json")) as Record<string, unknown>;
-      for (const k of Object.keys(old)) expect(theme[k], `${name}.${k}`).toEqual(old[k]);
+      for (const k of Object.keys(old)) {
+        // a token domain's tokens are rewritten by the values pass (216a): the same tokens, in the same order; the rest is copied as it is
+        if (TOKEN_DOMAINS.includes(k)) expect(Object.keys(theme[k] as object), `${name}.${k}`).toEqual(Object.keys(old[k] as object));
+        else expect(theme[k], `${name}.${k}`).toEqual(old[k]);
+      }
     }
   });
 });
@@ -465,7 +476,8 @@ describe("6. the review's fixes", () => {
   });
 
   it("domains lists each 0.1-only key it copies, and a check error under one is not built yet, not a decision", () => {
-    const r = migrate({ colors: { primary: { base: "#fff", variants: { dark: "#000" } }, recipes: { solid: {} } }, layout: { spacing: { base: 8, responsive: [{ breakpoint: "sm", base: 4 }] } } });
+    // a variant the values pass cannot read keeps its token as it is, and a responsive entry it cannot read stays in a token it rewrites
+    const r = migrate({ colors: { primary: { base: "#fff", variants: { dark: { mix: 1 } } }, recipes: { solid: {} } }, layout: { spacing: { base: 8, responsive: [{ breakpoint: "sm", orientation: "landscape", base: 4 }] } } });
     expect(r.items.map((i) => `${i.kind}:${i.path}`)).toEqual(["unmigrated:colors.primary.variants", "unmigrated:colors.recipes", "unmigrated:layout.spacing.responsive"]);
     const check: ReportItem = { kind: "check", path: "colors.primary.variants", source: {}, what: "w", fix: "f", entries: [] };
     const text = renderReport({ deltaE: 2, items: [...r.items, check, { ...check, path: "colors.primary" }] });

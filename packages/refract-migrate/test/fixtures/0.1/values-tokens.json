@@ -1,0 +1,28 @@
+{
+  "breakpoints": { "sm": 576, "md": 768, "lg": 1024 },
+  "typography": {
+    "fontSize": { "base": 16, "ratio": "major-third", "precision": 0, "variants": { "4xl": 56, "hero": 72 } },
+    "lineHeight": { "base": 1.5, "variants": { "tight": 1.2, "relaxed": 1.7 } },
+    "fontWeight": { "regular": 400, "bold": 700 }
+  },
+  "layout": {
+    "spacing": {
+      "base": 4,
+      "step": 4,
+      "steps": { "xs": 1, "sm": 2, "md": 4, "lg": 6 },
+      "variants": { "touch": 44 },
+      "modes": [{ "mode": "density.compact", "base": 3 }]
+    },
+    "gutters": {
+      "base": 16,
+      "responsive": [
+        { "breakpoint": "md", "query": "min", "base": 24 },
+        { "breakpoint": "sm", "query": "max", "base": 12 }
+      ]
+    },
+    "sizes": { "base": 100, "ratio": 2, "steps": ["xs", "sm", "md"], "variants": { "full": "100%" } }
+  },
+  "borders": {
+    "radius": { "base": 4, "variants": { "card": { "ref": "layout.spacing.md" }, "pill": { "base": 999 } }, "modes": [{ "mode": "dark", "base": 6 }] }
+  }
+}

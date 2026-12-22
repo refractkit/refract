@@ -17,6 +17,8 @@ export const ITEM_KINDS = [
   "scoped-rules",
   "check",
   "unmigrated",
+  "colour-unmeasured",
+  "harmony-ladder",
 ] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
@@ -40,6 +42,14 @@ export interface ColourChange {
   from: string;
   to: string;
   deltaE: number;
+  /** The exact cell of the 0.2 theme that pins the 0.1 colour (Q1205): `colors.brand.modes.theme.dark.ladder.at.500`. */
+  pin?: string;
+}
+
+/** One token the 0.2 theme no longer holds: a 0.1 named tone nothing reads (Q1206). `names` are the CSS variables 0.1 printed for it. */
+export interface Dropped {
+  token: string;
+  names: string[];
 }
 
 /** One component's entry of the axis map: only the eight fixed keys (ADR 0009 decision 5, Q1180); `axes.ts` says what each holds. */
@@ -66,6 +76,10 @@ export interface Ctx {
   readonly file?: string;
   readonly axes?: AxisMap;
   readonly deltaE: number;
+  /** `shadesFollowModes: true` in the build config the theme came with (0.1's generated shades then follow a mode's seed). */
+  readonly shadesFollowModes: boolean;
+  /** `--keep-tones`: every 0.1 named tone is written, read or not (Q1206). */
+  readonly keepTones: boolean;
   /**
    * Writes `value` at a 0.2 path. The path becomes owned: writing it again, writing above or below an owned path, or writing below a value that is not an object throws (a pass's own bug, exit 70),
    * so one pass can never silently replace another's output. `from01` is the 0.1 path the value comes from (the report's source line); without it the 0.2 path is taken as the 0.1 one, which
@@ -84,6 +98,8 @@ export interface Ctx {
   rewrite(kind: string, n?: number): void;
   /** Adds a row to the colour table. */
   colour(row: ColourChange): void;
+  /** Lists a 0.1 token the 0.2 theme does not hold (it is not a rewrite). */
+  drop(row: Dropped): void;
 }
 
 export interface Pass {
