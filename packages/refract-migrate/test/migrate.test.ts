@@ -188,7 +188,7 @@ describe("3. the options and the input", () => {
     expect(themeOf({ x: { layout: 1 }, y: 2 })).toEqual({ data: { layout: 1 } });
     expect(themeOf({ x: {}, y: {} })).toEqual({ exports: ["x", "y"] });
     expect(themeOf({ x: { y: 1 }, raw: { colors: {} } })).toEqual({ data: { colors: {} } });
-    expect(themeOf({ default: { raw: { colors: {} }, targets: [] } })).toEqual({ data: { colors: {} }, config: ["targets"] });
+    expect(themeOf({ default: { raw: { colors: {} }, targets: [] } })).toEqual({ data: { colors: {} }, config: { targets: [] } });
     expect(themeOf({ default: { raw: "theme.raw.ts", targets: [] } })).toMatchObject({ exports: ["default"], why: expect.stringContaining("theme.raw.ts") });
     expect(themeOf({})).toEqual({ exports: [] });
     expect(themeOf({ x: { colors: 1 }, theme: { layout: 1 } })).toEqual({ data: { layout: 1 } });
@@ -395,15 +395,15 @@ describe("6. the review's fixes", () => {
     expect(() => renderReport({ deltaE: 2, items: [{ kind: "nope" as never, path: "a", source: {}, what: "x", fix: "y", entries: [] }] })).toThrow(/unknown report item kind/);
   });
 
-  it("a 0.1 config as the default export gives its raw theme and one unmigrated item for the config", async () => {
+  it("a 0.1 config as the default export gives its raw theme, writes the 0.2 config beside it and lists no `(config)` item", async () => {
     const dir = temp({ "theme.config.mts": `export default { raw: { colors: { brand: "#6d28d9" } }, targets: [], media: {} };\n` });
     const r = await run(dir, "theme.config.mts", "--json");
     expect(r.code).toBe(0);
     expect(JSON.parse(read(dir, "theme.json"))).toEqual({ format: 2, colors: { brand: "#6d28d9" } });
     const items = (JSON.parse(r.out) as { result: { items: ReportItem[] } }).result.items;
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ kind: "unmigrated", path: "(config)", what: expect.stringContaining("targets, media") });
-    expect(read(dir, "migrate-report.md")).toContain("## Not built yet");
+    expect(items).toEqual([]);
+    expect(read(dir, "refract.config.ts")).toContain('themes: ["./theme.json"],');
+    expect(read(dir, "migrate-report.md")).not.toContain("## Not built yet");
     const path = temp({ "c.mts": `export default { raw: "theme.raw.ts", targets: [] };\n` });
     const bad = await run(path, "c.mts");
     expect(bad.code).toBe(2);

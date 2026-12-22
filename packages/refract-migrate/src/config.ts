@@ -1,0 +1,490 @@
+// `migrate` writes the 0.2 config (step 218, ADR 0009 decision 5, ADR 0006 decisions 2 and 3, R-IN-8, Q1219-Q1222, Q1239-Q1242). The 0.1 build config around the raw theme (`ThemeConfig`: `raw`, `parent`,
+// `scope`, `targets`, `media`, `units`, `baseFontSize`, `shadesFollowModes`, `types`) is read as plain data (see `load.ts`: an adapter is `{ __refractAdapter, options }`). Each key, target key and adapter
+// option is rewritten into `refract.config.ts` or into the theme (`extends`, `queryUnit`, `rootSize`, `globals.reducedMotion`, `utilities.keep`), or listed in the report with what replaces it. The table of
+// which 0.1 option is kept, moved or dropped, and its replacement text, is core's `LEGACY_OPTIONS`; what the build does not print yet is core's `NOT_YET_ADAPTERS` and `NOT_YET_BAKED`: this file holds no copy.
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { NOT_YET_ADAPTERS, NOT_YET_BAKED, checkConfig, legacyOption, whenOf } from "@theme-registry/refract/config";
+import type { NotYet } from "@theme-registry/refract/config";
+import type { Message } from "@theme-registry/refract/build";
+import { OLD_ADAPTER_PACKAGES, loadInput } from "./load.js";
+import type { OldConfig } from "./load.js";
+import { clone, isObj } from "./path.js";
+import type { Dict, ItemKind, ReportItem } from "./types.js";
+
+/** One 0.1 target as a 0.2 adapter instance. `use` is the adapter; `fields` its keys; `comment` is the not-yet line when it is written commented out. */
+export interface Instance {
+  use: string;
+  fields: Dict;
+  /** The index of the 0.1 target. */
+  from: number;
+  /** Written commented out, with this line above it (core's not-yet text). */
+  comment?: string;
+  /** The name was made up from the outDir (the 0.1 target had none). */
+  derived?: boolean;
+  /** Where 0.1 wrote this target, absolute. */
+  outAbs?: string;
+}
+
+export interface ConfigInput {
+  /** The 0.1 config without `raw`. */
+  config: OldConfig;
+  /** The folder of the 0.1 config file (its relative paths are read from here). */
+  inputDir: string;
+  /** The folder of the written config and theme. */
+  outDir: string;
+  /** The theme file as the config names it: `./theme.json`. */
+  themeRef: string;
+  /** The input as the report names it. */
+  file: string;
+  /** The core package name, for the `import type` line. */
+  core: string;
+}
+
+export interface ThemeKeys {
+  extends?: string;
+  queryUnit?: "em" | "rem";
+  rootSize?: number;
+  reducedMotion?: true | "scoped";
+  keep?: string[];
+}
+
+export interface ConfigResult {
+  /** The text of `refract.config.ts`. */
+  text: string;
+  items: ReportItem[];
+  /** Keys to set in the migrated theme. */
+  theme: ThemeKeys;
+  instances: Instance[];
+  /** Errors of core's check of the written config, as messages (a clean run has none). */
+  messages: Message[];
+  /** The lines of the report's "Next steps". */
+  next: string[];
+}
+
+const item = (kind: ItemKind, path: string, file: string, what: string, fix: string, entries: string[] = []): ReportItem => ({ kind, path, source: { file }, what, fix, entries });
+const text = (v: string): string => JSON.stringify(v);
+const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+const posix = (p: string): string => p.split(sep).join("/");
+/** A folder as the config writes it: `.`, `./x` or `../x`. */
+const landed = (rel: string): string => (rel === "" ? "." : rel.startsWith(".") ? rel : `./${rel}`);
+
+/** The keys of an instance that come first, in this order; the rest follow as they were added. */
+const FIRST = ["use", "name", "out", "files"];
+/** An instance as the config prints it: just the name when `use` is all it has, else `{ use: "css", out: "./x" }` on one line. */
+const render = (o: Dict): string => {
+  const keys = [...FIRST.filter((k) => k in o), ...Object.keys(o).filter((k) => !FIRST.includes(k))];
+  if (keys.length === 1) return JSON.stringify(o["use"]);
+  return `{ ${keys.map((k) => `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : text(k)}: ${JSON.stringify(o[k])}`).join(", ")} }`;
+};
+
+/** The nearest `package.json` at or above a folder, parsed; undefined when there is none. */
+export function nearestPackage(dir: string): { file: string; json: Dict } | undefined {
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    const f = join(d, "package.json");
+    if (existsSync(f)) {
+      try {
+        const json = JSON.parse(readFileSync(f, "utf8")) as unknown;
+        return isObj(json) ? { file: f, json } : undefined;
+      } catch {
+        return undefined;
+      }
+    }
+    if (dirname(d) === d) return undefined;
+  }
+}
+
+/** The line 0.1 printed for `banner: true` (or an object): the package's name, version and licence, from the `package.json` nearest the target's `outDir` (as 0.1 read it). 0.1 added `built with Refract <version>`. */
+function bannerLine(banner: unknown, near: string): string | undefined {
+  if (banner === false || banner === undefined || banner === null) return undefined;
+  if (typeof banner === "string") return banner === "" ? "" : `/*! ${banner} */`;
+  const fields = banner === true ? nearestPackage(near)?.json : isObj(banner) ? banner : undefined;
+  if (fields === undefined || typeof fields["name"] !== "string" || typeof fields["version"] !== "string") return undefined;
+  return `/*! ${[`${fields["name"]} ${fields["version"]}`, ...(typeof fields["license"] === "string" ? [fields["license"]] : [])].join(" | ")} */`;
+}
+
+/** What core's table says an instance is waiting for: the adapter's row, else the baked-values row; the text is built from the row, as the build's own message is. */
+function notYetOf(use: string, fields: Dict): string | undefined {
+  const row: NotYet | undefined = Object.prototype.hasOwnProperty.call(NOT_YET_ADAPTERS, use) ? NOT_YET_ADAPTERS[use] : fields["values"] === "baked" ? NOT_YET_BAKED : undefined;
+  return row === undefined ? undefined : `${row.feature} is not supported yet (arrives in ${whenOf(row)})`;
+}
+
+/** The deepest folder that holds all of them. */
+function commonDir(dirs: readonly string[]): string {
+  const parts = dirs.map((d) => resolve(d).split(sep));
+  const first = parts[0]!;
+  let n = 0;
+  while (n < first.length && parts.every((p) => p[n] === first[n])) n++;
+  return first.slice(0, n).join(sep) || sep;
+}
+
+/** A name for a second instance of one adapter: the outDir's last folder as a subpath name, else `<use>-<n>`. */
+function derivedName(use: string, outAbs: string | undefined, n: number, taken: ReadonlySet<string>): string {
+  const base = outAbs === undefined ? "" : (outAbs.split(sep).pop() ?? "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+  const name = /^[a-z]/.test(base) && !taken.has(base) ? base : `${use}-${n}`;
+  return name;
+}
+
+/** The prefix 0.1's css, scss and styled-components adapters printed when none was set. */
+export const OLD_DEFAULT_PREFIX = "dt";
+
+/** The keys of an 0.1 config, in the order the report lists them. */
+const KNOWN_CONFIG = ["raw", "parent", "scope", "targets", "media", "units", "baseFontSize", "shadesFollowModes", "types"];
+
+export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
+  const { config, file } = i;
+  const items: ReportItem[] = [];
+  const theme: ThemeKeys = {};
+  const KNOWN_USES = ["css", "scss", "styled-components", "json"];
+  const row = (place: "config" | "target" | "adapter", name: string) => legacyOption(place, name) ?? (place === "adapter" ? legacyOption("target", name) : undefined);
+  const placeName = (place: "config" | "target" | "adapter"): string => (place === "config" ? "config key" : place === "target" ? "target option" : "adapter option");
+  /**
+   * A 0.1 option with no mechanical rewrite: a dropped one that needs nothing goes to `done` (one line of `entries`), any other is listed with its table row's own text, under `kind`.
+   * An option the table lacks is `unmigrated` (the table is completed in core).
+   */
+  const classify = (path: string, place: "config" | "target" | "adapter", name: string, done: string[], kind: ItemKind = "adapter", entries: string[] = []): void => {
+    const r = row(place, name);
+    if (r === undefined) return void items.push(item("unmigrated", path, file, `the 0.1 ${placeName(place)} ${name} is not in core's table of 0.1 options`, "rewrite it by hand: it is not copied", entries));
+    if (r.status === "dropped") return void done.push(`${name}: ${r.now}`);
+    items.push(item(kind, path, file, `the 0.1 ${placeName(place)} ${name} ${r.status === "moved" ? "is not where it was" : "stays"}`, r.now, entries));
+  };
+  const configDone: string[] = [];
+
+  // ---- config keys -> theme keys (Q1221)
+  const parent = config["parent"];
+  if (typeof parent === "string") {
+    const abs = resolve(i.inputDir, parent);
+    const isPath = parent.startsWith(".") || isAbsolute(parent) || existsSync(abs);
+    if (isPath) {
+      const rel = posix(relative(i.outDir, abs));
+      theme.extends = rel.startsWith(".") ? rel : `./${rel}`;
+      // a parent that is a 0.1 theme or config is not migrated in this run: extends still names it, and the report says to migrate it first (Q1242)
+      let isFile = false;
+      try {
+        isFile = statSync(abs).isFile();
+      } catch {
+        // not there: core's check says so
+      }
+      if (isFile) {
+        const loaded = await loadInput(abs, parent);
+        if (!("problem" in loaded) && isObj(loaded.data) && loaded.data["format"] !== 2)
+          items.push(item("unmigrated", "extends", file, `the parent ${parent} is a 0.1 theme: extends cannot read it`, `migrate it first (refract migrate ${parent}) and point extends at its output`));
+      }
+    } else theme.extends = parent;
+    configDone.push(`extends: ${text(theme.extends!)} in the theme (the config's parent)`);
+  } else if (parent !== undefined) items.push(item("unmigrated", "extends", file, "the config's parent is a raw theme object, and extends takes a path or a package name", "export the parent theme from a file and write extends: \"<its path>\" in the migrated theme"));
+
+  const media = config["media"];
+  if (isObj(media)) {
+    const unit = media["unit"];
+    if (unit === "em" || unit === "rem") {
+      theme.queryUnit = unit;
+      configDone.push(`queryUnit: ${text(unit)} in the theme (media.unit)`);
+    } else if (unit !== undefined && unit !== "px") items.push(item("unmigrated", "queryUnit", file, `the media unit ${JSON.stringify(unit)} is not px, em or rem`, "write queryUnit (\"px\", \"em\" or \"rem\") in the theme"));
+    const base = num(media["baseFontSize"]);
+    if (base !== undefined && base !== 16) classify("queryUnit", "config", "media", [], "config", [`media.baseFontSize was ${base}: em and rem queries are at 16px`]);
+    for (const k of Object.keys(media)) if (k !== "unit" && k !== "baseFontSize") items.push(item("unmigrated", "queryUnit", file, `the 0.1 media key ${k} has no 0.2 setting`, "remove it, or write it by hand"));
+  } else if (media !== undefined) items.push(item("unmigrated", "queryUnit", file, "the config's media is not an object", "write queryUnit in the theme"));
+
+  const base = config["baseFontSize"];
+  if (base !== undefined) {
+    const n = num(base);
+    if (n === undefined) items.push(item("unmigrated", "rootSize", file, "the config's baseFontSize is not a number", "write rootSize in the theme"));
+    else if (n !== 16) {
+      theme.rootSize = n;
+      configDone.push(`rootSize: ${n} in the theme (baseFontSize); em and rem media queries are at 16px whatever it says`);
+    }
+  }
+  if (isObj(config["units"])) classify("units", "config", "units", configDone, "config", Object.entries(config["units"]).map(([k, v]) => `${k}: ${String(v)}`));
+  else if (config["units"] !== undefined) classify("units", "config", "units", configDone, "config");
+  if (config["types"] !== undefined) classify("types", "config", "types", configDone);
+  if (config["scope"] !== undefined) items.push(item("unmigrated", "scope", file, "scope has no rewrite yet (a later release of migrate)", row("config", "scope")?.now ?? "rewrite it by hand"));
+  for (const k of Object.keys(config)) if (!KNOWN_CONFIG.includes(k)) items.push(item("unmigrated", k, file, `the 0.1 config key ${k} is not in core's table of 0.1 options`, "rewrite it by hand: it is not copied"));
+
+  // ---- targets -> adapter instances (Q1220)
+  const targets = Array.isArray(config["targets"]) ? (config["targets"] as unknown[]) : [];
+  const instances: Instance[] = [];
+  const prefixes: { from: number; use: string; value: string | undefined }[] = [];
+  const motion: { from: number; value: true | "scoped" }[] = [];
+  const keep: string[] = [];
+  const stop = (k: number): string => `config.adapters[${k}]`;
+
+  targets.forEach((t, k) => {
+    const path = stop(k);
+    if (!isObj(t)) return void items.push(item("unmigrated", path, file, `target ${k} is not an object`, "write the adapter instance by hand"));
+    const adapter = t["adapter"];
+    let use: string | undefined;
+    let options: Dict = {};
+    if (isObj(adapter) && typeof adapter["__refractAdapter"] === "string") {
+      use = adapter["__refractAdapter"];
+      options = isObj(adapter["options"]) ? adapter["options"] : {};
+    } else if (isObj(adapter) && typeof adapter["name"] === "string") use = adapter["name"];
+    const inst: Dict = {};
+    const done: string[] = [];
+    const changed: string[] = [];
+    if (use === undefined) {
+      items.push(item("adapter", path, file, `target ${k} has an adapter migrate cannot identify`, `write the adapter instance by hand: adapters: [{ use: "<its package>" }]`));
+      use = "<adapter>";
+    } else if (!KNOWN_USES.includes(use)) items.push(item("adapter", path, file, `target ${k} uses the adapter ${use}, which migrate does not know`, `install the 0.2 build of ${use} if it has one, and write { use: ${text(use)} } with its options`));
+    const label = `target ${k} (${typeof t["name"] === "string" && t["name"] !== use ? `${t["name"]}, ${use}` : use})`;
+    inst["use"] = use;
+    if (typeof t["name"] === "string" && t["name"] !== use) inst["name"] = t["name"];
+    const outDir = typeof t["outDir"] === "string" ? (t["outDir"] as string) : undefined;
+    const outAbs = outDir === undefined ? undefined : resolve(i.inputDir, outDir);
+    // emit
+    const emit = t["emit"];
+    const emitType = isObj(emit) ? emit["type"] : emit;
+    if (emitType === "components") inst["files"] = "components";
+    else if (emit !== undefined && emitType !== "single" && !(isObj(emit) && emitType === undefined && Object.keys(emit).every((x) => x === "file")))
+      classify(path, "target", "emit", [], "adapter", [`${label} had emit: ${typeof emit === "string" ? text(emit) : JSON.stringify(emit)}`]);
+    // banner
+    const banner = t["banner"];
+    if (banner !== undefined && banner !== false && banner !== "") {
+      const line = bannerLine(banner, outAbs ?? i.inputDir);
+      if (line === undefined) items.push(item("adapter", path, file, "the banner could not be read", "write banner: \"<text>\" on the adapter instance"));
+      else {
+        inst["banner"] = line;
+        if (typeof banner !== "string") done.push(`banner: written as its text, ${line}; the text is frozen at this version of the package (write banner by hand to keep it current), and 0.1's \`built with Refract <version>\` tail is not part of it`);
+      }
+    }
+    // the other target options
+    for (const key of Object.keys(t)) {
+      if (["adapter", "outDir", "name", "emit", "banner"].includes(key) || t[key] === undefined) continue;
+      if (key === "keep" && Array.isArray(t[key])) {
+        for (const x of t[key] as unknown[]) if (typeof x === "string" && !keep.includes(x)) keep.push(x);
+        done.push(`keep: written as utilities.keep in the theme`);
+      } else classify(path, "target", key, done);
+    }
+    // adapter options
+    if (use === "styled-components" && options["language"] !== "js") inst["js"] = false;
+    for (const [key, v] of Object.entries(options)) {
+      if (v === undefined || key === "language") continue;
+      if (key === "prefix") prefixes.push({ from: k, use, value: typeof v === "string" ? v : undefined });
+      else if (key === "inline") {
+        if (v === true) inst["values"] = "baked";
+      } else if (key === "minify") {
+        if (v === true) inst["minify"] = true;
+      } else if (key === "forcedColors") {
+        if (v === true) inst["forcedColors"] = true;
+      } else if (key === "reducedMotion") {
+        if (v === true || v === "scoped") motion.push({ from: k, value: v });
+      } else if (key === "layer" || key === "colorFormat") continue; // the defaults below
+      else classify(path, "adapter", key, done);
+    }
+    // defaults that changed with no key to show it (Q1240)
+    const printsCss = use === "css" || use === "scss";
+    if (printsCss) {
+      const layer = options["layer"];
+      if (layer === undefined || layer === false) changed.push("layer: 0.1 printed this target's CSS with no @layer unless layer was set; 0.2 always prints it in @layer refract, so the app's unlayered CSS now wins over the theme's");
+      else done.push(`layer: ${row("adapter", "layer")?.now ?? "the cascade layer is always named refract"}`);
+    }
+    if (use === "css") {
+      const was = options["colorFormat"] ?? "rgb";
+      if (was !== "oklch") changed.push(`colorFormat: 0.1 printed colours as ${String(was)} here; 0.2 prints the resolved colour as oklch() with no setting`);
+      else done.push(`colorFormat: ${row("adapter", "colorFormat")?.now ?? "colours print in one form"}`);
+    }
+    if (changed.length > 0) items.push(item("adapter", path, file, `${label}: the output differs from 0.1's with no option to show it`, "compare the built CSS with 0.1's before you ship it", changed));
+    if (done.length > 0) items.push(item("done", path, file, `${label}: ${done.length === 1 ? "this 0.1 option needs" : "these 0.1 options need"} nothing more`, "", done));
+    if ((use === "css" || use === "scss" || use === "styled-components") && options["prefix"] === undefined) prefixes.push({ from: k, use, value: undefined });
+    instances.push({ use, fields: inst, from: k, ...(outAbs !== undefined && { outAbs }) });
+  });
+
+  // ---- names: a second instance of one adapter needs a name of its own, made from its outDir when 0.1's target had none
+  const seen = new Map<string, number>();
+  const taken = new Set<string>(instances.flatMap((x) => (typeof x.fields["name"] === "string" ? [x.fields["name"] as string] : [])));
+  for (const x of instances) {
+    const n = (seen.get(x.use) ?? 0) + 1;
+    seen.set(x.use, n);
+    if (n > 1 && x.fields["name"] === undefined) {
+      const name = derivedName(x.use, x.outAbs, n, taken);
+      taken.add(name);
+      x.fields["name"] = name;
+      x.derived = true;
+    }
+  }
+
+  // ---- where the files go: a top-level out holds the targets' common folder, each instance's out is under it (an instance's out is a folder under the theme's own, ADR 0006 decision 2)
+  let topOut: string | undefined;
+  const withOut = instances.filter((x) => x.outAbs !== undefined);
+  const defaultOut = resolve(i.outDir, "refract");
+  const landing = new Map<Instance, string>();
+  if (withOut.length > 0) {
+    const common = commonDir(withOut.map((x) => x.outAbs!));
+    const rel = posix(relative(i.outDir, common));
+    if (rel === "") {
+      // 0.1 wrote straight into the config's folder: 0.2 prints a folder of files (manifest, index.js, ...) and cannot share it
+      items.push(item("adapter", "config.out", file, "0.1 wrote into the config's own folder (outDir . or the folder the targets share), and 0.2 prints a folder of its own files", "the files go under ./refract (the default out); write out in the config for another folder"));
+      for (const x of withOut) {
+        const r = posix(relative(i.outDir, x.outAbs!));
+        if (r !== "") x.fields["out"] = `./${r}`;
+        landing.set(x, r === "" ? defaultOut : resolve(defaultOut, r));
+      }
+    } else {
+      topOut = landed(rel);
+      for (const x of withOut) {
+        const r = posix(relative(common, x.outAbs!));
+        if (r !== "") x.fields["out"] = `./${r}`;
+        landing.set(x, x.outAbs!);
+      }
+    }
+  }
+
+  // prefix: the top level when every target that takes one agrees, else the CSS instances' own; a target that set none printed 0.1's default, `dt`, so it is written
+  let prefix: string | undefined;
+  for (const p of prefixes) if (p.value === undefined) p.value = OLD_DEFAULT_PREFIX;
+  if (prefixes.length > 0) {
+    const values = new Set(prefixes.map((p) => p.value));
+    if (values.size === 1) prefix = prefixes[0]!.value!;
+    else {
+      const entries: string[] = [];
+      for (const p of prefixes) {
+        const inst = instances.find((x) => x.from === p.from)!;
+        if (p.use === "css") inst.fields["prefix"] = p.value;
+        entries.push(`target ${p.from} (${p.use}): ${text(p.value!)}${p.use === "css" ? "" : ", not written: only a css instance takes its own prefix"}`);
+      }
+      items.push(item("adapter", "config.prefix", file, "the targets did not agree on a prefix", row("adapter", "prefix")?.now ?? "prefix names classes, attributes and variables", entries));
+    }
+  }
+
+  // reducedMotion and keep: theme keys
+  if (motion.length > 0) {
+    theme.reducedMotion = motion[0]!.value;
+    configDone.push(`globals.reducedMotion: ${JSON.stringify(motion[0]!.value)} in the theme (the adapter option reducedMotion)`);
+    const other = motion.filter((m) => m.value !== motion[0]!.value);
+    if (other.length > 0) items.push(item("config", "globals.reducedMotion", file, `the targets had different reducedMotion values: ${JSON.stringify(motion[0]!.value)} is written`, row("adapter", "reducedMotion")?.now ?? "set globals.reducedMotion in the theme", [`target ${other[0]!.from} had ${JSON.stringify(other[0]!.value)}`]));
+  }
+  if (keep.length > 0) {
+    theme.keep = keep;
+    configDone.push(`utilities.keep: ${JSON.stringify(keep)} in the theme (the target option keep)`);
+  }
+  if (configDone.length > 0) items.push(item("done", "config", file, "These 0.1 config keys are written into the theme or need nothing more", "", configDone));
+
+  // ---- not-yet instances are written commented out, with the text of core's own table
+  for (const x of instances) {
+    const why = notYetOf(x.use, x.fields);
+    if (why !== undefined) {
+      x.comment = why;
+      items.push(item("adapter", stop(x.from), file, `${why}; the instance is written commented out in the config`, "remove the comment marks when the release that brings it is installed"));
+    } else if (!KNOWN_USES.includes(x.use)) x.comment = "an adapter migrate does not know";
+  }
+
+  // ---- core's check of the live config: a key it refuses (a name, an out, a prefix) is dropped and listed, anything else is an error of the written config
+  const live = (): Dict => ({
+    ...(prefix !== undefined && { prefix }),
+    ...(topOut !== undefined && { out: topOut }),
+    themes: [i.themeRef],
+    ...(instances.length > 0 && { adapters: instances.filter((x) => x.comment === undefined).map((x) => x.fields) }),
+  });
+  let messages: Message[] = [];
+  for (let round = 0; round < 8; round++) {
+    messages = checkConfig(clone(live()), "refract.config.ts").filter((m) => m.level === "error");
+    let changed = false;
+    for (const m of messages) {
+      const at = /^adapters\[(\d+)\]\.(name|out|prefix)$/.exec(m.path);
+      if (at !== null) {
+        const inst = instances.filter((x) => x.comment === undefined)[Number(at[1])];
+        if (inst === undefined || !(at[2]! in inst.fields)) continue;
+        if (at[2] === "name" && inst.derived === true && inst.fields["name"] !== `${inst.use}-${inst.from + 1}`) inst.fields["name"] = `${inst.use}-${inst.from + 1}`;
+        else {
+          items.push(item("adapter", stop(inst.from), file, `${at[2]} is not written: ${m.problem}`, m.fix ?? "write it by hand"));
+          delete inst.fields[at[2]!];
+        }
+        changed = true;
+      } else if (m.path === "prefix" && prefix !== undefined) {
+        items.push(item("adapter", "config.prefix", file, `prefix is not written: ${m.problem}`, m.fix ?? "write it by hand"));
+        prefix = undefined;
+        changed = true;
+      } else if (m.path === "out" && topOut !== undefined) {
+        items.push(item("adapter", "config.out", file, `out is not written: ${m.problem}`, `0.1 wrote to ${posix(relative(i.outDir, commonDir(withOut.map((x) => x.outAbs!)))) || "."}: write out by hand`));
+        topOut = undefined;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  // ---- the file
+  const lines: string[] = [
+    `// Written by refract migrate from ${file} (a 0.1 build config). Each 0.1 key it could not rewrite is a line of migrate-report.md.`,
+    `import type { RefractConfig } from "${i.core}/config";`,
+    "",
+    "export default {",
+  ];
+  if (prefix !== undefined) lines.push(`  prefix: ${text(prefix)},`);
+  if (topOut !== undefined) lines.push(`  out: ${text(topOut)},`);
+  lines.push(`  themes: [${text(i.themeRef)}],`);
+  if (instances.length > 0) {
+    lines.push("  adapters: [");
+    for (const x of instances) {
+      if (x.comment === undefined) lines.push(`    ${render(x.fields)},`);
+      else lines.push(`    // ${x.comment}: it is written commented out until then`, `    // ${render(x.fields)},`);
+    }
+    lines.push("  ],");
+  }
+  lines.push("} satisfies RefractConfig;", "");
+
+  // ---- next steps: what the author does by hand now
+  const next: string[] = [`delete ${file}, the 0.1 config: refract.config.ts replaces it`];
+  const packages = [...new Set(instances.flatMap((x) => (Object.prototype.hasOwnProperty.call(OLD_ADAPTER_PACKAGES, x.use) ? [OLD_ADAPTER_PACKAGES[x.use]!] : [])))];
+  if (packages.length > 0) next.push(`uninstall the 0.1 adapter packages it imported: ${packages.join(", ")}; each 0.2 adapter is its own package (@refractkit/<adapter>)`);
+  for (const x of instances.filter((y) => y.comment === undefined)) {
+    const where = landing.get(x) ?? defaultOut;
+    next.push(`${typeof x.fields["name"] === "string" ? `${x.fields["name"]} (${x.use})` : x.use} prints into ${landed(posix(relative(i.outDir, where)))}; its files are named as 0.2 names them, so imports of 0.1's files are call sites to update`);
+  }
+  return { text: lines.join("\n"), items, theme, instances, messages, next };
+}
+
+/** `refract build` as a script runs it: bare, through npx, pnpm (exec) or yarn, or by the library's package name. */
+const BUILD_COMMAND = /(^|[\s/])refract\s+build(\s|$)/;
+/** The scripts of the `package.json` nearest the input that run `refract build` with a 0.1 flag (`--target`, `--out`, `--content`, or `--config` naming 0.1's file: the `cli` and `file` rows of core's table), as `call-site` items. Never edits it. */
+export function scriptItems(pkg: { file: string; json: Dict } | undefined, shown: string): ReportItem[] {
+  const scripts = pkg?.json["scripts"];
+  if (!isObj(scripts)) return [];
+  const out: ReportItem[] = [];
+  const add = (name: string, command: string, what: string, fix: string): void => void out.push({ kind: "call-site", path: `scripts.${name}`, source: { file: shown }, what: `the script ${text(name)} ${what} (${shown}: ${command})`, fix, entries: [] });
+  for (const [name, command] of Object.entries(scripts)) {
+    if (typeof command !== "string") continue;
+    // only the flags of the refract build command itself: `refract build && vite build --target es2020` is not one
+    for (const segment of command.split(/&&|\|\||;|\|/)) {
+      if (!BUILD_COMMAND.test(segment)) continue;
+      for (const flag of ["--target", "--out", "--content"]) {
+        if (!new RegExp(`(^|\\s)${flag}(=|\\s|$)`).test(segment)) continue;
+        add(name, command, `runs refract build with ${flag}, a flag of 0.1's build`, legacyOption("cli", flag)?.now ?? `${flag} is not a flag of this build`);
+      }
+      const cfg = /(?:^|\s)--config(?:=|\s+)(\S+)/.exec(segment);
+      const legacy = cfg === null ? undefined : legacyOption("file", posix(cfg[1]!).split("/").pop()!);
+      if (legacy !== undefined) add(name, command, `runs refract build with --config ${cfg![1]!}, the file name of 0.1's config`, legacy.now);
+    }
+  }
+  return out;
+}
+
+/** The migrated theme with the keys the config held: `extends`, `queryUnit`, `rootSize` after `format`, `globals.reducedMotion`, and `utilities.keep`. A key the migrated theme already has is not replaced: it is listed. */
+export function withConfigKeys(raw: Dict, t: ThemeKeys, items: ReportItem[], file: string): Dict {
+  const out: Dict = {};
+  const put = (k: string, v: unknown): void => void Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true });
+  const has = (k: string): boolean => Object.prototype.hasOwnProperty.call(raw, k);
+  if (has("format")) put("format", raw["format"]);
+  const keys: [string, unknown][] = [["extends", t.extends], ["queryUnit", t.queryUnit], ["rootSize", t.rootSize]];
+  for (const [k, v] of keys) {
+    if (v === undefined) continue;
+    if (has(k)) items.push(item("unmigrated", k, file, `the config's ${k === "extends" ? "parent" : k === "queryUnit" ? "media.unit" : "baseFontSize"} (${JSON.stringify(v)}) is not written: the theme already has ${k}`, `merge them by hand: write ${k} once in the theme`));
+    else put(k, v);
+  }
+  const keepAt = (u: unknown): boolean => isObj(u) && !Object.prototype.hasOwnProperty.call(u, "keep");
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === "format") continue;
+    put(k, k === "utilities" && t.keep !== undefined && keepAt(v) ? { ...(v as Dict), keep: t.keep } : v);
+  }
+  if (t.keep !== undefined) {
+    if (!has("utilities")) put("utilities", { keep: t.keep });
+    else if (!keepAt(raw["utilities"])) items.push(item("unmigrated", "utilities.keep", file, `the targets' keep (${JSON.stringify(t.keep)}) is not written: the theme's utilities already has keep, or is not an object`, "write utilities.keep in the theme by hand"));
+  }
+  if (t.reducedMotion !== undefined) {
+    const g = out["globals"];
+    if (g === undefined) put("globals", { reducedMotion: t.reducedMotion });
+    else if (isObj(g) && !Object.prototype.hasOwnProperty.call(g, "reducedMotion")) put("globals", { ...g, reducedMotion: t.reducedMotion });
+    else items.push(item("unmigrated", "globals.reducedMotion", file, `the adapter option reducedMotion (${JSON.stringify(t.reducedMotion)}) is not written: the theme's globals already has it, or is not an object`, "set globals.reducedMotion in the theme by hand"));
+  }
+  return out;
+}

@@ -8,3 +8,6 @@ export type { Resolved, ResolvedConfig, ResolvedInstance, ResolvedTheme, Resolve
 export { RefractConfig as RefractConfigSchema } from "./core/config/schema.js";
 export type { RefractConfig } from "./core/config/types.js";
 export type { Message } from "./core/messages/index.js";
+// What the build does not print yet (the adapters, baked values): `refract migrate` writes such an instance commented out with this table's own text (step 218).
+export { NOT_YET_ADAPTERS, NOT_YET_BAKED, whenOf } from "./core/messages/not-yet.js";
+export type { NotYet } from "./core/messages/not-yet.js";

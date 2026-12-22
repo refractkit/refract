@@ -19,6 +19,8 @@ export const ITEM_KINDS = [
   "unmigrated",
   "colour-unmeasured",
   "harmony-ladder",
+  "config",
+  "done",
 ] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 

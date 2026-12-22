@@ -3,7 +3,7 @@
 import { byText } from "./path.js";
 import type { ColourChange, Dropped, ItemKind, ReportItem } from "./types.js";
 
-type Section = "decisions" | "guesses" | "renames" | "calls" | "unbuilt";
+type Section = "decisions" | "guesses" | "renames" | "calls" | "unbuilt" | "done";
 const SECTION_OF: Record<ItemKind, Section> = {
   overlap: "decisions",
   "changed-winner": "decisions",
@@ -22,6 +22,8 @@ const SECTION_OF: Record<ItemKind, Section> = {
   unmigrated: "unbuilt",
   "colour-unmeasured": "decisions",
   "harmony-ladder": "decisions",
+  config: "decisions",
+  done: "done",
 };
 export const sectionOf = (kind: ItemKind): Section => SECTION_OF[kind];
 
@@ -37,6 +39,8 @@ export interface ReportInput {
   dropped?: readonly Dropped[];
   /** Whether 0.1's generated shades followed a mode's seed, and why that was assumed. */
   shades?: string;
+  /** The lines of "Next steps" (a migrated build config): plain lines, no checkboxes. */
+  next?: readonly string[];
 }
 
 /** The text without its final full stop (the line adds its own); a `?` or `!` stays and takes none. */
@@ -51,7 +55,7 @@ function sectionFor(i: ReportItem, unbuilt: readonly string[]): Section {
   if (s === undefined) throw new Error(`unknown report item kind ${JSON.stringify(i.kind)}`);
   return i.kind === "check" && unbuilt.some((b) => under(i.path, b)) ? "unbuilt" : s;
 }
-const ORDER: readonly Section[] = ["decisions", "guesses", "renames", "calls", "unbuilt"];
+const ORDER: readonly Section[] = ["decisions", "guesses", "done", "renames", "calls", "unbuilt"];
 const unbuiltPaths = (items: readonly ReportItem[]): string[] => items.filter((i) => i.kind === "unmigrated").map((i) => i.path);
 
 /** The items in the order the report prints them (and `--json` lists them): by section, then 0.2 path, kind and text. */
@@ -81,9 +85,11 @@ export function renderReport(r: ReportInput): string {
   const renames = by("renames");
   const calls = by("calls");
   const unbuilt = by("unbuilt");
+  const done = by("done");
 
   const out: string[] = [`# migrate report: ${r.file ?? "theme"} (0.1 → 0.2)`, ""];
   const summary = [`${decisions.length} decisions to make`, `${guesses.length} guesses to review`, `${colours.length} colour changes`, `${renames.length} renames`, `${calls.length} call sites`];
+  if (done.length > 0) summary.push(`${done.length} done`);
   if (unbuilt.length > 0) summary.push(`${unbuilt.length} not built yet`);
   summary.push(`mechanical: ${total} rewrites`);
   out.push(summary.join(" · "), "");
@@ -100,6 +106,11 @@ export function renderReport(r: ReportInput): string {
     for (const c of colours) out.push(`| ${cell(c.token)} | ${cell(c.cell)} | ${cell(c.from)} | ${cell(c.to)} | ${c.deltaE.toFixed(2)} | ${cell(c.pin ?? "")} |`);
     out.push("", "Fix: to keep the 0.1 colour, write it at the cell named in the last column (a literal there stays as written).", "");
   }
+  if (done.length > 0) {
+    out.push("## Done, nothing to do", "");
+    for (const i of done) out.push(`- ${end(stop(i.what))}${i.fix === "" ? "" : ` ${end(stop(i.fix))}`}`, ...i.entries.map((e) => `  - ${e}`));
+    out.push("");
+  }
   list("Renames", renames);
   list("Call sites to update by hand", calls);
   list("Not built yet", unbuilt);
@@ -114,6 +125,7 @@ export function renderReport(r: ReportInput): string {
     for (const [kind, n] of rewrites) out.push(`| ${cell(kind)} | ${n} |`);
     out.push("");
   }
+  if (r.next !== undefined && r.next.length > 0) out.push("## Next steps", "", ...r.next.map((l) => `- ${l}`), "");
   while (out[out.length - 1] === "") out.pop();
   return `${out.join("\n")}\n`;
 }

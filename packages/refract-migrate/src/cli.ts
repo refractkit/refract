@@ -7,13 +7,17 @@
 //    beside it. An existing output or report needs `--force`; the output is never the input. Both are written atomically.
 //  - The written theme goes through core's check (the build with no adapter, as `refract import` does). Both files are written even when the check has errors (the author fixes them): each error is a
 //    report item of kind `check`, and the exit code is 1. Exit 0 otherwise, 2 for a usage error, 70 for an internal error (the bin).
-//  - `--json`: one envelope on stdout, as every command prints it: `{ refract, command, ok, counts, messages, findings, result: { out, report, items } }`.
+//  - A 0.1 build config as the input (`theme.config.ts` with `raw` and `targets`, step 218) also writes `refract.config.ts` beside the theme (TS even for a JSON theme: it holds comments; an existing one needs
+//    `--force`), and `extends`, `queryUnit`, `rootSize` and `globals.reducedMotion` go into the theme; see `config.ts`. The scripts of the nearest `package.json` that call 0.1's build flags are report items.
+//  - `--json`: one envelope on stdout, as every command prints it: `{ refract, command, ok, counts, messages, findings, result: { out, report, config?, items } }`.
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { build, formatMessage, parseJson } from "@theme-registry/refract/build";
 import type { Message } from "@theme-registry/refract/build";
 import { checkAxes, draftAxes } from "./axes.js";
+import { migrateConfig, nearestPackage, scriptItems, withConfigKeys } from "./config.js";
 import { loadInput } from "./load.js";
 import { DEFAULT_DELTA_E, MigrateUsageError, migrate } from "./migrate.js";
 import { itemLines, orderItems, renderReport } from "./report.js";
@@ -26,11 +30,13 @@ export interface MigrateCliOptions {
 }
 
 export const REPORT_FILE = "migrate-report.md";
+export const CONFIG_FILE = "refract.config.ts";
 export const GUESSES_FILE = "axes-guesses.md";
 
 const HELP = `usage: refract migrate <file> [--axes <axes.json>] [--draft-axes] [--out <path>] [--format json|ts] [--force] [--delta-e <n>] [--keep-tones] [--shades-follow-modes] [--json]
 
 Converts a 0.1 raw theme (JSON, or TS/JS with a default export) once into a 0.2 raw theme and writes migrate-report.md beside it, then checks the written theme.
+A 0.1 build config (theme.config.ts with raw and targets) also writes refract.config.ts beside the theme; --force replaces it.
   --axes <file>    the axis map of the components (axes.json); without it a map is drafted from the theme and each guess is listed in the report
   --draft-axes     write the drafted axis map (to axes.json, or --out) instead of migrating, to edit and feed back with --axes
   --out <path>     the file to write; its extension (.json or .ts) is the format. Default: theme.json, or theme.ts with --format ts
@@ -123,6 +129,16 @@ export function literal(v: unknown, indent = ""): string {
 
 export const themeText = (raw: unknown, format: "json" | "ts", core: string): string =>
   format === "json" ? `${JSON.stringify(raw, null, 2)}\n` : `import type { RawThemeInput } from "${core}";\n\nexport default ${literal(raw)} satisfies RawThemeInput;\n`;
+
+/** The loader of `extends` for core's check of the written theme: a file or an installed package (found from the written theme's folder), read as a JSON file or as a module's default export. It throws for one it cannot read; core says so. */
+function parentLoader(theme: string): (target: { kind: string; path?: string; name?: string; spec?: string }) => Promise<unknown> {
+  return async (target) => {
+    const file = target.kind === "package" ? createRequire(theme).resolve(target.name ?? "") : resolve(dirname(theme), target.path ?? "");
+    if (!existsSync(file)) throw new Error(`${target.spec ?? file} does not exist`);
+    if (extname(file).toLowerCase() === ".json") return { theme: JSON.parse(readFileSync(file, "utf8")) as unknown, format: "json" };
+    return ((await import(/* @vite-ignore */ pathToFileURL(file).href)) as { default?: unknown }).default;
+  };
+}
 
 /** Writes a file atomically (a temporary file in the folder, then a rename). */
 function writeAtomic(target: string, text: string): void {
@@ -308,14 +324,38 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   }
 
   const items: ReportItem[] = [...result.items];
+  const messages: Message[] = [];
+  let raw = result.raw;
+  // the 0.1 build config is written as the 0.2 one beside the theme (Q1219): `refract.config.ts`, TS even for a JSON theme, since it holds comments
+  const configPath = join(dirname(outPath), CONFIG_FILE);
+  const configShown = shownPath(o.cwd, configPath);
+  let configText: string | undefined;
+  let next: string[] = [];
   if (loaded.config !== undefined) {
-    const shownKeys = loaded.config.slice(0, 4).join(", ") + (loaded.config.length > 4 ? ", ..." : "");
-    items.push({ kind: "unmigrated", path: "(config)", source: { file: named }, what: `the build config (${shownKeys}) around the raw theme migrates in a later release of migrate`, fix: "only its raw theme is migrated: write the 0.2 config (refract.config.ts) by hand", entries: [] });
+    if (configPath === input || same(configPath, input)) return stop(`the config would replace the file being migrated (${configShown})`, "write --out <a file in another folder>");
+    const others = ["refract.config.js", "refract.config.json"].filter((f) => present(join(dirname(outPath), f)));
+    if (others.length > 0) return stop(`${others[0]} is a config already, and refract.config.ts would be a second one`, `remove ${others[0]}, or write --out <a file in another folder>`);
+    if (!flags.force && present(configPath)) return stop(`${configShown} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another place");
+    const migrated = await migrateConfig({ config: loaded.config, inputDir: dirname(input), outDir: dirname(outPath), themeRef: `./${basename(outPath)}`, file: named, core: corePackage() });
+    configText = migrated.text;
+    next = migrated.next;
+    items.push(...migrated.items);
+    raw = withConfigKeys(raw, migrated.theme, items, named);
+    for (const m of migrated.messages) {
+      const fix = m.fix ?? "fix it in the written config";
+      messages.push({ ...m, fix, file: configShown });
+      items.push({ kind: "check", path: `config.${m.path === "" ? "(config)" : m.path}`, source: { file: named }, what: m.problem, fix, entries: [] });
+    }
+  }
+  // the scripts of the nearest package.json that call 0.1's build flags (Q1222): listed, never edited
+  const pkg = nearestPackage(dirname(input));
+  if (pkg !== undefined) {
+    const rel = relative(dirname(outPath), pkg.file).split(sep).join("/");
+    items.push(...scriptItems(pkg, rel.startsWith("..") || isAbsolute(rel) ? "package.json" : rel));
   }
   // core's check of the written theme (the build with no adapter): its errors are report items, and the files are still written
-  const messages: Message[] = [];
   try {
-    const built = await build(result.raw, { prefix: "df", adapters: [] } as never, { json: format === "json", adapters: [], file: outPath } as never);
+    const built = await build(raw, { prefix: "df", adapters: [] } as never, { json: format === "json", adapters: [], file: outPath, load: parentLoader(outPath) } as never);
     for (const m of built.messages) {
       if (m.level !== "error") continue;
       const fix = m.fix ?? "fix it in the written theme";
@@ -329,10 +369,11 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
     items.push({ kind: "check", path: "(theme)", source: { file: named }, what: problem, fix: "report it", entries: [] });
   }
   const ordered = orderItems(items);
-  const report = renderReport({ file: named, items: ordered, colours: result.colours, rewrites: result.rewrites, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped: result.dropped, shades: result.shades });
-  const text = themeText(result.raw, format, format === "ts" ? corePackage() : "");
+  const report = renderReport({ file: named, items: ordered, colours: result.colours, rewrites: result.rewrites, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped: result.dropped, shades: result.shades, next });
+  const text = themeText(raw, format, format === "ts" ? corePackage() : "");
   const written: string[] = [];
-  for (const [path, shownAs, content] of [[outPath, out, text], [reportPath, reportShown, report]] as const) {
+  const files: (readonly [string, string, string])[] = [[outPath, out, text], [reportPath, reportShown, report], ...(configText === undefined ? [] : [[configPath, configShown, configText] as const])];
+  for (const [path, shownAs, content] of files) {
     try {
       writeAtomic(path, content);
       written.push(shownAs);
@@ -342,8 +383,10 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
     }
   }
   if (!inside(realpathSync(projectRoot(o.cwd)), realpathSync(dirname(outPath)))) messages.push({ code: "migrate.outside-project", level: "note", path: "", problem: `${out} is outside the project folder (${shownPath(o.cwd, projectRoot(o.cwd))})`, file: out });
-  const lines = [`wrote ${out} (${Buffer.byteLength(text)} bytes) and ${reportShown} from ${shown}`, report.split("\n")[2]!];
-  if (messages.some((m) => m.level === "error")) lines.push(`the written theme has check errors: see ${reportShown}`);
+  const lines = [`wrote ${out} (${Buffer.byteLength(text)} bytes) and ${reportShown}${configText === undefined ? "" : ` and ${configShown}`} from ${shown}`, report.split("\n")[2]!];
+  const errorsIn = (f: string): boolean => messages.some((m) => m.level === "error" && m.file === f);
+  if (errorsIn(out)) lines.push(`the written theme has check errors: see ${reportShown}`);
+  if (errorsIn(configShown)) lines.push(`the written config has check errors: see ${reportShown}`);
   const code = messages.some((m) => m.level === "error") ? 1 : 0;
-  return finish(code, messages, { out, report: reportShown, items: ordered }, lines, true);
+  return finish(code, messages, { out, report: reportShown, ...(configText !== undefined && { config: configShown }), items: ordered }, lines, true);
 }
