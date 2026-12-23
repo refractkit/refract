@@ -197,7 +197,8 @@ describe("item 3: selector(rule)", () => {
     if (moded !== undefined) expect(selector(moded, model, core, ctx)).toBeUndefined();
     const mixin = model.rules.find((r) => r.owner.kind === "mixin");
     if (mixin !== undefined) expect(() => selector(mixin, model, core, ctx)).toThrow(/mixin.*compose/);
-    expect(() => selector(model.rules.find((r) => r.owner.kind === "structural")!, model, core, ctx)).toThrow(/structural rule/);
+    const structural = model.rules.find((r) => r.owner.kind === "structural")!;
+    expect(selector(structural, model, core, ctx)![0]!.selector).toMatch(/^\.df-(row|col|container|stack-|grid-)/); // structures print since step 235
     expect(() => selector(b[0]!, model, core, { ...ctx, strategy: "atomic" })).toThrow(/atomic/);
   });
 });

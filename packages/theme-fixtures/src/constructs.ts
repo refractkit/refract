@@ -293,7 +293,7 @@ export const CONSTRUCT_SOURCES: readonly ConstructSource[] = [
   { id: "css-components/components/button.css", from: ["expected", "css-components", "components", "button.css"], build: { config: "css-components", file: "components/button.css" } },
   { id: "extras/theme.css", from: ["extras", "expected", "theme.css"], build: { config: "extras", file: "theme.css" }, unorderedParts: true },
   { id: "extras/fonts.css", from: ["extras", "expected", "fonts.css"], build: { config: "extras", file: "fonts.css" } },
-  { id: "structures/theme.css", from: ["structures", "expected", "theme.css"], build: { config: "structures", file: "theme.css" }, unorderedParts: true, owed: { kinds: ["composed-part-rule", "generated-variable"], why: "structural rules (the layout structures: row, column, stack, grid) do not print yet (rules.ts L7)" } },
+  { id: "structures/theme.css", from: ["structures", "expected", "theme.css"], build: { config: "structures", file: "theme.css" }, unorderedParts: true },
 ];
 
 /** The file name of a cut construct: its index in the file, its kind and a slug of its name. */

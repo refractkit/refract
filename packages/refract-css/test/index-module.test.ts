@@ -301,9 +301,9 @@ describe("run 2: structures/<domain>.js|d.ts", () => {
   });
   it("module and CSS agree: every attribute a helper writes is selected by a printed rule, and every printed st-* attribute rule has a helper value", async () => {
     const { files, manifest, dir } = await structures();
-    // the CSS adapter does not print structure rules yet (the owners are in the model and the manifest only), so the reference is the hand-traced golden sheet
+    // the CSS adapter prints the structure rules (M1.T6.S32, step 235) and equals the hand-traced golden sheet, which is the reference
     const stylesheet = gold("structures", "expected", "theme.css");
-    expect(cssOf(files)).not.toContain(".st-col");
+    expect(cssOf(files)).toContain(".st-col");
     const layout = (await importFile(dir, "structures/layout.js"))["default"] as R;
     let checked = 0;
     for (const [path, helper] of helpersOf(layout)) {

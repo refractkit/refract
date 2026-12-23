@@ -357,6 +357,31 @@ export function printPartRule(rule: Rule, context: Context, prefix: string): Pri
   return out;
 }
 
+/** The anchor a structure owner's rules print on, from the owner's path (`layout.structures.columns.row`, `.stacks.bar`, `.container`): a local copy of core's rule (`core/names/structure.ts`, ADR 0005 decision 8; the adapter entry does not export it, Q1335). A test holds it equal to the manifest's. */
+export function structureAnchor(path: string): string {
+  const [, , kind, leaf] = path.split(".") as [string, string, string, string | undefined];
+  return kind === "columns" ? (leaf ?? kind) : leaf === undefined ? kind : `${kind.replace(/s$/, "")}-${leaf}`;
+}
+
+/**
+ * The selector of a structural rule (owner kind `structural`, ADR 0002 decision 13, ADR 0005 decision 8): the anchor class and, for each axis value the rule names, one `:where([data-<prefix>-<anchor>-<axis>="<value>"])` (P4,
+ * every structure value inside `:where()`). An axis the owner lists in `responsive` read at a `min` breakpoint has that breakpoint's attribute (`-span-md`) inside the breakpoint's `@media`; any other axis keeps its plain
+ * attribute and its `at` is only the wrapper. Throws for a condition key a structure does not have.
+ */
+export function printStructuralRule(rule: Rule, context: Context, prefix: string): PrintedSelector[] {
+  const c: Condition = rule.condition;
+  for (const k of Object.keys(c)) if (k !== "at" && k !== "axis") throw new Error(`a structure rule has no ${k} condition`);
+  const anchor = structureAnchor(rule.owner.path);
+  const responsive = rule.owner.responsive ?? [];
+  const keys = Object.entries(c.axis ?? {}).map(([axis, v]) => {
+    const atKeys = Object.keys(c.at ?? {});
+    if (responsive.includes(axis) && c.at !== undefined && (atKeys.length !== 1 || c.at.min === undefined)) throw new Error(`the responsive axis ${axis} of ${anchor} is read from a breakpoint up (at: { min }), not at ${JSON.stringify(c.at)}`);
+    const name = attributeName(anchor, responsive.includes(axis) && c.at?.min !== undefined ? `${axis}-${c.at.min}` : axis, { prefix });
+    return `:where(${attr(name, String(v))})`;
+  });
+  return [{ selector: `.${className(anchor, { prefix })}${keys.join("")}`, wrappers: wrappersOf(c, context, prefix) }];
+}
+
 /** What `selector` takes besides the rule, the model and core: the prefix, the strategy (`composed`; `atomic` is M4.1), and the config's root for `themeSurface` and the scoped floor (default `:root`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
 export interface SelectorOptions {
   prefix: string;
@@ -368,15 +393,15 @@ export interface SelectorOptions {
  * Returns the rule's selectors, each with its at-rules outermost first (`PrintedSelector[]`), the hover-media half first (it leads an `any` in canonical state order, the golden's); `undefined` for a rule
  * holding `mode` (it prints through variables). ADR 0010 decision 10's `selector`, the CSS family's own helper, mirroring `layerOf(rule, model)`: a component part's selector (`printPartRule`: the part
  * class with its condition in one `:where()`, a `within` read plain or chained and nesting-safe per its `read` form) or a global rule's (`printGlobalRule`), with the context, the surface subjects
- * (`core.surfaceSubjects`) and the islands taken from the model, so `themeSurface` always lists every subject. A mixin's rule has no selector (it prints folded into its parts, `compose`); structures'
- * selectors print with a later step: both throw, as does `atomic`.
+ * (`core.surfaceSubjects`) and the islands taken from the model, so `themeSurface` always lists every subject. A structural rule's (`printStructuralRule`: the anchor and its axis attributes). A mixin's rule has no selector (it prints folded into its parts, `compose`): it throws, as does `atomic`.
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
 export function selector(rule: Rule, model: ThemeModel, core: Pick<Core, "surfaceSubjects">, options: SelectorOptions): PrintedSelector[] | undefined {
   const { prefix, strategy = "composed" } = options;
   if (strategy !== "composed") throw new Error(`strategy ${JSON.stringify(strategy)} is not printed yet: atomic arrives in a later release (M4.1); use "composed"`);
   const kind = rule.owner.kind;
-  if (kind !== "part" && kind !== "global") throw new Error(`selector() prints part and global rules; ${rule.source} is a ${kind} rule (${kind === "mixin" ? "it prints folded into the parts that use it, core.compose" : "structures print with a later step"})`);
+  if (kind === "structural") return printStructuralRule(rule, model.context, prefix);
+  if (kind !== "part" && kind !== "global") throw new Error(`selector() prints part, global and structural rules; ${rule.source} is a ${kind} rule (it prints folded into the parts that use it, core.compose)`);
   const out = kind === "part" ? printPartRule(rule, model.context, prefix) : printGlobalRule(rule, model.context, prefix, { subjects: core.surfaceSubjects(model), ...(options.root !== undefined && { root: options.root }) });
   return out === undefined ? undefined : [...out].sort((a, b) => Number(b.wrappers[0] === HOVER_MEDIA) - Number(a.wrappers[0] === HOVER_MEDIA));
 }

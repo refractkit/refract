@@ -7,7 +7,7 @@ import type { Core, PrintContext, Rule, ThemeModel } from "@theme-registry/refra
 import { layerNames } from "./layers.js";
 import { partDeclarations } from "./parts.js";
 import { containerRules } from "./selectors.js";
-import { selector } from "./selectors.js";
+import { printStructuralRule, selector } from "./selectors.js";
 import type { PrintedSelector } from "./selectors.js";
 import { selectorItems } from "./specificity.js";
 import { layerText, nameFormOf } from "./tokens.js";
@@ -103,7 +103,7 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
   const anchors: Piece[] = [];
   // every free anchor class (`.cq-<name>`) stays in theme.css (Q953, ADR 0007 d1: a component file holds only its own part rules); only a part's own `container:` declaration travels with the part. theme.css loads before
   // the component files: the anchor and the establishing part tie in refract.base.parts, and the part, later, wins (a follow-up for the manifest and the docs, L3)
-  // Structural rules do not print yet; when they do they keep a `component === undefined` pass, so they stay in theme.css (L7).
+  // Structural rules print in the pass below (before the part rules, Q1347), in a pass with `component === undefined`, so they stay in theme.css (L7).
   // declared containers' anchors first, then those a component's `container: true` named after itself, in component order (the extras golden's P15)
   const named = (c: { name: string; establishedBy?: readonly { component: string }[] }): boolean => (c.establishedBy ?? []).length > 0 && (c.establishedBy ?? []).every((e) => e.component === c.name);
   for (const c of [...model.context.containers].sort((a, b) => Number(named(a)) - Number(named(b)))) {
@@ -115,6 +115,22 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
     }
   }
   pieces.push(...anchors);
+  // the layout structures (ADR 0002 decision 13): the model's owners in order (row, col, grids, stacks, container), always theme.css, pushed before the part rules so a component part wins a tie with a structure in both file layouts (Q1347);
+  // a skipped base rule leaves its `when` rules printing (the warning says the rule is left out); `owner` is the path, so an owner's rules of one width share one block
+  for (const rule of model.rules) {
+    if (rule.owner.kind !== "structural") continue;
+    let printed: PrintedSelector[];
+    try {
+      printed = printStructuralRule(rule, model.context, prefix);
+    } catch (e) {
+      skipped.push({ rule, why: e instanceof Error ? e.message : String(e) });
+      continue;
+    }
+    const lines = lineText(() => partDeclarations(rule, model, core, n), rule, skipped);
+    if (lines === undefined || lines.length === 0) continue;
+    pieces.push({ layer: layerOf(rule, model), selectors: printed, lines, source: rule.source, owner: rule.owner.path });
+  }
+
   for (const { result } of strategies) skipped.push(...result.skipped);
   for (const r of strategies.flatMap((x) => x.result.rules)) {
     const mine = established.get(r.part);
