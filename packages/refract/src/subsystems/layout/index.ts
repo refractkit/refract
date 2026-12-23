@@ -4,7 +4,7 @@ import { literalOf, ratioString, structures } from "../../core/grammar/index.js"
 import { numberOptions, subKind } from "../../core/kinds.js";
 import type { SubKindData } from "../../core/kinds.js";
 import { defineSubsystem, keys, setting, token } from "../../core/subsystem.js";
-import { structures as generate } from "./structures.js";
+import { structures as generate, structureClash } from "./structures.js";
 
 // the row says it once: the grammar's number case and the kind's check read it
 const RATIO: SubKindData = { base: "number", what: "an aspect ratio", above: 0, pattern: /^\s*[0-9.]+\s*\/\s*[0-9.]+\s*$/ };
@@ -37,6 +37,7 @@ export const layout = defineSubsystem({
   },
   kinds: { ratio: { literal: aspectRatio, ...subKind(RATIO) } },
   structures: generate,
+  checks: { structureClash: { sort: "build", run: structureClash } },
   schema: {
     spacing: token("length", { hints: ["spacing", "spacings", "space", "spaces", "spacer", "spacers", "gap", "padding", "margin", "inset"], ...length, namespace: "spacing" }),
     gutters: token("length", { hints: ["gutter", "gutters"], ...length, namespace: "gutter" }),

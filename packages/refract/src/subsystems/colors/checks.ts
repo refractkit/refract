@@ -8,6 +8,8 @@
 //                     fix      `keep the results inside sRGB (lower the chroma the functions ask for), or drop live from the seed`
 //   contrastNearTie   `value.contrast-near-tie` (note), one per token (`nearTieMessages`).
 //   contrastLow       `value.contrast-low` (note), one per token whose best pick is under AA (`lowMessages`, Q1056).
+//   modePair          `shape.mode-pair` (warning, Q1345), the theme's run only: a colour group whose only children are the values of one mode (two or more; the theme
+//                     mode's light/dark when none is declared) builds as two tokens, not one token with a mode value. Not when the theme reads a child by path (shades on purpose).
 import { clipRgb255, oklabDistance, srgbToOklch } from "../../core/colour/index.js";
 import { isColourValue } from "../../core/colour/normalize.js";
 import type { ColourValue } from "../../core/colour/index.js";
@@ -97,7 +99,30 @@ function liveDrift(query: CheckQuery): Message[] {
 const contrastNearTie = (query: CheckQuery): Message[] => nearTieMessages(query.values?.data ?? []);
 const contrastLow = (query: CheckQuery): Message[] => lowMessages(query.values?.data ?? []);
 
+function modePair(query: CheckQuery): Message[] {
+  if (query.brand !== undefined) return [];
+  const modes = Object.entries(query.model.context.modes);
+  const sets = modes.flatMap(([mode, m]) => (m.kind === "values" && m.values.length > 1 ? [{ mode, v: m.values, pair: !!m.scheme && m.values.length === 2 }] : []));
+  if (!modes.some(([, m]) => m.kind === "values" && m.scheme)) sets.push({ mode: "theme", v: ["light", "dark"], pair: true });
+  const kids = new Map<string, string[]>();
+  for (const { path } of query.model.tokens) {
+    const g = path.slice(0, path.lastIndexOf("."));
+    if (g.startsWith("colors.")) kids.set(g, [...(kids.get(g) ?? []), path.slice(g.length + 1)]);
+  }
+  const text = JSON.stringify(query.theme);
+  const out: Message[] = [];
+  for (const [g, names] of kids) {
+    const hit = sets.find((s) => names.length === s.v.length && s.v.every((v) => names.includes(v)));
+    if (!hit) continue;
+    if ([...kids.keys()].some((k) => k.startsWith(g + ".")) || query.model.tokens.some((t) => t.path === g) || names.some((n) => text.includes(`${g}.${n}"`) || text.includes(`${g}.${n})`))) continue;
+    const [a, b] = hit.v;
+    out.push(message("shape.mode-pair", g, `${g} has only the children ${hit.v.join(", ")}: they build as separate tokens, not one with a ${b} value`, hit.pair ? `write ${g.slice(g.lastIndexOf(".") + 1)}: [<${a}>, <${b}>], or rename the children if they are shades` : `write the other values under modes.${hit.mode}, or rename the children if they are shades`));
+  }
+  return out;
+}
+
 export const COLOUR_CHECKS = {
+  modePair: { sort: "build", run: modePair },
   mappedCount: { sort: "build", run: mappedCount },
   liveDrift: { sort: "build", run: liveDrift },
   contrastNearTie: { sort: "build", run: contrastNearTie },

@@ -42,6 +42,7 @@ export const CODES = {
   "shape.empty": code("error", "shape", "empty"),
   "shape.selector": code("error", "shape", "selector"),
   "shape.selector-state": code("warning", "shape", "selector-state"),
+  "shape.mode-pair": code("warning", "shape", "mode-pair"),
   "build.pseudo-key": code("error", "build", "pseudo-key"),
   "build.reset-headings": code("warning", "build", "reset-headings"),
   "shape.too-deep": code("error", "shape", "too-deep"),

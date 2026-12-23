@@ -6,7 +6,9 @@ import { message } from "../../core/messages/make.js";
 import { conditionKey, parseIf } from "../../core/model/condition.js";
 import type { Condition, Declaration, Expr, LengthUnit, Rule, TypedValue } from "../../core/model/types.js";
 import { isPlain } from "../../core/schema/builder.js";
-import type { StructuresHook } from "../../core/subsystem.js";
+import { kebab } from "../../core/names/index.js";
+import type { Message } from "../../core/messages/index.js";
+import type { CheckQuery, StructuresHook } from "../../core/subsystem.js";
 
 type D = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Put = (c: Condition, d: Declaration[], source: string) => void;
@@ -150,3 +152,19 @@ export const structures: StructuresHook = (slice, ctx) => {
   for (const r of out) for (const d of r.declarations) if (local(d.value)) ctx.report(message("value.local-place", d.source, "a component variable is not a token value", "write the value, or ref() a token"));
   return out;
 };
+
+/** A component whose anchor class prints as a structure's (`row`, `col`, `container`, `stack-<name>`, `grid-<name>`; ADR 0005 decision 8): both rules would print on one class. `name.clash`, at the component. */
+export function structureClash(query: CheckQuery): Message[] {
+  if (query.brand !== undefined) return [];
+  const anchors = new Map<string, string>();
+  for (const r of query.model.rules) {
+    if (r.owner.kind !== "structural") continue;
+    const [, , kind, leaf] = r.owner.path.split(".") as [string, string, string, string | undefined];
+    anchors.set(kind === "columns" ? (leaf ?? kind) : leaf === undefined ? kind : `${kind.replace(/s$/, "")}-${leaf}`, r.owner.path.replace("layout.structures.", "layout."));
+  }
+  const comps = isPlain(query.theme["components"]) ? (query.theme["components"] as D) : {};
+  return Object.keys(comps).flatMap((c) => {
+    const s = c === "mixins" ? undefined : anchors.get(kebab(c));
+    return s === undefined ? [] : [message("name.clash", `components.${c}`, `the component ${c} prints the class of the structure ${s}`, "rename the component")];
+  });
+}
