@@ -38,7 +38,7 @@ variable in CSS moves it with no build.
 (`data-acme-theme="dark"`) or bound to the OS. A token's `modes` table gives its values per mode.
 
 <a id="rule-glossary-output"></a>
-**Output.** The folder the build writes, `./refract/` by default: a build artifact, regenerated and never committed.
+**Output.** The folder the build writes, `./refract/` by default: a build artifact, regenerated and, unless your team chooses otherwise, not committed (a team that commits it checks it with `refract build --check`).
 
 <a id="rule-glossary-layer"></a>
 **Layer.** The theme's CSS cascade layers (`@layer refract.…`). An app rule outside any layer beats them; put such

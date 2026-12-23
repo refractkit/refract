@@ -1,3 +1,259 @@
 # Monorepo, deploy and Docker
 
-Written in step 228.
+One theme shared by several apps in a workspace, how to deploy such an app, a Dockerfile that builds a single app, and how
+CI keeps committed output fresh. The examples use a pnpm workspace with a theme package `acme-ui` in `packages/ui` and an
+app `acme-web` in `apps/web`. A single app needs none of this: [getting started](../start/getting-started.md) covers it.
+
+## The monorepo setup
+
+<a id="rule-mono-theme-package"></a>
+The theme is a source file shared like any other. Run `init` once from the workspace root, naming the theme package and
+each app ([`--theme` and `--app`](../reference/cli.md)):
+
+```sh
+refract init --theme packages/ui --app apps/web
+```
+
+`init` lists every change before it writes it, as it does for [one app](../start/getting-started.md#rule-init-change-list),
+and `--dry-run` writes nothing. This is the list for the workspace above (the package manager's `install` line is left
+out; the theme package already has a `tsconfig.json`, and the app is a Vite app):
+
+```txt
+refract init: a monorepo
+packages/ui  (theme package, pnpm, prefix: acme)
+  write     packages/ui/refract.config.ts  (adapters: []: the package prints nothing, its apps build their own output)
+  keep      packages/ui/theme.ts  (exists: kept)
+  edit      packages/ui/package.json  (script prepare)
+            + "prepare": "refract build --soft || exit 0"
+  edit      packages/ui/tsconfig.json  (compilerOptions.paths: the @refract-theme alias)
+            + "paths": { "@refract-theme": ["./refract/index"], "@refract-theme/*": ["./refract/*"] }
+  keep      packages/ui/tsconfig.json  (include holds theme.tokens.d.ts, theme.ts)
+  edit      packages/ui/.gitignore  (created)
+            + # refract
+            + /refract/
+            + *.tokens.d.ts
+apps/web  (app: Vite, pnpm, prefix: acme)
+  keep      apps/web/refract.config.ts  (a config exists: kept)
+  edit      apps/web/package.json  (script prepare)
+            + "prepare": "refract build --soft || exit 0"
+  edit      apps/web/package.json  (script prebuild)
+            + "prebuild": "refract build"
+  edit      apps/web/package.json  (script theme:build)
+            + "theme:build": "refract build"
+  edit      apps/web/package.json  (script dev)
+            + "dev": "vite" -> "refract dev -- vite"
+  edit      apps/web/package.json  (devDependencies: the theme package)
+            + "acme-ui": "workspace:*"
+  keep      apps/web/tsconfig.json  (paths present)
+  edit      apps/web/vite.config.ts  (resolve.alias: @refract-theme (Vite does not read tsconfig paths by itself))
+            + import { fileURLToPath } from "node:url";
+            + resolve: { alias: { "@refract-theme": fileURLToPath(new URL("./refract", import.meta.url)) } }
+  edit      apps/web/src/main.tsx  (the theme's CSS, first among the imports)
+            + import "@refract-theme/theme.css";
+  edit      apps/web/.gitignore  (created)
+            + # refract
+            + /refract/
+dry run: nothing installed or written
+```
+
+After the install, `init` builds the app's output itself, so the first `pnpm --filter acme-web build` finds it already
+written.
+
+<a id="rule-mono-theme-writes-types"></a>
+The theme package prints no CSS or JS: its config has `adapters: []`. It writes the token types (`theme.tokens.d.ts`
+beside the theme) and the `@refract-theme` declarations into its own `./refract/`, and `init` adds the `@refract-theme`
+alias to its tsconfig when it has one, so `ref()` and component imports type-check where you edit the theme. Its `prepare`
+script writes them, so a fresh clone has them after install. `refract/` and `*.tokens.d.ts` are gitignored.
+
+<a id="rule-mono-app-own-folder"></a>
+Each app builds its own output. An app's build writes `./refract/` in the app and nothing in the theme package, so two
+apps with different themes (one `extends` the shared one) never share an output, and a task runner can cache each app's.
+
+<a id="rule-mono-same-prefix"></a>
+Every app prints the same class names: `init --app` writes the theme package's prefix into each app's config
+(`prefix: "acme"`); the [prefix](../start/glossary.md) is otherwise taken from the `package.json` beside the config.
+
+<a id="rule-mono-theme-dependency"></a>
+`init --app` adds the theme package to each app's `devDependencies` (`"acme-ui": "workspace:*"`; npm uses `"*"`), so a task
+runner's graph, `turbo prune` and a filtered install see the dependency.
+
+<a id="rule-mono-build-line"></a>
+The app's build line is its `prebuild`: `refract build` runs before the app's own build, so the app builds only after its
+output is written. Run it as you run any workspace script:
+
+```sh
+pnpm --filter acme-web build
+```
+
+Where the package manager does not run `pre*` scripts (Yarn 2 and later, pnpm before 9 without
+`enable-pre-post-scripts=true`), `init` puts `refract build && …` into the `build` script instead.
+
+<a id="rule-mono-task-cache"></a>
+Where `init` finds `turbo.json` or `nx.json`, it prints the line to add and edits neither file. For Turborepo, add
+`"refract/**"` to the `outputs` of the build task; for Nx, add `"{projectRoot}/refract"` to `targetDefaults.build.outputs`.
+Either way the cache restores each app's output.
+
+<a id="rule-mono-dev"></a>
+While you edit, an app's `refract dev` and `build --watch` also rewrite the token types of a theme that lies in the same
+workspace, so `ref()` stays fresh in the theme package. A plain `refract build` writes only the app's own output.
+
+<a id="rule-mono-commit"></a>
+What you commit: `theme.ts` and `refract.config.ts`, the scripts and tsconfig edits `init` made, and the `.gitignore`
+files. You do not commit any app's `refract/` or the `*.tokens.d.ts` of the theme package; a fresh clone writes them
+(`prepare`).
+
+<a id="rule-mono-add-app"></a>
+To add an app later, run `refract init --app apps/admin` from the workspace root. It reuses the theme package's prefix and
+theme and writes the same app lines as above; `--dry-run` shows them first.
+
+## Shared components
+
+<a id="rule-shared-components"></a>
+Components in `packages/ui` that the apps compile import the output through the alias, `@refract-theme/…`, like app code. Say the theme has a `badge`:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: { ladder: "#6d28d9" } },
+  components: { badge: { css: { display: "inline-block" } } },
+} satisfies RawThemeInput;
+```
+
+Then `packages/ui/src/badge.ts` is:
+
+```ts
+import badge from "@refract-theme/components/badge";
+
+export const badgeProps = () => badge();
+```
+
+Each app's alias resolves that import to the app's own `./refract/`, so one shared component gets each app's output. The
+theme package's tsconfig has the same alias, so the component type-checks there too. A UI package compiled ahead of time
+leaves the import to the app's bundler, or uses `link: true` (next).
+
+<a id="rule-mono-link"></a>
+`link: true` is a config setting for one shared, linked output. The build then writes `<out>/manifest` as a package and
+`init` links it by a relative path (`link:` on pnpm and Yarn, `file:` on npm and Bun), so every app imports the same
+name. Because that package's real folder lies outside the app, its peers (react, styled-components) resolve from there,
+and `init` adds the bundler lines that need. You would want it for a UI package built ahead of time that several apps
+share. The default setup needs none of this.
+
+## Deploy
+
+<a id="rule-deploy-default"></a>
+With the default setup (no `link: true`), an app has an ordinary workspace dependency on the theme package and its own
+gitignored output, so a filtered install, `turbo prune` and `pnpm deploy` need nothing from Refract. The output is not
+deployed: build the app, then deploy what it built.
+
+<a id="rule-deploy-link"></a>
+With `link: true`, `pnpm deploy` fails on the linked manifest with `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`; Refract won't
+change how it links to fix this. Deploy from the output of `turbo prune` instead, or use `pnpm deploy --legacy`.
+Neither has been run on a workspace yet, so this states the rule and the error, not a measured recipe, and
+[`refract check`](../reference/cli.md#rule-check) does not look for the error.
+
+## Docker
+
+<a id="rule-docker-single-app"></a>
+This is the recipe for **a single app**: a Next.js app with Next's own `output: "standalone"`, built from a fresh clone.
+It is the file the first-hour script builds and runs (`scripts/first-hour/Dockerfile.next` in the repository holds the same
+text):
+
+```dockerfile
+# A single Next app, built from a fresh clone. The build stage runs `pnpm build`, whose `prebuild` runs `refract build`
+# in the image, so the app builds only after the theme's output is written; the runtime stage needs only Next's standalone bundle.
+FROM node:24-slim AS build
+WORKDIR /app
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY . .
+RUN pnpm build
+
+FROM node:24-slim AS run
+WORKDIR /app
+ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
+COPY --from=build /app/.next/standalone ./
+COPY --from=build /app/.next/static ./.next/static
+COPY --from=build /app/public ./public
+EXPOSE 3000
+CMD ["node", "server.js"]
+```
+
+<a id="rule-docker-preconditions"></a>
+It assumes what `create-next-app` with pnpm gives: a `pnpm-workspace.yaml` and a `public/` folder at the root (drop their
+lines if yours has none), and a `.dockerignore` that lists `node_modules` and `.next`, so `COPY . .` does not bring the
+host's installs and builds into the image.
+
+<a id="rule-docker-builds-in-image"></a>
+**The Dockerfile builds the output inside the image.** The build stage copies the lockfile, installs with dev
+dependencies, copies the source and runs `pnpm build`; `prebuild` runs `refract build` there, so the app builds only
+after the output is written. The output is gitignored, so `COPY . .` has none to copy. The install runs `prepare` before
+the theme is copied; it is `--soft`, so it warns and carries on.
+
+<a id="rule-docker-runtime-stage"></a>
+A bundled app (Next, Vite) inlines the output, so the runtime stage needs only the bundle: Next's `.next/standalone` and
+`.next/static`, or Vite's `dist/`.
+
+<a id="rule-docker-dockerignore"></a>
+**What `.dockerignore` may list.** Keep the build's inputs in the image: `theme.ts`, `refract.config.ts` and, in a
+workspace, the theme package. `init` warns only about those:
+
+```txt
+warning   .dockerignore: the pattern "theme.ts" hides theme.ts from an image, and the build needs it; add the line !theme.ts after it (init writes no .dockerignore line)
+```
+
+<a id="rule-docker-ignore-output"></a>
+Because this Dockerfile builds the output inside the image, a `.dockerignore` that lists `refract` is right for it, and
+`init` does not warn. `refract check` still notes it, since it cannot tell which choice you made:
+
+```txt
+.dockerignore: note[project.dockerignore] refract: the pattern "refract" hides refract/ from an image; the image must run refract build (or build the output inside the image): refract/ is not committed
+```
+
+That note is the "or build the output inside the image" half of the advice, which is what this Dockerfile does. In this
+setup `refract build --check` fails with `error[project.folder-ignored]` (the output is gitignored): `--check` is for
+committed output, and `refract check` is the command here.
+
+<a id="rule-docker-dockerignore-committed"></a>
+A team that commits the output and builds it outside the image must keep it in the image instead: `refract check` then
+reports a pattern that hides the committed output as an error naming the `!refract/` line to add (see
+[CI freshness](#rule-ci-check-folder)). Without that line the image has no output.
+
+<a id="rule-docker-workspace"></a>
+A workspace builds from a full workspace install or from `turbo prune` output. Refract shows no workspace Dockerfile yet,
+because none has been run; for the recipe, follow Turborepo's `turbo prune --docker` guide.
+
+<a id="rule-docker-unbundled"></a>
+An unbundled runner (plain Node, a custom server, a start-up script that imports `/raw`) needs the manifest at run time,
+which exists only under `link: true`: copy `<out>/manifest` into the runtime stage at the same relative path as in the build
+stage, since the link is relative.
+
+## CI freshness
+
+<a id="rule-ci-gitignored"></a>
+With the output gitignored (the default), every build regenerates it, so it can't be stale and CI needs no extra step: the
+app's build runs `refract build`.
+
+<a id="rule-ci-check"></a>
+A team that commits `./refract/` runs `refract build --check` in CI. It writes nothing and exits 1 when the files on disk
+differ from what a build would write ([exit codes](../reference/cli.md#rule-exit-1)):
+
+```txt
+refract: error[project.stale] out: refract/ is out of date: theme.css differs; run refract build and commit refract/
+```
+
+Run it in each app that commits its output (`pnpm --filter acme-web exec refract build --check`). The theme package's
+output is not committed, so it has nothing to check.
+
+<a id="rule-ci-check-folder"></a>
+`--check` also reports a missing or git-ignored output and files that differ only in line endings
+([`--check`](../reference/cli.md#rule-build-check)). Where a `.dockerignore` pattern hides committed output it warns:
+
+```txt
+.dockerignore: warning[project.dockerignore] refract: the pattern "refract" hides refract/ from an image; add the line !refract/ after it, or build the output inside the image
+```
+
+<a id="rule-ci-same-bytes"></a>
+The output is meant to be the same on macOS, Linux and Windows, so a check in a Linux container should agree with the one
+on your machine. That has not been measured yet: no Linux run has been compared with a macOS one.

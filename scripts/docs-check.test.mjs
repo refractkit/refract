@@ -1,7 +1,7 @@
 // Tests of `scripts/docs-check.mjs` (step 226a): fixtures are temp page sets run through the script with `--root`. Run: `pnpm docs:check:test`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
@@ -261,5 +261,14 @@ describe("docs:check", () => {
     const stale = check(page, { DOCS_CHECK_PACKAGES: fake });
     assert.equal(stale.code, 2, stale.out);
     assert.match(stale.out, /newer than packages\/refract\/dist; run `pnpm -r build` first/);
+  });
+
+  it("the Dockerfile on the monorepo guide equals scripts/first-hour/Dockerfile.next (step 228)", () => {
+    const page = readFileSync(join(REPO, "docs", "guides", "monorepo-deploy-docker.md"), "utf8");
+    const blocks = [...page.matchAll(/^```dockerfile\n([\s\S]*?)\n```$/gm)];
+    assert.equal(blocks.length, 1, "the page has exactly one dockerfile block");
+    const file = readFileSync(join(REPO, "scripts", "first-hour", "Dockerfile.next"), "utf8");
+    assert.ok(!/^COPY vendor\b/m.test(file), "the file itself has no vendor line");
+    assert.equal(blocks[0][1], file.replace(/\n$/, ""));
   });
 });

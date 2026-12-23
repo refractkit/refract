@@ -1,5 +1,5 @@
-# A single Next app, built from a fresh clone (ADR 0006 decision 3). The build stage runs `pnpm build`, whose `prebuild` runs `refract build`
-# in the image, so the app builds only after the theme's folder is written; the runtime stage needs only Next's standalone bundle.
+# A single Next app, built from a fresh clone. The build stage runs `pnpm build`, whose `prebuild` runs `refract build`
+# in the image, so the app builds only after the theme's output is written; the runtime stage needs only Next's standalone bundle.
 FROM node:24-slim AS build
 WORKDIR /app
 RUN corepack enable
