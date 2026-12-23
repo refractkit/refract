@@ -5,6 +5,12 @@
 // rules again; every class' base rules first (in the order of the recipes), then the state rules (a class at a time, in 0.1's state order, `core/states.ts` `sortKey`), then the `within` rules. The winner of a
 // property is the highest specificity (`.class`, each state or `has`, a `within`'s ancestor and its state), then the latest rule. Shorthands and longhands are merged by core's own `mergeEntries`, fed in that order.
 // 0.2 side: core's `entries` of the built model, merged by `mergeEntries` (what `resolve` does, without the inherited values), the entries split by declaration so the winner names its declaration.
+// What each side holds (step 236c): an axis not given has its default (0.1 printed the default's class). A read of the component's own root at an axis value (`within root, axis`) holds by the configuration's axes on both sides (the root
+// has the value the configuration gives, or its default), and the root ancestor of a part's context carries every axis of the configuration (an axis value 0.1 put on the part's own class is on the root's carrier in 0.2); a read of an axis
+// the plan does not hold, or at a value it does not list, stays an atom of the set. A `within` of another part holds only when the ancestor is there (an atom of its presence). An ancestor's `has` is its own subject, `<part>§has`:
+// 0.1's `within … has` rules are atoms on it and 0.2's has-only entries read it (core's context has no descendants of an ancestor and ignores `within.has`); a combined `within { state, has }` holds only when both the ancestor's state and
+// the descendant's hold; a `has` that names a descendant part or an axis is not compared, and a check line per part counts it. 0.2's cascade is the layer, then the entry order: every condition prints inside `:where()`, so no entry has more
+// specificity than another.
 // What is compared: states, axes, `has` and `within`; entries under `at`, `mode`, `env`, `container` or `data` and pseudo-elements are not (0.1 printed them after these, outside the state order).
 import { entries, mergeEntries, parts as modelParts } from "@theme-registry/refract/query";
 import type { PartContext, PartEntry } from "@theme-registry/refract/query";
@@ -51,14 +57,22 @@ interface Atom {
   /** What it is an attribute value of, so two values of it exclude each other. */
   attr?: string;
   value?: string;
+  /** The ancestor part is there, whatever holds on it (a `within` read that names no state, aria or axis). */
+  presence?: true;
+  /** A read of the component's own root at an axis value: it holds by the configuration's axes, not by the set (every axis value is a configuration). */
+  own?: true;
   text: string;
 }
+/** The suffix of the synthetic subject that stands for an ancestor's descendant (`within { part, has }`): the descendant is its own subject, held or not independently of the ancestor. */
+const HAS = "§has";
 const list = (v: unknown): unknown[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 /** The states and aria values a subject (a condition, a `has`, a `within`) names. */
 function subjectAtoms(s: Dict, kind: "self" | "has" | "parent", part: string | undefined, attrOf: (state: string) => { attr: string; value: string } | undefined): Atom[] {
   const out: Atom[] = [];
   const pre = kind === "self" ? "s" : kind === "has" ? "h" : `p|${part}`;
-  const shown = (t: string): string => (kind === "self" ? t : kind === "has" ? `has ${t}` : `${part!.split(".").slice(1).join(".") || "root"}: ${t}`);
+  const short = (q: string): string => q.split(".").slice(1).join(".") || "root";
+  // the ancestor's descendant (`<part>§has`) is named "root has disabled"
+  const shown = (t: string): string => (kind === "self" ? t : kind === "has" ? `has ${t}` : part!.endsWith(HAS) ? `${short(part!.slice(0, -HAS.length))} has ${t}` : `${short(part!)}: ${t}`);
   for (const st of list(s["state"])) {
     if (typeof st !== "string") continue;
     const a = attrOf(st);
@@ -72,6 +86,9 @@ function subjectAtoms(s: Dict, kind: "self" | "has" | "parent", part: string | u
 }
 const qualify = (comp: string, p: string): string => (p.includes(".") ? p : `${comp}.${p}`);
 
+/** A `has` inside a `within` that reads a state or aria of the descendant (a read of a named descendant part or of its axis is not compared). */
+const withinHasKnown = (h: unknown): boolean => h === undefined || (isObj(h) && Object.keys(h).every((k) => k === "state" || k === "aria"));
+
 /** The atoms a rule needs (undefined: a condition this does not compare). */
 function atomsOf(comp: string, cond: Dict, attrOf: (state: string) => { attr: string; value: string } | undefined): { need: Atom[]; axis: [string, unknown][] } | undefined {
   if (Object.keys(cond).some((k) => !SUPPORTED.has(k))) return undefined;
@@ -79,10 +96,13 @@ function atomsOf(comp: string, cond: Dict, attrOf: (state: string) => { attr: st
   const within = isObj(cond["within"]) ? cond["within"] : undefined;
   if (within !== undefined) {
     const unsupported = Object.keys(within).some((k) => !["part", "axis", "state", "aria", "has"].includes(k));
-    if (unsupported || within["has"] !== undefined || typeof within["part"] !== "string") return undefined;
+    if (unsupported || typeof within["part"] !== "string" || !withinHasKnown(within["has"])) return undefined;
     const q = qualify(comp, within["part"]);
     need.push(...subjectAtoms(within, "parent", q, attrOf));
-    for (const [a, v] of Object.entries(isObj(within["axis"]) ? within["axis"] : {})) need.push({ id: `pa|${q}|${a}=${String(v)}`, kind: "parentAxis", part: q, axis: [a, String(v)], attr: `pa:${q}:${a}`, value: String(v), text: `${q.split(".").slice(1).join(".") || "root"}: ${a}=${String(v)}` });
+    if (isObj(within["has"])) need.push(...subjectAtoms(within["has"], "parent", `${q}${HAS}`, attrOf));
+    for (const [a, v] of Object.entries(isObj(within["axis"]) ? within["axis"] : {})) need.push({ id: `pa|${q}|${a}=${String(v)}`, kind: "parentAxis", part: q, axis: [a, String(v)], attr: `pa:${q}:${a}`, value: String(v), ...(q === `${comp}.root` && { own: true as const }), text: `${q.split(".").slice(1).join(".") || "root"}: ${a}=${String(v)}` });
+    // a read that names nothing of the ancestor still needs the ancestor: of another part than the component's own root (that one is always there)
+    if (need.length === 0 && q !== `${comp}.root`) need.push({ id: `pp|${q}`, kind: "parent", part: q, presence: true, text: `in ${q.split(".").slice(1).join(".") || "root"}` });
   } else need.push(...subjectAtoms(cond, "self", undefined, attrOf));
   if (isObj(cond["has"]) && within === undefined) need.push(...subjectAtoms(cond["has"], "has", undefined, attrOf));
   return { need, axis: Object.entries(isObj(cond["axis"]) ? cond["axis"] : {}) };
@@ -96,10 +116,12 @@ interface Rule01 {
   spec: number;
   group: number;
 }
-const countOf = (need: Atom[], kinds: Atom["kind"][]): number => need.filter((a) => kinds.includes(a.kind)).length;
+const countOf = (need: Atom[], kinds: Atom["kind"][]): number => need.filter((a) => kinds.includes(a.kind) && a.presence === undefined).length;
 function ruleOf(plan: WinnerPlan, rule: PlanRule, attrOf: (state: string) => { attr: string; value: string } | undefined): Rule01 | undefined {
   const a = atomsOf(plan.component, rule.cond, attrOf);
   if (a === undefined) return undefined;
+  // a read of the own root at an axis the plan does not hold, or at a value it does not list, cannot be read from the configuration's axes: it stays an atom of the set
+  for (const x of a.need) if (x.own !== undefined && !(plan.axes[x.axis![0]]?.values ?? []).some((v) => String(v) === x.axis![1])) delete x.own;
   const within = isObj(rule.cond["within"]);
   const hasOwn = within ? false : isObj(rule.cond["has"]);
   // `.class` 10, each state 10, a `has` the specificity of its argument (10); a `within`: the ancestor's class, its states and axis values
@@ -148,7 +170,7 @@ function subsetsOf(universe: readonly Atom[], size: number): { sets: Atom[][]; t
 /** The union of the atoms of every two rules: the smallest set in which both hold, so a pair of rules of 2 atoms each (4) is compared. */
 function unionsOf(rules: readonly Rule01[], have: ReadonlySet<string>): Atom[][] {
   const out = new Map<string, Atom[]>();
-  const sets = rules.map((r) => r.need).filter((n) => n.length > 0);
+  const sets = rules.map((r) => r.need.filter((a) => a.own === undefined)).filter((n) => n.length > 0);
   for (let i = 0; i < sets.length; i++)
     for (let j = i + 1; j < sets.length; j++) {
       const u = new Map<string, Atom>();
@@ -215,6 +237,25 @@ const lit = (v: unknown): unknown => (typeof v === "string" ? { kind: "literal",
 const fake = (source: string, property: string, value: unknown): PartEntry => ({ when: {}, style: {}, declarations: [{ property, value: lit(value) }], band: "base", order: 0, tier: 0, source }) as unknown as PartEntry;
 const OUT_OF_SCOPE = ["at", "mode", "env", "container", "data", "pseudo"];
 
+/**
+ * A 0.2 entry that reads `within { part, has }`, as the comparison evaluates it. Core's context lists no descendants of an ancestor and its `holdsIn` ignores `within.has`, so the entry would hold in every context.
+ * The ancestor's descendant is its own subject `<part>§has` (the 0.1 rules of the same read are atoms on it): a read of only the descendant becomes `within { part: <part>§has, ... }`; a read of both holds only when the
+ * ancestor holds its state and the descendant its (`both` is the descendant's read, tried in each context). A `has` this cannot read (a descendant part, an axis) is `undecided`: the entry is left out and counted.
+ */
+export function readWithinHas<T extends { when: unknown }>(e: T): { entry: T; both?: T; undecided?: true } {
+  const w = (e.when as { within?: Record<string, unknown> }).within;
+  const has = w?.["has"];
+  if (w === undefined || has === undefined) return { entry: e };
+  if (!withinHasKnown(has)) return { entry: e, undecided: true };
+  const { has: _h, ...rest } = w;
+  void _h;
+  const h = has as Dict;
+  const descendant = { part: `${String(w["part"])}${HAS}`, ...(h["state"] !== undefined && { state: h["state"] }), ...(h["aria"] !== undefined && { aria: h["aria"] }) };
+  const make = (within: object): T => ({ ...e, when: { ...(e.when as object), within } });
+  const own = w["state"] !== undefined || w["aria"] !== undefined || w["axis"] !== undefined;
+  return own ? { entry: make(rest), both: make(descendant) } : { entry: make(descendant) };
+}
+
 /** What an alias is an attribute value of (its first member): two values of one attribute never hold together. */
 function aliasAttrs(raw: Dict): (state: string) => { attr: string; value: string } | undefined {
   const states = isObj(raw["states"]) ? raw["states"] : {};
@@ -241,7 +282,11 @@ const condText = (cond: Dict): string => {
     ...list(s["state"]).map(String),
     ...list(s["aria"]).flatMap((a) => (typeof a === "string" ? [`aria-${a}`] : isObj(a) ? Object.entries(a).map(([k, v]) => `aria-${k}=${String(v)}`) : [])),
   ];
-  if (isObj(cond["within"])) bits.push(`within ${String(cond["within"]["part"])}${sub(cond["within"]).length > 0 ? `: ${sub(cond["within"]).join(" + ")}` : ""}`);
+  if (isObj(cond["within"])) {
+    const w = cond["within"];
+    const inner = [...sub(w), ...(isObj(w["has"]) ? [`has ${sub(w["has"]).join(" + ")}`] : [])];
+    bits.push(`within ${String(w["part"])}${inner.length > 0 ? `: ${inner.join(" + ")}` : ""}`);
+  }
   else if (sub(cond).length > 0) bits.push(sub(cond).join(" + "));
   if (isObj(cond["has"])) bits.push(`has ${sub(cond["has"]).join(" + ")}`);
   return bits.length === 0 ? "the base" : bits.join(", ");
@@ -259,7 +304,7 @@ const partName = (plan: WinnerPlan, p: string): string => (p === "root" ? plan.c
 const partPath = (plan: WinnerPlan, p: string): string => (plan.single ? `components.${plan.component}` : `components.${plan.component}.parts.${p}`);
 
 /** The context core resolves a configuration in. */
-function contextOf(plan: WinnerPlan, c: Config): PartContext {
+function contextOf(plan: WinnerPlan, c: Config, onRoot = false): PartContext {
   const states: string[] = [];
   const aria: Record<string, string> = {};
   const hasStates: string[] = [];
@@ -291,9 +336,14 @@ function contextOf(plan: WinnerPlan, c: Config): PartContext {
   for (const a of c.atoms) {
     if (a.kind === "self") setState(states, aria, a);
     else if (a.kind === "has") setState(hasStates, hasAria, a);
-    else if (a.kind === "parent") setState(ancestor(a.part!).states, ancestor(a.part!).aria, a);
+    else if (a.kind === "parent") {
+      const anc1 = ancestor(a.part!);
+      if (a.presence === undefined) setState(anc1.states, anc1.aria, a);
+    }
     else ancestor(a.part!).axes[a.axis![0]] = a.axis![1];
   }
+  // the component's axis values are on its root (the carrier): a part's entry that reads them (an axis value 0.1 put on the part's own class, or a read of the own root at an axis) reads `within root, axis`
+  if (onRoot) for (const [a, v] of Object.entries(c.axes)) ancestor(`${plan.component}.root`).axes[a] ??= String(v);
   return {
     axes: c.axes,
     states,
@@ -325,6 +375,7 @@ interface Walked {
   axesAll: number;
   axesUsed: number;
   twoClass: number;
+  hasSkipped: { rules: number; entries: number };
   truncated: boolean;
 }
 /** Evaluates one part over its configurations; `each` gets both winner maps. */
@@ -339,10 +390,12 @@ function walkPart(plan: WinnerPlan, part: string, raw: Dict, model: unknown, eac
     return undefined;
   }
   const rules = plan.rules.filter((r) => r.part === part).flatMap((r) => ruleOf(plan, r, attrOf) ?? []);
+  // the rules that read a descendant of an ancestor this does not read (a part, an axis of it), and the entries of 0.2 that do: not compared, and counted
+  const hasSkipped = { rules: plan.rules.filter((r) => r.part === part && isObj(r.cond["within"]) && (r.cond["within"] as Dict)["has"] !== undefined && ruleOf(plan, r, attrOf) === undefined).length, entries: 0 };
   const e2 = all.filter((e) => !Object.entries(e.when as Record<string, unknown>).some(([k, v]) => OUT_OF_SCOPE.includes(k) && v !== undefined && !(Array.isArray(v) && v.length === 0)));
   // the atoms the part reads, and what the entries written for 0.2 read
   const universe = new Map<string, Atom>();
-  for (const r of rules) for (const a of r.need) universe.set(a.id, a);
+  for (const r of rules) for (const a of r.need) if (a.own === undefined) universe.set(a.id, a);
   const { configs: axes, all: axesAll } = axisConfigs(plan, lim.axisFull);
   const atoms = [...universe.values()];
   const triples = subsetsOf(atoms, SIZE);
@@ -361,21 +414,28 @@ function walkPart(plan: WinnerPlan, part: string, raw: Dict, model: unknown, eac
   }
   let n = 0;
   let twoClass = 0;
-  const split = e2.flatMap((e) => e.declarations.filter((d) => "value" in d).map((d) => ({ ...e, declarations: [d], source: `${e.source}#${d.property}` }) as PartEntry));
+  const one = (e: PartEntry): PartEntry[] => e.declarations.filter((d) => "value" in d).map((d) => ({ ...e, declarations: [d], source: `${e.source}#${d.property}` }) as PartEntry);
+  const read = e2.map((e) => ({ e, r: readWithinHas(e) }));
+  hasSkipped.entries = read.filter((x) => x.r.undecided === true).length;
+  const split = read.filter((x) => x.r.undecided !== true).flatMap((x) => one(x.r.entry).map((entry, i) => ({ entry, ...(x.r.both !== undefined && { both: one(x.r.both)[i]! }) })));
   outer: for (const set of sets)
     for (const ax of axes) {
       if (n >= cap) break outer;
       n++;
       const config: Config = { axes: ax, atoms: set };
       const ids = new Set(set.map((a) => a.id));
+      // the value an axis has on the part: the one given, else its default (0.1 printed the default's class when none was given), else off
+      const at = (a: string): string | true => ax[a] ?? plan.axes[a]?.default ?? "false";
+      // an atom holds when it is in the set; a read of the component's own root at an axis value holds by the configuration's axes (the root has the value the configuration gives, or its default)
+      const holdsAtom = (a: Atom): boolean => (a.own !== undefined ? String(at(a.axis![0])) === a.axis![1] : ids.has(a.id));
       // 0.1: which rules hold, which class each is in, in 0.1's order
       const rank = new Map<number, number>();
       let bad = false;
       for (const r of rules) {
-        if (!r.axis.every(([a, v]) => String(ax[a] ?? "false") === String(v)) || !r.need.every((a) => ids.has(a.id))) continue;
+        if (!r.axis.every(([a, v]) => String(at(a)) === String(v)) || !r.need.every(holdsAtom)) continue;
         const v = plan.variants[r.rule.recipe];
         if (v !== undefined && !rank.has(r.rule.recipe)) {
-          const picked = Object.entries(v).flatMap(([axis, vals]) => (ax[axis] !== undefined && String(ax[axis]) in vals ? [vals[String(ax[axis])]!] : []));
+          const picked = Object.entries(v).flatMap(([axis, vals]) => (at(axis) !== "false" && String(at(axis)) in vals ? [vals[String(at(axis))]!] : []));
           if (picked.length > 1) bad = true;
           rank.set(r.rule.recipe, picked.length === 1 ? picked[0]! : -1);
         }
@@ -385,7 +445,7 @@ function walkPart(plan: WinnerPlan, part: string, raw: Dict, model: unknown, eac
         n--;
         continue;
       }
-      const holding = rules.filter((r) => r.axis.every(([a, v]) => String(ax[a] ?? "false") === String(v)) && r.need.every((a) => ids.has(a.id)));
+      const holding = rules.filter((r) => r.axis.every(([a, v]) => String(at(a)) === String(v)) && r.need.every(holdsAtom));
       const key = (r: Rule01): number[] => {
         const c = r.rule.cond;
         const sub = isObj(c["within"]) ? c["within"] : c;
@@ -415,12 +475,14 @@ function walkPart(plan: WinnerPlan, part: string, raw: Dict, model: unknown, eac
         }));
       }
       const list1 = sorted.flatMap(({ r }) => decls.get(r)!.map(([p, v, idx]) => fake(`${idx}|${p}`, p, v)));
-      const ctx = contextOf(plan, config);
+      const ctx = contextOf(plan, config, part !== "root");
       let w1: Map<string, { source: string }>;
       let w2: Map<string, { source: string }>;
       try {
         w1 = mergeEntries(model as never, q, list1, {});
-        w2 = mergeEntries(model as never, q, split, ctx);
+        // an entry that reads both an ancestor's state and its descendant's holds when the descendant's read holds too
+        const live = split.filter((x) => x.both === undefined || mergeEntries(model as never, q, [x.both], ctx).size > 0).map((x) => x.entry);
+        w2 = mergeEntries(model as never, q, live, ctx);
       } catch {
         continue;
       }
@@ -437,7 +499,7 @@ function walkPart(plan: WinnerPlan, part: string, raw: Dict, model: unknown, eac
     }
   const out: Record<string, number> = {};
   for (const e of all) for (const [k, v] of Object.entries(e.when as Record<string, unknown>)) if (OUT_OF_SCOPE.includes(k) && v !== undefined && !(Array.isArray(v) && v.length === 0)) out[k === "pseudo" ? "::pseudo-element" : k] = (out[k === "pseudo" ? "::pseudo-element" : k] ?? 0) + 1;
-  return { compared: n, total, out, setsFull: full.length, setsUsed: sets.length, pairsOnly, axesAll, axesUsed: axes.length, twoClass, truncated: triples.truncated };
+  return { compared: n, total, out, setsFull: full.length, setsUsed: sets.length, pairsOnly, axesAll, axesUsed: axes.length, twoClass, hasSkipped, truncated: triples.truncated };
 }
 
 const configText = (c: Config, plan: WinnerPlan): string => {
@@ -495,7 +557,7 @@ export function compareWinners(plans: readonly WinnerPlan[], raw: Dict, model: u
       if (!known.has(q) && !known.has(`${q}.root`)) continue;
       const found = new Map<string, Found>();
       const mixinLonghands = new Set<string>();
-      const unset = new Set<string>();
+      const unset = new Map<string, string>();
       const walked = walkPart(plan, part, raw, model, (config, w1, w2, _holding, sorted) => {
         for (const l of new Set([...w1.keys(), ...w2.keys()])) {
           if ([...skip].some((k) => k.startsWith(`${plan.component}.${part}|`) && likeProp(l, k.slice(k.indexOf("|") + 1)))) continue;
@@ -526,7 +588,7 @@ export function compareWinners(plans: readonly WinnerPlan[], raw: Dict, model: u
           if (r1 !== undefined && r2 !== undefined && canon(r1.value) === canon(r2.value)) continue;
           if (r1 === undefined && r2 === undefined) continue;
           if (r1 === undefined) {
-            unset.add(l);
+            unset.set(l, `${l} is ${showValue(r2!.value)} from ${r2!.source}, when ${configText(config, plan)}`);
             continue;
           }
           // 0.1 won on specificity when a rule written after the winner's, setting the same property, has less of it
@@ -552,8 +614,11 @@ export function compareWinners(plans: readonly WinnerPlan[], raw: Dict, model: u
           ...(mix.length > 0 ? [`the conditioned entries of ${mix.length === 1 ? "a mixin" : "mixins"} it uses are not compared (${mix.join(" | ")}): 0.1 printed them in the mixin's own class`] : []),
           ...(walked.twoClass > 0 ? [`${walked.twoClass} configuration${walked.twoClass === 1 ? "" : "s"} where two variant classes of one recipe both apply are not compared`] : []),
           ...(mixinLonghands.size > 0 ? [`${mixinLonghands.size} longhand${mixinLonghands.size === 1 ? "" : "s"} won by a mixin's declaration (${[...mixinLonghands].join(", ")})`] : []),
-          ...(unset.size > 0 ? [`${unset.size} longhand${unset.size === 1 ? "" : "s"} 0.1 left unset that 0.2 sets (${[...unset].join(", ")})`] : []),
+          ...(unset.size > 0 ? [`${unset.size} longhand${unset.size === 1 ? "" : "s"} 0.1 left unset that 0.2 sets (${[...unset.values()].slice(0, 6).join("; ")}${unset.size > 6 ? `; and ${unset.size - 6} more` : ""})`] : []),
         ];
+        const hs = walked.hasSkipped;
+        if (hs.rules + hs.entries > 0)
+          items.push({ kind: "check", path: partPath(plan, part), from: ["components", "recipes", plan.component], what: `${q}: ${hs.rules} rule${hs.rules === 1 ? "" : "s"} of 0.1 and ${hs.entries} entr${hs.entries === 1 ? "y" : "ies"} of 0.2 that read a descendant part or an axis of an ancestor (within, has) are not compared; the winners of this part are compared without them`, fix: "check these by hand: which one wins where the ancestor has such a descendant", entries: [] });
         if (bits.length > 0) items.push({ kind: "check", path: partPath(plan, part), from: ["components", "recipes", plan.component], what: `${q}: ${bits.join("; ")}: 0.1's order of these is not compared`, fix: "check these by hand: which one wins where they hold with a state", entries: [] });
         const cuts: string[] = [];
         if (walked.truncated) cuts.push(`the sets of up to 3 atoms were listed only up to ${ENUM_LIMIT}`);
@@ -568,7 +633,7 @@ export function compareWinners(plans: readonly WinnerPlan[], raw: Dict, model: u
         const props = [...f.longhands].join(", ");
         const t1 = `${condText(r1.rule.cond)} (${formatPath(r1.rule.from.map(String))})`;
         const v1 = showValue(r1.value);
-        const t2 = f.r2 === undefined ? "no entry (a shorthand of an earlier entry reset it)" : `${f.r2.source}`;
+        const t2 = f.r2 === undefined ? "no entry" : `${f.r2.source}`;
         const v2 = f.r2 === undefined ? "nothing" : showValue(f.r2.value);
         const rest = [...f.setsOf].slice(1);
         const more = f.sets > 1 ? ` (also when ${rest.slice(0, 3).join("; ")}${rest.length > 3 ? `; and ${rest.length - 3} more state set${rest.length > 4 ? "s" : ""}` : ""})` : "";
@@ -576,7 +641,7 @@ export function compareWinners(plans: readonly WinnerPlan[], raw: Dict, model: u
           kind: "changed-winner",
           path: partPath(plan, part),
           from: r1.rule.from,
-          what: `${props} when ${f.config}${more}: 0.1 showed ${v1}, from ${t1}, ${f.bySpec ? "which won on specificity there" : "which sorted last there"}; 0.2 shows ${v2}, from ${t2}, which its order puts last`,
+          what: `${props} when ${f.config}${more}: 0.1 showed ${v1}, from ${t1}, ${f.bySpec ? "which won on specificity there" : "which sorted last there"}; ${f.r2 === undefined ? "0.2 sets nothing: no entry sets it there" : `0.2 shows ${v2}, from ${t2}, which its order puts last`}`,
           fix: `add a combination entry for ${f.config} setting ${props} as ${v1} to keep 0.1's look, or keep 0.2's`,
           sets: [...f.setsOf],
           longhands: [...f.longhands],
