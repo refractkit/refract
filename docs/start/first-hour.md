@@ -218,7 +218,7 @@ Some theme keys are accepted but not built in 0.2.0 (`utilities`, `presets`, `fl
 with a warning that says so, and `refract check --strict` makes that warning an error.
 
 <a id="rule-not-yet-adapters"></a>
-An adapter instance that isn't built in 0.2.0 (SCSS, styled-components, and every class-based instance under
+An adapter instance that isn't built in 0.2.0 (SCSS, styled-components, React Native, and every class-based instance under
 `strategy: "atomic"`) writes nothing and fails alone with an error naming it; the other instances still print.
 
 ## Change colours at runtime

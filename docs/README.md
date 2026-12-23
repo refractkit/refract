@@ -18,7 +18,7 @@ The short 0.2 pages, in three folders. `pnpm docs:check` keeps them honest: link
 ## Guides
 
 - [Monorepo, deploy and Docker](guides/monorepo-deploy-docker.md) — one theme in a monorepo, in CI and in a container (step 228).
-- [Migrate from 0.1](guides/migrate-from-0.1.md) — moving a 0.1 theme to 0.2 (step 229).
+- [Migrate from 0.1](guides/migrate-from-0.1.md) — running `refract migrate`, reading its report, what 0.2.0 does not build yet (step 229).
 
 ## Writing a page
 

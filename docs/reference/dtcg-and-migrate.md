@@ -385,7 +385,7 @@ Exit 70 (not in the records) is an internal error, which is a bug to report.
 What `migrate` rewrites without asking: subsystem `recipes` into `<domain>.mixins`, slot keys into `css` with `ref()`,
 variants into axes by the axis map, `variantOf` into `use`, `responsive` into `when` entries with `at`, mode blocks into
 a token's `modes` table, relative references into full paths, alpha 0 to 100 into 0 to 1, `[r, g, b]` tuples into hex,
-and 0.1's implicit ladders into `ladder: true`. Before anything is compared, what every value of an axis sets alike moves
+and a palette's numeric `steps` into `ladder: { curve: "linear", labels }` (a named tone the theme reads becomes a `ref` with a `shift`; the others are listed under "Dropped"). Before anything is compared, what every value of an axis sets alike moves
 into the base (hoisting). The report's "Mechanical rewrites" table counts them.
 
 <a id="rule-migrate-axis-map"></a>
