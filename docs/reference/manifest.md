@@ -25,6 +25,17 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+## Which helper do I call
+
+| Where the markup is written | Call | Section |
+| --- | --- | --- |
+| JSX (React, Preact) | the component helper, spread: `{...button({ kind: "soft" })}` | [typed helpers](#the-typed-helpers) |
+| Vue, Svelte, Lit, Angular | `toAttrs(button({ … }))` for `class` and attributes | [outside JSX](#outside-jsx-toattrs-tohtml-and-apply) |
+| A server template or an HTML string | `toHtml(button({ … }))` | [outside JSX](#outside-jsx-toattrs-tohtml-and-apply) |
+| The DOM, from a script | `apply(element, button({ … }))` | [outside JSX](#outside-jsx-toattrs-tohtml-and-apply) |
+| A script tag, with no bundler | `createHelpers(manifest)` | [`createHelpers`](#createhelpers) |
+| Plain HTML | no helper: write the class and attributes | [the manifest](#the-manifest) |
+
 ## The output folder
 
 <a id="rule-folder-artifact"></a>
@@ -125,7 +136,8 @@ Every top-level key is always there; an empty one prints `{}` or `[]` (`fonts: [
 `manifest`: the format version, `1`.
 
 <a id="rule-manifest-theme"></a>
-`theme`: the theme's `name`, the `prefix` (one setting for classes, attributes and variables), the `strategy`, the `root`
+`theme`: the theme's `name`, the `prefix` (one setting for classes, attributes and variables), the `strategy` (how the
+classes are printed; `composed`, one class per part, is the default), the `root`
 (`:root` or `:host`) and the `layers`, the theme's cascade layer names in order, so your own CSS can be ordered against
 them.
 
@@ -134,7 +146,7 @@ them.
 `<link rel="preload">`, plus `brands` when only some brands' family tokens name the face.
 
 <a id="rule-manifest-modes"></a>
-`modes`: each registry mode: its `attribute`, its `values`, its `default`, and `bind` (the media condition that selects a
+`modes`: each registry mode (a [mode](../start/glossary.md#rule-glossary-mode) every element can read, such as `theme`): its `attribute`, its `values`, its `default`, and `bind` (the media condition that selects a
 value) and `scheme` where the theme sets them. Values are in the attribute's spelling (kebab-case: `high-contrast`). An
 on/off mode prints `values: [false, true]` and `default: false`.
 
@@ -157,7 +169,8 @@ component, or `null`), `stateAttributes` and, for an instance part only, `instan
 
 <a id="rule-manifest-styles"></a>
 `styles` describes what the part styles: `states`, `aria` (attribute names), `data` (attribute names your scripts set,
-unprefixed) and `properties`, each CSS property it sets with the `conditions` it sets it under, the `axes` it varies it
+unprefixed) and `properties`, each CSS property it sets with the `conditions` it sets it under (`base`, or an axis value, as in `kind=soft`; a condition
+sits in a band, a fixed place in the cascade order), the `axes` it varies it
 by and the variables it `reads`. The order of `properties`, `conditions` and `reads` carries no cascade meaning: treat
 them as sets.
 
@@ -173,7 +186,8 @@ part, the modes it fixes for its subtree, and `containers` the container names a
 `elements`: global elements that have attributes of their own.
 
 <a id="rule-manifest-scopes"></a>
-`scopes.<name>`: each scoped child: its `route` (`"island"` or `"mode"`) and its `attributes`, the markup that starts the
+`scopes.<name>`: each scoped child (a child theme that applies inside one element's subtree: an island, with its own
+stylesheet, or a brand-mode child): its `route` (`"island"` or `"mode"`) and its `attributes`, the markup that starts the
 scope (`{ "data-df-brand": "blue" }`). An island also has its `depth` and its `file` (`./scopes/blue.css`), the
 stylesheet your page loads when it uses it.
 
@@ -181,7 +195,8 @@ stylesheet your page loads when it uses it.
 `presets` and `utilities` are always `{}` in 0.2.0: neither is built yet.
 
 <a id="rule-manifest-structures"></a>
-`structures.<domain>.<kind>.<name>`: the generated owners (layout's columns, stacks, grids and container) in the same
+`structures.<domain>.<kind>.<name>`: the structures, the layout classes core generates (layout's columns, stacks, grids
+and container; each is an owner of rules, as a part is), in the same
 shape as a part: `anchor`, `className`, `attributes`, `axes`.
 
 <a id="rule-manifest-tokens"></a>
@@ -265,7 +280,8 @@ Under the default strategy a part's class string is its anchor alone, so markup 
 <a id="rule-helper-part"></a>
 A component's module has a callable default export. `button({ kind: "soft" })` is `button.root({ kind: "soft" })`; the
 other parts of a component are on it by name. A helper takes the component's axes as flat props, an optional second
-argument of overrides, and returns `{ className, …attributes }` to spread onto the element. A wrong value is a type
+argument of overrides (in 0.2.0 only `instance`, which places a parent's instance part on this component's root:
+`button.root({ kind: "solid" }, { instance: rail.itemFilled() })`), and returns `{ className, …attributes }` to spread onto the element. A wrong value is a type
 error.
 
 ```tsx
@@ -295,7 +311,9 @@ attribute and a breakpoint writes its own `-<bp>` attribute.
 
 <a id="rule-helper-data"></a>
 Data on the helper: `button.root.anchor`, `button.root.className` and `button.root.attributes` (every attribute the part
-can carry). A module's own data sits under `$` keys: `button.$axes`, `button.$modes` and `button.$part("root")`.
+can carry). A module's own data sits under `$` keys: `button.$axes`, `button.$modes` and `button.$part("root")`. `$part(name)` returns a part's helper by the theme's own name
+(`$part("header-cell")`) and warns in development on an unknown name; `lookup(map, name)`, returned by `createHelpers`,
+is the same lookup over any map and returns `undefined` for an unknown name.
 
 ```tsx
 import button from "@refract-theme/components/button";
@@ -430,8 +448,9 @@ export const tenant = retheme({ colors: { brand: "#e8590c" } }, { selector: ".te
 ```
 
 <a id="rule-retheme-pair"></a>
-A pair is written as in the raw theme, `[default, other]`: the first value belongs to the mode's default value, the second
-to its other value. One value replaces both sides.
+A [pair](../start/glossary.md#rule-glossary-pair) is written as in the raw theme, `[default, other]`: the first value
+belongs to the mode's default value, the second to its other value (`[light, dark]` for `theme`). One value replaces
+both sides.
 
 <a id="rule-retheme-apply"></a>
 `retheme.apply(target, seeds)` writes the rule into a stylesheet the page adopts: the selector is `:root` when the target

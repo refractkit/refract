@@ -35,6 +35,10 @@ when you have one, `refract.config.ts`, with your package manager's runner: `npx
 <a id="rule-cli-node"></a>
 `@refractkit/core` needs Node 22.18 or later, the first version that runs a `.ts` theme and config without a flag.
 
+<a id="rule-cli-theme-probe"></a>
+With no config, the theme is the first of `theme.ts`, `theme.js` and `theme.json` in the folder (two present is an error
+naming both). No theme and no config is exit 2: "no theme found".
+
 <a id="rule-cli-first-minute"></a>
 A bare `refract`, `refract --help` and `refract <command> --help` print help and exit 0. `refract --version` prints the
 version.
@@ -79,16 +83,21 @@ their files.
 <a id="rule-exit-2"></a>
 Exit 2: usage. An unknown command or flag, no theme file in the folder, or a config that cannot be read.
 
+<a id="rule-exit-70"></a>
+Exit 70: an internal error. The stack goes to stderr, with a request to report it.
+
 <a id="rule-exit-signals"></a>
 `refract dev` ends with exit 130 after SIGINT and 143 after SIGTERM, whatever the command it runs returns.
 
 ## Messages and `--json`
 
 <a id="rule-message-format"></a>
-A message prints as `<level>[<code>] <path>: <problem>; <fix>`. Every fault is listed in one run, in document order, each
-with its fix, so `check` and every build show the same list.
+A message prints as `<level>[<code>] <path>: <problem>; <fix>`, after the file it is about and, for a theme message,
+followed by `in <theme>`. Every fault is listed in one run, in document order, each with its fix, so `check` and every
+build show the same list.
 
 ```txt
+theme.ts: note[build.implied] (root) in theme: implied: modes theme (light, dark); declare them in modes to change it (also: colors.surface)
 error[cli.usage] (root): unknown command bogus; run refract --help for the commands
 ```
 
@@ -97,7 +106,9 @@ The messages go to stderr; stdout carries the build summary and the counts line.
 `refract.config.*` is in the `--json` form only.
 
 <a id="rule-json-envelope"></a>
-`--json` prints one envelope on stdout and nothing else, whatever the exit code. The fields: `refract` (the version),
+`--json` on core's `build`, `check`, `init`, `import` and `export`, and on `migrate`, prints one envelope on stdout and
+nothing else, whatever the exit code (`dev` prints one envelope per run, a line each). `audit` and `explain` print their
+own `--json` shape today, not this envelope. The fields: `refract` (the version),
 `command`, `ok` (true when the exit code is 0), `counts` (`{ error, warning, note }`), `messages`, `findings` (what
 `check`, `init` and `build --check` find in the project around the theme: files, ignore lists, peers) and `result`. A
 run that stops on a usage error has no `result`.
@@ -106,7 +117,7 @@ run that stops on a usage error has no `result`.
 For `check` and `build`, `result.summary` is the build summary as `{ themes: [{ theme, … }] }`: an array in config
 order, one shape for one theme or many, a theme that failed to build left out. Each entry holds `modes`, `live`,
 `brands`, `scopes`, `derivations` (when the build printed one), `floor` and, for a CSS instance with tokens left out,
-`trimmed`. A `check --json` of the theme above, trimmed:
+`trimmed`. A `check --json` of the theme above, trimmed (`…` marks what is left out):
 
 ```json
 {
@@ -114,23 +125,32 @@ order, one shape for one theme or many, a theme that failed to build left out. E
   "command": "check",
   "ok": true,
   "counts": { "error": 0, "warning": 0, "note": 3 },
-  "messages": [{ "code": "build.implied", "level": "note", "path": "(root)", "problem": "…", "fix": "…" }],
+  "messages": [
+    { "code": "config.no-config", "level": "note", "path": "", "problem": "no refract.config.ts, refract.config.js or refract.config.json: using the defaults", "fix": "add a config file only when a choice needs it" },
+    "…"
+  ],
   "findings": [],
   "result": {
     "summary": {
       "themes": [{
         "theme": "theme",
         "derivations": { "file": "css/derivations.js", "raw": 20770, "gzip": 7592 },
-        "floor": { "chrome": 111, "safari": 15.4, "firefox": 113 },
+        "css": [{ "instance": "css", "rules": 7, "raw": 2943, "gzip": 743, "brotli": 624 }],
+        "floor": { "chrome": 111, "safari": 15.4, "firefox": 113, "by": { "chrome": "base", "safari": "base", "firefox": "base" }, "features": [] },
         "modes": { "theme": { "padded": false, "nonColourTokens": [], "padLines": 0 } },
         "live": [],
         "brands": [],
         "scopes": []
       }]
-    }
+    },
+    "scanned": 0,
+    "content": "content: default, no variable read in 3 files, every token printed (git)"
   }
 }
 ```
+
+In `derivations`, `file` is the adapter instance's name and the path inside its folder (`<instance>/<path>`), not a path
+in `./refract/`; the module itself is `refract/derivations.js`.
 
 <a id="rule-three-names"></a>
 Three names to keep apart: `check` validates the theme, `audit` runs the contrast checks, and `build --check` tests that
@@ -176,8 +196,9 @@ Flags of `build`:
 
 <a id="rule-build-only"></a>
 `--only <names>`: build only the named themes or adapter instances, a comma-separated list. A name that is both a theme
-and an instance builds both. Naming a scoped child (an island or a `route: "mode"` theme) is an error that names the
-theme that builds it, since a scoped child has no output of its own. An empty list builds everything.
+and an instance builds both. Naming a scoped child (a child theme that prints inside its parent's output: an island, with its own file, or a
+`route: "mode"` brand) is an error that names the
+theme that builds it, since a scoped child has no output of its own.
 
 <a id="rule-build-watch"></a>
 `--watch`: rebuild when the theme, the config, a file they read or an include changes. An invalid theme logs its
@@ -386,6 +407,8 @@ are exempt and counted. It exits 1 when there is a problem.
 <a id="rule-audit-apca"></a>
 `--apca`: judge with APCA, where large text needs a lightness contrast of 60 and other text 75.
 
+A text size core cannot know is judged as other text: that is the "size unknown" in the line below.
+
 ```txt
 theme theme (WCAG 2)
 4 pairings in 1 part: 4 problems (4 contexts), 0 disabled exempt, 0 not measurable
@@ -406,6 +429,7 @@ read by
   button.root  color  band base  [kind=soft]
   button.root  background  band base  [kind=solid]
   token colors.brand.50
+  …
 ```
 
 <a id="rule-migrate-pointer"></a>
@@ -440,3 +464,25 @@ These flags are in each command's `--help` text and have no longer explanation y
 | `migrate` | `--keep-tones` | write every 0.1 named tone, not only the ones the theme reads |
 | `migrate` | `--shades-follow-modes` | 0.1's generated shades followed a mode's seed |
 | `migrate` | `--scan <glob>` | read the app's files for the call sites of 0.1's output (repeatable) |
+| `audit` | exit codes | 1 when there is a problem, a theme does not build or the project has an error; 2 for a usage error |
+| `explain` | exit codes | 0 when answered; 2 for a usage error or a name that matches nothing; 1 when no theme builds |
+| `migrate` | exit codes | 1 when the written theme has check errors (both files are still written); 2 for a usage error |
+
+## Flags at a glance
+
+| Flag | On | Default |
+| --- | --- | --- |
+| `--json` | every command | off: text on stdout, messages on stderr |
+| `--strict` | `build`, `check`, `export` | off: not-built-yet warnings stay warnings |
+| `--only <names>` | `build`, `check`, `dev` | every theme and adapter instance |
+| `--watch` | `build` | off (`dev` always watches) |
+| `--check` | `build`, `export` | off: `build` writes |
+| `--soft` | `build` | off: a missing theme or an error exits 1 or 2 |
+| `--fix`, `--dry-run` | `check` | off: `check` edits nothing |
+| `--list[=<sections>] [path]` | `check` | off; a bare `--list` lists every section |
+| `--adapter <name>` | `init` | `css` |
+| `--starter`, `--force`, `--dry-run` | `init` | off |
+| `--theme <folder>`, `--app <folder>` | `init` | off; a bare `--theme` is `packages/ui` |
+| `--with <kind>`, `--format <json\|ts>` | `import` | the importer whose pattern matches; JSON |
+| `--apca` | `audit` | off: WCAG 2 |
+| `--delta-e <n>` | `migrate` | 2.0 |

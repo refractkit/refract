@@ -110,7 +110,7 @@ commands:
   dev          rebuild on every change of the theme and run a command: refract dev -- <command>
   check        build every theme in memory, print the messages and the project findings; write nothing
   init         detect the project, install the core and the CSS adapter, write theme.ts and run the first build (--dry-run, --starter, --force, --adapter <name>); in a monorepo --theme <folder> and --app <folder> (repeatable)
-  import       write the raw theme an installed importer reads from a file (refract import out/dtcg/resolver.json): theme.raw.json, or --format ts; --out <path>, --with <kind>, --force
+  import       write the raw theme an installed importer reads from a file (refract import refract/dtcg/resolver.json): theme.json, or --format ts; --out <path>, --with <kind>, --force
   export       refract export dtcg: build the project's dtcg adapter instance (refract build --only dtcg), into <out>/dtcg/
   other commands come from installed packages that declare them (for example @refractkit/tools: audit)
 

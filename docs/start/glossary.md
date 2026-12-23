@@ -45,7 +45,7 @@ variable in CSS moves it with no build.
 rules in a layer ordered before the theme's (`@layer app, refract;`).
 
 <a id="rule-glossary-pair"></a>
-**Pair.** `[light, dark]`, a token's value in the `theme` mode's two values.
+**Pair.** A token's two values for a two-value mode, in its order: `[light, dark]` for the `theme` mode.
 
 <a id="rule-glossary-palette"></a>
 **Palette.** A colour with a ladder (`violet`), read by roles through `palette`.
