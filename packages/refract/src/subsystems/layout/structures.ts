@@ -160,7 +160,7 @@ export function structureClash(query: CheckQuery): Message[] {
   for (const r of query.model.rules) {
     if (r.owner.kind !== "structural") continue;
     const [, , kind, leaf] = r.owner.path.split(".") as [string, string, string, string | undefined];
-    anchors.set(kind === "columns" ? (leaf ?? kind) : leaf === undefined ? kind : `${kind.replace(/s$/, "")}-${leaf}`, r.owner.path.replace("layout.structures.", "layout."));
+    anchors.set(kebab(kind === "columns" ? (leaf ?? kind) : leaf === undefined ? kind : `${kind.replace(/s$/, "")}-${leaf}`), `layout.${kind === "columns" ? kind : r.owner.path.slice(18)}`);
   }
   const comps = isPlain(query.theme["components"]) ? (query.theme["components"] as D) : {};
   return Object.keys(comps).flatMap((c) => {

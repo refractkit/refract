@@ -9,6 +9,7 @@
 //   contrastNearTie   `value.contrast-near-tie` (note), one per token (`nearTieMessages`).
 //   contrastLow       `value.contrast-low` (note), one per token whose best pick is under AA (`lowMessages`, Q1056).
 //   modePair          `shape.mode-pair` (warning, Q1345), the theme's run only: a colour group whose only children are the values of one mode (two or more; the theme
+//                     (a pair written only inside a brand is not seen)
 //                     mode's light/dark when none is declared) builds as two tokens, not one token with a mode value. Not when the theme reads a child by path (shades on purpose).
 import { clipRgb255, oklabDistance, srgbToOklch } from "../../core/colour/index.js";
 import { isColourValue } from "../../core/colour/normalize.js";
@@ -114,9 +115,9 @@ function modePair(query: CheckQuery): Message[] {
   for (const [g, names] of kids) {
     const hit = sets.find((s) => names.length === s.v.length && s.v.every((v) => names.includes(v)));
     if (!hit) continue;
-    if ([...kids.keys()].some((k) => k.startsWith(g + ".")) || query.model.tokens.some((t) => t.path === g) || names.some((n) => text.includes(`${g}.${n}"`) || text.includes(`${g}.${n})`))) continue;
+    if ([...kids.keys()].some((k) => k.startsWith(g + ".")) || query.model.tokens.some((t) => t.path === g) || names.some((n) => new RegExp(`${g}.${n}(?![\\w-])`.replace(/\./g, "\\.")).test(text))) continue;
     const [a, b] = hit.v;
-    out.push(message("shape.mode-pair", g, `${g} has only the children ${hit.v.join(", ")}: they build as separate tokens, not one with a ${b} value`, hit.pair ? `write ${g.slice(g.lastIndexOf(".") + 1)}: [<${a}>, <${b}>], or rename the children if they are shades` : `write the other values under modes.${hit.mode}, or rename the children if they are shades`));
+    out.push(message("shape.mode-pair", g, `${g} has only the children ${hit.v.join(", ")}: they build as separate tokens, not one with a ${b} value`, hit.pair ? `write ${g.slice(g.lastIndexOf(".") + 1)}: [<${a}>, <${b}>], or rename the children if they are shades` : `write ${g.slice(g.lastIndexOf(".") + 1)}: { value: <${a}>, modes: { ${hit.mode}: { ${b}: <${b}> } } }, or rename the children if they are shades`));
   }
   return out;
 }
