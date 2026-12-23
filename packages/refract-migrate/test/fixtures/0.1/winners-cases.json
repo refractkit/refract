@@ -1,0 +1,1363 @@
+{
+ "cases": [
+  {
+   "name": "s1",
+   "theme": {
+    "components": {
+     "recipes": {
+      "btn": {
+       "root": {
+        "css": {
+         "color": "#111111",
+         "background": "#ffffff"
+        },
+        "states": [
+         {
+          "state": "hover",
+          "css": {
+           "background": "#eeeeee",
+           "outlineColor": "#0e0e0e"
+          }
+         },
+         {
+          "state": "focus",
+          "css": {
+           "background": "#dddddd"
+          }
+         },
+         {
+          "state": "active",
+          "css": {
+           "background": "#cccccc",
+           "textDecorationColor": "#0c0c0c"
+          }
+         },
+         {
+          "state": "checked",
+          "css": {
+           "background": "#bbbbbb"
+          }
+         },
+         {
+          "state": "disabled",
+          "css": {
+           "background": "#aaaaaa",
+           "color": "#999999"
+          }
+         },
+         {
+          "state": "aria-pressed",
+          "css": {
+           "background": "#0000ff",
+           "borderColor": "#000011"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "els": [
+    {
+     "n": "root",
+     "cls01": [
+      "dt-components-btn-root"
+     ],
+     "part02": "btn",
+     "axes02": {}
+    }
+   ],
+   "atoms": [
+    ":hover",
+    ":focus",
+    ":active",
+    ":checked",
+    "disabled",
+    "aria-pressed=true",
+    "aria-disabled=true",
+    "aria-checked=true"
+   ]
+  },
+  {
+   "name": "s2",
+   "theme": {
+    "components": {
+     "recipes": {
+      "btn": {
+       "root": {
+        "css": {
+         "color": "#111111",
+         "background": "#ffffff"
+        },
+        "states": [
+         {
+          "state": "hover",
+          "css": {
+           "background": "#eeeeee"
+          }
+         },
+         {
+          "state": "disabled",
+          "css": {
+           "background": "#aaaaaa",
+           "color": "#999999"
+          }
+         },
+         {
+          "state": "aria-pressed",
+          "css": {
+           "background": "#0000ff"
+          }
+         },
+         {
+          "state": "aria-selected",
+          "css": {
+           "borderColor": "#5e1ec7"
+          }
+         }
+        ],
+        "variants": {
+         "primary": {
+          "css": {
+           "background": "#00aa00"
+          },
+          "states": [
+           {
+            "state": "hover",
+            "css": {
+             "background": "#00bb00"
+            }
+           },
+           {
+            "state": "focus-visible",
+            "css": {
+             "background": "#00cc00",
+             "borderColor": "#00cc01"
+            }
+           },
+           {
+            "state": "aria-pressed",
+            "css": {
+             "color": "#00dd00"
+            }
+           }
+          ]
+         },
+         "ghost": {
+          "css": {
+           "background": "transparent"
+          },
+          "states": [
+           {
+            "state": "disabled",
+            "css": {
+             "background": "#f0f0f0"
+            }
+           },
+           {
+            "state": "active",
+            "css": {
+             "background": "#0a0a0a"
+            }
+           }
+          ]
+         }
+        }
+       },
+       "square": {
+        "css": {
+         "aspectRatio": "1"
+        },
+        "states": [
+         {
+          "state": "hover",
+          "css": {
+           "color": "#abcdef"
+          }
+         },
+         {
+          "state": "disabled",
+          "css": {
+           "borderColor": "#123456"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "axes": {
+    "btn": {
+     "root": "root",
+     "axes": {
+      "look": [
+       "primary",
+       "ghost"
+      ]
+     },
+     "defaults": {
+      "look": "plain"
+     },
+     "modifiers": {
+      "square": {
+       "part": "root"
+      }
+     }
+    }
+   },
+   "els": [
+    {
+     "n": "plain",
+     "cls01": [
+      "dt-components-btn-root"
+     ],
+     "part02": "btn",
+     "axes02": {}
+    },
+    {
+     "n": "primary",
+     "cls01": [
+      "dt-components-btn-root-primary"
+     ],
+     "part02": "btn",
+     "axes02": {
+      "look": "primary"
+     }
+    },
+    {
+     "n": "ghost",
+     "cls01": [
+      "dt-components-btn-root-ghost"
+     ],
+     "part02": "btn",
+     "axes02": {
+      "look": "ghost"
+     }
+    },
+    {
+     "n": "ghost+square",
+     "cls01": [
+      "dt-components-btn-root-ghost",
+      "dt-components-btn-square"
+     ],
+     "part02": "btn",
+     "axes02": {
+      "look": "ghost",
+      "square": true
+     }
+    },
+    {
+     "n": "primary+square",
+     "cls01": [
+      "dt-components-btn-root-primary",
+      "dt-components-btn-square"
+     ],
+     "part02": "btn",
+     "axes02": {
+      "look": "primary",
+      "square": true
+     }
+    }
+   ],
+   "atoms": [
+    ":hover",
+    ":focus-visible",
+    ":active",
+    "disabled",
+    "aria-pressed=true",
+    "aria-selected=true"
+   ]
+  },
+  {
+   "name": "s3-has-within-root",
+   "theme": {
+    "breakpoints": {
+     "md": 768
+    },
+    "components": {
+     "recipes": {
+      "fld": {
+       "root": {
+        "css": {
+         "color": "#111111",
+         "background": "#ffffff"
+        },
+        "states": [
+         {
+          "state": "hover",
+          "css": {
+           "background": "#eeeeee"
+          }
+         },
+         {
+          "has": "checked",
+          "css": {
+           "background": "#c0c0c0",
+           "color": "#c1c1c1"
+          }
+         },
+         {
+          "has": "focus-visible",
+          "css": {
+           "background": "#f0f0f0"
+          }
+         },
+         {
+          "state": "aria-invalid",
+          "css": {
+           "color": "#ff0000",
+           "background": "#ffeeee"
+          }
+         },
+         {
+          "state": "disabled",
+          "css": {
+           "color": "#999999"
+          }
+         },
+         {
+          "state": "aria-pressed=mixed",
+          "css": {
+           "color": "#00ffff"
+          }
+         },
+         {
+          "state": "data-loading",
+          "css": {
+           "background": "#abcabc"
+          }
+         }
+        ]
+       },
+       "icon": {
+        "css": {
+         "opacity": "0",
+         "color": "#222222"
+        },
+        "states": [
+         {
+          "state": "hover",
+          "css": {
+           "color": "#333333"
+          }
+         },
+         {
+          "state": "hover",
+          "within": "root",
+          "css": {
+           "color": "#444444",
+           "opacity": "0.5"
+          }
+         },
+         {
+          "state": "disabled",
+          "within": "root",
+          "css": {
+           "color": "#555555"
+          }
+         },
+         {
+          "state": "aria-pressed",
+          "within": "root",
+          "css": {
+           "color": "#666666",
+           "opacity": "1"
+          }
+         },
+         {
+          "state": "disabled",
+          "css": {
+           "opacity": "0.2"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "els": [
+    {
+     "n": "root",
+     "cls01": [
+      "dt-components-fld-root"
+     ],
+     "part02": "fld",
+     "axes02": {}
+    }
+   ],
+   "atoms": [
+    ":hover",
+    "disabled",
+    "aria-invalid=true",
+    "aria-pressed=mixed",
+    "data-loading",
+    ">:checked",
+    ">:focus-visible"
+   ]
+  },
+  {
+   "name": "s3-within-icon",
+   "theme": {
+    "breakpoints": {
+     "md": 768
+    },
+    "components": {
+     "recipes": {
+      "fld": {
+       "root": {
+        "css": {
+         "color": "#111111",
+         "background": "#ffffff"
+        },
+        "states": [
+         {
+          "state": "hover",
+          "css": {
+           "background": "#eeeeee"
+          }
+         },
+         {
+          "has": "checked",
+          "css": {
+           "background": "#c0c0c0",
+           "color": "#c1c1c1"
+          }
+         },
+         {
+          "has": "focus-visible",
+          "css": {
+           "background": "#f0f0f0"
+          }
+         },
+         {
+          "state": "aria-invalid",
+          "css": {
+           "color": "#ff0000",
+           "background": "#ffeeee"
+          }
+         },
+         {
+          "state": "disabled",
+          "css": {
+           "color": "#999999"
+          }
+         },
+         {
+          "state": "aria-pressed=mixed",
+          "css": {
+           "color": "#00ffff"
+          }
+         },
+         {
+          "state": "data-loading",
+          "css": {
+           "background": "#abcabc"
+          }
+         }
+        ]
+       },
+       "icon": {
+        "css": {
+         "opacity": "0",
+         "color": "#222222"
+        },
+        "states": [
+         {
+          "state": "hover",
+          "css": {
+           "color": "#333333"
+          }
+         },
+         {
+          "state": "hover",
+          "within": "root",
+          "css": {
+           "color": "#444444",
+           "opacity": "0.5"
+          }
+         },
+         {
+          "state": "disabled",
+          "within": "root",
+          "css": {
+           "color": "#555555"
+          }
+         },
+         {
+          "state": "aria-pressed",
+          "within": "root",
+          "css": {
+           "color": "#666666",
+           "opacity": "1"
+          }
+         },
+         {
+          "state": "disabled",
+          "css": {
+           "opacity": "0.2"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "els": [
+    {
+     "n": "icon",
+     "cls01": [
+      "dt-components-fld-icon"
+     ],
+     "parent01": [
+      "dt-components-fld-root"
+     ],
+     "part02": "fld.icon",
+     "axes02": {},
+     "parentPart02": "fld"
+    }
+   ],
+   "atoms": [
+    ":hover",
+    "disabled",
+    "^:hover",
+    "^disabled",
+    "^aria-pressed=true"
+   ]
+  },
+  {
+   "name": "s4-twins",
+   "theme": {
+    "components": {
+     "recipes": {
+      "box": {
+       "root": {
+        "css": {
+         "color": "#111111"
+        },
+        "states": [
+         {
+          "state": "aria-selected",
+          "css": {
+           "backgroundColor": "#ff0000",
+           "borderColor": "#ff0001",
+           "outlineColor": "#ff0002"
+          }
+         },
+         {
+          "state": "disabled",
+          "css": {
+           "background": "#999999",
+           "border": "1px solid #999991"
+          }
+         },
+         {
+          "state": "aria-disabled",
+          "css": {
+           "outlineColor": "#999992"
+          }
+         },
+         {
+          "state": "aria-pressed",
+          "css": {
+           "backgroundColor": "#0000ff"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "els": [
+    {
+     "n": "root",
+     "cls01": [
+      "dt-components-box-root"
+     ],
+     "part02": "box",
+     "axes02": {}
+    }
+   ],
+   "atoms": [
+    "disabled",
+    "aria-selected=true",
+    "aria-pressed=true",
+    "aria-disabled=true"
+   ]
+  },
+  {
+   "name": "s5-has",
+   "theme": {
+    "breakpoints": {
+     "md": 768
+    },
+    "components": {
+     "recipes": {
+      "box": {
+       "root": {
+        "css": {
+         "color": "#111111"
+        },
+        "states": [
+         {
+          "has": "hover",
+          "css": {
+           "color": "#222222"
+          }
+         },
+         {
+          "has": "focus",
+          "css": {
+           "color": "#333333"
+          }
+         },
+         {
+          "has": "aria-selected",
+          "css": {
+           "color": "#444444"
+          }
+         },
+         {
+          "has": "aria-expanded",
+          "css": {
+           "color": "#555555"
+          }
+         },
+         {
+          "state": "aria-selected",
+          "has": "checked",
+          "css": {
+           "color": "#666666"
+          }
+         },
+         {
+          "state": "aria-expanded",
+          "has": "hover",
+          "css": {
+           "color": "#777777"
+          }
+         }
+        ]
+       },
+       "icon": {
+        "css": {
+         "color": "#000001"
+        },
+        "states": [
+         {
+          "state": "aria-selected",
+          "within": "root",
+          "css": {
+           "color": "#000002"
+          }
+         },
+         {
+          "state": "aria-expanded",
+          "css": {
+           "color": "#000003"
+          }
+         },
+         {
+          "has": "aria-selected",
+          "css": {
+           "color": "#000004"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "els": [
+    {
+     "n": "root",
+     "cls01": [
+      "dt-components-box-root"
+     ],
+     "part02": "box",
+     "axes02": {}
+    }
+   ],
+   "atoms": [
+    ">:hover",
+    ">:focus",
+    ">aria-selected=true",
+    ">aria-expanded=true",
+    ">:checked",
+    "aria-selected=true",
+    "aria-expanded=true"
+   ]
+  },
+  {
+   "name": "s5-has-within-icon",
+   "theme": {
+    "breakpoints": {
+     "md": 768
+    },
+    "components": {
+     "recipes": {
+      "box": {
+       "root": {
+        "css": {
+         "color": "#111111"
+        },
+        "states": [
+         {
+          "has": "hover",
+          "css": {
+           "color": "#222222"
+          }
+         },
+         {
+          "has": "focus",
+          "css": {
+           "color": "#333333"
+          }
+         },
+         {
+          "has": "aria-selected",
+          "css": {
+           "color": "#444444"
+          }
+         },
+         {
+          "has": "aria-expanded",
+          "css": {
+           "color": "#555555"
+          }
+         },
+         {
+          "state": "aria-selected",
+          "has": "checked",
+          "css": {
+           "color": "#666666"
+          }
+         },
+         {
+          "state": "aria-expanded",
+          "has": "hover",
+          "css": {
+           "color": "#777777"
+          }
+         }
+        ]
+       },
+       "icon": {
+        "css": {
+         "color": "#000001"
+        },
+        "states": [
+         {
+          "state": "aria-selected",
+          "within": "root",
+          "css": {
+           "color": "#000002"
+          }
+         },
+         {
+          "state": "aria-expanded",
+          "css": {
+           "color": "#000003"
+          }
+         },
+         {
+          "has": "aria-selected",
+          "css": {
+           "color": "#000004"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "els": [
+    {
+     "n": "icon",
+     "cls01": [
+      "dt-components-box-icon"
+     ],
+     "parent01": [
+      "dt-components-box-root"
+     ],
+     "part02": "box.icon",
+     "axes02": {},
+     "parentPart02": "box"
+    }
+   ],
+   "atoms": [
+    "^aria-selected=true",
+    "aria-expanded=true",
+    ">aria-selected=true"
+   ]
+  },
+  {
+   "name": "shorthand-longhand",
+   "theme": {
+    "components": {
+     "recipes": {
+      "box": {
+       "root": {
+        "css": {
+         "color": "#111111"
+        },
+        "states": [
+         {
+          "state": "hover",
+          "css": {
+           "borderColor": "#101010"
+          }
+         },
+         {
+          "state": "disabled",
+          "css": {
+           "background": "#999999",
+           "border": "1px solid #999991"
+          }
+         },
+         {
+          "state": "aria-pressed",
+          "css": {
+           "backgroundColor": "#0000ff",
+           "borderColor": "#0000f1"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "els": [
+    {
+     "n": "root",
+     "cls01": [
+      "dt-components-box-root"
+     ],
+     "part02": "box",
+     "axes02": {}
+    }
+   ],
+   "atoms": [
+    ":hover",
+    "disabled",
+    "aria-pressed=true"
+   ]
+  },
+  {
+   "name": "f1-variant-in-place",
+   "theme": {
+    "components": {
+     "recipes": {
+      "c": {
+       "root": {
+        "css": {
+         "color": "#111111",
+         "border": "1px solid #aaaaaa",
+         "borderTopColor": "#bbbbbb"
+        },
+        "states": [
+         {
+          "state": "hover",
+          "css": {
+           "background": "#121212",
+           "backgroundColor": "#131313"
+          }
+         }
+        ],
+        "variants": {
+         "primary": {
+          "css": {
+           "border": "1px solid #cccccc"
+          },
+          "states": [
+           {
+            "state": "hover",
+            "css": {
+             "background": "#141414"
+            }
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "axes": {
+    "c": {
+     "root": "root",
+     "axes": {
+      "look": [
+       "primary"
+      ]
+     }
+    }
+   },
+   "els": [
+    {
+     "n": "plain",
+     "cls01": [
+      "dt-components-c-root"
+     ],
+     "part02": "c",
+     "axes02": {}
+    },
+    {
+     "n": "primary",
+     "cls01": [
+      "dt-components-c-root-primary"
+     ],
+     "part02": "c",
+     "axes02": {
+      "look": true
+     }
+    }
+   ],
+   "atoms": [
+    ":hover"
+   ]
+  },
+  {
+   "name": "f2-mixin",
+   "theme": {
+    "colors": {
+     "primary": {
+      "base": "#4dabf7",
+      "text": "#ffffff",
+      "variants": {
+       "dark": "#1c7ed6",
+       "light": "#a5d8ff"
+      }
+     },
+     "recipes": {
+      "solid": {
+       "primary": {
+        "background": "primary",
+        "color": "primary.text",
+        "states": [
+         {
+          "state": "hover",
+          "background": "primary.dark"
+         },
+         {
+          "state": "disabled",
+          "background": "primary.light",
+          "color": "primary"
+         },
+         {
+          "state": "aria-pressed",
+          "color": "primary.dark"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "components": {
+     "recipes": {
+      "btn": {
+       "root": {
+        "colors": "solid.primary",
+        "css": {
+         "cursor": "pointer",
+         "backgroundColor": "#010101"
+        },
+        "states": [
+         {
+          "state": "hover",
+          "css": {
+           "color": "#020202"
+          }
+         },
+         {
+          "state": "aria-selected",
+          "css": {
+           "backgroundColor": "#030303",
+           "color": "#040404"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "axes": {
+    "btn": {
+     "root": "root"
+    }
+   },
+   "els": [
+    {
+     "n": "root",
+     "cls01": [
+      "dt-colors-solid-primary",
+      "dt-components-btn-root"
+     ],
+     "part02": "btn",
+     "axes02": {},
+     "covered": "conditioned entries of a mixin it uses are not compared \\(colors\\.mixins\\.solid\\.primary"
+    }
+   ],
+   "atoms": [
+    ":hover",
+    "disabled",
+    "aria-pressed=true",
+    "aria-selected=true"
+   ]
+  },
+  {
+   "name": "f3-two-axes",
+   "theme": {
+    "components": {
+     "recipes": {
+      "btn": {
+       "root": {
+        "css": {
+         "color": "#111111"
+        },
+        "states": [
+         {
+          "state": "hover",
+          "css": {
+           "color": "#222222"
+          }
+         },
+         {
+          "state": "aria-selected",
+          "css": {
+           "color": "#2a2a2a"
+          }
+         }
+        ],
+        "variants": {
+         "primary": {
+          "css": {
+           "color": "#333333"
+          },
+          "states": [
+           {
+            "state": "hover",
+            "css": {
+             "color": "#444444"
+            }
+           },
+           {
+            "state": "aria-pressed",
+            "css": {
+             "color": "#4a4a4a"
+            }
+           }
+          ]
+         },
+         "sm": {
+          "css": {
+           "background": "#555555"
+          },
+          "states": [
+           {
+            "state": "focus",
+            "css": {
+             "color": "#666666"
+            }
+           },
+           {
+            "state": "aria-selected",
+            "css": {
+             "color": "#6a6a6a"
+            }
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "axes": {
+    "btn": {
+     "root": "root",
+     "axes": {
+      "look": [
+       "primary"
+      ],
+      "size": [
+       "sm"
+      ]
+     },
+     "defaults": {}
+    }
+   },
+   "els": [
+    {
+     "n": "plain",
+     "cls01": [
+      "dt-components-btn-root"
+     ],
+     "part02": "btn",
+     "axes02": {}
+    },
+    {
+     "n": "primary",
+     "cls01": [
+      "dt-components-btn-root-primary"
+     ],
+     "part02": "btn",
+     "axes02": {
+      "look": true
+     }
+    },
+    {
+     "n": "sm",
+     "cls01": [
+      "dt-components-btn-root-sm"
+     ],
+     "part02": "btn",
+     "axes02": {
+      "size": true
+     }
+    },
+    {
+     "n": "primary+sm",
+     "cls01": [
+      "dt-components-btn-root-primary",
+      "dt-components-btn-root-sm"
+     ],
+     "part02": "btn",
+     "axes02": {
+      "look": true,
+      "size": true
+     },
+     "covered": "two variant classes of one recipe both apply are not compared"
+    }
+   ],
+   "atoms": [
+    ":hover",
+    ":focus",
+    "aria-pressed=true",
+    "aria-selected=true"
+   ]
+  },
+  {
+   "name": "f4-four-atoms-0",
+   "theme": {
+    "components": {
+     "recipes": {
+      "box": {
+       "root": {
+        "css": {
+         "color": "#111111"
+        },
+        "states": [
+         {
+          "state": "disabled",
+          "has": "checked",
+          "css": {
+           "color": "#666666"
+          }
+         },
+         {
+          "state": "aria-pressed",
+          "has": "focus",
+          "css": {
+           "color": "#777777"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "axes": {
+    "box": {
+     "root": "root"
+    }
+   },
+   "els": [
+    {
+     "n": "root",
+     "cls01": [
+      "dt-components-box-root"
+     ],
+     "part02": "box",
+     "axes02": {}
+    }
+   ],
+   "atoms": [
+    "disabled",
+    ">:checked",
+    "aria-pressed=true",
+    ">:focus"
+   ]
+  },
+  {
+   "name": "f4-four-atoms-1",
+   "theme": {
+    "components": {
+     "recipes": {
+      "box": {
+       "root": {
+        "css": {
+         "color": "#111111"
+        },
+        "states": [
+         {
+          "state": "aria-pressed",
+          "has": "focus",
+          "css": {
+           "color": "#666666"
+          }
+         },
+         {
+          "state": "disabled",
+          "has": "checked",
+          "css": {
+           "color": "#777777"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "axes": {
+    "box": {
+     "root": "root"
+    }
+   },
+   "els": [
+    {
+     "n": "root",
+     "cls01": [
+      "dt-components-box-root"
+     ],
+     "part02": "box",
+     "axes02": {}
+    }
+   ],
+   "atoms": [
+    "aria-pressed=true",
+    ">:focus",
+    "disabled",
+    ">:checked"
+   ]
+  },
+  {
+   "name": "f4-four-atoms-2",
+   "theme": {
+    "components": {
+     "recipes": {
+      "box": {
+       "root": {
+        "css": {
+         "color": "#111111"
+        },
+        "states": [
+         {
+          "state": "aria-required",
+          "has": "checked",
+          "css": {
+           "color": "#666666"
+          }
+         },
+         {
+          "state": "aria-selected",
+          "has": "focus",
+          "css": {
+           "color": "#777777"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "axes": {
+    "box": {
+     "root": "root"
+    }
+   },
+   "els": [
+    {
+     "n": "root",
+     "cls01": [
+      "dt-components-box-root"
+     ],
+     "part02": "box",
+     "axes02": {}
+    }
+   ],
+   "atoms": [
+    "aria-required=true",
+    ">:checked",
+    "aria-selected=true",
+    ">:focus"
+   ]
+  },
+  {
+   "name": "f4-four-atoms-3",
+   "theme": {
+    "components": {
+     "recipes": {
+      "box": {
+       "root": {
+        "css": {
+         "color": "#111111"
+        },
+        "states": [
+         {
+          "state": "aria-current",
+          "has": "checked",
+          "css": {
+           "color": "#666666"
+          }
+         },
+         {
+          "state": "indeterminate",
+          "has": "focus",
+          "css": {
+           "color": "#777777"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "axes": {
+    "box": {
+     "root": "root"
+    }
+   },
+   "els": [
+    {
+     "n": "root",
+     "cls01": [
+      "dt-components-box-root"
+     ],
+     "part02": "box",
+     "axes02": {}
+    }
+   ],
+   "atoms": [
+    "aria-current=true",
+    ">:checked",
+    ":indeterminate",
+    ">:focus"
+   ]
+  }
+ ]
+}

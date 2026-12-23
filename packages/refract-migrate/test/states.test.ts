@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { build } from "@theme-registry/refract/build";
 import { resolve } from "@theme-registry/refract/query";
-import { migrate, runMigrate } from "../src/index.ts";
+import { compareWinners, migrate, runMigrate } from "../src/index.ts";
 import { aliasPlace, coreRank } from "../src/passes/conditions.ts";
 
 type Dict = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -297,11 +297,17 @@ describe("1c. has, within and at against a plain state (F3)", () => {
   const root = (states: Dict[], extra: Dict = {}): Dict => ({ breakpoints: { md: 768 }, components: { recipes: { x: { root: { css: { width: "0px" }, states, ...extra } } } } });
   const axes = { x: { root: "root" } };
 
-  it("a `has` entry against a state that 0.1 sorted later is a check line naming both entries and 0.1's winner", () => {
+  it("a `has` entry against a state that 0.1 sorted later is a changed-winner item naming both entries and both values (the comparison of winners.ts, 223a, replaced the check line)", async () => {
     const out = migrate(root([{ has: "aria-busy", css: { width: "1px" } }, { state: "pressed", css: { width: "2px" } }]), { axes });
-    const c = out.items.filter((i) => i.kind === "check" && String(i.path).startsWith("components"));
-    expect(c).toHaveLength(1);
-    expect(c[0]!.what).toMatch(/"has".*busy.*"state":"pressed".*0\.1 sorted .*pressed.* last, 0\.2 sorts .*"has".* last/);
+    const b = await built(out.raw);
+    const found = compareWinners(out.winners, out.raw, b.model);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.kind).toBe("changed-winner");
+    expect(found[0]!.what).toContain("0.1 showed 2px");
+    expect(found[0]!.what).toContain("0.2 shows 1px");
+    expect(found[0]!.entries).toHaveLength(2);
+    expect(found[0]!.entries[0]).toContain("pressed");
+    expect(found[0]!.entries[1]).toContain("components.x.when[0]");
   });
 
   it("the same state read through the same `within` subject gets the entry for both, and builds", async () => {

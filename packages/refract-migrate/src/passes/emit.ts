@@ -13,6 +13,8 @@ export interface Content {
   sets?: Dict;
   /** Where 0.1 sorted the entry's lone state (for the order checks). */
   order?: number;
+  /** Where 0.1 sorted the entry's `has` (after its state). */
+  order2?: number;
   from: (string | number)[];
 }
 

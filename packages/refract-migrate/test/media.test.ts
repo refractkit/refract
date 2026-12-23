@@ -226,7 +226,8 @@ describe("1. breakpoints (Q1229, Q1265, Q1266)", () => {
     const dir = project(undefined, { "t.json": JSON.stringify(fixture("media-defaults.json")) });
     const r = cli(dir, "t.json");
     expect(r.status, r.stderr + r.stdout).toBe(0);
-    expect(itemsOf(r.stdout).filter((i) => i.kind === "check")).toEqual([]);
+    // (the per-part line of what the winner comparison skips, `at` entries among them, is not about xs)
+    expect(itemsOf(r.stdout).filter((i) => i.kind === "check" && !i.what.includes("not compared"))).toEqual([]);
   });
 
   it("a token's responsive entry on xs (its own window or a max) is `{ max: <next> }`; a min on xs has no `when` form and stays listed", () => {

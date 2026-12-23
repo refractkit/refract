@@ -22,6 +22,8 @@ export interface Entry {
   swap?: string;
   /** Where 0.1 sorted the entry's own state (a lone state). */
   order?: number;
+  /** Where 0.1 sorted its `has`, when it has a state too. */
+  order2?: number;
   css: Dict;
   vars: Dict;
   use: string[];
@@ -107,7 +109,7 @@ function readEntries(item: Dict, from: (string | number)[], body: (e: Dict, at: 
       unread.push({ from: at, why: "a pseudo-element state inside a pseudo block" });
       return;
     }
-    out.push({ cond: c.cond, ...(c.target !== undefined && { target: c.target }), ...((c.pseudo ?? pseudo) !== undefined && { pseudo: (c.pseudo ?? pseudo)! }), ...(c.swap !== undefined && { swap: c.swap }), ...(c.order !== undefined && { order: c.order }), ...body(e, at), from: at });
+    out.push({ cond: c.cond, ...(c.target !== undefined && { target: c.target }), ...((c.pseudo ?? pseudo) !== undefined && { pseudo: (c.pseudo ?? pseudo)! }), ...(c.swap !== undefined && { swap: c.swap }), ...(c.order !== undefined && { order: c.order }), ...(c.order2 !== undefined && { order2: c.order2 }), ...body(e, at), from: at });
   };
   const states = item["states"];
   stateList(states).forEach((e, i) => one(e, Array.isArray(states) ? [...from, "states", i] : [...from, "states", e["state"] as string]));

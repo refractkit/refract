@@ -2,7 +2,8 @@
 // writes the aliases as a chain in that order, so two aliases keep 0.1's winner, but 0.2's four bands put some core states on the other side of an alias from where 0.1 had them, and two recipes may author data
 // states in different orders. For the states one part (and the mixins it uses) sets one property under, this works out 0.1's winner for every set of states that can hold together and 0.2's by core's own rules (the
 // later tier wins; inside a tier the entry holding more states; two entries neither holding the other tie, which is `cascade.overlap` unless the entry for both exists), and writes the entry for every set where they
-// differ: the closure core's own fix text names. Entries that differ by `has`, `within` or `at` and that this does not close are listed, never left silent. Exported on its own: 223a reuses it.
+// differ: the closure core's own fix text names. Each entry written counts for the larger sets after it (one flip is one entry, 223a). What this does not close (a `has`, `within`, `at`, an axis value, a shorthand
+// against a longhand) is found and listed by the comparison of `winners.ts`, which reads the written theme.
 import { ARIA_ATTRIBUTE_STATE } from "@theme-registry/refract/build";
 import { coreRank } from "./conditions.js";
 import type { AliasBook } from "./conditions.js";
@@ -17,13 +18,6 @@ export interface Combination {
   names: string[];
   winner: string;
   props: string[];
-}
-/** A pair this does not close (a `has`, `within` or `at` that differs): 0.1's winner and the entries, for a `check` line. */
-export interface Uncovered {
-  from: (string | number)[];
-  text: string;
-  props: string[];
-  winner: string;
 }
 
 interface Ref {
@@ -170,16 +164,18 @@ function closeFamily(ents: Ent[], at: unknown, pool: Map<string, Written>): void
         (comb.entry[slot] as Dict)[prop] = w.val;
         comb.props.push(`${slot === "vars" ? "--" : ""}${prop}`);
         pool.set(key, found ?? { comb, set: S });
+        // the entry just written orders the larger sets after it: one flip is one entry
+        rules.push({ set: S, value: w.val, level: at === undefined ? 0 : 1 });
       }
     }
   }
 }
 
 /**
- * The combination entries a part's (or mixin's) entries need, and the pairs left to the reader. `more` are the entries of the mixins the part uses (printed first by 0.1). Candidates are the entries whose only
+ * The combination entries a part's (or mixin's) entries need. `more` are the entries of the mixins the part uses (printed first by 0.1). Candidates are the entries whose only
  * state is one lone `state` or a raw `aria` core places at its state (inside a `within` subject too), grouped by the condition around them; an `at` entry is closed together with the plain ones.
  */
-export function combinationEntries(list: readonly Content[], book: AliasBook, more: readonly Content[] = []): { combos: Combination[]; uncovered: Uncovered[] } {
+export function combinationEntries(list: readonly Content[], book: AliasBook, more: readonly Content[] = []): { combos: Combination[] } {
   const merged = mergeIdentical(list).list;
   const all = [...more, ...merged];
   const ents = all.map((c, i) => entOf(c, i, book));
@@ -195,30 +191,5 @@ export function combinationEntries(list: readonly Content[], book: AliasBook, mo
     for (const [k, a] of ats) closeFamily([...plain, ...fam.filter((e) => e.c.cond["at"] !== undefined && canon(e.c.cond["at"]) === k)], a, pool);
   }
   const combos = [...pool.values()].map((w) => w.comb);
-  // the pairs this does not close: a `has` or `within` that differs, or two `at` entries; the one with more of them wins in 0.2, 0.1 sorted by slot
-  const level = (e: Ent): number => (e.c.cond["has"] !== undefined ? 1 : 0) + (isObj(e.c.cond["within"]) ? 1 : 0) + (e.c.cond["at"] !== undefined ? 1 : 0);
-  const base = (e: Ent): string => canon([e.c.pseudo ?? "", without(e.c.cond, "at", "has", "within", "state", "aria")]);
-  const uncovered: Uncovered[] = [];
-  const done = new Set(combos.map((c) => canon([c.entry.pseudo ?? "", c.entry.cond])));
-  const seen = new Set<string>();
-  for (let i = 0; i < ents.length; i++)
-    for (let j = i + 1; j < ents.length; j++) {
-      const a = ents[i]!;
-      const b = ents[j]!;
-      if (a.c.order === undefined || b.c.order === undefined || base(a) !== base(b) || level(a) === level(b)) continue;
-      // pairs the closure covers: equal subject, one of them with an `at` and the other plain
-      if (a.sig === b.sig && (a.c.cond["at"] === undefined || b.c.cond["at"] === undefined) && a.ref && b.ref) continue;
-      const props = ["css", "vars"].flatMap((slot) => Object.keys((a.c as unknown as Record<string, Dict>)[slot]!).filter((p) => p in (b.c as unknown as Record<string, Dict>)[slot]! && canon((a.c as unknown as Record<string, Dict>)[slot]![p]) !== canon((b.c as unknown as Record<string, Dict>)[slot]![p])).map((p) => (slot === "vars" ? `--${p}` : p)));
-      if (props.length === 0) continue;
-      const hi = level(a) > level(b) ? a : b;
-      const lo = hi === a ? b : a;
-      const w1 = a.c.order! !== b.c.order! ? (a.c.order! > b.c.order! ? a : b) : b;
-      if (w1 === hi) continue;
-      const key = canon([a.c.from, b.c.from]);
-      if (seen.has(key) || done.has(key)) continue;
-      seen.add(key);
-      const name = (e: Ent): string => `${e.c.pseudo !== undefined ? `${e.c.pseudo}: ` : ""}if ${canon(e.c.cond)}`;
-      uncovered.push({ from: lo.c.from, text: `${name(a)} and ${name(b)} both set ${props.join(", ")} and can hold together: 0.1 sorted ${name(w1)} last, 0.2 sorts ${name(hi)} last`, props, winner: name(w1) });
-    }
-  return { combos, uncovered };
+  return { combos };
 }

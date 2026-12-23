@@ -5,7 +5,7 @@ import { deriveAxes } from "./parent-axes.js";
 import { PASSES } from "./passes/index.js";
 import { clone, formatPath, isObj } from "./path.js";
 import { orderItems, renderReport } from "./report.js";
-import type { AxisMap, ColourChange, Ctx, Dict, Dropped, Pass, ReportItem, Segment, UtilityNames } from "./types.js";
+import type { AxisMap, ColourChange, Ctx, Dict, Dropped, Pass, ReportItem, Segment, UtilityNames, WinnerPlan } from "./types.js";
 import type { Locator, Message } from "@theme-registry/refract/build";
 
 export const DEFAULT_DELTA_E = 2;
@@ -55,6 +55,8 @@ export interface MigrateResult {
   sourceOf(path02: string): string;
   /** What `keep` names need from the utilities pass (step 222b). */
   utilityNames: UtilityNames;
+  /** What the winner comparison (step 223a) reads of each component. */
+  winners: WinnerPlan[];
   /** The line that leads a theme with utilities. */
   headline?: string;
   /** The 0.1 colour utility classes read the dropped tones. */
@@ -138,6 +140,7 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
   }
   for (const [name, entry] of Object.entries(options.axes ?? {})) if (!(name in axes)) axes[name] = entry;
 
+  const winners: WinnerPlan[] = [];
   const utilityNames: UtilityNames = { states: {}, breakpoints: [], containers: {}, classes: 0, exact: true };
   const ctx: Ctx = {
     old,
@@ -211,6 +214,9 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     },
     rewrite(kind, n = 1) {
       rewrites[kind] = (rewrites[kind] ?? 0) + n;
+    },
+    plan(p) {
+      winners.push(p);
     },
     colour(row) {
       if (row.deltaE > deltaE) colours.push(row);
@@ -287,6 +293,7 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     shades,
     sourceOf,
     utilityNames,
+    winners,
     ...(headline !== undefined && { headline }),
     ...(tonesReadByUtilities && { tonesReadByUtilities }),
   };

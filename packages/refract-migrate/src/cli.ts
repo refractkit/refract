@@ -22,11 +22,12 @@ import type { Naming } from "./naming.js";
 import { resolveConfig } from "@theme-registry/refract/config";
 import { migrateConfig, nearestPackage, scriptItems, withConfigKeys } from "./config.js";
 import { loadInput } from "./load.js";
-import { isObj } from "./path.js";
+import { formatPath, isObj } from "./path.js";
+import { compareWinners, equalise, firstWhere, generalLines, rawValue, showValue } from "./winners.js";
 import { childExtends } from "./scopes.js";
 import { DEFAULT_DELTA_E, MigrateUsageError, migrate } from "./migrate.js";
 import { itemLines, orderItems, renderReport } from "./report.js";
-import type { AxisMap, ReportItem } from "./types.js";
+import type { AxisMap, Dict, ReportItem } from "./types.js";
 
 export interface MigrateCliOptions {
   cwd: string;
@@ -504,6 +505,28 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
       .map((d) => ({ ...d, names: d.names.filter((n) => !printed.has(`${d.token}.${n.split(":")[0]!.trim()}`)) }))
       .filter((d) => d.names.length > 0);
     const removedReaders: string[] = [];
+    // core builds no model while an error stands, and the comparison of the winners reads one: a copy of the theme with each tied pair made equal (the tie is its own `overlap` item) is built instead (Q1234)
+    let probeRaw: Dict = raw;
+    let model: unknown = built.model;
+    const tied = new Set<string>();
+    for (let k = 0, last = built; model === undefined && k < 8; k++) {
+      const ties = last.messages.filter((m) => m.level === "error");
+      if (ties.length === 0 || ties.some((m) => m.code !== "cascade.overlap")) break;
+      probeRaw = JSON.parse(JSON.stringify(probeRaw)) as Dict;
+      let changed = false;
+      for (const m of ties) {
+        const prop = /both set (\S+) on/.exec(m.problem)?.[1];
+        const first = m.sources?.[0]?.path;
+        if (prop !== undefined && first !== undefined && equalise(probeRaw, m.path, first, prop)) {
+          changed = true;
+          const at = /^components\.([^.[]+)(?:\.parts\.([^.[]+))?/.exec(m.path);
+          if (at !== null) tied.add(`${at[1]!}.${at[2] ?? "root"}|${prop}`);
+        }
+      }
+      if (!changed) break;
+      last = await build(probeRaw, { prefix: "df", adapters: [] } as never, { json: format === "json", adapters: [], file: outPath, load: parentLoader(outPath, mem?.raw) } as never);
+      model = last.model;
+    }
     for (const m0 of built.messages) {
       const m = { ...m0, problem: scrub(m0.problem), ...(m0.fix !== undefined && { fix: scrub(m0.fix) }) };
       // every error and every warning of the build is a check line (Q1227, B11): none is hidden; the notes are not decisions
@@ -522,7 +545,40 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
       const alias = m.code === "cascade.hover-loses" ? /\.states\.([A-Za-z0-9]+)$/.exec(m.path)?.[1] : undefined;
       const at = alias !== undefined && result.sourceOf(`states.${alias}`) !== `states.${alias}` ? result.sourceOf(`states.${alias}`) : result.sourceOf(m.path);
       const line = loaded.locate?.(at, "key")?.line;
-      items.push({ kind: "check", path: m.path === "" ? "(theme)" : m.path, source: { file: named, ...(line !== undefined && { line }) }, what: m.level === "error" ? m.problem : `warning: ${m.problem}`, fix, entries: [] });
+      const src = { file: named, ...(line !== undefined && { line }) };
+      // two entries 0.2 can't order (migrate closes what 0.1's cascade decided; what is left is a pair the comparison could not close: the item names both entries and the value 0.1 showed there, Q1234)
+      if (m.code === "cascade.overlap") {
+        const first = m.sources?.[0]?.path;
+        const prop = /both set (\S+) on/.exec(m.problem)?.[1];
+        const val = (p: string | undefined): string => (p === undefined || prop === undefined ? "?" : showValue(rawValue(raw, p, prop)?.value));
+        const kept = first !== undefined && prop !== undefined ? firstWhere(result.winners, probeRaw, model, [first, m.path], prop) : undefined;
+        const both = [first, m.path].filter((x): x is string => x !== undefined);
+        items.push({ kind: "overlap", path: m.path, source: src, what: `${m.problem}: ${first === undefined ? "" : `${first} sets ${val(first)}, `}${m.path} sets ${val(m.path)}; ${kept === undefined ? "0.1's rule order picked one of them, and 0.2 needs the combination written" : `0.1 showed ${showValue(kept.v1)} (${kept.rule.from.join(".")}) where both hold (${kept.config})`}`, fix: `${fix}${kept === undefined ? "" : `, with ${showValue(kept.v1)} to keep 0.1's look`}`, entries: both });
+      }
+      // a disabled look another state paints through: 0.1 printed the same when its winner there is that state's value, and then it is a check (Q1279); where 0.1 painted the disabled look over it, a changed winner
+      else if (m.code === "cascade.disabled-paint") {
+        const prop = /sets (\S+), which disabled doesn't/.exec(m.problem)?.[1];
+        const same = prop === undefined ? undefined : firstWhere(result.winners, probeRaw, model, [m.path], prop, (c) => c.atoms.some((a) => a.kind === "self" && a.state === "disabled"));
+        const equal = same === undefined || same.v2 === undefined ? undefined : JSON.stringify(same.v1) === JSON.stringify(same.v2);
+        items.push({
+          kind: equal === false ? "changed-winner" : "check",
+          path: m.path,
+          source: src,
+          what: `${m.problem}${equal === true ? " (0.1 showed it the same way: its disabled rule set no such property either)" : equal === false ? ` (0.1 showed ${showValue(same!.v1)} there, 0.2 shows ${showValue(same!.v2)})` : ""}`,
+          fix: `${fix}, if a disabled control should not show it`,
+          entries: [],
+        });
+      } else items.push({ kind: "check", path: m.path === "" ? "(theme)" : m.path, source: src, what: m.level === "error" ? m.problem : `warning: ${m.problem}`, fix, entries: [] });
+    }
+    // the changed winners the combination entries did not close, and the three general lines (Q1235, Q1280, Q1282)
+    for (const w of [...(model === undefined ? [{ kind: "check" as const, path: "components", from: ["components", "recipes"] as (string | number)[], what: "the winners of the states were not compared with 0.1's cascade: core builds no model while the written theme has errors (other than a tie of two entries, which the comparison reads past)", fix: "fix the errors, then check which state wins in each component by hand: 0.1's order is in the `states.ts` of its core, and 0.2's in ADR 0004 decision 7", entries: [] as string[] }] : compareWinners(result.winners, probeRaw, model, tied)), ...generalLines(raw)]) {
+      let ln: number | undefined;
+      for (let up = w.from === undefined ? undefined : formatPath(w.from); up !== undefined && ln === undefined; ) {
+        ln = loaded.locate?.(up, "key")?.line;
+        const cut = /(?:\.[A-Za-z0-9_-]+|\[(?:\d+|"(?:[^"\\]|\\.)*")\])$/.exec(up);
+        up = cut === null ? undefined : up.slice(0, cut.index);
+      }
+      items.push({ kind: w.kind, path: w.path, source: { file: named, ...(ln !== undefined && { line: ln }) }, what: w.what, fix: w.fix, entries: w.entries });
     }
     // a null on an axis value (or on an axis) removes what read it: one line says which entries went (core's notes), so nothing goes unsaid
     if (removedReaders.length > 0) items.push({ kind: "done", path: "components", source: { file: named }, what: `a null on an axis value or an axis drops the ${removedReaders.length} entr${removedReaders.length === 1 ? "y" : "ies"} of the parent that read it (${removedReaders.join(", ")}): the built theme has no rule for it`, fix: "", entries: [] });

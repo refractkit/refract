@@ -119,6 +119,8 @@ export interface Ctx {
   item(item: { kind: ItemKind; path: readonly Segment[] | string; what: string; fix: string; entries?: readonly string[]; from?: readonly Segment[] }): void;
   /** Counts one mechanical rewrite of the given kind (ADR 0009's rewrite kinds), `n` times. */
   rewrite(kind: string, n?: number): void;
+  /** Hands the winner comparison (223a, Q1280) what it needs of one component: 0.1's rules as read, and the axes. */
+  plan(plan: WinnerPlan): void;
   /** Adds a row to the colour table. */
   colour(row: ColourChange): void;
   /** Lists a 0.1 token the 0.2 theme does not hold (it is not a rewrite). */
@@ -130,6 +132,38 @@ export interface Ctx {
    * `references` rewrites a string inside what the other passes wrote. A path nothing wrote, or a call from another pass, throws.
    */
   edit(path: readonly Segment[], value: unknown): void;
+}
+
+/** One 0.1 rule as `components` read it (a snapshot of one entry or base before hoisting and merging), for the winner comparison of step 223a. */
+export interface PlanRule {
+  /** The 0.2 part it landed on. */
+  part: string;
+  /** The recipe's place among the component's recipes (0.1 printed its classes in that order). */
+  recipe: number;
+  cond: Dict;
+  order?: number;
+  /** Where 0.1 sorted the entry's `has`, when it has a state too. */
+  order2?: number;
+  css: Dict;
+  vars: Dict;
+  /** The 0.1 path the rule was read from. */
+  from: (string | number)[];
+  /** The place among the component's rules as they were read (a later rule of one class wins at equal specificity). */
+  idx: number;
+}
+/** What the winner comparison reads of one component. */
+export interface WinnerPlan {
+  component: string;
+  /** The parts, root first; `single`: the component is its one root part (core names it `<component>`, not `<component>.root`). */
+  parts: string[];
+  single: boolean;
+  /** Each axis' values and default. */
+  axes: Record<string, { values: (string | true)[]; default?: string }>;
+  /** recipe (its place) → axis → axis value → the variant's place among the recipe's variants (0.1 printed one class per variant). */
+  variants: Record<number, Record<string, Record<string, number>>>;
+  rules: PlanRule[];
+  /** Why the comparison does not run for this component (a child's patch), said in the report. */
+  skipped?: string;
 }
 
 export interface Pass {

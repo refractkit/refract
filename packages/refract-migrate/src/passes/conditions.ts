@@ -275,7 +275,7 @@ export interface CondOpts {
 }
 
 /** Why a 0.1 entry's condition has no 0.2 form here, or the condition (without `axis`; the caller adds a `target`'s). `swap` is the sibling a responsive `variant` adopts. */
-export type ConditionResult = { ok: true; cond: Dict; target?: string; pseudo?: string; swap?: string; order?: number } | { ok: false; why: string; fix?: string };
+export type ConditionResult = { ok: true; cond: Dict; target?: string; pseudo?: string; swap?: string; order?: number; order2?: number } | { ok: false; why: string; fix?: string };
 
 /** The 0.1 condition keys of a state or responsive entry → one 0.2 condition. */
 export function entryCondition(e: Dict, opts: CondOpts = {}): ConditionResult {
@@ -340,7 +340,9 @@ export function entryCondition(e: Dict, opts: CondOpts = {}): ConditionResult {
   // where 0.1 sorted the entry (its state, else its `has`'s state): the order checks compare it
   const own = typeof e["state"] === "string" ? e["state"] : typeof e["has"] === "string" ? e["has"] : undefined;
   const order = own !== undefined ? order01(own) : undefined;
-  return { ok: true, cond, ...(target !== undefined && { target }), ...(pseudo !== undefined && { pseudo }), ...(swap !== undefined && { swap }), ...(order !== undefined && order >= 0 && { order }) };
+  // and its `has` when it has a state too: 0.1's sort key reads it after the state (the winner comparison, 223a)
+  const order2 = typeof e["state"] === "string" && typeof e["has"] === "string" ? order01(e["has"]) : undefined;
+  return { ok: true, cond, ...(target !== undefined && { target }), ...(pseudo !== undefined && { pseudo }), ...(swap !== undefined && { swap }), ...(order !== undefined && order >= 0 && { order }), ...(order2 !== undefined && order2 >= 0 && { order2 }) };
 }
 
 /** The keys of a 0.1 state or responsive entry that are its condition. */

@@ -21,7 +21,7 @@ import { axisValues } from "../parent-axes.js";
 import { migrateUtilities, registerUtilityStates } from "./utilities.js";
 import type { Combination } from "./states.js";
 import type { Content, Merge } from "./emit.js";
-import type { ComponentAxes, Ctx, Dict, Pass, Segment } from "../types.js";
+import type { ComponentAxes, Ctx, Dict, Pass, PlanRule, Segment, WinnerPlan } from "../types.js";
 
 const NOT_YET = "a later release of migrate converts it: rewrite it by hand in the 0.2 grammar until then";
 
@@ -60,17 +60,34 @@ export const components: Pass = {
       if (m.clash.length > 0)
         ctx.item({ kind: "overlap", path, from: m.from[1], what: `${m.from.map((f) => f.join(".")).join(" and ")} are one 0.2 condition and set ${m.clash.join(", ")} differently: the later one is kept`, fix: "check the merged entry, and keep the value you mean", entries: m.from.map((f) => f.join(".")) });
     };
+    // `disabled` with `aria-disabled` (and `checked` with `aria-checked`) are one 0.2 condition, which matches both attributes: when they set different properties, each entry now also applies where the other did (F3)
+    const TWINS = [["aria-disabled", "disabled"], ["aria-checked", "checked"]];
+    const widened = (path: readonly Segment[], m: Merge): void => {
+      const es = m.from.map((f) => at(ctx.old, f)).filter(isObj);
+      const states = es.map((e) => e["state"]).filter((x): x is string => typeof x === "string");
+      if (states.length < 2 || !TWINS.some((t) => states.every((x) => t.includes(x)) && new Set(states).size > 1)) return;
+      const props = es.map((e) => new Set(Object.keys(isObj(e["css"]) ? e["css"] : {})));
+      const all = new Set(props.flatMap((x) => [...x]));
+      if ([...all].every((p) => props.every((x) => x.has(p)))) return;
+      ctx.item({
+        kind: "changed-winner",
+        path,
+        from: m.from[0]!,
+        what: `${states.join(" and ")} are one 0.2 condition, which matches both attributes, and they set different properties (${es.map((e, i) => `${String(states[i])}: ${[...props[i]!].join(", ")}`).join("; ")}): each now also applies where the other held, and its place among the other states is the later one's`,
+        fix: "keep it if both spellings mean one control, or move the property to the state it was for with a combination entry",
+        entries: m.from.map((f) => f.join(".")),
+      });
+    };
     let merged = 0;
     let combos = 0;
     // two states at one place that set a property differently (Q1254): the combination entry with 0.1's winner, and a `done` line for it
     const tie = (list: Content[], path: readonly Segment[]): void => {
-      const { combos: made, uncovered } = combinationEntries(list, aliases);
+      const { combos: made } = combinationEntries(list, aliases);
       for (const c of made) {
         list.push(c.entry);
         combos++;
         ctx.item(comboItem(c, path));
       }
-      for (const u of uncovered) ctx.item({ kind: "check", path, from: u.from, what: u.text, fix: `write the entry for both, setting ${u.props.join(", ")} as ${u.winner} did in 0.1`, entries: [] });
     };
     // the modes the tokens declare (a token's `modes` table)
     const tokenModes = new Map<string, Set<string>>();
@@ -176,9 +193,11 @@ export const components: Pass = {
       for (const m of built.merges) {
         merged++;
         overlap(["components", comp], m);
+        widened(["components", comp], m);
       }
       listUnread(["components", comp], built.unread);
       for (const i of built.items) ctx.item(i);
+      ctx.plan(ctx.child ? { ...built.plan, skipped: "it is a child: its recipes are patches over the parent's, so 0.1's cascade of the merged recipe is not read here" } : built.plan);
       ctx.set(["components", comp], built.out, ["components", "recipes", comp]);
       ctx.rewrite("component");
     }
@@ -257,7 +276,7 @@ function propsIn(v: unknown, out = new Set<string>()): Set<string> {
 }
 
 const at = (o: unknown, path: readonly Segment[]): unknown => path.reduce<unknown>((x, k) => (isObj(x) || Array.isArray(x) ? (x as Record<string, unknown>)[k as string] : undefined), o);
-const toContent = (e: Entry): Content => ({ cond: e.cond, ...(e.pseudo !== undefined && { pseudo: e.pseudo }), ...(e.order !== undefined && { order: e.order }), css: e.css, vars: e.vars, use: e.use, from: e.from });
+const toContent = (e: Entry): Content => ({ cond: e.cond, ...(e.pseudo !== undefined && { pseudo: e.pseudo }), ...(e.order !== undefined && { order: e.order }), ...(e.order2 !== undefined && { order2: e.order2 }), css: e.css, vars: e.vars, use: e.use, from: e.from });
 
 interface Built {
   out: Dict;
@@ -271,6 +290,8 @@ interface Built {
   merges: Merge[];
   unread: Unread[];
   items: Parameters<Ctx["item"]>[0][];
+  /** What the winner comparison reads (223a). */
+  plan: WinnerPlan;
 }
 
 export interface Lookup {
@@ -537,6 +558,17 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
     }
   }
 
+  // 0.1's rules as read, for the winner comparison (223a): a copy now, before hoisting and the deltas take declarations out of the entries
+  const snapshot: PlanRule[] = contents.flatMap((c, idx) => (c.pseudo !== undefined ? [] : [{ part: c.part, recipe: recipes.indexOf(c.recipe), cond: clone(c.cond), ...(c.order !== undefined && { order: c.order }), ...(c.order2 !== undefined && { order2: c.order2 }), css: { ...c.css }, vars: { ...c.vars }, from: c.from, idx }]));
+  const variantPlan: WinnerPlan["variants"] = {};
+  for (const [key, a] of axisOfVariant) {
+    const [rec, ...rest] = key.split(".");
+    const ri = recipes.indexOf(rec!);
+    const raw = items[rec!];
+    const vi = isObj(raw) && isObj(raw["variants"]) ? Object.keys(raw["variants"]).indexOf(rest.join(".")) : -1;
+    if (ri >= 0 && vi >= 0) (((variantPlan[ri] ??= {})[a.axis] ??= {}) as Record<string, number>)[String(a.value)] = vi;
+  }
+
   // composition fields → `use`: a field a variant replaces is each value's (the default's the base's), the rest the base's
   const fieldsAt = (c: Item): string[] =>
     COMPOSITION.flatMap((d) => {
@@ -705,13 +737,12 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
       c.use.flatMap((u) => [...(look.entries?.(u) ?? [])].filter((e) => Object.keys(e.cond).length > 0).map((e) => ({ ...e, cond: isObj(c.cond["axis"]) ? { ...e.cond, axis: c.cond["axis"] } : e.cond }))),
     );
     const here = order.length === 1 ? ["components", comp] : ["components", comp, "parts", p];
-    const { combos: made, uncovered } = combinationEntries(parts.get(p)!, look.aliases ?? new AliasBook(), more);
+    const { combos: made } = combinationEntries(parts.get(p)!, look.aliases ?? new AliasBook(), more);
     for (const c of made) {
       parts.get(p)!.push(c.entry);
       tied++;
       itemsOut.push(comboItem(c, here));
     }
-    for (const u of uncovered) itemsOut.push({ kind: "check", path: here, from: u.from, what: u.text, fix: `write the entry for both, setting ${u.props.join(", ")} as ${u.winner} did in 0.1`, entries: [] });
     const { out: content, merges: m, lost, values } = emit(parts.get(p)!, (a) => axisDecl.get(a)?.default !== undefined);
     // each axis value's content: the root's directly, another part's under `parts` (ADR 0004 decision 1, Q398)
     for (const [a, vs] of Object.entries(values))
@@ -838,5 +869,13 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   if (order.length === 1 && partsOut["root"] !== undefined && nullParts.length === 0 && !isObj(look.parent?.["parts"])) Object.assign(out, partsOut["root"]);
   else if (Object.keys(partsOut).length > 0 || look.parent === undefined) out["parts"] = partsOut;
   if (replaceComponent || rootReplaced) out["$replace"] = true;
-  return { out: clone(out), hoisted, swaps, withins, combos: tied, deltas, merges, unread, items: itemsOut };
+  const plan: WinnerPlan = {
+    component: comp,
+    parts: order.filter((p) => parts.has(p)),
+    single: order.length === 1,
+    axes: Object.fromEntries([...axisDecl].filter(([a]) => !nulled.has(a)).map(([a, d]) => [a, { values: d.values, ...(d.default !== undefined && { default: d.default }) }])),
+    variants: variantPlan,
+    rules: snapshot.filter((r) => !dead.has(r.part)),
+  };
+  return { out: clone(out), hoisted, swaps, withins, combos: tied, deltas, merges, unread, items: itemsOut, plan };
 }

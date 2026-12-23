@@ -14,3 +14,6 @@ export { AXIS_KEYS, JACCARD, SCALES, checkAxes, componentsOf, draftAxes, modeReg
 export type { Draft, DraftOptions } from "./axes.js";
 export { CALL_SITE_ROWS, callSitesIn } from "./call-sites.js";
 export type { CallSiteRow } from "./call-sites.js";
+export { CAP, compareWinners, firstWhere, generalLines } from "./winners.js";
+export type { WinnerItem } from "./winners.js";
+export type { PlanRule, WinnerPlan } from "./types.js";
