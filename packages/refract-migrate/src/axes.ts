@@ -160,7 +160,7 @@ function fresh(taken: ReadonlySet<string>): string {
 // ---- check ----
 
 /** The faults of an axis map against the 0.1 theme it is for, each an error at the map's path. An empty list is a map `migrate` takes. */
-export function checkAxes(map: unknown, raw01: unknown): Message[] {
+export function checkAxes(map: unknown, raw01: unknown, child = false): Message[] {
   const out: Message[] = [];
   const err = (code: string, path: readonly Segment[], problem: string, fix: string): void => void out.push({ code: `migrate.axes-${code}`, level: "error", path: formatPath(path), problem, fix });
   const said = (name: string, names: readonly string[]): string => {
@@ -184,13 +184,13 @@ export function checkAxes(map: unknown, raw01: unknown): Message[] {
       err("shape", [name], "a component's entry must be an object of the axis map's keys", `write ${JSON.stringify(name)}: { "root": "<recipe>" }, for example`);
       continue;
     }
-    checkEntry(name, entry, recs, comps, modes, err, said);
+    checkEntry(name, entry, recs, comps, modes, err, said, child);
   }
   return out;
 }
 
 type Err = (code: string, path: readonly Segment[], problem: string, fix: string) => void;
-function checkEntry(name: string, entry: Dict, recs: Recipe[], comps: Map<string, Recipe[]>, modes: ReadonlySet<string>, err: Err, said: (n: string, names: readonly string[]) => string): void {
+function checkEntry(name: string, entry: Dict, recs: Recipe[], comps: Map<string, Recipe[]>, modes: ReadonlySet<string>, err: Err, said: (n: string, names: readonly string[]) => string, child = false): void {
   const recipes = recs.map((r) => r.name);
   const declaring = new Map<string, string[]>();
   for (const r of recs) for (const v of r.variants) (declaring.get(v) ?? declaring.set(v, []).get(v)!).push(r.name);
@@ -245,6 +245,8 @@ function checkEntry(name: string, entry: Dict, recs: Recipe[], comps: Map<string
       return undefined;
     }
     const by = declaring.get(v);
+    // a child's patch names only the variants it changes: the map lists the axis whole, and a value the patch does not name is the parent's
+    if (by === undefined && child) return [];
     if (by === undefined) {
       err("unknown-variant", path, `${JSON.stringify(v)} is a variant of no recipe of ${name}`, `${said(v, variantNames)}`);
       return undefined;
@@ -292,6 +294,7 @@ function checkEntry(name: string, entry: Dict, recs: Recipe[], comps: Map<string
       const path = [name, "axes", axis, i];
       const ps = pairsOf(path, x);
       if (ps === undefined) return;
+      if (ps.length === 0) return void finals.push(x);
       for (const p of ps) {
         parts.add(partOf(p.recipe));
         const was = seen.get(pairKey(p));

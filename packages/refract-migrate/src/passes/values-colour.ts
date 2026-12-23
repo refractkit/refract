@@ -260,6 +260,12 @@ function palette(name: string, o: Dict, env: ColourEnv): Handled | undefined {
   const extraKids: Dict = {};
   for (const [k, vv] of Object.entries(variants)) {
     if (consumed.has(k)) continue;
+    // `null` removes the variant (a child over a parent): it is `null` on the colour's child of that name
+    if (vv === null) {
+      kids[k] = null;
+      changed = true;
+      continue;
+    }
     const kid = variantChild(name, k, vv, acc);
     if (kid === undefined) return undefined;
     kids[k] = kid.value;

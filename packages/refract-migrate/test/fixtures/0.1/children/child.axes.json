@@ -1,0 +1,1 @@
+{ "button": { "root": "root", "axes": { "size": ["sm", "lg"] }, "defaults": { "size": "md" } } }

@@ -1,0 +1,356 @@
+{
+ "parent": {
+  "breakpoints": {
+   "sm": 576,
+   "md": 768,
+   "lg": 1024
+  },
+  "colors": {
+   "brand": {
+    "base": "#4c6ef5",
+    "variants": {
+     "soft": "#dbe4ff"
+    }
+   },
+   "ink": "#111111",
+   "white": "#ffffff",
+   "accent": "#f59e0b"
+  },
+  "typography": {
+   "fontFamily": {
+    "base": "Inter, sans-serif"
+   },
+   "fontSize": {
+    "base": "16px",
+    "variants": {
+     "sm": "14px",
+     "lg": "18px"
+    }
+   }
+  },
+  "layout": {
+   "spacing": {
+    "base": "8px",
+    "variants": {
+     "sm": "4px",
+     "lg": "16px"
+    }
+   },
+   "container": {
+    "base": "fluid",
+    "inset": "lg",
+    "variants": {
+     "narrow": {
+      "base": "fixed",
+      "maxWidth": "md"
+     }
+    }
+   }
+  },
+  "components": {
+   "recipes": {
+    "button": {
+     "root": {
+      "css": {
+       "display": "inline-flex",
+       "cursor": "pointer",
+       "padding": "8px",
+       "opacity": "1"
+      },
+      "states": [
+       {
+        "state": "hover",
+        "css": {
+         "opacity": "0.8"
+        }
+       },
+       {
+        "state": "disabled",
+        "css": {
+         "opacity": "0.5"
+        }
+       }
+      ],
+      "variants": {
+       "sm": {
+        "css": {
+         "padding": "4px"
+        },
+        "states": [
+         {
+          "state": "hover",
+          "css": {
+           "opacity": "0.7"
+          }
+         }
+        ]
+       },
+       "lg": {
+        "css": {
+         "padding": "12px"
+        }
+       },
+       "block": {
+        "css": {
+         "width": "100%"
+        }
+       }
+      }
+     },
+     "icon": {
+      "css": {
+       "width": "16px"
+      },
+      "variants": {
+       "lg": {
+        "css": {
+         "width": "24px"
+        }
+       }
+      }
+     }
+    },
+    "card": {
+     "root": {
+      "css": {
+       "padding": "16px"
+      }
+     },
+     "title": {
+      "css": {
+       "fontWeight": "600"
+      }
+     }
+    }
+   }
+  }
+ },
+ "axes": {
+  "button": {
+   "root": "root",
+   "axes": {
+    "size": [
+     "sm",
+     "root.lg"
+    ],
+    "block": [
+     "block"
+    ],
+    "bigIcon": [
+     "icon.lg"
+    ]
+   },
+   "defaults": {
+    "size": "md"
+   }
+  },
+  "card": {
+   "root": "root"
+  }
+ },
+ "probes": [
+  {
+   "id": "button|md|",
+   "cls": "button-root",
+   "part": "button",
+   "axes": {},
+   "st": null
+  },
+  {
+   "id": "button|md|hover",
+   "cls": "button-root",
+   "part": "button",
+   "axes": {},
+   "st": "hover"
+  },
+  {
+   "id": "button|md|disabled",
+   "cls": "button-root",
+   "part": "button",
+   "axes": {},
+   "st": "disabled"
+  },
+  {
+   "id": "button|sm|",
+   "cls": "button-root-sm",
+   "part": "button",
+   "axes": {
+    "size": "sm"
+   },
+   "st": null
+  },
+  {
+   "id": "button|sm|hover",
+   "cls": "button-root-sm",
+   "part": "button",
+   "axes": {
+    "size": "sm"
+   },
+   "st": "hover"
+  },
+  {
+   "id": "button|sm|disabled",
+   "cls": "button-root-sm",
+   "part": "button",
+   "axes": {
+    "size": "sm"
+   },
+   "st": "disabled"
+  },
+  {
+   "id": "button|lg|",
+   "cls": "button-root-lg",
+   "part": "button",
+   "axes": {
+    "size": "lg"
+   },
+   "st": null
+  },
+  {
+   "id": "button|lg|hover",
+   "cls": "button-root-lg",
+   "part": "button",
+   "axes": {
+    "size": "lg"
+   },
+   "st": "hover"
+  },
+  {
+   "id": "button|lg|disabled",
+   "cls": "button-root-lg",
+   "part": "button",
+   "axes": {
+    "size": "lg"
+   },
+   "st": "disabled"
+  },
+  {
+   "id": "button|block|",
+   "cls": "button-root-block",
+   "part": "button",
+   "axes": {
+    "block": true
+   },
+   "st": null
+  },
+  {
+   "id": "button|block|hover",
+   "cls": "button-root-block",
+   "part": "button",
+   "axes": {
+    "block": true
+   },
+   "st": "hover"
+  },
+  {
+   "id": "button|block|disabled",
+   "cls": "button-root-block",
+   "part": "button",
+   "axes": {
+    "block": true
+   },
+   "st": "disabled"
+  },
+  {
+   "id": "icon|md|",
+   "cls": "button-icon",
+   "part": "button.icon",
+   "axes": {},
+   "st": null
+  },
+  {
+   "id": "icon|lg|",
+   "cls": "button-icon-lg",
+   "part": "button.icon",
+   "axes": {
+    "bigIcon": true
+   },
+   "st": null
+  },
+  {
+   "id": "card||",
+   "cls": "card-root",
+   "part": "card",
+   "axes": {},
+   "st": null
+  },
+  {
+   "id": "title||",
+   "cls": "card-title",
+   "part": "card.title",
+   "axes": {},
+   "st": null
+  }
+ ],
+ "tokens": [
+  [
+   "layout.spacing",
+   "--df-layout-spacing"
+  ],
+  [
+   "layout.spacing.sm",
+   "--df-layout-spacing-sm"
+  ],
+  [
+   "layout.spacing.lg",
+   "--df-layout-spacing-lg"
+  ],
+  [
+   "typography.fontSize",
+   "--df-typography-fontsize"
+  ],
+  [
+   "typography.fontSize.sm",
+   "--df-typography-fontsize-sm"
+  ],
+  [
+   "typography.fontSize.lg",
+   "--df-typography-fontsize-lg"
+  ]
+ ],
+ "cases": [
+  {
+   "name": "layout patch over a fluid parent (B1)",
+   "expr": "extendTheme(parent, {\"layout\": {\"spacing\": {\"base\": \"10px\"}}, \"colors\": {\"brand\": {\"base\": \"#e8590c\"}}})"
+  },
+  {
+   "name": "typography and colour patch",
+   "expr": "extendTheme(parent, {\"typography\": {\"fontFamily\": {\"base\": \"Georgia, serif\"}, \"fontSize\": {\"variants\": {\"lg\": \"20px\"}}}})"
+  },
+  {
+   "name": "a part's variant (B2: icon lg)",
+   "expr": "extendTheme(parent, {\"components\": {\"recipes\": {\"button\": {\"icon\": {\"variants\": {\"lg\": {\"css\": {\"width\": \"30px\"}}}}}}}})"
+  },
+  {
+   "name": "root and part variants together",
+   "expr": "extendTheme(parent, {\"components\": {\"recipes\": {\"button\": {\"root\": {\"variants\": {\"lg\": {\"css\": {\"padding\": \"20px\"}}}}, \"icon\": {\"variants\": {\"lg\": {\"css\": {\"width\": \"30px\"}}}}}}}})"
+  },
+  {
+   "name": "three files (B4): the leaf over the mid",
+   "chain": {
+    "mid": "{\"components\": {\"recipes\": {\"button\": {\"root\": {\"variants\": {\"sm\": {\"css\": {\"padding\": \"3px\"}}}}}}}}",
+    "leaf": "{\"colors\": {\"ink\": \"#222222\"}, \"layout\": {\"container\": {\"variants\": {\"narrow\": {\"maxWidth\": \"lg\"}}}}}"
+   }
+  },
+  {
+   "name": "a value nulled then written again, with states (sm)",
+   "expr": "extendTheme(parent, {\"components\": {\"recipes\": {\"button\": {\"root\": {\"variants\": {\"sm\": null}}}}}}, {\"components\": {\"recipes\": {\"button\": {\"root\": {\"variants\": {\"sm\": {\"css\": {\"margin\": \"1px\"}}}}}}}})"
+  },
+  {
+   "name": "a value nulled (sm) and an on/off axis nulled (block)",
+   "expr": "extendTheme(parent, {\"components\": {\"recipes\": {\"button\": {\"root\": {\"variants\": {\"sm\": null, \"block\": null}}}}}})"
+  },
+  {
+   "name": "a states list",
+   "expr": "extendTheme(parent, {\"components\": {\"recipes\": {\"button\": {\"root\": {\"states\": [{\"state\": \"hover\", \"css\": {\"opacity\": \"0.6\"}}]}}}}})"
+  },
+  {
+   "name": "spread then a top-level key",
+   "expr": "{ ...extendTheme(parent, {\"components\": {\"recipes\": {\"button\": {\"root\": {\"css\": {\"opacity\": \"0.9\"}}}}}}), components: {\"recipes\": {\"button\": {\"root\": {\"css\": {\"display\": \"flex\"}, \"variants\": {\"lg\": {\"css\": {\"padding\": \"1px\"}}}}}}} }"
+  },
+  {
+   "name": "a part nulled and a recipe nulled",
+   "expr": "extendTheme(parent, {\"components\": {\"recipes\": {\"card\": {\"title\": null}, \"button\": {\"icon\": null}}}})"
+  }
+ ]
+}

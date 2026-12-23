@@ -1,6 +1,6 @@
 // `refract migrate <file>` (ADR 0009 decision 5, ADR 0011 decision 8; step 215a, Q1178, Q1179).
 //
-//  - `refract migrate <file> [--axes <axes.json>] [--draft-axes] [--out <path>] [--format json|ts] [--force] [--delta-e <n>] [--json]`. The file is a 0.1 raw theme: `.json` (read with positions) or
+//  - `refract migrate <file> [--axes <axes.json>] [--parent <migrated parent>] [--draft-axes] [--out <path>] [--format json|ts] [--force] [--delta-e <n>] [--json]`. The file is a 0.1 raw theme: `.json` (read with positions) or
 //    `.ts`, `.mts`, `.js`, `.mjs` (imported by Node; the default export, else the one exported object). `--axes`, `--draft-axes` and `--delta-e` are parsed here; the passes that read them come with
 //    215b and 217, and until then `--axes` and `--draft-axes` are `cli.not-yet` (exit 2).
 //  - The output is `--out` (default `theme.json`, or `theme.ts` with `--format ts`, in the current folder; the format is `--out`'s extension and must agree with `--format`), and `migrate-report.md`
@@ -22,6 +22,8 @@ import type { Naming } from "./naming.js";
 import { resolveConfig } from "@theme-registry/refract/config";
 import { migrateConfig, nearestPackage, scriptItems, withConfigKeys } from "./config.js";
 import { loadInput } from "./load.js";
+import { isObj } from "./path.js";
+import { childExtends } from "./scopes.js";
 import { DEFAULT_DELTA_E, MigrateUsageError, migrate } from "./migrate.js";
 import { itemLines, orderItems, renderReport } from "./report.js";
 import type { AxisMap, ReportItem } from "./types.js";
@@ -41,6 +43,7 @@ const HELP = `usage: refract migrate <file> [--axes <axes.json>] [--draft-axes] 
 Converts a 0.1 raw theme (JSON, or TS/JS with a default export) once into a 0.2 raw theme and writes migrate-report.md beside it, then checks the written theme.
 A 0.1 build config (theme.config.ts with raw and targets) also writes refract.config.ts beside the theme; --force replaces it.
   --axes <file>    the axis map of the components (axes.json); without it a map is drafted from the theme and each guess is listed in the report
+  --parent <file>  for a theme written as extendTheme(parent, ...): the migrated parent theme, which \`extends\` names and whose axes the child's variants are read against
   --draft-axes     write the drafted axis map (to axes.json, or --out) instead of migrating, to edit and feed back with --axes
   --out <path>     the file to write; its extension (.json or .ts) is the format. Default: theme.json, or theme.ts with --format ts
   --format <f>     json or ts (it must agree with --out's extension)
@@ -55,6 +58,7 @@ The report lists what needs a decision, one checkbox each. Exit 1 when the writt
 interface Flags {
   file?: string;
   axes?: string;
+  parent?: string;
   draftAxes: boolean;
   out?: string;
   format?: "json" | "ts";
@@ -81,6 +85,10 @@ function parse(args: readonly string[]): Flags | string {
       const v = value("--axes");
       if (v === undefined || v === "" || v.startsWith("-")) return "--axes needs the path of the axis map (a JSON file)";
       f.axes = v;
+    } else if (is("--parent")) {
+      const v = value("--parent");
+      if (v === undefined || v === "" || v.startsWith("-")) return "--parent needs the path of the migrated parent theme";
+      f.parent = v;
     } else if (is("--out")) {
       const v = value("--out");
       if (v === undefined || v === "" || v.startsWith("-")) return "--out needs the path of the file to write";
@@ -134,8 +142,10 @@ export const themeText = (raw: unknown, format: "json" | "ts", core: string): st
   format === "json" ? `${JSON.stringify(raw, null, 2)}\n` : `import type { RawThemeInput } from "${core}";\n\nexport default ${literal(raw)} satisfies RawThemeInput;\n`;
 
 /** The loader of `extends` for core's check of the written theme: a file or an installed package (found from the written theme's folder), read as a JSON file or as a module's default export. It throws for one it cannot read; core says so. */
-function parentLoader(theme: string): (target: { kind: string; path?: string; name?: string; spec?: string }) => Promise<unknown> {
+function parentLoader(theme: string, memory?: unknown): (target: { kind: string; path?: string; name?: string; spec?: string }) => Promise<unknown> {
   return async (target) => {
+    // the parent migrated in memory is what the written theme extends
+    if (memory !== undefined) return { theme: memory, format: "json" };
     const file = target.kind === "package" ? createRequire(theme).resolve(target.name ?? "") : resolve(dirname(theme), target.path ?? "");
     if (!existsSync(file)) throw new Error(`${target.spec ?? file} does not exist`);
     if (extname(file).toLowerCase() === ".json") return { theme: JSON.parse(readFileSync(file, "utf8")) as unknown, format: "json" };
@@ -193,7 +203,9 @@ const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? "" : "s"}
 const countsLine = (c: { error: number; warning: number; note: number }): string => [plural(c.error, "error"), ...(c.warning > 0 ? [plural(c.warning, "warning")] : []), ...(c.note > 0 ? [plural(c.note, "note")] : [])].join(", ");
 
 /** The axis map file: parsed with positions and checked against the theme. The messages when it is not a map `migrate` takes (each with the file, and the line where the map's path is). */
-function readAxes(path: string, shown: string, theme: unknown): AxisMap | Message[] {
+function readAxes(path: string, shown: string, theme: unknown, child = false): AxisMap | Message[] {
+  // a child with no 0.1 parent to check the map against takes it as given
+  const unchecked = theme === undefined;
   let text: string;
   try {
     text = readFileSync(path, "utf8");
@@ -202,7 +214,7 @@ function readAxes(path: string, shown: string, theme: unknown): AxisMap | Messag
   }
   const parsed = parseJson(text, shown);
   if (parsed.data === undefined) return parsed.messages.length > 0 ? parsed.messages : [usage(`${shown} is not valid JSON`, "fix the JSON syntax")];
-  const faults = checkAxes(parsed.data, theme);
+  const faults = unchecked ? [] : checkAxes(parsed.data, theme, child);
   if (faults.length === 0) return parsed.data as AxisMap;
   return faults.map((m) => {
     const at = parsed.locate(m.path, "key");
@@ -310,14 +322,26 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   if ("problem" in loaded) return finish(2, [...(loaded.messages ?? []), usage(loaded.problem, loaded.fix)]);
   let given: AxisMap | undefined;
   if (flags.axes !== undefined) {
-    const read = readAxes(resolve(o.cwd, flags.axes), shownPath(o.cwd, resolve(o.cwd, flags.axes)), loaded.data);
+    const read = readAxes(resolve(o.cwd, flags.axes), shownPath(o.cwd, resolve(o.cwd, flags.axes)), loaded.child === true ? loaded.parent01 : loaded.data, false);
     if (Array.isArray(read)) return finish(2, read);
     given = read;
   }
   // the report names the input as the output folder sees it; one outside that folder is named by its file name alone (a machine's paths stay out of a file that is committed)
   const rel = relative(dirname(outPath), input).split(sep).join("/");
   const named = rel.startsWith("..") || isAbsolute(rel) ? basename(input) : rel;
-  const options = { file: named, ...(given !== undefined && { axes: given }), ...(flags.deltaE !== undefined && { deltaE: flags.deltaE }), ...(flags.shadesFollowModes || loaded.shadesFollowModes === true ? { shadesFollowModes: true, shadesSource: flags.shadesFollowModes ? ("flag" as const) : ("config" as const) } : {}), ...(flags.keepTones && { keepTones: true }), ...(loaded.locate !== undefined && { locate: loaded.locate }) };
+  // a child (`extendTheme(parent, ...patches)`): its parent, found by identity, or named by --parent (Q1270, Q1271)
+  // the parent is a 0.1 theme: it is migrated in memory with the same passes (and the axis map, when one is given: it is the parent's), and its axes are the child's (Q1275)
+  let mem: ReturnType<typeof migrate> | undefined;
+  if (loaded.child === true && loaded.parent01 !== undefined) {
+    try {
+      mem = migrate(loaded.parent01, { file: named, ...(given !== undefined && { axes: given }), ...(flags.shadesFollowModes ? { shadesFollowModes: true } : {}) });
+    } catch (e) {
+      if (e instanceof MigrateUsageError) return stop(`${shown}: the parent: ${e.message}`, e.fix);
+      throw e;
+    }
+  }
+  const childParent = loaded.child === true ? await childExtends(loaded.parent, flags.parent, dirname(input), dirname(outPath), named, o.cwd, mem?.raw) : undefined;
+  const options = { file: named, ...(childParent?.data !== undefined && { parent: childParent.data }), ...(mem !== undefined && { parentAxes: mem.axes, parentOld: loaded.parent01 }), ...(given !== undefined && mem === undefined && { axes: given }), ...(flags.deltaE !== undefined && { deltaE: flags.deltaE }), ...(flags.shadesFollowModes || loaded.shadesFollowModes === true ? { shadesFollowModes: true, shadesSource: flags.shadesFollowModes ? ("flag" as const) : ("config" as const) } : {}), ...(flags.keepTones && { keepTones: true }), ...(loaded.child === true && { child: true, ...(loaded.readded !== undefined && { readded: loaded.readded }) }), ...(loaded.locate !== undefined && { locate: loaded.locate }) };
   let result;
   try {
     result = migrate(loaded.data, options);
@@ -329,6 +353,108 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   const items: ReportItem[] = [...result.items];
   const messages: Message[] = [];
   let raw = result.raw;
+  const bareStrings = new Set<string>();
+  // `extendTheme(parent, ...patches)`: the file's own patches are the theme, and the parent is its `extends` (Q1231)
+  if (childParent !== undefined) {
+    items.push(...childParent.items);
+    // a bare colour string over a token the parent holds more under: 0.1 replaced the whole token (its `text` and variants were dropped); 0.2's scalar re-seeds the parent's token and keeps the rest
+    const pc = isObj(childParent.data?.["colors"]) ? (childParent.data!["colors"] as Record<string, unknown>) : {};
+    const oc = isObj((loaded.data as Record<string, unknown>)["colors"]) ? ((loaded.data as Record<string, unknown>)["colors"] as Record<string, unknown>) : {};
+    for (const [k, v] of Object.entries(oc)) {
+      const p = pc[k];
+      const extra = isObj(p) ? Object.keys(p as Record<string, unknown>).filter((x) => x !== "ladder" && x !== "base" && !x.startsWith("$")) : [];
+      if (typeof v === "string" && extra.length > 0) {
+        bareStrings.add(`colors.${k}`);
+        items.push({ kind: "check", path: `colors.${k}`, source: { file: named }, what: `0.1 replaced the whole token with the bare string: the parent's ${extra.join(", ")} of ${k} were dropped; 0.2's scalar re-seeds the parent's ${k} and keeps them`, fix: `write ${extra.map((x) => `${x}: null`).join(", ")} in the child's ${k} (and the seed as base) to drop them as 0.1 did, or keep them`, entries: [] });
+      }
+    }
+    raw = { format: raw["format"], extends: childParent.value, ...Object.fromEntries(Object.entries(raw).filter(([k]) => k !== "format")) };
+  }
+  // a top-level key written beside a spread of the result replaced the parent's whole key in 0.1: each thing the parent has under it that the child lacks is null in the child, or listed
+  if (childParent?.data !== undefined && loaded.replaced !== undefined) {
+    const pdata = childParent.data;
+    for (const k of loaded.replaced) {
+      const was = pdata[k];
+      if (!isObj(was)) continue;
+      const left: string[] = [];
+      let count = 0;
+      type Dict = Record<string, unknown>;
+      const nulls: { into: Dict; key: string; path: string[] }[] = [];
+      const mine = (isObj(raw[k]) ? (raw[k] as Record<string, unknown>) : {}) as Dict;
+      const fill = (from: Dict, into: Dict, path: string[]): void => {
+        for (const [key, v] of Object.entries(from).sort(([x], [y]) => (x === "when" ? 1 : 0) - (y === "when" ? 1 : 0))) {
+          if (key.startsWith("$") || key === "format") continue;
+          // the default value of an axis is the base, which stays
+          if (from["$default"] === key) continue;
+          const here = [...path, key];
+          const mineV = into[key];
+          if (key === "states" && isObj(v)) {
+            // a state's block cannot be null: its declarations are
+            const sts = (isObj(mineV) ? mineV : (into[key] = {})) as Dict;
+            for (const [st, blk] of Object.entries(v)) {
+              if (!isObj(blk)) continue;
+              if (isObj(blk["css"])) {
+                const b2 = (sts[st] = isObj(sts[st]) ? sts[st] : {}) as Dict;
+                const css = (b2["css"] = isObj(b2["css"]) ? b2["css"] : {}) as Dict;
+                for (const d of Object.keys(blk["css"]))
+                  if (!(d in css)) {
+                    css[d] = null;
+                    nulls.push({ into: css, key: d, path: [...here, st, "css", d] });
+                  }
+              }
+              if (Object.keys(blk).some((x) => x !== "css")) left.push(`${here.join(".")}.${st}`);
+            }
+            continue;
+          }
+          if (key === "when" && Array.isArray(v)) {
+            // an entry that reads an axis the child nulls goes with the axis (core drops it)
+            const nulledAxes = isObj(into["axes"]) ? Object.entries(into["axes"] as Dict).filter(([, a]) => a === null).map(([a]) => a) : [];
+            const stays = v.filter((e) => !(isObj(e) && isObj(e["if"]) && isObj((e["if"] as Dict)["axis"]) && Object.keys((e["if"] as Dict)["axis"] as Dict).some((a) => nulledAxes.includes(a))));
+            if (stays.length > 0 && mineV === undefined) left.push(here.join("."));
+            continue;
+          }
+          if (key === "pseudo" || key === "mixins" || key === "use" || key === "extends") {
+            if (mineV === undefined) left.push(here.join("."));
+            continue;
+          }
+          if (mineV === undefined) {
+            into[key] = null;
+            nulls.push({ into, key, path: here });
+          } else if (isObj(v) && isObj(mineV)) fill(v, mineV as Dict, here);
+        }
+      };
+      fill(was, mine, [k]);
+      // a null core refuses (a key that takes none, or a token others read) is not written: it is listed
+      for (const n of nulls) {
+        const probe: Dict = { format: 2, extends: "./parent.json" };
+        let at = probe;
+        for (const p of n.path.slice(0, -1)) at = (at[p] = {}) as Dict;
+        at[n.path[n.path.length - 1]!] = null;
+        const b = await build(probe as never, { prefix: "df", adapters: [] } as never, { json: true, adapters: [], file: outPath, load: async () => ({ theme: pdata, format: "json" }) } as never).catch(() => undefined);
+        if (b === undefined || b.messages.some((m) => m.level === "error")) {
+          delete n.into[n.key];
+          left.push(n.path.join("."));
+        } else count++;
+      }
+      raw = { ...raw, [k]: mine };
+      items.push({ kind: left.length > 0 ? "unmigrated" : "done", path: k, source: { file: named }, what: `${k} is written beside a spread of the result, so 0.1 replaced the parent's ${k} whole: ${count} thing${count === 1 ? "" : "s"} of the parent that the child lacks ${count === 1 ? "is" : "are"} null in the child${left.length > 0 ? `; ${left.join(", ")} of the parent stay (a null cannot remove them here)` : ""}`, fix: left.length > 0 ? "remove them by their own entry in the written theme if 0.1's replacement mattered" : "", entries: [] });
+    }
+  }
+  // a value put back over a null an earlier patch wrote: 0.1 replaced the parent's whole, which is `$replace: true` on the object (an axis value, a part and a component are written by the component pass); a scalar replaces by itself
+  for (const path of loaded.readded ?? []) {
+    if (path[0] === "components" && path[1] === "recipes") continue;
+    const at = path.length === 2 && isObj(raw[path[0]!]) ? (raw[path[0]!] as Record<string, unknown>)[path[1]!] : undefined;
+    if (isObj(at)) {
+      (raw[path[0]!] as Record<string, unknown>)[path[1]!] = { $replace: true, ...at };
+      continue;
+    }
+    if (path.length === 2 || (at === undefined && path.length > 2 && !isObj(raw[path[0]!]))) continue;
+    items.push({ kind: "check", path: path.join("."), source: { file: named }, what: `${path.join(".")} is written again after an earlier patch removed it: 0.1 replaced the parent's whole, and 0.2 merges what is written into the parent's`, fix: "write null for what the parent has there that the new value should not keep, or $replace: true on the object", entries: [] });
+  }
+  if (flags.parent !== undefined && childParent === undefined)
+    items.push({ kind: "check", path: "extends", source: { file: named }, what: `--parent ${flags.parent} is not used: ${loaded.standalone === true ? "the parent of extendTheme is named by no import of the file, so the theme is written as 0.1's merge of the parent and the patches" : "the file is not an extendTheme child"}`, fix: loaded.standalone === true ? "import the parent in the file (import base from \"./base.ts\") for it to be a child, or leave the theme standalone" : "remove --parent", entries: [] });
+  if (loaded.standalone === true)
+    items.push({ kind: "done", path: "(theme)", source: { file: named }, what: "the parent of extendTheme is named by no import of the file (a local object or an expression), so the theme is 0.1's own merge of the parent and the patches, written as a theme of its own", fix: "", entries: [] });
   // the 0.1 build config is written as the 0.2 one beside the theme (Q1219): `refract.config.ts`, TS even for a JSON theme, since it holds comments
   const configPath = join(dirname(outPath), CONFIG_FILE);
   const configShown = shownPath(o.cwd, configPath);
@@ -349,7 +475,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
     migratedParent = migrated.parent;
     naming = migrated.naming;
     items.push(...migrated.items);
-    raw = withConfigKeys(raw, migrated.theme, items, named);
+    raw = withConfigKeys(raw, migrated.theme, items, named, migrated.naming?.classPrefix ?? migrated.naming?.was ?? "", result.utilityNames);
     for (const m of migrated.messages) {
       const fix = m.fix ?? "fix it in the written config";
       messages.push({ ...m, fix, file: configShown });
@@ -363,19 +489,43 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
     items.push(...scriptItems(pkg, rel.startsWith("..") || isAbsolute(rel) ? "package.json" : rel));
   }
   // core's check of the written theme (the build with no adapter): its errors are report items, and the files are still written
+  // the parent's own named tones are not this file's to report: a child lists no "Dropped" section
+  let dropped = childParent !== undefined ? [] : result.dropped;
+  // a path in a message is seen from the written theme's folder: a committed report holds no machine path
+  const scrub = (t: string): string => t.split(`${dirname(outPath)}${sep}`).join("").split(`${dirname(input)}${sep}`).join("");
+  if (childParent?.checked === false) {
+    // the parent is not a 0.2 theme yet: core cannot read what the theme extends (the item says so)
+  } else
   try {
-    const built = await build(raw, { prefix: "df", adapters: [] } as never, { json: format === "json", adapters: [], file: outPath, load: parentLoader(outPath) } as never);
-    for (const m of built.messages) {
+    const built = await build(raw, { prefix: "df", adapters: [] } as never, { json: format === "json", adapters: [], file: outPath, load: parentLoader(outPath, mem?.raw) } as never);
+    // a tone 0.1 named that the built theme prints (a parent has it, or something reads it) is not dropped
+    const printed = new Set(((built.model as { tokens?: { path: string }[] } | undefined)?.tokens ?? []).map((t) => t.path));
+    dropped = dropped
+      .map((d) => ({ ...d, names: d.names.filter((n) => !printed.has(`${d.token}.${n.split(":")[0]!.trim()}`)) }))
+      .filter((d) => d.names.length > 0);
+    const removedReaders: string[] = [];
+    for (const m0 of built.messages) {
+      const m = { ...m0, problem: scrub(m0.problem), ...(m0.fix !== undefined && { fix: scrub(m0.fix) }) };
       // every error and every warning of the build is a check line (Q1227, B11): none is hidden; the notes are not decisions
-      if (m.level === "note") continue;
+      if (m.level === "note") {
+        if (m.code === "merge.removed-condition") removedReaders.push(m.path);
+        continue;
+      }
       const fix = m.fix ?? "fix it in the written theme";
       messages.push({ ...m, fix, file: out });
+      // a base written over a token the parent holds more under, where the parent hides nothing: the child keeps the parent's literals, as 0.1's merge of the two objects did
+      if (m.code === "merge.hidden-base" && !m.problem.includes("hides") && !bareStrings.has(m.path)) {
+        items.push({ kind: "done", path: m.path, source: { file: named }, what: `${m.problem}: 0.1's merge kept them the same way`, fix: "", entries: [] });
+        continue;
+      }
       // a warning at an entry that reads a state alias is the line of the 0.1 state that first read it (the alias was written from there)
       const alias = m.code === "cascade.hover-loses" ? /\.states\.([A-Za-z0-9]+)$/.exec(m.path)?.[1] : undefined;
       const at = alias !== undefined && result.sourceOf(`states.${alias}`) !== `states.${alias}` ? result.sourceOf(`states.${alias}`) : result.sourceOf(m.path);
       const line = loaded.locate?.(at, "key")?.line;
       items.push({ kind: "check", path: m.path === "" ? "(theme)" : m.path, source: { file: named, ...(line !== undefined && { line }) }, what: m.level === "error" ? m.problem : `warning: ${m.problem}`, fix, entries: [] });
     }
+    // a null on an axis value (or on an axis) removes what read it: one line says which entries went (core's notes), so nothing goes unsaid
+    if (removedReaders.length > 0) items.push({ kind: "done", path: "components", source: { file: named }, what: `a null on an axis value or an axis drops the ${removedReaders.length} entr${removedReaders.length === 1 ? "y" : "ies"} of the parent that read it (${removedReaders.join(", ")}): the built theme has no rule for it`, fix: "", entries: [] });
   } catch (e) {
     const problem = `the written theme could not be checked: ${e instanceof Error ? e.message : String(e)}`;
     messages.push({ code: "migrate.check-failed", level: "error", path: "", problem, fix: "report it", file: out });
@@ -386,7 +536,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   if (migratedPlan !== undefined && !migratedPlan.isolate && parent?.state === "v2" && parent.file !== undefined) {
     try {
       const paths = (b: { model?: unknown }): string[] => ((b.model as { tokens?: { path: string }[] } | undefined)?.tokens ?? []).map((t) => t.path);
-      const mine = await build(raw, { prefix: "df", adapters: [] } as never, { json: format === "json", adapters: [], file: outPath, load: parentLoader(outPath) } as never);
+      const mine = await build(raw, { prefix: "df", adapters: [] } as never, { json: format === "json", adapters: [], file: outPath, load: parentLoader(outPath, mem?.raw) } as never);
       const theirs = await build(parent.data, { prefix: "df", adapters: [] } as never, { json: parent.file.endsWith(".json"), adapters: [], file: parent.file, load: parentLoader(parent.file) } as never);
       const had = new Set(paths(theirs));
       for (const p of paths(mine).filter((x) => !had.has(x)))
@@ -399,14 +549,15 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   naming ??= { was: "dt", now: resolveConfig(undefined, { ...(pkg?.json !== undefined && { packageJson: pkg.json as { name?: string } }) }).config?.prefix ?? "df" };
   items.push(...namingItems(raw, naming, named));
   for (const it of items) {
-    if (!/^(modes|containers)(\.|$)/.test(it.path)) continue;
-    const fill = (t: string): string => t.replace(/<prefix>-/g, naming!.now === "" ? "" : `${naming!.now}-`).replace(/<prefix>/g, naming!.now);
+    if (!/^(modes|containers|utilities)(\.|$)/.test(it.path)) continue;
+    const was = naming.classPrefix ?? naming.was;
+    const fill = (t: string): string => t.replace(/<was>-/g, was === "" ? "" : `${was}-`).replace(/<prefix>-/g, naming!.now === "" ? "" : `${naming!.now}-`).replace(/<prefix>/g, naming!.now);
     it.what = fill(it.what);
     it.fix = fill(it.fix);
     it.entries = it.entries.map(fill);
   }
   const ordered = orderItems(items);
-  const report = renderReport({ file: named, items: ordered, colours: result.colours, rewrites: result.rewrites, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped: result.dropped, shades: result.shades, next });
+  const report = renderReport({ file: named, items: ordered, colours: result.colours, rewrites: result.rewrites, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped, shades: result.shades, next, ...(result.headline !== undefined && { headline: result.headline }), ...(result.tonesReadByUtilities === true && { tonesReadByUtilities: true }) });
   const text = themeText(raw, format, format === "ts" ? corePackage() : "");
   const written: string[] = [];
   const files: (readonly [string, string, string])[] = [[outPath, out, text], [reportPath, reportShown, report], ...(configText === undefined ? [] : [[configPath, configShown, configText] as const])];
@@ -420,10 +571,12 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
     }
   }
   if (!inside(realpathSync(projectRoot(o.cwd)), realpathSync(dirname(outPath)))) messages.push({ code: "migrate.outside-project", level: "note", path: "", problem: `${out} is outside the project folder (${shownPath(o.cwd, projectRoot(o.cwd))})`, file: out });
-  const lines = [`wrote ${out} (${Buffer.byteLength(text)} bytes) and ${reportShown}${configText === undefined ? "" : ` and ${configShown}`} from ${shown}`, report.split("\n")[2]!];
+  // a theme core could not check is not "0 errors": the first line says so and the run exits 1
+  const unchecked = childParent?.checked === false;
+  const lines = [...(unchecked ? [`the written theme was not checked: its parent is not a 0.2 theme core can read here (see the report)`] : []), ...(result.headline !== undefined ? [result.headline] : []), `wrote ${out} (${Buffer.byteLength(text)} bytes) and ${reportShown}${configText === undefined ? "" : ` and ${configShown}`} from ${shown}`, report.split("\n")[2]!];
   const errorsIn = (f: string): boolean => messages.some((m) => m.level === "error" && m.file === f);
   if (errorsIn(out)) lines.push(`the written theme has check errors: see ${reportShown}`);
   if (errorsIn(configShown)) lines.push(`the written config has check errors: see ${reportShown}`);
-  const code = messages.some((m) => m.level === "error") ? 1 : 0;
+  const code = unchecked || messages.some((m) => m.level === "error") ? 1 : 0;
   return finish(code, messages, { out, report: reportShown, ...(configText !== undefined && { config: configShown }), items: ordered }, lines, true);
 }

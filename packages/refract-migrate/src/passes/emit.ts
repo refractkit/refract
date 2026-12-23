@@ -61,13 +61,15 @@ const isEmpty = (c: Content): boolean => c.use.length === 0 && Object.keys(c.css
 const loneState = (cond: Dict): string | undefined => (Object.keys(cond).length === 1 && typeof cond["state"] === "string" ? cond["state"] : undefined);
 
 /** One part's (or mixin's) content from its entries, merged first. A pseudo entry's `vars` or `use` is returned in `lost` (a pseudo block takes `css` only). */
-export function emit(list: readonly Content[]): { out: Dict; merges: Merge[]; lost: Content[] } {
+export function emit(list: readonly Content[], home?: (axis: string) => boolean): { out: Dict; merges: Merge[]; lost: Content[]; values: Record<string, Record<string, Dict>> } {
   const { list: merged, merges } = mergeIdentical(list);
   const out: Dict = {};
   const lost: Content[] = [];
   const states: Dict = {};
   const when: Dict[] = [];
   const pseudo: Record<string, { css?: Dict; when: Dict[] }> = {};
+  // an entry that reads one axis value (`size: sm`) is that value's content (ADR 0004 decision 1, components/05): its own condition beside the axis is a state of the value, or a `when` in it
+  const values: Record<string, Record<string, Dict>> = {};
   for (const c of merged) {
     if (isEmpty(c)) continue;
     if (c.pseudo !== undefined) {
@@ -81,6 +83,17 @@ export function emit(list: readonly Content[]): { out: Dict; merges: Merge[]; lo
       Object.assign(out, body(c, false));
       continue;
     }
+    const ax = c.cond["axis"];
+    if (home !== undefined && isObj(ax) && Object.keys(ax).length === 1 && c.sets === undefined && home(Object.keys(ax)[0]!)) {
+      const a = Object.keys(ax)[0]!;
+      const target: Dict = ((values[a] ??= {})[String(ax[a])] ??= {});
+      const { axis: _a, ...inner } = c.cond;
+      const ls = loneState(inner);
+      if (Object.keys(inner).length === 0) Object.assign(target, body(c, false));
+      else if (ls !== undefined) ((target["states"] ??= {}) as Dict)[ls] = body(c, false);
+      else ((target["when"] ??= []) as Dict[]).push({ if: inner, ...body(c, false) });
+      continue;
+    }
     const s = loneState(c.cond);
     if (s !== undefined && c.sets === undefined) states[s] = body(c, false);
     else when.push({ if: c.cond, ...body(c, false) });
@@ -89,5 +102,5 @@ export function emit(list: readonly Content[]): { out: Dict; merges: Merge[]; lo
   if (when.length > 0) out["when"] = when;
   const ps = Object.entries(pseudo).filter(([, b]) => b.css !== undefined || b.when.length > 0);
   if (ps.length > 0) out["pseudo"] = Object.fromEntries(ps.map(([p, b]) => [p, { ...(b.css && { css: b.css }), ...(b.when.length > 0 && { when: b.when }) }]));
-  return { out, merges, lost };
+  return { out, merges, lost, values };
 }

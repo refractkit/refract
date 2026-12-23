@@ -1,10 +1,11 @@
 // `migrate(raw01, options)`: the pure half of `refract migrate` (step 215a, Q1178). It reads a 0.1 raw theme as plain data, runs the passes in order and returns the 0.2 raw theme with the report
 // (ADR 0009 decision 5: a one-shot data transform, not syntax-preserving). It touches no file: the CLI loads, checks and writes.
 import { componentsOf, draftAxes } from "./axes.js";
+import { deriveAxes } from "./parent-axes.js";
 import { PASSES } from "./passes/index.js";
 import { clone, formatPath, isObj } from "./path.js";
 import { orderItems, renderReport } from "./report.js";
-import type { AxisMap, ColourChange, Ctx, Dict, Dropped, Pass, ReportItem, Segment } from "./types.js";
+import type { AxisMap, ColourChange, Ctx, Dict, Dropped, Pass, ReportItem, Segment, UtilityNames } from "./types.js";
 import type { Locator, Message } from "@theme-registry/refract/build";
 
 export const DEFAULT_DELTA_E = 2;
@@ -21,6 +22,15 @@ export interface MigrateOptions {
   shadesSource?: "config" | "flag";
   /** Write every 0.1 named tone, read by something or not (`--keep-tones`, Q1206). */
   keepTones?: boolean;
+  /** The input is the merged patches of an `extendTheme(parent, ...)` call (Q1231): the migrated theme is a child, written with `extends`. */
+  child?: boolean;
+  /** The places a patch put a value over a null an earlier patch wrote. */
+  readded?: string[][];
+  /** A child's parent migrated in memory: its axis map and its 0.1 theme (Q1275). */
+  parentAxes?: AxisMap;
+  parentOld?: Dict;
+  /** The parent of a child, a loaded 0.2 theme: the child's axes (and the entries a removed axis value leaves behind) are read from it (Q1269). */
+  parent?: Dict;
   /** Where the 0.1 theme's paths are in its file (`parseJson(text).locate`): an item then says the line. A TS input has none. */
   locate?: Locator;
 }
@@ -43,6 +53,12 @@ export interface MigrateResult {
   shades: string;
   /** The 0.1 path (as core writes paths) a 0.2 path was written from, for a source line. */
   sourceOf(path02: string): string;
+  /** What `keep` names need from the utilities pass (step 222b). */
+  utilityNames: UtilityNames;
+  /** The line that leads a theme with utilities. */
+  headline?: string;
+  /** The 0.1 colour utility classes read the dropped tones. */
+  tonesReadByUtilities?: boolean;
 }
 
 /** The input is not a 0.1 theme (not an object, or it has a `format`): the CLI says it as a usage error. */
@@ -109,15 +125,20 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
   const line = (path01: string): number | undefined => (options.locate === undefined ? undefined : options.locate(path01, "key")?.line);
 
   // the axis map: a component the given map lists is taken as written, one it leaves out is drafted and each guess is a report item (Q1201)
-  const draft = draftAxes(old, { ...(options.file !== undefined && { file: options.file }), ...(options.locate !== undefined && { locate: options.locate }), ...(options.axes !== undefined && { skip: new Set(Object.keys(options.axes)) }) });
+  const derivedAll = options.child === true && options.parent !== undefined ? deriveAxes(old, options.parent, options.parentAxes, options.parentOld) : { map: {}, added: [] };
+  const derived = derivedAll.map;
+  for (const x of derivedAll.added)
+    items.push({ kind: "check", path: `components.${x.component}.axes.${x.axis}`, source: {}, what: `the variant ${x.value} is a new value of the parent's axis ${x.axis} (${x.why === "sibling" ? "a sibling variant of the same recipe is on it" : `it is the one axis of ${x.component} with several values`})`, fix: `check that ${x.axis} is the axis ${x.value} belongs to; write another axis if it is not`, entries: [] });
+  const draft = draftAxes(old, { ...(options.file !== undefined && { file: options.file }), ...(options.locate !== undefined && { locate: options.locate }), skip: new Set([...Object.keys(options.axes ?? {}), ...Object.keys(derived)]) });
   items.push(...draft.items);
   const axes: AxisMap = {};
   for (const name of componentsOf(old).keys()) {
-    const entry = options.axes?.[name] ?? draft.map[name];
+    const entry = options.axes?.[name] ?? derived[name] ?? draft.map[name];
     if (entry !== undefined) axes[name] = entry;
   }
   for (const [name, entry] of Object.entries(options.axes ?? {})) if (!(name in axes)) axes[name] = entry;
 
+  const utilityNames: UtilityNames = { states: {}, breakpoints: [], containers: {}, classes: 0, exact: true };
   const ctx: Ctx = {
     old,
     ...(options.file !== undefined && { file: options.file }),
@@ -125,6 +146,10 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     deltaE,
     shadesFollowModes: options.shadesFollowModes === true,
     keepTones: options.keepTones === true,
+    child: options.child === true,
+    utilityNames,
+    ...(options.readded !== undefined && { readded: options.readded }),
+    ...(options.child === true && options.parent !== undefined && { parent: options.parent }),
     set(path, value, from01) {
       if (running?.finishing === true) throw new Error(`the finishing pass ${running.name} called ctx.set: it may only edit what the other passes wrote`);
       const p = norm(path);
@@ -234,12 +259,25 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     put(k, sorted);
   }
 
+  // 0.1's colour utility classes read the named tones 0.2 does not write: those classes are lost, and the report says so (step 222b)
+  const colourUtils = isObj(old["utilities"]) && isObj((old["utilities"] as Dict)["colors"]) ? ((old["utilities"] as Dict)["colors"] as Dict) : (old["utilities"] as Dict | undefined)?.["colors"] === true ? {} : undefined;
+  let tonesReadByUtilities = false;
+  if (colourUtils !== undefined && dropped.length > 0) {
+    const fams = colourUtils["families"];
+    const chosen = ["background", "text", "border"].filter((f) => (Array.isArray(fams) ? fams.includes(f) : isObj(fams) ? (fams as Dict)[f] !== false && (fams as Dict)[f] !== undefined : true));
+    const was = "<was>";
+    if (chosen.length > 0) {
+      tonesReadByUtilities = true;
+      ctx.item({ kind: "dropped", path: "utilities.colors", what: "colour classes 0.1 made for named tones 0.2 does not write are lost (0.2 writes a tone only where a token, part or element reads it)", fix: "write the tone again (--keep-tones, or by hand) and add the class by hand in a part, or use the palette's base", entries: dropped.flatMap((d) => d.names.map((n) => n.split(":")[0]!.trim()).flatMap((tone) => chosen.map((f) => `${was}-utilities-${f}-${d.token.replace(/^colors\./, "").split(".").map((x) => x.toLowerCase()).join("-")}-${tone}`))) });
+    }
+  }
+  const headline = utilityNames.classes > 0 && isObj(next["utilities"]) ? `0.2.0 prints none of its ${utilityNames.exact ? "" : "about "}${utilityNames.classes} utility classes yet: the utilities block is written and checked, and the build skips it with a warning until the release that prints them` : undefined;
   const file = options.file;
   const shades = options.shadesFollowModes === true ? `yes (${options.shadesSource ?? "flag"})` : "no (0.1's default)";
   const sorted = orderItems(items);
   return {
     raw: clone(ordered),
-    report: renderReport({ ...(file !== undefined && { file }), items: sorted, colours, rewrites, deltaE, dropped, shades }),
+    report: renderReport({ ...(file !== undefined && { file }), items: sorted, colours, rewrites, deltaE, dropped, shades, ...(headline !== undefined && { headline }), ...(tonesReadByUtilities && { tonesReadByUtilities }) }),
     items: sorted,
     axes,
     messages: [],
@@ -248,6 +286,9 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     dropped,
     shades,
     sourceOf,
+    utilityNames,
+    ...(headline !== undefined && { headline }),
+    ...(tonesReadByUtilities && { tonesReadByUtilities }),
   };
 }
 

@@ -127,7 +127,7 @@ export const structures: Pass = {
     const bps: Record<string, number> = isObj(ctx.old["breakpoints"]) ? {} : { ...DEFAULT_BREAKPOINTS };
     if (isObj(ctx.old["breakpoints"])) for (const [k, v] of Object.entries(ctx.old["breakpoints"])) if (typeof v === "number") bps[k] = v;
     // the widths the built theme has: the overlap check compares those (the media pass writes `breakpoints`, or nothing when 0.2's starter set applies)
-    const ebps = planBreakpoints(ctx.old).effective;
+    const ebps = planBreakpoints(ctx.old, ctx.child).effective;
     const sizes = layout["sizes"];
     // 0.1's `collectSizeNames`: the variants of `sizes` and `base`
     const sizeNames = new Set<string>(isObj(sizes) ? [...(sizes["base"] !== undefined ? ["base"] : []), ...(isObj(sizes["variants"]) ? Object.keys(sizes["variants"]) : [])] : []);
@@ -247,7 +247,8 @@ export const structures: Pass = {
       // 0.1: an object with no `base` is fixed; a variant never inherits its parent's mode
       const mode = modeOf(src["base"] ?? "fixed");
       const base = mode.base;
-      if (own === undefined || base !== own.base || src["base"] !== undefined) out["base"] = base;
+      // a child that does not name the mode leaves it to the parent (Q1278)
+      if ((own === undefined || base !== own.base || src["base"] !== undefined) && !(ctx.child && src["base"] === undefined)) out["base"] = base;
       if (mode.width !== undefined && src["maxWidth"] !== undefined) item("done", path, "0.1 read a container's width mode as its max-width and ignored maxWidth", "0.2 writes the width as maxWidth of a fluid container; the ignored maxWidth is not written");
       // 0.1: a variant has the container's cap unless it writes its own
       const wantRaw = mode.width !== undefined ? mode.width : (src["maxWidth"] ?? (own === undefined ? undefined : own.max));
@@ -273,7 +274,8 @@ export const structures: Pass = {
       return { out, base, written: want, authoredMax: src["maxWidth"], direction };
     };
 
-    if (layout !== undefined && Object.keys(layout).length > 0) {
+    // a child writes no 0.1 default (the parent has them, Q1278): no default container, and no default inset
+    if (layout !== undefined && Object.keys(layout).length > 0 && !(ctx.child && rawContainer === undefined)) {
       let src: Dict;
       let defaulted = false;
       if (rawContainer === undefined) {
@@ -289,7 +291,7 @@ export const structures: Pass = {
       }
       const columnsInset = isObj(rawColumns) ? rawColumns["inset"] : undefined;
       const withInset: Dict = { ...src };
-      if (withInset["inset"] === undefined && scale("spacing")) {
+      if (withInset["inset"] === undefined && scale("spacing") && !ctx.child) {
         withInset["inset"] = "base";
         item("done", ["layout", "container", "inset"], "0.1 padded a container with no inset by spacing's base", "Written as inset: ref(\"layout.spacing\")");
       }

@@ -407,9 +407,9 @@ describe("3. pseudo-elements and the responsive variant swap (Q1227)", () => {
     const root = (out.raw as Dict)["components"]["x"];
     expect(root["when"]).toEqual([
       { if: { at: "md" }, css: { padding: "12px" } },
-      { if: { axis: { size: "sm" } }, css: { padding: "4px" } },
-      { if: { at: "md", axis: { size: "sm" } }, css: { padding: "12px" } },
     ]);
+    // the value's own content, and its swap at md as an inner `when` (it ANDs with the value's condition)
+    expect(root["axes"]["size"]["sm"]).toEqual({ css: { padding: "4px" }, when: [{ if: { at: "md" }, css: { padding: "12px" } }] });
     expect(await errorsOf(out.raw)).toEqual([]);
     const built = await build(out.raw as never, { prefix: "df", adapters: [] } as never, { json: true, adapters: [] } as never);
     const padding = (width: number, size: string): unknown => resolve(built.model as never, "x", { axes: { size }, width } as never).find((p) => p.property === "paddingTop")?.value;
@@ -426,10 +426,10 @@ describe("3. pseudo-elements and the responsive variant swap (Q1227)", () => {
     } } } };
     const out = migrate(raw, { axes: { x: { root: "root", axes: { size: ["root.sm", "root.lg"] }, defaults: { size: "md" }, modifiers: { tight: { part: "root" } } } } });
     const x = (out.raw as Dict)["components"]["x"];
-    const whens = JSON.stringify(x["when"]);
+    const whens = JSON.stringify([x["when"], x["axes"]["size"]]);
     // the swapped vars reach the value of the axis that sets them; the variant's own entry at md leaves padding out of that copy
-    expect(whens).toContain('{"if":{"at":"md","axis":{"size":"lg"}},"vars":{"gap":"9px"}}');
-    expect(whens).toContain('{"if":{"at":"md","axis":{"size":"sm"}},"css":{"padding":"6px"},"vars":{"gap":"9px"}}');
+    expect(JSON.stringify(x["axes"]["size"]["lg"])).toContain('{"if":{"at":"md"},"vars":{"gap":"9px"}}');
+    expect(JSON.stringify(x["axes"]["size"]["sm"])).toContain('{"if":{"at":"md"},"css":{"padding":"6px"},"vars":{"gap":"9px"}}');
     expect(whens).toContain('"at":"md","axis":{"tight":true}');
     expect(await errorsOf(out.raw)).toEqual([]);
   });

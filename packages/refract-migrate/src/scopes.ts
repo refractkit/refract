@@ -3,7 +3,7 @@
 // class or one attribute selector (core's `SELECTOR`) is a brand-mode child under that selector (`route: "mode"`), any other selector an island (`route: "island"`, the markup changes), and `isolate: true`
 // a white-label child (an unscoped entry that extends the parent and builds alone). The parent is loaded the way 0.1 read it: a package or a file, and a parent that is not a 0.2 theme is listed to migrate first.
 import { existsSync, statSync } from "node:fs";
-import { basename, isAbsolute, resolve } from "node:path";
+import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import { SELECTOR } from "@theme-registry/refract/config";
 import { resolvePackage } from "@theme-registry/refract/node";
 import { loadInput } from "./load.js";
@@ -133,7 +133,8 @@ export function parentItems(p: ParentInfo, scoped: boolean, file: string): Repor
     ];
   const where = scoped ? " and the themes entry" : "";
   const what = p.state === "v1" ? `the parent ${p.spec} is a 0.1 theme: extends${where} cannot read it` : `the parent ${p.spec} could not be read here (${p.why ?? "unknown"}): if it is a 0.1 theme, extends${where} cannot read it`;
-  const fix = `migrate the parent first (refract migrate ${p.spec}), and point ${scoped ? "both" : "extends"} at its output`;
+  const pkg = !p.spec.startsWith(".") && !isAbsolute(p.spec);
+  const fix = pkg ? `upgrade ${p.spec} to its 0.2 release, or migrate it in its own repo, and point ${scoped ? "both" : "extends"} at its output` : `migrate the parent first (refract migrate ${p.spec}), and point ${scoped ? "both" : "extends"} at its output`;
   return [item("unmigrated", "extends", file, what, fix), ...(scoped ? [item("unmigrated", "config.themes[0]", file, what, fix)] : [])];
 }
 
@@ -227,4 +228,42 @@ export function renderEntry(e: Entry): string {
 /** The entry as the live config holds it (for core's check). */
 export function liveEntry(e: Entry): Dict {
   return { name: e.name, theme: e.theme, ...(e.route !== undefined && { route: e.route }), ...(e.selector !== undefined && { selector: e.selector }) };
+}
+
+/** What `childExtends` found: the `extends` to write, the report items, the parent when it is a loaded 0.2 theme, and whether the written theme can be checked (a parent that is still 0.1 cannot be read by core). */
+export interface ChildParent {
+  value: string;
+  items: ReportItem[];
+  data?: Dict;
+  checked: boolean;
+}
+
+/**
+ * The `extends` of a theme written as `extendTheme(parent, ...patches)` (step 222, Q1231, Q1246, Q1270, Q1271): the parent is the import that names it (by identity, `load.ts`), written the way 219's parents are (a relative path to
+ * the parent's file, seen from the written theme, or the package specifier); `--parent <file>` names the migrated parent instead. A parent that is still a 0.1 theme is 219's "migrate it first" item and the written theme is not checked.
+ */
+export async function childExtends(spec: string | undefined, flag: string | undefined, inputDir: string, outDir: string, file: string, cwd: string, memory?: Dict): Promise<ChildParent> {
+  const named = flag !== undefined ? resolve(cwd, flag) : spec;
+  if (named === undefined && memory !== undefined) return { value: "<fill in>", items: [item("unmigrated", "extends", file, "the parent of extendTheme is read as a 0.1 theme and migrated in memory, but its file is not named", "write extends in the migrated theme (the migrated parent's file), or migrate again with --parent <that file>")], data: memory, checked: true };
+  if (named === undefined) return { value: "<fill in>", items: [item("unmigrated", "extends", file, "the parent of extendTheme is not known", "write extends in the migrated theme, or migrate again with --parent <the migrated parent theme>")], checked: false };
+  const base = flag !== undefined ? cwd : inputDir;
+  const info = await loadParent({ parent: named }, base);
+  const abs = resolve(base, named);
+  const isPath = flag !== undefined || named.startsWith(".") || isAbsolute(named) || existsSync(abs);
+  let value = named;
+  if (isPath) {
+    const rel = relative(outDir, info.file ?? abs).split(sep).join("/");
+    value = rel.startsWith(".") ? rel : `./${rel}`;
+  }
+  if (memory !== undefined) {
+    const shownParent = isPath ? ((): string => { const r = relative(cwd, info.file ?? abs).split(sep).join("/"); return r.startsWith(".") ? r : `./${r}`; })() : named;
+    return { value, items: [item("done", "extends", file, `the parent ${shownParent} is a 0.1 theme: it is read and migrated in memory (with the axis map of --axes, or the one migrating it alone drafts), and the child's variants are placed on its axes`, "")], data: memory, checked: true };
+  }
+  const v2 = info.state === "v2" && isObj(info.data);
+  // a path in the report is seen from where the command runs, never absolute
+  const rel = isPath ? relative(cwd, info.file ?? abs).split(sep).join("/") : named;
+  const shown = isPath && !rel.startsWith(".") ? `./${rel}` : rel;
+  const items = flag !== undefined && !v2 ? [item("unmigrated", "extends", file, `--parent ${flag} is not a 0.2 theme (${info.state === "v1" ? "it has no format" : info.why ?? info.state})`, "migrate the parent first, then name its output")] : parentItems({ ...info, spec: shown }, false, file);
+  if (!v2) items.push(item("check", "(theme)", file, "the written theme was not checked: its parent is not a 0.2 theme yet, so core cannot read the theme it extends", `migrate the parent first, then migrate this file again with --parent <the migrated parent theme>`));
+  return { value, items, ...(v2 && { data: info.data as Dict }), checked: v2 };
 }

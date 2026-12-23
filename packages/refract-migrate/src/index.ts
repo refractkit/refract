@@ -12,3 +12,5 @@ export { ITEM_KINDS } from "./types.js";
 export type { AxisMap, ColourChange, ComponentAxes, Ctx, ItemKind, Pass, ReportItem } from "./types.js";
 export { AXIS_KEYS, JACCARD, SCALES, checkAxes, componentsOf, draftAxes, modeRegistry, nearest } from "./axes.js";
 export type { Draft, DraftOptions } from "./axes.js";
+export { CALL_SITE_ROWS, callSitesIn } from "./call-sites.js";
+export type { CallSiteRow } from "./call-sites.js";

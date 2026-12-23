@@ -1,0 +1,1045 @@
+{
+ "layout patch over a fluid parent (B1)": {
+  "probes": {
+   "button|md|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1"
+   },
+   "button|md|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8"
+   },
+   "button|md|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5"
+   },
+   "button|sm|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "1"
+   },
+   "button|sm|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "0.7"
+   },
+   "button|sm|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "0.5"
+   },
+   "button|lg|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "1"
+   },
+   "button|lg|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.8"
+   },
+   "button|lg|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.5"
+   },
+   "button|block|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1",
+    "width": "100%"
+   },
+   "button|block|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8",
+    "width": "100%"
+   },
+   "button|block|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5",
+    "width": "100%"
+   },
+   "icon|md|": {
+    "width": "16px"
+   },
+   "icon|lg|": {
+    "width": "24px"
+   },
+   "card||": {
+    "padding": "16px"
+   },
+   "title||": {
+    "font-weight": "600"
+   }
+  },
+  "tokens": {
+   "layout.spacing": "10px",
+   "layout.spacing.sm": "4px",
+   "layout.spacing.lg": "16px",
+   "typography.fontSize": "16px",
+   "typography.fontSize.sm": "14px",
+   "typography.fontSize.lg": "18px"
+  },
+  "container": [
+   ".df-layout-container { box-sizing: border-box }",
+   ".df-layout-container { margin-inline: auto }",
+   ".df-layout-container { padding-inline: var(--df-layout-container-inset) }",
+   ".df-layout-container { width: 100% }",
+   ".df-layout-container-narrow { box-sizing: border-box }",
+   ".df-layout-container-narrow { margin-inline: auto }",
+   ".df-layout-container-narrow { max-width: 576px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { padding-inline: var(--df-layout-container-narrow-inset) }",
+   ".df-layout-container-narrow { width: 100% }"
+  ]
+ },
+ "typography and colour patch": {
+  "probes": {
+   "button|md|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1"
+   },
+   "button|md|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8"
+   },
+   "button|md|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5"
+   },
+   "button|sm|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "1"
+   },
+   "button|sm|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "0.7"
+   },
+   "button|sm|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "0.5"
+   },
+   "button|lg|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "1"
+   },
+   "button|lg|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.8"
+   },
+   "button|lg|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.5"
+   },
+   "button|block|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1",
+    "width": "100%"
+   },
+   "button|block|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8",
+    "width": "100%"
+   },
+   "button|block|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5",
+    "width": "100%"
+   },
+   "icon|md|": {
+    "width": "16px"
+   },
+   "icon|lg|": {
+    "width": "24px"
+   },
+   "card||": {
+    "padding": "16px"
+   },
+   "title||": {
+    "font-weight": "600"
+   }
+  },
+  "tokens": {
+   "layout.spacing": "8px",
+   "layout.spacing.sm": "4px",
+   "layout.spacing.lg": "16px",
+   "typography.fontSize": "16px",
+   "typography.fontSize.sm": "14px",
+   "typography.fontSize.lg": "20px"
+  },
+  "container": [
+   ".df-layout-container { box-sizing: border-box }",
+   ".df-layout-container { margin-inline: auto }",
+   ".df-layout-container { padding-inline: var(--df-layout-container-inset) }",
+   ".df-layout-container { width: 100% }",
+   ".df-layout-container-narrow { box-sizing: border-box }",
+   ".df-layout-container-narrow { margin-inline: auto }",
+   ".df-layout-container-narrow { max-width: 576px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { padding-inline: var(--df-layout-container-narrow-inset) }",
+   ".df-layout-container-narrow { width: 100% }"
+  ]
+ },
+ "a part's variant (B2: icon lg)": {
+  "probes": {
+   "button|md|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1"
+   },
+   "button|md|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8"
+   },
+   "button|md|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5"
+   },
+   "button|sm|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "1"
+   },
+   "button|sm|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "0.7"
+   },
+   "button|sm|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "0.5"
+   },
+   "button|lg|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "1"
+   },
+   "button|lg|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.8"
+   },
+   "button|lg|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.5"
+   },
+   "button|block|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1",
+    "width": "100%"
+   },
+   "button|block|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8",
+    "width": "100%"
+   },
+   "button|block|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5",
+    "width": "100%"
+   },
+   "icon|md|": {
+    "width": "16px"
+   },
+   "icon|lg|": {
+    "width": "30px"
+   },
+   "card||": {
+    "padding": "16px"
+   },
+   "title||": {
+    "font-weight": "600"
+   }
+  },
+  "tokens": {
+   "layout.spacing": "8px",
+   "layout.spacing.sm": "4px",
+   "layout.spacing.lg": "16px",
+   "typography.fontSize": "16px",
+   "typography.fontSize.sm": "14px",
+   "typography.fontSize.lg": "18px"
+  },
+  "container": [
+   ".df-layout-container { box-sizing: border-box }",
+   ".df-layout-container { margin-inline: auto }",
+   ".df-layout-container { padding-inline: var(--df-layout-container-inset) }",
+   ".df-layout-container { width: 100% }",
+   ".df-layout-container-narrow { box-sizing: border-box }",
+   ".df-layout-container-narrow { margin-inline: auto }",
+   ".df-layout-container-narrow { max-width: 576px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { padding-inline: var(--df-layout-container-narrow-inset) }",
+   ".df-layout-container-narrow { width: 100% }"
+  ]
+ },
+ "root and part variants together": {
+  "probes": {
+   "button|md|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1"
+   },
+   "button|md|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8"
+   },
+   "button|md|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5"
+   },
+   "button|sm|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "1"
+   },
+   "button|sm|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "0.7"
+   },
+   "button|sm|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "0.5"
+   },
+   "button|lg|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "20px",
+    "opacity": "1"
+   },
+   "button|lg|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "20px",
+    "opacity": "0.8"
+   },
+   "button|lg|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "20px",
+    "opacity": "0.5"
+   },
+   "button|block|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1",
+    "width": "100%"
+   },
+   "button|block|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8",
+    "width": "100%"
+   },
+   "button|block|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5",
+    "width": "100%"
+   },
+   "icon|md|": {
+    "width": "16px"
+   },
+   "icon|lg|": {
+    "width": "30px"
+   },
+   "card||": {
+    "padding": "16px"
+   },
+   "title||": {
+    "font-weight": "600"
+   }
+  },
+  "tokens": {
+   "layout.spacing": "8px",
+   "layout.spacing.sm": "4px",
+   "layout.spacing.lg": "16px",
+   "typography.fontSize": "16px",
+   "typography.fontSize.sm": "14px",
+   "typography.fontSize.lg": "18px"
+  },
+  "container": [
+   ".df-layout-container { box-sizing: border-box }",
+   ".df-layout-container { margin-inline: auto }",
+   ".df-layout-container { padding-inline: var(--df-layout-container-inset) }",
+   ".df-layout-container { width: 100% }",
+   ".df-layout-container-narrow { box-sizing: border-box }",
+   ".df-layout-container-narrow { margin-inline: auto }",
+   ".df-layout-container-narrow { max-width: 576px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { padding-inline: var(--df-layout-container-narrow-inset) }",
+   ".df-layout-container-narrow { width: 100% }"
+  ]
+ },
+ "three files (B4): the leaf over the mid": {
+  "probes": {
+   "button|md|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1"
+   },
+   "button|md|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8"
+   },
+   "button|md|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5"
+   },
+   "button|sm|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "3px",
+    "opacity": "1"
+   },
+   "button|sm|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "3px",
+    "opacity": "0.7"
+   },
+   "button|sm|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "3px",
+    "opacity": "0.5"
+   },
+   "button|lg|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "1"
+   },
+   "button|lg|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.8"
+   },
+   "button|lg|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.5"
+   },
+   "button|block|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1",
+    "width": "100%"
+   },
+   "button|block|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8",
+    "width": "100%"
+   },
+   "button|block|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5",
+    "width": "100%"
+   },
+   "icon|md|": {
+    "width": "16px"
+   },
+   "icon|lg|": {
+    "width": "24px"
+   },
+   "card||": {
+    "padding": "16px"
+   },
+   "title||": {
+    "font-weight": "600"
+   }
+  },
+  "tokens": {
+   "layout.spacing": "8px",
+   "layout.spacing.sm": "4px",
+   "layout.spacing.lg": "16px",
+   "typography.fontSize": "16px",
+   "typography.fontSize.sm": "14px",
+   "typography.fontSize.lg": "18px"
+  },
+  "container": [
+   ".df-layout-container { box-sizing: border-box }",
+   ".df-layout-container { margin-inline: auto }",
+   ".df-layout-container { padding-inline: var(--df-layout-container-inset) }",
+   ".df-layout-container { width: 100% }",
+   ".df-layout-container-narrow { box-sizing: border-box }",
+   ".df-layout-container-narrow { margin-inline: auto }",
+   ".df-layout-container-narrow { max-width: 1024px }",
+   ".df-layout-container-narrow { max-width: 576px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { padding-inline: var(--df-layout-container-narrow-inset) }",
+   ".df-layout-container-narrow { width: 100% }"
+  ]
+ },
+ "a value nulled then written again, with states (sm)": {
+  "probes": {
+   "button|md|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1"
+   },
+   "button|md|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8"
+   },
+   "button|md|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5"
+   },
+   "button|sm|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1",
+    "margin": "1px"
+   },
+   "button|sm|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8",
+    "margin": "1px"
+   },
+   "button|sm|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5",
+    "margin": "1px"
+   },
+   "button|lg|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "1"
+   },
+   "button|lg|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.8"
+   },
+   "button|lg|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.5"
+   },
+   "button|block|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1",
+    "width": "100%"
+   },
+   "button|block|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8",
+    "width": "100%"
+   },
+   "button|block|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5",
+    "width": "100%"
+   },
+   "icon|md|": {
+    "width": "16px"
+   },
+   "icon|lg|": {
+    "width": "24px"
+   },
+   "card||": {
+    "padding": "16px"
+   },
+   "title||": {
+    "font-weight": "600"
+   }
+  },
+  "tokens": {
+   "layout.spacing": "8px",
+   "layout.spacing.sm": "4px",
+   "layout.spacing.lg": "16px",
+   "typography.fontSize": "16px",
+   "typography.fontSize.sm": "14px",
+   "typography.fontSize.lg": "18px"
+  },
+  "container": [
+   ".df-layout-container { box-sizing: border-box }",
+   ".df-layout-container { margin-inline: auto }",
+   ".df-layout-container { padding-inline: var(--df-layout-container-inset) }",
+   ".df-layout-container { width: 100% }",
+   ".df-layout-container-narrow { box-sizing: border-box }",
+   ".df-layout-container-narrow { margin-inline: auto }",
+   ".df-layout-container-narrow { max-width: 576px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { padding-inline: var(--df-layout-container-narrow-inset) }",
+   ".df-layout-container-narrow { width: 100% }"
+  ]
+ },
+ "a value nulled (sm) and an on/off axis nulled (block)": {
+  "probes": {
+   "button|md|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1"
+   },
+   "button|md|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8"
+   },
+   "button|md|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5"
+   },
+   "button|sm|": null,
+   "button|sm|hover": null,
+   "button|sm|disabled": null,
+   "button|lg|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "1"
+   },
+   "button|lg|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.8"
+   },
+   "button|lg|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.5"
+   },
+   "button|block|": null,
+   "button|block|hover": null,
+   "button|block|disabled": null,
+   "icon|md|": {
+    "width": "16px"
+   },
+   "icon|lg|": {
+    "width": "24px"
+   },
+   "card||": {
+    "padding": "16px"
+   },
+   "title||": {
+    "font-weight": "600"
+   }
+  },
+  "tokens": {
+   "layout.spacing": "8px",
+   "layout.spacing.sm": "4px",
+   "layout.spacing.lg": "16px",
+   "typography.fontSize": "16px",
+   "typography.fontSize.sm": "14px",
+   "typography.fontSize.lg": "18px"
+  },
+  "container": [
+   ".df-layout-container { box-sizing: border-box }",
+   ".df-layout-container { margin-inline: auto }",
+   ".df-layout-container { padding-inline: var(--df-layout-container-inset) }",
+   ".df-layout-container { width: 100% }",
+   ".df-layout-container-narrow { box-sizing: border-box }",
+   ".df-layout-container-narrow { margin-inline: auto }",
+   ".df-layout-container-narrow { max-width: 576px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { padding-inline: var(--df-layout-container-narrow-inset) }",
+   ".df-layout-container-narrow { width: 100% }"
+  ]
+ },
+ "a states list": {
+  "probes": {
+   "button|md|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1"
+   },
+   "button|md|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.6"
+   },
+   "button|md|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1"
+   },
+   "button|sm|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "1"
+   },
+   "button|sm|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "0.7"
+   },
+   "button|sm|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "1"
+   },
+   "button|lg|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "1"
+   },
+   "button|lg|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.6"
+   },
+   "button|lg|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "1"
+   },
+   "button|block|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1",
+    "width": "100%"
+   },
+   "button|block|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.6",
+    "width": "100%"
+   },
+   "button|block|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1",
+    "width": "100%"
+   },
+   "icon|md|": {
+    "width": "16px"
+   },
+   "icon|lg|": {
+    "width": "24px"
+   },
+   "card||": {
+    "padding": "16px"
+   },
+   "title||": {
+    "font-weight": "600"
+   }
+  },
+  "tokens": {
+   "layout.spacing": "8px",
+   "layout.spacing.sm": "4px",
+   "layout.spacing.lg": "16px",
+   "typography.fontSize": "16px",
+   "typography.fontSize.sm": "14px",
+   "typography.fontSize.lg": "18px"
+  },
+  "container": [
+   ".df-layout-container { box-sizing: border-box }",
+   ".df-layout-container { margin-inline: auto }",
+   ".df-layout-container { padding-inline: var(--df-layout-container-inset) }",
+   ".df-layout-container { width: 100% }",
+   ".df-layout-container-narrow { box-sizing: border-box }",
+   ".df-layout-container-narrow { margin-inline: auto }",
+   ".df-layout-container-narrow { max-width: 576px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { padding-inline: var(--df-layout-container-narrow-inset) }",
+   ".df-layout-container-narrow { width: 100% }"
+  ]
+ },
+ "spread then a top-level key": {
+  "probes": {
+   "button|md|": {
+    "display": "flex"
+   },
+   "button|md|hover": {
+    "display": "flex"
+   },
+   "button|md|disabled": {
+    "display": "flex"
+   },
+   "button|sm|": null,
+   "button|sm|hover": null,
+   "button|sm|disabled": null,
+   "button|lg|": {
+    "display": "flex",
+    "padding": "1px"
+   },
+   "button|lg|hover": {
+    "display": "flex",
+    "padding": "1px"
+   },
+   "button|lg|disabled": {
+    "display": "flex",
+    "padding": "1px"
+   },
+   "button|block|": null,
+   "button|block|hover": null,
+   "button|block|disabled": null,
+   "icon|md|": null,
+   "icon|lg|": null,
+   "card||": null,
+   "title||": null
+  },
+  "tokens": {
+   "layout.spacing": "8px",
+   "layout.spacing.sm": "4px",
+   "layout.spacing.lg": "16px",
+   "typography.fontSize": "16px",
+   "typography.fontSize.sm": "14px",
+   "typography.fontSize.lg": "18px"
+  },
+  "container": [
+   ".df-layout-container { box-sizing: border-box }",
+   ".df-layout-container { margin-inline: auto }",
+   ".df-layout-container { padding-inline: var(--df-layout-container-inset) }",
+   ".df-layout-container { width: 100% }",
+   ".df-layout-container-narrow { box-sizing: border-box }",
+   ".df-layout-container-narrow { margin-inline: auto }",
+   ".df-layout-container-narrow { max-width: 576px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { padding-inline: var(--df-layout-container-narrow-inset) }",
+   ".df-layout-container-narrow { width: 100% }"
+  ]
+ },
+ "a part nulled and a recipe nulled": {
+  "probes": {
+   "button|md|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1"
+   },
+   "button|md|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8"
+   },
+   "button|md|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5"
+   },
+   "button|sm|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "1"
+   },
+   "button|sm|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "0.7"
+   },
+   "button|sm|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "4px",
+    "opacity": "0.5"
+   },
+   "button|lg|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "1"
+   },
+   "button|lg|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.8"
+   },
+   "button|lg|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "12px",
+    "opacity": "0.5"
+   },
+   "button|block|": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "1",
+    "width": "100%"
+   },
+   "button|block|hover": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.8",
+    "width": "100%"
+   },
+   "button|block|disabled": {
+    "display": "inline-flex",
+    "cursor": "pointer",
+    "padding": "8px",
+    "opacity": "0.5",
+    "width": "100%"
+   },
+   "icon|md|": null,
+   "icon|lg|": null,
+   "card||": {
+    "padding": "16px"
+   },
+   "title||": null
+  },
+  "tokens": {
+   "layout.spacing": "8px",
+   "layout.spacing.sm": "4px",
+   "layout.spacing.lg": "16px",
+   "typography.fontSize": "16px",
+   "typography.fontSize.sm": "14px",
+   "typography.fontSize.lg": "18px"
+  },
+  "container": [
+   ".df-layout-container { box-sizing: border-box }",
+   ".df-layout-container { margin-inline: auto }",
+   ".df-layout-container { padding-inline: var(--df-layout-container-inset) }",
+   ".df-layout-container { width: 100% }",
+   ".df-layout-container-narrow { box-sizing: border-box }",
+   ".df-layout-container-narrow { margin-inline: auto }",
+   ".df-layout-container-narrow { max-width: 576px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { padding-inline: var(--df-layout-container-narrow-inset) }",
+   ".df-layout-container-narrow { width: 100% }"
+  ]
+ },
+ "<parent>": {
+  "container": [
+   ".df-layout-container { box-sizing: border-box }",
+   ".df-layout-container { margin-inline: auto }",
+   ".df-layout-container { padding-inline: var(--df-layout-container-inset) }",
+   ".df-layout-container { width: 100% }",
+   ".df-layout-container-narrow { box-sizing: border-box }",
+   ".df-layout-container-narrow { margin-inline: auto }",
+   ".df-layout-container-narrow { max-width: 576px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { max-width: 768px }",
+   ".df-layout-container-narrow { padding-inline: var(--df-layout-container-narrow-inset) }",
+   ".df-layout-container-narrow { width: 100% }"
+  ]
+ }
+}

@@ -42,6 +42,10 @@ export interface ReportInput {
   shades?: string;
   /** The lines of "Next steps" (a migrated build config): plain lines, no checkboxes. */
   next?: readonly string[];
+  /** The line that leads a theme with utilities: 0.2.0 prints none of its classes yet (step 222b). */
+  headline?: string;
+  /** The theme's 0.1 colour utility classes read the dropped tones (they are listed under utilities.colors). */
+  tonesReadByUtilities?: boolean;
 }
 
 /** The text without its final full stop (the line adds its own); a `?` or `!` stays and takes none. */
@@ -54,6 +58,8 @@ const under = (path: string, base: string): boolean => path === base || path.sta
 function sectionFor(i: ReportItem, unbuilt: readonly string[]): Section {
   const s = SECTION_OF[i.kind];
   if (s === undefined) throw new Error(`unknown report item kind ${JSON.stringify(i.kind)}`);
+  // an item whose fix is "none" asks nothing of the author: it is information, not a decision
+  if (/^none\b/i.test(i.fix.trim()) && s === "decisions") return "done";
   return i.kind === "check" && unbuilt.some((b) => under(i.path, b)) ? "unbuilt" : s;
 }
 const ORDER: readonly Section[] = ["decisions", "guesses", "done", "renames", "calls", "unbuilt"];
@@ -93,6 +99,7 @@ export function renderReport(r: ReportInput): string {
   if (done.length > 0) summary.push(`${done.length} done`);
   if (unbuilt.length > 0) summary.push(`${unbuilt.length} not built yet`);
   summary.push(`mechanical: ${total} rewrites`);
+  if (r.headline !== undefined) out.push(r.headline, "");
   out.push(summary.join(" · "), "");
   if (r.shades !== undefined) out.push(`shades follow modes: ${r.shades}`, "");
   const list = (title: string, items: ReportItem[]): void => {
@@ -117,7 +124,7 @@ export function renderReport(r: ReportInput): string {
   list("Not built yet", unbuilt);
   const dropped = [...(r.dropped ?? [])].sort((a, b) => byText(a.token, b.token));
   if (dropped.length > 0) {
-    out.push("## Dropped", "", "0.2 generates nothing unless asked: these 0.1 named tones are not written because nothing in the theme reads them. Anything outside the theme that reads their CSS variable loses it; write them again with --keep-tones, or by hand.", "");
+    out.push("## Dropped", "", `0.2 generates nothing unless asked: these 0.1 named tones are not written because nothing in the theme's tokens, parts or elements reads them${r.tonesReadByUtilities === true ? ", only 0.1's colour utility classes did (they are listed under utilities.colors, and 0.2 has no class for them)" : ""}. Anything outside the theme that reads their CSS variable loses it; write them again with --keep-tones, or by hand.`, "");
     for (const d of dropped) out.push(`- ${d.token}: ${d.names.join(", ")}`);
     out.push("");
   }

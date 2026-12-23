@@ -1,0 +1,9 @@
+{
+  "colors": { "ink": "#111111" },
+  "layout": { "spacing": { "sm": 8 } },
+  "breakpoints": { "md": 768 },
+  "utilities": {
+    "spacing": { "states": ["hover"], "breakpoints": ["padding"] },
+    "colors": { "states": ["focus-visible"], "stack": true }
+  }
+}

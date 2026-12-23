@@ -1,0 +1,17 @@
+{
+  "colors": { "ink": "#111111", "muted": "#666666", "chart": "#123456" },
+  "layout": { "spacing": { "sm": 8, "md": 16 } },
+  "typography": { "fontSize": { "sm": 14, "md": 16 } },
+  "containers": { "card": { "sizes": { "sm": 280, "md": 440 } } },
+  "components": {
+    "recipes": {
+      "button": { "root": { "css": { "display": "inline-flex" }, "states": [{ "state": "aria-busy", "css": { "opacity": 0.5 } }] } }
+    }
+  },
+  "utilities": {
+    "spacing": { "families": ["padding", "margin"], "exclude": ["sm"], "states": ["hover", "peer-focus", "group-hover"], "breakpoints": true, "stack": true },
+    "colors": { "families": { "background": true, "text": { "include": ["ink", "muted"] }, "border": false }, "exclude": ["chart"], "states": ["hover", "aria-busy", "data-state=open", "print", "motion-reduce", "motion-safe"], "containers": true },
+    "effects": { "families": ["shadow", "blur"] },
+    "interaction": true
+  }
+}

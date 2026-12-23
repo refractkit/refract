@@ -36,7 +36,7 @@ export const values: Pass = {
       let usedRange = false;
       for (const [name, v] of Object.entries(tokens)) {
         if (NOT_TOKENS.includes(name) || isStructure(domain, name) || (domain === "colors" && name === "lightness" && range !== undefined)) continue;
-        const done: Handled | undefined = domain === "colors" ? colourToken(name, v, env) : plainToken(domain, name, v);
+        const done: Handled | undefined = domain === "colors" ? colourToken(name, v, env) : plainToken(domain, name, v, ctx.child);
         if (done === undefined) {
           written[name] = v;
           continue;

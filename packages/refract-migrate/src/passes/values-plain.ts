@@ -121,14 +121,28 @@ function ratioPre(v: Dict, acc: Acc, path: readonly string[]): { v: Dict; baseDr
 }
 
 /** A 0.1 token (not a colour) as 0.2's, or undefined when it needs no rewrite or is a structure. */
-export function plainToken(domain: string, name: string, v0: unknown): Handled | undefined {
+export function plainToken(domain: string, name: string, v0: unknown, child = false): Handled | undefined {
   if (!isObj(v0) || isRef(v0)) return undefined;
   const own = { domain, name };
   const acc = new Acc();
   const ratioFix = domain === "layout" && name === "aspectRatio" ? ratioPre(v0, acc, [domain, name]) : undefined;
   const v = ratioFix?.v ?? v0;
   const base = ratioFix?.baseDropped === true ? undefined : plainValue(v["base"], own);
-  if (base === undefined && ratioFix?.baseDropped !== true) return undefined;
+  if (base === undefined && ratioFix?.baseDropped !== true) {
+    // a child's patch of a token's variants alone (no base): each variant is a child key of the token, and a null removes it
+    if (v["base"] !== undefined || !isObj(v["variants"]) || Object.keys(v["variants"]).length === 0 || Object.keys(v).some((k) => k !== "variants")) return undefined;
+    const only: Dict = {};
+    for (const [k, x] of Object.entries(v["variants"])) {
+      if (x === null) only[k] = null;
+      else {
+        const value = variantValue(x, own);
+        if (value === undefined) return undefined;
+        only[k] = value;
+        acc.count("ladder");
+      }
+    }
+    return { value: only, left: [], acc };
+  }
   const left = new Set<string>();
   const kids: Dict = {};
   const out: Dict = ratioFix?.baseDropped === true ? {} : { base };
@@ -136,6 +150,11 @@ export function plainToken(domain: string, name: string, v0: unknown): Handled |
   if (v["variants"] !== undefined && !isObj(v["variants"])) return undefined;
   const variants: Dict = isObj(v["variants"]) ? v["variants"] : {};
   for (const [k, x] of Object.entries(variants)) {
+    if (x === null) {
+      kids[k] = null;
+      changed = true;
+      continue;
+    }
     const value = variantValue(x, own);
     if (value === undefined) return undefined;
     kids[k] = value;
@@ -152,7 +171,9 @@ export function plainToken(domain: string, name: string, v0: unknown): Handled |
   Object.assign(kids, extras);
 
   // 0.1 forces a `none` of 0 onto spacing and gutters (an authored one is replaced)
-  if (domain === "layout" && (name === "spacing" || name === "gutters") && !("none" in kids)) {
+  if (child) {
+    // a child writes what its patch says: the parent already carries 0.1's forced `none` (Q1278)
+  } else if (domain === "layout" && (name === "spacing" || name === "gutters") && !("none" in kids)) {
     kids["none"] = 0;
     acc.count("ladder");
     changed = true;

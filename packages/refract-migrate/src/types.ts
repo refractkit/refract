@@ -73,6 +73,19 @@ export type Dict = Record<string, unknown>;
 export type Segment = string | number;
 
 /** What a pass is given. A pass reads `old` (0.1, never changed), writes into the 0.2 theme through `set`, claims the 0.1 paths it handled, and says what it did to the report. */
+/** What a 0.1 state name is in 0.2: a state, an environment or a mode value (the name as the written block has it), or cut. */
+export type UtilityState = { to: "states" | "env" | "modes"; name: string } | { cut: string };
+/** What the utilities pass learned that `keep` names need (step 222b): each state's 0.2 name, the theme's breakpoints and containers, and how many classes 0.1 made. */
+export interface UtilityNames {
+  states: Record<string, UtilityState>;
+  breakpoints: string[];
+  containers: Record<string, string[]>;
+  /** The classes 0.1 printed for the block (counted by the table: an estimate for a palette's generated tones). */
+  classes: number;
+  /** Whether `classes` is exact (a palette with its own tones or a ladder makes classes the table cannot count). */
+  exact: boolean;
+}
+
 export interface Ctx {
   /** The 0.1 theme. */
   readonly old: Dict;
@@ -83,6 +96,13 @@ export interface Ctx {
   readonly shadesFollowModes: boolean;
   /** `--keep-tones`: every 0.1 named tone is written, read or not (Q1206). */
   readonly keepTones: boolean;
+  /** The theme is a child (`extendTheme(parent, ...patches)`, Q1231): it holds only the patches, so what the parent supplies (the default breakpoints) is not written again. */
+  readonly child: boolean;
+  /** Filled by the utilities pass: what a `keep` name needs to be rewritten. */
+  readonly utilityNames: UtilityNames;
+  readonly readded?: string[][];
+  /** The loaded 0.2 parent of a child, when it is known. */
+  readonly parent?: Dict;
   /**
    * Writes `value` at a 0.2 path. The path becomes owned: writing it again, writing above or below an owned path, or writing below a value that is not an object throws (a pass's own bug, exit 70),
    * so one pass can never silently replace another's output. `from01` is the 0.1 path the value comes from (the report's source line); without it the 0.2 path is taken as the 0.1 one, which

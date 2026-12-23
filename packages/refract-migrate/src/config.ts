@@ -10,6 +10,8 @@ import type { Message } from "@theme-registry/refract/build";
 import { OLD_ADAPTER_PACKAGES } from "./load.js";
 import type { OldConfig } from "./load.js";
 import { clone, isObj } from "./path.js";
+import { keepName } from "./passes/utilities.js";
+import type { UtilityNames } from "./types.js";
 import { unitSlots } from "./units.js";
 import type { Naming } from "./naming.js";
 import { OLD_SCOPE_SELECTOR, entryItems, isGlobalScope, liveEntry, loadParent, parentItems, planScopes, renderEntry, scopeOf } from "./scopes.js";
@@ -53,6 +55,10 @@ export interface ThemeKeys {
   rootSize?: number;
   reducedMotion?: true | "scoped";
   keep?: string[];
+  /** A target named its classes with `naming` (shortNames() or a className hook): the names 0.1 printed are not the defaults (step 222b). */
+  customNaming?: true;
+  /** A target had `content`: 0.1 trimmed utilities by scanning it. */
+  content?: true;
   /** The `unit` of length slots (`layout.spacing` -> `rem`), from the 0.1 `units` option (step 220b). */
   units?: Record<string, string>;
   /** What the targets' colour-scheme options say of the theme mode (step 221, Q1230): `bind` binds it to the OS query, `off` is `bind: false`. `lines` say where each came from. */
@@ -234,6 +240,7 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   const modePrefixes: string[] = [];
   const motion: { from: number; value: true | "scoped" }[] = [];
   const keep: string[] = [];
+  const namedBy: string[] = [];
   /** The colour-scheme option of each target that has one (`colorScheme` on css, `scheme` on styled-components): 0.1 followed the OS and took the attribute unless it was attribute-only. */
   const schemes: { from: number; label: string; key: string; sc?: true; value: "light-dark" | "blocks" | "media" | "both" | "attribute" }[] = [];
   const stop = (k: number): string => `config.adapters[${k}]`;
@@ -281,13 +288,20 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
       if (["adapter", "outDir", "name", "emit", "banner"].includes(key) || t[key] === undefined) continue;
       if (key === "keep" && Array.isArray(t[key])) {
         for (const x of t[key] as unknown[]) if (typeof x === "string" && !keep.includes(x)) keep.push(x);
-        done.push(`keep: written as utilities.keep in the theme`);
-      } else classify(path, "target", key, done);
+      } else {
+        if (key === "content") theme.content = true;
+        classify(path, "target", key, done);
+      }
     }
     // adapter options
     if (use === "styled-components" && options["language"] !== "js") inst["js"] = false;
     for (const [key, v] of Object.entries(options)) {
       if (v === undefined || key === "language") continue;
+      if (key === "naming") {
+        theme.customNaming = true;
+        namedBy.push(`${label}: ${isObj(v) && "__shortNames" in v ? "naming: shortNames()" : "a custom naming hook"}`);
+        continue;
+      }
       if (key === "classPrefix" && typeof v === "string") classPrefixes.push(v);
       if (key === "modePrefix" && typeof v === "string") modePrefixes.push(v);
       if (key === "prefix") prefixes.push({ from: k, use, value: typeof v === "string" ? v : undefined });
@@ -323,6 +337,9 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     instances.push({ use, fields: inst, from: k, ...(outAbs !== undefined && { outAbs }) });
   });
 
+  // naming: the class names the report tells are 0.1's defaults, so a target that named its classes another way printed other ones (step 222b)
+  if (namedBy.length > 0)
+    items.push(item("adapter", "config.adapters", file, `${namedBy.length === 1 ? "a target names" : "targets name"} its classes with naming: the utility class names the report tells (<was>-utilities-...) are 0.1's default names, and this theme printed others`, "read the old names from the markup or the printed CSS: 0.2's names are the catalogue's whatever naming was, and a keep name in the target's own naming is listed, not rewritten", namedBy));
   // ---- the colour scheme: 0.1's css `colorScheme: "light-dark"` and styled-components `scheme` are the theme mode's binding to the OS in 0.2 (Q1230)
   const explicit = new Set(schemes.map((x) => x.from));
   const follows = (x: (typeof schemes)[number]): boolean => x.value !== "attribute";
@@ -565,7 +582,20 @@ function usesThemeMode(tree: Dict): boolean {
 }
 
 /** The migrated theme with the keys the config held: `extends`, `queryUnit`, `rootSize` after `format`, `globals.reducedMotion`, and `utilities.keep`. A key the migrated theme already has is not replaced: it is listed. */
-export function withConfigKeys(raw: Dict, t: ThemeKeys, items: ReportItem[], file: string): Dict {
+export function withConfigKeys(raw: Dict, t0: ThemeKeys, items: ReportItem[], file: string, was = "", names?: UtilityNames): Dict {
+  // the targets' keep names the printed classes (<prefix>-utilities-md-padding-lg): each is the 0.2 class the written block can make, or is listed with why (peer variants, a palette tone 0.2 does not write, a keyword 0.2 lacks)
+  const keptNames: string[] = [];
+  const listed: { name: string; why: string }[] = [];
+  for (const n of t0.keep ?? []) {
+    // a target with its own naming printed other names: migrate reads 0.1's defaults only, so a name is never called "not a 0.1 class" here
+    const r = t0.customNaming === true ? { why: "the target names its classes with naming, so migrate cannot tell which 0.1 family this is" } : keepName(String(n), was, names, raw);
+    if ("to" in r) {
+      if (!keptNames.includes(r.to)) keptNames.push(r.to);
+    } else listed.push({ name: String(n), why: r.why });
+  }
+  const t: ThemeKeys = { ...t0 };
+  if (keptNames.length === 0) delete t.keep;
+  else t.keep = keptNames;
   const out: Dict = {};
   const put = (k: string, v: unknown): void => void Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true });
   const has = (k: string): boolean => Object.prototype.hasOwnProperty.call(raw, k);
@@ -593,7 +623,17 @@ export function withConfigKeys(raw: Dict, t: ThemeKeys, items: ReportItem[], fil
     if (k === "format") continue;
     put(k, k === "utilities" && t.keep !== undefined && keepAt(v) ? { ...(v as Dict), keep: t.keep } : k === "modes" && themeMode !== undefined && isObj(v) ? { theme: themeMode, ...v } : v);
   }
-  if (t.keep !== undefined) {
+  const keepCount = (t0.keep ?? []).length;
+  if (keepCount > 0) {
+    // counts, not the array (R-IN-8): the names rewritten are in utilities.keep, the names listed are told once per reason
+    const byWhy = new Map<string, string[]>();
+    for (const l of listed) byWhy.set(l.why, [...(byWhy.get(l.why) ?? []), l.name]);
+    const e = [...byWhy].map(([why, ns]) => `${ns.length} ${ns.length === 1 ? "name" : "names"}: ${why} (${ns.slice(0, 3).join(", ")}${ns.length > 3 ? ", ..." : ""})`);
+    items.push(item("utility", "utilities.keep", file, `the targets' keep (${keepCount} ${keepCount === 1 ? "name" : "names"}) is written as utilities.keep in 0.2's class names: ${keptNames.length} distinct ${keptNames.length === 1 ? "name" : "names"} written (counted after two 0.1 names with one 0.2 name are one), ${listed.length} listed`, "none", []));
+    if (t0.content === true && keptNames.length > 0) items.push(item("utility", "utilities.keep", file, "0.1 trimmed the utilities by scanning the target's content and kept the keep names beyond it; 0.2's keep without a content scan is an allow-list: only the names written print", "write content in the 0.2 config if the build should scan files, or list every class you use in utilities.keep", []));
+    if (listed.length > 0) items.push(item("dropped", "utilities.keep", file, `${listed.length} keep ${listed.length === 1 ? "name has" : "names have"} no 0.2 class, so ${listed.length === 1 ? "it is" : "they are"} not written`, "write the 0.2 class by hand if one exists, or remove the name from your markup", e));
+  }
+  if (t0.keep !== undefined && t0.keep.length > 0 && t.keep !== undefined) {
     if (!has("utilities")) put("utilities", { keep: t.keep });
     else if (!keepAt(raw["utilities"])) items.push(item("unmigrated", "utilities.keep", file, `the targets' keep (${JSON.stringify(t.keep)}) is not written: the theme's utilities already has keep, or is not an object`, "write utilities.keep in the theme by hand"));
   }

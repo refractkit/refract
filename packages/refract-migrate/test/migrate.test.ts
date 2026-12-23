@@ -427,11 +427,11 @@ describe("6. the review's fixes", () => {
     expect(r.status, r.stderr).toBe(1); // the check: `globals` is still 0.1's, copied as it is
     expect((JSON.parse(read(dir, "theme.json")) as { globals: { elements: { a: { color: unknown } } } }).globals.elements.a.color).toEqual({ ref: "colors.brand" });
     expect(JSON.parse(read(dir, "theme.json")).colors).toEqual({ brand: "#6d28d9" });
-    // a 0.1 helper that does more than data says so
-    const calls = temp({ "t.ts": `import { extendTheme } from "@theme-registry/refract";\nexport default extendTheme({}, {});\n` });
+    // a 0.1 helper that does more than data says so (extendTheme used to be one: since step 222 it returns the merged patches, tagged with the parent, see children.test.ts)
+    const calls = temp({ "t.ts": `import { createTheme } from "@theme-registry/refract";\nexport default createTheme({}, {});\n` });
     const bad = bin(calls, "t.ts");
     expect(bad.status).toBe(2);
-    expect(bad.stderr).toContain("extendTheme");
+    expect(bad.stderr).toContain("createTheme");
     // a config that imports 0.1's defineConfig from /build loads too
     const cfg = temp({ "c.ts": `import { defineConfig } from "@theme-registry/refract/build";\nexport default defineConfig({ raw: { colors: { brand: "#fff" } }, targets: [] });\n` });
     const c = bin(cfg, "c.ts");

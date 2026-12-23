@@ -17,6 +17,8 @@ import type { CondOpts } from "./conditions.js";
 import type { Entry, Unread } from "./recipes.js";
 import { canon, emit } from "./emit.js";
 import { combinationEntries } from "./states.js";
+import { axisValues } from "../parent-axes.js";
+import { migrateUtilities, registerUtilityStates } from "./utilities.js";
 import type { Combination } from "./states.js";
 import type { Content, Merge } from "./emit.js";
 import type { ComponentAxes, Ctx, Dict, Pass, Segment } from "../types.js";
@@ -42,6 +44,8 @@ export const components: Pass = {
     const aliases = new AliasBook([...names(ctx.old["breakpoints"], ["xs", "sm", "md", "lg", "xl"]), ...names(ctx.old["containers"])]);
     // every aria and data state the recipes read, in 0.1's order, so the alias names never depend on which recipe is read first (Q1257)
     for (const d of [...TOKEN_DOMAINS, "components"]) scanStates(isObj(ctx.old[d]) ? (ctx.old[d] as Dict)["recipes"] : undefined, aliases);
+    // and the ones the utilities name, so an alias is declared once whoever reads it (Q1233)
+    registerUtilityStates(ctx.old, aliases);
     aliases.finalize();
     // each mixin written, and the properties it sets (anywhere: base, states, when, pseudo), for the order checks of the components
     const mixinProps = new Map<string, Set<string>>();
@@ -87,9 +91,20 @@ export const components: Pass = {
       const mixins: Dict = {};
       let n = 0;
       for (const [group, items] of Object.entries(recipes)) {
+        // `null` removes (a child over a parent): the group, or one recipe of it, is `null` at its 0.2 path
+        if (items === null) {
+          mixins[group] = null;
+          n++;
+          continue;
+        }
         if (!isObj(items)) continue;
         const out: Dict = {};
         for (const [name, item] of Object.entries(items)) {
+          if (item === null) {
+            out[name] = null;
+            n++;
+            continue;
+          }
           if (!isObj(item)) continue;
           const from = [domain, "recipes", group, name];
           const variants = isObj(item["variants"]) ? item["variants"] : {};
@@ -110,7 +125,10 @@ export const components: Pass = {
             n++;
           };
           one(item, name, from);
-          for (const [v, delta] of Object.entries(variants)) if (isObj(delta)) one(rawVariant(item, delta, v), `${name}-${v}`, [...from, "variants", v]);
+          for (const [v, delta] of Object.entries(variants)) {
+            if (isObj(delta)) one(rawVariant(item, delta, v), `${name}-${v}`, [...from, "variants", v]);
+            else if (delta === null) out[`${name}-${v}`] = null;
+          }
         }
         mixins[group] = out;
       }
@@ -126,9 +144,17 @@ export const components: Pass = {
     let within = 0;
     let deltas = 0;
     for (const [comp, items] of Object.entries(isObj(groups) ? groups : {})) {
+      // `null` removes the component (a child over a parent)
+      if (items === null) {
+        ctx.set(["components", comp], null, ["components", "recipes", comp]);
+        ctx.rewrite("component");
+        continue;
+      }
       if (!isObj(items)) continue;
       const map: ComponentAxes = ctx.axes?.[comp] ?? {};
       const built = component(comp, items, map, {
+        ...(ctx.readded !== undefined && { readded: ctx.readded }),
+        ...(isObj(ctx.parent?.["components"]) && isObj((ctx.parent!["components"] as Dict)[comp]) && { parent: (ctx.parent!["components"] as Dict)[comp] as Dict }),
         mixin: (domain, ref) => {
           const p = mixinPath(domain, ref);
           return p !== undefined && mixinProps.has(p) ? p : undefined;
@@ -190,6 +216,8 @@ export const components: Pass = {
       ctx.claim(["states"]);
       ctx.item({ kind: "unmigrated", path: ["states"], what: "this 0.1 key was not read (0.1 had no top-level states)", fix: aliases.size > 0 ? "merge what you need of it into the written states by hand" : "write the 0.2 states you need by hand", entries: [JSON.stringify(ctx.old["states"])] });
     }
+    // 0.1's utilities block: its states read the aliases above, so it runs before they are written
+    migrateUtilities(ctx, aliases);
     // the aliases, in 0.1's order (core sorts those sharing one `as` in the order they are declared, Q1258), each written from the 0.1 place that first read it
     if (aliases.size > 0) {
       const out = aliases.out();
@@ -254,6 +282,10 @@ export interface Lookup {
   tokenModes: Map<string, Set<string>>;
   /** The theme's state aliases (Q1225). */
   aliases?: AliasBook;
+  /** The places a patch put a value back over a null an earlier patch wrote (0.1 replaced the parent's whole there). */
+  readded?: string[][];
+  /** This component as the child's parent has it (Q1269): its axes are the ones the child's variants are values of, and the entries reading a removed value are removed. */
+  parent?: Dict;
   /** The entries of a written mixin. */
   entries?: (path: string) => readonly Content[];
   /** Another component's group and axis map, for a `within` that reads it (Q1226). */
@@ -388,6 +420,7 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   // the entries, every recipe's: its base under the condition that selects it (a root alternative's axis value, a modifier's on), its own entries, its variants
   type Item = Content & { part: string; recipe: string; kind: "base" | "variant" | "entry" | "filled"; fields?: Record<string, string | null>; keep?: true };
   const contents: Item[] = [];
+  const nulled = new Map<string, string[]>();
   for (const r of recipes) {
     const item = items[r] as Dict;
     const part = partOf(r);
@@ -432,6 +465,16 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
       if (e.swap !== undefined) swapped.push({ e, ec });
     }
     for (const [v, delta] of Object.entries(isObj(item["variants"]) ? item["variants"] : {})) {
+      // a child's `null` on a variant removes it: the axis value is `null` (Q1232, ADR 0002 decision 11)
+      if (delta === null) {
+        const gone = axisOfVariant.get(`${r}.${v}`);
+        const from = ["components", "recipes", comp, r, "variants", v];
+        if (gone === undefined) unread.push({ from, why: `null removes the variant ${v} of ${r}, which is on no axis of the map`, fix: `add ${r}.${v} to an axis in axes.json` });
+        // a variant that is an on/off axis of its own: the axis is what goes
+        else if (gone.value === true) nulled.set(gone.axis, []);
+        else nulled.set(gone.axis, [...(nulled.get(gone.axis) ?? []), gone.value]);
+        continue;
+      }
       if (!isObj(delta)) continue;
       const a = axisOfVariant.get(`${r}.${v}`);
       const at = ["components", "recipes", comp, r, "variants", v];
@@ -622,8 +665,37 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   const order = ["root", ...[...parts.keys()].filter((p) => p !== "root")];
   const out: Dict = {};
   const axes: Dict = {};
-  for (const [a, d] of axisDecl) axes[a] = d.default === undefined ? d.values : { values: [d.default, ...d.values.filter((v) => v !== d.default)], default: d.default };
-  if (Object.keys(axes).length > 0) out["axes"] = axes;
+  // an axis is written as a map of values (`size: { $default: "md", sm: {}, md: {} }`, components/05): the content of a value stays in the entries that read it, and a child removes a value by `null` on it
+  const pAxes: Dict = isObj(look.parent?.["axes"]) ? (look.parent!["axes"] as Dict) : {};
+  const valueMap = (values: readonly (string | true)[], def: string | undefined): Dict => ({ ...(def !== undefined && { $default: def }), ...Object.fromEntries(values.filter((v) => v === def).map((v) => [String(v), {}])), ...Object.fromEntries(values.filter((v) => v !== def).map((v) => [String(v), {}])) });
+  for (const [a, d] of axisDecl) {
+    if (nulled.has(a)) continue;
+    if (look.parent !== undefined && a in pAxes) {
+      // the parent has the axis: the child declares only the values the parent lacks
+      const have = axisValues(pAxes[a]).values;
+      const added = d.values.filter((v) => !have.includes(v));
+      if (added.length > 0) axes[a] = valueMap(added, undefined);
+      continue;
+    }
+    axes[a] = d.default === undefined ? d.values : valueMap(d.values, d.default);
+  }
+  // an axis a child removes values of (a variant that is `null`, Q1232): `null` on the value, the way a token is removed (child-themes/03); the parent's entries that read the value go with it
+  for (const [a, values] of nulled) {
+    // one line for the report: the value goes with what it holds, and with every rule of the parent that reads it (core drops those with a note)
+    itemsOut.push({ kind: "done", path: ["components", comp, "axes", a], from: ["components", "recipes", comp], what: `${values.length === 0 ? `the axis ${a}` : `the axis value${values.length > 1 ? "s" : ""} ${a}=${values.join(", ")}`} ${values.length > 1 ? "are" : "is"} null: the parent's content of ${values.length === 0 ? "it" : "them"}, and any rule of the parent that reads ${values.length === 0 ? "it" : "them"}, goes with ${values.length === 0 ? "it" : "them"}`, fix: "", entries: [] });
+    if (values.length === 0) {
+      axes[a] = null;
+      continue;
+    }
+    const pa = pAxes[a];
+    const shape = Array.isArray(pa) || (isObj(pa) && Array.isArray(pa["values"]));
+    if (look.parent !== undefined && shape) {
+      // a parent that wrote the axis as a list takes the list of what stays (core removes a value by `null` only from a map of values)
+      const have = axisValues(pa);
+      const stays = have.values.filter((v) => !values.includes(v as string));
+      axes[a] = have.default !== undefined ? { values: stays, default: have.default } : stays;
+    } else axes[a] = Object.fromEntries(values.map((v) => [v, null]));
+  }
   const merges: Merge[] = [];
   const partsOut: Dict = {};
   for (const p of order) {
@@ -640,13 +712,131 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
       itemsOut.push(comboItem(c, here));
     }
     for (const u of uncovered) itemsOut.push({ kind: "check", path: here, from: u.from, what: u.text, fix: `write the entry for both, setting ${u.props.join(", ")} as ${u.winner} did in 0.1`, entries: [] });
-    const { out: content, merges: m, lost } = emit(parts.get(p)!);
+    const { out: content, merges: m, lost, values } = emit(parts.get(p)!, (a) => axisDecl.get(a)?.default !== undefined);
+    // each axis value's content: the root's directly, another part's under `parts` (ADR 0004 decision 1, Q398)
+    for (const [a, vs] of Object.entries(values))
+      for (const [v, c] of Object.entries(vs)) {
+        const axis = ((axes[a] ??= {}) as Dict);
+        const slot = ((axis[v] ??= {}) as Dict);
+        if (p === "root") Object.assign(slot, c);
+        else ((slot["parts"] ??= {}) as Dict)[p] = c;
+      }
     merges.push(...m);
     for (const l of lost) unread.push({ from: l.from, why: "vars or use in a pseudo block", fix: "move them to the part, or write the pseudo-element's declarations as css" });
     const instance = map.instances?.[p];
     partsOut[p] = { ...(instance !== undefined && { instance }), ...content };
   }
-  if (order.length === 1 && partsOut["root"] !== undefined) Object.assign(out, partsOut["root"]);
-  else out["parts"] = partsOut;
+  // `null` above a variant (a child over a parent) is `null` at the 0.2 path of what it removes: a recipe is a part, `states` and `css` stay the names they have, `responsive` is `at`; a key with no 0.2 path is listed
+  const nullParts: string[] = [];
+  const keyPath: Record<string, string> = { css: "css" };
+  for (const [name, item] of Object.entries(items)) {
+    if (item === null) {
+      nullParts.push(name);
+      continue;
+    }
+    if (!isObj(item)) continue;
+    for (const [k, v] of Object.entries(item)) {
+      if (v !== null) continue;
+      const shown = ["components", "recipes", comp, name, k];
+      // the parent's own part (a flat parent has the root in its top): `states` and `css` are nulled key by key, the parent's keys (0.2 takes null on an entry, not on the group)
+      const pPart = isObj(look.parent?.["parts"]) ? (look.parent!["parts"] as Dict)[name] : name === "root" || name === map.root ? look.parent : undefined;
+      const held = isObj(pPart) && isObj(pPart[keyPath[k] ?? k]) ? Object.keys(pPart[keyPath[k] ?? k] as Dict) : [];
+      if (keyPath[k] !== undefined && held.length > 0) {
+        const part = (partsOut[name] ??= {}) as Dict;
+        part[keyPath[k]!] = Object.fromEntries(held.map((x) => [x, null]));
+      } else
+        unread.push({ from: shown, why: `null removes ${k} of ${name} in 0.1, and 0.2 cannot remove ${k === "css" ? "css without the parent's declarations (migrate with --parent <the migrated parent>)" : `${k}: null is not accepted, and a state's block cannot be null either`}` });
+    }
+  }
+  // something an earlier patch removed and a later one wrote again: 0.1 replaced the parent's whole there, which core says with `$replace: true` on an axis value, a part or a component (Q1276)
+  let replaceComponent = false;
+  const replaceParts = new Set<string>();
+  for (const path of look.readded ?? []) {
+    if (path[0] !== "components" || path[1] !== "recipes" || path[2] !== comp) continue;
+    if (path.length === 3) replaceComponent = true;
+    else if (path.length === 4) replaceParts.add(partOf(path[3]!));
+    else if (path.length === 6 && path[4] === "variants") {
+      const v = path[5]!;
+      const a = Object.keys(pAxes).find((k) => axisValues(pAxes[k]).values.includes(v));
+      const cur = a === undefined ? undefined : (axes[a] as Dict | undefined)?.[v];
+      if (a !== undefined && isObj(cur) && isObj(pAxes[a]) && (pAxes[a] as Dict)[v] !== undefined) (axes[a] as Dict)[v] = { $replace: true, ...cur };
+    }
+  }
+  if (Object.keys(axes).length > 0) out["axes"] = axes;
+  // what a child's patch replaces or removes inside an item, against the parent's part (0.1: a `states` list replaces the parent's; `pseudo.before: null` removes the block; a variant's `states`/`css` null removes them)
+  const parentPart = (name: string): Dict | undefined => {
+    const pp = isObj(look.parent?.["parts"]) ? (look.parent!["parts"] as Dict)[name] : name === "root" || name === map.root ? look.parent : undefined;
+    return isObj(pp) ? pp : undefined;
+  };
+  for (const [name, item] of Object.entries(items)) {
+    if (!isObj(item)) continue;
+    const pp = parentPart(name);
+    const read = (partsOut[name] ?? {}) as Dict;
+    const here = new Proxy({} as Dict, { get: (_t, k: string) => read[k], set: (_t, k: string, v) => (((partsOut[name] ??= {}) as Dict)[k] = v, true), has: (_t, k: string) => k in read });
+    const cannot = (from: (string | number)[], what: string): void => void unread.push({ from, why: `${what}: core takes neither null nor $replace on a state's block, only on its declarations`, fix: "write the state with the declarations you want, or leave it" });
+    if (Array.isArray(item["states"]) && pp !== undefined && isObj(pp["states"])) {
+      // the child's list replaced the parent's in 0.1: each declaration of a parent state that the child's own state lacks is null (core cannot remove a state's block)
+      const mine = isObj(here["states"]) ? (here["states"] as Dict) : {};
+      for (const [st, blk] of Object.entries(pp["states"])) {
+        if (!isObj(blk)) continue;
+        const had = isObj(mine[st]) && isObj((mine[st] as Dict)["css"]) ? ((mine[st] as Dict)["css"] as Dict) : {};
+        const gone = isObj(blk["css"]) ? Object.keys(blk["css"]).filter((k) => !(k in had)) : [];
+        if (gone.length > 0) {
+          const states = ((here["states"] ??= {}) as Dict);
+          const into = ((states[st] ??= {}) as Dict);
+          into["css"] = { ...Object.fromEntries(gone.map((k) => [k, null])), ...(isObj(into["css"]) ? into["css"] : {}) };
+        }
+        if (Object.keys(blk).some((k) => k !== "css")) cannot(["components", "recipes", comp, name, "states"], `the ${st} state of ${name} has more than declarations (${Object.keys(blk).filter((k) => k !== "css").join(", ")}), and the child's states list replaces the parent's in 0.1`);
+      }
+    }
+    if (isObj(item["pseudo"]))
+      for (const [pn, pv] of Object.entries(item["pseudo"])) {
+        if (pv !== null) continue;
+        const pb = isObj(pp?.["pseudo"]) ? (pp!["pseudo"] as Dict)[pn] : undefined;
+        if (!isObj(pb)) {
+          unread.push({ from: ["components", "recipes", comp, name, "pseudo", pn], why: `null removes the ${pn} block of ${name} in 0.1, and the parent's is not known here`, fix: "migrate with --parent <the migrated parent>" });
+          continue;
+        }
+        const block = (((here["pseudo"] ??= {}) as Dict)[pn] ??= {}) as Dict;
+        if (isObj(pb["css"])) block["css"] = Object.fromEntries(Object.keys(pb["css"]).map((k) => [k, null]));
+        if (isObj(pb["when"]) || (Array.isArray(pb["when"]) && pb["when"].length > 0)) unread.push({ from: ["components", "recipes", comp, name, "pseudo", pn], why: `the parent's ${pn} block of ${name} has entries under conditions, which null cannot remove`, fix: "remove them by condition in the written theme" });
+      }
+    if (isObj(item["variants"]))
+      for (const [v, delta] of Object.entries(item["variants"])) {
+        if (!isObj(delta)) continue;
+        const a = Object.keys(pAxes).find((k) => axisValues(pAxes[k]).values.includes(v));
+        const pv = a === undefined ? undefined : (pAxes[a] as Dict)[v];
+        if (delta["css"] === null) {
+          if (a !== undefined && isObj(pv) && isObj(pv["css"])) {
+            const slot = ((((axes[a] ??= {}) as Dict)[v] ??= {}) as Dict);
+            slot["css"] = { ...Object.fromEntries(Object.keys(pv["css"]).map((k) => [k, null])), ...(isObj(slot["css"]) ? slot["css"] : {}) };
+          } else unread.push({ from: ["components", "recipes", comp, name, "variants", v, "css"], why: `null removes the css of ${v} in 0.1, and the parent's value is not known here`, fix: "migrate with --parent <the migrated parent>" });
+        }
+        if (delta["states"] === null) {
+          // a state's block cannot be null: each declaration of the parent's states of this value is
+          const ps = isObj(pv) && isObj(pv["states"]) ? (pv["states"] as Dict) : undefined;
+          if (ps === undefined) {
+            if (look.parent === undefined) unread.push({ from: ["components", "recipes", comp, name, "variants", v, "states"], why: `null removes the states of ${v} in 0.1, and the parent's value is not known here`, fix: "migrate with --parent <the migrated parent>" });
+          } else {
+            const slot = ((((axes[a!] ??= {}) as Dict)[v] ??= {}) as Dict);
+            const states = ((slot["states"] ??= {}) as Dict);
+            for (const [st, blk] of Object.entries(ps)) {
+              if (isObj(blk) && isObj(blk["css"])) states[st] = { css: Object.fromEntries(Object.keys(blk["css"]).map((k) => [k, null])) };
+              if (isObj(blk) && Object.keys(blk).some((k) => k !== "css")) cannot(["components", "recipes", comp, name, "variants", v, "states", st], `the ${st} state of ${v} has more than declarations`);
+            }
+          }
+        }
+        if (delta["pseudo"] === null) unread.push({ from: ["components", "recipes", comp, name, "variants", v, "pseudo"], why: `null removes the pseudo-elements of ${v} in 0.1, and 0.2 takes null on a pseudo block's declarations only`, fix: "null each declaration in the written theme" });
+      }
+  }
+  for (const n of nullParts) partsOut[n] = null;
+  if (Object.keys(axes).length > 0) out["axes"] = axes;
+  // a part the child writes nothing for is not written
+  for (const [n, v] of Object.entries(partsOut)) if (isObj(v) && Object.keys(v).length === 0 && !replaceParts.has(n) && look.parent !== undefined) delete partsOut[n];
+  for (const n of replaceParts) if (isObj(partsOut[n])) partsOut[n] = { $replace: true, ...(partsOut[n] as Dict) };
+  const rootReplaced = replaceParts.has("root") && !isObj(look.parent?.["parts"]);
+  if (order.length === 1 && partsOut["root"] !== undefined && nullParts.length === 0 && !isObj(look.parent?.["parts"])) Object.assign(out, partsOut["root"]);
+  else if (Object.keys(partsOut).length > 0 || look.parent === undefined) out["parts"] = partsOut;
+  if (replaceComponent || rootReplaced) out["$replace"] = true;
   return { out: clone(out), hoisted, swaps, withins, combos: tied, deltas, merges, unread, items: itemsOut };
 }

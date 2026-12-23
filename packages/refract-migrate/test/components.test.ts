@@ -34,16 +34,17 @@ describe("components (217)", () => {
 
   it("a root with sm/lg variants and a base class: a size axis whose default is md, each value's composition its own", () => {
     const b = c["button"];
-    expect(b["axes"]["size"]).toEqual({ values: ["md", "sm", "lg"], default: "md" });
+    // each value holds its own content (ADR 0004 decision 1, Q1274): no `when` entry for a single axis value
+    const size = b["axes"]["size"];
+    expect(size["$default"]).toBe("md");
+    expect(size["md"]).toEqual({ use: ["colors.mixins.solid.brand", "typography.mixins.button.md", "layout.mixins.padding.button"] });
+    expect(size["sm"]).toEqual({ use: ["colors.mixins.solid.brand", "typography.mixins.button.sm", "layout.mixins.padding.button"], css: { padding: "4px" } });
+    expect(size["lg"]["css"]).toEqual({ padding: "12px" });
     const root = b["parts"]["root"];
-    // a variant replaces typography: every field moves to each value, in 0.1's domain order (the default first), so a later domain still wins as in 0.1
     expect(root["use"]).toBeUndefined();
-    const at = (v: string): Dict => root["when"].find((w: Dict) => w["if"]?.["axis"]?.["size"] === v && Object.keys(w["if"]).length === 1);
-    expect(root["when"][0]["if"]).toEqual({ axis: { size: "md" } });
-    expect(at("md")["use"]).toEqual(["colors.mixins.solid.brand", "typography.mixins.button.md", "layout.mixins.padding.button"]);
-    expect(at("sm")).toMatchObject({ use: ["colors.mixins.solid.brand", "typography.mixins.button.sm", "layout.mixins.padding.button"], css: { padding: "4px" } });
+    expect((root["when"] ?? []).filter((w: Dict) => "size" in (w["if"]?.["axis"] ?? {}))).toEqual([]);
     // a value keeps only its delta: cursor equals the base's and is dropped from sm
-    expect(at("sm")["css"]["cursor"]).toBeUndefined();
+    expect(size["sm"]["css"]["cursor"]).toBeUndefined();
   });
 
   it("a modifier recipe is an on/off axis on its part", () => {
@@ -55,15 +56,14 @@ describe("components (217)", () => {
 
   it("three rootless alternatives are a root axis, what they share hoisted to the root", () => {
     const a = c["alert"];
-    expect(a["axes"]["tone"]).toEqual({ values: ["info", "warning", "danger"], default: "info" });
+    expect(a["axes"]["tone"]).toEqual({ $default: "info", info: { css: { background: "#eeeeff" } }, warning: { css: { background: "#ffee99" } }, danger: { css: { background: "#ffdddd" } } });
     expect(a["css"]).toEqual({ display: "flex", padding: "8px" });
-    expect(a["when"]).toContainEqual({ if: { axis: { tone: "danger" } }, css: { background: "#ffdddd" } });
+    expect(a["when"]).toBeUndefined();
     expect(r.rewrites["hoist"]).toBeGreaterThan(0);
   });
 
   it("a base variant is renamed plain; the default names the base class", () => {
-    expect(c["chip"]["axes"]["look"]).toEqual({ values: ["standard", "plain", "subtle"], default: "standard" });
-    expect(c["chip"]["when"]).toContainEqual({ if: { axis: { look: "plain" } }, css: { color: "black" } });
+    expect(c["chip"]["axes"]["look"]).toEqual({ $default: "standard", standard: {}, plain: { css: { color: "black" } }, subtle: { css: { color: "gray" } } });
   });
 
   it("disabled and aria-disabled with equal declarations are one entry; one state written twice is one entry; each counted", () => {
@@ -78,8 +78,8 @@ describe("components (217)", () => {
     expect(c["rail"]["parts"]["item"]).toEqual({ instance: "button", css: { marginBlockStart: "auto" } });
     expect(c["button"]["parts"]["root"]["when"]).toContainEqual({ if: { at: "md" }, css: { gap: "8px" } });
     expect(c["step"]["when"]).toEqual([{ if: { mode: { size: "sm" } }, css: { padding: "4px" } }]);
-    expect(c["tabs"]["axes"]["density"]).toEqual({ values: ["plain", "compact"], default: "plain" });
-    expect(c["tabs"]["when"]).toEqual([{ if: { axis: { density: "compact" } }, css: { gap: "2px" } }]);
+    expect(c["tabs"]["axes"]["density"]).toEqual({ $default: "plain", plain: {}, compact: { css: { gap: "2px" } } });
+    expect(c["tabs"]["when"]).toBeUndefined();
   });
 
   it("a within read is 0.2's within on the ancestor part (220a)", () => {
@@ -102,7 +102,7 @@ describe("components (217)", () => {
 
   it("a root axis default named by its 0.1 recipe takes the recipe's new name", () => {
     const out = migrate({ components: { recipes: { cards: { default: { css: { padding: "8px" } }, elevated: { css: { padding: "16px" } } } } } }, { axes: { cards: { rootAxis: { kind: ["default", "elevated"] }, rename: { default: "plain" }, defaults: { kind: "default" } } } });
-    expect(((out.raw as Dict)["components"]["cards"]["axes"]["kind"])).toEqual({ values: ["plain", "elevated"], default: "plain" });
+    expect(((out.raw as Dict)["components"]["cards"]["axes"]["kind"])).toEqual({ $default: "plain", plain: { css: { padding: "8px" } }, elevated: { css: { padding: "16px" } } });
   });
 
   it("a mode only a component condition names is declared in modes (Q1213); one a token declares is not", async () => {
@@ -130,10 +130,9 @@ describe("components (217)", () => {
       const o = migrate({ typography: { recipes: { b: { md: { fontWeight: "700" }, sm: { fontWeight: "700" } } } }, components: { recipes: { x: { root: { typography: "b.md", css: { fontWeight: "500", display: "flex" }, variants: { sm: { typography: "b.sm" } } } } } } }, { axes: { x: { root: "root", axes: { size: ["sm"] }, defaults: { size: "md" } } } });
       const r = rootOf(o);
       expect(r["css"]).toEqual({ display: "flex" });
-      expect(r["when"]).toEqual([
-        { if: { axis: { size: "md" } }, use: ["typography.mixins.b.md"], css: { fontWeight: "500" } },
-        { if: { axis: { size: "sm" } }, use: ["typography.mixins.b.sm"], css: { fontWeight: "500" } },
-      ]);
+      const size = ((o.raw as Dict)["components"]["x"]["axes"]["size"]) as Dict;
+      expect(size["md"]).toEqual({ use: ["typography.mixins.b.md"], css: { fontWeight: "500" } });
+      expect(size["sm"]).toEqual({ use: ["typography.mixins.b.sm"], css: { fontWeight: "500" } });
     });
 
     it("a field replaced under an on/off axis is listed (0.2 keeps the base's mixin under it)", () => {
@@ -143,7 +142,7 @@ describe("components (217)", () => {
 
     it("an axis of two values with no default gets plain, listed as a guess", async () => {
       const o = one({ root: { css: { display: "flex" }, variants: { sm: { css: { gap: "1px" } }, lg: { css: { gap: "3px" } } } } }, { root: "root", axes: { size: ["sm", "lg"] } });
-      expect((o.raw as Dict)["components"]["x"]["axes"]["size"]).toEqual({ values: ["plain", "sm", "lg"], default: "plain" });
+      expect((o.raw as Dict)["components"]["x"]["axes"]["size"]).toEqual({ $default: "plain", plain: {}, sm: { css: { gap: "1px" } }, lg: { css: { gap: "3px" } } });
       expect(o.items.some((i) => i.kind === "axis-guess" && i.path === "components.x.axes.size")).toBe(true);
       expect(await errorsOf(o.raw)).toEqual([]);
     });
@@ -166,12 +165,12 @@ describe("components (217)", () => {
 
     it("the delta drop compares with the merged base", () => {
       const o = one({ root: { states: [{ state: "hover", css: { outline: "none" } }, { state: "hover", css: { outline: "1px solid" } }], variants: { sm: { states: [{ state: "hover", css: { outline: "none" } }] } } } }, { root: "root", axes: { size: ["sm"] }, defaults: { size: "md" } });
-      expect(rootOf(o)["when"]).toContainEqual({ if: { state: "hover", axis: { size: "sm" } }, css: { outline: "none" } });
+      expect(((o.raw as Dict)["components"]["x"]["axes"]["size"]["sm"])["states"]["hover"]).toEqual({ css: { outline: "none" } });
     });
 
     it("a base entry targeted at a variant prints after the variant's own", () => {
       const o = one({ root: { states: [{ state: "hover", target: "sm", css: { color: "blue" } }], variants: { sm: { states: [{ state: "hover", css: { color: "black" } }] } } } }, { root: "root", axes: { size: ["sm"] }, defaults: { size: "md" } });
-      expect(rootOf(o)["when"]).toContainEqual({ if: { state: "hover", axis: { size: "sm" } }, css: { color: "blue" } });
+      expect(((o.raw as Dict)["components"]["x"]["axes"]["size"]["sm"])["states"]["hover"]).toEqual({ css: { color: "blue" } });
     });
   });
 

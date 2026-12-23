@@ -762,7 +762,7 @@ function brandWrites(theme: Dict): Reference[] {
 }
 
 /** Drop what a removed state read: a state block (its key), or the entry whose condition names it (the whole `when` entry, as the nearest `if` says). */
-function dropReaders(root: Dict, reads: readonly Reference[], messages: Message[]): void {
+function dropReaders(root: Dict, reads: readonly Reference[], messages: Message[], what: (r: Reference) => string = (r) => `the state ${JSON.stringify(r.target)}`, noun = "state"): void {
   const drops = new Map<string, Seg[]>();
   for (const r of reads) {
     const iIf = r.path.lastIndexOf("if");
@@ -772,8 +772,8 @@ function dropReaders(root: Dict, reads: readonly Reference[], messages: Message[
         msg(
           "merge.removed-condition",
           at(target),
-          `${r.key ? "this state block" : "this entry"} read the state ${JSON.stringify(r.target)}, which the child removes, so it is dropped`,
-          `keep the state in the child, or write the ${r.key ? "block" : "entry"} again for another state`,
+          `${r.key ? "this state block" : "this entry"} read ${what(r)}, which the child removes, so it is dropped`,
+          `keep the ${noun} in the child, or write the ${r.key ? "block" : "entry"} again for another ${noun}`,
         ),
       );
     drops.set(at(target), target);
@@ -833,6 +833,61 @@ function checkRemoved(parent: Dict, merged: Dict, grammar: AnyNode, messages: Me
   }
   const states = dangling.filter((x) => x.kind === "state");
   if (states.length > 0) dropReaders(merged, states, messages);
+  const axes = axisReaders(parent, merged);
+  if (axes.length > 0) dropReaders(merged, axes, messages, (r) => (r.part === undefined ? `the axis ${r.target}` : `the axis value ${r.target}: ${r.part}`), "axis value");
+}
+
+/** A component axis's values: a value map's keys, a long form's `values`, or `true` for an on/off axis. */
+function axisValues(axis: unknown): string[] {
+  if (axis === true || axis === null) return ["true"];
+  if (Array.isArray(axis)) return axis.map(String);
+  if (!isPlain(axis)) return [];
+  if (Array.isArray(axis["values"])) return axis["values"].map(String);
+  return Object.keys(axis).filter((k) => !k.startsWith("$"));
+}
+
+/**
+ * What a removed axis value leaves dangling: an axis value is a condition name, so like a removed state (ADR 0002 decision 11, Q467)
+ * the entries of that component whose condition reads it are dropped with a note. `axes.size.sm: null` drops the entries on `size: "sm"`;
+ * `axes.block: null` drops every entry on the axis `block`. A `has` or `within` read names the same component's axis (on another
+ * instance or part of it), so it is a reader too and its entry goes.
+ */
+function axisReaders(parent: Dict, merged: Dict): Reference[] {
+  const out: Reference[] = [];
+  const pc = parent["components"];
+  const mc = merged["components"];
+  if (!isPlain(pc) || !isPlain(mc)) return out;
+  for (const [name, comp] of Object.entries(mc)) {
+    const before = pc[name];
+    if (!isPlain(comp) || !isPlain(before) || !isPlain(before["axes"])) continue;
+    const now = isPlain(comp["axes"]) ? comp["axes"] : {};
+    const gone = new Map<string, Set<string> | "all">();
+    for (const [axis, def] of Object.entries(before["axes"])) {
+      if (!(axis in now)) {
+        gone.set(axis, "all");
+        continue;
+      }
+      const kept = new Set(axisValues(now[axis]));
+      const lost = axisValues(def).filter((v) => !kept.has(v));
+      if (lost.length > 0) gone.set(axis, new Set(lost));
+    }
+    if (gone.size === 0) continue;
+    const walk = (v: unknown, path: Seg[], underIf: boolean): void => {
+      if (Array.isArray(v)) v.forEach((x, i) => walk(x, [...path, i], underIf));
+      else if (isPlain(v))
+        for (const [k, x] of Object.entries(v)) {
+          if (underIf && k === "axis" && isPlain(x)) {
+            for (const [axis, value] of Object.entries(x)) {
+              const g = gone.get(axis);
+              if (g === "all" || (g !== undefined && g.has(String(value))))
+                out.push({ kind: "state", target: axis, ...(g !== "all" && { part: String(value) }), path: [...path, k, axis] });
+            }
+          } else walk(x, [...path, k], underIf || k === "if");
+        }
+    };
+    walk(comp, ["components", name], false);
+  }
+  return out;
 }
 
 // ---- mergeTheme

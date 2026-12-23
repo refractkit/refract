@@ -197,17 +197,24 @@ describe("3. every 0.1 option is rewritten or listed with core's table", () => {
     expect(config).toContain('{ use: "css", out: "./css", files: "components", banner: "/*! acme-web 1.0.0 | MIT */", forcedColors: true, minify: true },'); // outDir, emit, banner, forcedColors, minify
     for (const k of ["helpers", "guide", "preview", "trimComponents"]) expect(done(0, "target", k), `target ${k}`).toBe(true);
     expect(decision(0, "target", "content")).toBe(true);
-    for (const k of ["classPrefix", "naming", "layer", "shareVariantBase", "modePrefix"]) expect(done(0, "adapter", k), `css ${k}`).toBe(true);
+    for (const k of ["classPrefix", "layer", "shareVariantBase", "modePrefix"]) expect(done(0, "adapter", k), `css ${k}`).toBe(true);
+    // naming is not done: the class names the report tells are 0.1's defaults, one decision item names every target that set it (222b)
+    const naming = items.find((i) => i.kind === "adapter" && i.path === "config.adapters" && i.what.includes("names its classes with naming") || (i.kind === "adapter" && i.path === "config.adapters" && i.what.includes("name its classes with naming")))!;
+    expect(naming).toBeDefined();
+    expect(naming.entries.length).toBeGreaterThanOrEqual(2);
+    expect(items.some((i) => i.kind === "done" && i.entries.some((e) => e.startsWith("naming:")))).toBe(false);
     // colorScheme and scheme are the theme mode's binding since step 221 (the mixed targets here are one `adapter` item on modes.theme; the theme has no theme mode, so nothing is bound)
     expect(items.find((i) => i.kind === "adapter" && i.path === "modes.theme")!.entries).toEqual([expect.stringContaining('target 2 (sc, styled-components): scheme "attribute"'), expect.stringContaining('target 0 (css): colorScheme "light-dark"')]);
     expect(items.some((i) => i.path === at(0) && i.entries.some((e) => e.startsWith("colorFormat: 0.1 printed colours as hex")))).toBe(true);
     expect(theme["globals"]).toEqual({ reducedMotion: true }); // reducedMotion
-    expect(theme["utilities"]).toEqual({ keep: ["acme-*"] }); // keep
+    // keep: a glob is no class name 0.2 reads, so it is listed (a dropped item) and not written (222b)
+    expect(theme["utilities"]).toBeUndefined();
+    expect(items.some((i) => i.kind === "dropped" && i.path === "utilities.keep" && i.entries.some((e) => e.includes("acme-*")))).toBe(true);
     // target 1, scss
-    for (const k of ["indent", "layer", "shareVariantBase", "modePrefix", "naming"]) expect(done(1, "adapter", k), `scss ${k}`).toBe(true);
+    for (const k of ["indent", "layer", "shareVariantBase", "modePrefix"]) expect(done(1, "adapter", k), `scss ${k}`).toBe(true);
     expect(items.some((i) => i.kind === "done" && i.path === at(1) && i.entries.some((e) => e.startsWith('colorScheme: "blocks"')))).toBe(true);
     // target 2, styled-components
-    for (const k of ["helpers", "classPrefix", "naming", "modePrefix"]) expect(done(2, k === "helpers" ? "target" : "adapter", k), `sc ${k}`).toBe(true);
+    for (const k of ["helpers", "classPrefix", "modePrefix"]) expect(done(2, k === "helpers" ? "target" : "adapter", k), `sc ${k}`).toBe(true);
     expect(config).toContain('// { use: "styled-components", name: "sc", out: "./sc", forcedColors: true },'); // language: "js" writes no js: false
     // target 3, json
     for (const k of ["refs", "indent"]) expect(done(3, "adapter", k), `json ${k}`).toBe(true);
@@ -470,7 +477,7 @@ describe("6. scopes and child configs (steps 219, review Q1244-Q1248)", () => {
       "node_modules/acme-old-esm/package.json": JSON.stringify({ name: "acme-old-esm", type: "module", exports: { ".": { import: "./raw.js" } } }),
       "node_modules/acme-old-esm/raw.js": 'export const raw = { colors: { ink: "#111111" } };\n',
     };
-    const want = "migrate the parent first (refract migrate";
+    const want = "upgrade";
     for (const [fixture, spec] of [["scope-old-main.config.ts", "@acme/old"], ["scope-old-exports.config.ts", "acme-old-esm"]] as const) {
       const dir = project(fixture, { ...old, ...BASE });
       const r = migrate(dir, fixture);
@@ -479,7 +486,7 @@ describe("6. scopes and child configs (steps 219, review Q1244-Q1248)", () => {
       expect(themesOf(read(dir, "refract.config.ts")), fixture).toContain(`theme: ${JSON.stringify(spec)} }`);
       const items = itemsOf(r.stdout).filter((i) => i.kind === "unmigrated" && i.fix.startsWith(want));
       expect(items.map((i) => i.path).sort(), fixture).toEqual(["config.themes[0]", "extends"]);
-      expect(items[0]!.fix).toBe(`${want} ${spec}), and point both at its output`);
+      expect(items[0]!.fix).toBe(`upgrade ${spec} to its 0.2 release, or migrate it in its own repo, and point both at its output`);
     }
     const dir = project("scope-config-parent.config.ts", { "scope-a.config.ts": readFileSync(join(CONFIGS, "scope-a.config.ts"), "utf8"), ...BASE });
     const r = migrate(dir, "scope-config-parent.config.ts");

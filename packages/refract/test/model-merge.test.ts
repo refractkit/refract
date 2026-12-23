@@ -306,6 +306,39 @@ describe("merge errors", () => {
     expect(r.messages[0]).toMatchObject({ code: "merge.removed-read", path: "modes.tone" });
     expect(r.messages[0]!.problem).toMatch(/^the mode value tone: danger is removed, but colors\.ink\.modes\.tone\.danger/);
   });
+  it("a removed axis value drops the entries of that component that read it, each with a note (ADR 0002 d11)", () => {
+    const parent = theme({
+      components: {
+        button: {
+          css: { color: "red" },
+          axes: { size: { $default: "md", sm: { css: { fontSize: "0.875rem" } }, md: {}, lg: { css: { fontSize: "1.25rem" } } }, block: [true] },
+          when: [
+            { if: { axis: { size: "sm" } }, css: { paddingInline: "4px" } },
+            { if: { axis: { size: "sm" }, state: "hover" }, css: { opacity: 0.9 } },
+            { if: { axis: { size: "lg" } }, css: { paddingInline: "12px" } },
+            { if: { axis: { block: true } }, css: { display: "block" } },
+            { if: { within: { part: "root", axis: { size: "sm" } } }, css: { gap: "2px" } },
+          ],
+        },
+      },
+    });
+    const r = merge(parent, theme({ components: { button: { axes: { size: { sm: null }, block: null } } } }));
+    expect(r.messages.map((m) => [m.code, m.level, m.path])).toEqual([
+      ["merge.removed-condition", "note", "components.button.when[0]"],
+      ["merge.removed-condition", "note", "components.button.when[1]"],
+      ["merge.removed-condition", "note", "components.button.when[3]"],
+      ["merge.removed-condition", "note", "components.button.when[4]"],
+    ]);
+    expect(r.messages[0]!.problem).toBe("this entry read the axis value size: sm, which the child removes, so it is dropped");
+    expect(r.messages[0]!.fix).toBe("keep the axis value in the child, or write the entry again for another axis value");
+    expect(r.messages[2]!.problem).toBe("this entry read the axis block, which the child removes, so it is dropped");
+    const button = (r.theme["components"] as { button: Record<string, unknown> }).button;
+    expect(button["when"]).toEqual([{ if: { axis: { size: "lg" } }, css: { paddingInline: "12px" } }]);
+    expect(Object.keys(button["axes"] as object)).toEqual(["size"]);
+    expect(checkMerged(parent, grammar).filter((m) => m.level === "error")).toEqual([]);
+    expect(checkMerged(r.theme, grammar).filter((m) => m.level === "error")).toEqual([]);
+  });
+
   it("a removed state alias drops the entries that read it, each with a note, and the theme stays valid", () => {
     const parent = theme({
       states: { busy: [{ aria: "busy" }], open: [{ data: { state: "open" } }] },

@@ -25,11 +25,20 @@ export function namedBreakpoints(node: unknown, out: Set<string> = new Set()): S
   return out;
 }
 
-export function planBreakpoints(old: Dict): BreakpointPlan {
+/** Whether the theme's `utilities` ask for breakpoint classes (0.1's `breakpoints: true` or a list of families, on a category or a family): they name breakpoints too. */
+export function utilitiesNameBreakpoints(old: Dict): boolean {
+  const u = old["utilities"];
+  if (!isObj(u)) return false;
+  const on = (v: unknown): boolean => v === true || (Array.isArray(v) && v.length > 0);
+  return Object.values(u).some((c) => isObj(c) && (on(c["breakpoints"]) || (isObj(c["families"]) && Object.values(c["families"]).some((f) => isObj(f) && f["breakpoints"] === true))));
+}
+
+export function planBreakpoints(old: Dict, child = false): BreakpointPlan {
   const own = old["breakpoints"];
   const numbers = (o: Dict): Record<string, number> => Object.fromEntries(Object.entries(o).filter((e): e is [string, number] => typeof e[1] === "number"));
   if (isObj(own)) return { how: "written", write: { ...own }, effective: numbers(own) };
   // no key: 0.1 applied its own defaults, so a theme that names a breakpoint keeps them (Q1265); 0.2's starter set has other widths
-  if (namedBreakpoints(old).size > 0) return { how: "defaults", write: { ...DEFAULT_BREAKPOINTS }, effective: { ...DEFAULT_BREAKPOINTS } };
+  // a child has no breakpoints of its own to write: its parent's are the ones it reads
+  if (!child && (namedBreakpoints(old).size > 0 || utilitiesNameBreakpoints(old))) return { how: "defaults", write: { ...DEFAULT_BREAKPOINTS }, effective: { ...DEFAULT_BREAKPOINTS } };
   return { how: "none", write: undefined, effective: {} };
 }

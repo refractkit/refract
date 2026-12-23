@@ -10,7 +10,7 @@ import type { Ctx, Dict, Pass } from "../types.js";
 function breakpoints(ctx: Ctx): void {
   const own = ctx.old["breakpoints"];
   if (own !== undefined && !isObj(own)) return; // not a map: `carry` copies it and lists it
-  const plan = planBreakpoints(ctx.old);
+  const plan = planBreakpoints(ctx.old, ctx.child);
   if (plan.how === "none") return;
   const named = namedBreakpoints(ctx.old);
   const out: Dict = {};

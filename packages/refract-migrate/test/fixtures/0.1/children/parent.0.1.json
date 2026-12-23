@@ -1,0 +1,15 @@
+{
+  "colors": { "brand": "#6d28d9", "ink": "#111111", "promo": "#f59e0b" },
+  "layout": { "spacing": { "base": "8px", "variants": { "sm": "4px", "lg": "16px" } } },
+  "components": {
+    "recipes": {
+      "button": {
+        "root": {
+          "css": { "display": "inline-flex", "cursor": "pointer" },
+          "states": [{ "state": "disabled", "css": { "opacity": "0.5" } }],
+          "variants": { "sm": { "css": { "padding": "4px" } }, "lg": { "css": { "padding": "12px" } } }
+        }
+      }
+    }
+  }
+}
