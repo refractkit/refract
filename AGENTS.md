@@ -39,9 +39,9 @@ raw theme ──▶ format-neutral Model ──▶ adapter ──▶ CSS │ sty
 
 | Task | Read |
 | --- | --- |
-| Author a theme, consume its output, use the CLI / `emit` / DTCG | **[docs/authoring.md](docs/authoring.md)** |
-| Add a subsystem or an output adapter against the frozen contract | **[docs/extending.md](docs/extending.md)** |
-| Write a DTCG importer (`defineImporter`, Experimental) | **[docs/extending.md#writing-an-importer](docs/extending.md#writing-an-importer)** |
+| Author a theme, consume its output, use the CLI / `emit` / DTCG | **[legacy/docs-0.1/authoring.md](legacy/docs-0.1/authoring.md)** (0.1.x) |
+| Add a subsystem or an output adapter against the frozen contract | **[legacy/docs-0.1/extending.md](legacy/docs-0.1/extending.md)** (0.1.x) |
+| Write a DTCG importer (`defineImporter`, Experimental) | **[legacy/docs-0.1/extending.md#writing-an-importer](legacy/docs-0.1/extending.md#writing-an-importer)** (0.1.x) |
 | A user-facing overview / install / quickstart | **[README.md](README.md)** |
 
 ## Layout

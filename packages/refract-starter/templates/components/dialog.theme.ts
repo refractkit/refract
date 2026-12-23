@@ -1,4 +1,5 @@
-// A dialog panel: `<dialog class="st-dialog"><h2 class="st-dialog-title">…</h2><div class="st-dialog-body">…</div><div class="st-dialog-actions">…</div></dialog>`.
+// A dialog panel: `<dialog class="<prefix>-dialog"><h2 class="<prefix>-dialog-title">…</h2><div class="<prefix>-dialog-body">…</div><div class="<prefix>-dialog-actions">…</div></dialog>`.
+// `<prefix>` is your config's prefix (the app `acme-web` gets `acme`, so `acme-dialog`); `refract check --list=variables` and the manifest list every printed name.
 // The scrim is the `::backdrop` pseudo of the panel; the panel is capped at 32rem (the starter has no sizes scale, so a literal, in `rem`). `m-auto` re-centres the modal: the reset zeroes the margin the UA centres it with.
 import type { RawThemeInclude } from "@theme-registry/refract";
 

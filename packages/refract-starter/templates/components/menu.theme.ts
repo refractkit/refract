@@ -1,4 +1,5 @@
-// An action menu: `<ul class="st-menu" role="menu"><li class="st-menu-item" role="menuitem|menuitemradio|menuitemcheckbox" tabindex="-1" aria-checked="true">…</li></ul>`.
+// An action menu: `<ul class="<prefix>-menu" role="menu"><li class="<prefix>-menu-item" role="menuitem|menuitemradio|menuitemcheckbox" tabindex="-1" aria-checked="true">…</li></ul>`.
+// `<prefix>` is your config's prefix (the app `acme-web` gets `acme`, so `acme-menu`); `refract check --list=variables` and the manifest list every printed name.
 // A checked radio or checkbox item is semibold (more than a hue change) and takes Highlight colors in forced colors; the focus ring is drawn inside the item so it does not overlap its neighbours.
 import type { RawThemeInclude } from "@theme-registry/refract";
 

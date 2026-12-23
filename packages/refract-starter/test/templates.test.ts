@@ -16,9 +16,9 @@ import type { RawThemeInclude } from "@theme-registry/refract";
 
 const files: Record<(typeof templates)[number], RawThemeInclude> = { "button.theme.ts": button, "field.theme.ts": field, "card.theme.ts": card, "dialog.theme.ts": dialog, "menu.theme.ts": menu };
 // The build API takes no `include` list: that key is read by the CLI from the config file, off disk. `mergeIncludes` is the function the CLI calls on the files it read, so the test calls it on the five modules.
-const run = async () => {
+const run = async (prefix = "st") => {
   const merged = mergeIncludes({ format: 2, extends: starter }, templates.map((f) => ({ file: `src/components/${f}`, raw: files[f] })));
-  const r = await build(merged.theme, { prefix: "st", adapters: [{ use: "css" }] }, { adapters: { css } });
+  const r = await build(merged.theme, { prefix, adapters: [{ use: "css" }] }, { adapters: { css } });
   const sheet = (r.outputs["css"] as Record<string, string> | undefined)?.["theme.css"] ?? "";
   return { r, sheet, merged };
 };
@@ -77,6 +77,21 @@ describe("the starter's component templates", () => {
       for (const v of new Set([...body.matchAll(/var\((--st-color-[a-z0-9-]+)\)/g)].map((m) => m[1]!))) {
         expect(dark, `${name} reads ${v}, not redefined under [data-st-theme="dark"]`).toContain(`${v}:`);
       }
+    }
+  });
+
+  it("each header names the class and attributes the template really prints under the app's prefix (`init --starter` copies the files as they are), and never a fixed `st-`", async () => {
+    const { sheet } = await run("acme");
+    for (const f of templates) {
+      const head = readFileSync(resolve(templatesDir, f), "utf8").split("\n").filter((l) => l.startsWith("//")).join("\n");
+      expect(head, `${f}: a fixed prefix in the header`).not.toMatch(/\b(?:data-)?st-[a-z]/);
+      expect(head, `${f}: the header names the prefix`).toContain("<prefix>");
+      const named = head.replaceAll("<prefix>", "acme");
+      const classes = [...named.matchAll(/class="(acme-[a-z-]+)"/g)].map((m) => m[1]!);
+      const attrs = [...named.matchAll(/\b(data-acme-[a-z-]+)=/g)].map((m) => m[1]!);
+      expect(classes.length, `${f}: no class in the header`).toBeGreaterThan(0);
+      for (const c of classes) expect(sheet, `${f}: the header says ${c}`).toContain(`.${c}`);
+      for (const a of attrs) expect(sheet, `${f}: the header says ${a}`).toContain(a);
     }
   });
 });

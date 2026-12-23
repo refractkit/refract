@@ -2,7 +2,7 @@
  * Type-level gate for raw-theme aliases and recipe variant deltas, authored as `satisfies RawTheme`
  * (checked by `npm run typecheck`, never at runtime — see `rawTheme.satisfies.ts`).
  *
- * - The docs' "Aliases" example verbatim (docs/authoring.md): a whole-property alias, an aliased
+ * - The docs' "Aliases" example verbatim (legacy/docs-0.1/authoring.md): a whole-property alias, an aliased
  *   `base`, alias variants, an alias mode and a cross-subsystem alias variant.
  * - A semantic colour layer: `tones: false` + aliased base / variants / targeted mode, and an alias
  *   responsive `base`.

@@ -152,7 +152,7 @@ const raw = defineTheme({
 Property values can be **literals** (`"#4c6ef5"`, `16`), **references** to other tokens
 (`color: "brand.text"`), and carry **responsive / variant / target** overrides keyed on
 your breakpoints. Recipes group reusable rule-sets with **states** (`hover`, `disabled`, …).
-Full field-by-field walkthrough: **[docs/authoring.md](docs/authoring.md)**.
+Full field-by-field walkthrough: **[legacy/docs-0.1/authoring.md](legacy/docs-0.1/authoring.md)** (0.1.x).
 
 ## Adapters — the multi-format thesis
 
@@ -169,7 +169,7 @@ Core ships **zero** adapters; each is its own installable package (`npm i @theme
 
 Write your own with `defineAdapter(spec)` — you fill four primitives (`recipeName`,
 `renderRecipe`, `renderVariables`, `join`) and core supplies the rest. See
-**[docs/extending.md](docs/extending.md)** or run the `adapter-scaffold` skill.
+**[legacy/docs-0.1/extending.md](legacy/docs-0.1/extending.md)** (0.1.x) or run the `adapter-scaffold` skill.
 
 ## Build to disk (CLI)
 
@@ -280,8 +280,8 @@ ships at `schema/dtcg-profile/v1.json`.
 
 ## Documentation
 
-- **[docs/authoring.md](docs/authoring.md)** — author a theme + consume its output (the user guide).
-- **[docs/extending.md](docs/extending.md)** — write a subsystem or an adapter against the frozen contract.
+- **[legacy/docs-0.1/authoring.md](legacy/docs-0.1/authoring.md)** (0.1.x) — author a theme + consume its output (the user guide).
+- **[legacy/docs-0.1/extending.md](legacy/docs-0.1/extending.md)** (0.1.x) — write a subsystem or an adapter against the frozen contract.
 - **[docs/README.md](docs/README.md)** — the 0.2 pages (start, reference, guides); `pnpm docs:check` keeps their links, rule ids and code blocks honest.
 - **[AGENTS.md](AGENTS.md)** — orientation for AI coding agents.
 

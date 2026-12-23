@@ -1,4 +1,5 @@
-// The button: `<button class="st-button" data-st-button-kind="solid|soft">`. Two kinds, one size (density scales the padding); the user's to edit.
+// The button: `<button class="<prefix>-button" data-<prefix>-button-kind="solid|soft">`. Two kinds, one size (density scales the padding); the user's to edit.
+// `<prefix>` is your config's prefix (the app `acme-web` gets `acme`, so `acme-button`); `refract check --list=variables` and the manifest list every printed name.
 // The 1px transparent border gives the button an edge in forced colors, where backgrounds are dropped.
 import type { RawThemeInclude } from "@theme-registry/refract";
 

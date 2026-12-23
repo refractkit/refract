@@ -78,6 +78,65 @@ Each token is a CSS variable, for example in `app/globals.css` or `src/index.css
 }
 ```
 
+### Variable names
+
+<a id="rule-variable-names"></a>
+A variable's name is `--<prefix>-<kind>-<rest>`, where the kind is the one Tailwind v4 uses for the same thing (`color`,
+`font`, `text`, `spacing`, `radius`), not the theme key's name, and the path below it follows in kebab case. A name you
+can't derive from the table is in `npx refract check --list=variables`. For this theme:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#4c6ef5" },
+  typography: { fontFamily: "system-ui, sans-serif", fontSize: { base: 16, scale: "major-third" } },
+  layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } } },
+  components: {
+    card: {
+      parts: { root: { css: { padding: "1rem" } }, header: { css: { fontWeight: 600 } } },
+      axes: { tone: { plain: { css: { opacity: 1 } }, muted: { css: { opacity: 0.7 } } } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+the tokens print as:
+
+```css output
+:root {
+  --acme-color-brand: oklch(0.5896 0.2054 268.6184);
+  --acme-font: system-ui, sans-serif;
+  --acme-text: 1rem;
+  --acme-text-xs: 0.625rem;
+  --acme-text-sm: 0.8125rem;
+  --acme-text-md: 1rem;
+  --acme-text-lg: 1.25rem;
+  --acme-text-xl: 1.5625rem;
+  --acme-text-2xl: 1.9375rem;
+  --acme-spacing: 4px;
+  --acme-spacing-sm: 8px;
+  --acme-spacing-md: 16px;
+}
+```
+
+| In `theme.ts` | Prints | Rule |
+| --- | --- | --- |
+| `colors.brand` | `--acme-color-brand` | `colors` is `color`; a shade adds its label (`--acme-color-brand-700`) |
+| `typography.fontFamily` | `--acme-font` | the family has no step |
+| `typography.fontSize` (the base) | `--acme-text` | `fontSize` is `text` |
+| `typography.fontSize.lg` (a step) | `--acme-text-lg` | the step name follows |
+| `layout.spacing` (the base) | `--acme-spacing` | |
+| `layout.spacing.md` (a step) | `--acme-spacing-md` | |
+| `components.card.parts.header` | class `acme-card-header` | `<prefix>-<component>-<part>`; the `root` part is just `acme-card` |
+| `components.card.axes.tone` | attribute `data-acme-card-tone` | `data-<prefix>-<component>-<axis>`, its values as written |
+
+```html
+<article class="acme-card" data-acme-card-tone="muted">
+  <header class="acme-card-header">Title</header>
+</article>
+```
+
 ### 3. Add a component
 
 <a id="rule-first-component"></a>
@@ -178,8 +237,35 @@ the hex you wrote.
 What you see: a button in the brand blue with white text, 4px padding (the spacing value `init` wrote; set
 `layout.spacing` to 8 and it grows), and with `kind="soft"` white with blue text.
 
-A plain HTML page has no bundler: `init` adds `<link rel="stylesheet" href="/refract/theme.css">` to it, so serve the
-folder with any static server (the link is root-relative, so opening the file from disk won't load it).
+### A plain page without a bundler
+
+<a id="rule-plain-page"></a>
+A plain HTML page has no bundler, so it links the build's files itself. `init` adds the first link; serve the folder
+with any static server (the links are root-relative, so opening the file from disk won't load them). Your own sheet goes
+after the theme's, and your own script is a module:
+
+```html
+<link rel="stylesheet" href="/refract/theme.css">
+<link rel="stylesheet" href="/site.css">
+<button class="acme-button" data-acme-button-kind="soft">Save</button>
+<script type="module" src="/site.js"></script>
+```
+
+`site.css` can use the variables from [Variable names](#variable-names) and, being unlayered, wins over the theme's
+layers. In `site.js`, a script that changes colours at runtime imports `retheme` from the file the build wrote beside
+`theme.css`, `/refract/derivations.js` (it exists once the theme derives something, as a ladder does):
+
+```html
+<script type="module">
+  import { retheme } from "/refract/derivations.js";
+  retheme.apply(document, { colors: { brand: "#e8590c" } });
+</script>
+```
+
+<a id="rule-plain-page-watch"></a>
+There is no dev server in a plain page's scripts, so run `npx refract build --watch` in a second terminal while you
+edit: it rebuilds `./refract/` when the theme or the config changes, and a reload shows it. When the page needs only
+colours known at build time, [`brands`](first-hour.md#a-brand-on-a-section) needs no script at all.
 
 ## Next
 

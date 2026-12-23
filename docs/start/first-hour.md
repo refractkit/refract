@@ -134,11 +134,11 @@ build, which `refract dev` runs on every save.
 The button from getting started, with hover, a disabled look and its paint per value:
 
 ```ts theme
-import { ref } from "@refractkit/core";
+import { ref, shift } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
+  colors: { brand: { ladder: "#4c6ef5" }, brandHover: shift("colors.brand", -8), surface: "#ffffff" },
   layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } } },
   borders: { radius: { md: 8 } },
   components: {
@@ -148,7 +148,7 @@ export default {
         kind: {
           solid: {
             css: { background: ref("colors.brand"), color: ref("colors.surface") },
-            states: { hover: { css: { background: ref("colors.brand.700") } } },
+            states: { hover: { css: { background: ref("colors.brandHover") } } },
           },
           soft: {
             css: { background: ref("colors.brand.50"), color: ref("colors.brand.700") },
@@ -161,6 +161,13 @@ export default {
   },
 } satisfies RawThemeInput;
 ```
+
+<a id="rule-hover-relative"></a>
+The solid hover reads `brandHover`, the brand `shift`ed 8 lightness points darker (a negative number darkens), not a
+fixed ladder step. The seed lands on whichever shade is nearest its own lightness, so with another seed the fixed step
+`brand.700` can be the seed itself, and the hover would look the same as the rest. A `shift` is relative to the seed, so
+the hover differs for any brand colour, and in every [brand](#a-brand-on-a-section) it re-derives with the seed. A
+derivation is a token of its own: write it under `colors` and read it with `ref()`, not inside a declaration.
 
 <a id="rule-states-order"></a>
 `states` hold what changes on `hover`, `active`, `focusVisible` and the other states; they apply in a fixed order
@@ -175,6 +182,35 @@ Each axis value holds its own paint, its states included.
 <a id="rule-parts-later"></a>
 A component with more than one element names its parts (`parts: { root, icon }`); start with one part and add
 `parts` when a component needs a second.
+
+### Change a rule at a width
+
+<a id="rule-at-literal"></a>
+`at` groups what changes from a width up. A key is a breakpoint name or a literal width: `"700px"` is `min-width:
+700px`, and `"max-[700px]"` is a maximum below 700px. The two meet with no gap at 700px, and neither needs a declared
+breakpoint (`rem` and `em` widths convert at 16px):
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  layout: { spacing: { base: 4, scale: { md: 4, lg: 8 } } },
+  components: {
+    panel: {
+      css: { padding: ref("layout.spacing.md") },
+      at: {
+        "700px": { css: { padding: ref("layout.spacing.lg") } },
+        "max-[700px]": { css: { borderRadius: 0 } },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```html
+<section class="acme-panel">…</section>
+```
 
 ## The config
 
@@ -221,28 +257,80 @@ with a warning that says so, and `refract check --strict` makes that warning an 
 An adapter instance that isn't built in 0.2.0 (SCSS, styled-components, React Native, and every class-based instance under
 `strategy: "atomic"`) writes nothing and fails alone with an error naming it; the other instances still print.
 
-## Change colours at runtime
+## Brands and changing colours
+
+### A brand on a section
+
+<a id="rule-brands-key"></a>
+A section of the page in another brand colour is one `brands` entry: a name and the seeds it changes. Everything that
+follows from the seed (the shades, the hover) is derived again for it, at build time, with no script:
+
+```ts theme
+import { ref, shift } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: { ladder: "#6d28d9" }, brandHover: shift("colors.brand", -8), surface: "#ffffff" },
+  brands: { blue: { colors: { brand: "#2563eb" } } },
+  components: {
+    button: {
+      css: { border: "none", background: ref("colors.brand"), color: ref("colors.surface") },
+      states: { hover: { css: { background: ref("colors.brandHover") } } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+<a id="rule-brand-attribute"></a>
+The markup is one attribute, `data-<prefix>-brand`, on the section (or any element): everything inside reads the blue
+variables, and the rest of the page keeps the default brand.
+
+```html
+<button class="acme-button">Violet</button>
+<section data-acme-brand="blue">
+  <button class="acme-button">Blue</button>
+</section>
+```
+
+<a id="rule-brands-values-only"></a>
+A brand holds values only (seeds and tokens). A brand that changes a rule is a child theme: see `themes` in
+[the config](#the-config).
+
+### What each way costs
 
 <a id="rule-runtime-colours"></a>
-Three ways, from simplest:
+Four ways to change a colour, from the cheapest:
 
-1. **Change the theme and rebuild.** Every shade and derived colour is recomputed.
-2. **`retheme`**, for a value you only know at runtime (a tenant's brand from an API). It takes seeds, with the paths
-   a child theme uses, and recomputes everything that follows from them, with no compiler. The build writes it into
-   `@refract-theme/derivations` once the theme derives something (a ladder, a scale, a role), as the button above
-   does:
+| Way | Where it runs | Script | Which colours | Cost |
+| --- | --- | --- | --- | --- |
+| Edit the theme and rebuild | build time | none | any | a rebuild; every shade and derived colour is recomputed |
+| `brands` | build time | none, one attribute (`data-acme-brand`) | the brands you list | one block per brand in `theme.css`; the build says "a brand change rebuilds the main sheet" |
+| `live: true` and a variable set in CSS | in the browser | none | any value, in plain CSS | the shades print as relative colour over the seed's variable; a build warning (`value.live-drift`) when a shade falls outside sRGB and the browser's clipped colour drifts from the build's by more than 2.0 ΔE |
+| `retheme` | in the browser | yes: your own module and `derivations.js` | any seed, known only at runtime | about 20 kB of `derivations.js` (about 8 kB gzip) and a script; the page paints unthemed until it runs |
 
-   ```ts
-   import { retheme } from "@refract-theme/derivations";
+Pick `brands` when the colours are known when you build (a few brands, a section of a page). Pick `live` when a few
+colours change from CSS or an inline style and you want no script. Pick `retheme` when a colour arrives only at runtime
+(a tenant's brand from an API).
 
-   const remove = retheme.apply(document, { colors: { brand: "#e8590c" } });
-   ```
+<a id="rule-retheme-use"></a>
+**`retheme`** takes seeds, with the paths a child theme uses, and recomputes everything that follows from them, with no
+compiler. The build writes it into `@refract-theme/derivations` once the theme derives something (a ladder, a scale, a
+role), as the button above does:
 
-   `retheme(seeds, { selector: ".tenant" })` returns `{ css, vars }` instead: `css` is the complete rule for that
-   selector (print it in the page head for server rendering). A published theme package ships the same
-   `./derivations`, so its consumers can call `retheme` without Refract installed.
-3. **`live: true`** on a seed: its shades print as relative colour over its variable, so setting the variable in CSS
-   moves them with no script: `brand: { ladder: "#6d28d9", live: true }`.
+```ts
+import { retheme } from "@refract-theme/derivations";
+
+const remove = retheme.apply(document, { colors: { brand: "#e8590c" } });
+```
+
+`retheme(seeds, { selector: ".tenant" })` returns `{ css, vars }` instead: `css` is the complete rule for that selector
+(print it in the page head for server rendering). A published theme package ships the same `./derivations`, so its
+consumers can call `retheme` without Refract installed. On a page with no bundler, import it from `/refract/derivations.js`
+(see [a plain page](getting-started.md#a-plain-page-without-a-bundler)).
+
+<a id="rule-live-seed"></a>
+**`live: true`** on a seed prints its shades as relative colour over its variable, so setting the variable in CSS moves
+them with no script: `brand: { ladder: "#6d28d9", live: true }`, then `.blue { --acme-color-brand: #2563eb }`.
 
 <a id="rule-hand-set-seed"></a>
 Without `live`, setting a seed's variable by hand in CSS or devtools changes that variable only: none of its shades

@@ -1,4 +1,5 @@
-// A form field: `<div class="st-field"><label class="st-field-label" for="x">…</label><input class="st-field-input" id="x" aria-describedby="x-hint x-error" /><p class="st-field-hint" id="x-hint">…</p><p class="st-field-error" id="x-error">…</p></div>`.
+// A form field: `<div class="<prefix>-field"><label class="<prefix>-field-label" for="x">…</label><input class="<prefix>-field-input" id="x" aria-describedby="x-hint x-error" /><p class="<prefix>-field-hint" id="x-hint">…</p><p class="<prefix>-field-error" id="x-error">…</p></div>`.
+// `<prefix>` is your config's prefix (the app `acme-web` gets `acme`, so `acme-field`); `refract check --list=variables` and the manifest list every printed name.
 // After the user has interacted (`userInvalid`) the edge turns danger and gets a 1px inset ring in danger (an inset box-shadow, so the box does not move and forced colors still shows the border). The ring is `css` because `apply` reads shadow tokens and the starter has none for an inset ring. An app that sets `aria-invalid` adds an `invalid` entry in its copy.
 import { ref, tokens } from "@theme-registry/refract";
 import type { RawThemeInclude } from "@theme-registry/refract";
