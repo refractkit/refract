@@ -125,6 +125,21 @@ describe("ADR 0008 decision 3's both-forms table, in its CSS forms (one test per
   });
 });
 
+describe("every first-party kind prints (step 232b: integer and textTransform were refused)", () => {
+  it("the adapter lists every kind core declares", async () => {
+    const { FIRST_PARTY_KINDS } = await import("@theme-registry/refract/adapter");
+    expect([...css.capabilities.kinds].sort()).toEqual([...FIRST_PARTY_KINDS].sort());
+  });
+  it("a zIndex and a textTransform token print as variables and rules read them", async () => {
+    const { file, errors } = await run({ effects: { zIndex: { modal: 100 } }, typography: { textTransform: { caps: "uppercase" } }, components: { badge: { css: { zIndex: { ref: "effects.zIndex.modal" }, textTransform: { ref: "typography.textTransform.caps" } } } } }, { use: "css" }, "acme");
+    expect(errors).toEqual([]);
+    expect(root(file).get("--acme-z-modal")).toBe("100");
+    expect(root(file).get("--acme-text-transform-caps")).toBe("uppercase");
+    expect(file).toMatch(/z-index: ?var\(--acme-z-modal\)/);
+    expect(file).toMatch(/text-transform: ?var\(--acme-text-transform-caps\)/);
+  });
+});
+
 describe("the instance options minify and banner", () => {
   it("minify: the same rules with no whitespace and no comment; the layer statement on one line; canon-equal to the pretty sheet", async () => {
     const theme = await load("theme", "theme.ts");
@@ -216,17 +231,8 @@ describe("the examples corpus builds with no skip list (step 162's, widened)", (
   it("by name: the files that still fail, none of them for a kind or a rule this step prints; a rule over a preset's state is reported and left out, the file prints (Q949)", () => {
     if (dir === undefined) return;
     expect(failed).toEqual([
-      "effects/01-plain-values.ts: adapter.capability",
-      "effects/05-roles.ts: adapter.capability",
-      "effects/10-scales.ts: adapter.capability",
-      "effects/12-effects-mixins.ts: adapter.capability",
-      "effects/15-beast-mode.ts: adapter.capability",
       "layout/14-beast-mode.ts: build.generator-invalid, build.token-mode-adds",
-      "typography/02-type-tokens.ts: adapter.capability",
-      "typography/11-mixins.ts: adapter.capability",
       "typography/13-beast-mode.ts: build.generator-invalid, build.token-mode-adds",
-      "utilities/03-sizing-and-layout.ts: adapter.capability",
-      "utilities/15-beast-mode.ts: adapter.capability",
     ]);
   });
 });

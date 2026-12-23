@@ -1,7 +1,7 @@
 // The CSS adapter (0.2): `theme.css` (the layer statement, the `refract.tokens` block with every token, mode block, toggle and `@keyframes`, then the `@layer` blocks of the reset, the globals and the component
 // rules) and, for each island, `scopes/<brand>.css`; the instance options `minify` and `banner` (R-IN-8). A token or a rule it can't print is reported once and left out. Written against the output interface only
 // (`defineAdapter`, `core.values()`), no private hooks (ADR 0010 decision 10).
-import { defineAdapter, kebab } from "@theme-registry/refract/adapter";
+import { defineAdapter, FIRST_PARTY_KINDS, kebab } from "@theme-registry/refract/adapter";
 import type { Core, File, PrintContext, ThemeModel } from "@theme-registry/refract/adapter";
 import { layerStatement } from "./layers.js";
 import { derivationsModule } from "./derivations.js";
@@ -34,7 +34,8 @@ export type { PrintedSelector, SelectorOptions } from "./selectors.js";
 export type { StrategyContext, StrategyResult, StrategyRule } from "./strategy.js";
 
 /** The kinds this adapter prints: every first-party kind has a CSS form since step 165: a transition, an animation and a gradient print as their shorthand, a keyframes token as an `@keyframes` block (a kind with no form would fail the instance by the capability check, naming it; `skip` accepts the gap). */
-const KINDS = ["color", "length", "number", "string", "shadow", "transition", "gradient", "animation", "keyframes", "strokeStyle", "ratio", "fontFamily", "fontWeight", "lineHeight", "opacity", "time", "easing"];
+/** Every first-party token kind has a CSS form (a token of a kind core adds is printed, not refused). */
+const KINDS = [...FIRST_PARTY_KINDS];
 
 /** The instance's `banner` (a comment at the top of every file it prints, R-IN-8). `minify` is the printer's own way of writing (`emit.ts`), so it is not applied here. */
 function finish(files: readonly File[], ctx: PrintContext): readonly File[] {

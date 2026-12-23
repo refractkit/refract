@@ -172,20 +172,11 @@ describe("item 2: no rule in a layer with sub-layers", () => {
   });
   it("the corpus reached every kind of leaf", () => {
     if (dir === undefined) return;
-    // by name: the files with no model (their own build errors: the layer check cannot reach them), the files whose integer or textTransform tokens the css adapter does not print yet (the layer
-    // check ran on their model, strategyResult did not), and the preset examples whose states selector() cannot print yet (follow-up)
+    // by name: the files with no model (their own build errors: the layer check cannot reach them), and the preset examples whose states selector() cannot print yet (follow-up);
+    // integer and textTransform tokens print since step 232b
     expect(counts.skipped).toEqual([
-      "effects/01-plain-values.ts: the adapter did not run (adapter.capability, adapter.capability)",
-      "effects/05-roles.ts: the adapter did not run (adapter.capability, adapter.capability, adapter.capability, adapter.capability, adapter.capability)",
-      "effects/10-scales.ts: the adapter did not run (adapter.capability, adapter.capability, adapter.capability, adapter.capability, adapter.capability)",
-      "effects/12-effects-mixins.ts: the adapter did not run (adapter.capability, adapter.capability)",
-      "effects/15-beast-mode.ts: the adapter did not run (adapter.capability, adapter.capability, adapter.capability, adapter.capability, adapter.capability, adapter.capability, adapter.capability)",
       "layout/14-beast-mode.ts: no model (build.generator-invalid, build.token-mode-adds)",
-      "typography/02-type-tokens.ts: the adapter did not run (adapter.capability)",
-      "typography/11-mixins.ts: the adapter did not run (adapter.capability)",
       "typography/13-beast-mode.ts: no model (build.generator-invalid, build.token-mode-adds)",
-      "utilities/03-sizing-and-layout.ts: the adapter did not run (adapter.capability, adapter.capability)",
-      "utilities/15-beast-mode.ts: the adapter did not run (adapter.capability, adapter.capability)",
     ]);
     expect(counts.vocabulary).toEqual(["presets/01-one-preset.ts", "presets/02-the-conventions-preset.ts", "presets/07-a-part-names-its-library-component.ts", "presets/08-overlays-and-the-portal-host.ts", "presets/09-child-themes-and-brands.ts", "presets/10-beast-mode.ts"]);
     expect(counts.files).toBeGreaterThan(100);
