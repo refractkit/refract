@@ -1,0 +1,18 @@
+import "@/generated/css/styles.css";
+import { theme as t5 } from "~/generated/sc/theme";
+import { media as m2 } from "generated/sc/media";
+import { build } from "@theme-registry/refract/build";
+import { createCssAdapter } from "@theme-registry/refract-css";
+import { fromDTCG } from "@theme-registry/refract/dtcg";
+const th = t5;
+const a = th.classes.components.buttons;
+const b = store.getTheme().classes.colors;
+const c = themes.light.classes.layout;
+const { classes: { components, colors: cc } } = th;
+const { classes: cls3 } = createTheme(raw, { adapter: createCssAdapter() });
+const gc = th.getClass;
+const gb = th.getClass.bind(th);
+const d = settings.override({ colors: { ink: "#000" } });
+const e = components.buttons.primary;
+export const f = [a, b, c, cc, cls3, gc, gb, d, e, m2, build, fromDTCG, diffTheme(a, b), emitTheme(raw, [])];
+export const G = (prefix: string) => <div className={`${prefix}-utilities-padding-md ${PFX + "-components-buttons-primary"}`} />;

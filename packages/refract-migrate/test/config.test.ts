@@ -316,7 +316,8 @@ describe("6. the changed defaults, the prefix and the report", () => {
     expect(report.indexOf("## Done, nothing to do")).toBeGreaterThan(report.indexOf("## Decisions to make"));
     expect(report).toContain("  - units.default: rem reaches no token of this theme, so nothing is written");
     expect(report).not.toContain("- [ ] config: units");
-    expect(report.trimEnd().split("\n").slice(-1)[0]).toContain("prints into");
+    // the last section is the What was converted table (step 223b): the last line of Next steps is the one before it
+    expect(report.split("## What was converted")[0]!.trimEnd().split("\n").slice(-1)[0]).toContain("prints into");
   });
 });
 
@@ -396,14 +397,15 @@ describe("6. scopes and child configs (steps 219, review Q1244-Q1248)", () => {
       const { dir, r } = inline(sel);
       ok(r);
       expect(themesOf(read(dir, "refract.config.ts")), sel).toContain(`name: "${name}", theme: "./theme.json", route: "mode", selector: ${sel.replace(/^'(.*)'$/, "$1").includes('"') ? sel : JSON.stringify(sel.slice(1, -1))}`);
-      expect(itemsOf(r.stdout).some((i) => i.kind === "rename")).toBe(false);
+      // the renames of 0.1's files (step 223b) are not an island's class rename
+      expect(itemsOf(r.stdout).some((i) => i.kind === "rename" && !/\.(files|stamp)$|^variables$/.test(i.path))).toBe(false);
     }
     const islands: [string, string][] = [[".a.b", "a"], ["div.brand", "brand"], ["#app", "app"], ["html.acme", "acme"], [".x:not(.y)", "x"]];
     for (const [sel, name] of islands) {
       const { dir, r } = inline(JSON.stringify(sel));
       ok(r);
       expect(themesOf(read(dir, "refract.config.ts")), sel).toContain(`{ name: "${name}", theme: "./theme.json", route: "island" },`);
-      const renames = itemsOf(r.stdout).filter((i) => i.kind === "rename");
+      const renames = itemsOf(r.stdout).filter((i) => i.kind === "rename" && !/\.(files|stamp)$|^variables$/.test(i.path));
       expect(renames, sel).toHaveLength(1);
       expect(renames[0]!.entries).toEqual([`${sel} -> data-df-brand="${name}"`]);
       expect(renames[0]!.fix).toContain("change the markup");

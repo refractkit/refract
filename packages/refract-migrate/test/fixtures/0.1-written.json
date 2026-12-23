@@ -1,0 +1,176 @@
+{
+  "//": "The files a real 0.1 build wrote into a target's folder (refract build of 0.1.66 on a small theme, one target per case, in a folder of its own): the rename rows are checked against them.",
+  "cases": {
+    "css-single": {
+      "use": "css",
+      "emit": "single",
+      "files": [
+        ".refract-build.json",
+        "theme.css"
+      ]
+    },
+    "css-split": {
+      "use": "css",
+      "emit": "split",
+      "files": [
+        ".refract-build.json",
+        "styles.css",
+        "variables.css"
+      ]
+    },
+    "css-split-files": {
+      "use": "css",
+      "emit": {
+        "type": "split",
+        "file": "main.css",
+        "variables": "vars.css"
+      },
+      "files": [
+        ".refract-build.json",
+        "main.css",
+        "vars.css"
+      ]
+    },
+    "css-subsystem": {
+      "use": "css",
+      "emit": "subsystem",
+      "files": [
+        ".refract-build.json",
+        "colors.css",
+        "colors.variables.css",
+        "components.css",
+        "globals.css",
+        "layout.css",
+        "layout.variables.css",
+        "typography.variables.css",
+        "utilities.css"
+      ]
+    },
+    "css-components": {
+      "use": "css",
+      "emit": "components",
+      "files": [
+        ".refract-build.json",
+        "buttons-primary.css",
+        "buttons-secondary.css",
+        "dropdownMenu-item.css"
+      ]
+    },
+    "css-preview": {
+      "use": "css",
+      "emit": "single",
+      "flags": {
+        "preview": true
+      },
+      "files": [
+        ".refract-build.json",
+        "preview.html",
+        "theme.css"
+      ]
+    },
+    "css-guide": {
+      "use": "css",
+      "emit": "single",
+      "flags": {
+        "guide": true
+      },
+      "files": [
+        ".refract-build.json",
+        "llms.txt",
+        "manifest.json",
+        "theme.css"
+      ]
+    },
+    "scss-single": {
+      "use": "scss",
+      "emit": "single",
+      "files": [
+        ".refract-build.json",
+        "theme.scss"
+      ]
+    },
+    "scss-split": {
+      "use": "scss",
+      "emit": "split",
+      "files": [
+        ".refract-build.json",
+        "_variables.scss",
+        "styles.scss"
+      ]
+    },
+    "scss-components": {
+      "use": "scss",
+      "emit": "components",
+      "files": [
+        ".refract-build.json",
+        "buttons-primary.scss",
+        "buttons-secondary.scss",
+        "dropdownMenu-item.scss"
+      ]
+    },
+    "sc-single": {
+      "use": "styled-components",
+      "emit": "single",
+      "files": [
+        ".refract-build.json",
+        "media.ts",
+        "scheme.ts",
+        "styled.d.ts",
+        "theme.ts"
+      ]
+    },
+    "sc-split": {
+      "use": "styled-components",
+      "emit": "split",
+      "files": [
+        ".refract-build.json",
+        "global.ts",
+        "media.ts",
+        "recipes.ts",
+        "scheme.ts",
+        "styled.d.ts",
+        "theme.ts"
+      ]
+    },
+    "sc-js": {
+      "use": "styled-components",
+      "emit": "split",
+      "options": {
+        "language": "js"
+      },
+      "files": [
+        ".refract-build.json",
+        "global.js",
+        "media.js",
+        "recipes.js",
+        "scheme.js",
+        "theme.js"
+      ]
+    },
+    "sc-helpers": {
+      "use": "styled-components",
+      "emit": "split",
+      "options": {
+        "helpers": [
+          "color-math"
+        ]
+      },
+      "files": [
+        ".refract-build.json",
+        "global.ts",
+        "media.ts",
+        "recipes.ts",
+        "scheme.ts",
+        "styled.d.ts",
+        "theme.ts"
+      ]
+    },
+    "json": {
+      "use": "json",
+      "files": [
+        ".refract-build.json",
+        "theme.json"
+      ]
+    }
+  }
+}

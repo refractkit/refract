@@ -10,6 +10,7 @@ import type { Message } from "@theme-registry/refract/build";
 import { OLD_ADAPTER_PACKAGES } from "./load.js";
 import type { OldConfig } from "./load.js";
 import { clone, isObj } from "./path.js";
+import { fileMoves } from "./files.js";
 import { keepName } from "./passes/utilities.js";
 import type { UtilityNames } from "./types.js";
 import { unitSlots } from "./units.js";
@@ -30,6 +31,12 @@ export interface Instance {
   derived?: boolean;
   /** Where 0.1 wrote this target, absolute. */
   outAbs?: string;
+  /** The 0.1 target's `emit` and adapter options, and its `outDir` as written (step 223b: the renames of its files). */
+  emit?: unknown;
+  options?: Dict;
+  outDirText?: string;
+  /** `preview` and `guide` of the 0.1 target: they add files beside the adapter's own. */
+  flags?: { preview?: boolean; guide?: boolean };
 }
 
 export interface ConfigInput {
@@ -82,6 +89,12 @@ export interface ConfigResult {
   parent: ParentInfo;
   /** What 0.1 printed and what 0.2's prefix is, for the rename items of `naming.ts`. */
   naming: Naming;
+  /** The targets' `content` globs, absolute (0.1 read them from the config's folder): what `--scan` reads by default (step 223b, Q1236). */
+  contentGlobs: string[];
+  /** Where 0.1 wrote its files and where 0.2 writes in their place, absolute: the scan leaves them out. */
+  outputs: string[];
+  /** Each target's adapter and `emit`, for the names of 0.1's files an import can hold. */
+  targets: { use: string; emit: unknown; outAbs?: string; options: Dict; flags: { preview?: boolean; guide?: boolean } }[];
 }
 
 const item = (kind: ItemKind, path: string, file: string, what: string, fix: string, entries: string[] = []): ReportItem => ({ kind, path, source: { file }, what, fix, entries });
@@ -241,6 +254,7 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   const motion: { from: number; value: true | "scoped" }[] = [];
   const keep: string[] = [];
   const namedBy: string[] = [];
+  const contentGlobs: string[] = [];
   /** The colour-scheme option of each target that has one (`colorScheme` on css, `scheme` on styled-components): 0.1 followed the OS and took the attribute unless it was attribute-only. */
   const schemes: { from: number; label: string; key: string; sc?: true; value: "light-dark" | "blocks" | "media" | "both" | "attribute" }[] = [];
   const stop = (k: number): string => `config.adapters[${k}]`;
@@ -289,7 +303,11 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
       if (key === "keep" && Array.isArray(t[key])) {
         for (const x of t[key] as unknown[]) if (typeof x === "string" && !keep.includes(x)) keep.push(x);
       } else {
-        if (key === "content") theme.content = true;
+        if (key === "content") {
+          theme.content = true;
+          // 0.1 read the globs from the config's folder
+          for (const g of Array.isArray(t[key]) ? (t[key] as unknown[]) : typeof t[key] === "string" ? [t[key]] : []) if (typeof g === "string" && !contentGlobs.includes(resolve(i.inputDir, g))) contentGlobs.push(resolve(i.inputDir, g));
+        }
         classify(path, "target", key, done);
       }
     }
@@ -334,7 +352,7 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     if (changed.length > 0) items.push(item("adapter", path, file, `${label}: the output differs from 0.1's with no option to show it`, "compare the built CSS with 0.1's before you ship it", changed));
     if (done.length > 0) items.push(item("done", path, file, `${label}: ${done.length === 1 ? "this 0.1 option needs" : "these 0.1 options need"} nothing more`, "", done));
     if ((use === "css" || use === "scss" || use === "styled-components") && options["prefix"] === undefined) prefixes.push({ from: k, use, value: undefined });
-    instances.push({ use, fields: inst, from: k, ...(outAbs !== undefined && { outAbs }) });
+    instances.push({ use, fields: inst, from: k, emit, options, flags: { ...(t["preview"] !== undefined && t["preview"] !== false && { preview: true }), ...(t["guide"] !== undefined && t["guide"] !== false && { guide: true }) }, ...(outDir !== undefined && { outDirText: outDir }), ...(outAbs !== undefined && { outAbs }) });
   });
 
   // naming: the class names the report tells are 0.1's defaults, so a target that named its classes another way printed other ones (step 222b)
@@ -404,6 +422,21 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
       }
     }
   }
+
+  // the files: each target's 0.1 files and the 0.2 files in their place (ADR 0006 decision 3, ADR 0010 decisions 2-5)
+  for (const x of instances) {
+    const moves = fileMoves(x.use, x.emit, x.options ?? {}, x.fields["files"] === "components", x.flags ?? {});
+    if (moves.length === 0) continue;
+    const dir = landed(posix(relative(i.inputDir, landing.get(x) ?? defaultOut)));
+    const was = x.outDirText === undefined ? "" : `${x.outDirText.replace(/\/$/, "")}/`;
+    const label = `target ${x.from} (${typeof x.fields["name"] === "string" ? `${x.fields["name"]}, ` : ""}${x.use})`;
+    items.push(item("rename", `config.adapters[${x.from}].files`, file, `${label}: 0.1 wrote ${moves.length === 1 ? "this file" : "these files"} and 0.2 writes ${moves.length === 1 ? "this one" : "these"} in the output folder ${dir} (the config's out, with the instance's own folder under it when it names one)`, "change every import and every path that names a 0.1 file (the scan lists the ones in code, --scan); the folder is the alias @refract-theme in code", moves.map((m) => `${was}${m.was} → ${m.now === "(none)" ? "no file" : `${dir}/${m.now}`}${m.note === undefined ? "" : ` (${m.note})`}`)));
+  }
+
+  // 0.1 stamped each output folder with the build's id; 0.2 has none (ADR 0005 decision 5)
+  const stamped = instances.filter((x) => x.outDirText !== undefined);
+  if (stamped.length > 0)
+    items.push(item("rename", "config.out.stamp", file, "0.1 wrote .refract-build.json (the build's stamp) into each output folder; 0.2 writes no such file: there is no build id, and refract build --check is the freshness test (ADR 0005 decision 5)", "delete any script, ignore rule or check that reads .refract-build.json, and use refract build --check where a stale output must fail", stamped.map((x) => `${x.outDirText!.replace(/\/$/, "")}/.refract-build.json → no file`)));
 
   // prefix: the top level when every target that takes one agrees, else the CSS instances' own; a target that set none printed 0.1's default, `dt`, so it is written
   let prefix: string | undefined;
@@ -543,7 +576,7 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     ...(modePrefixes[0] !== undefined && { modePrefix: modePrefixes[0] }),
     now: resolved.config?.prefix ?? prefix ?? "df",
   };
-  return { text: lines.join("\n"), items, theme, instances, messages, next, ...(plan !== undefined && { plan }), parent: parentInfo, naming };
+  return { text: lines.join("\n"), items, theme, instances, messages, next, ...(plan !== undefined && { plan }), parent: parentInfo, naming, contentGlobs, outputs: [defaultOut, ...instances.flatMap((x) => [...(x.outAbs === undefined ? [] : [x.outAbs]), ...(landing.get(x) === undefined ? [] : [landing.get(x)!])])], targets: instances.map((x) => ({ use: x.use, emit: x.emit, options: x.options ?? {}, flags: x.flags ?? {}, ...(x.outAbs !== undefined && { outAbs: x.outAbs }) })) };
 }
 
 /** `refract build` as a script runs it: bare, through npx, pnpm (exec) or yarn, or by the library's package name. */

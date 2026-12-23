@@ -1,0 +1,5 @@
+/* an app file inside a folder 0.1 wrote to: it is read, and 0.1 did not write it */
+.btn { color: var(--dt-colors-brand); padding: var(--dt-layout-spacing-md); }
+.pad { font-size: var(--dt-typography-fontsize-sm); }
+.tone { color: var(--dt-colors-brand-dark); }
+.fine { color: var(--my-colors-brand); }

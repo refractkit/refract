@@ -1,0 +1,8 @@
+@use "sass:math";
+@use "../../generated/scss/variables" as v;
+@use "../../generated/scss/styles";
+@import '../../generated/scss/variables';
+@forward "../../generated/scss/variables";
+@use "./mine";
+.card { color: v.$dt-colors-brand; padding: var(--dt-layout-spacing-md); @extend .dt-components-buttons-primary; }
+[data-theme="dark"] .card { color: white; }

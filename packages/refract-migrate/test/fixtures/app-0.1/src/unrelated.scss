@@ -1,0 +1,3 @@
+@use "sass:math";
+@use "./mine";
+.card { @extend %base; padding: math.div(8px, 2); }

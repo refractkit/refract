@@ -44,7 +44,8 @@ describe("1. a theme of plain literal tokens", () => {
     const report = read(dir, "migrate-report.md");
     // plain tokens need no rewrite; the report says which assumption it made about the shades and that 0.2 does not generate the named tones 0.1 did (4 for each of the 2 colours, Q1181, Q1206)
     // (1 done: the container a layout always had, Q1264)
-    expect(report).toContain("0 call sites · 1 done · mechanical: 0 rewrites\n\nshades follow modes: no (0.1's default)\n");
+    // no --scan and no content globs: one line says the call sites were not read (step 223b)
+    expect(report).toContain("0 call sites · 1 done · mechanical: 0 rewrites\n\ncall sites not scanned: pass --scan\n\nshades follow modes: no (0.1's default)\n");
     expect(report).toContain("## Dropped");
     expect(report).toContain("- colors.brand: light: --<prefix>-colors-brand-light, lighter: --<prefix>-colors-brand-lighter, dark: --<prefix>-colors-brand-dark, darker: --<prefix>-colors-brand-darker\n");
     expect(report).toContain("- colors.ink: light: --<prefix>-colors-ink-light");

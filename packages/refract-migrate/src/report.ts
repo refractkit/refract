@@ -1,6 +1,7 @@
 // `migrate-report.md` (step 203 §3, Q1113; step 215a): the summary line, then the sections in order, an empty one left out. Items sort by 0.2 path, then kind, then text; the table rows by their own
 // keys. The same input gives the same bytes (no date, no machine path, no locale).
 import { byText } from "./path.js";
+import type { CoverageRow } from "./coverage.js";
 import type { ColourChange, Dropped, ItemKind, ReportItem } from "./types.js";
 
 type Section = "decisions" | "guesses" | "renames" | "calls" | "unbuilt" | "done";
@@ -46,12 +47,18 @@ export interface ReportInput {
   headline?: string;
   /** The theme's 0.1 colour utility classes read the dropped tones (they are listed under utilities.colors). */
   tonesReadByUtilities?: boolean;
+  /** What the call-site scan read (`--scan`, or the targets' `content`); `undefined` says nothing, and `false` is a run that scanned nothing: the report says to pass `--scan` (step 223b, Q1236). */
+  scan?: { files: number; hits: number; empty?: readonly string[] } | false;
+  /** The closing table of the R-IN-8 abilities the input used (step 223b, Q1237). */
+  coverage?: readonly CoverageRow[];
 }
 
 /** The text without its final full stop (the line adds its own); a `?` or `!` stays and takes none. */
 const stop = (s: string): string => s.replace(/[.\s]+$/, "");
 const end = (s: string): string => (/[?!]$/.test(s) ? s : `${s}.`);
-const sorted = (items: readonly ReportItem[]): ReportItem[] => [...items].sort((a, b) => byText(a.path, b.path) || byText(a.kind, b.kind) || byText(a.what, b.what));
+/** By 0.2 path, kind and text; the matches of a scan by row, then by file and line (numerically), so the list reads in the order of the files. */
+const sorted = (items: readonly ReportItem[]): ReportItem[] =>
+  [...items].sort((a, b) => byText(a.path, b.path) || byText(a.kind, b.kind) || (a.path.startsWith("calls.") ? byText(a.what, b.what) || byText(a.source.file ?? "", b.source.file ?? "") || (a.source.line ?? 0) - (b.source.line ?? 0) : byText(a.what, b.what)));
 const under = (path: string, base: string): boolean => path === base || path.startsWith(`${base}.`) || path.startsWith(`${base}[`);
 
 /** The section of an item. A `check` error at or under a path that still holds 0.1 grammar (an `unmigrated` key) is "not built yet", not a decision (Q1197). */
@@ -101,6 +108,13 @@ export function renderReport(r: ReportInput): string {
   summary.push(`mechanical: ${total} rewrites`);
   if (r.headline !== undefined) out.push(r.headline, "");
   out.push(summary.join(" · "), "");
+  if (r.scan === false) out.push("call sites not scanned: pass --scan", "");
+  else if (r.scan !== undefined) {
+    const others = calls.length - r.scan.hits;
+    out.push(`call sites scanned: ${r.scan.files} ${r.scan.files === 1 ? "file" : "files"}, ${r.scan.hits} ${r.scan.hits === 1 ? "match" : "matches"}${(r.scan.empty ?? []).length > 0 ? `; no file matched ${(r.scan.empty ?? []).map((g) => JSON.stringify(g)).join(", ")}` : ""}`);
+    if (calls.length > 0) out.push(`(the ${calls.length} call sites counted above are those ${r.scan.hits} matches${others > 0 ? ` and ${others} more in the same section (each distinct class found in the files is one item, listed with its places; the config and package.json raise their own)` : ""})`);
+    out.push("");
+  }
   if (r.shades !== undefined) out.push(`shades follow modes: ${r.shades}`, "");
   const list = (title: string, items: ReportItem[]): void => {
     if (items.length === 0) return;
@@ -120,7 +134,20 @@ export function renderReport(r: ReportInput): string {
     out.push("");
   }
   list("Renames", renames);
-  list("Call sites to update by hand", calls);
+  if (calls.length > 0) {
+    out.push("## Call sites to update by hand", "");
+    // a match of the scan is printed under its row's words, which are printed once; each line has the file and line, the code, and what this match says when it differs from the row's words
+    const groups = new Map<string, ReportItem[]>();
+    for (const i of calls) if (i.snippet !== undefined && i.group !== undefined) groups.set(i.path, [...(groups.get(i.path) ?? []), i]);
+    for (const [, g] of [...groups].sort((x, y) => byText(x[0], y[0]))) {
+      const row = g[0]!.group!;
+      out.push(`### ${row.was}`, "", `In 0.2: ${end(stop(row.now))} Fix: ${end(stop(g[0]!.fix))}`, "");
+      for (const i of [...g].sort((x, y) => byText(x.source.file ?? "", y.source.file ?? "") || (x.source.line ?? 0) - (y.source.line ?? 0))) out.push(`- [ ] ${i.source.file ?? ""}${i.source.line === undefined ? "" : `:${i.source.line}`} — \`${i.snippet}\`${i.detail === undefined ? "" : ` — ${i.detail}`}`);
+      out.push("");
+    }
+    const rest = calls.filter((i) => !(i.snippet !== undefined && i.group !== undefined));
+    if (rest.length > 0) out.push(...rest.flatMap(itemLines), "");
+  }
   list("Not built yet", unbuilt);
   const dropped = [...(r.dropped ?? [])].sort((a, b) => byText(a.token, b.token));
   if (dropped.length > 0) {
@@ -134,6 +161,12 @@ export function renderReport(r: ReportInput): string {
     out.push("");
   }
   if (r.next !== undefined && r.next.length > 0) out.push("## Next steps", "", ...r.next.map((l) => `- ${l}`), "");
+  if (r.coverage !== undefined && r.coverage.length > 0) {
+    const paths = (p: readonly string[]): string => `${p.length}): ${p.slice(0, 4).join(", ")}${p.length > 4 ? ` and ${p.length - 4} more` : ""}`;
+    out.push("## What was converted", "", "What the run did, by what the input used. Each row names its unit; a count is of what was written, not of what the input held. Cut means 0.2 has no form for it; not built yet means migrate copies the key as it was (or the config entry is written commented out) and lists it.", "", "| what | unit | result |", "| --- | --- | --- |");
+    for (const c of r.coverage) out.push(`| ${cell(c.ability)} | ${cell(c.unit)} | ${cell([...(c.converted > 0 ? [`${c.verb} (${c.converted})`] : []), ...(c.cut.length > 0 ? [`cut (${paths(c.cut)}`] : []), ...(c.unbuilt.length > 0 ? [`not built yet (${paths(c.unbuilt)}`] : []), ...(c.note === undefined ? [] : [c.note])].join("; "))} |`);
+    out.push("");
+  }
   while (out[out.length - 1] === "") out.pop();
   return `${out.join("\n")}\n`;
 }

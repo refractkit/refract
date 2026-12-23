@@ -1,0 +1,5 @@
+@use "sass:meta";
+@use "../../generated/scss/variables" as v;
+.a { color: $dt-colors-brand; padding: v.$dt-layout-spacing-md; }
+@include meta.load-css("../../generated/scss/styles");
+@media (min-width: $dt-breakpoints-md) { .a { padding: 0; } }

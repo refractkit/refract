@@ -1,0 +1,1 @@
+{ "projects": { "app": { "architect": { "build": { "options": { "styles": ["generated/css/styles.css", "src/styles.css"] } } } } } }

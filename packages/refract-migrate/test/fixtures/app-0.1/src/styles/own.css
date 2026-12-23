@@ -1,0 +1,5 @@
+@import "../../generated/css/variables.css";
+@import url("../../generated/sub/components.css");
+@import url(../../generated/sub/layout.css);
+.x { color: var(--dt-colors-ink); }
+.dt-components-buttons-primary.big { padding: 2rem; }

@@ -35,6 +35,12 @@ export interface ReportItem {
   fix: string;
   /** The entries a decision moves, listed under it. */
   entries: string[];
+  /** A call site's line of code (the scan, step 223b): the report prints it under the row's words, which it prints once. */
+  snippet?: string;
+  /** The row a scan match belongs to: the report prints these words once above its matches. */
+  group?: { was: string; now: string };
+  /** What this match says when it is not the row's own words (the module an import becomes, the helper a getClass call becomes). */
+  detail?: string;
 }
 
 /** A colour whose value changed by more than `--delta-e` (215b and later fill the table). */

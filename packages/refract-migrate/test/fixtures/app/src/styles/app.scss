@@ -1,0 +1,7 @@
+@use "sass:math";
+@use "./local-partial";
+@use "../out/variables" as *;
+@use "../out/theme";
+@import "rules";
+@use "refract/scss/theme";
+.card { padding: math.div(8px, 2); }
