@@ -160,15 +160,20 @@ export function overlaySources(overlay: Overlay): Sources {
   };
   return s;
 }
-/** Loads the TypeScript compiler API from the project, then from Refract's own install; "not found" is the only error that falls through. */
-export async function loadTypescriptFrom(cwd: string): Promise<Ts> {
+/** A `typescript` package that has the compiler API this CLI reads (TypeScript 7 is the native compiler and exports `version` only). */
+const hasCompilerApi = (ts: unknown): ts is Ts => typeof (ts as Partial<Ts> | undefined)?.createSourceFile === "function" && (ts as Partial<Ts>).ScriptTarget !== undefined;
+/** Loads the TypeScript compiler API from the project, then from Refract's own install; "not found" is the only error that falls through, and so is a copy with no compiler API (TypeScript 7). A project with no usable copy throws, and the callers plan without it. */
+export async function loadTypescriptFrom(cwd: string, own: () => Promise<unknown> = () => import("typescript")): Promise<Ts> {
   try {
-    return createRequire(join(cwd, "package.json"))("typescript") as Ts;
+    const here = createRequire(join(cwd, "package.json"))("typescript") as unknown;
+    if (hasCompilerApi(here)) return here;
   } catch (e) {
     if (!notFound(e)) throw e;
   }
-  const mod = (await import("typescript")) as unknown as { default?: Ts } & Ts;
-  return mod.default ?? mod;
+  const mod = (await own()) as { default?: Ts } & Ts;
+  const found = mod.default ?? mod;
+  if (!hasCompilerApi(found)) throw new Error("the typescript package here has no compiler API (TypeScript 7 ships none)");
+  return found;
 }
 const notFound = (e: unknown): boolean => {
   const code = (e as { code?: unknown }).code;

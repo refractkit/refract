@@ -702,8 +702,27 @@ function wireVite(ts: Ts | undefined, cwd: string, files: Map<string, string>, i
     items.push({ kind: "not-yet", what: `${file}: add \`${line}\` to the config (${why}; \`import { fileURLToPath } from "node:url"\`)` });
     return false;
   };
-  if (ts === undefined) return fail("TypeScript could not be loaded");
   if (/\.cts$|\.cjs$/.test(file)) return fail("a CommonJS config");
+  if (ts === undefined) {
+    // No compiler API (TypeScript 7 is the native compiler, a plain JavaScript app has none): the stock create-vite shape is edited as text, any other config is a line to add.
+    const why = Number((installedVersion(cwd, "typescript") ?? "0").split(".")[0]) >= 7 ? "TypeScript 7 has no compiler API this edit needs" : "TypeScript could not be loaded";
+    const open = /\bexport\s+default\s+defineConfig\(\s*\{/.exec(text);
+    if (open === null || /\bresolve\b|\balias\b/.test(text) || text.indexOf("defineConfig(", open.index + open[0].length) !== -1) return fail(`${why}, and the config is not the stock \`defineConfig({ … })\` shape`);
+    const st = scriptStyle(text);
+    const unit = st.unit;
+    const value = `fileURLToPath(new URL(${st.str(`./${out}`)}, import.meta.url))`;
+    const member = `resolve: { alias: { ${st.key(ALIAS)}: ${value} } },`;
+    let withAlias = `${text.slice(0, open.index + open[0].length)}${eolOf(text)}${unit}${member}${text.slice(open.index + open[0].length)}`;
+    const lines = [member];
+    if (!/\bfileURLToPath\b/.test(text)) {
+      const imp = `import { fileURLToPath } from ${st.str("node:url")}${st.semi}`;
+      withAlias = insertFirstImport(withAlias, imp);
+      lines.unshift(imp);
+    }
+    files.set(file, withAlias);
+    items.push({ kind: "edit", path: file, what: `resolve.alias: ${ALIAS} (Vite does not read tsconfig paths by itself; ${why})`, lines });
+    return true;
+  }
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const obj = viteObject(ts, sf);
   if (obj === undefined) return fail("the config is not a plain object");

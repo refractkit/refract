@@ -565,17 +565,29 @@ export default defineConfig({
     expect(existsSync(join(dir, "eslint.config.js"))).toBe(false); // the template lints with oxlint
     expect(scripts(dir)).toMatchObject({ dev: "refract dev -- vite", build: "tsc -b && vite build", prepare: SOFT, prebuild: "refract build" });
   });
-  it("create-vite react (JS, no TypeScript): everything but the Vite alias, which is printed; the CSS import is the relative one", async () => {
+  it("create-vite react (JS, no TypeScript): the stock Vite config gets the alias by a text edit, so the CSS import is the alias form (step 225a)", async () => {
     const dir = project({}, { fixture: "cv-react", link: true });
     const r = await run(dir, ["init"], { noTypescript: true });
     expect(r.code, r.out + r.err).toBe(0);
-    expect(todoLines(r.out)).toHaveLength(1);
-    expect(todoLines(r.out)[0]).toContain('vite.config.js: add `resolve.alias["@refract-theme"] = fileURLToPath(new URL("./refract", import.meta.url))`');
-    expect(rd(dir, "src/main.jsx").split("\n")[0]).toBe("import '../refract/theme.css'");
+    expect(todoLines(r.out)).toHaveLength(0);
+    const cfg = rd(dir, "vite.config.js");
+    expect(cfg).toContain("import { fileURLToPath } from 'node:url'");
+    expect(cfg).toContain("resolve: { alias: { '@refract-theme': fileURLToPath(new URL('./refract', import.meta.url)) } },");
+    expect(cfg).toContain("plugins: [react()]");
+    expect(rd(dir, "src/main.jsx").split("\n")[0]).toBe("import '@refract-theme/theme.css'");
     expect(existsSync(join(dir, "eslint.config.js"))).toBe(false);
-    expect(rd(dir, "vite.config.js")).toBe(readFileSync(join(FIXTURES, "cv-react", "vite.config.js"), "utf8"));
     expect(scripts(dir)["dev"]).toBe("refract dev -- vite");
     expect(rd(dir, "package.json").endsWith("}\n")).toBe(true);
+  });
+  it("a Vite config that is not the stock shape is a printed line; with TypeScript 7 it names TypeScript 7 (step 225a)", async () => {
+    const dir = project({}, { fixture: "cv-react", link: true });
+    writeFileSync(join(dir, "vite.config.js"), "import react from '@vitejs/plugin-react'\nexport default { plugins: [react()] }\n");
+    mkdirSync(join(dir, "node_modules", "typescript"), { recursive: true });
+    writeFileSync(join(dir, "node_modules", "typescript", "package.json"), '{"name":"typescript","version":"7.1.2"}');
+    const r = await run(dir, ["init"], { noTypescript: true });
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(todoLines(r.out)[0]).toContain("TypeScript 7 has no compiler API this edit needs");
+    expect(rd(dir, "src/main.jsx").split("\n")[0]).toBe("import '../refract/theme.css'");
   });
   it("every real template is idempotent: a second run lists everything present and writes nothing", async () => {
     for (const [fixture, hooks] of [["cna-ts", {}], ["cna-js", { noTypescript: true }], ["cv-react-ts", {}], ["cv-react", { noTypescript: true }]] as const) {
@@ -1456,5 +1468,51 @@ describe("10. more wiring (step 198b): Jest, unlayered app rules, .dockerignore,
       expect(todoLines(s.out).some((l) => l.includes("Storybook (.storybook/main)"))).toBe(true);
       expect(todoLines(s.out).some((l) => l.includes("Metro (metro.config)"))).toBe(true);
     });
+  });
+});
+
+// ---- step 225a (M1.T8.S8a): a project whose `typescript` is the native TypeScript 7, which exports no compiler API ----
+describe("8. typescript 7 in the project", () => {
+  /** What `typescript@7` puts in `node_modules`: a package whose entry exports `version` and nothing else. */
+  const ts7 = (dir: string): void => {
+    mkdirSync(join(dir, "node_modules", "typescript"), { recursive: true });
+    writeFileSync(join(dir, "node_modules", "typescript", "package.json"), '{"name":"typescript","version":"7.1.2","main":"index.js"}');
+    writeFileSync(join(dir, "node_modules", "typescript", "index.js"), 'module.exports = { version: "7.1.2", versionMajorMinor: "7.1" };\n');
+  };
+  it("loadTypescriptFrom skips a project copy with no compiler API and takes Refract's own when that has one", async () => {
+    const dir = project({ "package.json": '{"name":"acme-web"}' });
+    ts7(dir);
+    const { loadTypescriptFrom } = await import("../../src/cli/fix");
+    const found = await loadTypescriptFrom(dir);
+    expect(typeof found.createSourceFile).toBe("function");
+    expect(found.version).not.toBe("7.1.2");
+  });
+  it("loadTypescriptFrom throws when neither the project's copy nor the fallback has the compiler API", async () => {
+    const dir = project({ "package.json": '{"name":"acme-web"}' });
+    ts7(dir);
+    const { loadTypescriptFrom } = await import("../../src/cli/fix");
+    await expect(loadTypescriptFrom(dir, async () => ({ version: "7.1.2" }))).rejects.toThrow(/no compiler API/);
+    await expect(loadTypescriptFrom(dir, async () => ({ version: "7.1.2" }))).rejects.not.toThrow(/install typescript/);
+  });
+  it("init --starter on a Vite app whose project TypeScript is 7 uses the fallback compiler: the alias is added and the CSS import is the alias form (fails without the loader change)", async () => {
+    const dir = project({}, { fixture: "cv-react-ts", link: true });
+    ts7(dir);
+    const r = await run(dir, ["init", "--starter"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(r.out + r.err).not.toContain("internal error");
+    expect(todoLines(r.out)).toEqual([]);
+    expect(rd(dir, "vite.config.ts")).toContain("@refract-theme");
+    expect(rd(dir, "src/main.tsx").split("\n")[0]).toBe("import '@refract-theme/theme.css'");
+  });
+  it("init --starter on a Vite app with no usable compiler at all finishes by text edits: the CSS import and the alias in the stock config", async () => {
+    const dir = project({}, { fixture: "cv-react-ts", link: true });
+    ts7(dir);
+    const r = await run(dir, ["init", "--starter"], { noTypescript: true });
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(todoLines(r.out)).toEqual([]);
+    expect(existsSync(join(dir, "refract", "theme.css"))).toBe(true);
+    const cfg = rd(dir, "vite.config.ts");
+    expect(cfg).toContain("resolve: { alias: { '@refract-theme': fileURLToPath(new URL('./refract', import.meta.url)) } },");
+    expect(rd(dir, "src/main.tsx").split("\n")[0]).toBe("import '@refract-theme/theme.css'");
   });
 });
