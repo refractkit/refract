@@ -51,8 +51,8 @@ export const readPackageName = (cwd: string): { name?: string } | undefined => {
 export const SHORT_NAMES = ["css", "scss", "styled-components", "json", "dtcg", "react-native", "swift", "kotlin"];
 /** What an adapter name stands for, in the order it is tried: a short name is `@refractkit/<name>`, then 0.1's name; a path or a package name is itself. */
 export const adapterPackages = (use: string): string[] => (SHORT_NAMES.includes(use) ? [`@refractkit/${use}`, `@theme-registry/refract-${use}`] : [use]);
-/** The package a person can install for a short name today (0.2's names are not published). */
-export const installable = (use: string): string => (SHORT_NAMES.includes(use) ? `@theme-registry/refract-${use}` : use);
+/** The package a person installs for an adapter: the first of `adapterPackages` (a short name is `@refractkit/<name>`), so a message's `problem` and `fix` name one spelling. */
+export const installable = (use: string): string => adapterPackages(use)[0]!;
 
 /** The file a package folder loads as: its `exports["."]` under the conditions in `order`, else `module`, `main`, `index.js`. */
 export function entryOf(dir: string, order: readonly string[] = ["import", "node", "default", "require"]): string | undefined {

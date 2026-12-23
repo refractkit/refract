@@ -39,6 +39,19 @@ export function borderProperty(as: string, side: string | undefined, aspect: str
   if (as === "outline") return `outline${cap}`;
   return side !== undefined ? `border${SIDE[side] ?? side.charAt(0).toUpperCase() + side.slice(1)}${cap}` : `border${cap}`;
 }
+/**
+ * The token a recipe field's value names, in the written theme: `base` is the token itself, any other value one of its variants. 0.1's `effects.transitions` is 0.2's `animation.transitions` when the domains pass moved it
+ * (its base is the group's own value there), and stays where it was when it did not.
+ */
+export function fieldToken(paths: ReadonlySet<string>, domain: string, field: string, v: string): string | undefined {
+  let token = FIELD_TOKEN[domain]?.[field];
+  if (token === undefined) return undefined;
+  if (token === "effects.transitions" && !paths.has(token) && paths.has("animation.transitions")) token = "animation.transitions";
+  if (v === "base") return paths.has(token) ? token : undefined;
+  const cand = `${token}.${v}`;
+  return paths.has(cand) ? cand : undefined;
+}
+
 export const BORDER_ASPECTS = ["width", "style", "offset", "radius", "color"];
 
 /** Every token path the written theme holds, generated ones included (ladder steps, scale steps, harmony members and their ladders, children). */
@@ -101,11 +114,7 @@ export function fieldReader(tree: Dict, old: Dict): FieldReader {
     token(domain, field, v) {
       // a borders recipe's colour is already a token path
       if (domain === "borders" && field === "color") return v.startsWith("colors.") ? renamed(v) : undefined;
-      const token = FIELD_TOKEN[domain]?.[field];
-      if (token === undefined) return undefined;
-      if (v === "base") return paths.has(token) ? token : undefined;
-      const cand = `${token}.${v}`;
-      return paths.has(cand) ? cand : undefined;
+      return fieldToken(paths, domain, field, v);
     },
   };
 }

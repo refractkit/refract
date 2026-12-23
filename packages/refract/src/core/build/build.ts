@@ -1072,7 +1072,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       if (adapter === undefined) {
         const pkg = packageOf(use);
         return void found.push(
-          msg("adapter.not-installed", at, `the adapter ${quote(use)} is not installed (the package is ${pkg}): the instance ${instance.name} writes nothing`, `install ${pkg} (npm install ${pkg}), or run refract init --adapter ${use} to add it; remove the instance to build without it`),
+          msg("adapter.not-installed", at, `the adapter ${quote(use)} is not installed (the package is ${pkg}): the instance ${instance.name} writes nothing`, `install ${pkg} (npm install -D ${pkg}), or run refract init --adapter ${use} to add it; remove the instance to build without it`),
         );
       }
       if (!isDefined(adapter)) return void found.push(msg("adapter.failed", at, `the instance ${instance.name} is not made by defineAdapter`, 'wrap the adapter in defineAdapter({ name, capabilities, print }) from "@refractkit/core/adapter"'));

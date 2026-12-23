@@ -33,7 +33,7 @@ import { childExtends } from "./scopes.js";
 import { DEFAULT_DELTA_E, MigrateUsageError, migrate } from "./migrate.js";
 import { coverage } from "./coverage.js";
 import { oldFileNames, wroteName } from "./files.js";
-import { itemLines, orderItems, renderReport } from "./report.js";
+import { itemLines, orderItems, renderReportParts } from "./report.js";
 import { manifestFactsOf, scan, variableRenames } from "./scan.js";
 import type { ManifestFacts } from "./scan.js";
 import type { AxisMap, ColourChange, Dict, ReportItem } from "./types.js";
@@ -800,7 +800,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
   const ordered = orderItems(items);
   const callsListed = ordered.filter((x) => x.kind === "call-site" && true).length;
   const rows = coverage({ old: loaded.data, raw, rewrites: rewritesAll, items: ordered, ...(kids.length > 0 && { children: kids.length }), ...(configFacts !== undefined && { config: configFacts }), ...(loaded.child === true && { child: true }), ...(scanned !== undefined && { scan: { files: scanned.files, listed: callsListed } }), renamed: ordered.filter((x) => x.kind === "rename" && x.path.endsWith(".files")).reduce((n, x) => n + x.entries.filter(realRename).length, 0) });
-  const report = renderReport({ file: named, items: ordered, scan: scanned === undefined ? false : { files: scanned.files, hits: scanned.hits, empty: scanned.empty }, coverage: rows, colours: coloursAll, rewrites: rewritesAll, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped, shades: result.shades, next, ...(result.headline !== undefined && { headline: result.headline }), ...(result.tonesReadByUtilities === true && { tonesReadByUtilities: true }) });
+  const { text: report, summary: reportSummary } = renderReportParts({ file: named, items: ordered, scan: scanned === undefined ? false : { files: scanned.files, hits: scanned.hits, empty: scanned.empty }, coverage: rows, colours: coloursAll, rewrites: rewritesAll, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped, shades: result.shades, next, ...(result.headline !== undefined && { headline: result.headline }), ...(result.tonesReadByUtilities === true && { tonesReadByUtilities: true }) });
   const text = themeText(raw, format, format === "ts" ? corePackage() : "");
   const written: string[] = [];
   const files: (readonly [string, string, string])[] = [[outPath, out, text], ...kids.map((k) => [k.outPath, k.out, k.text] as const), [reportPath, reportShown, report], ...(configText === undefined ? [] : [[configPath, configShown, configText] as const]), ...(scanned === undefined ? [] : [[classesPath, shownPath(o.cwd, classesPath), `${JSON.stringify({ classes: scanned.classes, variables: scanned.variables }, null, 2)}\n`] as const])];
@@ -816,7 +816,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
   if (!inside(realpathSync(projectRoot(o.cwd)), realpathSync(dirname(outPath)))) messages.push({ code: "migrate.outside-project", level: "note", path: "", problem: `${out} is outside the project folder (${shownPath(o.cwd, projectRoot(o.cwd))})`, file: out });
   // a theme core could not check is not "0 errors": the first line says so and the run exits 1
   const unchecked = childParent?.checked === false;
-  const lines = [...(unchecked ? [`the written theme was not checked: its parent is not a 0.2 theme core can read here (see the report)`] : []), ...(result.headline !== undefined ? [result.headline] : []), `wrote ${out} (${Buffer.byteLength(text)} bytes)${kids.map((k) => `, ${k.out}`).join("")} and ${reportShown}${configText === undefined ? "" : ` and ${configShown}`}${scanned === undefined ? "" : ` and ${shownPath(o.cwd, classesPath)}`} from ${shown}`, ...(removedClasses ? [`removed ${shownPath(o.cwd, classesPath)} from an earlier run (this run scanned nothing)`] : []), report.split("\n")[2]!];
+  const lines = [...(unchecked ? [`the written theme was not checked: its parent is not a 0.2 theme core can read here (see the report)`] : []), ...(result.headline !== undefined ? [result.headline] : []), `wrote ${out} (${Buffer.byteLength(text)} bytes)${kids.map((k) => `, ${k.out}`).join("")} and ${reportShown}${configText === undefined ? "" : ` and ${configShown}`}${scanned === undefined ? "" : ` and ${shownPath(o.cwd, classesPath)}`} from ${shown}`, ...(removedClasses ? [`removed ${shownPath(o.cwd, classesPath)} from an earlier run (this run scanned nothing)`] : []), reportSummary];
   const errorsIn = (f: string): boolean => messages.some((m) => m.level === "error" && m.file === f);
   if (errorsIn(out)) lines.push(`the written theme has check errors: see ${reportShown}`);
   for (const k of kids) if (errorsIn(k.out)) lines.push(`the written child theme ${k.out} has check errors: see ${reportShown}`);

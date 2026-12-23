@@ -12,7 +12,7 @@
 // nothing is guessed. `{ external: "--x" }` is `{ var: "--x", ... }` (Q468); a path-form external stays (the parent's renames are not known).
 import { formatPath, isObj } from "../path.js";
 import { renamesOf } from "./values-colour.js";
-import { FIELD_TOKEN, NOT_FIELDS, tokenPaths } from "./recipe-fields.js";
+import { fieldToken, NOT_FIELDS, tokenPaths } from "./recipe-fields.js";
 import { TOKEN_DOMAINS } from "./domains.js";
 import type { Ctx, Dict, Pass, Segment } from "../types.js";
 
@@ -24,7 +24,12 @@ export const references: Pass = {
   run(ctx: Ctx) {
     const tree = ctx.tree;
     const paths = tokenPaths(tree);
-    const renames = [...renamesOf(ctx.old)].sort((a, b) => b[0].length - a[0].length);
+    const renameTable = renamesOf(ctx.old);
+    // the domains pass moved 0.1's `effects.transitions` to `animation.transitions`: a reference to it, or to one of its variants, follows
+    const effects = ctx.old["effects"];
+    const anim = tree["animation"];
+    if (isObj(effects) && "transitions" in effects && isObj(anim) && "transitions" in anim && !(isObj(tree["effects"]) && "transitions" in tree["effects"])) renameTable.set("effects.transitions", "animation.transitions");
+    const renames = [...renameTable].sort((a, b) => b[0].length - a[0].length);
     const renamed = (s: string): string => {
       for (const [from, to] of renames) if (s === from || s.startsWith(`${from}.`)) return to + s.slice(from.length);
       return s;
@@ -130,11 +135,7 @@ export const references: Pass = {
     const tokenField = (domain: string, field: string, v: string): string | undefined => {
       // a borders recipe's colour is already a token path
       if (domain === "borders" && field === "color") return v.startsWith("colors.") && renamed(v) !== v ? renamed(v) : undefined;
-      const token = FIELD_TOKEN[domain]?.[field];
-      if (token === undefined) return undefined;
-      if (v === "base") return paths.has(token) ? token : undefined;
-      const cand = `${token}.${v}`;
-      return paths.has(cand) ? cand : undefined;
+      return fieldToken(paths, domain, field, v);
     };
 
     for (const [key, value] of Object.entries(tree)) {

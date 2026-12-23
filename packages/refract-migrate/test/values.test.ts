@@ -281,7 +281,7 @@ describe("5. tokens that are not colours", () => {
     for (const [k, v] of Object.entries({ xs: 4, sm: 8, md: 16, lg: 24 })) expect(px(b.css, `--df-spacing-${k}`), k).toBe(v);
     for (const [k, v] of Object.entries({ xs: 100, sm: 200, md: 400 })) expect(px(b.css, `--df-sizes-${k}`), k).toBe(v);
     expect(r.rewrites).toMatchObject({ ramp: 3, responsive: 2, modes: 2 });
-    expect(r.rewrites["ladder"]).toBeGreaterThan(0);
+    expect(r.rewrites["variant"]).toBeGreaterThan(0);
   });
   it("a token with a variant that is a structure, or a base that is one, is left to the copy and listed (layout's container is the structures pass's since 220b, never a token)", () => {
     const out = migrate({ layout: { container: { base: "fixed", variants: { narrow: { base: "fixed", maxWidth: "md" } } }, spacing: { base: 4, variants: { a: 1 } } }, effects: { shadow: { base: { offsetX: 0 }, variants: { s: { offsetX: 1 } } } } });
@@ -337,7 +337,7 @@ describe("7. the command", () => {
       expect(r.code, `${name}: ${r.out}${r.err}`).toBe(0);
       const report = readFileSync(join(dir, "migrate-report.md"), "utf8");
       expect(report).toContain("## Mechanical rewrites");
-      expect(report).toContain("| ladder |");
+      expect(report).toContain(name === "values-tokens" ? "| variant |" : "| ladder |");
       // every error of core's check would be an item
       expect(report).not.toContain("check:");
     }

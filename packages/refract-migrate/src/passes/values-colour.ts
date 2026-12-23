@@ -162,7 +162,7 @@ function namedTones(name: string, o: Dict, variants: Dict, env: ColourEnv, acc: 
       const fromPrev = prev !== undefined && prev in variants && literalVariant(variants[prev]);
       const shift = fromPrev ? step : step * (i + 1);
       kids[tone] = { ref: `colors.${name}${fromPrev ? `.${prev}` : ""}`, modifiers: [{ shift }] };
-      acc.count("ladder");
+      acc.count("variant");
     });
   }
   if (dropped.length > 0) acc.dropped.push({ token: `colors.${name}`, names: dropped });
@@ -271,7 +271,7 @@ function palette(name: string, o: Dict, env: ColourEnv): Handled | undefined {
     kids[k] = kid.value;
     for (const [e, ev] of Object.entries(kid.extras)) extraKids[`${k}-${e}`] = ev;
     changed = true;
-    acc.count("ladder");
+    acc.count("variant");
   }
   Object.assign(kids, extraKids);
 

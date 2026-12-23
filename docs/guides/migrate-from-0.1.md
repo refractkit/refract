@@ -239,7 +239,7 @@ kinds are [listed in the reference](../reference/dtcg-and-migrate.md#rule-migrat
 | Not built yet | what `migrate` copied as it was or could only partly read, because its rewrite isn't built: every `unmigrated` item (a key `carry` copied, a structured token's variants, containers, a partly read colour, states) and the `scoped-rules` items | Rewrite it by hand in the 0.2 grammar; see [below](#keys-migrate-does-not-rewrite-yet) |
 | Dropped | 0.1 named tones nothing in the theme reads: 0.2 generates nothing unless asked | Write them again with `--keep-tones`, or by hand, if anything outside the theme reads their variable |
 | Mechanical rewrites | the count of what was rewritten without asking | Nothing; the [rewrites](../reference/dtcg-and-migrate.md#rule-migrate-mechanical) are listed in the reference |
-| Next steps | what to delete and uninstall once the move is done | Do them last |
+| Next steps | what to delete and uninstall once the move is done, and the `npm install -D @refractkit/<adapter>` for each adapter the written config names that is not installed | Do them last |
 | What was converted | the coverage table: one row per kind of 0.1 feature the input used, with what became of it | Read it to see that nothing is missing |
 
 <a id="rule-migrate-guide-decisions"></a>
@@ -317,14 +317,14 @@ In 0.2: the component's helper from the manifest: button.root({ ... }) returns {
 
 "What was converted" is the last check. Each row names its unit; `converted` is a count of what was written, `cut` means
 0.2 has no form for it, `not built yet` means the key was copied or the config entry commented out. The excerpt is shortened: six of this run's nine rows (the `structures`, `breakpoints` and `modes` rows are left out). The
-`generators` row counts the `ladder` rewrites (a palette's steps, tones and variants, plain scale variants included) with
-the scales, ratios and harmonies:
+`generators` row counts only generators: a palette's steps written as a `ladder`, and the scales, ratios and harmonies. A scale
+variant rewrite (a plain variant, a named tone) is its own `variant` rewrite and is not counted:
 
 ```txt
 | what | unit | result |
 | --- | --- | --- |
 | states | state blocks written in components and globals | converted (1) |
-| generators | ladders, scales, ratios and harmonies written | converted (4) |
+| generators | palette ladders (steps), scale ramps, ratios and harmonies written (scale variants are not counted) | converted (4) |
 | utilities | utility families written | converted (2); cut (2): utilities, utilities.colors; 0.2.0 does not print the classes yet: the block is written and checked, and the build skips it with a warning |
 | adapter instances | instances written live in the config (an instance written commented out is not built yet) | converted (3); not built yet (2): config.adapters[2] (scss), config.adapters[3] (styled-components) |
 | components and mixins | components, and mixins under the subsystems, written | converted (4) |
@@ -354,27 +354,28 @@ a migrated project builds with exit 0. Remove the comment marks when the release
 
 `migrate` rewrites most of a theme and lists what it cannot. A 0.1 key no rewrite takes (`carry`) is copied as it was and
 listed under "Not built yet"; so are the `unmigrated` items (a structured token's variants, containers, a colour it
-could only partly read, states) and the `scoped-rules` items. Two you will meet often are `effects` transitions and
-`globals`: copied, and the check then reports 0.1's grammar as errors, so the run exits 1 until you rewrite them in 0.2's
-form by hand; both files are still written. In 0.2 `globals` takes the keys `reset`, `themeSurface`, `reducedMotion` and
-`elements` (the check names them; `globals.preset` is `globals.reset`, and [first hour](../start/first-hour.md) shows
-`themeSurface`). A 0.1 `effects.transitions` entry moves to `animation.transitions`, where each transition reads
+could only partly read, states) and the `scoped-rules` items. Two you may still meet are `effects` transitions and
+`globals`. `globals.preset` is rewritten to `globals.reset` (same values), and a plain `effects.transitions` (a base
+transition and plain variants) is rewritten to `animation.transitions`, with the base as the group's own value and
+each variant under its name, and the recipes that named it point at the new paths. What is not plain is copied, and the
+check then reports 0.1's grammar as errors, so the run exits 1 until you rewrite it in 0.2's form by hand; both files are still
+written. In 0.2 `globals` takes the keys `reset`, `themeSurface`, `reducedMotion` and `elements` (the check names them;
+[first hour](../start/first-hour.md) shows `themeSurface`). An `animation.transitions` entry reads
 `animation.duration` and `animation.easing` tokens (`{ property: "opacity", duration: ref("animation.duration"),
 timingFunction: ref("animation.easing") }`), and a part or mixin applies it with `transition: ref("animation.transitions.fade")`.
-A small 0.1 theme with a `transitions` entry and
-`globals: { preset: "normalize" }` gives:
+A small 0.1 theme with a `transitions` entry of named groups and
+`globals: { preset: "normalize", elements: { a: { color: "ink" } } }` gives:
 
 ```txt
 ## Not built yet
 
-- [ ] check: effects.transitions (old.json:6) — unknown key in effects (keys: mixins, shadow, gradient, blur, opacity, zIndex). Fix: allowed: mixins, shadow, gradient, blur, opacity, zIndex, $description, $extensions.
-- [ ] unmigrated: effects.transitions (old.json:6) — this 0.1 key has no rewrite yet (a later release of migrate). Fix: it is copied as it is: rewrite it by hand in the 0.2 grammar, or migrate again when its rewrite is built.
-- [ ] unmigrated: globals (old.json:8) — this 0.1 key has no rewrite yet (a later release of migrate). Fix: it is copied as it is: rewrite it by hand in the 0.2 grammar, or migrate again when its rewrite is built.
-- [ ] check: globals.preset (old.json:8) — unknown key in globals (keys: reset, themeSurface, reducedMotion, elements). Fix: did you mean "reset"?
+- [ ] check: effects.transitions (old.json:3) — unknown key in effects (keys: mixins, shadow, gradient, blur, opacity, zIndex). Fix: allowed: mixins, shadow, gradient, blur, opacity, zIndex, $description, $extensions.
+- [ ] unmigrated: effects.transitions (old.json:3) — this 0.1 key has no rewrite yet (a later release of migrate). Fix: it is copied as it is: rewrite it by hand in the 0.2 grammar, or migrate again when its rewrite is built.
+- [ ] unmigrated: globals (old.json:4) — this 0.1 key has no rewrite yet (a later release of migrate). Fix: it is copied as it is: rewrite it by hand in the 0.2 grammar, or migrate again when its rewrite is built.
+- [ ] check: globals.elements.a.color (old.json:4) — unknown key in a global element (keys: name, css, use, when, pseudo, states, at; axes with a name). Fix: allowed: name, css, apply, use, pseudo, states, at, $description, $extensions, when.
 ```
 
-The check errors under such a key are listed here, next to the key, not as decisions. Rewrite the key (`globals.preset`
-is `globals.reset`), then `refract check` again.
+The check errors under such a key are listed here, next to the key, not as decisions. Rewrite the key by hand, then `refract check` again.
 
 ## A child theme
 

@@ -283,7 +283,7 @@ describe("3. What was converted: the closing table (Q1237, Q1285)", () => {
     expect(row("states")).toEqual(["states", "state blocks written in components and globals", `converted (${states})`]);
     expect(row("breakpoints")[2]).toMatch(/^converted \(1\)$/);
     expect(row("globals")[2]).toBe("not built yet (1): globals");
-    expect(table).toMatch(/\| other 0\.1 keys \| 0\.1 keys \| not built yet \(2\): effects\.shadow\.variants, effects\.transitions \|/);
+    expect(table).toMatch(/\| other 0\.1 keys \| 0\.1 keys \| not built yet \(1\): effects\.shadow\.variants \|/);
     expect(read(a, "migrate-report.md")).toBe(read(b, "migrate-report.md"));
   });
 
@@ -585,7 +585,7 @@ describe("4. every fixture: the unmigrated items it keeps, and why", () => {
    */
   const KEPT: Record<string, string[]> = {
     "axes-rules.json": ["components.buttons"],
-    "reactSc.json": ["effects.shadow.variants", "effects.transitions", "globals"],
+    "reactSc.json": ["effects.shadow.variants", "globals"],
     "references.json": ["effects.gradient.variants", "effects.shadow.variants"],
     "utilities-0.1.json": ["classes", "theme"],
     "utilities-rules-0.1.json": ["classes", "shortNames", "theme"],

@@ -65,7 +65,7 @@ describe("1. a v1 single file migrates to the theme its 0.1 theme migrates to", 
   // a v1 file with a dark context carries 0.1's top-level `modes` list, which migrate lists as not built yet (the same for the 0.1 theme itself: S14), so core's check names it; `rich` is a theme whose effects and
   // globals migrate does not convert whole yet: the v1 file and the 0.1 theme must still give the same result and the same items, and the errors are the ones the 0.1 theme has
   const CODE: Record<string, number> = { single: 0, modes: 1, rich: 1 };
-  const ERRORS: Record<string, string[]> = { single: [], modes: ["modes"], rich: ["effects.shadow.variants", "effects.transitions", "globals.preset", "globals.elements.a.color", "globals.elements.a.textDecoration", "globals.elements.a.states", "globals.elements.a.responsive", "globals.elements.a.variants", "modes"] };
+  const ERRORS: Record<string, string[]> = { single: [], modes: ["modes"], rich: ["effects.shadow.variants", "effects.transitions", "globals.elements.a.color", "globals.elements.a.textDecoration", "globals.elements.a.states", "globals.elements.a.responsive", "globals.elements.a.variants", "modes"] };
   for (const name of ["single", "modes", "rich"]) {
     it(name, async () => {
       const file = name === "single" ? "tokens.json" : "resolver.json";

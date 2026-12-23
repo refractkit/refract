@@ -79,6 +79,8 @@ interface Listed {
   /** Written by the config: no size limit, no binary extension. */
   written: boolean;
 }
+/** The files `refract migrate` writes (ADR 0009 decision 5): reports about the project, not project text, so the scan never reads them, wherever they are (the names they quote would keep tokens from trimming). */
+const MIGRATE_FILES = new Set(["migrate-report.md", "migrate-classes.json"]);
 function readFiles(dir: string, list: readonly Listed[], prefix: string, unmatched: string[], cache: ScanCache | undefined): Scan {
   const lead = prefix === "" ? "--" : `--${prefix}-`;
   const re = new RegExp(`(?<!${NAME})${escape(lead)}${NAME}*`, "gu");
@@ -89,6 +91,7 @@ function readFiles(dir: string, list: readonly Listed[], prefix: string, unmatch
   const touched = new Set<string>();
   let read = 0;
   for (const { file: f, written } of list) {
+    if (MIGRATE_FILES.has(f.split(/[\\/]/).pop()!)) continue;
     const abs = resolve(dir, f);
     const key = `${prefix}\0${abs}`;
     let names: string[];
@@ -265,4 +268,4 @@ export function scanAll(dir: string, content: readonly string[], prefix: string,
 }
 
 /** Whether a path (relative to the folder) is one the project scan never reads, so a new file at it is no change: under `node_modules` or a dot-folder, or a known binary or temporary file. */
-export const notProject = (p: string): boolean => p.split(/[\\/]/).some((s) => s === "node_modules" || s.startsWith(".")) || binaryPath(p);
+export const notProject = (p: string): boolean => p.split(/[\\/]/).some((s) => s === "node_modules" || s.startsWith(".")) || binaryPath(p) || MIGRATE_FILES.has(p.split(/[\\/]/).pop()!);

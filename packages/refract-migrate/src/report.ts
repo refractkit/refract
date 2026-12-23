@@ -87,6 +87,11 @@ const threshold = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : S
 const cell = (s: string): string => s.replace(/\|/g, "\\|");
 
 export function renderReport(r: ReportInput): string {
+  return renderReportParts(r).text;
+}
+
+/** The report and its summary line (the one the CLI prints under `wrote ...`), so no caller finds the line by its position in the text. */
+export function renderReportParts(r: ReportInput): { text: string; summary: string } {
   const unbuiltAt = unbuiltPaths(r.items);
   const by = (s: Section): ReportItem[] => sorted(r.items.filter((i) => sectionFor(i, unbuiltAt) === s));
   const colours = [...(r.colours ?? [])].sort((a, b) => b.deltaE - a.deltaE || byText(a.token, b.token) || byText(a.cell, b.cell));
@@ -107,7 +112,8 @@ export function renderReport(r: ReportInput): string {
   if (unbuilt.length > 0) summary.push(`${unbuilt.length} not built yet`);
   summary.push(`mechanical: ${total} rewrites`);
   if (r.headline !== undefined) out.push(r.headline, "");
-  out.push(summary.join(" · "), "");
+  const summaryLine = summary.join(" · ");
+  out.push(summaryLine, "");
   if (r.scan === false) out.push("call sites not scanned: pass --scan", "");
   else if (r.scan !== undefined) {
     const others = calls.length - r.scan.hits;
@@ -168,5 +174,5 @@ export function renderReport(r: ReportInput): string {
     out.push("");
   }
   while (out[out.length - 1] === "") out.pop();
-  return `${out.join("\n")}\n`;
+  return { text: `${out.join("\n")}\n`, summary: summaryLine };
 }

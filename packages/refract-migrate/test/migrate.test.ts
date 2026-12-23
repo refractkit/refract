@@ -108,7 +108,9 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
     const theme = JSON.parse(read(dir, "theme.json")) as Record<string, unknown>;
     const old = JSON.parse(fixture("reactSc")) as Record<string, unknown>;
     expect(Object.keys(theme["components"] as object)).toEqual(Object.keys((old["components"] as { recipes: object }).recipes));
-    expect(theme["globals"]).toEqual(old["globals"]);
+    // `globals.preset` is `globals.reset` (step 232a, ADR 0009 decision 5); the rest is copied as it was
+    const { preset, ...restOfGlobals } = old["globals"] as Record<string, unknown>;
+    expect(theme["globals"]).toEqual({ ...restOfGlobals, reset: preset });
     expect(theme["breakpoints"]).toEqual(old["breakpoints"]);
     // the same bytes on two runs
     const bytes = [read(dir, "theme.json"), report];

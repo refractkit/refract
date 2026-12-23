@@ -203,7 +203,7 @@ describe("3. adapters: [] writes types and nothing else", () => {
     const r = await run(none, "build");
     expect(r.code, r.out + r.err).toBe(1);
     expect(r.err).toContain("adapter.not-installed");
-    expect(r.err).toContain("npm install -D @theme-registry/refract-css");
+    expect(r.err).toContain("npm install -D @refractkit/css");
     expect(existsSync(join(none, "theme.tokens.d.ts"))).toBe(true);
     expect(walk(join(none, "refract"))).toEqual(["old.css"]);
     // --soft (the prepare script) turns it into a warning

@@ -233,7 +233,7 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
     expect(m.level).toBe("error");
     expect(m.path).toBe("adapters[0]");
     expect(m.problem).toContain("@refractkit/css");
-    expect(m.fix).toContain("npm install @refractkit/css");
+    expect(m.fix).toContain("npm install -D @refractkit/css");
     expect(m.fix).toContain("init --adapter css");
     expect(r.outputs).toEqual({});
     expect(r.model).toBeDefined();

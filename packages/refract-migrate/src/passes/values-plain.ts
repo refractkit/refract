@@ -138,7 +138,7 @@ export function plainToken(domain: string, name: string, v0: unknown, child = fa
         const value = variantValue(x, own);
         if (value === undefined) return undefined;
         only[k] = value;
-        acc.count("ladder");
+        acc.count("variant");
       }
     }
     return { value: only, left: [], acc };
@@ -158,7 +158,7 @@ export function plainToken(domain: string, name: string, v0: unknown, child = fa
     const value = variantValue(x, own);
     if (value === undefined) return undefined;
     kids[k] = value;
-    acc.count("ladder");
+    acc.count("variant");
     changed = true;
   }
   const extras: Dict = {};
@@ -175,7 +175,7 @@ export function plainToken(domain: string, name: string, v0: unknown, child = fa
     // a child writes what its patch says: the parent already carries 0.1's forced `none` (Q1278)
   } else if (domain === "layout" && (name === "spacing" || name === "gutters") && !("none" in kids)) {
     kids["none"] = 0;
-    acc.count("ladder");
+    acc.count("variant");
     changed = true;
   } else if (domain === "layout" && (name === "spacing" || name === "gutters") && kids["none"] !== 0) {
     kids["none"] = 0;
