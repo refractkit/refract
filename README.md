@@ -282,6 +282,7 @@ ships at `schema/dtcg-profile/v1.json`.
 
 - **[docs/authoring.md](docs/authoring.md)** — author a theme + consume its output (the user guide).
 - **[docs/extending.md](docs/extending.md)** — write a subsystem or an adapter against the frozen contract.
+- **[docs/README.md](docs/README.md)** — the 0.2 pages (start, reference, guides); `pnpm docs:check` keeps their links, rule ids and code blocks honest.
 - **[AGENTS.md](AGENTS.md)** — orientation for AI coding agents.
 
 ## License

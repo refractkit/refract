@@ -13,7 +13,7 @@
         "prefix": {
           "type": "string",
           "pattern": "^(?:[A-Za-z_][A-Za-z0-9_-]*)?$",
-          "description": "The prefix of every class, attribute and variable. Empty for unprefixed names. Default: derived from the package name nearest the theme file."
+          "description": "The prefix of every class, attribute and variable. Empty for unprefixed names. Default: derived from the name in the package.json beside the config file."
         },
         "strategy": {
           "enum": [

@@ -1,0 +1,83 @@
+# Glossary
+
+The words the docs use, one spelling each.
+
+<a id="rule-glossary-adapter"></a>
+**Adapter.** A package that prints the built theme in one format: `@refractkit/css` (the default), `@refractkit/json`,
+`@refractkit/dtcg`. An **adapter instance** is one entry of the config's `adapters`, with its options.
+
+<a id="rule-glossary-alias"></a>
+**Alias.** The import name of the output folder, `@refract-theme` (`@refract-theme/theme.css`,
+`@refract-theme/components/button`), set in the app's tsconfig by `init`.
+
+<a id="rule-glossary-axis"></a>
+**Axis.** A component's own variation (`kind` on a button), set in markup by an attribute
+(`data-acme-button-kind="soft"`). Its first value is the default.
+
+<a id="rule-glossary-component"></a>
+**Component.** An entry of `components`: one or more **parts**, each one element with one class
+(`acme-button`). A component with one part writes its `css` on the component itself.
+
+<a id="rule-glossary-config"></a>
+**Config.** `refract.config.ts`, optional: build settings (prefix, adapters, themes). The theme file holds only the
+theme.
+
+<a id="rule-glossary-child-theme"></a>
+**Child theme.** A theme file with `extends`: it states only what changes, and everything that follows from it is
+recomputed.
+
+<a id="rule-glossary-ladder"></a>
+**Ladder.** The eleven shades of a colour, `50` to `950`, generated from its seed by `ladder`.
+
+<a id="rule-glossary-live"></a>
+**Live.** A seed marked `live: true`: what follows from it prints as an expression over its variable, so setting the
+variable in CSS moves it with no build.
+
+<a id="rule-glossary-mode"></a>
+**Mode.** A theme-wide switch (`theme` light or dark, `density`) that swaps variables, set by an attribute
+(`data-acme-theme="dark"`) or bound to the OS. A token's `modes` table gives its values per mode.
+
+<a id="rule-glossary-output"></a>
+**Output.** The folder the build writes, `./refract/` by default: a build artifact, regenerated and never committed.
+
+<a id="rule-glossary-layer"></a>
+**Layer.** The theme's CSS cascade layers (`@layer refract.…`). An app rule outside any layer beats them; put such
+rules in a layer ordered before the theme's (`@layer app, refract;`).
+
+<a id="rule-glossary-pair"></a>
+**Pair.** `[light, dark]`, a token's value in the `theme` mode's two values.
+
+<a id="rule-glossary-palette"></a>
+**Palette.** A colour with a ladder (`violet`), read by roles through `palette`.
+
+<a id="rule-glossary-prefix"></a>
+**Prefix.** The start of every class, attribute and variable (`acme`), from the app's package name unless the config
+sets `prefix`.
+
+<a id="rule-glossary-ref"></a>
+**`ref()`.** A reference to a token by its path (`ref("colors.brand.700")`), typed from `theme.tokens.d.ts`. Any other
+string in a theme is a literal.
+
+<a id="rule-glossary-retheme"></a>
+**`retheme`.** The runtime helper in `@refract-theme/derivations`: new seeds in, the changed variables and everything
+that follows from them out, with no compiler.
+
+<a id="rule-glossary-role"></a>
+**Role.** A colour named for its use (`accent`, `surface`), usually shades of a palette.
+
+<a id="rule-glossary-scale"></a>
+**Scale.** Named steps generated from a base: by a ratio (type sizes) or by multiples (spacing).
+
+<a id="rule-glossary-seed"></a>
+**Seed.** A token whose value is a literal (a colour, a length, a number), or a scale's base or ratio. Everything else
+follows from seeds.
+
+<a id="rule-glossary-shade"></a>
+**Shade.** One entry of a ladder (`colors.brand.700`). A scale's entries are **steps**.
+
+<a id="rule-glossary-state"></a>
+**State.** What a part looks like on `hover`, `active`, `focusVisible`, `disabled` and the others, in a fixed order.
+
+<a id="rule-glossary-token"></a>
+**Token.** A named value of the theme (`colors.brand`, `layout.spacing.md`), printed as a variable
+(`--acme-color-brand`).

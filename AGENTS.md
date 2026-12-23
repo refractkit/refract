@@ -8,7 +8,7 @@
 > - Workspace: only the members in `pnpm-workspace.yaml`. Other packages keep their folder and `package.json`;
 >   their 0.1 source is in `legacy/<package>-0.1/`. `legacy/` is read-only reference: never import from it.
 >   Bringing a package back: the checklist in `legacy/README.md`.
-> - Gates, from the repo root: `pnpm -r build`, `pnpm typecheck`, `pnpm lint`, `pnpm size`, `pnpm test`.
+> - Gates, from the repo root: `pnpm -r build`, `pnpm typecheck`, `pnpm lint`, `pnpm size`, `pnpm test`, `pnpm docs:check` (the 0.2 pages in `docs/`; its own test: `pnpm docs:check:test`).
 > - `pnpm release` and `pnpm bench` are disabled on this branch.
 
 ---

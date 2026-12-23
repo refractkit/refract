@@ -42,5 +42,9 @@ jobs:
       - name: Size budget
         run: pnpm run size
 
+      # the 0.2 docs: links, anchors, rule ids, and every theme, config and app-code block builds (needs the build above)
+      - name: Docs check
+        run: pnpm run docs:check && pnpm run docs:check:test
+
       - name: Changeset guard (0.x is patch-only)
         run: pnpm run guard-changesets

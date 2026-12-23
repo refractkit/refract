@@ -4,7 +4,7 @@ import type { JsonSchema } from "../schema/index.js";
 
 const TOP: Record<string, string> = {
   $schema: "The JSON Schema's URL, for editor completion.",
-  prefix: "The prefix of every class, attribute and variable. Empty for unprefixed names. Default: derived from the package name nearest the theme file.",
+  prefix: "The prefix of every class, attribute and variable. Empty for unprefixed names. Default: derived from the name in the package.json beside the config file.",
   strategy: "How components print in every class-based adapter: one class per part (composed, the default) or shared single-declaration classes (atomic).",
   root: "The theme root selector: :root, or :host for shadow DOM.",
   out: "The first unscoped theme's output folder. Default: refract.",

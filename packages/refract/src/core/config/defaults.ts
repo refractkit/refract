@@ -1,5 +1,5 @@
 // The config's defaults (ADR 0006 decision 2: the file is optional, and `init` writes it only when a choice needs it): the one table. `resolveConfig` (resolve.ts) applies it;
-// the loader returns the config as written. The prefix is not here: it is derived from the theme's profile or the `package.json` nearest the theme file (the prefix rule).
+// the loader returns the config as written. The prefix is not here: it is derived from the theme's profile or the `package.json` beside the config file (the prefix rule, Q608).
 import type { Message } from "../messages/index.js";
 import type { RefractConfig as Config } from "./types.js";
 

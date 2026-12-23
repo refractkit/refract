@@ -1,0 +1,568 @@
+// `pnpm docs:check` (step 226a, Q1287 and Q1288; ADR 0011 decision 3): keeps the 0.2 docs honest.
+//
+// It reads `docs/{start,reference,guides}/**/*.md` and `docs/README.md` under the root (the repo root, or `--root <dir>`; the workspace packages always come from this repo) and fails on:
+//   links      a relative link to a file that is not there, a `#anchor` that matches no heading (GitHub's slug rules) and no `<a id="…"></a>`; `http(s)` and other schemes are not fetched
+//   rules      a rule is `<a id="rule-…"></a>` right before its paragraph; ids are unique across the docs; a link to `#rule-…` must hit one
+//   code       blocks by their fence info (below): type-checked, built, or `checkConfig`ed
+//   skips      `<!-- docs-check: skip <reason> -->` on the line before a block skips it; no reason fails
+//
+// Fence info: `<lang> [theme|config] [continues] [expect=<code>[,<code>…]]`
+//   ```ts theme       a whole theme file: type-checked (`@refractkit/core` mapped to the workspace source), then built with the CSS adapter by the CLI's `build`; a build error, or a warning whose
+//                     code is not in `expect=`, fails (notes never fail)
+//   ```json theme     parsed, then built the same way
+//   ```ts config      a `refract.config.ts`: type-checked, then `checkConfig`; an error, or a warning not in `expect=`, fails
+//   ```ts / ```tsx    app code importing `@refract-theme/…`: type-checked against the build of the nearest preceding theme block of the page (`@refract-theme/*` is that build's `refract/` folder), or, with
+//                     none before it, the worked example's build (`packages/theme-fixtures/golden`); a failure names which. A tsx block's JSX is checked for Refract's imports and calls only, not for element or prop names
+//   ```html           every `<prefix>-…` class and `data-<prefix>-…` attribute (and its value, where the manifest lists values) must be known to the manifest of that same build (failure kind `markup`)
+//   ```css output     must hold a contiguous run of rules of that build's `refract/theme.css`, rule by rule, same selector and declarations, same order (kind `output`)
+//   ```ts continues  (ts/tsx only) concatenated after the previous plain ts/tsx block of the page, so it may use that block's names
+//   css (without output) sh bash txt dockerfile jsonc json and no info, and every other language: not compiled
+// Every `@refractkit/<x>` maps to the workspace package's `src/index.ts` (core also by subpath: `@refractkit/core/config` is `src/config.ts`), so blocks check before the rename (M1.T9).
+//
+// Output: one line per failure (`file:line  kind  message`), the skipped blocks, a summary; exit 1 on any failure.
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import ts from "typescript";
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const args = process.argv.slice(2);
+const rootAt = args.indexOf("--root");
+const ROOT = resolve(rootAt >= 0 ? args[rootAt + 1] : REPO);
+// DOCS_CHECK_PACKAGES points the check at another packages folder (the test of the stale-dist guard uses it)
+const PKG = process.env.DOCS_CHECK_PACKAGES ? resolve(process.env.DOCS_CHECK_PACKAGES) : join(REPO, "packages");
+
+// ---------------------------------------------------------------------------------------------------- the pages
+
+const FOLDERS = ["start", "reference", "guides"];
+const walk = (dir) => {
+  if (!existsSync(dir)) return [];
+  const out = [];
+  for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) out.push(...walk(p));
+    else if (e.name.endsWith(".md")) out.push(p);
+  }
+  return out;
+};
+const pages = [...(existsSync(join(ROOT, "docs", "README.md")) ? [join(ROOT, "docs", "README.md")] : []), ...FOLDERS.flatMap((f) => walk(join(ROOT, "docs", f)))];
+const rel = (file) => relative(ROOT, file).split(sep).join("/");
+
+/** @type {{ file: string; line: number; kind: string; message: string }[]} */
+const failures = [];
+const fail = (file, line, kind, message) => failures.push({ file: rel(file), line, kind, message });
+/** @type {{ file: string; line: number; reason: string }[]} */
+const skipped = [];
+let compiled = 0;
+
+const FENCE = /^( {0,3})(`{3,}|~{3,})[ \t]*(.*?)[ \t]*$/;
+const SKIP = /^\s*<!--\s*docs-check:\s*skip(?:\s+(.*?))?\s*-->\s*$/;
+const ANCHOR_TAG = /<a\s+(?:id|name)\s*=\s*"([^"]+)"[^>]*>/g;
+
+/** One pass over a page: its headings' slugs, anchors, links, rule anchors and code blocks. Lines are 1-based. */
+const parsePage = (file) => {
+  const lines = readFileSync(file, "utf8").split(/\r?\n/);
+  const page = { file, anchors: new Set(), links: [], rules: [], blocks: [], skips: [] };
+  const seen = new Map();
+  let open = null;
+  for (let i = 0; i < lines.length; i++) {
+    const text = lines[i];
+    const n = i + 1;
+    if (open) {
+      const m = FENCE.exec(text);
+      if (m && m[2][0] === open.char && m[2].length >= open.len && m[3] === "") {
+        open.end = n;
+        page.blocks.push(open);
+        open = null;
+      } else open.lines.push(text);
+      continue;
+    }
+    const f = FENCE.exec(text);
+    if (f) {
+      const info = f[3];
+      const prev = i > 0 ? SKIP.exec(lines[i - 1]) : null;
+      open = { line: n, char: f[2][0], len: f[2].length, info, lines: [], skip: prev ? { line: n - 1, reason: (prev[1] ?? "").trim() } : null };
+      continue;
+    }
+    const sk = SKIP.exec(text);
+    if (sk) page.skips.push({ line: n, reason: (sk[1] ?? "").trim() });
+    const h = /^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(text);
+    if (h) {
+      const base = h[1]
+        .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/<[^>]+>/g, "")
+        .replace(/[`*]/g, "")
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+        .trim()
+        .replace(/\s/g, "-");
+      const count = seen.get(base) ?? 0;
+      seen.set(base, count + 1);
+      page.anchors.add(count === 0 ? base : `${base}-${count}`);
+    }
+    const bare = text.replace(/`[^`]*`/g, (c) => " ".repeat(c.length));
+    for (const a of bare.matchAll(ANCHOR_TAG)) {
+      page.anchors.add(a[1]);
+      if (a[1].startsWith("rule-")) page.rules.push({ id: a[1], line: n, next: lines[i + 1] ?? "", rest: bare.slice((a.index ?? 0) + a[0].length).replace(/<\/a>/, "").trim() });
+    }
+    for (const m of bare.matchAll(/!?\[(?:[^\]\\]|\\.)*\]\(\s*(<[^>]*>|[^)\s]*)(?:\s+"[^"]*")?\s*\)/g)) page.links.push({ line: n, url: m[1].replace(/^<|>$/g, "") });
+    const def = /^ {0,3}\[[^\]]+\]:\s*(\S+)/.exec(bare);
+    if (def) page.links.push({ line: n, url: def[1].replace(/^<|>$/g, "") });
+  }
+  if (open) fail(file, open.line, "fence", "this code block is never closed");
+  return page;
+};
+
+const parsed = new Map();
+const pageOf = (file) => {
+  if (!parsed.has(file)) {
+    const keep = failures.length;
+    const p = parsePage(file);
+    if (!pages.includes(file)) failures.length = keep; // an outside page is read for its anchors only
+    parsed.set(file, p);
+  }
+  return parsed.get(file);
+};
+for (const f of pages) pageOf(f);
+
+// ---------------------------------------------------------------------------------------------------- links and rules
+
+const ruleOwners = new Map();
+for (const f of pages) {
+  const page = pageOf(f);
+  for (const r of page.rules) {
+    if (!/^rule-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(r.id)) fail(f, r.line, "rule", `"${r.id}" is not a rule id: write rule-<words-with-hyphens> in lower case`);
+    if (r.rest === "" && r.next.trim() === "") fail(f, r.line, "rule", `the rule anchor "${r.id}" must come right before its paragraph`);
+    const first = ruleOwners.get(r.id);
+    if (first) fail(f, r.line, "rule", `the rule id "${r.id}" is already used at ${first}`);
+    else ruleOwners.set(r.id, `${rel(f)}:${r.line}`);
+  }
+  for (const l of page.links) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(l.url) || l.url.startsWith("//")) continue;
+    const hash = l.url.indexOf("#");
+    const pathPart = hash >= 0 ? l.url.slice(0, hash) : l.url;
+    let anchor = hash >= 0 ? l.url.slice(hash + 1) : "";
+    try {
+      anchor = decodeURIComponent(anchor);
+    } catch {
+      /* keep as written */
+    }
+    let target = f;
+    if (pathPart !== "") {
+      let p = pathPart;
+      try {
+        p = decodeURIComponent(pathPart);
+      } catch {
+        /* keep as written */
+      }
+      target = resolve(dirname(f), p);
+      if (!existsSync(target)) {
+        fail(f, l.line, "link", `${l.url} does not exist`);
+        continue;
+      }
+      if (statSync(target).isDirectory()) {
+        fail(f, l.line, "link", `${l.url} is a folder, not a file`);
+        continue;
+      }
+    }
+    if (anchor === "" || !target.endsWith(".md")) continue;
+    if (!pageOf(target).anchors.has(anchor)) fail(f, l.line, anchor.startsWith("rule-") ? "rule" : "anchor", `${l.url}: ${rel(target)} has no heading or <a id> "${anchor}"`);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------- code blocks
+
+/** The fence info: `<lang> [theme|config] [continues] [expect=a,b]`. Returns the parts, or a message. */
+const parseInfo = (info) => {
+  if (info === "") return { lang: "" };
+  const [lang, ...rest] = info.split(/\s+/);
+  const out = { lang: lang.toLowerCase(), kind: "plain", continues: false, output: false, expect: [] };
+  if (["typescript", "js", "jsx", "javascript", "mjs"].includes(out.lang)) return { error: `"${lang}" blocks are not compiled: write ts or tsx (or skip the block with a reason)` };
+  for (const t of rest) {
+    if (t === "theme" || t === "config") {
+      if (out.kind !== "plain") return { error: `"${info}": only one of theme and config` };
+      out.kind = t;
+    } else if (t === "continues") out.continues = true;
+    else if (t === "output") out.output = true;
+    else if (t.startsWith("expect=") && t.length > 7) out.expect.push(...t.slice(7).split(",").filter(Boolean));
+    else return { error: `"${t}" is not part of the fence grammar: <lang> [theme|config] [continues] [output] [expect=code,code]` };
+  }
+  const code = out.lang === "ts" || out.lang === "tsx";
+  if (out.kind === "theme" && !(out.lang === "ts" || out.lang === "json")) return { error: "theme blocks are ts or json" };
+  if (out.kind === "config" && out.lang !== "ts") return { error: "config blocks are ts" };
+  if (out.continues && !(code && out.kind === "plain")) return { error: "continues goes on a plain ts or tsx block" };
+  if (out.output && !(out.lang === "css" && out.kind === "plain" && !out.continues && out.expect.length === 0)) return { error: "output goes on a css block alone: ```css output" };
+  if (out.expect.length && out.kind === "plain") return { error: "expect= goes on a theme or config block" };
+  return out;
+};
+
+const TMP = mkdtempSync(join(tmpdir(), "refract-docs-check-"));
+process.on("exit", () => rmSync(TMP, { recursive: true, force: true }));
+const WORKSPACE = {
+  core: "refract",
+  css: "refract-css",
+  json: "refract-json",
+  starter: "refract-starter",
+  tools: "refract-tools",
+  migrate: "refract-migrate",
+  dtcg: "refract-dtcg",
+  "dtcg-import": "refract-dtcg-import",
+};
+const OLD = { "@theme-registry/refract": "refract", "@theme-registry/refract-css": "refract-css", "@theme-registry/refract-json": "refract-json" };
+
+/** The built files a run reads: any `src` file newer than them means the build would not show the current code (as scripts/completion.mjs does). Exit 2 before any build. */
+let distChecked = false;
+const ensureDist = () => {
+  if (distChecked) return;
+  distChecked = true;
+  for (const [folder, entries] of [["refract", ["dist/cli/bin.js", "dist/config.cjs.js"]], ["refract-css", ["dist/index.cjs.js"]]]) {
+    let built = Infinity;
+    for (const e of entries) {
+      const f = join(PKG, folder, e);
+      if (!existsSync(f)) {
+        console.error(`docs:check: packages/${folder}/${e} is missing; run \`pnpm -r build\` first`);
+        process.exit(2);
+      }
+      built = Math.min(built, statSync(f).mtimeMs);
+    }
+    let newest = { t: 0, f: "" };
+    const visit = (d) => {
+      if (!existsSync(d)) return;
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        const f = join(d, e.name);
+        if (e.isDirectory()) visit(f);
+        else if (statSync(f).mtimeMs > newest.t) newest = { t: statSync(f).mtimeMs, f };
+      }
+    };
+    visit(join(PKG, folder, "src"));
+    if (newest.t > built) {
+      console.error(`docs:check: ${relative(PKG, newest.f)} is newer than packages/${folder}/dist; run \`pnpm -r build\` first`);
+      process.exit(2);
+    }
+  }
+};
+
+/** A project folder the CLI and Node can run in: its own package.json (the app `acme-web`, so the prefix is `acme`) and the workspace packages linked under their names. */
+const project = (name) => {
+  const dir = join(TMP, name);
+  mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+  mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
+  writeFileSync(join(dir, "package.json"), '{"name":"acme-web"}');
+  for (const [x, folder] of Object.entries(WORKSPACE)) if (existsSync(join(PKG, folder))) symlinkSync(join(PKG, folder), join(dir, "node_modules", "@refractkit", x), "dir");
+  for (const [n, folder] of Object.entries(OLD)) if (existsSync(join(PKG, folder))) symlinkSync(join(PKG, folder), join(dir, "node_modules", n), "dir");
+  return dir;
+};
+
+const CLI = join(PKG, "refract", "dist", "cli", "bin.js");
+const run = (cwd, argv) => spawnSync(process.execPath, [CLI, ...argv], { cwd, encoding: "utf8", maxBuffer: 1 << 28 });
+
+/** Builds a project with the CSS adapter and returns its messages, or the reason it could not. */
+const buildTheme = (dir) => {
+  const r = run(dir, ["build", "--json"]);
+  let env;
+  try {
+    env = JSON.parse(r.stdout);
+  } catch {
+    return { messages: [], broke: (r.stderr || r.stdout || `exit ${r.status}`).trim().split("\n").slice(0, 3).join(" | ") };
+  }
+  return { messages: env.messages ?? [], broke: undefined, ok: env.ok };
+};
+
+const judge = (page, block, messages, expect, kind) => {
+  for (const m of messages) {
+    if (m.level === "error") fail(page.file, block.line, kind, `error[${m.code}] ${m.path ? m.path + ": " : ""}${m.problem}`);
+    else if (m.level === "warning" && !expect.includes(m.code)) fail(page.file, block.line, kind, `warning[${m.code}] ${m.path ? m.path + ": " : ""}${m.problem} (list the code in expect= to allow it)`);
+  }
+};
+
+/** The worked example's build, made once, when a block has no theme block before it. */
+let golden;
+const getGolden = () => {
+  if (golden !== undefined) return golden;
+  const src = join(PKG, "theme-fixtures", "golden");
+  const dir = project("golden");
+  for (const d of ["theme", "types"]) cpSync(join(src, d), join(dir, d), { recursive: true });
+  cpSync(join(src, "refract.config.css-only.ts"), join(dir, "refract.config.ts"));
+  const r = run(dir, ["build"]);
+  if (r.status !== 0) {
+    fail(join(ROOT, "docs", "README.md"), 1, "build", `the worked example did not build: ${(r.stderr || r.stdout).trim().split("\n").slice(-2).join(" | ")}`);
+    golden = null;
+  } else golden = { dir, label: "the worked example" };
+  return golden;
+};
+
+// ---- what a build knows, for `html` and `css output` blocks
+const manifests = new Map();
+const manifestOf = (t) => {
+  if (!manifests.has(t.dir)) manifests.set(t.dir, JSON.parse(readFileSync(join(t.dir, "refract", "manifest.json"), "utf8")));
+  return manifests.get(t.dir);
+};
+/** The class names and the attributes (with their values, where the manifest lists them) the manifest knows under its prefix. */
+const knownMarkup = (m) => {
+  const prefix = m.theme?.prefix ?? "";
+  const classes = new Set();
+  const attrs = new Map(); // name -> Set of values, or null when any
+  const note = (name, values) => {
+    const had = attrs.get(name);
+    if (values) attrs.set(name, new Set([...(had ?? []), ...values]));
+    else if (!attrs.has(name)) attrs.set(name, null);
+  };
+  const visit = (v) => {
+    if (typeof v === "string") {
+      if (prefix && v.startsWith(`data-${prefix}-`)) note(v, null);
+      else if (prefix && v.startsWith(`${prefix}-`) && /^[\w-]+$/.test(v)) classes.add(v);
+    } else if (Array.isArray(v)) v.forEach(visit);
+    else if (v && typeof v === "object") {
+      if (typeof v.attribute === "string" && Array.isArray(v.values)) note(v.attribute, v.values.map(String));
+      if (v.attributes && typeof v.attributes === "object" && !Array.isArray(v.attributes)) for (const [k, x] of Object.entries(v.attributes)) note(k, typeof x === "string" ? [x] : null);
+      for (const x of Object.values(v)) visit(x);
+    }
+  };
+  visit(m);
+  return { prefix, classes, attrs };
+};
+const lineAt = (text, index) => text.slice(0, index).split("\n").length;
+const checkMarkup = (page, block, text, t) => {
+  const known = knownMarkup(manifestOf(t));
+  if (!known.prefix) return;
+  const tag = ` (checked against ${t.label})`;
+  for (const m of text.matchAll(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    for (const c of (m[1] ?? m[2]).split(/\s+/)) if (c.startsWith(`${known.prefix}-`) && !known.classes.has(c)) fail(page.file, block.line + lineAt(text, m.index), "markup", `class "${c}" is not a class the manifest lists${tag}`);
+  }
+  for (const m of text.matchAll(new RegExp(`\\b(data-${known.prefix}-[a-z0-9-]*)(?:\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+)))?`, "g"))) {
+    const at = block.line + lineAt(text, m.index);
+    if (!known.attrs.has(m[1])) {
+      fail(page.file, at, "markup", `attribute "${m[1]}" is not one the manifest knows${tag}`);
+      continue;
+    }
+    const value = m[2] ?? m[3] ?? m[4];
+    const values = known.attrs.get(m[1]);
+    if (value !== undefined && values && !values.has(value)) fail(page.file, at, "markup", `"${m[1]}" has no value "${value}"; the manifest lists ${[...values].join(", ")}${tag}`);
+  }
+};
+
+const requirePostcss = () => createRequire(join(PKG, "theme-fixtures", "package.json"))("postcss");
+/** The rules of a stylesheet in document order, each as `{ selector, decls }` with whitespace collapsed. */
+const rulesOf = (postcss, css) => {
+  const out = [];
+  postcss.parse(css).walkRules((r) => {
+    const decls = [];
+    r.each((n) => {
+      if (n.type === "decl") decls.push(`${n.prop.trim()}: ${n.value.replace(/\s+/g, " ").trim()}${n.important ? " !important" : ""}`);
+    });
+    out.push({ selector: r.selector.replace(/\s+/g, " ").replace(/\s*,\s*/g, ", ").trim(), decls });
+  });
+  return out;
+};
+const checkOutput = (page, block, text, t) => {
+  let want;
+  let built;
+  try {
+    const postcss = requirePostcss();
+    want = rulesOf(postcss, text);
+    built = rulesOf(postcss, readFileSync(join(t.dir, "refract", "theme.css"), "utf8"));
+  } catch (e) {
+    fail(page.file, block.line, "output", `the CSS does not parse: ${String(e?.message ?? e).split("\n")[0]}`);
+    return;
+  }
+  if (want.length === 0) {
+    fail(page.file, block.line, "output", "the block holds no rule");
+    return;
+  }
+  const same = (a, b) => a.selector === b.selector && a.decls.length === b.decls.length && a.decls.every((d, i) => d === b.decls[i]);
+  let best = { n: -1, at: -1 };
+  for (let i = 0; i < built.length; i++) {
+    if (built[i].selector !== want[0].selector) continue;
+    let n = 0;
+    while (n < want.length && i + n < built.length && same(want[n], built[i + n])) n++;
+    if (n > best.n) best = { n, at: i };
+    if (n === want.length) return;
+  }
+  const tag = ` (compared with theme.css of ${t.label})`;
+  if (best.at < 0) return void fail(page.file, block.line, "output", `rule 1 "${want[0].selector}" is not a rule of the built theme.css${tag}`);
+  const w = want[best.n];
+  const b = built[best.at + best.n];
+  if (!b) fail(page.file, block.line, "output", `rule ${best.n + 1} "${w.selector}" has no counterpart: the built theme.css ends after rule ${best.n}${tag}`);
+  else if (w.selector !== b.selector) fail(page.file, block.line, "output", `rule ${best.n + 1} is "${w.selector}"; the built theme.css has "${b.selector}" there${tag}`);
+  else fail(page.file, block.line, "output", `rule ${best.n + 1} "${w.selector}" differs: the page has { ${w.decls.join("; ")} }, the build has { ${b.decls.join("; ")} }${tag}`);
+};
+
+let seq = 0;
+/** The type-check set: temp files with how their lines map back, and the build their `@refract-theme` imports read. */
+const tcFiles = [];
+const addTc = (name, text, page, block, prefixLines, target) => {
+  const path = join(TMP, "tc", name);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${text}\nexport {};\n`);
+  tcFiles.push({ path, page, block, prefixLines, target });
+};
+
+for (const f of pages) {
+  const page = pageOf(f);
+  let lastPlain = null; // { text, ext } of the previous plain ts/tsx block, with its own chain
+  let lastTheme = null; // { dir, label } of the nearest preceding theme block that was built
+  for (const block of page.blocks) {
+    const skip = block.skip;
+    if (skip) {
+      if (skip.reason === "") fail(f, skip.line, "skip", "a skip marker needs a reason: <!-- docs-check: skip <reason> -->");
+      else skipped.push({ file: rel(f), line: block.line, reason: skip.reason });
+      page.skips = page.skips.filter((s) => s.line !== skip.line);
+    }
+    const info = parseInfo(block.info);
+    if (info.error) {
+      if (!skip) fail(f, block.line, "fence", info.error);
+      continue;
+    }
+    const text = block.lines.join("\n");
+    const code = info.lang === "ts" || info.lang === "tsx";
+    if (skip) {
+      if (code && info.kind === "plain") lastPlain = null;
+      continue;
+    }
+    const id = ++seq;
+    if (code && info.kind === "plain") {
+      ensureDist();
+      let body = text;
+      let ext = info.lang;
+      let prefix = 0;
+      if (info.continues) {
+        if (!lastPlain) {
+          fail(f, block.line, "fence", "continues has no previous ts or tsx block on this page");
+          continue;
+        }
+        prefix = lastPlain.text.split("\n").length;
+        body = `${lastPlain.text}\n${text}`;
+        if (lastPlain.ext === "tsx") ext = "tsx";
+      }
+      lastPlain = { text: body, ext };
+      const target = lastTheme ?? (themeSeen(page, block) ? null : getGolden());
+      if (target === null) continue; // the theme block before it did not build: that failure is reported
+      compiled++;
+      addTc(`${id}.${ext}`, body, page, block, prefix, target);
+    } else if (info.kind === "theme") {
+      ensureDist();
+      const json = info.lang === "json";
+      compiled++;
+      if (!json) addTc(`${id}.ts`, text, page, block, 0, null);
+      else {
+        try {
+          JSON.parse(text);
+        } catch (e) {
+          fail(f, block.line, "build", `the JSON does not parse: ${e.message}`);
+          lastTheme = null;
+          continue;
+        }
+      }
+      const dir = project(`theme-${id}`);
+      const file = json ? "theme.json" : "theme.ts";
+      writeFileSync(join(dir, file), text + "\n");
+      writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ themes: [{ name: "docs", theme: `./${file}` }], adapters: [{ use: "css" }] }));
+      const r = buildTheme(dir);
+      if (r.broke) fail(f, block.line, "build", r.broke);
+      else judge(page, block, r.messages, info.expect, "build");
+      lastTheme = existsSync(join(dir, "refract", "manifest.json")) ? { dir, label: `the theme at line ${block.line}` } : null;
+      page.themeLines = [...(page.themeLines ?? []), block.line];
+    } else if (info.lang === "ts" && info.kind === "config") {
+      ensureDist();
+      compiled++;
+      addTc(`${id}.ts`, text, page, block, 0, null);
+      const dir = project(`config-${id}`);
+      const file = join(dir, "refract.config.ts");
+      writeFileSync(file, text + "\n");
+      try {
+        const mod = await import(pathToFileURL(file).href);
+        const { checkConfig } = createRequire(import.meta.url)(join(PKG, "refract", "dist", "config.cjs.js"));
+        judge(page, block, checkConfig(mod.default, "refract.config.ts"), info.expect, "config");
+      } catch (e) {
+        fail(f, block.line, "config", `the config does not load: ${String(e?.message ?? e).split("\n")[0]}`);
+      }
+    } else if (info.lang === "html") {
+      const t = lastTheme ?? (themeSeen(page, block) ? null : (ensureDist(), getGolden()));
+      if (!t) continue;
+      compiled++;
+      checkMarkup(page, block, text, t);
+    } else if (info.output) {
+      if (!lastTheme) {
+        fail(f, block.line, "output", themeSeen(page, block) ? "the theme block before it did not build" : "a css output block needs a theme block before it on the page");
+        continue;
+      }
+      compiled++;
+      checkOutput(page, block, text, lastTheme);
+    }
+  }
+}
+
+/** Whether a theme block (built or not) sits before `block` on the page. */
+function themeSeen(page, block) {
+  return (page.themeLines ?? []).some((l) => l < block.line);
+}
+
+for (const f of pages) for (const s of pageOf(f).skips) fail(f, s.line, "skip", "a skip marker must be on the line right before a code block");
+
+// ---------------------------------------------------------------------------------------------------- the type check
+
+if (tcFiles.length > 0) {
+  const base = {};
+  base["@refractkit/core"] = [join(PKG, "refract", "src", "index.ts")];
+  base["@refractkit/core/*"] = [join(PKG, "refract", "src", "*.ts")];
+  for (const [x, folder] of Object.entries(WORKSPACE)) {
+    if (x === "core" || !existsSync(join(PKG, folder, "src", "index.ts"))) continue;
+    base[`@refractkit/${x}`] = [join(PKG, folder, "src", "index.ts")];
+  }
+  for (const [n, folder] of Object.entries(OLD)) if (existsSync(join(PKG, folder, "src", "index.ts"))) base[n] = [join(PKG, folder, "src", "index.ts")];
+  // A tsx block needs JSX types, and React's are not installed here: a minimal `react/jsx-runtime` whose intrinsic elements take any
+  // props, so a block is checked for its Refract imports and calls (a helper's props, an import path), not for element or prop names.
+  const shim = join(project("jsx"), "react-jsx-runtime.d.ts");
+  writeFileSync(
+    shim,
+    'declare module "react/jsx-runtime" {\n  export const jsx: any;\n  export const jsxs: any;\n  export const Fragment: any;\n  export namespace JSX {\n    type Element = unknown;\n    interface ElementChildrenAttribute { children: {} }\n    interface IntrinsicElements { [name: string]: Record<string, unknown> }\n  }\n}\n',
+  );
+  // one program per build the blocks read (`@refract-theme` is mapped to that build's refract/ folder)
+  const groups = new Map();
+  for (const t of tcFiles) {
+    const key = t.target?.dir ?? "";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(t);
+  }
+  for (const [key, files] of groups) {
+    const paths = { ...base };
+    if (key) {
+      paths["@refract-theme"] = [join(key, "refract", "index.d.ts")];
+      paths["@refract-theme/*"] = [join(key, "refract", "*")];
+    }
+    const options = {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      strict: true,
+      noEmit: true,
+      allowImportingTsExtensions: true,
+      skipLibCheck: true,
+      jsx: ts.JsxEmit.ReactJSX,
+      paths,
+      types: [],
+    };
+    const program = ts.createProgram([shim, ...files.map((t) => t.path)], options);
+    for (const t of files) {
+      const sf = program.getSourceFile(t.path);
+      if (!sf) continue;
+      for (const d of [...program.getSyntacticDiagnostics(sf), ...program.getSemanticDiagnostics(sf)]) {
+        const line = d.start === undefined ? 1 : sf.getLineAndCharacterOfPosition(d.start).line + 1;
+        if (line <= t.prefixLines) continue; // inside the block it continues: that block reports it
+        const at = t.block.line + (line - t.prefixLines);
+        fail(t.page.file, at, "type", `TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, " ")}${t.target ? ` (checked against ${t.target.label})` : ""}`);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------- the report
+
+failures.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
+for (const x of failures) console.log(`${x.file}:${x.line}  ${x.kind}  ${x.message}`);
+for (const s of skipped) console.log(`${s.file}:${s.line}  skipped  ${s.reason}`);
+console.log(`docs:check: ${pages.length} pages, ${compiled} blocks compiled, ${skipped.length} skipped${skipped.length ? " (listed)" : ""}, ${failures.length} failures`);
+process.exit(failures.length > 0 ? 1 : 0);
