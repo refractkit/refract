@@ -679,8 +679,11 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
       const bases = contents.filter((b) => b !== c && b.part === c.part && (b.pseudo ?? "") === (c.pseudo ?? "") && canon(b.cond) === canon(baseCond));
       if (bases.length === 0) continue;
       const baseCss: Dict = Object.assign({}, ...bases.map((b) => b.css));
+      // kept when another entry of the same axis value sets the property otherwise (step 233: a value's plain rule prints after the base's conditioned one, so dropping the copy lets it win)
+      const ownOther = (p: string, v: unknown): boolean =>
+        contents.some((o) => o !== c && o.part === c.part && (o.pseudo ?? "") === (c.pseudo ?? "") && isObj(o.cond["axis"]) && canon((o.cond["axis"] as Dict)[key]) === canon(ax[key]) && p in o.css && canon(o.css[p]) !== canon(v));
       for (const [p, v] of Object.entries(c.css))
-        if (p in baseCss && canon(baseCss[p]) === canon(v) && !usesProp(c, p)) {
+        if (p in baseCss && canon(baseCss[p]) === canon(v) && !usesProp(c, p) && !ownOther(p, v)) {
           delete c.css[p];
           deltas++;
         }
