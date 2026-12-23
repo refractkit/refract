@@ -6,7 +6,7 @@ import { NO_CLASS, componentHelper, scanText } from "./call-sites.js";
 import type { ScanNames } from "./call-sites.js";
 import { keepName } from "./passes/utilities.js";
 import { byText } from "./path.js";
-import type { Dict, ReportItem, UtilityNames } from "./types.js";
+import type { AxisClass, Dict, ReportItem, UtilityNames } from "./types.js";
 
 /** `a/{b,c}/d` as `a/b/d` and `a/c/d` (nested braces too). */
 export function expandBraces(glob: string): string[] {
@@ -122,6 +122,8 @@ export interface ScanInput {
   /** A target named its classes with `naming`: the classes the markup holds are not 0.1's default names. */
   customNaming: boolean;
   utilityNames: UtilityNames;
+  /** The recipe classes that are values of a grouped axis (Q1337). */
+  axisClasses?: readonly AxisClass[];
   /** The written theme. */
   raw: Dict;
   /** What the trial build printed, when it ran. */
@@ -239,6 +241,13 @@ export function scan(i: ScanInput): ScanResult {
       if (n !== undefined) put(cls, man!.structures["layout"]![n]!, `the 0.1 layout class ${cls} is ${man!.structures["layout"]![n]!} in 0.2 (the structure's class)`, `write ${man!.structures["layout"]![n]!} where it stands`, at);
       else put(cls, null, `the 0.1 class ${cls} is a layout recipe class: ${NO_CLASS}; the recipe is a mixin (layout.mixins) a part uses`, "write the css in a part that uses the mixin, or the component helper that carries it", at);
     } else if (sub[1] === "components") {
+      // the component first, then the recipe: the class is `<component>-<recipe>` as 0.1 spelled them (case aside)
+      const grouped = (i.axisClasses ?? []).find((g) => `${g.component}-${g.recipe}`.toLowerCase() === sub[2]!.toLowerCase());
+      if (grouped !== undefined) {
+        const attr = `data-${[i.prefix, kebab(grouped.component), kebab(grouped.axis)].filter((x) => x !== "").join("-")}${grouped.value === true ? "" : `="${grouped.value}"`}`;
+        put(cls, attr, `the 0.1 recipe class ${cls} is ${grouped.value === true ? `the on/off axis ${grouped.axis}` : `a value of the axis ${grouped.axis}`} in 0.2: the attribute ${attr} on the element of the part ${grouped.part}`, `write ${attr} on the element of the part ${grouped.part} (or use the component's helper) instead of the class`, at);
+        continue;
+      }
       const segs = sub[2]!.split("-");
       const key = componentKey(segs[0] ?? "");
       const part = key === undefined ? undefined : Object.keys(man!.components[key]!).find((p) => p.toLowerCase() === segs.slice(1).join("-").toLowerCase() || kebab(p) === segs.slice(1).join("-").toLowerCase());

@@ -1,0 +1,1 @@
+{ "card": { "root": "root", "modifiers": { "label-type-nav": { "part": "label", "axis": "type" }, "label-type-footer": { "part": "label", "axis": "type" }, "label-type-hero": { "part": "label", "axis": "type" } }, "defaults": { "type": "plain" } } }

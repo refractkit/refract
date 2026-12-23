@@ -767,7 +767,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
       const a = asPosix(abs);
       return wroters.some((w) => a.startsWith(`${w.dir}/`) && w.is(a.slice(w.dir.length + 1).split("/")[0] ?? "") && !a.slice(w.dir.length + 1).includes("/"));
     };
-    scanned = scan({ globs, cwd: o.cwd, skip, wrote, names: { files: oldNames, adapters: new Set(outTargets.map((t) => t.use)), outDirs, roots: [...new Set([project, resolve(o.cwd)])].map(asPosix), disabled }, was: naming.classPrefix ?? naming.was, prefix: naming.now, customNaming, utilityNames: result.utilityNames, raw, ...(manifestFacts !== undefined && { manifest: manifestFacts }) });
+    scanned = scan({ globs, cwd: o.cwd, skip, wrote, names: { files: oldNames, adapters: new Set(outTargets.map((t) => t.use)), outDirs, roots: [...new Set([project, resolve(o.cwd)])].map(asPosix), disabled }, was: naming.classPrefix ?? naming.was, prefix: naming.now, customNaming, utilityNames: result.utilityNames, axisClasses: result.axisClasses, raw, ...(manifestFacts !== undefined && { manifest: manifestFacts }) });
     items.push(...scanned.items);
     for (const g of scanned.empty) {
       const what = `the glob ${JSON.stringify(g)} matches no file`;

@@ -66,7 +66,7 @@ export interface ComponentAxes {
   axes?: Record<string, string[]>;
   root?: string;
   rootAxis?: Record<string, string[]>;
-  modifiers?: Record<string, { part: string }>;
+  modifiers?: Record<string, { part: string; axis?: string; value?: string }>;
   defaults?: Record<string, string>;
   rename?: Record<string, string>;
   fromModes?: Record<string, { part: string }>;
@@ -81,6 +81,17 @@ export type Segment = string | number;
 /** What a pass is given. A pass reads `old` (0.1, never changed), writes into the 0.2 theme through `set`, claims the 0.1 paths it handled, and says what it did to the report. */
 /** What a 0.1 state name is in 0.2: a state, an environment or a mode value (the name as the written block has it), or cut. */
 export type UtilityState = { to: "states" | "env" | "modes"; name: string } | { cut: string };
+/** A 0.1 recipe class that is one value of a grouped axis: in 0.2 the attribute `data-<prefix>-<component>-<axis>="<value>"` on the carrier part. */
+export interface AxisClass {
+  /** The 0.1 component group and recipe. */
+  component: string;
+  recipe: string;
+  axis: string;
+  /** `true`: the axis is on/off (one value). */
+  value: string | true;
+  /** The 0.2 part the attribute sits on. */
+  part: string;
+}
 /** What the utilities pass learned that `keep` names need (step 222b): each state's 0.2 name, the theme's breakpoints and containers, and how many classes 0.1 made. */
 export interface UtilityNames {
   states: Record<string, UtilityState>;
@@ -106,6 +117,8 @@ export interface Ctx {
   readonly child: boolean;
   /** Filled by the utilities pass: what a `keep` name needs to be rewritten. */
   readonly utilityNames: UtilityNames;
+  /** Filled by the components pass: the 0.1 class of each recipe that is a value of a grouped axis (Q1337), for the classes map. */
+  readonly axisClasses: AxisClass[];
   readonly readded?: string[][];
   /** The loaded 0.2 parent of a child, when it is known. */
   readonly parent?: Dict;

@@ -5,7 +5,7 @@ import { deriveAxes } from "./parent-axes.js";
 import { PASSES } from "./passes/index.js";
 import { clone, formatPath, isObj } from "./path.js";
 import { orderItems, renderReport } from "./report.js";
-import type { AxisMap, ColourChange, Ctx, Dict, Dropped, Pass, ReportItem, Segment, UtilityNames, WinnerPlan } from "./types.js";
+import type { AxisClass, AxisMap, ColourChange, Ctx, Dict, Dropped, Pass, ReportItem, Segment, UtilityNames, WinnerPlan } from "./types.js";
 import type { Locator, Message } from "@theme-registry/refract/build";
 
 export const DEFAULT_DELTA_E = 2;
@@ -55,6 +55,8 @@ export interface MigrateResult {
   sourceOf(path02: string): string;
   /** What `keep` names need from the utilities pass (step 222b). */
   utilityNames: UtilityNames;
+  /** The recipe classes that are values of a grouped axis (Q1337): the classes map names their attributes. */
+  axisClasses: AxisClass[];
   /** What the winner comparison (step 223a) reads of each component. */
   winners: WinnerPlan[];
   /** The line that leads a theme with utilities. */
@@ -142,6 +144,7 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
 
   const winners: WinnerPlan[] = [];
   const utilityNames: UtilityNames = { states: {}, breakpoints: [], containers: {}, classes: 0, exact: true };
+  const axisClasses: AxisClass[] = [];
   const ctx: Ctx = {
     old,
     ...(options.file !== undefined && { file: options.file }),
@@ -151,6 +154,7 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     keepTones: options.keepTones === true,
     child: options.child === true,
     utilityNames,
+    axisClasses,
     ...(options.readded !== undefined && { readded: options.readded }),
     ...(options.child === true && options.parent !== undefined && { parent: options.parent }),
     set(path, value, from01) {
@@ -293,6 +297,7 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     shades,
     sourceOf,
     utilityNames,
+    axisClasses,
     winners,
     ...(headline !== undefined && { headline }),
     ...(tonesReadByUtilities && { tonesReadByUtilities }),

@@ -5,13 +5,18 @@
 //                                                 are variants of recipes of one part. The list never holds the base (Q1200).
 //   root       "<recipe>"                          the recipe that becomes the root part
 //   rootAxis   { <axis>: [<recipe>, ...] }         for a component with no root recipe, the axis its look alternatives form (exactly one axis)
-//   modifiers  { <recipe>: { part } }              a recipe that joins another recipe's element: an on/off axis on that recipe's part. `part` names a 0.1 recipe (Q1199)
+//   modifiers  { <recipe>: { part, axis?, value? } } a recipe that joins another recipe's element: an on/off axis on that recipe's part. `part` names a 0.1 recipe (Q1199). Modifiers naming the same `axis` are the values
+//                                                 of one axis (Q1337): `value` defaults to the recipe name without the prefix `<part>-<axis>-` (when it has it); one value is an on/off axis named `axis`, two or more a
+//                                                 valued axis whose default is `defaults[axis]` (a new name, as for `axes`). A modifier without `axis` is an on/off axis named by the recipe. `rename` applies to the values.
 //   defaults   { <axis>: <name> }                  for an axis of `axes`: the name of what the 0.1 base class stood for (a new name: not in the list, unique among the axis's final names; ADR 0004 decision 1).
 //                                                 An axis of two or more values needs it; one value without it is an on/off axis. For the `rootAxis` axis: the member that is the default.
 //   rename     { <variant>: <new> }                a value's new name (ADR 0002 decision 12); the key takes the forms of `axes`, or names a `rootAxis` recipe
 //   fromModes  { <mode>: { part } }                a registry mode only this component reads, which becomes its axis on the part of that 0.1 recipe
 //   instances  { <recipe>: <child component> }     a part that is a parent's layer on a nested component's root; never drafted (the theme alone cannot tell one from a part, question 58)
 // A component the map lists is taken as written (a key it leaves out means none); one it leaves out is drafted (Q1201).
+// Every axis the map defines gets its carrier from the parts its values sit on in 0.1 (Q1338): the part of each variant's recipe, each modifier's part, the `fromModes` part. `{root}` writes none; one other part
+// is `part` (`$part`), and its values' content is that part's own; several parts are a carrier list, each value's content under `parts` keyed by the carrier names (ADR 0004 decision 1).
+// An axis name may not be one of RESERVED (`migrate.axes-reserved`).
 //
 // `checkAxes(map, raw01)` returns one message per fault (an error, with the map's path and "did you mean" where a name is near). `draftAxes(raw01)` applies 203 §4's nine rules, in order, per component,
 // and writes one `axis-guess` item per entry it drafts, naming the rule and the evidence. It reads the 0.1 theme as plain data and nothing else: no markup.
@@ -20,6 +25,8 @@ import { formatPath, isObj } from "./path.js";
 import type { AxisMap, ComponentAxes, Dict, ReportItem, Segment } from "./types.js";
 
 export const AXIS_KEYS = ["axes", "root", "rootAxis", "modifiers", "defaults", "rename", "fromModes", "instances"] as const;
+/** The names no axis may take: they are the props of a component's helper and its markup (ADR 0004 decision 1). */
+export const RESERVED = ["as", "className", "style", "children", "ref", "key", "theme", "overrides", "instance"] as const;
 /** 203 §4 rule 3: two alternatives share at least this share of their properties. */
 export const JACCARD = 0.64;
 /** Rules 3-4 compare sets of at least this many properties (Q1204). */
@@ -269,7 +276,7 @@ function checkEntry(name: string, entry: Dict, recs: Recipe[], comps: Map<string
           err("shape", [name, "rename", from], "the new name is a string", "write the new value name");
           continue;
         }
-        if (members.includes(from)) {
+        if (members.includes(from) || isObj(modifiers[from])) {
           renamed.set(`recipe:${from}`, to);
           continue;
         }
@@ -311,15 +318,62 @@ function checkEntry(name: string, entry: Dict, recs: Recipe[], comps: Map<string
     if (d !== undefined && (typeof d !== "string" || d === "")) err("shape", [name, "defaults", axis], "a default is the name of a value", "write a name");
     else if (typeof d === "string" && (finals.includes(d) || v.includes(d))) err("default-in-axis", [name, "defaults", axis], `${JSON.stringify(d)} is already a value of the axis ${axis}: the default names the base class, a value of its own`, `write a name that is none of ${list([...new Set([...finals, ...v])])}`);
   }
+  // modifiers that name an axis: its values (Q1337)
+  const reserved = (path: readonly Segment[], axis: string): void => {
+    if ((RESERVED as readonly string[]).includes(axis)) err("reserved", path, `${JSON.stringify(axis)} is reserved: an axis cannot take it (${RESERVED.join(", ")})`, `name it ${JSON.stringify(`${axis}-variant`)}`);
+  };
+  const grouped = new Map<string, { recipe: string; value: string }[]>();
+  for (const [r, v] of Object.entries(modifiers)) {
+    if (!isObj(v)) continue;
+    const ax = v["axis"];
+    if (v["axis"] === undefined) {
+      if (v["value"] !== undefined) err("shape", [name, "modifiers", r, "value"], "value needs an axis: it names the modifier's value of that axis", "write \"axis\": \"<axis>\" too, or remove value");
+      continue;
+    }
+    if (typeof ax !== "string" || ax === "") {
+      err("shape", [name, "modifiers", r, "axis"], "axis is the name of the axis this modifier is a value of", "write a name");
+      continue;
+    }
+    if (v["value"] !== undefined && (typeof v["value"] !== "string" || v["value"] === "")) {
+      err("shape", [name, "modifiers", r, "value"], "value is the name of the value", "write a name");
+      continue;
+    }
+    const part = typeof v["part"] === "string" ? v["part"] : "";
+    const bare = typeof v["value"] === "string" ? v["value"] : r.startsWith(`${part}-${ax}-`) && r.length > part.length + ax.length + 2 ? r.slice(part.length + ax.length + 2) : r;
+    (grouped.get(ax) ?? grouped.set(ax, []).get(ax)!).push({ recipe: r, value: renamed.get(`recipe:${r}`) ?? bare });
+    const fm = isObj(entry["fromModes"]) ? entry["fromModes"] : {};
+    if (ax in axes || ax === rootAxisName || ax in fm || Object.entries(modifiers).some(([r2, m2]) => isObj(m2) && m2["axis"] === undefined && (renamed.get(`recipe:${r2}`) ?? r2) === ax)) {
+      const other = ax in axes ? "axes" : ax === rootAxisName ? "the rootAxis" : ax in fm ? "fromModes" : "a modifier";
+      err("axis-twice", [name, "modifiers", r, "axis"], `${JSON.stringify(ax)} is an axis of ${other} and of this modifier`, "name them apart");
+    }
+    reserved([name, "modifiers", r, "axis"], ax);
+  }
+  for (const [ax, list] of grouped) {
+    const finals = list.map((x) => x.value);
+    // one value over several parts is fine (each part's content is that value's); the same value on one part twice is not
+    list.forEach((x, i) => {
+      if (list.findIndex((y) => y.value === x.value && partOf(y.recipe) === partOf(x.recipe)) !== i) err("duplicate", [name, "modifiers", x.recipe, "axis"], `two modifiers of the axis ${ax} have the value ${JSON.stringify(x.value)} on the part ${partOf(x.recipe)}`, "write value (or rename) to tell them apart");
+    });
+    const d = defaults[ax];
+    const distinct = [...new Set(finals)];
+    if (distinct.length >= 2 || d !== undefined) {
+      if (d === undefined) err("needs-default", [name, "defaults", ax], `the axis ${ax} has ${distinct.length} values: name the value the base class stands for`, `write "defaults": { ${JSON.stringify(ax)}: "<name>" } with a name that is none of ${distinct.join(", ")}`);
+      else if (typeof d === "string" && finals.includes(d)) err("default-in-axis", [name, "defaults", ax], `${JSON.stringify(d)} is already a value of the axis ${ax}: the default names the base class, a value of its own`, `write a name that is none of ${finals.join(", ")}`);
+    }
+  }
+  for (const a of Object.keys(axes)) reserved([name, "axes", a], a);
+  if (rootAxisName !== undefined) reserved([name, "rootAxis", rootAxisName], rootAxisName);
+  for (const [r, v] of Object.entries(modifiers)) if (isObj(v) && v["axis"] === undefined) reserved([name, "modifiers", r], renamed.get(`recipe:${r}`) ?? r);
+  if (isObj(entry["fromModes"])) for (const m of Object.keys(entry["fromModes"])) reserved([name, "fromModes", m], m);
   if (isObj(entry["defaults"]) || entry["defaults"] === undefined) {
     for (const [axis, v] of Object.entries(defaults)) {
-      if (axis in axes) continue;
+      if (axis in axes || grouped.has(axis)) continue;
       if (axis === rootAxisName) {
         const finals = members.map((m) => renamed.get(`recipe:${m}`) ?? m);
         if (typeof v !== "string" || (!members.includes(v) && !finals.includes(v))) err("default-not-in-axis", [name, "defaults", axis], `${JSON.stringify(v)} is not a value of the axis ${axis} (${list(members)})`, "write one of its recipes");
         continue;
       }
-      err("unknown-axis", [name, "defaults", axis], `${JSON.stringify(axis)} is no axis of ${name}`, said(axis, [...Object.keys(axes), ...(rootAxisName !== undefined ? [rootAxisName] : [])]));
+      err("unknown-axis", [name, "defaults", axis], `${JSON.stringify(axis)} is no axis of ${name}`, said(axis, [...Object.keys(axes), ...grouped.keys(), ...(rootAxisName !== undefined ? [rootAxisName] : [])]));
     }
   } else err("shape", [name, "defaults"], "defaults is an object of axis → name", "write { \"size\": \"md\" }");
   if (rootAxisName !== undefined) {

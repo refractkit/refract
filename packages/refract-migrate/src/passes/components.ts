@@ -21,7 +21,7 @@ import { axisValues } from "../parent-axes.js";
 import { migrateUtilities, registerUtilityStates } from "./utilities.js";
 import type { Combination } from "./states.js";
 import type { Content, Merge } from "./emit.js";
-import type { ComponentAxes, Ctx, Dict, Pass, PlanRule, Segment, WinnerPlan } from "../types.js";
+import type { AxisClass, ComponentAxes, Ctx, Dict, Pass, PlanRule, Segment, WinnerPlan } from "../types.js";
 
 const NOT_YET = "a later release of migrate converts it: rewrite it by hand in the 0.2 grammar until then";
 
@@ -170,6 +170,7 @@ export const components: Pass = {
       if (!isObj(items)) continue;
       const map: ComponentAxes = ctx.axes?.[comp] ?? {};
       const built = component(comp, items, map, {
+        ...(ctx.child && { child: true }),
         ...(ctx.readded !== undefined && { readded: ctx.readded }),
         ...(isObj(ctx.parent?.["components"]) && isObj((ctx.parent!["components"] as Dict)[comp]) && { parent: (ctx.parent!["components"] as Dict)[comp] as Dict }),
         mixin: (domain, ref) => {
@@ -189,6 +190,7 @@ export const components: Pass = {
       swapped += built.swaps;
       within += built.withins;
       deltas += built.deltas;
+      ctx.axisClasses.push(...built.axisClasses);
       combos += built.combos;
       for (const m of built.merges) {
         merged++;
@@ -292,6 +294,8 @@ interface Built {
   items: Parameters<Ctx["item"]>[0][];
   /** What the winner comparison reads (223a). */
   plan: WinnerPlan;
+  /** The recipes that are values of a grouped axis, for the classes map. */
+  axisClasses: AxisClass[];
 }
 
 export interface Lookup {
@@ -305,6 +309,8 @@ export interface Lookup {
   aliases?: AliasBook;
   /** The places a patch put a value back over a null an earlier patch wrote (0.1 replaced the parent's whole there). */
   readded?: string[][];
+  /** The theme is a child: it writes no carrier of its own for an axis the parent has (or may have). */
+  child?: boolean;
   /** This component as the child's parent has it (Q1269): its axes are the ones the child's variants are values of, and the entries reading a removed value are removed. */
   parent?: Dict;
   /** The entries of a written mixin. */
@@ -322,6 +328,21 @@ export function shapeOf(map: ComponentAxes, items: Dict) {
   const finalOf = (recipe: string, v: string): string => rename[`${recipe}.${v}`] ?? rename[v] ?? v;
   const memberName = (r: string): string => rename[r] ?? r;
   const modifierOf = (r: string): string | undefined => (map.modifiers?.[r] !== undefined ? r : undefined);
+  // modifiers that name an axis are the values of one axis (Q1337): `value` is written, else the recipe name without `<part>-<axis>-`
+  const groups = new Map<string, { recipe: string; value: string }[]>();
+  for (const [r, m] of Object.entries(map.modifiers ?? {})) {
+    if (m.axis === undefined) continue;
+    const prefix = `${m.part}-${m.axis}-`;
+    const bare = m.value ?? (r.startsWith(prefix) && r.length > prefix.length ? r.slice(prefix.length) : r);
+    (groups.get(m.axis) ?? groups.set(m.axis, []).get(m.axis)!).push({ recipe: r, value: rename[r] ?? bare });
+  }
+  /** The axis a modifier recipe is a value of: its own on/off axis, or one value of a group. */
+  const modifierAxis = (r: string): { axis: string; value: string | true } | undefined => {
+    const m = map.modifiers?.[r];
+    if (m === undefined) return undefined;
+    if (m.axis === undefined) return { axis: rename[r] ?? r, value: true };
+    return new Set(groups.get(m.axis)!.map((x) => x.value)).size === 1 && defaults[m.axis] === undefined ? { axis: m.axis, value: true } : { axis: m.axis, value: groups.get(m.axis)!.find((x) => x.recipe === r)!.value };
+  };
   const partOf = (r: string, seen = new Set<string>()): string => {
     if (r === map.root || rootMembers.includes(r)) return "root";
     const m = map.modifiers?.[r];
@@ -337,7 +358,16 @@ export function shapeOf(map: ComponentAxes, items: Dict) {
       for (const rec of r !== undefined ? [r] : recipes.filter((x) => isObj((items[x] as Dict)["variants"]) && bare in ((items[x] as Dict)["variants"] as Dict))) axisOfVariant.set(`${rec}.${bare}`, { axis: a, value: onOff ? true : finalOf(rec, bare) });
     }
   }
-  return { recipes, rename, defaults, rootAxisName, rootMembers, finalOf, memberName, modifierOf, partOf, axisOfVariant };
+  // the parts each axis's values sit on in 0.1, in the order the recipes appear (Q1338)
+  const carriers = new Map<string, string[]>();
+  const carry = (axis: string, part: string): void => void carriers.set(axis, [...new Set([...(carriers.get(axis) ?? []), part])]);
+  for (const r of recipes) {
+    const m = modifierAxis(r);
+    if (m !== undefined) carry(m.axis, partOf(r));
+    for (const [key, a] of axisOfVariant) if (key.startsWith(`${r}.`)) carry(a.axis, partOf(r));
+  }
+  for (const [mode, { part }] of Object.entries(map.fromModes ?? {})) carry(mode, partOf(part));
+  return { recipes, rename, defaults, rootAxisName, rootMembers, finalOf, memberName, modifierOf, modifierAxis, groups, carriers, partOf, axisOfVariant };
 }
 
 /** One 0.1 component group → its 0.2 component. */
@@ -351,7 +381,7 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   const swapTargets = new Set<string>();
   const readWithin = new Set<string>();
   let tied = 0;
-  const { recipes, defaults, rootAxisName, rootMembers, finalOf, memberName, modifierOf, partOf, axisOfVariant } = shape;
+  const { recipes, defaults, rootAxisName, rootMembers, finalOf, memberName, modifierOf, modifierAxis, groups: modGroups, carriers, partOf, axisOfVariant } = shape;
 
   // a 0.1 `within` ("root", "root.sm", "components:rating.root.lg") → 0.2's `within: { part, axis? }` by the axis maps (Q1226): the part the recipe lands on, the root axis value or on/off axis it is, the axis a variant is a value of
   const resolveWithin = (w: string, own: string): { ok: true; subject: Dict } | { ok: false; why: string } => {
@@ -376,7 +406,7 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
     if (name === comp && part === own) return { ok: false, why: `the within ${JSON.stringify(w)} names the entry's own part (${part})` };
     const axis: Dict = {};
     if (t.rootAxisName !== undefined && t.rootMembers.includes(rec)) axis[t.rootAxisName] = t.memberName(rec);
-    else if (t.modifierOf(rec) !== undefined) axis[t.memberName(rec)] = true;
+    else if (t.modifierAxis(rec) !== undefined) axis[t.modifierAxis(rec)!.axis] = t.modifierAxis(rec)!.value;
     if (variant !== undefined) {
       const a = t.axisOfVariant.get(`${rec}.${variant}`);
       if (a === undefined) return { ok: false, why: `the within ${JSON.stringify(w)}: the variant ${variant} of ${rec} is on no axis of the map` };
@@ -428,7 +458,21 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
     const def = rootMembers.includes(d) ? memberName(d) : d;
     axisDecl.set(rootAxisName, { values: rootMembers.map(memberName), default: def });
   }
-  for (const r of Object.keys(map.modifiers ?? {})) axisDecl.set(memberName(r), { values: [true] });
+  for (const r of Object.keys(map.modifiers ?? {})) {
+    const m = modifierAxis(r)!;
+    if (m.value === true) {
+      axisDecl.set(m.axis, { values: [true] });
+      continue;
+    }
+    if (axisDecl.has(m.axis)) continue;
+    const members = [...new Set(modGroups.get(m.axis)!.map((x) => x.value))];
+    let def = defaults[m.axis];
+    if (def === undefined) {
+      def = members.includes("plain") ? `${m.axis}-plain` : "plain";
+      itemsOut.push({ kind: "axis-guess", path: ["components", comp, "axes", m.axis], from: ["components", "recipes", comp], what: `the axis ${m.axis} has no default: the base class is its value ${JSON.stringify(def)}`, fix: `name it in axes.json (defaults: { ${m.axis}: "<name>" })`, entries: [] });
+    }
+    axisDecl.set(m.axis, { values: [def, ...members], default: def });
+  }
 
   // modes only this component reads (Q1186): an axis each, its values the ones the entries name, the default `plain`
   const fromModes = new Map<string, string>();
@@ -445,7 +489,7 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   for (const r of recipes) {
     const item = items[r] as Dict;
     const part = partOf(r);
-    const axis: Dict = rootMembers.includes(r) ? { [rootAxisName!]: memberName(r) } : modifierOf(r) !== undefined ? { [memberName(r)]: true } : {};
+    const axis: Dict = rootMembers.includes(r) ? { [rootAxisName!]: memberName(r) } : modifierAxis(r) !== undefined ? { [modifierAxis(r)!.axis]: modifierAxis(r)!.value } : {};
     const read = readComponentRecipe(item, ["components", "recipes", comp, r], optsFor(part));
     unread.push(...read.unread);
     const withAxis = (cond: Dict, extra: Dict): Dict => (Object.keys({ ...axis, ...extra }).length > 0 ? { ...cond, axis: { ...axis, ...extra } } : cond);
@@ -537,7 +581,7 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
         const a = axisOfVariant.get(`${r}.${v}`);
         if (a !== undefined && isObj(delta)) copy(delta, { [a.axis]: a.value });
       }
-      for (const [m, to] of Object.entries(map.modifiers ?? {})) if (m !== r && partOf(to.part) === part && isObj(items[m])) copy(items[m] as Dict, { [memberName(m)]: true });
+      for (const [m, to] of Object.entries(map.modifiers ?? {})) if (m !== r && partOf(to.part) === part && isObj(items[m])) copy(items[m] as Dict, { [modifierAxis(m)!.axis]: modifierAxis(m)!.value });
     }
   }
 
@@ -733,6 +777,8 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   }
   const merges: Merge[] = [];
   const partsOut: Dict = {};
+  const valueContent = new Map<string, Map<string, Map<string, Dict>>>();
+  const readers = new Map<string, Set<string>>();
   for (const p of order) {
     if (!parts.has(p)) continue;
     // the entries of the mixins the part uses (at its base or under an axis value), which 0.1 printed before the part's own
@@ -747,18 +793,79 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
       itemsOut.push(comboItem(c, here));
     }
     const { out: content, merges: m, lost, values } = emit(parts.get(p)!, (a) => axisDecl.get(a)?.default !== undefined);
-    // each axis value's content: the root's directly, another part's under `parts` (ADR 0004 decision 1, Q398)
-    for (const [a, vs] of Object.entries(values))
-      for (const [v, c] of Object.entries(vs)) {
-        const axis = ((axes[a] ??= {}) as Dict);
-        const slot = ((axis[v] ??= {}) as Dict);
-        if (p === "root") Object.assign(slot, c);
-        else ((slot["parts"] ??= {}) as Dict)[p] = c;
-      }
+    // each axis value's content, kept per part until the carriers are known (ADR 0004 decision 1, Q398, Q1338)
+    for (const [a, vs] of Object.entries(values)) for (const [v, c] of Object.entries(vs)) (((valueContent.get(a) ?? valueContent.set(a, new Map()).get(a)!).get(p) ?? valueContent.get(a)!.set(p, new Map()).get(p)!) as Map<string, Dict>).set(v, c);
+    for (const c of parts.get(p)!) {
+      const ax = c.cond["axis"];
+      if (isObj(ax)) for (const a of Object.keys(ax)) (readers.get(a) ?? readers.set(a, new Set()).get(a)!).add(p);
+    }
     merges.push(...m);
     for (const l of lost) unread.push({ from: l.from, why: "vars or use in a pseudo block", fix: "move them to the part, or write the pseudo-element's declarations as css" });
     const instance = map.instances?.[p];
     partsOut[p] = { ...(instance !== undefined && { instance }), ...content };
+  }
+  // the carriers (Q1338): the parts the axis's values sit on in 0.1, and any part that reads it or holds a value's content; `{root}` writes none (root is the default carrier)
+  const rootPlace = (a: string, onParts: Map<string, Map<string, Dict>> | undefined): void => {
+    // the root carries it: the root's content directly, another part's under `parts`
+    for (const [p, vs] of onParts ?? [])
+      for (const [v, c] of vs) {
+        const slot = (((axes[a] ??= {}) as Dict)[v] ??= {}) as Dict;
+        if (p === "root") Object.assign(slot, c);
+        else ((slot["parts"] ??= {}) as Dict)[p] = c;
+      }
+  };
+  for (const a of new Set([...valueContent.keys(), ...carriers.keys()])) {
+    const onParts = valueContent.get(a);
+    const inParent = look.parent !== undefined && a in pAxes;
+    if (nulled.has(a)) {
+      rootPlace(a, onParts);
+      continue;
+    }
+    if (look.child === true && (look.parent === undefined || inParent)) {
+      // a child writes no carrier of its own: the parent's stands (read from the parent when it is known)
+      const pa = inParent ? pAxes[a] : undefined;
+      const pc = isObj(pa) ? (pa["part"] ?? pa["$part"]) : undefined;
+      const declaredHere = carriers.get(a) ?? [];
+      if (look.parent === undefined && !(declaredHere.length === 0 || (declaredHere.length === 1 && declaredHere[0] === "root")))
+        itemsOut.push({ kind: "check", path: ["components", comp, "axes", a], from: ["components", "recipes", comp], what: `the axis ${a} sits on ${declaredHere.join(", ")} in 0.1, and this child's parent is not known: its content is written in root form and no carrier is written`, fix: `the carrier is the parent's (part / $part of its axis ${a}): move the content to it by hand, or migrate with --parent <the migrated parent>`, entries: [] });
+      if (typeof pc === "string" && pc !== "root") {
+        for (const [p, vs] of onParts ?? [])
+          for (const [v, c] of vs) {
+            if (p === pc) Object.assign((((axes[a] ??= {}) as Dict)[v] ??= {}) as Dict, c);
+            else unread.push({ from: ["components", "recipes", comp], why: `the axis ${a} is carried by ${pc} in the parent, and this child sets its value ${v} on ${p}: that content is left out`, fix: `write it by hand under the value, or add ${p} to the parent's carriers` });
+          }
+      } else if (Array.isArray(pc)) {
+        for (const [p, vs] of onParts ?? [])
+          for (const [v, c] of vs) {
+            if (pc.includes(p)) {
+              const slot = (((axes[a] ??= {}) as Dict)[v] ??= {}) as Dict;
+              ((slot["parts"] ??= {}) as Dict)[p] = c;
+            }
+            else unread.push({ from: ["components", "recipes", comp], why: `the axis ${a} is carried by ${pc.join(", ")} in the parent, and this child sets its value ${v} on ${p}: that content is left out`, fix: `write it by hand, or add ${p} to the parent's carriers` });
+          }
+      } else rootPlace(a, onParts);
+      continue;
+    }
+    const declared = carriers.get(a) ?? [];
+    const mine = declared.length === 0 || (declared.length === 1 && declared[0] === "root");
+    const all = mine ? [] : [...new Set([...declared, ...order.filter((p) => readers.get(a)?.has(p) === true || onParts?.has(p) === true)])].filter((p) => parts.has(p));
+    const valued = axisDecl.get(a)?.default !== undefined;
+    if (all.length === 0) {
+      rootPlace(a, onParts);
+      continue;
+    }
+    const one = all.length === 1;
+    const carrier = one ? all[0]! : all;
+    for (const [p, vs] of onParts ?? [])
+      for (const [v, c] of vs) {
+        const slot = (((axes[a] ??= {}) as Dict)[v] ??= {}) as Dict;
+        if (one) Object.assign(slot, c);
+        else ((slot["parts"] ??= {}) as Dict)[p] = c;
+      }
+    if (valued) {
+      const { $default, ...rest } = axes[a] as Dict;
+      axes[a] = { ...($default !== undefined && { $default }), $part: carrier, ...rest };
+    } else axes[a] = { values: [true], part: carrier };
   }
   // `null` above a variant (a child over a parent) is `null` at the 0.2 path of what it removes: a recipe is a part, `states` and `css` stay the names they have, `responsive` is `at`; a key with no 0.2 path is listed
   const nullParts: string[] = [];
@@ -782,6 +889,17 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
         unread.push({ from: shown, why: `null removes ${k} of ${name} in 0.1, and 0.2 cannot remove ${k === "css" ? "css without the parent's declarations (migrate with --parent <the migrated parent>)" : `${k}: null is not accepted, and a state's block cannot be null either`}` });
     }
   }
+  // a part a child removes is no carrier any more: the parent's axis it alone carried goes with it (0.1: the recipe's classes went), one it shared with another part is listed
+  for (const n of nullParts)
+    for (const [a, pa] of Object.entries(pAxes)) {
+      const c = isObj(pa) ? (pa["part"] ?? pa["$part"]) : undefined;
+      if (c === n && !(a in (map.axes ?? {}))) {
+        unread.push({ from: ["components", "recipes", comp, n], why: `the axis ${a} is carried by the part ${n}, which is null, and the axis comes from modifier recipes 0.1 keeps (only the part is removed)`, fix: `remove the axis ${a} by hand if it goes with ${n}, or give it another carrier` });
+      } else if (c === n) {
+        axes[a] = null;
+        itemsOut.push({ kind: "done", path: ["components", comp, "axes", a], from: ["components", "recipes", comp, n], what: `the axis ${a} is carried by the part ${n}, which is null: the axis goes with it`, fix: "", entries: [] });
+      } else if (Array.isArray(c) && c.includes(n)) unread.push({ from: ["components", "recipes", comp, n], why: `the axis ${a} is carried by ${c.join(", ")}, and ${n} is null: its attribute is no longer written on ${n}, but the axis stays declared with ${n} as a carrier`, fix: `write the axis again by hand without ${n}` });
+    }
   // something an earlier patch removed and a later one wrote again: 0.1 replaced the parent's whole there, which core says with `$replace: true` on an axis value, a part or a component (Q1276)
   let replaceComponent = false;
   const replaceParts = new Set<string>();
@@ -880,5 +998,7 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
     variants: variantPlan,
     rules: snapshot.filter((r) => !dead.has(r.part)),
   };
-  return { out: clone(out), hoisted, swaps, withins, combos: tied, deltas, merges, unread, items: itemsOut, plan };
+  const axisClasses: AxisClass[] = [...modGroups]
+    .flatMap(([axis, list]) => list.map((x) => ({ component: comp, recipe: x.recipe, axis, value: modifierAxis(x.recipe)!.value === true ? (true as const) : x.value, part: partOf(x.recipe) })));
+  return { out: clone(out), axisClasses, hoisted, swaps, withins, combos: tied, deltas, merges, unread, items: itemsOut, plan };
 }

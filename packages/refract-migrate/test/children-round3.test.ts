@@ -77,14 +77,15 @@ describe("1. a removal is null; core drops what read it, and the report says so 
 });
 
 describe("2. a variant's content is inside its value, merged into the parent's value (Q1274, finding 4)", () => {
-  it("migrate's own output: the value holds root css and states, another part's content is under parts, a two-axis rule stays a when entry", () => {
+  it("migrate's own output: an axis on two parts is a carrier list and each value's content is under parts, a two-axis rule stays a when entry (236a: the carrier list)", () => {
     const r = migrate(
       { components: { recipes: { card: { root: { css: { color: "red" }, variants: { sm: { css: { gap: "1px" }, states: [{ state: "hover", css: { gap: "2px" } }] }, lg: { css: { gap: "3px" } }, flat: { css: { margin: "0" } } } }, title: { css: { fontSize: "1px" }, variants: { sm: { css: { fontSize: "2px" } } } } } } } },
       { axes: { card: { root: "root", axes: { size: ["root.sm", "root.lg", "title.sm"], flat: ["root.flat"] }, defaults: { size: "md" }, parts: { title: "title" } } as never } },
     );
     const card = (r.raw as Dict)["components"]["card"];
-    expect(card["axes"]["size"]["sm"]).toEqual({ css: { gap: "1px" }, states: { hover: { css: { gap: "2px" } } }, parts: { title: { css: { fontSize: "2px" } } } });
-    expect(card["axes"]["size"]["lg"]).toEqual({ css: { gap: "3px" } });
+    expect(card["axes"]["size"]["$part"]).toEqual(["root", "title"]);
+    expect(card["axes"]["size"]["sm"]).toEqual({ parts: { root: { css: { gap: "1px" }, states: { hover: { css: { gap: "2px" } } } }, title: { css: { fontSize: "2px" } } } });
+    expect(card["axes"]["size"]["lg"]).toEqual({ parts: { root: { css: { gap: "3px" } } } });
     expect(card["axes"]["size"]["md"]).toEqual({});
     expect(JSON.stringify(card["when"] ?? [])).not.toContain('"size"');
   });
