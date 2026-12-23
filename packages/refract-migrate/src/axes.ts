@@ -18,6 +18,7 @@
 // is `part` (`$part`), and its values' content is that part's own; several parts are a carrier list, each value's content under `parts` keyed by the carrier names (ADR 0004 decision 1).
 // An axis name may not be one of RESERVED (`migrate.axes-reserved`).
 //
+// `draftAxes` writes the modifiers of one axis as siblings named `<part>-<axis>-<value>` (rule 4a, Q1339, Q1340): named deltas of the longest recipe that prefixes them, grouped by `<axis>` ('<axis>-variant' for a reserved name).
 // `checkAxes(map, raw01)` returns one message per fault (an error, with the map's path and "did you mean" where a name is near). `draftAxes(raw01)` applies 203 §4's nine rules, in order, per component,
 // and writes one `axis-guess` item per entry it drafts, naming the rule and the evidence. It reads the 0.1 theme as plain data and nothing else: no markup.
 import type { Locator, Message } from "@theme-registry/refract/build";
@@ -42,6 +43,8 @@ const COMPOSITION = ["colors", "typography", "layout", "effects", "borders"];
 const SIZE = /^(display|position|width|height|minwidth|minheight|maxwidth|maxheight|size|inlinesize|blocksize)$/;
 const PLACEMENT = /^(position|inset[a-z]*|top|right|bottom|left|grid[a-z]*)$/;
 
+/** A recipe that sets a typography or a font property is a text part. */
+const TEXT = (r: Recipe): boolean => [...r.props].some((k) => k === "$typography" || k.startsWith("font"));
 const camel = (k: string): string => k.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 const keys = (v: unknown): string[] => (isObj(v) ? Object.keys(v) : []);
 const objs = (v: unknown): Dict[] => (Array.isArray(v) ? v.filter(isObj) : []);
@@ -498,15 +501,80 @@ export function draftAxes(raw01: unknown, options: DraftOptions = {}): Draft {
       }
     }
 
-    // rule 4: modifiers: a recipe whose properties are a proper subset of exactly one other recipe's, with two or more properties there, that sets no display, position or size (Q1204)
+    // rule 4a (Q1339): sibling recipes: a recipe named `<P>-<axis>-<value>`, P the longest other recipe name that prefixes it, is a named delta of P; the deltas of one component sharing <axis> are the values of one axis
     const joins = new Map<string, string>();
+    const sibGroups: { axis: string; from: string; members: string[]; values: string[] }[] = [];
+    const siblings = new Map<string, { part: string; axis: string; value: string }>();
     for (const r of recs) {
-      if (root.has(r.name) || r.props.size < 1) continue;
+      if (root.has(r.name)) continue;
+      const p = names.filter((n) => n !== r.name && r.name.startsWith(`${n}-`)).reduce<string | undefined>((a, n) => (a === undefined || n.length > a.length ? n : a), undefined);
+      if (p === undefined || (entry.rootAxis !== undefined && root.has(p))) continue; // a delta of a root alternative: its parent is an axis value, not a part
+      const rest = r.name.slice(p.length + 1);
+      const cut = rest.indexOf("-");
+      if (cut < 1 || cut === rest.length - 1) continue;
+      siblings.set(r.name, { part: p, axis: rest.slice(0, cut), value: rest.slice(cut + 1) });
+    }
+    // a name alone does not make a delta (`error-error-icon` is the child part icon of error): it also needs evidence that it sets a variant of P, and it is not a part itself (Q1339). Every test reads the full candidate list, so the order of the recipes does not matter.
+    const key = (d: { axis: string; value: string }): string => `${d.axis}\0${d.value}`;
+    const recOf = (n: string): Recipe => recs.find((x) => x.name === n)!;
+    const hasChildren = (n: string): boolean => names.some((o) => o.startsWith(`${n}-`));
+    const proof = new Map<string, string>();
+    for (const [n, d] of siblings) {
+      const rec = recOf(n);
+      const parent = recOf(d.part);
+      const peers = new Set([...siblings.values()].filter((o) => o.axis === d.axis).map((o) => o.value)).size;
+      // its properties are a proper subset of P's (as rule 4), or the one property it swaps when it has a sibling value (label-type-nav, label-type-footer)
+      if (rec.props.size >= 1 && subset(rec.props, parent.props) && (rec.props.size < parent.props.size || (rec.props.size === 1 && peers >= 2))) proof.set(n, `a property subset of ${JSON.stringify(d.part)}`);
+      // a delta of the root, unless it sets a typography or a display: that is a child element named after the root (BEM: card-header, card-footer-actions)
+      else if (root.has(d.part) && !TEXT(rec) && !rec.props.has("display")) proof.set(n, "a delta of the root");
+    }
+    const kept = new Map<string, string>();
+    const skipped: string[] = [];
+    const droppedParts = new Set<string>();
+    for (const [n, d] of siblings) {
+      if (hasChildren(n)) {
+        droppedParts.add(n);
+        skipped.push(`${JSON.stringify(n)} (has children: it is a part)`);
+        continue;
+      }
+      // the same axis and value on another recipe that qualifies by itself and is no part backs a recipe that does not (collapsed-true on every part of a rail)
+      const backer = [...siblings].find(([o, e]) => o !== n && key(e) === key(d) && proof.has(o) && !hasChildren(o))?.[0];
+      const why = proof.get(n) ?? (backer !== undefined ? `backed by ${JSON.stringify(backer)}` : undefined);
+      if (why === undefined) skipped.push(`${JSON.stringify(n)} (no evidence: not a property subset of ${JSON.stringify(d.part)}, not a delta of the root, no backing recipe)`);
+      else kept.set(n, why);
+    }
+    for (const n of [...siblings.keys()]) if (!kept.has(n)) siblings.delete(n);
+    if (skipped.length > 0) guess("4a (not drafted)", compPath, compFrom, `named like deltas (<part>-<axis>-<value>) but left as parts: ${skipped.join("; ")}`, edit("modifiers"));
+    const groupsOf = new Map<string, string[]>();
+    for (const [n, d] of siblings) (groupsOf.get(d.axis) ?? groupsOf.set(d.axis, []).get(d.axis)!).push(n);
+    const used = new Set<string>(entry.rootAxis !== undefined ? Object.keys(entry.rootAxis) : []);
+    for (const [axis, members] of groupsOf) {
+      let final = axis;
+      if ((RESERVED as readonly string[]).includes(axis) || used.has(axis)) {
+        final = `${axis}-variant`;
+        for (let i = 2; used.has(final); i++) final = `${axis}-variant${i}`;
+      }
+      used.add(final);
+      for (const n of members) {
+        const d = siblings.get(n)!;
+        (entry.modifiers ??= {})[n] = { part: d.part, axis: final, ...(final !== axis && { value: d.value }) };
+        joins.set(n, d.part);
+      }
+      const values = [...new Set(members.map((n) => siblings.get(n)!.value))];
+      if (values.length >= 2) (entry.defaults ??= {})[final] = fresh(new Set(values));
+      sibGroups.push({ axis: final, from: axis, members, values });
+    }
+    // rule 4: modifiers: a recipe whose properties are a proper subset of exactly one other recipe's, with two or more properties there, that sets no display, position or size (Q1204); never one rule 4a took or dropped as a part
+    const rule4 = new Map<string, string>();
+    for (const r of recs) {
+      if (root.has(r.name) || r.props.size < 1 || siblings.has(r.name) || droppedParts.has(r.name)) continue;
       const supers = recs.filter((o) => o !== r && o.props.size >= MIN_PROPS && subset(r.props, o.props));
       if (supers.length !== 1) continue;
       const o = supers[0]!;
       if (o.props.size === r.props.size) continue; // a mutual subset: the same properties, neither joins the other
       if ([...r.props].some((k) => SIZE.test(k.toLowerCase()))) continue;
+      if (TEXT(o) && TEXT(r)) continue; // two text parts (both set a typography): the smaller one is a part of its own, not a modifier (b2bean: title, value, hint, meta); a colour-only modifier on a text part is drafted
+      rule4.set(r.name, o.name);
       joins.set(r.name, o.name);
     }
     const partOf = (name: string, depth = 0): string => {
@@ -514,7 +582,13 @@ export function draftAxes(raw01: unknown, options: DraftOptions = {}): Draft {
       const j = joins.get(name);
       return j === undefined || depth > 5 ? name : partOf(j, depth + 1);
     };
-    for (const [m, to] of joins) {
+    for (const g of sibGroups) {
+      const first = g.members[0]!;
+      const carriers = [...new Set(g.members.map((n) => siblings.get(n)!.part))];
+      const many = g.members.length > 1;
+      guess("4a (sibling recipes)", [...compPath, "parts", partOf(carriers[0]!)], recipeFrom(first), `${g.members.map((n) => JSON.stringify(n)).join(", ")} ${many ? "are named deltas" : "is a named delta"} of ${carriers.map((c) => JSON.stringify(c)).join(", ")} (<part>-${g.from}-<value>): one axis ${g.axis}, ${g.values.length > 1 ? `values ${g.values.join(", ")}, default ${JSON.stringify(entry.defaults?.[g.axis])}` : `on/off, value ${g.values[0]}`}${g.axis !== g.from ? `; ${g.from} is a reserved or taken axis name` : ""}; carriers ${carriers.join(", ")}; evidence: ${g.members.map((n) => `${JSON.stringify(n)} ${kept.get(n)}`).join(", ")}`, edit(`modifiers.${first}`));
+    }
+    for (const [m, to] of rule4) {
       (entry.modifiers ??= {})[m] = { part: to };
       guess("4 (modifier)", [...compPath, "parts", partOf(to)], recipeFrom(m), `the properties of ${JSON.stringify(m)} are a subset of ${JSON.stringify(to)}'s only and it sets no display, position or size: an on/off axis on ${partOf(to)}`, edit(`modifiers.${m}`));
     }
@@ -526,7 +600,7 @@ export function draftAxes(raw01: unknown, options: DraftOptions = {}): Draft {
     for (const r of recs) for (const v of r.variants) (declaring.get(v) ?? declaring.set(v, []).get(v)!).push(r.name);
     /** A variant as the map writes it: bare, unless recipes of another part declare it too. */
     const qual = (r: string, v: string): string => ((declaring.get(v) ?? []).every((x) => partOf(x) === partOf(r)) ? v : `${r}.${v}`);
-    const taken = new Set<string>(entry.rootAxis !== undefined ? Object.keys(entry.rootAxis) : []);
+    const taken = new Set<string>(used);
     const unique = (axis: string, part: string): string => {
       if (!taken.has(axis)) return axis;
       let n = `${part}-${axis}`;

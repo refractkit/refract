@@ -392,7 +392,7 @@ into the base (hoisting). The report's "Mechanical rewrites" table counts them.
 The axis map decides what is not mechanical. `axes.json` is keyed by the 0.1 component name, and each component holds
 only fixed keys, so no axis name can clash with one: `axes` (which 0.1 variants form which axis and its values), `root`
 (the 0.1 recipe that becomes the root), `rootAxis` (for a component with no root recipe, the axis its look alternatives
-form), `modifiers` (recipes that join another part's element, each an on/off axis on that part), `defaults` (the name of
+form), `modifiers` (recipes that join another part's element, each `{ part, axis?, value? }`: modifiers that name the same `axis` are the values of one axis, one value is an on/off axis, and `value` defaults to the recipe name after `<part>-<axis>-`), `defaults` (the name of
 the value the 0.1 base class stood for), `rename` (a 0.1 variant's new value name), `fromModes` (registry modes used only
 by this component, which become its axes) and `instances` (the 0.1 parts that are a parent's layer on a nested
 component's root, each with the child it sits on).
@@ -406,7 +406,13 @@ component's root, each with the child it sits on).
 
 <a id="rule-migrate-draft"></a>
 Without `--axes`, `migrate` applies the drafted map and lists each guess in the report. `--draft-axes` writes that map
-instead of migrating, as a preview to edit: writing the map becomes reviewing it. Neither drafts `instances`; the theme
+instead of migrating, as a preview to edit: writing the map becomes reviewing it. Rule 4a drafts sibling recipes named
+`<part>-<axis>-<value>` (`label-type-nav`, `root-position-first`) as the values of one axis per `<axis>`, with a default when
+there are two or more; an axis named like a reserved prop (`style`) is drafted as `style-variant`. A name alone is not
+enough: the recipe must be a delta of the root (one that sets no typography or display), or set a proper subset of its
+part's properties, or share its axis and value with a recipe that does; a recipe that has children of its own stays a
+part, and each guess says which evidence it used. Rule 4 does not draft a modifier when both the part and the recipe
+set a typography (two text parts). Neither drafts `instances`; the theme
 alone cannot tell such a layer from a part.
 
 <a id="rule-migrate-adapters"></a>

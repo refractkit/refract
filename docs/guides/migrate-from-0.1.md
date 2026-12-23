@@ -271,6 +271,9 @@ npx refract migrate theme-ok.config.ts --draft-axes
 npx refract migrate theme-ok.config.ts --axes axes.json --force
 ```
 
+The draft also groups sibling recipes named `<part>-<axis>-<value>` (`label-type-nav`, `label-type-footer`) into one axis
+(`type`) on that part, written as `modifiers` entries with `axis`; check each such guess, since a child part can look the same. A real delta can be missed too (one that adds properties its part does not set); each component's "not drafted" note lists the name-shaped recipes the draft left as parts, with the reason.
+
 <a id="rule-migrate-guide-colours"></a>
 "Colour changes" appears when a mode changes a seed and a colour made from it moves. This one is from another synthetic
 fixture (`values-modes.json`), where a dark mode changes the brand seed:
