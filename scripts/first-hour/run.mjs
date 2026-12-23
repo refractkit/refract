@@ -1,6 +1,6 @@
 // The first-hour run (M1.T8.S8 part a, step 225a; ADR 0006 decisions 1, 3, 8).
 //
-//   node scripts/first-hour/run.mjs [--fixtures next,vite,html,monorepo] [--keep] [--cold] [--from packs|npm]
+//   node scripts/first-hour/run.mjs [--fixtures next,vite,html,monorepo] [--container] [--keep] [--cold] [--from packs|npm]
 //
 // Packs the 0.2 packages, makes fresh fixture apps in a temp folder (never inside the workspace), installs the packs, runs `refract init`, adds
 // one component, builds, serves the build and checks in headless Chromium that the page's button carries the theme's style. Every step is timed;
@@ -26,8 +26,10 @@ const keep = args.includes("--keep");
 const cold = args.includes("--cold");
 const from = flag("--from") ?? "packs";
 const ALL = ["next", "vite", "html", "monorepo"];
-const wanted = (flag("--fixtures") ?? ALL.join(",")).split(",").map((s) => s.trim()).filter(Boolean);
-for (const f of wanted) if (!ALL.includes(f)) fail2(`unknown fixture "${f}" (next, vite, html, monorepo)`);
+const container = args.includes("--container");
+const wanted = (flag("--fixtures") ?? (container ? "container" : ALL.join(","))).split(",").map((s) => s.trim()).filter(Boolean);
+if (container && !wanted.includes("container")) wanted.push("container");
+for (const f of wanted) if (!ALL.includes(f) && f !== "container") fail2(`unknown fixture "${f}" (next, vite, html, monorepo, container)`);
 if (from !== "packs" && from !== "npm") fail2(`--from takes packs or npm, not "${from}"`);
 if (from === "npm") fail2("--from npm: 0.2.0 is not published yet (M1.T9.S18); run with --from packs");
 function fail2(msg) {
@@ -142,6 +144,20 @@ const sh = async (cmd, a, o) => {
 const edit = (file, fn) => writeFileSync(file, fn(readFileSync(file, "utf8")));
 
 // ---- packs ---------------------------------------------------------------------------------------------------------------------------------
+/** Repacks the JSON adapter's pack with its `@refractkit/dtcg` dependency set to `depSpec` (the tarball it names is the one on disk), written to `dest`. */
+function repackJson(jsonTgz, depSpec, dest) {
+  const unp = mkdtempSync(join(work, "unpack-"));
+  let r = spawnSync("tar", ["xzf", jsonTgz, "-C", unp]);
+  if (r.status !== 0) throw new Error("could not unpack the json pack");
+  const pj = join(unp, "package", "package.json");
+  const j = JSON.parse(readFileSync(pj, "utf8"));
+  if (j.dependencies?.["@refractkit/dtcg"] !== undefined) {
+    j.dependencies["@refractkit/dtcg"] = depSpec;
+    writeFileSync(pj, JSON.stringify(j, null, 2));
+  }
+  r = spawnSync("tar", ["czf", dest, "-C", unp, "package"]);
+  if (r.status !== 0) throw new Error("could not repack the json pack");
+}
 async function makePacks() {
   mkdirSync(packDir, { recursive: true });
   const tgz = {};
@@ -156,19 +172,7 @@ async function makePacks() {
     if (!existsSync(tgz[pkg.name])) throw new Error(`pack of ${pkg.name} not at ${tgz[pkg.name]}`);
   }
   // A pack of the JSON adapter depends on @refractkit/dtcg at its own version, which is not on the registry: point that dependency at the dtcg pack.
-  const jsonName = "@theme-registry/refract-json";
-  const unp = join(work, "unpack");
-  mkdirSync(unp, { recursive: true });
-  let r = spawnSync("tar", ["xzf", tgz[jsonName], "-C", unp]);
-  if (r.status !== 0) throw new Error("could not unpack the json pack");
-  const pj = join(unp, "package", "package.json");
-  const j = JSON.parse(readFileSync(pj, "utf8"));
-  if (j.dependencies?.["@refractkit/dtcg"] !== undefined) {
-    j.dependencies["@refractkit/dtcg"] = `file:${tgz["@refractkit/dtcg"]}`;
-    writeFileSync(pj, JSON.stringify(j, null, 2));
-    r = spawnSync("tar", ["czf", tgz[jsonName], "-C", unp, "package"]);
-    if (r.status !== 0) throw new Error("could not repack the json pack");
-  }
+  repackJson(tgz["@theme-registry/refract-json"], `file:${tgz["@refractkit/dtcg"]}`, tgz["@theme-registry/refract-json"]);
   releaseItems.push("@refractkit/dtcg is a sixth pack: the JSON adapter depends on it, so the release set (M1.T9.S18) must include it; its pack here is repacked to point at that tarball");
   const bad = [];
   for (const [name, f] of Object.entries(tgz)) {
@@ -531,8 +535,161 @@ async function fixtureMonorepo(fx, tgz) {
   }
 }
 
+// ---- the container cell (step 225b: ADR 0006 decision 3, Q1291) ----------------------------------------------------------------------------
+const docker = async (a, o) => sh("docker", a, o);
+/** Waits (bounded retries, no timer left running) until the container answers on the port. */
+async function waitHttp(url, ms = 45000) {
+  const end = Date.now() + ms;
+  let last = "";
+  while (Date.now() < end) {
+    try {
+      const r = await fetch(url);
+      if (r.ok) return;
+      last = `status ${r.status}`;
+    } catch (e) {
+      last = String(e.cause?.code ?? e.message);
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`${url} did not answer within ${ms / 1000}s (${last})`);
+}
+async function fixtureContainer(fx, tgz) {
+  const dir = join(work, "container", "acme-next");
+  const cloneDir = join(work, "container", "clone");
+  mkdirSync(dirname(dir), { recursive: true });
+  const dockerfileSrc = readFileSync(join(root, "scripts", "first-hour", "Dockerfile.next"), "utf8");
+  const tag = `refract-first-hour-next:${Date.now().toString(36)}`;
+  const buildTag = `${tag}-build`;
+  const cname = `refract-first-hour-${process.pid}`;
+  let started = false;
+  try {
+    await scaffold(fx, "pnpm", ["create", "next-app@latest", "acme-next", "--ts", "--app", "--no-tailwind", "--no-eslint", "--no-src-dir", "--no-react-compiler", "--import-alias", "@/*", "--use-pnpm", "--disable-git", "--yes"], dirname(dir));
+    // The .dockerignore exists before init, so init checks it (Q1102): it must hide none of the build's inputs.
+    writeFileSync(join(dir, ".dockerignore"), "node_modules\n.next\nrefract\n.git\n");
+    await step(fx, "install packs (vendored)", "pnpm add -D ./vendor/<packs>.tgz", async () => {
+      const vendor = join(dir, "vendor");
+      mkdirSync(vendor, { recursive: true });
+      const files = {};
+      for (const [name, f] of Object.entries(tgz)) {
+        files[name] = join(vendor, f.split("/").pop());
+        cpSync(f, files[name]);
+      }
+      // the JSON pack's dtcg dependency points at the vendored tarball, relative to the project
+      repackJson(tgz["@theme-registry/refract-json"], `file:./vendor/${files["@refractkit/dtcg"].split("/").pop()}`, files["@theme-registry/refract-json"]);
+      const specs = PACKAGES.filter((p) => p !== "refract-dtcg").map((p) => `./vendor/${files[JSON.parse(readFileSync(join(root, "packages", p, "package.json"), "utf8")).name].split("/").pop()}`);
+      await sh("pnpm", ["add", "-D", ...specs], { cwd: dir });
+      return `${specs.length} packs (and the dtcg pack), ${Object.keys(files).length} tarballs in vendor/`;
+    });
+    let prefix = "acme";
+    let initWarn = [];
+    await step(fx, "refract init", "pnpm exec refract init --json", async () => {
+      const { env, text } = initChanges(await sh("pnpm", ["exec", "refract", "init", "--json"], { cwd: dir }));
+      prefix = env.result.prefix.value;
+      initWarn = warningsOf(env);
+      const dockerWarn = initWarn.filter((w) => /dockerignore/i.test(w));
+      if (dockerWarn.length > 0) throw new Error(`init warns about the .dockerignore: ${dockerWarn.join(" | ").slice(0, 300)}`);
+      return `${text}; no .dockerignore warning`;
+    });
+    await step(fx, "follow init's stylesheet warning", "delete the template's element rules", async () => {
+      const done = followStylesheetWarnings(dir, initWarn);
+      if (done.length === 0) throw new Error(`init gave no "untouched create-* stylesheet" warning`);
+      return `emptied ${done.join(", ")}`;
+    });
+    await step(fx, "add the component", "edit theme.ts, app/page.tsx", async () => {
+      addComponent(join(dir, "theme.ts"), componentText("button", TINY.brand, TINY.spacing, TINY.text, TINY.surface));
+      writeFileSync(join(dir, "app", "page.tsx"), `export default function Home() {\n  return <main>${pageMarkup(prefix, "button", true)}</main>;\n}\n`);
+      return "button component, page markup";
+    });
+    await step(fx, "repo: standalone output, Dockerfile, commit", "next.config.ts output: standalone; Dockerfile; git commit", async () => {
+      const cfgFile = ["next.config.ts", "next.config.mjs", "next.config.js"].map((f) => join(dir, f)).find(existsSync);
+      if (cfgFile === undefined) throw new Error("no next.config.* in the scaffold");
+      edit(cfgFile, (t) => {
+        if (!/const nextConfig[^=]*=\s*\{/.test(t)) throw new Error(`${cfgFile} is not the stock shape (const nextConfig = {...})`);
+        return t.replace(/(const nextConfig[^=]*=\s*\{)/, '$1\n  output: "standalone",');
+      });
+      // The documented Dockerfile, read from scripts/first-hour/Dockerfile.next. The one derived line is the vendor/ stand-in for the registry
+      // (the packs are not published); the docs' copy drops it.
+      const anchor = "COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./\n";
+      if (!dockerfileSrc.includes(anchor)) throw new Error("Dockerfile.next has no `COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./` line");
+      if (!existsSync(join(dir, "pnpm-workspace.yaml"))) throw new Error("the scaffold has no pnpm-workspace.yaml, which the Dockerfile copies");
+      writeFileSync(join(dir, "Dockerfile"), dockerfileSrc.replace(anchor, `${anchor}COPY vendor ./vendor\n`));
+      const g = (a) => sh("git", a, { cwd: dir, env: { GIT_AUTHOR_NAME: "first-hour", GIT_AUTHOR_EMAIL: "first-hour@example.invalid", GIT_COMMITTER_NAME: "first-hour", GIT_COMMITTER_EMAIL: "first-hour@example.invalid" } });
+      await g(["init", "-q", "-b", "main"]);
+      await g(["add", "-A"]);
+      await g(["-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture"]);
+      const files = (await g(["ls-files"])).split("\n");
+      if (files.some((f) => f.startsWith("refract/"))) throw new Error("the refract/ folder is committed");
+      for (const need of ["theme.ts", "Dockerfile", ".dockerignore", "pnpm-lock.yaml"]) if (!files.includes(need)) throw new Error(`${need} is not in the repo`);
+      if (!files.some((f) => f.startsWith("vendor/") && f.endsWith(".tgz"))) throw new Error("vendor/*.tgz is not in the repo");
+      return `${files.length} files committed; no refract/ folder; vendored ${files.filter((f) => f.startsWith("vendor/")).length} tarballs`;
+    });
+    await step(fx, "clone", "git clone <repo> <fresh folder>", async () => {
+      await sh("git", ["clone", "-q", dir, cloneDir]);
+      if (existsSync(join(cloneDir, "refract"))) throw new Error("the clone has a refract/ folder");
+      if (existsSync(join(cloneDir, "node_modules"))) throw new Error("the clone has node_modules");
+      return "fresh clone: no refract/ folder, no node_modules";
+    });
+    let log = "";
+    await step(fx, "docker build", `docker build --no-cache --progress=plain -t ${tag} .`, async () => {
+      log = await docker(["build", "--no-cache", "--progress=plain", "-t", tag, "."], { cwd: cloneDir });
+      // pnpm 12 prints a script's command as `$ <command>`; the install's own `prepare$ refract build --soft` is a different line
+      const rb = log.search(/\$ refract build\s*$/m);
+      const nb = log.search(/\$ next build\s*$/m);
+      if (rb < 0) throw new Error(`the build log has no "$ refract build" line (the prebuild)`);
+      if (nb < 0) throw new Error(`the build log has no "$ next build" line`);
+      if (rb > nb) throw new Error("`refract build` ran after `next build`");
+      return `built ${tag}; build log: \`refract build\` (line ${log.slice(0, rb).split("\n").length}) runs before \`next build\` (line ${log.slice(0, nb).split("\n").length})`;
+    });
+    const port = await freePort();
+    await step(fx, "docker run", `docker run -d -p ${port}:3000 ${tag}`, async () => {
+      await docker(["run", "-d", "--name", cname, "-p", `127.0.0.1:${port}:3000`, tag]);
+      started = true;
+      await waitHttp(`http://127.0.0.1:${port}/`);
+      return `container ${cname} answers on ${port}`;
+    });
+    await step(fx, "check the page", "headless Chromium on the container's port", () =>
+      checkPage(`http://127.0.0.1:${port}/`, { prefix, name: "button", vars: tinyVars(prefix), seed: seedOf(join(cloneDir, "theme.ts")) }),
+    );
+    await step(
+      fx,
+      "refract build --check in the build stage",
+      "docker run --rm <build stage> pnpm exec refract build --check",
+      async () => {
+        await docker(["build", "-q", "--target", "build", "-t", buildTag, "."], { cwd: cloneDir });
+        const r = await run("docker", ["run", "--rm", buildTag, "pnpm", "exec", "refract", "build", "--check"]);
+        if (r.code !== 0) throw new Error(`refract build --check exited ${r.code}: ${tail(r.out)}`);
+        return `exit 0 (${tail(r.out).slice(0, 120)})`;
+      },
+      { sum: false },
+    );
+    await step(
+      fx,
+      "refract check in the build stage",
+      "docker run --rm <build stage> pnpm exec refract check",
+      async () => {
+        const r = await run("docker", ["run", "--rm", buildTag, "pnpm", "exec", "refract", "check"]);
+        // The output folder `refract/` is gitignored and in the .dockerignore on purpose: the note "the image must run refract build" is the documented
+        // behaviour (ADR 0006, "A missing or hidden folder is named"). A warning or error, or a finding about any other path (a build input), is not.
+        const lines = r.out.split("\n").filter((l) => /dockerignore/i.test(l));
+        const bad = lines.filter((l) => !/^\.dockerignore: note\[project\.dockerignore\] refract: the pattern "refract" hides refract\/ from an image/.test(l));
+        if (bad.length > 0) throw new Error(`refract check reports the .dockerignore beyond the output-folder note: ${bad.join(" | ").slice(0, 400)}`);
+        return `exit ${r.code}; only the expected note (pattern "refract" hides the output folder; the image runs refract build); no build input hidden`;
+      },
+      { sum: false },
+    );
+  } finally {
+    if (started) console.error(`  cleanup: docker rm -f ${cname}: exit ${(await run("docker", ["rm", "-f", cname])).code}`);
+    if (!keep)
+      for (const t of [tag, buildTag]) {
+        const r = await run("docker", ["rmi", "-f", t]);
+        console.error(`  cleanup: docker rmi ${t}: exit ${r.code}${r.code === 0 ? "" : ` ${tail(r.out)}`}`);
+      }
+    else releaseItems.push(`images kept: ${tag}, ${buildTag}`);
+  }
+}
+
 // ---- main ---------------------------------------------------------------------------------------------------------------------------------
-const FIXTURES = { next: fixtureNext, vite: fixtureVite, html: fixtureHtml, monorepo: fixtureMonorepo };
+const FIXTURES = { container: fixtureContainer, next: fixtureNext, vite: fixtureVite, html: fixtureHtml, monorepo: fixtureMonorepo };
 const meta = {
   date: new Date().toISOString(),
   node: process.version,

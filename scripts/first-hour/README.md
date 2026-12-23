@@ -16,3 +16,7 @@ node scripts/first-hour/run.mjs [--fixtures next,vite,html,monorepo] [--keep] [-
 - `@refractkit/dtcg` is packed too: the JSON adapter depends on it, and its pack's dependency is pointed at that pack (the registry has no 0.2 copy yet).
 - Needs the network and the cached Chromium of `packages/browser-tests` (`pnpm browser:install`). Not part of `pnpm test`.
 - Output: `scripts/out/first-hour.json` (gitignored) and the table as Markdown on stdout; progress on stderr. The temp folder is removed unless `--keep`. Servers the run starts are stopped by the run.
+
+## Container cell (step 225b)
+
+`node scripts/first-hour/run.mjs --container [--keep] [--cold]` makes the Next fixture with its packs vendored as `vendor/*.tgz` (`file:` ranges, a stand-in for the registry), sets `output: "standalone"` (Next's own setting), commits it to a git repo, clones it fresh (no `refract/` folder, no `node_modules`) and builds it with `Dockerfile.next`. The script reads that file; the one line it adds is `COPY vendor ./vendor` after the lockfile `COPY` (the packs are not published; the docs' copy has no such line). It builds with `--no-cache`, checks the build log shows `refract build` before `next build`, runs the container on a free port, runs the page check of the other fixtures, and in the build stage runs `refract build --check` and `refract check` (reported, not gates). The container and the images it builds are removed at the end (`--keep` keeps the images and the work folder). Needs Docker and the network.

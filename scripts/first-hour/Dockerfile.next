@@ -1,0 +1,18 @@
+# A single Next app, built from a fresh clone (ADR 0006 decision 3). The build stage runs `pnpm build`, whose `prebuild` runs `refract build`
+# in the image, so the app builds only after the theme's folder is written; the runtime stage needs only Next's standalone bundle.
+FROM node:24-slim AS build
+WORKDIR /app
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY . .
+RUN pnpm build
+
+FROM node:24-slim AS run
+WORKDIR /app
+ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
+COPY --from=build /app/.next/standalone ./
+COPY --from=build /app/.next/static ./.next/static
+COPY --from=build /app/public ./public
+EXPOSE 3000
+CMD ["node", "server.js"]
