@@ -1,0 +1,126 @@
+{
+  "raw": {
+    "breakpoints": {
+      "sm": 576,
+      "md": 768,
+      "lg": 1024
+    },
+    "colors": {
+      "brand": {
+        "base": "#4c6ef5",
+        "variants": {
+          "soft": "#dbe4ff"
+        }
+      },
+      "ink": {
+        "base": "#111111"
+      },
+      "paper": {
+        "base": "#ffffff"
+      }
+    },
+    "typography": {
+      "fontFamily": {
+        "base": "Inter, sans-serif"
+      },
+      "fontSize": {
+        "ratio": "major-third",
+        "precision": 2,
+        "base": 16
+      }
+    },
+    "layout": {
+      "spacing": {
+        "base": 8,
+        "variants": {
+          "sm": 4,
+          "lg": 16
+        }
+      }
+    },
+    "components": {
+      "recipes": {
+        "button": {
+          "root": {
+            "css": {
+              "display": "inline-flex",
+              "padding": {
+                "ref": "layout.spacing.sm"
+              }
+            },
+            "variants": {
+              "wide": {
+                "css": {
+                  "width": "100%"
+                }
+              }
+            },
+            "states": {
+              "hover": {
+                "css": {
+                  "opacity": "0.9"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "generated-not-produced",
+      "path": "colors.brand.700",
+      "message": "colors.brand.700 is marked generated, but its group's settings don't produce it; it was dropped"
+    },
+    {
+      "severity": "warning",
+      "code": "generated-value-drift",
+      "path": "typography.fontSize.xs",
+      "message": "typography.fontSize.xs: the file says \"0.64rem\", the rule produces 0.64; using the rule"
+    },
+    {
+      "severity": "warning",
+      "code": "generated-value-drift",
+      "path": "typography.fontSize.sm",
+      "message": "typography.fontSize.sm: the file says \"0.8rem\", the rule produces 0.8; using the rule"
+    },
+    {
+      "severity": "warning",
+      "code": "generated-value-drift",
+      "path": "typography.fontSize.md",
+      "message": "typography.fontSize.md: the file says \"1rem\", the rule produces 1; using the rule"
+    },
+    {
+      "severity": "warning",
+      "code": "generated-value-drift",
+      "path": "typography.fontSize.lg",
+      "message": "typography.fontSize.lg: the file says \"1.25rem\", the rule produces 1.25; using the rule"
+    },
+    {
+      "severity": "warning",
+      "code": "generated-value-drift",
+      "path": "typography.fontSize.xl",
+      "message": "typography.fontSize.xl: the file says \"1.5625rem\", the rule produces 1.5625; using the rule"
+    },
+    {
+      "severity": "warning",
+      "code": "generated-value-drift",
+      "path": "typography.fontSize.2xl",
+      "message": "typography.fontSize.2xl: the file says \"1.9531rem\", the rule produces 1.9531; using the rule"
+    },
+    {
+      "severity": "warning",
+      "code": "generated-value-drift",
+      "path": "typography.fontSize.3xl",
+      "message": "typography.fontSize.3xl: the file says \"2.4413rem\", the rule produces 2.4413; using the rule"
+    },
+    {
+      "severity": "warning",
+      "code": "generated-value-drift",
+      "path": "typography.fontSize.4xl",
+      "message": "typography.fontSize.4xl: the file says \"3.0519rem\", the rule produces 3.0519; using the rule"
+    }
+  ]
+}

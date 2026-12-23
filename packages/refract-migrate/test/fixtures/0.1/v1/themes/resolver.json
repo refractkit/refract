@@ -1,0 +1,43 @@
+{
+  "version": "2025.10",
+  "sets": {
+    "base": {
+      "sources": [
+        {
+          "$ref": "base.tokens.json"
+        }
+      ]
+    }
+  },
+  "modifiers": {
+    "brand": {
+      "$extensions": {
+        "com.theme-registry.refract.profile": {
+          "as": "themes"
+        }
+      },
+      "default": "default",
+      "contexts": {
+        "default": [],
+        "acme": [
+          {
+            "$ref": "acme.tokens.json"
+          }
+        ],
+        "globex": [
+          {
+            "$ref": "globex.tokens.json"
+          }
+        ]
+      }
+    }
+  },
+  "resolutionOrder": [
+    {
+      "$ref": "#/sets/base"
+    },
+    {
+      "$ref": "#/modifiers/brand"
+    }
+  ]
+}

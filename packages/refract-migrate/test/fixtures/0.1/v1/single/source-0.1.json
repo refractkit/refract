@@ -1,0 +1,64 @@
+{
+  "breakpoints": {
+    "sm": 576,
+    "md": 768,
+    "lg": 1024
+  },
+  "colors": {
+    "brand": {
+      "base": "#4c6ef5",
+      "variants": {
+        "soft": "#dbe4ff"
+      }
+    },
+    "ink": "#111111",
+    "paper": "#ffffff"
+  },
+  "typography": {
+    "fontFamily": {
+      "base": "Inter, sans-serif"
+    },
+    "fontSize": {
+      "base": 16,
+      "ratio": "major-third",
+      "precision": 2
+    }
+  },
+  "layout": {
+    "spacing": {
+      "base": 8,
+      "variants": {
+        "sm": 4,
+        "lg": 16
+      }
+    }
+  },
+  "components": {
+    "recipes": {
+      "button": {
+        "root": {
+          "css": {
+            "display": "inline-flex",
+            "padding": {
+              "ref": "layout.spacing.sm"
+            }
+          },
+          "variants": {
+            "wide": {
+              "css": {
+                "width": "100%"
+              }
+            }
+          },
+          "states": {
+            "hover": {
+              "css": {
+                "opacity": "0.9"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

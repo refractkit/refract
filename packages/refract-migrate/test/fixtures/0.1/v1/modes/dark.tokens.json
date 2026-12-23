@@ -1,0 +1,32 @@
+{
+  "colors": {
+    "surface": {
+      "$root": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0784,
+            0.0902,
+            0.1098
+          ],
+          "hex": "#14171c"
+        }
+      }
+    },
+    "ink": {
+      "$root": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9451,
+            0.9529,
+            0.9608
+          ],
+          "hex": "#f1f3f5"
+        }
+      }
+    }
+  }
+}

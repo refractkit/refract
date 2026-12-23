@@ -1,0 +1,376 @@
+{
+  "raw": {
+    "breakpoints": {
+      "sm": 576,
+      "md": 768,
+      "lg": 1024
+    },
+    "colors": {
+      "brand": {
+        "base": "#7048e8",
+        "text": "#ffffff",
+        "variants": {
+          "soft": {
+            "base": "#e5dbff",
+            "text": {
+              "ref": "colors.brand.text"
+            }
+          },
+          "strong": {
+            "base": "#5f3dc4",
+            "text": {
+              "ref": "colors.brand.text"
+            }
+          }
+        },
+        "modes": [
+          {
+            "mode": "dark",
+            "base": "#9775fa"
+          },
+          {
+            "mode": "dark",
+            "target": "soft",
+            "base": "#3b2a7a"
+          }
+        ]
+      },
+      "surface": {
+        "base": "#ffffff",
+        "modes": [
+          {
+            "mode": "dark",
+            "base": "#101113"
+          }
+        ]
+      },
+      "ink": {
+        "base": "#1a1b1e",
+        "variants": {
+          "faint": {
+            "modifiers": [
+              {
+                "alpha": 20
+              }
+            ]
+          }
+        },
+        "modes": [
+          {
+            "mode": "dark",
+            "base": "#f8f9fa"
+          }
+        ]
+      },
+      "accent": {
+        "base": "#00b4bb"
+      },
+      "danger": {
+        "base": "#e03131",
+        "text": "#ffffff"
+      },
+      "recipes": {
+        "solid": {
+          "brand": {
+            "background": "brand",
+            "color": "brand.text",
+            "states": [
+              {
+                "state": "hover",
+                "background": "brand.strong"
+              },
+              {
+                "state": "disabled",
+                "background": "brand.soft"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "typography": {
+      "fontFamily": {
+        "base": "Inter, sans-serif",
+        "variants": {
+          "mono": "'JetBrains Mono', monospace"
+        }
+      },
+      "fontSize": {
+        "ratio": "major-third",
+        "precision": 2,
+        "base": 16,
+        "responsive": [
+          {
+            "breakpoint": "md",
+            "query": "min",
+            "base": "1.125rem"
+          }
+        ]
+      },
+      "fontWeight": {
+        "base": 400,
+        "variants": {
+          "bold": 700
+        }
+      },
+      "lineHeight": {
+        "base": 1.5,
+        "variants": {
+          "tight": 1.2
+        }
+      },
+      "recipes": {
+        "text": {
+          "body": {
+            "fontSize": "base",
+            "lineHeight": "base"
+          },
+          "title": {
+            "fontSize": "base",
+            "fontWeight": "bold",
+            "lineHeight": "tight"
+          }
+        }
+      }
+    },
+    "layout": {
+      "spacing": {
+        "base": 8,
+        "variants": {
+          "sm": 4,
+          "lg": 16,
+          "xl": 32
+        },
+        "responsive": [
+          {
+            "breakpoint": "lg",
+            "query": "exact",
+            "target": "xl",
+            "base": 48
+          }
+        ]
+      },
+      "columns": 12,
+      "stacks": {
+        "row": {
+          "direction": "row",
+          "gap": "sm",
+          "align": "center"
+        }
+      }
+    },
+    "borders": {
+      "radius": {
+        "base": 6,
+        "variants": {
+          "pill": 9999,
+          "lg": 12
+        }
+      }
+    },
+    "components": {
+      "recipes": {
+        "button": {
+          "root": {
+            "colors": "solid.brand",
+            "typography": "text.title",
+            "css": {
+              "display": "inline-flex",
+              "padding": {
+                "ref": "layout.spacing.sm"
+              },
+              "borderRadius": {
+                "ref": "borders.radius"
+              }
+            },
+            "variants": {
+              "wide": {
+                "css": {
+                  "width": "100%"
+                }
+              },
+              "ghost": {
+                "css": {
+                  "background": "transparent",
+                  "color": {
+                    "ref": "colors.brand"
+                  }
+                }
+              }
+            },
+            "states": [
+              {
+                "state": "hover",
+                "css": {
+                  "opacity": "0.9"
+                }
+              },
+              {
+                "state": "focus-visible",
+                "css": {
+                  "outline": "2px solid",
+                  "outlineColor": {
+                    "ref": "colors.brand.strong"
+                  }
+                }
+              }
+            ],
+            "responsive": [
+              {
+                "breakpoint": "md",
+                "css": {
+                  "padding": {
+                    "ref": "layout.spacing.lg"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "card": {
+          "root": {
+            "css": {
+              "background": {
+                "ref": "colors.surface"
+              },
+              "color": {
+                "ref": "colors.ink"
+              },
+              "padding": {
+                "ref": "layout.spacing.lg"
+              }
+            },
+            "variants": {
+              "flat": {
+                "css": {
+                  "boxShadow": "none"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "modes": [
+      "dark",
+      "light"
+    ]
+  },
+  "themes": {
+    "brand": {
+      "acme": {
+        "colors": {
+          "brand": {
+            "base": "#0b7285",
+            "text": "#ffffff",
+            "variants": {
+              "soft": {
+                "base": "#c5f6fa",
+                "text": {
+                  "ref": "colors.brand.text"
+                }
+              },
+              "strong": {
+                "base": "#5f3dc4",
+                "text": {
+                  "ref": "colors.ink"
+                }
+              }
+            }
+          }
+        },
+        "typography": {
+          "fontFamily": {
+            "base": "Georgia, serif",
+            "variants": {
+              "mono": "'JetBrains Mono', monospace"
+            }
+          }
+        }
+      },
+      "globex": {
+        "colors": {
+          "danger": {
+            "base": "#c92a2a",
+            "text": "#000000"
+          }
+        },
+        "layout": {
+          "spacing": {
+            "base": 10,
+            "variants": {
+              "sm": 4,
+              "lg": 16,
+              "xl": 32
+            },
+            "responsive": [
+              {
+                "breakpoint": "lg",
+                "query": "exact",
+                "target": "xl",
+                "base": 48
+              }
+            ]
+          }
+        },
+        "borders": {
+          "radius": {
+            "base": 6,
+            "variants": {
+              "pill": 9999,
+              "lg": 20
+            }
+          }
+        }
+      },
+      "initech": {
+        "colors": {
+          "surface": {
+            "base": "#fffbe6"
+          },
+          "ink": {
+            "base": "#1a1b1e",
+            "variants": {
+              "faint": {
+                "modifiers": [
+                  {
+                    "alpha": 40
+                  }
+                ]
+              }
+            }
+          },
+          "accent": {
+            "base": "#ff00ff"
+          }
+        },
+        "typography": {
+          "fontSize": {
+            "ratio": "major-third",
+            "precision": 2,
+            "base": 15,
+            "responsive": [
+              {
+                "breakpoint": "md",
+                "query": "min",
+                "base": "1.125rem"
+              }
+            ]
+          },
+          "fontWeight": {
+            "base": 400,
+            "variants": {
+              "bold": 800
+            }
+          },
+          "lineHeight": {
+            "base": 1.5,
+            "variants": {
+              "tight": 1.1
+            }
+          }
+        }
+      }
+    }
+  }
+}

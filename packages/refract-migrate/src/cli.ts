@@ -23,6 +23,10 @@ import { resolveConfig } from "@theme-registry/refract/config";
 import { migrateConfig, nearestPackage, scriptItems, withConfigKeys } from "./config.js";
 import type { ConfigResult } from "./config.js";
 import { loadInput } from "./load.js";
+import type { Loaded } from "./load.js";
+import { probeV1 } from "./v1/read.js";
+import type { V1Read } from "./v1/read.js";
+import { childFiles, v1Items } from "./v1/items.js";
 import { formatPath, isObj } from "./path.js";
 import { compareWinners, equalise, firstWhere, generalLines, rawValue, showValue } from "./winners.js";
 import { childExtends } from "./scopes.js";
@@ -32,12 +36,26 @@ import { oldFileNames, wroteName } from "./files.js";
 import { itemLines, orderItems, renderReport } from "./report.js";
 import { manifestFactsOf, scan, variableRenames } from "./scan.js";
 import type { ManifestFacts } from "./scan.js";
-import type { AxisMap, Dict, ReportItem } from "./types.js";
+import type { AxisMap, ColourChange, Dict, ReportItem } from "./types.js";
 
 export interface MigrateCliOptions {
   cwd: string;
   stdout: { write(text: string): unknown };
   stderr: { write(text: string): unknown };
+}
+
+/**
+ * One context of a v1 file, migrated as a child theme (step 224): the run the CLI makes for it with the flags of the run that read the file. It is given the context's partial 0.1 theme and the base as its parent
+ * (migrated in memory, as 222's child path does), and instead of writing it hands back the theme text and its report items; the run that read the file writes the files and the one report.
+ */
+export interface V1Job {
+  loaded: Extract<Loaded, { data: unknown }>;
+  /** The child's file name as its items name it (they are grouped by it). */
+  named: string;
+  /** The flags of the child's run over those parsed from the arguments: its output file, and the base as its parent. */
+  patch: { out: string; parent: string; scan: string[]; draftAxes: false };
+  /** What the run produced (set when it returns 0). */
+  done?: { outPath: string; out: string; text: string; items: ReportItem[]; messages: Message[]; rewrites: Readonly<Record<string, number>>; colours: ColourChange[] };
 }
 
 export const REPORT_FILE = "migrate-report.md";
@@ -49,6 +67,7 @@ const HELP = `usage: refract migrate <file> [--axes <axes.json>] [--draft-axes] 
 
 Converts a 0.1 raw theme (JSON, or TS/JS with a default export) once into a 0.2 raw theme and writes migrate-report.md beside it, then checks the written theme.
 A 0.1 build config (theme.config.ts with raw and targets) also writes refract.config.ts beside the theme; --force replaces it.
+A DTCG file written to 0.1's profile (version 1: a token file, or a resolver and its token files) is read back to the 0.1 theme it was written from and migrated the same way; each context of a modifier marked as "themes" is a child theme written beside the theme (theme.<context>.json). Any other DTCG file is not a 0.1 theme: use refract import.
   --axes <file>    the axis map of the components (axes.json); without it a map is drafted from the theme and each guess is listed in the report
   --parent <file>  for a theme written as extendTheme(parent, ...): the migrated parent theme, which \`extends\` names and whose axes the child's variants are read against
   --draft-axes     write the drafted axis map (to axes.json, or --out) instead of migrating, to edit and feed back with --axes
@@ -237,7 +256,7 @@ function readAxes(path: string, shown: string, theme: unknown, child = false): A
 }
 
 /** `--draft-axes`: writes the drafted map (axes.json, or `--out`) and lists each guess; nothing is migrated. */
-function draftAxesCommand(flags: Flags, input: string, shown: string, o: MigrateCliOptions, finish: (code: number, messages: Message[], result?: unknown, summary?: string[], quiet?: boolean) => number, stop: (problem: string, fix: string) => number): Promise<number> | number {
+function draftAxesCommand(preloaded: Extract<Loaded, { data: unknown }> | undefined, flags: Flags, input: string, shown: string, o: MigrateCliOptions, finish: (code: number, messages: Message[], result?: unknown, summary?: string[], quiet?: boolean) => number, stop: (problem: string, fix: string) => number): Promise<number> | number {
   if (flags.format === "ts" || (flags.out !== undefined && extname(flags.out).toLowerCase() !== ".json")) return stop("the drafted axis map is a JSON file", "write --out <file>.json, or drop --out for axes.json");
   const outPath = resolve(o.cwd, flags.out ?? "axes.json");
   const out = shownPath(o.cwd, outPath);
@@ -247,7 +266,7 @@ function draftAxesCommand(flags: Flags, input: string, shown: string, o: Migrate
   if (guessesPath === input || same(guessesPath, input) || outPath === guessesPath || same(outPath, guessesPath)) return stop(`the guesses file ${guessesShown} would replace ${outPath === guessesPath || same(outPath, guessesPath) ? "the axis map" : "the file being migrated"}`, `write --out with another name than ${GUESSES_FILE}`);
   if (!flags.force)
     for (const [p, s] of [[outPath, out], [guessesPath, guessesShown]] as const) if (present(p)) return stop(`${s} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another place");
-  return loadInput(input, shown).then((loaded) => {
+  return (preloaded !== undefined ? Promise.resolve(preloaded as Loaded) : loadInput(input, shown)).then((loaded) => {
     if ("problem" in loaded) return finish(2, [...(loaded.messages ?? []), usage(loaded.problem, loaded.fix)]);
     const rel = relative(dirname(outPath), input).split(sep).join("/");
     const named = rel.startsWith("..") || isAbsolute(rel) ? basename(input) : rel;
@@ -280,12 +299,13 @@ const inside = (root: string, file: string): boolean => file === root || file.st
 const errorCode = (e: unknown): string => (typeof e === "object" && e !== null && typeof (e as { code?: unknown }).code === "string" ? (e as { code: string }).code : "error");
 
 /** `refract migrate <file> ...`: returns the exit code. */
-export async function runMigrate(args: readonly string[], o: MigrateCliOptions): Promise<number> {
+export async function runMigrate(args: readonly string[], o: MigrateCliOptions, job?: V1Job): Promise<number> {
   if (args.includes("--help") || args.includes("-h")) {
     o.stdout.write(HELP);
     return 0;
   }
   const flags = parse(args);
+  if (job !== undefined && typeof flags !== "string") Object.assign(flags, job.patch);
   const json = typeof flags === "string" ? args.includes("--json") : flags.json;
   const finish = (code: number, messages: Message[], result?: unknown, summary?: string[], quiet = false): number => {
     const c = counts(messages);
@@ -314,7 +334,20 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   }
   if (!st.isFile()) return stop(`${flags.file} is not a file`, "pass the 0.1 raw theme to migrate (a JSON, TS or JS file)");
 
-  if (flags.draftAxes) return draftAxesCommand(flags, input, shown, o, finish, stop);
+  // a `.json` file with 0.1's profile (version 1) is a 0.1 raw theme in DTCG form (Q1238): it is read back to that theme, which is migrated as any 0.1 theme; a DTCG file without it is `refract import`'s
+  let v1: V1Read | undefined;
+  let preloaded: Extract<Loaded, { data: unknown }> | undefined;
+  if (job === undefined && [".json", ".tokens"].includes(extname(input).toLowerCase())) {
+    const probe = probeV1(input, { project: projectRoot(o.cwd) });
+    if (probe.kind === "dtcg") return stop(`${shown} is a DTCG file, not a 0.1 theme${probe.hint === undefined ? "" : `; ${probe.hint}`}`, "use `refract import <file>` for a DTCG file; `refract migrate` reads a 0.1 raw theme, or a file written to 0.1's profile (version 1)");
+    if (probe.kind === "error") return stop(`${shown}: ${probe.problem}`, probe.fix);
+    if (probe.kind === "v1") {
+      v1 = probe.read;
+      preloaded = { data: v1.raw };
+    }
+  }
+
+  if (flags.draftAxes) return draftAxesCommand(preloaded, flags, input, shown, o, finish, stop);
 
   // the output: the format is `--out`'s extension (`--format` must agree), else json
   const ext = flags.out === undefined ? undefined : extname(flags.out).toLowerCase();
@@ -334,7 +367,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
     for (const [p, s] of [[outPath, out], [reportPath, reportShown]] as const) if (present(p)) return stop(`${s} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another place");
     if (flags.scan.length > 0 && present(classesPath)) return stop(`${shownPath(o.cwd, classesPath)} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another place");
   }
-  const loaded = await loadInput(input, shown);
+  const loaded = preloaded ?? job?.loaded ?? (await loadInput(input, shown));
   if ("problem" in loaded) return finish(2, [...(loaded.messages ?? []), usage(loaded.problem, loaded.fix)]);
   let given: AxisMap | undefined;
   if (flags.axes !== undefined) {
@@ -344,7 +377,17 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   }
   // the report names the input as the output folder sees it; one outside that folder is named by its file name alone (a machine's paths stay out of a file that is committed)
   const rel = relative(dirname(outPath), input).split(sep).join("/");
-  const named = rel.startsWith("..") || isAbsolute(rel) ? basename(input) : rel;
+  const named = job?.named ?? (rel.startsWith("..") || isAbsolute(rel) ? basename(input) : rel);
+  // each non-default context of a modifier marked `as: "themes"` is a child theme (ADR 0009 decision 5): the context's partial theme is migrated by the child path (the base is its parent, migrated in memory), beside the base
+  const kids: (NonNullable<V1Job["done"]> & { modifier: string; context: string; file: string; renamed: boolean })[] = [];
+  const kidNames = v1 === undefined ? [] : childFiles(outPath, v1.contexts);
+  if (typeof kidNames === "string") return stop(`${shown}: ${kidNames}`, "rename a context in the resolver");
+  for (const [k, c] of kidNames.entries()) {
+    const sub: V1Job = { loaded: { data: v1!.contexts[k]!.partial, child: true, parent01: v1!.raw }, named: basename(c.path), patch: { out: c.path, parent: outPath, scan: [], draftAxes: false } };
+    const code = await runMigrate(args, o, sub);
+    if (code !== 0 || sub.done === undefined) return code;
+    kids.push({ ...sub.done, modifier: c.modifier, context: c.context, file: basename(c.path), renamed: c.renamed });
+  }
   // a child (`extendTheme(parent, ...patches)`): its parent, found by identity, or named by --parent (Q1270, Q1271)
   // the parent is a 0.1 theme: it is migrated in memory with the same passes (and the axis map, when one is given: it is the parent's), and its axes are the child's (Q1275)
   let mem: ReturnType<typeof migrate> | undefined;
@@ -372,7 +415,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   const bareStrings = new Set<string>();
   // `extendTheme(parent, ...patches)`: the file's own patches are the theme, and the parent is its `extends` (Q1231)
   if (childParent !== undefined) {
-    items.push(...childParent.items);
+    items.push(...(job === undefined ? childParent.items : childParent.items.map((i) => (i.kind === "done" && i.path === "extends" ? { ...i, what: `${named} extends the base of the v1 file (each modifier at its default context), migrated in memory with the axis map of --axes (or the one migrating it alone drafts): the child's variants are placed on its axes` } : i))));
     // a bare colour string over a token the parent holds more under: 0.1 replaced the whole token (its `text` and variants were dropped); 0.2's scalar re-seeds the parent's token and keeps the rest
     const pc = isObj(childParent.data?.["colors"]) ? (childParent.data!["colors"] as Record<string, unknown>) : {};
     const oc = isObj((loaded.data as Record<string, unknown>)["colors"]) ? ((loaded.data as Record<string, unknown>)["colors"] as Record<string, unknown>) : {};
@@ -483,6 +526,8 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   let outputs: string[] = [];
   let targetEmits: ConfigResult["targets"] = [];
   let manifestFacts: ManifestFacts | undefined;
+  /** The v1 file's generated tokens the written theme's rules do not make (undefined: not known, the theme has no model). */
+  let generatedGone: string[] | undefined;
   const setManifest = (b: { files?: Record<string, unknown> }): void => {
     const t = b.files?.["manifest.json"];
     if (typeof t !== "string") return;
@@ -576,6 +621,23 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
       last = await build(probeRaw, { prefix: "df", adapters: [] } as never, { json: format === "json", adapters: [], file: outPath, load: parentLoader(outPath, mem?.raw) } as never);
       model = last.model;
       setManifest(last as never);
+    }
+    if (v1 !== undefined) {
+      // which generated tokens the written theme's rules make: the model of the written theme, or (while it has errors) of its tokens alone
+      let tokenModel = model as { tokens?: { path: string }[] } | undefined;
+      if (tokenModel === undefined) {
+        const only: Dict = {};
+        for (const k of Object.keys(raw)) if (!["components", "globals", "utilities", "elements", "scopes", "extends", "external", "modes"].includes(k)) only[k] = raw[k];
+        try {
+          const tb = await build(only, { prefix: "df", adapters: [] } as never, { json: format === "json", adapters: [], file: outPath, load: parentLoader(outPath, mem?.raw) } as never);
+          tokenModel = tb.model as { tokens?: { path: string }[] } | undefined;
+        } catch {
+          // not known
+        }
+      }
+      const ids = new Set((tokenModel?.tokens ?? []).map((t) => t.path));
+      const tones = new Set(result.dropped.flatMap((d) => d.names.map((n) => `${d.token}.${n.split(":")[0]!.trim()}`)));
+      generatedGone = tokenModel === undefined ? undefined : v1.report.generated.filter((g) => !ids.has(g) && !tones.has(g));
     }
     // the names need a manifest, and a theme with an error builds none: the tokens alone (no components, globals or utilities) are built for them
     if (manifestFacts === undefined) {
@@ -672,6 +734,11 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
     it.fix = fill(it.fix);
     it.entries = it.entries.map(fill);
   }
+  // a context of a v1 file stops here: the run that read the file writes its theme and lists its items in the one report
+  if (job !== undefined) {
+    job.done = { outPath, out, text: themeText(raw, format, format === "ts" ? corePackage() : ""), items, messages, rewrites: result.rewrites, colours: result.colours };
+    return 0;
+  }
   // the variables are spelled another way (Q1286): one rename item, with the pairs the written theme prints
   if (manifestFacts !== undefined && naming !== undefined && outTargets.some((t) => t.use === "css" || t.use === "scss" || t.use === "styled-components")) {
     const pairs = variableRenames(manifestFacts, naming.classPrefix ?? naming.was);
@@ -714,13 +781,29 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
       removedClasses = true;
     } else items.push({ kind: "check", path: "classes", source: {}, what: `${shownPath(o.cwd, classesPath)} is from an earlier run: this run scanned nothing, so it is stale`, fix: "run with --force to remove it, or --scan to write it again", entries: [] });
   }
+  const baseFile = `./${basename(outPath)}`;
+  if (v1 !== undefined) {
+    items.push(...v1Items(v1, named, baseFile, kids.map((k) => ({ modifier: k.modifier, context: k.context, out: k.out, file: k.file, renamed: k.renamed })), generatedGone === undefined ? undefined : { notProduced: generatedGone }));
+    // a child's check line the base already has (the parent's own errors repeat in every child that extends it) is one line per child
+    const baseLines = new Set(items.filter((i) => i.kind === "check" || i.kind === "unmigrated").map((i) => `${i.kind}|${i.path}`));
+    for (const k of kids) {
+      const same = k.items.filter((i) => (i.kind === "check" || i.kind === "unmigrated") && baseLines.has(`${i.kind}|${i.path}`));
+      items.push(...k.items.filter((i) => !same.includes(i)));
+      if (same.length > 0) items.push({ kind: "done", path: k.file, source: { file: k.file }, what: `${k.file} has the same ${same.length} check line${same.length === 1 ? "" : "s"} as the base (${[...new Set(same.map((i) => i.path))].join(", ")}): fix them in the base`, fix: "", entries: [] });
+      messages.push(...k.messages);
+    }
+    if (kids.length > 0) next = [...next, `each child theme extends ${baseFile}: build it as a theme of its own (a \`themes\` entry in refract.config.ts naming the file, or refract build on it); this run wrote no config for a v1 file`];
+  }
+  const rewritesAll: Record<string, number> = { ...result.rewrites };
+  for (const k of kids) for (const [kind, n] of Object.entries(k.rewrites)) rewritesAll[kind] = (rewritesAll[kind] ?? 0) + n;
+  const coloursAll: ColourChange[] = [...result.colours, ...kids.flatMap((k) => k.colours.map((c) => ({ ...c, token: `${c.token} (${k.file})` })))];
   const ordered = orderItems(items);
   const callsListed = ordered.filter((x) => x.kind === "call-site" && true).length;
-  const rows = coverage({ old: loaded.data, raw, rewrites: result.rewrites, items: ordered, ...(configFacts !== undefined && { config: configFacts }), ...(loaded.child === true && { child: true }), ...(scanned !== undefined && { scan: { files: scanned.files, listed: callsListed } }), renamed: ordered.filter((x) => x.kind === "rename" && x.path.endsWith(".files")).reduce((n, x) => n + x.entries.filter(realRename).length, 0) });
-  const report = renderReport({ file: named, items: ordered, scan: scanned === undefined ? false : { files: scanned.files, hits: scanned.hits, empty: scanned.empty }, coverage: rows, colours: result.colours, rewrites: result.rewrites, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped, shades: result.shades, next, ...(result.headline !== undefined && { headline: result.headline }), ...(result.tonesReadByUtilities === true && { tonesReadByUtilities: true }) });
+  const rows = coverage({ old: loaded.data, raw, rewrites: rewritesAll, items: ordered, ...(kids.length > 0 && { children: kids.length }), ...(configFacts !== undefined && { config: configFacts }), ...(loaded.child === true && { child: true }), ...(scanned !== undefined && { scan: { files: scanned.files, listed: callsListed } }), renamed: ordered.filter((x) => x.kind === "rename" && x.path.endsWith(".files")).reduce((n, x) => n + x.entries.filter(realRename).length, 0) });
+  const report = renderReport({ file: named, items: ordered, scan: scanned === undefined ? false : { files: scanned.files, hits: scanned.hits, empty: scanned.empty }, coverage: rows, colours: coloursAll, rewrites: rewritesAll, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped, shades: result.shades, next, ...(result.headline !== undefined && { headline: result.headline }), ...(result.tonesReadByUtilities === true && { tonesReadByUtilities: true }) });
   const text = themeText(raw, format, format === "ts" ? corePackage() : "");
   const written: string[] = [];
-  const files: (readonly [string, string, string])[] = [[outPath, out, text], [reportPath, reportShown, report], ...(configText === undefined ? [] : [[configPath, configShown, configText] as const]), ...(scanned === undefined ? [] : [[classesPath, shownPath(o.cwd, classesPath), `${JSON.stringify({ classes: scanned.classes, variables: scanned.variables }, null, 2)}\n`] as const])];
+  const files: (readonly [string, string, string])[] = [[outPath, out, text], ...kids.map((k) => [k.outPath, k.out, k.text] as const), [reportPath, reportShown, report], ...(configText === undefined ? [] : [[configPath, configShown, configText] as const]), ...(scanned === undefined ? [] : [[classesPath, shownPath(o.cwd, classesPath), `${JSON.stringify({ classes: scanned.classes, variables: scanned.variables }, null, 2)}\n`] as const])];
   for (const [path, shownAs, content] of files) {
     try {
       writeAtomic(path, content);
@@ -733,10 +816,11 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions):
   if (!inside(realpathSync(projectRoot(o.cwd)), realpathSync(dirname(outPath)))) messages.push({ code: "migrate.outside-project", level: "note", path: "", problem: `${out} is outside the project folder (${shownPath(o.cwd, projectRoot(o.cwd))})`, file: out });
   // a theme core could not check is not "0 errors": the first line says so and the run exits 1
   const unchecked = childParent?.checked === false;
-  const lines = [...(unchecked ? [`the written theme was not checked: its parent is not a 0.2 theme core can read here (see the report)`] : []), ...(result.headline !== undefined ? [result.headline] : []), `wrote ${out} (${Buffer.byteLength(text)} bytes) and ${reportShown}${configText === undefined ? "" : ` and ${configShown}`}${scanned === undefined ? "" : ` and ${shownPath(o.cwd, classesPath)}`} from ${shown}`, ...(removedClasses ? [`removed ${shownPath(o.cwd, classesPath)} from an earlier run (this run scanned nothing)`] : []), report.split("\n")[2]!];
+  const lines = [...(unchecked ? [`the written theme was not checked: its parent is not a 0.2 theme core can read here (see the report)`] : []), ...(result.headline !== undefined ? [result.headline] : []), `wrote ${out} (${Buffer.byteLength(text)} bytes)${kids.map((k) => `, ${k.out}`).join("")} and ${reportShown}${configText === undefined ? "" : ` and ${configShown}`}${scanned === undefined ? "" : ` and ${shownPath(o.cwd, classesPath)}`} from ${shown}`, ...(removedClasses ? [`removed ${shownPath(o.cwd, classesPath)} from an earlier run (this run scanned nothing)`] : []), report.split("\n")[2]!];
   const errorsIn = (f: string): boolean => messages.some((m) => m.level === "error" && m.file === f);
   if (errorsIn(out)) lines.push(`the written theme has check errors: see ${reportShown}`);
+  for (const k of kids) if (errorsIn(k.out)) lines.push(`the written child theme ${k.out} has check errors: see ${reportShown}`);
   if (errorsIn(configShown)) lines.push(`the written config has check errors: see ${reportShown}`);
   const code = unchecked || messages.some((m) => m.level === "error") ? 1 : 0;
-  return finish(code, messages, { out, report: reportShown, ...(configText !== undefined && { config: configShown }), ...(scanned !== undefined && { classes: shownPath(o.cwd, classesPath) }), items: ordered }, lines, true);
+  return finish(code, messages, { out, report: reportShown, ...(kids.length > 0 && { children: kids.map((k) => k.out) }), ...(configText !== undefined && { config: configShown }), ...(scanned !== undefined && { classes: shownPath(o.cwd, classesPath) }), items: ordered }, lines, true);
 }

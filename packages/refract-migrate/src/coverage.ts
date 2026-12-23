@@ -29,6 +29,8 @@ export interface CoverageInput {
   /** What the config side wrote: live adapter instances and scope entries, and those written commented out ("not supported yet"), by path. */
   config?: { instances: number; instancesNotYet: string[]; scopeEntries: number; scopeNotYet: string[]; adapterEntries: number };
   child?: boolean;
+  /** The child theme files a v1 file's contexts were written to (step 224). */
+  children?: number;
   /** What the scan listed (undefined: no scan), and the files with a 0.2 name. */
   scan?: { files: number; listed: number };
   renamed?: number;
@@ -86,7 +88,7 @@ const ABILITIES: readonly Ability[] = [
   { label: "breakpoints", unit: "breakpoint rewrites", path: P(String.raw`^(?:breakpoints|queryUnit|media)(?:[.\[]|$)`), converted: (i) => sum(i.rewrites, ["breakpoints"]) },
   { label: "containers", unit: "container rewrites", path: P(String.raw`^containers?(?:[.\[]|$)`), converted: (i) => sum(i.rewrites, ["container"]) },
   { label: "modes", unit: "mode blocks written", path: P(String.raw`^modes(?:[.\[]|$)`), converted: (i) => sum(i.rewrites, ["mode", "modes"]) },
-  { label: "child themes", unit: "extends and external keys written", path: P(String.raw`^(?:extends|external)(?:[.\[]|$)`), converted: (i) => sum(i.rewrites, ["extends", "external"]) + (i.child === true ? 1 : 0) },
+  { label: "child themes", unit: "extends and external keys written, and the child theme files a v1 file's contexts were written to", path: P(String.raw`^(?:extends|external)(?:[.\[]|$)`), converted: (i) => sum(i.rewrites, ["extends", "external"]) + (i.child === true ? 1 : 0) + (i.children ?? 0) },
   { label: "scopes", unit: "brand and island entries written in the config", path: P(String.raw`^(?:scope|brands|themes)(?:[.\[]|$)`), converted: (i) => i.config?.scopeEntries ?? 0, notYet: (i) => i.config?.scopeNotYet ?? [] },
   { label: "config options", unit: "config keys written into the theme or the config", path: P(String.raw`^(?:config(?!\.adapters)|scripts|rootSize|types)(?:[.\[]|$)`), converted: (i) => doneEntries(i.items, /^config$/) },
   { label: "utilities", unit: "utility families written", path: P(String.raw`^utilities(?:[.\[]|$)`), converted: (i) => sum(i.rewrites, ["utilities"]), note: (_i, n) => (n > 0 ? "0.2.0 does not print the classes yet: the block is written and checked, and the build skips it with a warning" : undefined) },

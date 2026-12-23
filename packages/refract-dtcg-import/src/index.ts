@@ -148,7 +148,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     }
     // 0.1's profile (`com.theme-registry.refract.profile`, version 1) is read by the 0.1 → 0.2 transform, not here; 0.1 wrote it on the document's one file or on groups and tokens, so any depth of any file counts
     if (hasKey(d, V1_PROFILE)) {
-      bad("import.profile-version", `files.${name}`, `\`${name}\` carries the 0.1 profile (\`${V1_PROFILE}\`, version 1), this importer reads version 2`, "upgrade the file with `refract migrate` (coming in 0.2.x), then import the result");
+      bad("import.profile-version", `files.${name}`, `\`${name}\` carries the 0.1 profile (\`${V1_PROFILE}\`, version 1), this importer reads version 2`, "run `refract migrate <file>`: it reads a version 1 file as the 0.1 theme it was written from and writes the 0.2 theme (a child theme for each context of an `as: \"themes\"` modifier)");
       return undefined;
     }
     return d;
@@ -182,7 +182,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     return { raw: importTokens(isResolver ? { resolver, file } : { single: resolver, file }, options.groupMapping, messages), messages };
   }
   if (root["version"] !== 2)
-    return bad("import.profile-version", "", `the profile is version ${String(root["version"])}, this importer reads version 2`, "upgrade a version 1 file with `refract migrate` (coming in 0.2.x), or use the importer that wrote it");
+    return bad("import.profile-version", "", `the profile is version ${String(root["version"])}, this importer reads version 2`, "run `refract migrate <file>` on a version 1 file: it writes the 0.2 theme; or use the importer that wrote the file");
 
   const themes = isObj(root["children"])
     ? Object.fromEntries(

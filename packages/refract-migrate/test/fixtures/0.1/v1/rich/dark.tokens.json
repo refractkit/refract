@@ -1,0 +1,32 @@
+{
+  "colors": {
+    "primary": {
+      "$root": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.4549,
+            0.7529,
+            0.9882
+          ],
+          "hex": "#74c0fc"
+        }
+      }
+    },
+    "neutral": {
+      "$root": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8078,
+            0.8314,
+            0.8549
+          ],
+          "hex": "#ced4da"
+        }
+      }
+    }
+  }
+}

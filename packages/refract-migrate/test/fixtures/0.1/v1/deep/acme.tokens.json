@@ -1,0 +1,99 @@
+{
+ "colors": {
+  "brand": {
+   "$root": {
+    "$type": "color",
+    "$value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.0431,
+      0.4471,
+      0.5216
+     ],
+     "hex": "#0b7285"
+    }
+   },
+   "soft": {
+    "$type": "color",
+    "$value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.7725,
+      0.9647,
+      0.9804
+     ],
+     "hex": "#c5f6fa"
+    },
+    "$extensions": {
+     "com.theme-registry.refract.profile": {
+      "extras": {
+       "text": "{colors.brand.text}"
+      }
+     }
+    }
+   },
+   "strong": {
+    "$type": "color",
+    "$value": {
+     "colorSpace": "srgb",
+     "components": [
+      0.3725,
+      0.2392,
+      0.7686
+     ],
+     "hex": "#5f3dc4"
+    },
+    "$extensions": {
+     "com.theme-registry.refract.profile": {
+      "extras": {
+       "text": "{colors.ink}"
+      }
+     }
+    }
+   }
+  }
+ },
+ "typography": {
+  "fontFamily": {
+   "$root": {
+    "$type": "fontFamily",
+    "$value": "Georgia, serif"
+   }
+  },
+  "fontSize": {
+   "$extensions": {
+    "com.theme-registry.refract.profile": {
+     "scale": {
+      "ratio": "golden",
+      "precision": 2
+     }
+    }
+   }
+  }
+ },
+ "layout": {
+  "spacing": {
+   "xl": {
+    "$type": "dimension",
+    "$value": {
+     "value": 32,
+     "unit": "px"
+    },
+    "$extensions": {
+     "com.theme-registry.refract.profile": {
+      "responsive": [
+       {
+        "breakpoint": "lg",
+        "query": "exact",
+        "$value": {
+         "value": 64,
+         "unit": "px"
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ }
+}

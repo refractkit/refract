@@ -70,7 +70,7 @@ asks you to add one.
 | `import.bad-json` | error | a file is not valid JSON (`path`: `files.<name>`) |
 | `import.bad-file` | error | a file is not a JSON object |
 | `import.missing-file` | error | the resolver names a file the input doesn't have (once per file) |
-| `import.profile-version` | error | the profile is not version 2, or the file carries 0.1's profile (`com.theme-registry.refract.profile`, version 1): `refract migrate` (coming in 0.2.x) upgrades it |
+| `import.profile-version` | error | the profile is not version 2, or the file carries 0.1's profile (`com.theme-registry.refract.profile`, version 1): `refract migrate <file>` upgrades it (it reads the file as the 0.1 theme it was written from and writes a 0.2 theme) |
 | `import.no-base` | error | the resolver has no `sets.base` (a file with the profile) |
 | `import.bad-path` | error | a key or a profile path goes through `__proto__`, `constructor` or `prototype`; nothing is imported |
 | `import.extends-imported` | warning | a child theme extended an object: there is no `extends` to write |

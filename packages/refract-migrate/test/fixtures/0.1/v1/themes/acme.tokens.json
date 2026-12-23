@@ -1,0 +1,43 @@
+{
+  "colors": {
+    "brand": {
+      "$root": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0431,
+            0.4471,
+            0.5216
+          ],
+          "hex": "#0b7285"
+        }
+      },
+      "soft": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.7725,
+            0.9647,
+            0.9804
+          ],
+          "hex": "#c5f6fa"
+        }
+      },
+      "$extensions": {
+        "com.theme-registry.refract.profile": {
+          "tones": false
+        }
+      }
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "$root": {
+        "$type": "fontFamily",
+        "$value": "Georgia, serif"
+      }
+    }
+  }
+}

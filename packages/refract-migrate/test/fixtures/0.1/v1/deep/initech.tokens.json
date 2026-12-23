@@ -1,0 +1,96 @@
+{
+  "colors": {
+    "surface": {
+      "$root": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1,
+            0.9843,
+            0.902
+          ],
+          "hex": "#fffbe6"
+        }
+      }
+    },
+    "ink": {
+      "faint": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.102,
+            0.1059,
+            0.1176
+          ],
+          "alpha": 0.4,
+          "hex": "#1a1b1e"
+        },
+        "$extensions": {
+          "com.theme-registry.refract.profile": {
+            "derive": {
+              "ref": "{colors.ink}",
+              "modifiers": [
+                {
+                  "alpha": 40
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "accent": {
+      "$root": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1,
+            0,
+            1
+          ],
+          "hex": "#ff00ff"
+        }
+      }
+    }
+  },
+  "typography": {
+    "fontSize": {
+      "$root": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0.9375,
+          "unit": "rem"
+        },
+        "$extensions": {
+          "com.theme-registry.refract.profile": {
+            "responsive": [
+              {
+                "breakpoint": "md",
+                "query": "min",
+                "$value": {
+                  "value": 1.125,
+                  "unit": "rem"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "fontWeight": {
+      "bold": {
+        "$type": "fontWeight",
+        "$value": 800
+      }
+    },
+    "lineHeight": {
+      "tight": {
+        "$type": "number",
+        "$value": 1.1
+      }
+    }
+  }
+}
