@@ -95,9 +95,9 @@ export const references: Pass = {
       for (const [k, v] of Object.entries(node)) {
         if (k === "ref" && typeof v === "string") continue;
         // a colour held as a bare token path (a shadow layer's, a gradient stop's, a borders recipe's)
+        // 0.2 reads a structured colour as a reference ({ ref } in JSON, ref() in TS), never a bare path: a bare path is a literal colour there
         if (k === "color" && typeof v === "string" && v.startsWith("colors.")) {
-          const r = renamed(v);
-          if (r !== v) edit([...at, k], r);
+          edit([...at, k], { ref: renamed(v) });
           continue;
         }
         walk(v, [...at, k], enclosing);

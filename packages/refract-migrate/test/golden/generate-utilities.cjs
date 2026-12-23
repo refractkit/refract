@@ -15,7 +15,7 @@ const theme = {
   layout: { spacing: { base: "8px", variants: { sm: "4px", lg: "16px" } }, sizes: { base: "100px", variants: { sm: "50px", lg: "200px" } }, aspectRatio: { base: "1 / 1", variants: { wide: "16 / 9" } } },
   typography: { fontFamily: "Inter, sans-serif", fontSize: { base: "16px", variants: { sm: "14px", lg: "18px" } }, fontWeight: { base: 400, variants: { bold: 700 } }, lineHeight: { base: 1.5, variants: { tight: 1.2 } }, letterSpacing: { base: "0", variants: { wide: "0.05em" } } },
   borders: { radius: { base: "4px", variants: { lg: "8px" } }, width: { base: "1px", variants: { thick: "3px" } } },
-  effects: { shadow: { base: { offsetX: 0, offsetY: 1, blur: 2, color: "colors.ink" }, variants: { lg: { offsetX: 0, offsetY: 4, blur: 8, color: "colors.ink" } } }, opacity: { base: 1, variants: { dim: 0.5 } }, zIndex: { base: 1, variants: { top: 10 } }, blur: { base: "4px", variants: { lg: "12px" } } },
+  effects: { shadow: { base: { offsetX: 0, offsetY: 1, blur: 2, color: "colors.ink" } }, opacity: { base: 1, variants: { dim: 0.5 } }, zIndex: { base: 1, variants: { top: 10 } }, blur: { base: "4px", variants: { lg: "12px" } } },
   animation: { duration: { base: "150ms", variants: { slow: "400ms" } }, easing: { base: "ease", variants: { out: "ease-out" } }, delay: { base: "0ms", variants: { long: "300ms" } } },
 };
 const states = ["hover", "focus-visible", "disabled", "group-hover", "peer-focus", "dark", "tone.danger", "print", "rtl", "motion-reduce", "motion-safe"];

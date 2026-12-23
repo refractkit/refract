@@ -55,7 +55,9 @@ describe("1. references are full 0.2 paths", () => {
     const renames = [...renamesOf(fixture())];
     const renamed = (p: string): string => renames.reduce((q, [from, to]) => (q === from || q.startsWith(`${from}.`) ? to + q.slice(from.length) : q), p);
     for (const r of RESOLVED) {
-      expect(at(raw, r.at), r.at.join(".")).toBe(r.now);
+      // a structured colour is written as a reference: 0.2 reads a bare path there as a literal colour
+      if (r.at[r.at.length - 1] === "color" && r.now.startsWith("colors.") && !r.at.includes("recipes")) expect(at(raw, r.at), r.at.join(".")).toEqual({ ref: r.now });
+      else expect(at(raw, r.at), r.at.join(".")).toBe(r.now);
       expect(renamed(r.was), `${r.was} under 0.2's names`).toBe(r.now);
     }
     // untouched: a colour that is no palette, and a literal that looks like a step, are CSS

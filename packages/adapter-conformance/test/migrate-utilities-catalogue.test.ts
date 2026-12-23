@@ -170,12 +170,10 @@ describe("keep names are the 0.2 class names, or listed (finding 7)", () => {
     expect(r.utilityNames.classes).toBe(golden.classes.length);
   });
   it("every rewritten name is a class core's catalogue reads, with the conditions of its prefixes, against the written theme's tokens", async () => {
-    // the shadow scale is a 0.1 form migrate does not rewrite yet (effects.shadow.variants, a literal colour): its tokens are the ones the written theme names, and the rest of the theme is built
-    const effects = { ...(raw["effects"] as Dict) };
-    delete effects["shadow"];
-    const built = await build({ ...raw, effects } as never, { prefix: "df", adapters: [] } as never, { json: true, adapters: [] } as never);
+    // the whole written theme is built (the golden's shadow is a single layer over a colour reference, a form migrate rewrites)
+    const built = await build(raw as never, { prefix: "df", adapters: [] } as never, { json: true, adapters: [] } as never);
     expect((built.messages as { level: string; problem: string }[]).filter((m) => m.level === "error").map((m) => m.problem)).toEqual([]);
-    const tokens = [...(built.model as unknown as { tokens: { path: string }[] }).tokens.map((t) => t.path), "effects.shadow", "effects.shadow.lg"];
+    const tokens = [...(built.model as unknown as { tokens: { path: string }[] }).tokens.map((t) => t.path)];
     const env: ApplyEnv = {
       catalogue: cat,
       tokens,

@@ -100,7 +100,9 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
     expect(unbuilt).toContain("- [ ] check: effects.shadow.variants (reactSc.json:185) —");
     expect(unbuilt).toContain("- [ ] unmigrated: effects.shadow.variants (reactSc.json:185) —");
     expect(decisions).not.toContain("effects.shadow.variants");
-    expect(decisions).toContain("- [ ] check: effects.shadow.color (reactSc.json:184) —");
+    // the shadow's colour path is written as a reference, so 0.2 no longer reads it as a literal colour
+    expect(report).not.toContain("check: effects.shadow.color");
+    expect(decisions).toContain("- [ ] check: components (reactSc.json:296) —");
     expect(report.split("\n").filter((l) => l.startsWith("- [ ] check:"))).toHaveLength(checks.length);
     // the carried subtrees are in the written theme
     const theme = JSON.parse(read(dir, "theme.json")) as Record<string, unknown>;
