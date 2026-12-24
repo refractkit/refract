@@ -352,7 +352,7 @@ export function shapeOf(map: ComponentAxes, items: Dict) {
   // the axis each `<recipe>.<variant>` is a value of
   const axisOfVariant = new Map<string, { axis: string; value: string | true }>();
   for (const [a, vals] of Object.entries(map.axes ?? {})) {
-    const onOff = vals.length === 1 && defaults[a] === undefined;
+    const onOff = new Set(vals.map((v) => (v.includes(".") ? v.slice(v.indexOf(".") + 1) : v))).size === 1 && defaults[a] === undefined; // one name from several root alternatives is one value (Q1357)
     for (const v of vals) {
       const [r, bare] = v.includes(".") ? (v.split(".") as [string, string]) : [undefined, v];
       for (const rec of r !== undefined ? [r] : recipes.filter((x) => isObj((items[x] as Dict)["variants"]) && bare in ((items[x] as Dict)["variants"] as Dict))) axisOfVariant.set(`${rec}.${bare}`, { axis: a, value: onOff ? true : finalOf(rec, bare) });
@@ -439,7 +439,7 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   // the axes: name → { values, default } (on/off: values [true]); which recipes' variants each holds
   const axisDecl = new Map<string, { values: (string | true)[]; default?: string }>();
   for (const [a, vals] of Object.entries(map.axes ?? {})) {
-    const onOff = vals.length === 1 && defaults[a] === undefined;
+    const onOff = new Set(vals.map((v) => (v.includes(".") ? v.slice(v.indexOf(".") + 1) : v))).size === 1 && defaults[a] === undefined; // one name from several root alternatives is one value (Q1357)
     const finals = vals.map((v) => {
       const [r, bare] = v.includes(".") ? (v.split(".") as [string, string]) : [undefined, v];
       return onOff ? (true as const) : finalOf(r ?? "", bare);
@@ -450,7 +450,7 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
       def = (finals as string[]).includes("plain") ? `${a}-plain` : "plain";
       itemsOut.push({ kind: "axis-guess", path: ["components", comp, "axes", a], from: ["components", "recipes", comp], what: `the axis ${a} has no default: the base class is its value ${JSON.stringify(def)}`, fix: `name it in axes.json (defaults: { ${a}: "<name>" })`, entries: [] });
     }
-    axisDecl.set(a, onOff ? { values: [true] } : { values: [def!, ...(finals as string[])], default: def! });
+    axisDecl.set(a, onOff ? { values: [true] } : { values: [...new Set([def!, ...(finals as string[])])], default: def! });
   }
   if (rootAxisName !== undefined) {
     // the default member, named by its 0.1 recipe or by its final name

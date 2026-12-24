@@ -300,11 +300,12 @@ function checkEntry(name: string, entry: Dict, recs: Recipe[], comps: Map<string
     }
     const parts = new Set<string>();
     const finals: string[] = [];
+    const finalRecipe: (string | undefined)[] = []; // the recipe a final came from (undefined: a child's value no recipe declares)
     v.forEach((x, i) => {
       const path = [name, "axes", axis, i];
       const ps = pairsOf(path, x);
       if (ps === undefined) return;
-      if (ps.length === 0) return void finals.push(x);
+      if (ps.length === 0) return void (finals.push(x), finalRecipe.push(undefined));
       for (const p of ps) {
         parts.add(partOf(p.recipe));
         const was = seen.get(pairKey(p));
@@ -312,12 +313,20 @@ function checkEntry(name: string, entry: Dict, recs: Recipe[], comps: Map<string
         seen.set(pairKey(p), axis);
       }
       finals.push(renamed.get(pairKey(ps[0]!)) ?? ps[0]!.variant);
+      finalRecipe.push(ps[0]!.recipe);
     });
     if (parts.size > 1) err("two-parts", [name, "axes", axis], `the axis ${axis} holds variants of two parts (${[...parts].join(", ")})`, "one axis belongs to one part: split it into two axes, or write the recipe of each value");
-    const dup = finals.find((f, i) => finals.indexOf(f) !== i);
+    // Q1357: one value name may come from several alternatives of the rootAxis (each recipe once): they are one axis value
+    const dup = finals.find((f, i) => {
+      const first = finals.indexOf(f);
+      if (first === i) return false;
+      const from = finals.flatMap((g, j) => (g === f ? [finalRecipe[j]] : []));
+      return !(from.every((r) => r !== undefined && members.includes(r)) && new Set(from).size === from.length);
+    });
     if (dup !== undefined) err("duplicate", [name, "axes", axis], `two values of the axis ${axis} are named ${JSON.stringify(dup)}${renamed.size > 0 ? " (after rename)" : ""}`, "rename one of them");
     const d = defaults[axis];
-    if (d === undefined && v.length >= 2) err("needs-default", [name, "defaults", axis], `the axis ${axis} has ${v.length} values: name the value the base class stands for`, `write "defaults": { ${JSON.stringify(axis)}: "<name>" } with a name that is none of ${list(finals)}`);
+    const distinct = new Set(finals).size; // a name from several root alternatives is one value (Q1357)
+    if (d === undefined && distinct >= 2) err("needs-default", [name, "defaults", axis], `the axis ${axis} has ${distinct} values: name the value the base class stands for`, `write "defaults": { ${JSON.stringify(axis)}: "<name>" } with a name that is none of ${list(finals)}`);
     if (d !== undefined && (typeof d !== "string" || d === "")) err("shape", [name, "defaults", axis], "a default is the name of a value", "write a name");
     else if (typeof d === "string" && (finals.includes(d) || v.includes(d))) err("default-in-axis", [name, "defaults", axis], `${JSON.stringify(d)} is already a value of the axis ${axis}: the default names the base class, a value of its own`, `write a name that is none of ${list([...new Set([...finals, ...v])])}`);
   }
@@ -658,6 +667,12 @@ export function draftAxes(raw01: unknown, options: DraftOptions = {}): Draft {
       guess("5 (variants)", [...compPath, "parts", part], recipeFrom(r.name), `${how} (${values.join(", ")})`, edit(`axes.${axis}`));
       guess("6 (default)", [...compPath, "parts", part], recipeFrom(r.name), `the base class of ${JSON.stringify(r.name)} becomes the value ${JSON.stringify(def)} of the axis ${axis}${missingScale ? " (the one member of the scale the variants leave out)" : def === "plain" ? "" : "; plain was taken"}`, edit(`defaults.${axis}`));
       for (const rn of renames) guess("7 (rename)", [...compPath, "parts", part], recipeFrom(r.name), `the variant ${rn} (ADR 0002 decision 12)${rn.endsWith("plain") ? "" : "; plain was taken"}`, edit(`rename`));
+    }
+    // Q1357: root alternatives that declare the same variants are one axis, and the list names every alternative's pair (`full.md`, `empty.md`, ...)
+    for (const a of drafted) {
+      if (a.recipes.length < 2 || entry.rootAxis === undefined || !a.recipes.every((x) => root.has(x))) continue;
+      const list = entry.axes?.[a.axis];
+      if (list !== undefined) entry.axes![a.axis] = list.flatMap((w) => a.recipes.map((x) => `${x}.${w.slice(w.indexOf(".") + 1)}`));
     }
     // an unmatched component lists each of its axes too (every guess is listed)
     if (bare) {

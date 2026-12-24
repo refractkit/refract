@@ -122,7 +122,7 @@ describe("1. each drafting rule, on its fixture", () => {
       fromModes: { layout: { part: "root" } },
     });
     const alt = (v: string[]): Record<string, unknown> => ({ ...css({ a: 1, b: 2, c: 3 }), variants: Object.fromEntries(v.map((n) => [n, css({ a: 2 })])) });
-    expect(mapOf({ x: { solid: alt(["sm", "lg"]), soft: alt(["sm", "lg"]) } })["x"]).toEqual({ rootAxis: { kind: ["solid", "soft"] }, axes: { size: ["sm", "lg"] }, defaults: { kind: "solid", size: "md" } });
+    expect(mapOf({ x: { solid: alt(["sm", "lg"]), soft: alt(["sm", "lg"]) } })["x"]).toEqual({ rootAxis: { kind: ["solid", "soft"] }, axes: { size: ["solid.sm", "soft.sm", "solid.lg", "soft.lg"] }, defaults: { kind: "solid", size: "md" } }); // step 240 (Q1357): every alternative's pair is listed
   });
   it("every item is an axis-guess that names its rule and gives the one way to edit the map", () => {
     for (const i of draft.items) {
