@@ -61,7 +61,7 @@ describe("the forms (acceptance 2)", () => {
         ],
       },
     });
-    expect(r.out[0]).toBe("--_df-b-root-padding: var(--df-density-comfortable, var(--df-tone-plain, 1px) var(--df-tone-loud, 1px)) var(--df-density-compact, var(--df-tone-plain, 2px) var(--df-tone-loud, 3px));");
+    expect(r.out[0]).toBe("--_df-b-root-padding: var(--df-density-comfortable, 1px) var(--df-density-compact, var(--df-tone-plain, 2px) var(--df-tone-loud, 3px));");
   });
   it("an on/off mode: on, then off", async () => {
     const r = await root({ root: { css: { padding: "1px" }, when: [{ if: { mode: { dense: true } }, css: { padding: "2px" } }] } }, { modes: { ...BASE["modes"], dense: { values: [true] } } });

@@ -130,6 +130,8 @@ export interface Block {
   selectors: { brand: string; selector: string; bytes: number }[];
   /** The `sets` rules printed (ADR 0003 decision 6): per mode value, the selectors of the parts that fix it, in the order the rule lists them. */
   sets: { mode: string; value: string | boolean; selectors: string[] }[];
+  /** The tokens each mode's blocks leave out because a change of that mode cannot reach them (`pruneInsensitive`): an island's file says them again where its changes reach. */
+  pruned: ReadonlyMap<string, ReadonlySet<string>>;
   /** Tokens left out, each with why. */
   notYet: { entry: ValueEntry; why: string; noForm: boolean }[];
 }
@@ -169,10 +171,18 @@ export function bindingSelector(core: Core, prefix: string, mode: string): strin
 export function toggleExpression(core: Core, prefix: string, rest: readonly ModeRef[], combo: Combo, leaf: (combo: Combo) => string, reads?: Set<string>): string {
   const [m, ...after] = rest;
   if (m === undefined) return leaf(combo);
-  reads?.add(m.name);
-  return toggleValues(m.info)
-    .map((w) => `var(${core.toggleName(m.name, wordOf(w), { prefix })}, ${toggleExpression(core, prefix, after, { ...combo, [m.name]: w }, leaf, reads)})`)
-    .join(" ");
+  // every leg's inner text first: legs that are all the same text print that text once, with no toggle around it (exact for any toggle state, Q1377), and the mode is not read
+  const legs = toggleValues(m.info).map((w) => {
+    const inner = reads === undefined ? undefined : new Set<string>();
+    return { w, inner, text: toggleExpression(core, prefix, after, { ...combo, [m.name]: w }, leaf, inner) };
+  });
+  const same = legs.every((l) => l.text === legs[0]!.text);
+  if (same) legs[0]!.inner?.forEach((x) => reads?.add(x));
+  else {
+    reads?.add(m.name);
+    for (const l of legs) l.inner?.forEach((x) => reads?.add(x));
+  }
+  return same ? legs[0]!.text : legs.map((l) => `var(${core.toggleName(m.name, wordOf(l.w), { prefix })}, ${l.text})`).join(" ");
 }
 /** A token's value as a toggle expression (see `toggleExpression`), the entry of the combination at the innermost. */
 function toggled(model: ThemeModel, core: Core, n: Names, prefix: string, path: string, rest: readonly ModeRef[], combo: Combo, reads: Set<string>): string {
@@ -183,10 +193,51 @@ function toggled(model: ThemeModel, core: Core, n: Names, prefix: string, path: 
   }, reads);
 }
 
+/** The variable names a printed value reads by reference: `var(--x` gives `--x`. */
+export const varNames = (text: string): string[] => [...text.matchAll(/var\((--[A-Za-z0-9_-]+)/g)].map((m) => m[1]!);
+
+/**
+ * Mode-sensitive declarations only (Q1376, ADR 0003 decision 4 read as "can change"). For each mode M a token is *M-sensitive* when its text differs between two of M's value blocks (the default's included), when its text reads
+ * by reference (`var(--s)`) an M-sensitive token (closure), or when it is in `keep` (a token that varies by a generated mode, the brand: `retheme` writes no brand text, so its blocks keep it). A token in `vary` for M that is not
+ * M-sensitive is left out of every block of M (`plan` entries deleted; the result lists them per mode: an island's file re-declares those its changes reach); the root still declares it. A generated mode's blocks stay complete. Every writer of M's blocks (value blocks, bindings, `sets` rules, brand selector rules) reads `plan`, so they stay in step.
+ */
+function pruneInsensitive(plan: Map<string, { blocks: Map<string, { value: string }> }>, ordered: readonly ModeRef[], key: (mode: string, value: Mode) => string, name: (path: string) => string, keep: ReadonlySet<string>): Map<string, Set<string>> {
+  const pruned = new Map<string, Set<string>>();
+  const byName = new Map<string, string>();
+  for (const path of plan.keys()) byName.set(name(path), path);
+  const refsOf = (text: string): string[] => varNames(text).flatMap((v) => byName.get(v) ?? []);
+  for (const mode of ordered) {
+    if (mode.info.generated === true) continue; // `retheme` writes no copy for a generated mode (the brand): its blocks stay complete
+    const values = blockValues(mode.info);
+    const members = [...plan].filter(([, p]) => p.blocks.has(key(mode.name, values[0]!)));
+    const sensitive = new Set<string>();
+    const refs = new Map<string, string[]>();
+    for (const [path, p] of members) {
+      const texts = values.map((v) => p.blocks.get(key(mode.name, v))?.value);
+      if (keep.has(path) || texts.some((t) => t !== texts[0])) sensitive.add(path);
+      refs.set(path, texts.flatMap((t) => (t === undefined ? [] : refsOf(t))));
+    }
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const [path] of members) {
+        if (sensitive.has(path) || !refs.get(path)!.some((r) => sensitive.has(r))) continue;
+        sensitive.add(path);
+        grew = true;
+      }
+    }
+    for (const [path, p] of members) {
+      if (sensitive.has(path)) continue;
+      for (const v of values) p.blocks.delete(key(mode.name, v));
+      (pruned.get(mode.name) ?? pruned.set(mode.name, new Set()).get(mode.name)!).add(path);
+    }
+  }
+  return pruned;
+}
+
 /**
  * The `refract.tokens` layer. Order of blocks and lines (a convention, Q777): modes in registry order; a mode's blocks default value first, then the others in registry order; toggle lines and the legs of a toggle
  * expression in registry order of the values. Planned in full before anything prints: a token that cannot print anywhere (`NotYet`, `NoForm`) is left out of the root and of every block and reported once (Q778), and the
- * toggle lines a mode prints are those of every user-flipped mode a token varies by (Q810, which narrows Q303.1 and Q774: adding an island never changes this file). Only the two typed errors leave a token out; anything else is a bug.
+ * toggle lines a mode prints are those of every user-flipped mode a token varies by (Q810, which narrows Q303.1 and Q774: adding an island never changes this file). A mode's blocks hold only the tokens a change of that mode can reach (`pruneInsensitive`, Q1376). Only the two typed errors leave a token out; anything else is a bug.
  */
 export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: { min?: boolean; untrimmed?: boolean; readable?: boolean } = {}): Block {
   const { min = false, untrimmed = false } = opts;
@@ -253,6 +304,10 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     return { text: `${name(e.path)}: ${text};${note(e.path, { name: mode.name, value }, text, reads.size > 0)}`, value: text, reads };
   }
 
+  // Mode-sensitive declarations only (Q1376). An island's file re-declares what this leaves out of a block and its changes reach (`scopeBlock`), so adding an island never changes this file (goal 6).
+  const generatedModes = new Set(ordered.filter((m) => m.info.generated === true).map((m) => m.name));
+  const pruned = pruneInsensitive(plan, ordered, key, name, new Set(model.tokens.filter((t) => (t.vary ?? []).some((m) => generatedModes.has(m))).map((t) => t.path)));
+
   // every mode of the registry prints its toggle lines, whatever its value count and `flip`, whether or not a token or an island reads them (Q825, which narrows Q810): adding an island never changes this file (goal 6).
   // The generated `brand` mode is the exception: its lines print where a declaration reads them, below.
   const used = new Set<string>();
@@ -271,7 +326,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     return ['/* padding: unread on purpose, see refract docs "Mode padding" */', ...Array.from({ length: k }, (_, i) => `${core.padName(mode.name, i + 1, { prefix })}: 0;`)];
   };
   const rule = (selector: string | readonly string[], decls: readonly string[], depth: number): string => out.rule(selector, decls, depth);
-  /** A mode value's declarations: the tokens that vary with the mode (its table, or what they read), the toggle lines, the colour scheme. */
+  /** A mode value's declarations: the tokens the mode can change (its table's, or what reads them: `pruneInsensitive`), the toggle lines, the colour scheme. */
   const valueDecls = (mode: ModeRef, value: Mode): string[] => [
     ...[...plan.values()].flatMap((p) => p.blocks.get(key(mode.name, value))?.text ?? []),
     ...toggles(mode, value),
@@ -366,7 +421,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
       notYet.push({ entry: f, why: err.message, noForm: err instanceof NoForm });
     }
   }
-  return { text: layerText(out, "refract.tokens", parts), decls, notYet, selectors, sets: setsPrinted };
+  return { text: layerText(out, "refract.tokens", parts), decls, notYet, selectors, sets: setsPrinted, pruned };
 }
 
 export interface ScopeFile {
@@ -381,7 +436,8 @@ export interface ScopeFile {
  * expression over all of its `dep` (no default to fall back on: the island's block is the only place the token is declared at this element), then a copy of each mode block the changed tokens need, under `:where(…)` so the
  * specificity stays (0,1,0). What is printed is `model.scope` (core decided it, once, for every adapter): this function only spells it.
  */
-export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, surface: readonly string[] = [], opts: { min?: boolean; readable?: boolean } = {}): ScopeFile {
+export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, surface: readonly string[] = [], opts: { min?: boolean; readable?: boolean; pruned?: Block["pruned"]; tokens?: ReadonlySet<string> } = {}): ScopeFile {
+  const pruned = opts.pruned ?? new Map<string, ReadonlySet<string>>();
   const { min = false } = opts;
   const readable = opts.readable === true && !min;
   const out: Emit = emitFor(min);
@@ -401,7 +457,8 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     const e = entryOf.get(path);
     const t = tokenOf.get(path);
     if (e === undefined || t === undefined) return undefined; // a kind the instance skips
-    if (model.context.tokens !== undefined && !model.context.tokens.has(path)) return undefined; // left out by `tokens: "used"`
+    const wanted = opts.tokens ?? model.context.tokens; // the theme's trim applies to the island's file (its own model carries none)
+    if (wanted !== undefined && !wanted.has(path)) return undefined; // left out by `tokens: "used"`
     try {
       const others = ordered.filter((m) => m.name !== mode?.name && (t.dep ?? []).includes(m.name));
       const reads = new Set<string>();
@@ -426,14 +483,27 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   if (root.length > 0) parts.push(rule(own, root));
   // `globals.themeSurface` on the island's scope element (ADR 0002 decision 13, Q408): the page colour the root and the theme mode's attribute carry in the main sheet; the lines are the rule's, printed by the caller
   if (surface.length > 0) parts.push(out.comment("globals.themeSurface on the island's scope element (ADR 0002 d13, Q408)", rule(own, surface), 1));
-  for (const c of scope.copies) {
-    const decls = c.tokens.flatMap((p) => {
-      const d = decl(p, { name: c.mode, value: c.value });
-      if (d !== undefined) records.push({ path: p, value: d.value, mode: c.mode, modeValue: c.value, scope: scope.name });
-      return d?.text ?? [];
-    });
-    if (decls.length > 0) parts.push(rule(assertTokenSelector(`${own} :where(${modeSelector(core, prefix, c.mode, c.value)})`), decls));
+  // core's copies are a delta against the main sheet's blocks (the tokens whose text there differs). The main sheet leaves a token out of a mode's blocks when a change of the mode cannot reach it (`pruneInsensitive`); the island's changes can, so
+  // a changed token the main sheet left out of mode M is said in every block of M here: under the island root, a nested value of M then resets it (the theme's block no longer does).
+  const copies = new Map<string, Set<string>>(); // `mode\0value` -> the tokens its block prints
+  const copyKey = (mode: string, value: Mode): string => `${mode}\0${String(value)}`;
+  for (const c of scope.copies) copies.set(copyKey(c.mode, c.value), new Set(c.tokens));
+  for (const mode of ordered) {
+    const left = pruned.get(mode.name);
+    if (left === undefined || mode.info.generated === true) continue;
+    for (const p of scope.changed) if (left.has(p)) for (const v of blockValues(mode.info)) (copies.get(copyKey(mode.name, v)) ?? copies.set(copyKey(mode.name, v), new Set()).get(copyKey(mode.name, v))!).add(p);
   }
+  for (const mode of ordered)
+    for (const value of blockValues(mode.info)) {
+      const set = copies.get(copyKey(mode.name, value));
+      if (set === undefined) continue;
+      const decls = model.tokens.filter((t) => set.has(t.path)).flatMap((t) => {
+        const d = decl(t.path, { name: mode.name, value });
+        if (d !== undefined) records.push({ path: t.path, value: d.value, mode: mode.name, modeValue: value, scope: scope.name });
+        return d?.text ?? [];
+      });
+      if (decls.length > 0) parts.push(rule(assertTokenSelector(`${own} :where(${modeSelector(core, prefix, mode.name, value)})`), decls));
+    }
   return { text: layerText(out, `refract.scopes.d${scope.depth}`, parts), decls: records, notYet };
 }
 

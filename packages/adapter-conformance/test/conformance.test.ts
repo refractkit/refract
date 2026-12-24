@@ -89,13 +89,13 @@ describe("what the suite looked at", () => {
       expect(lines(r), a.name).toEqual([]);
     }
     // without the re-declaration the island would hold the brand's value: an island file that lacks the tokens the brand changes is caught
-    const broken = defineAdapter({ ...css, print: async (m, c, x) => { const files = await css.print(m, c, x); return x.brand === undefined ? files : files.map((f) => ({ ...f, contents: String(f.contents).replace(/ +--df-color-plain:[^\n]*\n/g, "") })); } });
+    const broken = defineAdapter({ ...css, print: async (m, c, x) => { const files = await css.print(m, c, x); return files.map((f) => (f.path.startsWith("scopes/") ? { ...f, contents: String(f.contents).replace(/ +--df-color-plain:[^\n]*\n/g, "") } : f)); } });
     const r = await runTokenConformance({ adapter: broken as AdapterUnderTest, read: readCssVariables as Read, fixtures: [islandBrandTheme], islands: true, expectedName: cssName });
     expect(r.failures.some((f) => f.check === "islands" && f.path === "colors.plain" && f.message.includes("under the brand sun"))).toBe(true);
   }, 60_000);
 
   it("step 128c: the island check catches an island file that holds the theme's value (a copy of a mode block left out)", async () => {
-    const broken = defineAdapter({ ...css, print: async (m, c, x) => { const files = await css.print(m, c, x); return x.brand === undefined ? files : files.map((f) => ({ ...f, contents: String(f.contents).replace(/ {2}\[data-df-brand="isle"\] :where\(\[data-df-theme="dark"\]\) \{[^}]*\}\n?/, "") })); } });
+    const broken = defineAdapter({ ...css, print: async (m, c, x) => { const files = await css.print(m, c, x); return files.map((f) => (f.path.startsWith("scopes/") ? { ...f, contents: String(f.contents).replace(/ {2}\[data-df-brand="isle"\] :where\(\[data-df-theme="dark"\]\) \{[^}]*\}\n?/, "") } : f)); } });
     const r = await runTokenConformance({ adapter: broken as AdapterUnderTest, read: readCssVariables as Read, fixtures: [islandTheme], islands: true, expectedName: cssName });
     expect(r.failures.some((f) => f.check === "islands" && f.message.includes("isle"))).toBe(true);
   }, 60_000);

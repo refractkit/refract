@@ -7,7 +7,7 @@ import { hashOf } from "./printed-hash.js";
 import { PRINTED_MIN } from "./printed-min.js";
 import { RETHEME_APPLY_SOURCE } from "./retheme-apply-source.js";
 import { RETHEME_SOURCE } from "./retheme-source.js";
-import { modeSelector, scopeBlock } from "./tokens.js";
+import { modeSelector, scopeBlock, varNames } from "./tokens.js";
 import type { Block, DeclRecord } from "./tokens.js";
 
 type Json = Record<string, unknown>;
@@ -81,12 +81,15 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
     const island = s.model;
     if (island === undefined || s.changed.length === 0) continue;
     scopes[s.name] = { attribute: core.modeAttributeName("brand", { prefix }), value: s.name, depth: s.depth };
-    for (const r of scopeBlock(island, core, prefix, ctx.rootSize).decls) islandDecls.set(r.path, [...(islandDecls.get(r.path) ?? []), r]);
+    for (const r of scopeBlock(island, core, prefix, ctx.rootSize, [], { pruned: block.pruned }).decls) islandDecls.set(r.path, [...(islandDecls.get(r.path) ?? []), r]);
   }
   // the variables a declaration's text reads, back to the tokens they name (toggles are no token)
   const pathOf = new Map(model.tokens.map((t) => [name(t.path), t.path] as const));
-  const refsOf = (text: string): string[] => [...new Set([...text.matchAll(/var\((--[A-Za-z0-9_-]+)/g)].flatMap((m) => pathOf.get(m[1]!) ?? []))];
+  const refsOf = (text: string): string[] => [...new Set(varNames(text).flatMap((v) => pathOf.get(v) ?? []))];
 
+  const tokenModes = new Map(model.tokens.map((t) => [t.path, t.vary ?? []] as const));
+  // the modes a token varies by, in the model, that its printed declaration does not depend on (an alias of a moded token) and that no printed declaration of it is for: the sheet leaves it out of that mode's blocks (Q1376), so `retheme` writes it there
+  const extra = (path: string, printed: readonly DeclRecord[]): string[] => (tokenModes.get(path) ?? []).filter((m) => !d.tokens[path]!.dep.includes(m) && !printed.some((r) => r.mode === m && r.scope === undefined && r.bind !== true));
   const tokens: Json = {};
   for (const [path, t] of Object.entries(d.tokens)) {
     // `full` plans every token, `block` the printed ones (`tokens: used` trims the sheet, not the data: `retheme` works out a token the sheet leaves out and writes only the printed ones, Q1034)
@@ -99,6 +102,7 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
       form: t.form,
       ...(t.seed !== undefined && { seed: t.seed }),
       dep: t.dep.filter((m) => !generated.has(m)),
+      ...(extra(path, own).length > 0 && { vary: extra(path, own) }),
       ...(t.scale !== undefined && { scale: t.scale }),
       ...pinCells(path, t.scale, d.scales, ctx.rootSize),
       decls: records.map((r) => ({
@@ -181,7 +185,7 @@ const DATA_TYPES = [
   "export interface Seed { token: string | null; value?: string | number; px?: number; unit?: string | null; live?: true }",
   'export interface Decl { text?: string; refs?: string[]; value?: string; mode?: string; modeValue?: string | boolean; bind?: true; scope?: string }',
   "/** `off`: the sheet leaves this token out (tokens: used). retheme works it out and never writes it. */",
-  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; scale?: string; cells?: { modes?: Record<string, string>; v?: string }[]; off?: true; decls: Decl[] }',
+  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; vary?: string[]; scale?: string; cells?: { modes?: Record<string, string>; v?: string }[]; off?: true; decls: Decl[] }',
   'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; px?: number; precision?: number; steps: Record<string, number>; at?: Record<string, number | string>; cells?: { modes: Record<string, string>; at: Record<string, number | string> }[] }',
   "export interface Data {",
   "  prefix: string;",
@@ -213,7 +217,7 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
   const names = all.filter((n) => n !== "parseColour" && n !== "ladderLightness");
   const hasTable = (k: string): boolean => {
     const t = model.derivations!.seeds[k]?.token;
-    return t != null && made.data.tokens !== undefined && ((made.data.tokens as Record<string, { decls: { mode?: string; scope?: string; bind?: true }[] }>)[t]?.decls ?? []).some((x) => x.mode !== undefined && x.scope === undefined && x.bind !== true);
+    return t != null && ((made.data.tokens as Record<string, { dep: string[] }>)[t]?.dep.length ?? 0) > 0;
   };
   const seedType = (k: string): string => {
     const s = d.seeds[k]!;

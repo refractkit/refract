@@ -84,6 +84,17 @@ describe("adding an island never changes theme.css (Q825, goal 6)", () => {
     expect(files(plain)["theme.css"]).toBe(alone);
     expect(files(plain)["scopes/isle.css"]).not.toContain("--df-theme-");
   });
+  it("Q1383: theme.css is byte-equal with and without an island that changes a token the theme's blocks leave out; the island's file says it in every block of the mode", async () => {
+    // `tied` has one value under theme and `tiedAlias` reads it: the theme's theme blocks leave both out (Q1376); the island moves `tied` under dark only
+    const t = { format: 2, modes: { theme: ["light", "dark"] }, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, tied: { base: "#445566", modes: { theme: { dark: "#445566" } } }, tiedAlias: { ref: "colors.tied" } } };
+    const alone = files(await buildWith(t, [{ name: "main", theme: t }]))["theme.css"]!;
+    expect(alone).not.toMatch(/\[data-df-theme="dark"\] \{[^}]*--df-color-tied/);
+    const r = await buildWith(t, [{ name: "main", theme: t }, { name: "isle", theme: { format: 2, extends: t, colors: { tied: { base: "#445566", modes: { theme: { dark: "#aa5500" } } } } }, route: "island" }]);
+    expect(errors(r)).toEqual([]);
+    expect(files(r)["theme.css"]).toBe(alone);
+    const isle = files(r)["scopes/isle.css"]!;
+    for (const v of ["light", "dark"]) expect(isle, v).toMatch(new RegExp(`:where\\(\\[data-df-theme="${v}"\\]\\) \\{[^}]*--df-color-tied-alias: var\\(--df-color-tied\\);`));
+  });
   it("Q825: an island adding a table on a mode no main token varies by leaves theme.css byte-equal; the mode's toggle lines print in it all the same", async () => {
     const t = { format: 2, modes: { theme: ["light", "dark"], tone: ["calm", "loud"] }, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, plain: "#336699" } };
     const alone = files(await buildWith(t, [{ name: "main", theme: t }]))["theme.css"]!;

@@ -47,9 +47,9 @@ function retheme(seeds, options) {
   // a live scale's ratio is a token of its own (the scale's path and .ratio), which carries no seed path in the data
   for (const s in SC) if (SC[s].ratio !== undefined && tokenOfSeed[SC[s].ratio] === undefined && T[s + ".ratio"] !== undefined) tokenOfSeed[SC[s].ratio] = s + ".ratio";
   const isColour = (k) => SD[k].unit === undefined && typeof SD[k].value === "string";
-  const hasModes = (k) => tokenOfSeed[k] !== undefined && T[tokenOfSeed[k]].decls.some((d) => d.mode !== undefined && d.scope === undefined);
+  const hasModes = (k) => tokenOfSeed[k] !== undefined && T[tokenOfSeed[k]].dep.length > 0;
   // the mode a seed's token varies by (its mode declarations), and what the two sides of a pair are named
-  const modeNameOf = (k) => T[tokenOfSeed[k]].decls.find((d) => d.mode !== undefined && d.scope === undefined && d.bind !== true).mode;
+  const modeNameOf = (k) => T[tokenOfSeed[k]].dep[0];
   const modeOf = (k) => MODES[modeNameOf(k)];
   const sideNames = (k) => {
     const m = modeOf(k);
@@ -322,7 +322,8 @@ function retheme(seeds, options) {
     if (!changed.has(p) || T[p].off) continue; // a token the sheet left out (tokens: used) is worked out, never written
     const D = depOf(p);
     own.push(T[p].variable + ": " + toggled(p, D, {}) + ";");
-    for (const m of D) {
+    // vary: the modes the value varies by that no printed declaration is for (the sheet leaves a token that cannot change at build time out of those blocks): written here too, so a block of the mode re-declares what it reads
+    for (const m of D.concat(T[p].vary || [])) {
       for (const v of MODES[m].values) {
         const line = T[p].variable + ": " + toggled(p, D.filter((x) => x !== m), { [m]: v }) + ";";
         ((copies[m] = copies[m] || {})[v] = copies[m][v] || []).push(line);

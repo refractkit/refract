@@ -61,22 +61,26 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
         ctx.report({ code: "css.not-yet", path: `brands.${ctx.brand}`, level: "note", problem: `the css adapter prints no file for ${ctx.brand}: it is no island`, fix: "nothing to do" });
         return [];
       }
-      // an island that changes nothing prints no file (core said so: build.scope-empty)
-      if (scope.changed.length === 0) return [];
-      // an island: its own file in `refract.scopes.dN`, the layer statement as long as the deepest island's depth (ADR 0010 decision 8, C38)
-      // the island's own scope element carries the page colour (`globals.themeSurface`, Q408); its part rules have no carrier yet (step 162 Open 2): the file keeps the token side and this one rule
-      const surfaceRule = scope.themeSurface === true ? model.rules.find((r) => r.owner.path === "globals.themeSurface") : undefined;
-      const names: Names = { core, prefix: ctx.prefix, rootSize: ctx.rootSize, ...(readableOn && { readable: true }), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
-      const file = scopeBlock(model, core, ctx.prefix, ctx.rootSize, surfaceRule === undefined ? [] : partDeclarations(surfaceRule, model, core, names), { min, readable: readableOn });
-      unprinted(file.notYet, `scopes/${kebab(ctx.brand)}.css`);
-      if (model.rules.some((r) => r.owner.kind === "part"))
-        ctx.report({ code: "css.not-yet", path: `brands.${ctx.brand}`, level: "note", problem: `the css adapter prints no component rules in ${ctx.brand}.css: an island's rules have no carrier yet, so it holds its token side${surfaceRule === undefined ? "" : " and the page colour of its scope element"}`, fix: "nothing to do: the theme's own rules apply inside the island" });
-      return [{ path: `scopes/${kebab(ctx.brand)}.css`, contents: `${layerStatement(scope.deepest, min)}${sep}${file.text}` }];
+      // an island's file is printed by the theme's call (which knows what the theme's blocks leave out: `islandFiles`); an island that changes nothing prints no file (core said so: build.scope-empty)
+      return [];
     }
     // the derivations module reads the pretty block (its sizes are the sheet as written); the minified sheet is the same structure written without whitespace
     const plain = tokenBlock(model, core, ctx.prefix, ctx.rootSize);
     const block = min ? tokenBlock(model, core, ctx.prefix, ctx.rootSize, { min: true }) : readableOn ? tokenBlock(model, core, ctx.prefix, ctx.rootSize, { readable: true }) : plain;
     const block0 = plain;
+    // each island's file in `refract.scopes.dN`, the layer statement as long as the deepest island's depth (ADR 0010 decision 8, C38); it says again what the theme's blocks leave out and its changes reach (`plain.pruned`, ADR 0003 decision 4: goal 6)
+    // the island's own scope element carries the page colour (`globals.themeSurface`, Q408); its part rules have no carrier yet (step 162 Open 2): the file keeps the token side and this one rule
+    const islandFiles = (model.scopes ?? []).flatMap((s) => {
+      const island = s.model;
+      if (island === undefined || island.scope === undefined || s.changed.length === 0) return [];
+      const surfaceRule = s.themeSurface === true ? island.rules.find((r) => r.owner.path === "globals.themeSurface") : undefined;
+      const names: Names = { core, prefix: ctx.prefix, rootSize: ctx.rootSize, ...(readableOn && { readable: true }), ...(island.context.external !== undefined && { externalPrefix: island.context.external.prefix }) };
+      const file = scopeBlock(island, core, ctx.prefix, ctx.rootSize, surfaceRule === undefined ? [] : partDeclarations(surfaceRule, island, core, names), { min, readable: readableOn, pruned: plain.pruned, ...(model.context.tokens !== undefined && { tokens: model.context.tokens }) });
+      unprinted(file.notYet, `scopes/${kebab(s.name)}.css`);
+      if (island.rules.some((r) => r.owner.kind === "part"))
+        ctx.report({ code: "css.not-yet", path: `brands.${s.name}`, level: "note", problem: `the css adapter prints no component rules in ${s.name}.css: an island's rules have no carrier yet, so it holds its token side${surfaceRule === undefined ? "" : " and the page colour of its scope element"}`, fix: "nothing to do: the theme's own rules apply inside the island" });
+      return [{ path: `scopes/${kebab(s.name)}.css`, contents: `${layerStatement(s.deepest, min)}${sep}${file.text}` }];
+    });
     unprinted(block.notYet, "theme.css");
     // the brand selectors' bytes, one note per brand (the build's summary lists the tokens a brand changes; what the adapter prints beside them is reported here)
     for (const { brand, selector, bytes } of block0.selectors)
@@ -94,6 +98,7 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
     // its file, the statement alone, so an import of it never fails (Q955); the file name is the printed kebab name, so core's name.clash covers case and dash clashes (Q954).
     const perComponent = [...rules.components].map(([name, text]) => ({ path: `components/${kebab(name)}.css`, contents: `${head}${text}` }));
     return [
+      ...islandFiles,
       { path: "theme.css", contents: `${layerStatement(deepest, min)}${sep}${block.text}${rules.text === "" ? "" : `${min ? "" : "\n"}${rules.text}`}` },
       // the faces, once, in their own document-level file (ADR 0002 decision 9): a theme with none writes none
       ...(fonts === undefined ? [] : [{ path: "fonts.css", contents: fonts }]),
