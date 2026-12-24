@@ -1005,6 +1005,7 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   if (order.length === 1 && partsOut["root"] !== undefined && nullParts.length === 0 && !isObj(look.parent?.["parts"])) Object.assign(out, partsOut["root"]);
   else if (Object.keys(partsOut).length > 0 || look.parent === undefined) out["parts"] = partsOut;
   if (replaceComponent || rootReplaced) out["$replace"] = true;
+  const instancesOf: Record<string, string> = Object.fromEntries(Object.entries(partsOut).flatMap(([n, v]) => (isObj(v) && typeof v["instance"] === "string" ? [[n, v["instance"]] as [string, string]] : [])));
   const plan: WinnerPlan = {
     component: comp,
     parts: order.filter((p) => parts.has(p)),
@@ -1012,6 +1013,7 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
     axes: Object.fromEntries([...axisDecl].filter(([a]) => !nulled.has(a)).map(([a, d]) => [a, { values: d.values, ...(d.default !== undefined && { default: d.default }) }])),
     variants: variantPlan,
     rules: snapshot.filter((r) => !dead.has(r.part)),
+    ...(Object.keys(instancesOf).length > 0 && { instances: instancesOf }),
   };
   const axisClasses: AxisClass[] = [...modGroups]
     .flatMap(([axis, list]) => list.map((x) => ({ component: comp, recipe: x.recipe, axis, value: modifierAxis(x.recipe)!.value === true ? (true as const) : x.value, part: partOf(x.recipe) })));

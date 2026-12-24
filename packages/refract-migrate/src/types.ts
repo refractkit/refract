@@ -181,6 +181,8 @@ export interface WinnerPlan {
   /** recipe (its place) → axis → axis value → the variant's place among the recipe's variants (0.1 printed one class per variant). */
   variants: Record<number, Record<string, Record<string, number>>>;
   rules: PlanRule[];
+  /** The parts that are the parent's layer on a nested component's root (the map's `instances`): part → child component (step 241). */
+  instances?: Record<string, string>;
   /** Why the comparison does not run for this component (a child's patch), said in the report. */
   skipped?: string;
 }
