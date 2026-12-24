@@ -349,6 +349,12 @@ export interface CatalogueEntry {
   readonly family?: string;
   /** Its shorts take a negative (`-mt-md`, `-inset-x-sm`): `apply` reads the value negated, `calc(-1 * …)` (ADR 0008 decision 5, Q1028). */
   readonly negative?: true;
+  /** Its shorts take a bare number as a length in this unit (`outline-2` is `2px`, Q1378): a token of that name wins; only the rows that say so. */
+  readonly bare?: "px";
+  /** Declarations a utility of this row adds when the same `apply` list under the same condition sets none of those properties (`outline-2` adds `outline-style: solid`, Q1378). */
+  readonly implies?: Readonly<Record<string, string>>;
+  /** What a name that starts with one of this entry's shorts but reads nothing is told (the words the short takes), in place of the token list (Q1381: an unknown `outline-*` word). */
+  readonly wordsHint?: string;
 }
 
 /** `structures`: owner data from the slice's settings (rules in core's shape, in generation order: core's order pass assigns `order` and `tier` later, M1.T4; until then each rule has its own). Brands do not run it. */

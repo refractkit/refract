@@ -25,6 +25,7 @@ import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { buildContext, componentContainers, STANDARD_BREAKPOINTS } from "./context.js";
 import type { BuiltContext, ImpliedRegistry } from "./context.js";
+import { splitPrefixes } from "../apply.js";
 import { referencesOf } from "./refs.js";
 import type { Reference } from "./refs.js";
 
@@ -73,6 +74,19 @@ function tableOwner(r: Reference): string {
     if (ok) return text(r.path.slice(0, i));
   }
   return text(r.path);
+}
+
+/** The breakpoints the `md:` and `max-md:` prefixes of an `apply` string use, as uses at the string's path: `apply` reads the implied standard set as `at` does (Q1381). */
+function applyBreakpointUses(raw: Raw): Reference[] {
+  const walk = (v: unknown, path: Seg[]): Reference[] =>
+    typeof v !== "object" || v === null
+      ? []
+      : Object.entries(v).flatMap(([k, x]) =>
+          k === "apply" && typeof x === "string"
+            ? x.split(/\s+/).flatMap((u) => splitPrefixes(u).slice(0, -1).map((p) => p.replace(/^max-/, "")).filter((p) => p in STANDARD_BREAKPOINTS).map((target) => ({ kind: "breakpoint" as const, target, path: [...path, k] })))
+            : k === "css" || k === "vars" ? [] : walk(x, [...path, k]),
+        );
+  return walk(raw, []);
 }
 
 export function impliedRegistry(raw: Raw, options: RegistryOptions): ImpliedResult {
@@ -231,8 +245,8 @@ export function impliedRegistry(raw: Raw, options: RegistryOptions): ImpliedResu
       messages.push(msg("build.mode-unknown", text(r.path), `a brand's light/dark pair needs the theme mode (${JSON.stringify(themeName)}), and the theme uses none`, "write a pair or a theme table on a token of the theme, or declare the theme mode in modes"));
 
   // ---- breakpoints
-  const bpUses = refs.filter((r) => r.kind === "breakpoint" && !inBrand(r));
   const wb = raw.breakpoints;
+  const bpUses = [...refs.filter((r) => r.kind === "breakpoint" && !inBrand(r)), ...(wb === undefined ? applyBreakpointUses(raw) : [])];
   const known = wb === undefined || wb === true ? Object.keys(STANDARD_BREAKPOINTS) : Object.keys(wb);
   if (wb === undefined && bpUses.length > 0) implied.breakpoints = true;
   const unknownBreakpoint = (r: Reference, why: string): Message => {

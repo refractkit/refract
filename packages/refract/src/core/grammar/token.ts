@@ -218,11 +218,13 @@ function stepsNeedingScale(steps: StepSpec, extraKeys: readonly string[]): (v: R
  * A mode entry that carries children's values (mode-first, Q236) on a token with no base of its own: the grammar refuses it (ADR 0003
  * decision 3: the children a mode entry names must exist beside the group's base). A token whose seed key holds a value has a base.
  */
-function modeFirstNeedsBase(slot: Slot, own: readonly string[]): (v: Record<string, unknown>) => readonly RefineIssue[] {
+function modeFirstNeedsBase(slot: Slot, own: readonly string[], tokenKeys: readonly string[]): (v: Record<string, unknown>) => readonly RefineIssue[] {
   const isValueObj = (e: Record<string, unknown>): boolean => VALUE_KEYS.some((k) => k in e) || (slot.steps !== undefined && "step" in e) || slot.structured?.some(([t]) => testHolds(t, e)) === true;
   return (token) => {
     if (token["base"] !== undefined && token["base"] !== null) return [];
     if (slot.seed !== undefined && token[slot.seed] !== undefined) return [];
+    // a group of named steps with no base takes the table on the group (Q1379): each key must be a child, which the build checks (build.token-mode-adds)
+    if (Object.keys(token).some((k) => token[k] !== undefined && !own.includes(k) && !tokenKeys.includes(k) && !k.startsWith("$"))) return [];
     const out: RefineIssue[] = [];
     const entry = (e: unknown, path: (string | number)[]): void => {
       if (!isObj(e) || isValueObj(e) || e["base"] !== undefined) return; // an entry with its own base is a value of the token; the build checks its children
@@ -392,7 +394,7 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
               ...(slot.seedKeepWith !== undefined && { seedKeepWith: slot.seedKeepWith }),
               what: "a token",
               refine: ((first, second) => (v: Record<string, unknown>) => [...first(v), ...(second ? second(v) : [])])(
-                modeFirstNeedsBase(slot, [...CORE, "at", ...Object.keys(entryKeys0)]),
+                modeFirstNeedsBase(slot, [...CORE, "at", ...Object.keys(entryKeys0)], Object.keys(extras)),
                 stepNode ? stepsNeedingScale(slot.steps!, [...Object.keys(extras), ...Object.keys(slot.childExtras ?? {}), ...Object.keys(entryExtras)].filter((k) => !asChild.includes(k))) : undefined,
               ),
               minProps: empty("an empty token", 'write its value (colors.brand: "#0a5"), or remove it'),

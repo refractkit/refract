@@ -15,12 +15,15 @@ export const borders = defineSubsystem({
   key: "borders",
   catalogue: {
     ...rows("borderColor:border outlineColor:outline", colourRow(["colors"])),
-    ...rows("borderWidth:border borderTopWidth:border-t borderRightWidth:border-r borderBottomWidth:border-b borderLeftWidth:border-l borderInlineWidth:border-x borderBlockWidth:border-y outlineWidth:outline", {
+    ...rows("borderWidth:border borderTopWidth:border-t borderRightWidth:border-r borderBottomWidth:border-b borderLeftWidth:border-l borderInlineWidth:border-x borderBlockWidth:border-y", {
       kind: "length", domains: ["borders.width"], family: "borders",
     }),
-    outlineOffset: { kind: "length", shorts: ["outline-offset"], domains: ["borders.offset"], family: "borders", negative: true },
+    // an outline width word also sets `outline-style: solid` unless the list writes a style word (Q1378, as Tailwind v4); a bare number is px
+    outlineWidth: { kind: "length", shorts: ["outline"], domains: ["borders.width"], family: "borders", bare: "px", implies: { outlineStyle: "solid" },
+      wordsHint: "outline reads a colour, a width (outline-2) or a style (-solid -dashed -dotted -double -none)" },
+    outlineOffset: { kind: "length", shorts: ["outline-offset"], domains: ["borders.offset"], family: "borders", negative: true, bare: "px" },
     borderStyle: { kind: "strokeStyle", domains: ["borders.style"], family: "borders", keywords: kw("border-solid=solid border-dashed=dashed border-dotted=dotted border-none=none") },
-    outlineStyle: { kind: "strokeStyle", domains: ["borders.style"], family: "borders" },
+    outlineStyle: { kind: "strokeStyle", domains: ["borders.style"], family: "borders", keywords: kw("outline-solid=solid outline-dashed=dashed outline-dotted=dotted outline-double=double outline-none=none") },
     ...rows("borderRadius:rounded", RADIUS),
     // a short that sets two corners is listed on the first (F5)
     borderTopLeftRadius: { ...RADIUS, shorts: ["rounded-tl", { short: "rounded-t", properties: [TL, "borderTopRightRadius"] }, { short: "rounded-l", properties: [TL, "borderBottomLeftRadius"] }] },

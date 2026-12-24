@@ -594,8 +594,25 @@ function styleTexts(file: string, source: string): { use: string; declared: stri
   return { use, declared };
 }
 
+/** What a `var()` in a media query is told (Q1381, 8): a media query cannot read a variable. The breakpoint is named, with the theme's own width, only when the variable's name ends in one of the theme's breakpoints. */
+export function mediaFix(name: string, breakpoints: Readonly<Record<string, number>>): string {
+  const bp = Object.keys(breakpoints).find((b) => name.endsWith(`-${b}`));
+  return `a media query cannot read a variable; write the width${bp === undefined ? "" : ` (\`${bp}\` is ${breakpoints[bp]}px)`}, or use \`at\` / the \`${bp ?? ("md" in breakpoints || !Object.keys(breakpoints).length ? "md" : Object.keys(breakpoints)[0])}:\` prefix in the theme`;
+}
+/** Whether a style file reads `name` inside an `@media` prelude (comments and strings blanked, as the check reads it). */
+export function readsInMediaQuery(cwd: string, file: string, name: string): boolean {
+  if (!STYLE_FILE.test(file)) return false;
+  let source: string;
+  try {
+    source = readFileSync(resolve(cwd, file), "utf8");
+  } catch {
+    return false;
+  }
+  return [...styleTexts(file, source).use.matchAll(/@media\b[^{;]*/g)].some((p) => new RegExp(`var\\(\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_-])`, "u").test(p[0]));
+}
+
 /** `check.unknown-variable`: the `var(--<prefix>-…)` uses in `files` (relative to `cwd`) that no build prints. `printed` is every theme's names merged; `fixOf` is `makeNearest`'s answer. */
-export function unknownVariables(cwd: string, files: readonly string[], prefix: string, printed: PrintedNames, fixOf: (name: string) => Fix, strict: boolean): { messages: Message[]; scanned: number } {
+export function unknownVariables(cwd: string, files: readonly string[], prefix: string, printed: PrintedNames, fixOf: (name: string) => Fix, strict: boolean, breakpoints: Readonly<Record<string, number>> = {}): { messages: Message[]; scanned: number } {
   const messages: Message[] = [];
   if (prefix === "") return { messages, scanned: 0 };
   const texts: { file: string; use: string }[] = [];
@@ -615,6 +632,8 @@ export function unknownVariables(cwd: string, files: readonly string[], prefix: 
     for (const m of declared.matchAll(/@property\s+(--[\p{L}\p{N}_-]+)/gu)) own.add(m[1]!);
   }
   for (const { file, use } of texts.sort((a, b) => (a.file < b.file ? -1 : 1))) {
+    // the prelude of each `@media` rule (up to its `{`): a variable there cannot be read by a media query (Q1381, 8)
+    const preludes = [...use.matchAll(/@media\b[^{;]*/g)].map((p) => [p.index, p.index + p[0].length] as const);
     for (const m of use.matchAll(/var\(\s*(--[\p{L}\p{N}_-]+)/gu)) {
       const name = m[1]!;
       const end = m.index + m[0].length;
@@ -624,7 +643,17 @@ export function unknownVariables(cwd: string, files: readonly string[], prefix: 
       const line = use.slice(0, at).split("\n").length;
       const col = at - (use.lastIndexOf("\n", at - 1) + 1) + 1;
       const near = fixOf(name);
-      messages.push({ code: "check.unknown-variable", level: strict ? "error" : "warning", path: name, problem: `${file} reads ${name}, which no build prints${near.private === true ? " (the nearest printed name is private)" : ""}`, fix: near.fix, file, line, col });
+      const inMedia = preludes.some(([from, to]) => m.index >= from && m.index < to);
+      messages.push({
+        code: "check.unknown-variable",
+        level: strict ? "error" : "warning",
+        path: name,
+        problem: inMedia ? `${file} reads ${name} in a media query` : `${file} reads ${name}, which no build prints${near.private === true ? " (the nearest printed name is private)" : ""}`,
+        fix: inMedia ? mediaFix(name, breakpoints) : near.fix,
+        file,
+        line,
+        col,
+      });
     }
   }
   return { messages, scanned: texts.length };

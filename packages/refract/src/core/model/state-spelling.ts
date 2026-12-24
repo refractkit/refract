@@ -23,7 +23,7 @@ const one = (kind: "aria" | "data", k: string, v: string): string => (v === "" |
 const text = (kind: "aria" | "data", a: Attrs): string => Object.entries(a).map(([k, v]) => one(kind, k, v)).join(" with ");
 
 /** Every `when` entry's `if` object of a raw value, with its path; a `when` list is the only place the grammar puts a condition, so a key named `if` elsewhere (a component, a part, an axis value) is not one. */
-function walk(node: unknown, path: string, onIf: (cond: Dict, path: string) => void): void {
+export function walk(node: unknown, path: string, onIf: (cond: Dict, path: string) => void): void {
   if (Array.isArray(node)) node.forEach((x, i) => walk(x, `${path}[${i}]`, onIf));
   else if (isPlain(node))
     for (const [k, v] of Object.entries(node)) {

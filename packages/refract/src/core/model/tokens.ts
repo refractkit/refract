@@ -506,6 +506,13 @@ class Builder {
       }
   }
 
+  /** The fix of `build.token-mode-adds`: a group whose steps a scale makes follows the base (Q1381, 6); a group of named steps writes the new group-level table with its steps (Q1381, 4); else the child first. */
+  private addsFix(tk: Tk, mode: ModeMap, k: string, group: Set<string> | undefined): string {
+    const [m, v] = Object.entries(mode).pop() ?? [];
+    if (this.tokens.find((t) => t.path === tk.path)?.generators?.length) return `the steps follow the base: write ${v}: { base: … }`;
+    return `write ${tk.path}.${k} first, then: modes: { ${m}: { ${v}: { ${[...new Set([...(group ?? []), k])].map((x) => `${x}: …`).join(", ")} } } }`;
+  }
+
   /** One mode entry (a value, or the recursive form): its own value, its nested cells, and the children it carries (mode-first, Q236). */
   private entry(e: unknown, tk: Tk, sink: Sink, mode: ModeMap, src: string, group: Set<string> | undefined): void {
     const f: Dict = isValue(tk.slot, e) ? { base: e } : (e as Dict);
@@ -523,7 +530,7 @@ class Builder {
       if (cv === undefined || CORE.includes(k) || entryKeys.includes(k) || (tk.slot.settings ?? []).includes(k)) continue;
       const target = group?.has(k) ? this.sinks.get(`${tk.path}.${k}`) : undefined;
       if (!target) {
-        this.err("build.token-mode-adds", `${src}.${k}`, `${JSON.stringify(k)} is written under a mode, but ${tk.path} has no child ${JSON.stringify(k)} beside its base: a mode never adds a token`, `write ${tk.path}.${k} first (${k}: …), then its value for this mode`, [{ path: `${tk.path}.${k}` }]);
+        this.err("build.token-mode-adds", `${src}.${k}`, `${JSON.stringify(k)} is written under a mode, but ${tk.path} has no child ${JSON.stringify(k)}${sink.value ? " beside its base" : ""}: a mode never adds a token`, this.addsFix(tk, mode, k, group), [{ path: `${tk.path}.${k}` }]);
         continue;
       }
       this.entry(cv, target.tk, target, mode, `${src}.${k}`, undefined);
@@ -593,11 +600,24 @@ class Builder {
     for (const [k, x] of kids) this.emit({ ...t, path: `${path}.${k}` }, x, "child", { path: `${path}.${k}`, how: `as a child of ${path}` });
     for (const k of extras) this.emit({ ...t, path: `${path}.${k}` }, f[k], "child", { path: `${path}.${k}`, how: `as an extra of ${path}` });
     if (!value) {
+      // a group of named steps with no base takes its mode table (Q1379): each entry holds children's values, the same cells as each child's own table
+      if (groupNames.size > 0 && generators.length === 0 && isPlain(f["modes"]) && isNone(f["when"]) && isNone(f["at"])) {
+        if (this.groupTable(f["modes"], t, path)) this.cells(f, t, sink, {}, path, groupNames);
+        return;
+      }
       if (generators.length > 0 || ["modes", "when", "at"].some((k) => !isNone(f[k])))
         this.err("build.token-base-missing", path, `${path} writes ${generators.length > 0 ? generators.map((g) => g.key).join(", ") : "values for modes or breakpoints"} and has no base`, "write its base (the value the others change); a token of children only has no modes, when or at of its own");
       return;
     }
     this.cells(f, t, sink, {}, path, groupNames);
+  }
+
+  /** Whether every entry of a group's mode table (a group with no base) holds children's values, not a value of the group itself; says so when one does not. */
+  private groupTable(modes: Dict, tk: Tk, path: string): boolean {
+    // an entry holds the children's values: a value for the group itself (a value, `base`, `at`, `when`, a nested `modes`) belongs in a child's own table
+    const bad = Object.entries(modes).flatMap(([m, vs]) => Object.entries(isPlain(vs) ? vs : {}).filter(([, e]) => isValue(tk.slot, e) || ["base", "at", "when", "modes"].some((k) => isPlain(e) && !isNone(e[k]))).map(([v]) => `${m}.${v}`));
+    for (const x of bad) this.err("build.token-base-missing", `${path}.modes.${x}`, `${path} has no base: ${x} holds children only`, "write it in a child's table");
+    return bad.length === 0;
   }
 
   // ---- after every token: the pair's soft cells, the winner checks

@@ -21,7 +21,7 @@ import { expandIncludes } from "./include.js";
 import { resolvePackage } from "./extends-loader.js";
 import { judged, makeNearest, merged, printedOf } from "./nearest.js";
 import { runnerOf } from "./init.js";
-import { STYLE_FILE, unknownVariables } from "./check.js";
+import { mediaFix, readsInMediaQuery, STYLE_FILE, unknownVariables } from "./check.js";
 import { contentGlobs, projectFolders, scanAll } from "./scan.js";
 import type { Scan, ScanCache } from "./scan.js";
 import type { Sources } from "./watch.js";
@@ -601,12 +601,14 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       if ((scan !== undefined && scan.files > 0) || app) messages.push({ code: "check.unknown-variable-skipped", level: "note", path: "config.content", problem: `${stopped.length === 1 ? "the theme" : "the themes"} ${[...new Set(stopped)].join(", ")} did not build, so the variable names ${stopped.length === 1 ? "it prints are" : "they print are"} unknown: unknown variables are not checked`, fix: "fix the errors above, then run again" });
     } else {
       const printed = merged(results.map((x) => printedOf(x.result)));
+      const bps = Object.fromEntries(results.flatMap((x) => x.result.model?.context.breakpoints ?? []).map((b) => [b.name, b.px]));
       const fixOf = makeNearest(rc.prefix, printed, runnerOf(cwd));
       if (scan !== undefined && scan.files > 0) {
         for (const v of scan.vars) {
           // in `refract check` a name read in a stylesheet is the check's: it is judged on the parsed text (no comments, strings or declarations)
           if (printed.names.has(v) || (o.appCss === true && STYLE_FILE.test(scan.where[v]!))) continue;
-          const m: Message = { code: "cli.content-unknown-var", level: "warning", path: "config.content", problem: `${scan.where[v]} reads ${v}, which no token or printed variable is called`, fix: judged(v, rc.prefix) ? fixOf(v).fix : "check the name, or remove it", file: scan.where[v]! };
+          const media = readsInMediaQuery(cwd, scan.where[v]!, v);
+          const m: Message = { code: "cli.content-unknown-var", level: "warning", path: "config.content", problem: `${scan.where[v]} reads ${v}${media ? " in a media query" : ", which no token or printed variable is called"}`, fix: media ? mediaFix(v, bps) : judged(v, rc.prefix) ? fixOf(v).fix : "check the name, or remove it", file: scan.where[v]! };
           if (!seen.has(keyOf(m))) {
             seen.add(keyOf(m));
             messages.push(m);
@@ -615,7 +617,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       }
       if (o.appCss === true && (rc.contentDefault || rc.content.length > 0)) {
         const files = (scan ?? scanAll(cwd, rc.content, rc.prefix, outputFolders(cwd, rc), undefined)).read.map((f) => f.file);
-        for (const m of unknownVariables(cwd, files, rc.prefix, printed, fixOf, o.strict === true).messages) {
+        for (const m of unknownVariables(cwd, files, rc.prefix, printed, fixOf, o.strict === true, bps).messages) {
           if (!seen.has(keyOf(m))) {
             seen.add(keyOf(m));
             messages.push(m);

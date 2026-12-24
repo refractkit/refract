@@ -153,6 +153,7 @@ export const CODES = {
   "config.tokens-keep-unmatched": code("warning", "config", "tokens-keep-unmatched"),
   "check.unknown-variable": code("warning", "check", "unknown-variable"),
   "check.unknown-variable-skipped": code("note", "check", "unknown-variable-skipped"),
+  "check.state-list-both": code("warning", "check", "state-list-both"),
   "cli.content-partial-name": code("warning", "cli", "content-partial-name"),
   "cli.content-unknown-var": code("warning", "cli", "content-unknown-var"),
   "cli.content-no-files": code("warning", "cli", "content-no-files"),

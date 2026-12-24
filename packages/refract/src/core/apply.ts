@@ -74,7 +74,7 @@ const q = (s: string): string => JSON.stringify(s);
 const HINT_ALIASES: Readonly<Record<string, string>> = { color: "colour" };
 
 /** Splits on `:` outside brackets (`md:p-[calc(1px_+_2px)]`, `text-[color:red]`). */
-function splitPrefixes(text: string): string[] {
+export function splitPrefixes(text: string): string[] {
   const out: string[] = [];
   let depth = 0;
   let cur = "";
@@ -117,6 +117,9 @@ interface ShortRow {
   readonly short: MergedShort;
   readonly property: string;
   readonly kind?: string;
+  /** The entry's `bare` flag: a bare number after the short is a length in this unit (Q1378). */
+  readonly bare?: "px";
+  readonly hint?: string;
 }
 /** The index the parser reads, built once per theme. */
 export interface ApplyIndex {
@@ -143,7 +146,7 @@ export function applyIndex(env: ApplyEnv): ApplyIndex {
   const domains = new Set<string>();
   for (const e of Object.values(env.catalogue.entries)) {
     for (const s of e.shorts) {
-      shorts.push({ short: s, property: e.property, ...(e.kind !== undefined && { kind: e.kind }) });
+      shorts.push({ short: s, property: e.property, ...(e.kind !== undefined && { kind: e.kind }), ...(e.bare && { bare: e.bare }), ...(e.wordsHint && { hint: e.wordsHint }) });
       if (s.domains[0] !== undefined) domains.add(s.domains[0]);
     }
     if (e.shorts.length === 0 && e.keywords !== undefined)
@@ -214,9 +217,10 @@ function readUtility(name: string, ix: ApplyIndex): Read {
   if (/\/\d+$/.test(name)) return { problem: `${q(name)} has an opacity modifier`, fix: "write a colour token with its alpha (a colour's alpha variant), or an arbitrary value (bg-[oklch(60%_0.1_250_/_50%)])" };
   const hits = new Map<string, { decls: readonly ApplyDeclaration[]; kind?: string; literal?: string; arbitrary?: true }>();
   const clashes: string[] = [];
+  const bares = new Map<string, { decls: readonly ApplyDeclaration[]; kind?: string }>();
   const bareHit = ix.bare.get(name);
   if (bareHit) hits.set(`bare:${name}`, { decls: bareHit });
-  for (const { short, property, kind } of ix.shorts) {
+  for (const { short, property, kind, bare } of ix.shorts) {
     const props = short.properties.length > 0 ? short.properties : [property];
     const key = `${short.short}:${props.join(",")}`;
     const decls = (value: ApplyValue): ApplyDeclaration[] => props.map((p) => ({ property: p, value: short.wrap === undefined || typeof value !== "string" ? value : `${short.wrap}(${value})` }));
@@ -246,7 +250,10 @@ function readUtility(name: string, ix: ApplyIndex): Read {
     if (keyword !== undefined) hits.set(key, { decls: decls(keyword), ...(kind !== undefined && { kind }) });
     else if (own !== undefined) hits.set(key, { decls: decls({ ref: own }), ...(kind !== undefined && { kind }) });
     else if (ix.full.has(rest)) hits.set(key, { decls: decls({ ref: ix.full.get(rest)! }), ...(kind !== undefined && { kind }) });
+    else if (bare && /^\d*\.?\d+$/.test(rest)) bares.set(key, { decls: decls(`${rest}px`), ...(kind !== undefined && { kind }) });
   }
+  // a bare number is px only where no row reads the name (`colors: { 2 }` keeps `outline-2` the colour)
+  if (hits.size === 0) for (const [k, h] of bares) hits.set(k, h);
   if (clashes.length > 0) return { problem: clashes[0]!, fix: "a keyword and a token can't share a utility name" };
   // arbitrary values on a short two properties share: the value's kind picks (Tailwind's rule); a hint (`text-[color:red]`) names it
   if (hits.size > 1 && [...hits.values()].every((h) => h.literal !== undefined))
@@ -277,10 +284,12 @@ function readUtility(name: string, ix: ApplyIndex): Read {
   }
   const near = nearest(name, ix.known);
   if (near !== undefined) return { problem: `${q(name)} is not a utility of this theme`, fix: `did you mean ${q(near)}?` };
+  const hint = ix.shorts.find((r) => r.hint && r.short.short === s?.short.short)?.hint;
+  if (hint) return { problem: `${q(name)} is not a utility of this theme`, fix: hint };
   const d = s?.short.domains[0];
   if (s !== undefined && d !== undefined) {
     const list = [...(ix.names.get(d)?.keys() ?? [])];
-    return { problem: `${q(name)} is not a utility of this theme`, fix: list.length > 0 ? `${s.short.short} reads ${d}: ${list.slice(0, 10).join(", ")}${list.length > 10 ? ", …" : ""}` : `${s.short.short} reads ${d}, which has no tokens: add one, or write an arbitrary value (${s.short.short}-[…])` };
+    return { problem: `${q(name)} is not a utility of this theme`, fix: list.length > 0 ? `${s.short.short} reads ${d}: ${list.slice(0, 10).join(", ")}${list.length > 10 ? ", …" : ""}` : `${s.short.short} reads ${d}, which has no tokens: add one, or write an arbitrary value (${s.short.short}-[…])${s.bare ? `, or a px number (${s.short.short}-2)` : ""}` };
   }
   return { problem: `${q(name)} is not a utility of this theme`, fix: "write the declaration in css" };
 }
@@ -372,13 +381,17 @@ function readPrefix(p: string, env: ApplyEnv, into: Into): { problem: string; fi
 export function parseApply(text: string, ix: ApplyIndex): { utilities: ParsedUtility[]; problems: ApplyProblem[] } {
   const utilities: ParsedUtility[] = [];
   const problems: ApplyProblem[] = [];
-  for (const u of text.split(/\s+/).filter((x) => x !== "")) {
+  const all = text.split(/\s+/).filter((x) => x !== "");
+  /** The states of the `group-<state>:name` words of one utility `name`, camelCase (two of them: the fix writes the whole entry with `state: { any: [...] }`, Q1381, 3). */
+  const groups = (name: string): string[] => all.filter((u) => u.endsWith(`:${name}`) && u.startsWith("group-")).map((u) => ix.env.states.find((x) => `group-${kebab(x)}:${name}` === u)).filter((x): x is string => x !== undefined);
+  for (const u of all) {
     const parts = splitPrefixes(u);
     const name = parts.pop()!;
     const into: Into = { state: [], env: [] };
     const bad = parts.map((p) => readPrefix(p, ix.env, into)).find((x) => x !== undefined);
     if (bad) {
-      problems.push({ text: u, ...bad });
+      const both = parts.length === 1 && u.startsWith("group-") ? groups(name) : [];
+      problems.push({ text: u, ...bad, ...(both.length > 1 && { fix: `write when: [{ if: { within: { part: "root", state: { any: ${JSON.stringify(both)} } } }, apply: ${q(name)} }]` }) });
       continue;
     }
     const read = readUtility(name, ix);

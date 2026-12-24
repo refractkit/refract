@@ -34,6 +34,7 @@ import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_
 import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
 import { checkMemberSpelling } from "../model/state-spelling.js";
+import { checkStateLists } from "../model/state-list.js";
 import { responsive } from "../model/responsive.js";
 import { axesRegistry, checkComponentNames, checkGlobalNames, composeEntries, lowerComponents, lowerGlobals } from "../model/components.js";
 import type { Entry } from "../model/components.js";
@@ -631,12 +632,14 @@ const applyStage: StageFn = (s) => {
   const mainIx = applyIndex(env(s.tokens!, s.context!));
   const brandIx = new Map(s.brands.filter((b) => b.tokens !== undefined && b.context !== undefined).map((b) => [b.name, applyIndex(env(b.tokens!, b.context!))] as const));
   const origins = new Map<string, { path: string; utility: string }>();
+  /** Every path a utility wrote in any layer, kept when a later layer writes the path itself (its implied declarations still follow). */
+  const words = new Map<string, { path: string; utility: string }>();
   const messages: Message[] = [];
   const keep = (x: Expanded, prefix: string, theme?: string): Dict => {
     const at = (p: string): string => (prefix === "" ? p : `${prefix}.${p}`);
     // a path this layer writes is its own: an earlier layer's utility there no longer names it
     for (const k of [...origins.keys()]) if (valueAt(x.theme, k) !== undefined && !x.origins.has(k)) origins.delete(k);
-    for (const [k, v] of x.origins) origins.set(at(k), { path: at(v.path), utility: v.utility });
+    for (const [k, v] of x.origins) words.set(at(k), origins.set(at(k), { path: at(v.path), utility: v.utility }).get(at(k))!);
     messages.push(...x.messages.map((m) => ({ ...m, path: at(m.path), ...(theme !== undefined && { theme }) })));
     return x.theme;
   };
@@ -656,6 +659,19 @@ const applyStage: StageFn = (s) => {
       }).theme;
     s.merged = acc;
   } else s.merged = layer(s.merged!);
+  // a row's `implies` (`outline-2` brings `outline-style: solid`, Q1384): added once the layers are merged, to each block a utility wrote the width in, where no rule of the part sets it under any condition (read as text: a component's own block also counts its parts)
+  const todo = [...words].flatMap(([path, o]) => {
+    const [, block = "", prop = ""] = /^(.+)\.css\.(\w+)$/.exec(path) ?? [];
+    if (!mainIx.env.catalogue.entries[prop]?.implies || valueAt(s.merged, path) === undefined) return [];
+    const part = JSON.stringify(valueAt(s.merged, block.replace(/\.(?:states|at|when|axes)\b.*/, "")));
+    const text = part + (part.match(/"use":\[[^\]]*\]/g) ?? []).flatMap((u) => JSON.parse(`{${u}}`).use as string[]).map((m) => JSON.stringify(valueAt(s.merged, m)));
+    return Object.entries(mainIx.env.catalogue.entries[prop]!.implies!).filter(([p]) => !text.includes(`"${p}":`)).map(([p, v]) => [block, p, v, o] as const);
+  });
+  for (const [block, p, v, o] of todo) {
+    const b = valueAt(s.merged, block) as Dict;
+    b["css"] = { ...(b["css"] as Dict), [p]: v };
+    origins.set(`${block}.css.${p}`, o);
+  }
   // the brands merged again over the expanded theme from their expanded entries
   const again = new Map(mergeBrands(s.merged, { grammar: s.grammar, ...(s.theme!.brands && { brands: s.theme!.brands }) }).brands.map((b) => [b.name, b.theme] as const));
   for (const b of s.brands) if (b.entry === undefined && again.has(b.name)) b.theme = again.get(b.name)!;
@@ -883,6 +899,8 @@ const rulesStage: StageFn = (s) => {
   emit(s, structures.messages);
   // components and mixins to entries (M1.T5.S1); band, order and the `Rule`s come with T5.S2/S3, so nothing is printed from them yet
   emit(s, checkMemberSpelling(t, s.context!));
+  // a state list is all at once: hover with a focus state is likely meant as either (Q1380); read as written, before `apply` made its blocks
+  emit(s, checkStateLists((s.authored ?? t) as Record<string, unknown>));
   const numberEnv = { rootSize: s.context!.rootSize, catalogue: catalogueOf(s.grammars.subsystems), defaults: unitDefaults(s.grammars.subsystems), raw: t as Record<string, unknown> };
   const lowered0 = lowerComponents(t);
   const united = withUnits(lowered0.entries, numberEnv);

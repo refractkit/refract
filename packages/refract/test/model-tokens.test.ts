@@ -636,10 +636,11 @@ describe("89b: fluid on a ref, winners, css, structs, links, descriptions, group
     expect(r.messages.length).toBe(1);
     expect(r.tokens.map((t) => t.path)).toEqual([]);
   });
-  it("the grammar refuses a mode-first table on a group with no base, with a fix (ADR 0003 decision 3)", () => {
-    const raw = { format: 2, modes: MODES, colors: { group: { modes: { theme: { dark: { a: "#000" } } }, a: "#fff" } } };
-    const issues = checkShape(RawTheme, raw);
-    expect(issues.some((x) => x.code === "shape.wrong-form" && x.path.includes("modes") && /base/.test(x.fix ?? ""))).toBe(true);
+  it("the grammar takes a mode table on a group of named steps with no base (Q1379); a group with no children still needs a base, with a fix (ADR 0003 decision 3)", () => {
+    const steps = { format: 2, modes: MODES, colors: { group: { modes: { theme: { dark: { a: "#000" } } }, a: "#fff" } } };
+    expect(checkShape(RawTheme, steps)).toEqual([]);
+    const empty = { format: 2, modes: MODES, colors: { group: { modes: { theme: { dark: { a: "#000" } } } } } };
+    expect(checkShape(RawTheme, empty).some((x) => x.code === "shape.wrong-form" && x.path.includes("modes") && /base/.test(x.fix ?? ""))).toBe(true);
   });
   it("messages carry no step ids and name the condition", () => {
     const r = build({ colors: { s: { base: "#fff", modes: { theme: { dark: "#000" } }, when: [] }, t: { base: ["#fff", "#000"], modes: { theme: { dark: ["#1", "#2"] } } } } });
