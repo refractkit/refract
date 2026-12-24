@@ -1,5 +1,6 @@
 // Step 123 (M1.T4.S14): the token-only JSON adapter, against the golden and a few small themes. Written against the package exports.
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { build } from "@theme-registry/refract/build";
@@ -7,11 +8,13 @@ import { golden } from "@theme-registry/theme-fixtures";
 import { json } from "../src/index.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-const run = async (theme: R, options: R = {}) => {
-  const r = await build(theme, { prefix: "df", adapters: ["json"] } as never, { adapters: { json }, ...options });
+const run = async (theme: R, options: R = {}, instance: R = {}) => {
+  const r = await build(theme, { prefix: "df", adapters: [{ use: "json", ...instance }] } as never, { adapters: { json }, ...options });
   const text = r.outputs["json"]?.["theme.json"] as string | undefined;
   return { r, text, doc: (text === undefined ? {} : JSON.parse(text)) as R };
 };
+/** The cell a token holds under a combination: the `values` entry whose `in` lists it, else the token's default (`modes: true`, step 250). */
+const held = (t: R, combo: R): R => (t.values ?? []).find((v: R) => v.in.some((x: R) => Object.entries(x).every(([k, val]) => combo[k] === val))) ?? t;
 const small = (extra: R = {}): R => ({
   format: 2,
   modes: { theme: ["light", "dark"], density: ["cozy", "compact"] },
@@ -33,6 +36,21 @@ describe("the JSON token adapter", () => {
     expect(JSON.stringify({ version, rootSize, modes, tokens }, null, 2) + "\n").toBe(readFileSync(golden("expected", "json-tokens", "theme.json"), "utf8"));
   });
 
+  it("the worked example with its island, printed with meta and modes, is the full golden (the opt-in shapes are pinned)", async () => {
+    const worked = (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
+    const blue = (await import(pathToFileURL(golden("theme", "brand-blue.ts")).href)).default as R;
+    const r = await build(worked, { prefix: "df", themes: [{ name: "diffract", theme: worked }, { name: "blue", theme: blue, route: "island" }], adapters: [{ use: "json", meta: true, modes: true }] } as never, { adapters: { json }, theme: "diffract" });
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const out = r.outputs["json"] as Record<string, string>;
+    const theme = JSON.parse(out["theme.json"]!) as R;
+    const files: Record<string, string> = { "theme.json": JSON.stringify({ version: theme.version, rootSize: theme.rootSize, modes: theme.modes, tokens: theme.tokens }, null, 2) + "\n", "scopes/blue.json": out["scopes/blue.json"]! };
+    for (const [name, text] of Object.entries(files)) {
+      const path = golden("expected", "json-full", name);
+      if (process.env["UPDATE_GOLDEN"] === "1") { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); }
+      expect(text, name).toBe(readFileSync(path, "utf8"));
+    }
+  });
+
   it("version 0 while experimental, rootSize, and a minimal modes block in registry order", async () => {
     const { doc } = await run(small());
     expect(doc.version).toBe(0);
@@ -48,35 +66,37 @@ describe("the JSON token adapter", () => {
   });
 
   it("a keyword colour is unknown, with the keyword as its derivation", async () => {
-    const { doc } = await run(small({ colors: { c: "currentColor" } }));
+    const { doc } = await run(small({ colors: { c: "currentColor" } }), {}, { meta: true, modes: true });
     expect(doc.tokens["colors.c"]).toEqual({ kind: "color", source: "colors.c", unknown: "keyword", derivation: "currentColor" });
   });
 
   it("a token with a mode has a value per combination; two used modes give the full product", async () => {
-    const { doc, r } = await run(small({ colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" }, density: { compact: { base: "#222222", modes: { theme: { dark: "#333333" } } } } } } } }));
+    const { doc, r } = await run(small({ colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" }, density: { compact: { base: "#222222", modes: { theme: { dark: "#333333" } } } } } } } }), {}, { meta: true, modes: true });
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     const t = doc.tokens["colors.ink"];
     expect(t.value.hex).toBe("#111111");
-    expect(t.values.map((v: R) => v.modes)).toEqual([
-      { theme: "light", density: "cozy" }, { theme: "light", density: "compact" }, { theme: "dark", density: "cozy" }, { theme: "dark", density: "compact" },
-    ]);
-    expect(t.values.map((v: R) => v.value.hex)).toEqual(["#111111", "#222222", "#eeeeee", "#333333"]);
+    expect(t.values.map((v: R) => v.in)).toEqual([[{ theme: "light", density: "compact" }], [{ theme: "dark", density: "cozy" }], [{ theme: "dark", density: "compact" }]]); // the default combination is in no entry
+    const combos = [{ theme: "light", density: "cozy" }, { theme: "light", density: "compact" }, { theme: "dark", density: "cozy" }, { theme: "dark", density: "compact" }];
+    expect(combos.map((c) => held(t, c).value.hex)).toEqual(["#111111", "#222222", "#eeeeee", "#333333"]);
   });
 
   it("an on/off mode is valued false and true", async () => {
-    const { doc, r } = await run({ format: 2, modes: { contrast: [true] }, colors: { ink: { base: "#111111", modes: { contrast: { true: "#000000" } } } } });
+    const { doc, r } = await run({ format: 2, modes: { contrast: [true] }, colors: { ink: { base: "#111111", modes: { contrast: { true: "#000000" } } } } }, {}, { meta: true, modes: true });
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     expect(doc.modes.contrast).toEqual({ values: [false, true], default: false });
-    expect(doc.tokens["colors.ink"].values.map((v: R) => [v.modes, v.value.hex])).toEqual([[{ contrast: false }, "#111111"], [{ contrast: true }, "#000000"]]);
+    expect(held(doc.tokens["colors.ink"], { contrast: false }).value.hex).toBe("#111111");
+    expect(doc.tokens["colors.ink"].values.map((v: R) => [v.in, v.value.hex])).toEqual([[[{ contrast: true }], "#000000"]]);
   });
 
   it("an alias keeps its path, each mode entry describes itself, and a literal in a mode carries no alias", async () => {
-    const { doc } = await run(small({ colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, b: { base: { ref: "colors.ink" }, modes: { theme: { dark: "#abcdef" } } } } }));
+    const { doc } = await run(small({ colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, b: { base: { ref: "colors.ink" }, modes: { theme: { dark: "#abcdef" } } } } }), {}, { meta: true, modes: true });
     const b = doc.tokens["colors.b"];
     expect(b.alias).toBe("colors.ink");
-    expect(b.values[0]).toMatchObject({ modes: { theme: "light" }, alias: "colors.ink" });
-    expect(b.values[1].alias).toBeUndefined();
-    expect(b.values[1].value.hex).toBe("#abcdef");
+    expect(held(b, { theme: "light" })).toMatchObject({ alias: "colors.ink" }); // the default cell is the token's own entry
+    expect(b.values).toHaveLength(1);
+    expect(b.values[0].in).toEqual([{ theme: "dark" }]);
+    expect(b.values[0].alias).toBeUndefined();
+    expect(b.values[0].value.hex).toBe("#abcdef");
   });
 
   it("keys are the path as written: a camelCase path stays camel", async () => {
@@ -86,13 +106,13 @@ describe("the JSON token adapter", () => {
   });
 
   it("$description and $extensions are printed when written", async () => {
-    const { doc } = await run(small({ colors: { ink: { base: "#111111", $description: "Body text", $extensions: { "com.x": 1 } } } }));
+    const { doc } = await run(small({ colors: { ink: { base: "#111111", $description: "Body text", $extensions: { "com.x": 1 } } } }), {}, { meta: true, modes: true });
     expect(doc.tokens["colors.ink"].$description).toBe("Body text");
     expect(doc.tokens["colors.ink"].$extensions).toEqual({ "com.x": 1 });
   });
 
   it("a value over { external } or { var } has no value, only unknown and its derivation, at the top and in a mode entry", async () => {
-    const { doc, r } = await run(small({ external: { prefix: "host" }, colors: { ink: "#111111", ext: { external: "colors.brand" }, v: { var: "--mat-sys-bg" }, m: { base: "#111111", modes: { theme: { dark: { var: "--dark-bg" } } } } } }));
+    const { doc, r } = await run(small({ external: { prefix: "host" }, colors: { ink: "#111111", ext: { external: "colors.brand" }, v: { var: "--mat-sys-bg" }, m: { base: "#111111", modes: { theme: { dark: { var: "--dark-bg" } } } } } }), {}, { meta: true, modes: true });
     for (const [path, kind] of [["colors.ext", "external"], ["colors.v", "var"]] as const) {
       const e = doc.tokens[path];
       expect(e.value).toBeUndefined();
@@ -100,7 +120,7 @@ describe("the JSON token adapter", () => {
       expect(e.derivation).toBeDefined();
       expect(r.messages.some((m) => m.path.startsWith(path))).toBe(true);
     }
-    const dark = doc.tokens["colors.m"].values[1];
+    const dark = doc.tokens["colors.m"].values[0];
     expect(dark.value).toBeUndefined();
     expect(dark.unknown).toBe("var");
     expect(dark.derivation).toMatchObject({ var: "--dark-bg" });
@@ -136,26 +156,26 @@ describe("the JSON token adapter", () => {
   });
 
   it("a derivation prints only with a non-literal node, literal leaves bare", async () => {
-    const { doc } = await run(small({ colors: { plain: "#336699", soft: { ref: "colors.plain", modifiers: [{ alpha: 0.5 }] } } }));
+    const { doc } = await run(small({ colors: { plain: "#336699", soft: { ref: "colors.plain", modifiers: [{ alpha: 0.5 }] } } }), {}, { meta: true, modes: true });
     expect(doc.tokens["colors.plain"].derivation).toBeUndefined();
     expect(doc.tokens["colors.soft"].derivation).toEqual({ fn: "alpha", args: [{ ref: "colors.plain" }, 0.5] });
   });
 
   it("M1.T4.S7: a brand-mode brand is a value of the `brand` mode: in `modes`, and in the `values` of every token it changes; no file of its own", async () => {
-    const { r, doc } = await run(small({ brands: { blue: { colors: { plain: "#112233" } }, red: { colors: { plain: "#aa1122" } } } }));
+    const { r, doc } = await run(small({ brands: { blue: { colors: { plain: "#112233" } }, red: { colors: { plain: "#aa1122" } } } }), {}, { meta: true, modes: true });
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     expect(Object.keys(r.outputs["json"] ?? {})).toEqual(["theme.json"]);
     expect(doc.modes.brand).toEqual({ values: ["default", "blue", "red"], default: "default" });
     const plain = doc.tokens["colors.plain"];
-    expect(plain.values.map((v: R) => v.modes)).toEqual([{ brand: "default" }, { brand: "blue" }, { brand: "red" }]);
-    expect(plain.values[1].value).not.toEqual(plain.values[0].value);
+    expect(plain.values.map((v: R) => v.in)).toEqual([[{ brand: "blue" }], [{ brand: "red" }]]);
+    expect(plain.values[0].value).not.toEqual(plain.value);
     expect(doc.tokens["colors.camelCase"].values).toBeUndefined(); // no brand changes it
-    expect(doc.tokens["colors.ink"].values.map((v: R) => v.modes)).toEqual([{ theme: "light" }, { theme: "dark" }]); // ink varies with theme only
+    expect(doc.tokens["colors.ink"].values.map((v: R) => v.in)).toEqual([[{ theme: "dark" }]]); // ink varies with theme only
   });
 
   it("an island prints scopes/<name>.json: what it changes, at the defaults and per mode (step 128c, Q780)", async () => {
     const t = small({ colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, alias: { ref: "colors.ink" }, plain: "#336699", camelCase: "#abcdef" }, brands: { blue: { route: "island", colors: { ink: { base: "#112244", modes: { theme: { dark: "#ccddff" } } } } } } });
-    const r = await build(t, { prefix: "df", adapters: ["json"] } as never, { adapters: { json } });
+    const r = await build(t, { prefix: "df", adapters: [{ use: "json", modes: true }] } as never, { adapters: { json } });
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     const paths = Object.keys(r.outputs["json"] ?? {}).sort();
     expect(paths).toEqual(["scopes/blue.json", "theme.json"]);
@@ -163,10 +183,10 @@ describe("the JSON token adapter", () => {
     expect([island.route, island.name, island.depth, island.version]).toEqual(["island", "blue", 1, 0]);
     // ink changes, alias reads it through var(): both are in the island's block; plain and camelCase are the theme's and are not here
     expect(Object.keys(island.tokens)).toEqual(["colors.ink", "colors.alias"]);
-    expect(island.tokens["colors.ink"].values.map((v: R) => v.modes)).toEqual([{ theme: "light" }, { theme: "dark" }]);
+    expect(island.tokens["colors.ink"].values.map((v: R) => v.in)).toEqual([[{ theme: "dark" }]]);
     const theme = JSON.parse(r.outputs["json"]!["theme.json"] as string) as R;
     expect(island.tokens["colors.ink"].value).not.toEqual(theme.tokens["colors.ink"].value);
-    expect(island.tokens["colors.ink"].values[1].value).not.toEqual(theme.tokens["colors.ink"].values[1].value);
+    expect(island.tokens["colors.ink"].values[0].value).not.toEqual(theme.tokens["colors.ink"].values[0].value);
     expect(Object.keys(theme.tokens)).toContain("colors.plain");
     expect(theme.scopes).toBeUndefined();
   });
@@ -174,7 +194,7 @@ describe("the JSON token adapter", () => {
   it("the worked example's island holds the golden island's tokens: the changed set of scopes/blue.css, nothing else", async () => {
     const worked = (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
     const blue = (await import(pathToFileURL(golden("theme", "brand-blue.ts")).href)).default as R;
-    const r = await build(worked, { prefix: "df", themes: [{ name: "diffract", theme: worked }, { name: "blue", theme: blue, route: "island" }], adapters: ["json"] } as never, { adapters: { json }, theme: "diffract" });
+    const r = await build(worked, { prefix: "df", themes: [{ name: "diffract", theme: worked }, { name: "blue", theme: blue, route: "island" }], adapters: [{ use: "json", modes: true }] } as never, { adapters: { json }, theme: "diffract" });
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     const island = JSON.parse(r.outputs["json"]!["scopes/blue.json"] as string) as R;
     const css = readFileSync(golden("expected", "css-only", "scopes", "blue.css"), "utf8");
@@ -182,7 +202,7 @@ describe("the JSON token adapter", () => {
     const want = [...root.matchAll(/^\s+--df-([\w-]+):/gm)].map((m) => m[1]!);
     expect(Object.keys(island.tokens).map((p) => p.replace(/^colors\./, "color.").replace(/^effects\.shadow/, "shadow").replace(/\./g, "-").toLowerCase())).toEqual(want); // the CSS variable of the path: the namespace replaces the domain (Q1013);
     // a token the island changes by a table keeps its values per mode, as the theme's file does
-    expect(island.tokens["colors.accent.subtle"].values.map((v: R) => v.modes)).toEqual([{ theme: "light" }, { theme: "dark" }]);
+    expect(island.tokens["colors.accent.subtle"].values.map((v: R) => v.in)).toEqual([[{ theme: "dark" }]]);
   });
 
   it("imports core through ./adapter only, and no package but the DTCG adapter (which owns the value shapes, Q1116), in any import form", () => {

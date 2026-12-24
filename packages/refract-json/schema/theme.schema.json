@@ -224,10 +224,6 @@
     },
     "token": {
       "type": "object",
-      "required": [
-        "kind",
-        "source"
-      ],
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -261,13 +257,11 @@
           "items": {
             "type": "object",
             "required": [
-              "modes"
+              "in"
             ],
             "additionalProperties": false,
             "properties": {
-              "modes": {
-                "$ref": "#/$defs/modeCombination"
-              },
+              "value": true,
               "alias": {
                 "type": "string"
               },
@@ -281,11 +275,44 @@
                   "var"
                 ]
               },
-              "value": true
-            }
-          }
+              "in": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/modeCombination"
+                },
+                "minItems": 1
+              }
+            },
+            "oneOf": [
+              {
+                "required": [
+                  "value"
+                ]
+              },
+              {
+                "required": [
+                  "unknown"
+                ]
+              }
+            ]
+          },
+          "description": "Only with the adapter option `modes: true`: one entry per distinct non-default cell over the token's modes; `in` lists every combination (registry order, first mode slowest) holding it; a combination listed nowhere holds the token's default `value`.",
+          "minItems": 1
         }
-      }
+      },
+      "description": "By default `{ value }` (or `{ unknown, derivation? }`); the adapter option `meta: true` adds kind, $description, $extensions, source, alias, derivation.",
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "unknown"
+          ]
+        }
+      ]
     },
     "stateMember": {
       "type": "object",

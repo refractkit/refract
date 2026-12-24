@@ -1,8 +1,9 @@
 // The 0.2 JSON adapter, token part (ADR 0010 decisions 5 and 10): `theme.json` = `{ version, rootSize, modes, tokens }`, keyed by path as written (Q760). Values follow DTCG 2025.10's shapes (Q779), which `@refractkit/dtcg` owns (Q1116).
 // The rules half (step 167, T6.S7; step 159 §1): `registry` (what a custom renderer needs to rebuild a selector) and `rules` (`core.compose(model)`: every owner's rules, canonical conditions, bands, no class strings).
+// A token prints its default `value` and nothing else; `meta: true` adds kind, description, extensions, source, alias, derivation; `modes: true` adds `values`, one entry per distinct non-default cell with the combinations (`in`) that hold it (step 250).
 // Written against `@theme-registry/refract/adapter` only. Experimental until M2.1 (`version: 0`). A token's responsive (`at`, `container`) entries are not printed yet: only defaults (follow-up, ADR 0010 decision 5, Q782).
 import { CORE_STATE_MEMBERS, defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
-import type { Core, EntryValue, Expr, Rule, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
+import type { Core, EntryValue, Expr, Rule, ThemeModel, Token, ValueEntry } from "@theme-registry/refract/adapter";
 import { dtcgShape as plain } from "@refractkit/dtcg";
 
 type Combo = Record<string, string | boolean>;
@@ -28,15 +29,29 @@ const hasNonLiteral = (core: Core, e: Expr): boolean => {
   return found;
 };
 
+/** What makes an expression unknowable: the first `external` or `var` it holds or reads (through `{ ref }`s to other tokens' written values), else a keyword. */
+const reason = (core: Core, e: Expr, tokenOf: Map<string, Token>, seen = new Set<string>()): "external" | "var" | undefined => {
+  let found: "external" | "var" | undefined;
+  core.walk(e, (n) => {
+    if (found !== undefined) return;
+    if (n.kind === "external" || n.kind === "var") found = n.kind;
+    else if (n.kind === "ref" && !seen.has(n.path)) {
+      seen.add(n.path);
+      const t = tokenOf.get(n.path);
+      if (t !== undefined) found = reason(core, t.value, tokenOf, seen);
+    }
+  });
+  return found;
+};
+
 /** What a token or one of its mode entries says about itself: its alias, or its derivation (only when it holds a non-literal node), or what makes it unknowable. */
-const describe = (core: Core, e: ValueEntry, written?: Expr): Record<string, Json> => {
+const describe = (core: Core, e: ValueEntry, tokenOf: Map<string, Token>, written?: Expr): Record<string, Json> => {
   const out: Record<string, Json> = {};
   const d = e.derivation;
   if (e.alias !== undefined) out["alias"] = e.alias;
   else if (d !== undefined && hasNonLiteral(core, d)) out["derivation"] = exprData(core, d);
   if (e.value === undefined) {
-    let why = "keyword";
-    if (d !== undefined) core.walk(d, (n) => { if (n.kind === "external" || n.kind === "var") why = n.kind; });
+    const why = (d !== undefined ? reason(core, d, tokenOf) : undefined) ?? (written !== undefined ? reason(core, written, tokenOf) : undefined) ?? "keyword";
     out["unknown"] = why;
     if (why === "keyword" && out["derivation"] === undefined) { const k = d ?? written; if (k !== undefined) out["derivation"] = exprData(core, k); }
   } else out["value"] = plain(core, e.value, undefined, e.kind);
@@ -155,26 +170,58 @@ export const json = defineAdapter({
   // the manifest's `outputs.<instance>` (ADR 0005 decision 2): the theme's file, and the islands' files when they print
   exports: (model) => ({ "./theme.json": "theme.json", ...((model.scopes ?? []).some((x) => x.changed.length > 0) && { "./scopes/*.json": "scopes/*.json" }) }),
   print(model, core, ctx) {
-    const tokenOf = new Map(model.tokens.map((t) => [t.path, t]));
+    const tokenOf = new Map<string, Token>(model.tokens.map((t) => [t.path, t]));
     const modes = Object.fromEntries(Object.entries(model.context.modes).sort(([, a], [, b]) => a.order - b.order).map(([name, info]) => [name, info.kind === "values" ? { values: [...info.values], default: info.default } : { values: [false, true], default: false }]));
     if (model.scope !== undefined && model.scope.changed.length === 0) return []; // an island that changes nothing prints no file
+    const meta = ctx.options["meta"] === true;
+    const withModes = ctx.options["modes"] === true;
     const tokens: Record<string, unknown> = {};
     // an island's file holds what the island changes: its changed tokens, at the defaults and per mode (ADR 0010 decision 8, step 128c); the theme's holds every token
     const changed = model.scope === undefined ? undefined : new Set(model.scope.changed);
     for (const t of (core.values(model) as ValueEntry[]).filter((e) => changed === undefined || changed.has(e.path))) {
       const model_t = tokenOf.get(t.path);
-      const entry: Record<string, unknown> = { kind: t.kind };
-      if (t.description !== undefined) entry["$description"] = t.description;
-      if (t.extensions !== undefined) entry["$extensions"] = t.extensions;
-      entry["source"] = t.source;
-      Object.assign(entry, describe(core, t, model_t?.value));
+      // default: the value and nothing else (a token with no computable value: why, and the keyword it is); `meta` adds what the entry says about itself; `modes` adds the distinct non-default cells (`in`: the combinations that hold each)
+      const shape = (e: ValueEntry, written?: Expr): Record<string, Json> => {
+        const d = describe(core, e, tokenOf, written);
+        if (meta) return d;
+        const out: Record<string, Json> = {};
+        if ("value" in d) out["value"] = d["value"];
+        else { out["unknown"] = d["unknown"]; if (typeof d["derivation"] === "string") out["derivation"] = d["derivation"]; } // only the bare keyword: it is what makes the value unknowable, not metadata
+        return out;
+      };
+      const entry: Record<string, unknown> = {};
+      if (meta) {
+        entry["kind"] = t.kind;
+        if (t.description !== undefined) entry["$description"] = t.description;
+        if (t.extensions !== undefined) entry["$extensions"] = t.extensions;
+        entry["source"] = t.source;
+      }
+      Object.assign(entry, shape(t, model_t?.value));
       const vary = model_t?.vary ?? [];
-      if (vary.length > 0) {
-        entry["values"] = combos(model, t.path, vary).map((m) => {
+      if (withModes && vary.length > 0) {
+        const cellAt = (m: Combo): Record<string, Json> => {
           const e = core.entryAt(model, t.path, m);
           if (e === undefined) throw new Error(`json: no entry for ${t.path} under ${JSON.stringify(m)}`);
-          return { modes: m, ...describe(core, e) };
-        });
+          // the cell's written expression (the keyword of a mode entry): the override of the most mode keys that holds under this combination
+          let own: Expr | undefined, n = 0;
+          for (const o of model_t?.overrides ?? []) {
+            const keys = Object.entries(o.condition.mode ?? {});
+            if (Object.keys(o.condition).some((k) => k !== "mode") || keys.length < n || !keys.every(([k, v]) => m[k] === v)) continue;
+            own = o.value; n = keys.length;
+          }
+          return shape(e, own);
+        };
+        const base = JSON.stringify(cellAt(defaultsOf(model, vary)));
+        const groups = new Map<string, { cell: Record<string, Json>; in: Combo[] }>();
+        for (const m of combos(model, t.path, vary)) {
+          const cell = cellAt(m);
+          const key = JSON.stringify(cell);
+          if (key === base) continue;
+          const g = groups.get(key);
+          if (g === undefined) groups.set(key, { cell, in: [m] });
+          else g.in.push(m);
+        }
+        if (groups.size > 0) entry["values"] = [...groups.values()].map((g) => ({ ...g.cell, in: g.in }));
       }
       tokens[t.path] = entry;
     }

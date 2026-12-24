@@ -149,7 +149,7 @@ A mode file is written only if it has a token, and the root profile carries `par
 DTCG has no value for a pair of modes. A token that two modes change prints its single-mode values; a resolver reader that selects both gets the
 later modifier's file for the pair, which may differ from the build. Each such token gets a `dtcg.combination` note naming the pairs. The pair
 values travel in Refract's profile: the token's `raw` holds its `modes` table (`{ base, modes: { theme: { dark: { base, modes: { tone: { danger } } } } } }`), so a profile reader restores the pair, and `written` holds the value of the
-`theme=dark,tone=danger` cell. A reader without the profile can read the pair from `theme.json`, or you can flatten the pair into one mode.
+`theme=dark,tone=danger` cell. A reader without the profile can read the pair from `theme.json` printed with `modes: true`, or you can flatten the pair into one mode.
 
 ## Which tools read it
 

@@ -45,7 +45,7 @@ export const ADAPTER_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   css: [...EVERY, ...FAMILY, "shadow", "prefix", "derivations", "tokens"],
   scss: [...EVERY, ...FAMILY],
   "styled-components": [...EVERY, "js", "forcedColors"],
-  json: [...EVERY],
+  json: [...EVERY, "meta", "modes"],
   dtcg: [...EVERY, "partial"],
   "react-native": [...EVERY],
   swift: [...EVERY],

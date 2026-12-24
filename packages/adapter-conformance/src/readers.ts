@@ -62,7 +62,8 @@ export const readJson = (files: Files, env: ReadEnv): TokenReader => {
       if (!t) return undefined;
       // a token no island holds is the theme's, under the brand set outside the island (Q457: an island re-declares what the brand changes, so none reaches here)
       const at = env.brandAncestor !== undefined && !fromIsland(p) ? { ...combo, brand: env.brandAncestor } : combo;
-      const hit = (t.values as R[] | undefined)?.find((e) => Object.entries(e.modes).every(([k, v]) => (at[k] ?? modeDefault(k)) === v));
+      // `values` (printed with `modes: true`): one entry per distinct non-default cell, `in` lists the full combinations that hold it; a combination in no entry holds the token's `value`
+      const hit = (t.values as R[] | undefined)?.find((e) => (e.in as R[]).some((c) => Object.entries(c).every(([k, v]) => (at[k] ?? modeDefault(k)) === v)));
       return fromDtcg(env.kinds[p]!, hit ? hit.value : t.value, root);
     },
   };

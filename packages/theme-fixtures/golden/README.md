@@ -13,6 +13,7 @@ json/                    the JSON form of both themes (brand-blue extends ./them
 constructs/              the worked example's CSS cut into constructs, one file each (see below)
 expected/full/           the manifest package for the full build (CSS, SCSS, styled-components)
 expected/css-only/       the manifest package for the CSS-only build
+expected/json-full/      the JSON adapter with `meta: true, modes: true`: `theme.json` (the token half) and `scopes/blue.json` (compared by `packages/refract-json/test/json.test.ts`; `json-tokens/` and `json-rules/` are the default options)
 expected/token-types/    the `<theme>.tokens.d.ts` the build writes beside `theme/theme.ts` and `theme/brand-blue.ts` (step 199; compared byte-equal by `packages/refract/test/cli/determinism.test.ts`)
 expected/dtcg/          the DTCG adapter's `dtcg/` folder for the root theme (step 204): `resolver.json`, `tokens.json` and one file per mode value that changes a token; compared byte-equal by `packages/refract-dtcg/test/dtcg.test.ts`
 expected/dtcg-plain/    the same files as they were before the profile (step 206a): `expected/dtcg/` with every `$extensions` removed must equal these with theirs removed; `packages/refract-dtcg/test/profile.test.ts` compares them

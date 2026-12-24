@@ -212,7 +212,7 @@ const ROWS_NEW: ScanRow[] = [
     },
   },
   member("theme-scheme", "theme.scheme (theme.scheme.dark`...`)", "scheme", "no tagged template: a dark value is the token's own (modes.theme.dark), which the generated components and the var(--...) of your own styles follow with no rule of yours; a rule that must differ in dark selects the theme mode's attribute, [data-<prefix>-theme=\"dark\"], which scope({ theme: \"dark\" }) writes", "move the dark value into the token (a modes table), or write the rule under the attribute selector"),
-  member("theme-modes", "theme.modes (theme.modes.dark.colors.brand)", "modes", "the token's own modes table: the generated components read var(--...), which follows the mode; the values per mode are in theme.json (the JSON adapter) and in the manifest", "read the value from a variable (vars.colors.brand of the styled module) and let the mode switch it"),
+  member("theme-modes", "theme.modes (theme.modes.dark.colors.brand)", "modes", "the token's own modes table: the generated components read var(--...), which follows the mode; the values per mode are in theme.json (the JSON adapter with `modes: true`) and in the manifest", "read the value from a variable (vars.colors.brand of the styled module) and let the mode switch it"),
   {
     id: "theme-provider",
     was: "<ThemeProvider theme={theme}> with the 0.1 theme object",

@@ -52,6 +52,8 @@ const ADAPTER: Record<string, string> = {
   js: "styled-components: print JavaScript with .d.ts files (default) or TypeScript sources (false).",
   derivations: "css: print derivations.js (the theme's derivation data and functions, for retheme) from the first css instance. Default: true; false turns it off.",
   partial: "dtcg: for a child theme (extends), write only the tokens the child set, for a tool that reads them on top of the parent's export. Default: false (the merged theme).",
+  meta: "json: print each token's kind, description, extensions, source, alias and derivation beside its value. Default: false (the value only).",
+  modes: "json: print each token's per-mode values (`values`: one entry per distinct non-default value, with the combinations `in` that hold it). Default: false.",
   prefix: "A prefix for this instance's output (a shadow: isolated sheet needs its own).",
 };
 const BUDGET: Record<string, string> = {

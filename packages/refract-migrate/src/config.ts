@@ -321,6 +321,7 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     }
     // adapter options
     if (use === "styled-components" && options["language"] !== "js") inst["js"] = false;
+    if (use === "json") inst["modes"] = true; // 0.1's JSON file held the per-mode token values (its `modes` key); 0.2 prints them only with `modes: true`
     for (const [key, v] of Object.entries(options)) {
       if (v === undefined || key === "language") continue;
       if (key === "naming") {
@@ -575,7 +576,7 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     for (const x of instances.filter((y) => y.comment === undefined && (y.use === "json" || y.use === "styled-components"))) {
       const label = typeof x.fields["name"] === "string" ? `${x.fields["name"]} (${x.use})` : x.use;
       const folder = `${where}${typeof x.fields["out"] === "string" ? `/${(x.fields["out"] as string).replace(/^\.\//, "")}` : ""}`;
-      if (x.use === "json") next.push(child.route === "island" ? `${label}: ${folder}/scopes/${child.name}.json holds only the tokens the island changes (at the defaults and per mode), with no rules and no registry` : `${label}: ${folder}/theme.json holds every token with the brand ${child.name} as a value of the brand mode, not a separate delta file`);
+      if (x.use === "json") next.push(child.route === "island" ? `${label}: ${folder}/scopes/${child.name}.json holds only the tokens the island changes (at the defaults and per mode, as the target is written with modes: true), with no rules and no registry` : `${label}: ${folder}/theme.json holds every token with the brand ${child.name} as a value of the brand mode (the target is written with modes: true), not a separate delta file`);
     }
     if (instances.some((y) => y.use === "styled-components")) next.push(`styled-components: the target is written commented out (not built yet), so the brand ${child.name} has no styled-components output until that adapter is built`);
   } else if (plan !== undefined) next.push(`the folder ${topOut ?? "./refract"} holds the whole white-label build (the parent with the child folded in): load it in place of the parent's CSS on that page`);

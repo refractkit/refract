@@ -51,7 +51,7 @@ describe("1. a css target, a json target and a parent", () => {
     expect(config).toContain('out: "./dist",');
     expect(config).toContain('themes: ["./theme.json"],');
     expect(config).toContain('{ use: "css", out: "./css", banner: "/*! Acme theme */", minify: true },');
-    expect(config).toContain('{ use: "json", out: "./json" },');
+    expect(config).toContain('{ use: "json", out: "./json", modes: true },');
     expect(config).toContain('import type { RefractConfig } from "@theme-registry/refract/config";');
     const theme = JSON.parse(read(dir, "theme.json")) as Record<string, unknown>;
     expect(Object.keys(theme).slice(0, 2)).toEqual(["format", "extends"]);
@@ -218,7 +218,7 @@ describe("3. every 0.1 option is rewritten or listed with core's table", () => {
     expect(config).toContain('// { use: "styled-components", name: "sc", out: "./sc", forcedColors: true },'); // language: "js" writes no js: false
     // target 3, json
     for (const k of ["refs", "indent"]) expect(done(3, "adapter", k), `json ${k}`).toBe(true);
-    expect(config).toContain('{ use: "json", out: "./json" },');
+    expect(config).toContain('{ use: "json", out: "./json", modes: true },');
     expect(config).toContain('prefix: "acme",'); // the prefix of every target
     ok(buildIn(dir));
     expect(existsSync(join(dir, "dist/css/theme.css"))).toBe(true);

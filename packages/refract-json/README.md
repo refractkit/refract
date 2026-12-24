@@ -1,8 +1,8 @@
 # @theme-registry/refract-json
 
-The **JSON adapter** for [refract](https://www.npmjs.com/package/@theme-registry/refract), 0.2, **tokens only**
-(experimental until M2.1; the npm name changes with the rename step). It prints `theme.json`, written against
-`@theme-registry/refract/adapter` only. `registry`, `rules`, responsive values and the JSON Schema come with T6.S7.
+The **JSON adapter** for [refract](https://www.npmjs.com/package/@theme-registry/refract), 0.2
+(experimental until M2.1; the npm name changes with the rename step). It prints `theme.json` (tokens, `registry`, `rules`, `fonts`) and, for an island, `scopes/<name>.json`, written against
+`@theme-registry/refract/adapter` only. The JSON Schema is `theme.schema.json`.
 
 ```ts
 import { json } from "@theme-registry/refract-json";
@@ -16,17 +16,20 @@ import { json } from "@theme-registry/refract-json";
 - `rootSize`: px per `rem`.
 - `fonts` (only the theme's file, only with `typography.fontFaces`): `[{ family, faces: [{ src: [{ url, format }], weight, style?, stretch?, display, unicodeRange?, preload? }], fallback? }]` in written order; `url` is after the config's `fontsBase`, `fallback` is `{ family, local, sizeAdjust?, ascentOverride?, descentOverride?, lineGapOverride? }`. The build copies no font file.
 - `modes`: `{ <mode>: { values: [...], default } }` in registry order (an on/off mode is `values: [false, true]`, `default: false`).
-- A token: `{ kind, $description?, $extensions?, source, alias? | derivation?, unknown?, value?, values? }`.
-  - The top-level `value`, `alias` and `derivation` are the token **at the defaults** of every mode.
-  - `values` is the full product of the modes the token varies with, one entry per combination:
-    `{ modes: { theme: "dark" }, alias? | derivation?, unknown?, value? }`. Each entry describes itself. An on/off mode is `false`/`true`.
-  - `alias`: the referenced path of a plain reference (the value is still printed).
-  - `derivation`: printed only when it holds a reference, an external or a `var`; literal leaves are bare values.
+- A token, by default: `{ value }` (its value at the defaults of every mode), nothing else. A value that can't be known has no `value`: `{ unknown, derivation? }`,
+  `unknown` is `"keyword"`, `"external"` or `"var"` (what the token holds or reads), with the keyword itself as `derivation` for a keyword.
+  Two adapter options add the rest (`adapters: [{ use: "json", meta: true, modes: true }]`):
+  - `meta: true` adds `kind`, `$description?`, `$extensions?`, `source`, and `alias?` | `derivation?` (in that order, before `unknown?` / `value?`).
+  - `modes: true` adds `values`: one entry per **distinct non-default** value over the modes the token varies with,
+    `{ value | unknown (+ derivation), in: [{ theme: "dark", ... }, ...] }`. `in` lists every full combination (registry order, first mode slowest;
+    an on/off mode is `false`/`true`) that holds this value; a combination listed in no entry holds the token's default `value`.
+    With `meta: true` too, an entry also carries its own `alias` / `derivation`, and two cells that differ only there stay apart.
+  - `alias` (meta): the referenced path of a plain reference (the value is still printed).
+  - `derivation` (meta): printed only when it holds a reference, an external or a `var`; literal leaves are bare values.
     A function is `{ fn, args, params? }`, a reference `{ ref }`, an external `{ external }`, a var `{ var, fallback? }`,
     a structured value `{ struct, layers }`.
-  - A value that can't be known has no `value`: `unknown` is `"keyword"`, `"external"` or `"var"`, with its derivation
-    (the keyword itself for a keyword).
-- A token with responsive overrides (`at`, `container`) prints its default values here; responsive values return with the registry (T6.S7).
+- An island file (`scopes/<name>.json`) holds the tokens the island changes, in the same shapes and under the same options.
+- A token with responsive overrides (`at`, `container`) prints its default values here only.
 
 ## Value shapes (DTCG 2025.10)
 

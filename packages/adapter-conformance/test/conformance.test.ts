@@ -20,12 +20,12 @@ const cssName = (path: string, core: { variableName(p: string, o?: { prefix?: st
 
 describeConformance(toy, readToy);
 describeConformance(css, readCssVariables, { expectedName: cssName });
-describeConformance(json, readJson);
+describeConformance(json, readJson, { instance: { modes: true } });
 
 describe("what the suite looked at", () => {
   it("every run compares a lot, per kind, and says what it skipped", async () => {
     for (const [a, read] of [[toy, readToy], [css, readCssVariables], [json, readJson]] as const) {
-      const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read });
+      const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, ...(a === json && { instance: { modes: true } }) });
       expect(r.counts["present"], a.name).toBeGreaterThan(150);
       expect(r.counts["default"], a.name).toBeGreaterThan(140);
       expect(r.counts["modes"], a.name).toBeGreaterThan(80);
@@ -41,7 +41,7 @@ describe("what the suite looked at", () => {
   }, 120_000);
 
   it("M1.T4.S7: a theme with two brands (the generated brand mode) conforms for the toy, css and json: every token under every combination of theme and brand", async () => {
-    for (const [a, read, extra] of [[toy, readToy, {}], [css, readCssVariables, { expectedName: cssName }], [json, readJson, {}]] as const) {
+    for (const [a, read, extra] of [[toy, readToy, {}], [css, readCssVariables, { expectedName: cssName }], [json, readJson, { instance: { modes: true } }]] as const) {
       const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, fixtures: [brandsTheme], ...extra });
       expect(lines(r), a.name).toEqual([]);
       // ink and soft print per theme and brand (2 x 3 each), plain and the spacing per brand (3 each); the alias reads the soft one by reference
@@ -50,7 +50,7 @@ describe("what the suite looked at", () => {
   }, 60_000);
 
   it("Q801: a brand-mode brand beside an island: the build prints, and toy, css and json conform on the theme's own model", async () => {
-    for (const [a, read, extra] of [[toy, readToy, {}], [css, readCssVariables, { expectedName: cssName }], [json, readJson, {}]] as const) {
+    for (const [a, read, extra] of [[toy, readToy, {}], [css, readCssVariables, { expectedName: cssName }], [json, readJson, { instance: { modes: true } }]] as const) {
       const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, fixtures: [brandIslandTheme], ...extra });
       expect(lines(r), a.name).toEqual([]);
       expect(r.counts["modes"], a.name).toBeGreaterThan(0);
@@ -58,7 +58,7 @@ describe("what the suite looked at", () => {
   }, 60_000);
 
   it("step 128c: a theme with an island and a nested island conforms: the page inside each island reads the island's values, at the defaults and under every combination of its modes (css and json)", async () => {
-    for (const [a, read, extra] of [[css, readCssVariables, { expectedName: cssName }], [json, readJson, {}]] as const) {
+    for (const [a, read, extra] of [[css, readCssVariables, { expectedName: cssName }], [json, readJson, { instance: { modes: true } }]] as const) {
       const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, fixtures: [islandTheme], islands: true, ...extra });
       expect(lines(r), a.name).toEqual([]);
       // two islands, each compared on every token it changes, at the defaults and per mode
@@ -69,7 +69,7 @@ describe("what the suite looked at", () => {
   }, 60_000);
 
   it("step 128d (F9, Q808): the nested island is read inside its parent (a scope chain): the full difference holds, alone and nested", async () => {
-    for (const [a, read, extra] of [[css, readCssVariables, { expectedName: cssName }], [json, readJson, {}]] as const) {
+    for (const [a, read, extra] of [[css, readCssVariables, { expectedName: cssName }], [json, readJson, { instance: { modes: true } }]] as const) {
       const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, fixtures: [islandTheme], islands: true, ...extra });
       expect(lines(r), a.name).toEqual([]);
     }
@@ -84,7 +84,7 @@ describe("what the suite looked at", () => {
   }, 60_000);
 
   it("step 128d (F2, Q809): an island inside a brand-mode subtree reads the island's values, not the brand's (css and json)", async () => {
-    for (const [a, read, extra] of [[css, readCssVariables, { expectedName: cssName }], [json, readJson, {}]] as const) {
+    for (const [a, read, extra] of [[css, readCssVariables, { expectedName: cssName }], [json, readJson, { instance: { modes: true } }]] as const) {
       const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, fixtures: [islandBrandTheme], islands: true, ...extra });
       expect(lines(r), a.name).toEqual([]);
     }
@@ -120,7 +120,7 @@ describe("what the suite looked at", () => {
 
   it("the suite's own skip does not hide the refusal: gradient outside kinds is refused by core, and the JSON adapter (every kind) skips that check with the reason", async () => {
     expect((await runTokenConformance({ adapter: toy, read: readToy })).counts["capabilities"]).toBe(2);
-    expect((await runTokenConformance({ adapter: json, read: readJson })).skipped.some((s) => s.startsWith("capabilities refusal"))).toBe(true);
+    expect((await runTokenConformance({ adapter: json, read: readJson, instance: { modes: true } })).skipped.some((s) => s.startsWith("capabilities refusal"))).toBe(true);
   }, 60_000);
 });
 

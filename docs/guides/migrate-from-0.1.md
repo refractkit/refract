@@ -201,7 +201,7 @@ export default {
     // { use: "scss", out: "./scss" },
     // the styled-components adapter is not supported yet (arrives in a later 0.2 release): it is written commented out until then
     // { use: "styled-components", name: "sc", out: "./sc", js: false },
-    { use: "json", out: "./json" },
+    { use: "json", out: "./json", modes: true },
   ],
 } satisfies RefractConfig;
 ```

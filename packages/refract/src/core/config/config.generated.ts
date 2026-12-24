@@ -74,6 +74,8 @@ export type AdapterInstance = {
   prefix?: string;
   derivations?: boolean;
   partial?: boolean;
+  meta?: boolean;
+  modes?: boolean;
   [k: string]: unknown | "css" | "scss" | "styled-components" | "json" | "dtcg" | "react-native" | "swift" | "kotlin" | (string & {}) | string | "components" | "baked" | {
     baked: {
       [k: string]: string;

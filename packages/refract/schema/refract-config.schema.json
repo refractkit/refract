@@ -525,6 +525,14 @@
         "partial": {
           "type": "boolean",
           "description": "dtcg: for a child theme (extends), write only the tokens the child set, for a tool that reads them on top of the parent's export. Default: false (the merged theme)."
+        },
+        "meta": {
+          "type": "boolean",
+          "description": "json: print each token's kind, description, extensions, source, alias and derivation beside its value. Default: false (the value only)."
+        },
+        "modes": {
+          "type": "boolean",
+          "description": "json: print each token's per-mode values (`values`: one entry per distinct non-default value, with the combinations `in` that hold it). Default: false."
         }
       },
       "required": [
@@ -552,7 +560,9 @@
               "js",
               "prefix",
               "derivations",
-              "partial"
+              "partial",
+              "meta",
+              "modes"
             ]
           },
           {

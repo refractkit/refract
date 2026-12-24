@@ -8,7 +8,7 @@ import starter from "../src/index.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const run = async (theme: R) => {
-  const r = await build(theme as never, { prefix: "st", adapters: [{ use: "css" }, { use: "json" }] } as never, { adapters: { css, json } } as never);
+  const r = await build(theme as never, { prefix: "st", adapters: [{ use: "css" }, { use: "json", meta: true, modes: true }] } as never, { adapters: { css, json } } as never);
   const text = (name: string, file: string) => (r.outputs[name] as Record<string, string> | undefined)?.[file] ?? "";
   return { r, css: text("css", "theme.css"), json: text("json", "theme.json") };
 };
@@ -24,11 +24,12 @@ const ratio = (a: number[], b: number[]) => {
   return (x + 0.05) / (y + 0.05);
 };
 /** The components of a token's value under a theme mode, from the built JSON. The dark entry must exist: no fallback to the base value. */
-const colour = (doc: R, path: string, theme: "light" | "dark"): number[] => {
+const colour = (doc: R, path: string, theme: "light" | "dark", sameInDark = false): number[] => {
   const t = doc.tokens[path];
   if (!t) throw new Error(`no token ${path}`);
   if (theme === "light") return t.value.components;
-  const dark = (t.values ?? []).find((e: R) => e.modes?.theme === "dark");
+  const dark = (t.values ?? []).find((e: R) => e.in.some((c: R) => c.theme === "dark")); // `modes: true`: a cell equal to the default is in no entry, so a dark value equal to the light one fails here too: a pair is two different values
+  if (!dark && sameInDark) return t.value.components; // no entry: the dark value is the default one
   if (!dark) throw new Error(`${path} has no dark entry`);
   return dark.value.components;
 };
@@ -119,7 +120,7 @@ describe("the starter theme", () => {
       const doc = JSON.parse(built.json);
       const out: string[] = [];
       for (const mode of ["light", "dark"] as const) {
-        const on = colour(doc, "colors.accent.on", mode);
+        const on = colour(doc, "colors.accent.on", mode, true);
         // the resting state always reads at AA
         expect(ratio(on, colour(doc, "colors.accent", mode)), `${mode} rest`).toBeGreaterThanOrEqual(4.5);
         for (const bg of ["colors.accent.hover", "colors.accent.pressed"]) out.push(`${mode} ${bg} ${ratio(on, colour(doc, bg, mode)).toFixed(2)}`);
