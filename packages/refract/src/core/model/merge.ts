@@ -28,6 +28,7 @@ import { STANDARD_BREAKPOINTS } from "./context.js";
 import { factsOf, hasPath, referencesOf, resolves } from "./refs.js";
 import type { Reference } from "./refs.js";
 import { near } from "./validate-refs.js";
+import { modePairOf, modePairText, modeSetsOf } from "./mode-pair.js";
 import { maxKeyBound } from "../grammar/width-key.js";
 
 type Dict = Record<string, unknown>;
@@ -96,6 +97,8 @@ type Walk = Route | "brand" | undefined;
 interface Ctx {
   /** `"brand"` is a `brands` entry merged over its theme; none is an unscoped child. */
   route: Walk;
+  /** The brand's or child's name, when it has one. */
+  name?: string | undefined;
   additions: "note" | "error";
   /** The paths an unscoped child adds without `$new`, with the parent's names beside each. */
   added: { path: string; siblings: string[] }[];
@@ -509,7 +512,9 @@ function checkBase(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): 
     const keeps = kept.length > 0 ? `keeps the parent's ${names(kept.map((x) => x.name), 6)}, a literal the new base does not move` : undefined;
     const problem = hides !== undefined && keeps !== undefined ? `${hides}, and ${keeps}` : (hides ?? `${here} writes a base and ${keeps}`);
     const darkOnly = hidden.length > 0 && hidden.every((x) => x.name === dark);
+    const palette = ctx.route === "brand" && pForm !== undefined && typeof pForm["palette"] === "string" ? pForm["palette"] : undefined;
     const fixes = [
+      ...(palette !== undefined ? [`a brand sets seeds: set brands.${ctx.name ?? "<name>"}.${here.slice(0, here.indexOf("."))}.${palette} and the role follows`] : []),
       ...(hidden.some((x) => x.name !== dark) ? [`write the entry in the ${who} too, or move the steps the token reads`] : []),
       ...(darkOnly || (hidden.length > 0 && hidden.some((x) => x.name === dark)) ? [`write the pair [light, dark] in the ${who}`] : []),
       ...(kept.length > 0 ? [`write ${names(kept.map((x) => x.name), 6)} in the ${who} as well`] : []),
@@ -819,14 +824,19 @@ function checkRemoved(parent: Dict, merged: Dict, grammar: AnyNode, messages: Me
     g.readers.push(r);
     groups.set(key, g);
   }
+  const sets = modeSetsOf(isPlain(merged["modes"]) ? merged["modes"] : undefined);
   for (const { removed, readers } of groups.values()) {
     const who = names(readers.map((r) => `${at(r.path)} (${label(r)})`));
+    // the child wrote a pair as children (`{ light, dark }`): the pair is the fix (Q1353)
+    const g = get(merged, removed.path.split("."));
+    const pair = isPlain(g) && removed.what === "the token" ? modePairOf(Object.keys(g), sets) : undefined;
+    const t = pair && modePairText(removed.path, pair);
     messages.push(
       msg(
         "merge.removed-read",
         removed.path,
-        `${removed.what} ${removed.name} is removed, but ${who} still reads it, so it would have nothing to print`,
-        `keep ${removed.name}, or change or remove the ${readers.length === 1 ? "reader" : "readers"} in the child`,
+        `${removed.what} ${removed.name} is removed${t ? ` (${t.problem})` : ""}, but ${who} still reads it, so it would have nothing to print`,
+        t ? t.fix : `keep ${removed.name}, or change or remove the ${readers.length === 1 ? "reader" : "readers"} in the child`,
         readers.map((r) => ({ path: at(r.path) })),
       ),
     );
@@ -1006,6 +1016,7 @@ function mergeWith(parent: object, child: object, options: MergeOptions, route: 
   const C = child as Dict;
   const ctx: Ctx = {
     route,
+    name: options.name,
     additions: options.additions ?? "note",
     added: [],
     reported: new Set(),
@@ -1086,7 +1097,7 @@ export function mergeBrands(theme: object, options: BrandsOptions): { brands: Br
   for (const [name, entry] of Object.entries(T["brands"])) {
     if (!isPlain(entry)) continue;
     const { route, ...values } = entry;
-    const r = mergeWith(T, values, { grammar: options.grammar, layer: `brands.${name}` }, "brand");
+    const r = mergeWith(T, values, { grammar: options.grammar, layer: `brands.${name}`, name }, "brand");
     messages.push(...r.messages.map(under(`brands.${name}`)));
     brands.push({ name, route: route === "island" ? "island" : (options.brands ?? "mode"), theme: r.theme, fresh: r.fresh });
   }

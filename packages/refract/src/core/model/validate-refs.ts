@@ -25,6 +25,7 @@
 //   is not told to add a generator;  5. (added, Q598) per segment, from the deepest existing ancestor, every name within the bound of
 //   TypeScript's spelling suggestions (case-insensitive edit distance <= floor(0.4 * length), length difference <= max(2, floor(0.34 * length)),
 //   a name under 3 characters only by case), all listed;  then the parent when it is a token, or "<group> holds a, b, c" when it is a group.
+import { modePairOf, modePairText, modeSetsOf } from "./mode-pair.js";
 import { kindAccepts } from "../catalogue.js";
 import type { Catalogue } from "../catalogue.js";
 import { slotOfToken } from "../grammar/token.js";
@@ -196,6 +197,7 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
   const isOpen = (p: string): boolean => [...open].some((o) => p.startsWith(`${o}.`));
   const exists = (p: string): boolean => kindOf.has(p) || isOpen(p);
   const childrenOf = (p: string): string[] => unique(paths.filter((x) => x.startsWith(`${p}.`)).map((x) => x.slice(p.length + 1).split(".")[0]!));
+  const modeSets = modeSetsOf(built.context.modes);
   const isGroup = (p: string): boolean => !kindOf.has(p) && childrenOf(p).length > 0;
   const holds = (g: string): string => `${g} holds ${list(childrenOf(g))}`;
 
@@ -299,8 +301,11 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
       if (!r.target.includes(".")) {
         const full = paths.filter((p) => lastOf(p) === r.target);
         out.push(msg("ref.relative", at, `${q(r.target)} is a relative path`, `write the full path${full.length > 0 ? ` (${list(full)})` : " (colors.neutral.900)"}; converting a 0.1 theme: \`refract migrate\` rewrites its relative references`));
-      } else if (childrenOf(r.target).length > 0 && !kindOf.has(r.target) && !only.has(r.target))
-        out.push(msg("ref.group", at, `${q(r.target)} has no value of its own, only ${childrenOf(r.target).length === 1 ? "the child" : "children"} ${list(childrenOf(r.target))}`, `read one of them (${r.target}.${childrenOf(r.target)[0]!}), or give ${r.target} a base`));
+      } else if (childrenOf(r.target).length > 0 && !kindOf.has(r.target) && !only.has(r.target)) {
+        const pair = modePairOf(childrenOf(r.target), modeSets);
+        const t = pair && modePairText(r.target, pair);
+        out.push(t ? msg("ref.group", at, `${q(r.target)} has no value of its own: ${t.problem}`, t.fix) : msg("ref.group", at, `${q(r.target)} has no value of its own, only ${childrenOf(r.target).length === 1 ? "the child" : "children"} ${list(childrenOf(r.target))}`, `read one of them (${r.target}.${childrenOf(r.target)[0]!}), or give ${r.target} a base`));
+      }
       else unknownToken(r.target, at);
     } else if (r.kind === "mixin" && !hasPath(facts, r.target, false)) {
       const segs = r.target.split(".");

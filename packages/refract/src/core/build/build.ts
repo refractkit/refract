@@ -753,7 +753,7 @@ const valuesStage: StageFn = (s) => {
   const written = s.tokens!;
   const modeBrands = brands.filter((b) => b.route === "mode");
   const changes = brandChanges(written, modeBrands.map((b) => ({ name: b.name, tokens: b.tokens! })));
-  emit(s, changes.added.filter((a) => a.kind !== "fontFamily").map((a) => msg("merge.scoped-structure", `brands.${a.brand}.${a.path}`, `the brand ${a.brand} adds the token ${a.path}: a brand that shares the main sheet changes values and adds no token (a font family is the one exception)`, "make it an unscoped child (white-label) or add it to the parent")));
+  emit(s, changes.added.filter((a) => a.kind !== "fontFamily").map((a) => msg("merge.scoped-structure", `brands.${a.brand}.${a.path}`, `the brand ${a.brand} sets ${a.path}, which the theme doesn't have: a brand changes tokens the theme already has (a font family is the one exception)`, `add ${a.path} to the theme first, or make a child theme in the config's themes for a brand with its own tokens`)));
   // a brand-mode child's rule changes have no carrier yet: it prints its token values in the main sheet, so a component or a global it writes differently from its parent's is printed nowhere (Q1252)
   for (const b of modeBrands) {
     const changed: string[] = [];
@@ -767,7 +767,7 @@ const valuesStage: StageFn = (s) => {
   }
   // an island changes values and adds no token either (C91, Q806: a font family is the exception)
   const islandAdds = brandChanges(written, brands.filter((b) => b.route === "island").map((b) => ({ name: b.name, tokens: b.tokens! }))).added;
-  emit(s, islandAdds.filter((a) => a.kind !== "fontFamily").map((a) => msg("merge.scoped-structure", `brands.${a.brand}.${a.path}`, `the island ${a.brand} adds the token ${a.path}: an island changes values and adds no token (a font family is the one exception)`, "add the token to the parent, or make the island an unscoped child (white-label)")));
+  emit(s, islandAdds.filter((a) => a.kind !== "fontFamily").map((a) => msg("merge.scoped-structure", `brands.${a.brand}.${a.path}`, `the island ${a.brand} sets ${a.path}, which the theme doesn't have: an island changes tokens the theme already has (a font family is the one exception)`, `add ${a.path} to the theme first, or make a child theme in the config's themes for an island with its own tokens`)));
   // nor does a scoped child change the mode registry (ADR 0001 decision 9, Q826): a mode the parent lacks, declared or implied by a table, or a value it lacks, would be read by toggle variables the main sheet never prints
   for (const b of brands)
     for (const [name, info] of Object.entries(b.context!.modes)) {

@@ -15,6 +15,7 @@ import { clipRgb255, oklabDistance, srgbToOklch } from "../../core/colour/index.
 import { isColourValue } from "../../core/colour/normalize.js";
 import type { ColourValue } from "../../core/colour/index.js";
 import { message } from "../../core/messages/make.js";
+import { modePairOf, modeSetsOf, modePairText } from "../../core/model/mode-pair.js";
 import type { Message } from "../../core/messages/index.js";
 import type { CheckQuery, CheckSpec } from "../../core/subsystem.js";
 import { lowMessages, nearTieMessages } from "./functions.js";
@@ -102,9 +103,7 @@ const contrastLow = (query: CheckQuery): Message[] => lowMessages(query.values?.
 
 function modePair(query: CheckQuery): Message[] {
   if (query.brand !== undefined) return [];
-  const modes = Object.entries(query.model.context.modes);
-  const sets = modes.flatMap(([mode, m]) => (m.kind === "values" && m.values.length > 1 ? [{ mode, v: m.values, pair: !!m.scheme && m.values.length === 2 }] : []));
-  if (!modes.some(([, m]) => m.kind === "values" && m.scheme)) sets.push({ mode: "theme", v: ["light", "dark"], pair: true });
+  const sets = modeSetsOf(query.model.context.modes);
   const kids = new Map<string, string[]>();
   for (const { path } of query.model.tokens) {
     const g = path.slice(0, path.lastIndexOf("."));
@@ -113,11 +112,11 @@ function modePair(query: CheckQuery): Message[] {
   const text = JSON.stringify(query.theme);
   const out: Message[] = [];
   for (const [g, names] of kids) {
-    const hit = sets.find((s) => names.length === s.v.length && s.v.every((v) => names.includes(v)));
+    const hit = modePairOf(names, sets);
     if (!hit) continue;
     if ([...kids.keys()].some((k) => k.startsWith(g + ".")) || query.model.tokens.some((t) => t.path === g) || names.some((n) => new RegExp(`${g}.${n}(?![\\w-])`.replace(/\./g, "\\.")).test(text))) continue;
-    const [a, b] = hit.v;
-    out.push(message("shape.mode-pair", g, `${g} has only the children ${hit.v.join(", ")}: they build as separate tokens, not one with a ${b} value`, hit.pair ? `write ${g.slice(g.lastIndexOf(".") + 1)}: [<${a}>, <${b}>], or rename the children if they are shades` : `write ${g.slice(g.lastIndexOf(".") + 1)}: { value: <${a}>, modes: { ${hit.mode}: { ${b}: <${b}> } } }, or rename the children if they are shades`));
+    const t = modePairText(g, hit);
+    out.push(message("shape.mode-pair", g, t.problem, `${t.fix}, or rename the children if they are shades`));
   }
   return out;
 }
