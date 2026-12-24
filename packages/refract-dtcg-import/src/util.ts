@@ -25,16 +25,25 @@ export const profileOf = (node: Json): Json | undefined => {
   return isObj(p) ? p : undefined;
 };
 
-/** Walks a token file: every token with its DTCG path (a `$root` token at its group's path) and every group with its path. */
-export function walk(doc: Json, visit: { token: (path: string, t: Json, root: boolean) => void; group: (path: string, g: Json) => void }, prefix = ""): void {
+/** The `source` a node's profile names, else the DTCG path (the export leaves out a source equal to the path). */
+export const sourceOf = (node: Json, path: string): string => {
+  const s = profileOf(node)?.["source"];
+  return typeof s === "string" ? s : path;
+};
+
+/**
+ * Walks a token file: every token with its DTCG path (a `$root` token at its group's path) and every group with its path. A token with no `$type` is given the nearest group's (DTCG 2025.10 group type
+ * inheritance), as a copy.
+ */
+export function walk(doc: Json, visit: { token: (path: string, t: Json, root: boolean) => void; group: (path: string, g: Json) => void }, prefix = "", inherited: unknown = doc["$type"]): void {
   for (const [k, v] of Object.entries(doc)) {
     if (!isObj(v) || (k.startsWith("$") && k !== "$root")) continue;
     const path = k === "$root" ? prefix.replace(/\.$/, "") : `${prefix}${k}`;
-    if ("$value" in v) visit.token(path, v, k === "$root");
+    const type = v["$type"] ?? inherited;
+    if ("$value" in v) visit.token(path, v["$type"] === undefined && type !== undefined ? { ...v, $type: type } : v, k === "$root");
     else {
       visit.group(path, v);
-      walk(v, visit, `${path}.`);
+      walk(v, visit, `${path}.`, type);
     }
   }
 }
-

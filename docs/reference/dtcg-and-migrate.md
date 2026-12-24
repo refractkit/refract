@@ -74,8 +74,8 @@ There is one more file for each registry mode value that changes a token, named 
 
 <a id="rule-dtcg-modifiers"></a>
 Each registry mode (a theme-wide switch such as `theme`, declared in the theme's registry) is a resolver modifier, in registry order after the base set. Its values are the contexts, its
-`default` is the modifier's `default`, and `$extensions` names the mode and its OS binding (`theme` is bound to
-`prefers-color-scheme`). The profile (below) is Refract's own `$extensions` key, where everything DTCG cannot say is kept. The resolver of the theme above, with the root's profile left out:
+`default` is the modifier's `default`, and `$extensions` names the mode, its `contexts` (so import notices a context another tool added or renamed) and its OS binding (`theme` is bound to
+`prefers-color-scheme`) when the profile is on. The profile (below) is Refract's own `$extensions` key, where everything DTCG cannot say is kept; it is off by default. The resolver of the theme above, with `profile: true` and the root's profile left out:
 
 ```json
 {
@@ -85,12 +85,20 @@ Each registry mode (a theme-wide switch such as `theme`, declared in the theme's
     "theme": {
       "default": "light",
       "contexts": { "light": [], "dark": [{ "$ref": "theme.dark.json" }] },
-      "$extensions": { "com.refractkit.profile": { "mode": "theme", "binding": "prefers-color-scheme" } }
+      "$extensions": { "com.refractkit.profile": { "mode": "theme", "contexts": ["light", "dark"], "binding": "prefers-color-scheme" } }
     }
   },
   "resolutionOrder": [{ "$ref": "#/sets/base" }, { "$ref": "#/modifiers/theme" }]
 }
 ```
+
+<a id="rule-dtcg-plain"></a>
+By default the files are plain DTCG 2025.10: no `com.refractkit.profile` key on any token, group or the resolver. What the
+theme wrote in `$extensions` on a token or a group stays, and so does a Figma id (`com.refractkit.figma`). A group holds the
+`$type` its tokens all share and they leave theirs out (DTCG's group type inheritance), and a colour with an `alpha` of 1
+leaves it out (DTCG's default). The size is near 0.1's standard export. `{ use: "dtcg", profile: true }` adds the profile
+(below); the profile is set in the config (`adapters: [{ use: "dtcg", profile: true }]`), also for `refract export dtcg`,
+which builds the project's dtcg instance.
 
 <a id="rule-dtcg-single-mode"></a>
 A token's single-mode values go in that modifier's contexts: `colors.surface` with `["#ffffff", "#0e1117"]` writes
@@ -105,20 +113,21 @@ either route. The profile records each child's route and `selector`, so import r
 <a id="rule-dtcg-real-values"></a>
 Every token has a real `$value`. A generated step, a derived colour and a precomputed value export as plain values:
 lengths as dimensions, colours as DTCG 2025.10 colour objects (`colorSpace`, `components`, `alpha`, `hex`), mapped into
-sRGB the way every value output prints them. A tool that reads no Refract sees a complete theme. A token that is a plain
+sRGB the way every value output prints them (without `alpha` when it is 1). A tool that reads no Refract sees a complete theme. A token that is a plain
 reference stays an alias (`{colors.brand.600}`). `theme.dark.json` holds, for the theme above:
 
 ```json
 {
   "colors": {
+    "$type": "color",
     "surface": {
-      "$type": "color",
-      "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0667, 0.0902], "alpha": 1, "hex": "#0e1117" },
-      "$extensions": { "com.refractkit.profile": { "source": "colors.surface" } }
+      "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0667, 0.0902], "hex": "#0e1117" }
     }
   }
 }
 ```
+
+With `profile: true` a plain token like this one carries no profile at all: its `source` is its own path and import reads its `$value`.
 
 <a id="rule-dtcg-left-out"></a>
 A token the build cannot compute is left out of the token files whole, together with every token that reads it: a value
@@ -171,21 +180,24 @@ codes.
 ## The profile
 
 <a id="rule-profile-key"></a>
-Everything DTCG cannot say rides in Refract's profile: the `$extensions` key `com.refractkit.profile`, `version: 2`, on
+Off by default (see [plain by default](#rule-dtcg-plain)); `profile: true` on the dtcg instance turns it on. Everything DTCG cannot say rides in Refract's profile: the `$extensions` key `com.refractkit.profile`, `version: 2`, on
 tokens and at the root of `resolver.json`. The profile is the raw theme's own shape, written verbatim, so there is no
 second grammar to learn. 0.1's key (`com.theme-registry.refract.profile`, version 1) is read by `migrate` only; the
 importer refuses a file that carries it and points to `migrate`, and nothing writes it.
 
 <a id="rule-profile-token"></a>
-On a token the profile holds `source` (the raw path), `name` (the producer's original name, when it differs) and `ids`
+On a token the profile holds `source` (the raw path, left out when it is the token's own path), `name` (the producer's original name, when it differs) and `ids`
 (the producer's ids, `{ figma: "VariableID:12:34" }`). Names, `$description` and ids travel on every token, mixin and
 owner (a component, a mixin group, a `globals` entry: anything that is not a token) under this one key. A token also carries the authoring form that made its `$value` where re-reading the `$value`
 would not give it back: a generator key (`ladder`, `scale`), a derivation, a combination value, a `when` entry with `at`
 or `container`, and a fluid scale's `fluid`.
 
 <a id="rule-profile-written"></a>
-For a value a generator or a derivation made, the profile keeps `written`: the value exported in each cell a file
-prints. Import compares a cell's `$value` with it to find an [edit](#rule-import-edit).
+For a value import does not read from the `$value`, the profile keeps `written`: the value exported in each cell a file
+prints. That is a value a generator or a derivation made, a token that carries `raw` or sits in a group that does, and a
+token of a child theme (imported from its own layer). Import compares a cell's `$value` with it to find an
+[edit](#rule-import-edit). A plain token has no `written`: its `$value` is what import reads, so an edit to it is applied,
+and it is not listed as an edit.
 
 <a id="rule-profile-root"></a>
 At the root the profile holds the registry (modes, breakpoints, containers, states, aliases), the tokens left out of the
@@ -260,13 +272,14 @@ A scoped child the file carries (a brand, an island) is written beside the outpu
 add to `themes` in `refract.config.ts` is printed. Nothing is written into the config.
 
 <a id="rule-import-lossless"></a>
-A file with Refract's profile imports to the raw theme it was exported from: the same entries, values and key order, and
+A file with Refract's profile (`profile: true`) imports to the raw theme it was exported from: the same entries, values and key order, and
 so the same model. A child theme imports to the child, with its `extends` and its own layer.
 
 <a id="rule-import-no-profile"></a>
 A file without the profile, from any DTCG producer, imports as tokens only. Each resolver modifier becomes a registry
 mode and its contexts become the tokens' `modes` values. Composites become foundation mixins. Values are literals: no
-generator or derivation is guessed.
+generator or derivation is guessed. A token with no `$type` takes the nearest group's, and a colour with no `alpha` is opaque.
+The plain default export imports this way.
 
 <a id="rule-import-hints"></a>
 Tokens are placed by path hints. A token's `$type` picks the slots that take it, then each slot's hints (the table

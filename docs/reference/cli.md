@@ -379,7 +379,9 @@ pattern matches the name runs; no match, or two, is an error naming the packages
 
 <a id="rule-export-dtcg"></a>
 `refract export dtcg` builds the adapter instances of the config that print DTCG, as `refract build --only <them>`. It
-needs one in the config, and takes `--json`, `--strict` and `--check`, and no `--only` or `--watch`.
+needs one in the config, and takes `--json`, `--strict` and `--check`, and no `--only` or `--watch`. There is no flag for the
+profile: the files are plain DTCG unless the config's instance sets it, `{ use: "dtcg", profile: true }`, which a later
+`refract import` needs to give the same raw theme back.
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";

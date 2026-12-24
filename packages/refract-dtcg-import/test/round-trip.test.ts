@@ -12,7 +12,7 @@ const load = async (...p: string[]): Promise<R> => (await import(pathToFileURL(g
 
 /** Exports `theme` to DTCG and returns the files by name (`resolver.json`, `tokens.json`, …). */
 const exported = async (theme: R, extra: R = {}): Promise<Record<string, string>> => {
-  const r = await build(theme, { prefix: "df", adapters: ["dtcg"], ...extra } as never, { adapters: { dtcg } });
+  const r = await build(theme, { prefix: "df", adapters: [{ use: "dtcg", profile: true }], ...extra } as never, { adapters: { dtcg } });
   const errors = r.messages.filter((m) => m.level === "error");
   expect(errors.map((m) => `${m.code} ${m.path}: ${m.problem}`)).toEqual([]);
   const files = (r.outputs["dtcg"] ?? {}) as Record<string, string>;
@@ -51,7 +51,7 @@ describe("relatives come back as themselves", () => {
     const parent = plain(await load("theme", "theme.ts")) as R;
     const child = { extends: "@acme/system/raw", colors: { accent: { palette: "blue" } } };
     // the build resolves the named parent through its loader
-    const r = await build(child, { prefix: "df", adapters: ["dtcg"] } as never, { adapters: { dtcg }, load: async (t: { name: string }) => (t.name === "@acme/system/raw" ? parent : undefined) } as never);
+    const r = await build(child, { prefix: "df", adapters: [{ use: "dtcg", profile: true }] } as never, { adapters: { dtcg }, load: async (t: { name: string }) => (t.name === "@acme/system/raw" ? parent : undefined) } as never);
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     const out = Object.fromEntries(Object.entries(r.outputs["dtcg"] as Record<string, string>).map(([k, v]) => [k.replace(/^dtcg\//, ""), v]));
     const { raw, messages } = await fromDTCG({ files: out });
@@ -138,7 +138,7 @@ describe("what it cannot read is a message", () => {
     expect(({} as R)["polluted"]).toBeUndefined();
   });
 
-  it("what another tool added or broke is a message: a token with no profile, a mode cell it can't read; an `order` that is a list is read", async () => {
+  it("what another tool added or broke: a token with no profile is placed at its path (no message, step 251), a mode cell it can't read is a message; an `order` that is a list is read", async () => {
     const files = await exported({ modes: { theme: ["light", "dark"] }, colors: { ink: ["#111111", "#eeeeee"], paper: "#ffffff" } });
     const tokens = JSON.parse(files["tokens.json"]!) as R;
     tokens["colors"]["added"] = { $type: "color", $value: tokens["colors"]["paper"]["$value"] };
@@ -147,8 +147,9 @@ describe("what it cannot read is a message", () => {
     const resolver = JSON.parse(files["resolver.json"]!) as R;
     resolver["$extensions"]["com.refractkit.profile"]["order"] = ["colors", "modes"];
     const { raw, messages } = await fromDTCG({ files: { ...files, "resolver.json": resolver, "tokens.json": tokens, "theme.dark.json": dark } });
-    expect(messages.map((m) => `${m.code} ${m.level} ${m.path}`)).toEqual(["import.edits note ", "import.edited warning colors.ink.modes.theme.dark", "import.no-source warning colors.added", "import.value-unread warning colors.ink"]); // `ink` carries `raw`, so the broken cell is also an unreadable edit (211a)
+    expect(messages.map((m) => `${m.code} ${m.level} ${m.path}`)).toEqual(["import.edits note ", "import.edited warning colors.ink.modes.theme.dark", "import.value-unread warning colors.ink"]); // `ink` carries `raw`, so the broken cell is also an unreadable edit (211a)
     expect(Object.keys(raw)).toEqual(["colors", "modes", "format"]);
+    expect((raw["colors"] as R)["added"]).toBe("#ffffff"); // a token with no profile has no source: it is placed at its own path, as the tokens-only import would
   });
 
   it("the generated `brand` modifier is not a mode: the brands come back from the root", async () => {

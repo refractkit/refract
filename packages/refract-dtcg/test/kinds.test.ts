@@ -7,14 +7,15 @@ import { dtcg, fromDTCGValue } from "../src/index.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const run = async (theme: R) => {
-  const r = await build({ format: 2, ...theme }, { prefix: "df", adapters: ["dtcg"] } as never, { adapters: { dtcg } });
+  const r = await build({ format: 2, ...theme }, { prefix: "df", adapters: [{ use: "dtcg", profile: true }] } as never, { adapters: { dtcg } });
   const files = (r.outputs["dtcg"] ?? {}) as Record<string, string>;
   const tokens = JSON.parse(files["dtcg/tokens.json"] ?? "{}") as R;
   const left = r.messages.filter((m) => m.code === "dtcg.left-out").map((m) => [m.path, /\((.*)\)$/.exec(m.problem)![1]]);
   return { r, files, tokens, left };
 };
-const tokensOf = (doc: R, prefix = ""): Record<string, R> =>
-  Object.fromEntries(Object.entries(doc).flatMap(([k, v]) => (k.startsWith("$") && k !== "$root" ? [] : "$value" in v ? [[`${prefix}${k === "$root" ? "" : k}`.replace(/\.$/, ""), v]] : Object.entries(tokensOf(v, `${prefix}${k}.`)))));
+// a token with no `$type` has its group's (DTCG 2025.10 group type inheritance, which the adapter uses since step 251)
+const tokensOf = (doc: R, prefix = "", inherited: unknown = doc["$type"]): Record<string, R> =>
+  Object.fromEntries(Object.entries(doc).flatMap(([k, v]) => (k.startsWith("$") && k !== "$root" ? [] : "$value" in v ? [[`${prefix}${k === "$root" ? "" : k}`.replace(/\.$/, ""), v["$type"] === undefined && inherited !== undefined ? { $type: inherited, ...v } : v]] : Object.entries(tokensOf(v, `${prefix}${k}.`, v["$type"] ?? inherited)))));
 const at = async (theme: R): Promise<{ all: Record<string, R>; left: string[][] }> => {
   const x = await run(theme);
   return { all: tokensOf(x.tokens), left: x.left as string[][] };
@@ -37,7 +38,7 @@ describe("time and easing", () => {
     const { all, left } = await at({ ...base, animation: { easing: { base: "ease", back: "cubic-bezier(0.5, -1, 0.5, 2)" } } });
     expect(all["animation.easing.back"]).toMatchObject({ $type: "cubicBezier", $value: [0.5, -1, 0.5, 2] });
     expect(left).toEqual([]);
-    const bad = await build({ format: 2, animation: { easing: { base: "cubic-bezier(1.5, 0, 0, 1)" } } }, { prefix: "df", adapters: ["dtcg"] } as never, { adapters: { dtcg } });
+    const bad = await build({ format: 2, animation: { easing: { base: "cubic-bezier(1.5, 0, 0, 1)" } } }, { prefix: "df", adapters: [{ use: "dtcg", profile: true }] } as never, { adapters: { dtcg } });
     expect(bad.messages.some((m) => m.code === "shape.pattern")).toBe(true);
   });
 });
@@ -62,11 +63,11 @@ describe("transition", () => {
   it("exports { duration, delay, timingFunction }, a ref kept as its alias, delay 0 ms and the curve ease when absent, property in the profile", async () => {
     const { all } = await at(theme());
     expect(all["animation.transitions.fade"]).toMatchObject({ $type: "transition", $value: { duration: "{animation.duration.fast}", delay: { value: 50, unit: "ms" }, timingFunction: "{animation.easing}" } });
-    expect(all["animation.transitions.fade"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "animation.transitions.fade", property: "opacity", raw: { property: "opacity", duration: { ref: "animation.duration.fast" }, delay: 50, timingFunction: { ref: "animation.easing" } }, written: { default: all["animation.transitions.fade"]!["$value"] } }); // the raw entry rides whole, the kind's own field beside it, and the value written (211a)
+    expect(all["animation.transitions.fade"]!["$extensions"]["com.refractkit.profile"]).toEqual({ property: "opacity", raw: { property: "opacity", duration: { ref: "animation.duration.fast" }, delay: 50, timingFunction: { ref: "animation.easing" } }, written: { default: all["animation.transitions.fade"]!["$value"] } }); // the raw entry rides whole, the kind's own field beside it, and the value written (211a)
     expect(all["animation.transitions.lit"]).toMatchObject({ $type: "transition", $value: { duration: { value: 300, unit: "ms" }, delay: { value: 0, unit: "ms" }, timingFunction: [0.42, 0, 1, 1] } });
     expect(all["animation.transitions.lit"]!["$extensions"]["com.refractkit.profile"].property).toBe("boxShadow");
     expect(all["animation.transitions.bare"]).toMatchObject({ $value: { duration: { value: 120, unit: "ms" }, delay: { value: 0, unit: "ms" }, timingFunction: [0.25, 0.1, 0.25, 1] } });
-    expect(all["animation.transitions.bare"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "animation.transitions.bare", written: { default: all["animation.transitions.bare"]!["$value"] } });
+    expect(all["animation.transitions.bare"]!["$extensions"]).toBeUndefined(); // a plain token: its path is its source and its $value is read by import, so it has no profile
     expect(all["animation.transitions.same"]).toMatchObject({ $type: "transition", $value: "{animation.transitions.fade}" });
   });
 
@@ -94,8 +95,8 @@ describe("gradient", () => {
       },
     });
     expect(all["effects.gradient.brand"]).toMatchObject({ $type: "gradient", $value: [{ color: "{colors.a}", position: 0 }, { color: "{colors.b}", position: 0.25 }, { color: "{colors.a}", position: 0.625 }, { color: "{colors.b}", position: 1 }] });
-    expect(all["effects.gradient.brand"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "effects.gradient.brand", type: "linear", angle: 135, raw: { angle: 135, stops: [{ color: { ref: "colors.a" } }, { color: { ref: "colors.b" }, position: 0.25 }, { color: { ref: "colors.a" } }, { color: { ref: "colors.b" } }] }, written: { default: all["effects.gradient.brand"]!["$value"] } });
-    expect(all["effects.gradient.ring"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "effects.gradient.ring", type: "radial", shape: "circle", position: [30, 70], written: { default: all["effects.gradient.ring"]!["$value"] } }); // what $value and these keys say gives the entry back: no raw
+    expect(all["effects.gradient.brand"]!["$extensions"]["com.refractkit.profile"]).toEqual({ type: "linear", angle: 135, raw: { angle: 135, stops: [{ color: { ref: "colors.a" } }, { color: { ref: "colors.b" }, position: 0.25 }, { color: { ref: "colors.a" } }, { color: { ref: "colors.b" } }] }, written: { default: all["effects.gradient.brand"]!["$value"] } });
+    expect(all["effects.gradient.ring"]!["$extensions"]["com.refractkit.profile"]).toEqual({ type: "radial", shape: "circle", position: [30, 70] }); // a plain token has no source and no written; what $value and these keys say gives the entry back: no raw
     expect(all["effects.gradient.copy"]).toMatchObject({ $type: "gradient", $value: "{effects.gradient.brand}" });
     expect(left).toEqual([["effects.gradient.layers", "no $type"], ["effects.gradient.none", "no $type"]]);
   });
@@ -170,7 +171,7 @@ describe("the composites", () => {
   it("a border mixin of exactly the three exports a border composite: members are aliases to the tokens read or literals, marked origin composite", async () => {
     const { all } = await at(theme());
     expect(all["borders.mixins.box"]).toMatchObject({ $type: "border", $value: { color: "{colors.a}", width: "{borders.width}", style: "{borders.style.$root}" } });
-    expect(all["borders.mixins.box"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "borders.mixins.box", origin: "composite", written: { default: { color: "{colors.a}", width: "{borders.width}", style: "{borders.style.$root}" } } }); // the value written is the one exported, at the one cell a mixin has
+    expect(all["borders.mixins.box"]!["$extensions"]["com.refractkit.profile"]).toEqual({ origin: "composite", written: { default: { color: "{colors.a}", width: "{borders.width}", style: "{borders.style.$root}" } } }); // the value written is the one exported, at the one cell a mixin has
     expect(all["borders.mixins.inline"]).toMatchObject({ $type: "border", $value: { color: { colorSpace: "srgb", hex: "#112233" }, width: { value: 2, unit: "px" }, style: "dashed" } });
     expect(all["borders.mixins.rgb"]).toMatchObject({ $type: "border", $value: { color: { hex: "#112233", alpha: 0.5 }, width: { value: 0, unit: "px" } } });
   });
@@ -189,9 +190,9 @@ describe("the composites", () => {
   it("a typography mixin of the five fields exports typography; one of four that lacks only letterSpacing exports it with 0 px filled and the profile saying so", async () => {
     const { all } = await at(theme());
     expect(all["typography.mixins.body"]).toMatchObject({ $type: "typography", $value: { fontFamily: "{typography.fontFamily}", fontSize: "{typography.fontSize}", fontWeight: 400, lineHeight: 1.5, letterSpacing: { value: 0, unit: "px" } } });
-    expect(all["typography.mixins.body"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "typography.mixins.body", origin: "composite", written: { default: all["typography.mixins.body"]!["$value"] } });
+    expect(all["typography.mixins.body"]!["$extensions"]["com.refractkit.profile"]).toEqual({ origin: "composite", written: { default: all["typography.mixins.body"]!["$value"] } });
     expect(all["typography.mixins.four"]).toMatchObject({ $type: "typography", $value: { letterSpacing: { value: 0, unit: "px" } } });
-    expect(all["typography.mixins.four"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "typography.mixins.four", origin: "composite", written: { default: all["typography.mixins.four"]!["$value"] }, filled: ["letterSpacing"] });
+    expect(all["typography.mixins.four"]!["$extensions"]["com.refractkit.profile"]).toEqual({ origin: "composite", written: { default: all["typography.mixins.four"]!["$value"] }, filled: ["letterSpacing"] });
   });
 
   it("a mixin of three or four members that lacks another one exports nothing and gets one dtcg.near-composite note naming what is missing; two members say nothing", async () => {
@@ -221,7 +222,7 @@ describe("the composites", () => {
     const x = await run(await worked());
     const all = tokensOf(x.tokens);
     expect(all["typography.mixins.control"]).toMatchObject({ $type: "typography", $value: { fontFamily: "{typography.fontFamily.$root}", fontSize: "{typography.fontSize.control}", letterSpacing: { value: 0, unit: "px" } } });
-    expect(all["typography.mixins.control"]!["$extensions"]["com.refractkit.profile"]).toEqual({ source: "typography.mixins.control", origin: "composite", written: { default: all["typography.mixins.control"]!["$value"] }, filled: ["letterSpacing"] });
+    expect(all["typography.mixins.control"]!["$extensions"]["com.refractkit.profile"]).toEqual({ origin: "composite", written: { default: all["typography.mixins.control"]!["$value"] }, filled: ["letterSpacing"] });
     expect(x.r.messages.filter((m) => m.code === "dtcg.near-composite")).toEqual([]);
   });
 

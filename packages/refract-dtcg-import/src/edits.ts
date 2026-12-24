@@ -1,9 +1,9 @@
 // Edit detection (ADR 0009 decision 3, M1.T7.S5): a cell counts as edited when its `$value` differs from the profile's `written` for it beyond the kind's
 // tolerance, never by comparing with a re-derivation. The files are read here a second time and quietly: a missing or unreadable one is the main import's message.
-// Every token of an export carries `written` (Q1161): a plain token's edit is also read from its `$value` (`applied`), any other is rebuilt from the raw theme (not applied).
+// A token that import does not read from its `$value` (made, carrying `raw`, under a group that does, a child theme's) carries `written`; a plain token has none (Q1374): its edit is read from its `$value` and applied by the main import, and not listed here. A file written before then, with `written` on a plain token, still lists it (`applied`).
 import type { Message } from "@theme-registry/refract/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
-import { type Json, filesOf, isObj, profileOf } from "./util.js";
+import { type Json, filesOf, isObj, profileOf, sourceOf } from "./util.js";
 import { type Seen, aliasOf, changeText, edited } from "./tolerance.js";
 
 /** One cell another tool changed. */
@@ -88,15 +88,19 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
   const loaded = new Set<string>(); // the cells whose file was read
   const inlined: string[] = [];
   const rem: string[] = [];
-  const pending: (Omit<Edit, "applied"> & { held: boolean })[] = []; // `held`: the import reads the cell from its file (a context file token with a profile `source`)
+  const pending: Omit<Edit, "applied">[] = [];
   const cells: (() => void)[] = []; // the comparisons, run once every base token is known (an alias resolves to a token that may come later in a file)
+  const basePaths = new Set<string>(); // every token of the base files, plain ones too
+  const plainVals = new Map<string, Map<string, unknown>>(); // path -> cell -> the `$value` its file holds, for the tokens with no `written` (what an alias to one reads)
   const orphans: string[] = []; // a context file's token whose base token is gone
 
   /** An alias's value in a cell: the target's `written` for it (else for the default), else its `$value`, through chains. */
   const resolve = (alias: string, cell: string, depth = 0): unknown => {
     const t = toks.get(alias);
-    if (t === undefined || depth > 20) return undefined;
-    const v = t.written[cell] ?? t.written["default"] ?? t.value;
+    if (depth > 20) return undefined;
+    // a plain token has no `written`: its value in a cell is the one its file holds
+    const v = t === undefined ? (plainVals.get(alias)?.get(cell) ?? plainVals.get(alias)?.get("default")) : (t.written[cell] ?? t.written["default"] ?? t.value);
+    if (v === undefined) return undefined;
     const next = aliasOf(v);
     return next === undefined ? v : resolve(next, cell, depth + 1);
   };
@@ -108,7 +112,7 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
     return v;
   };
   const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
-  const judge = (tok: Tok, cell: string, now: unknown, name: string, type: unknown, held = true): void => {
+  const judge = (tok: Tok, cell: string, now: unknown, name: string, type: unknown): void => {
     const key = `${tok.path}\0${cell}`;
     if (seen.has(key)) return; // a file listed twice
     seen.add(key);
@@ -128,7 +132,7 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
       }
     }
     const readable = fromDTCGValue({ $type: String(type), $value: now } as never).value !== undefined;
-    pending.push({ path: tok.path, raw: rawPath(tok, cell), cell, old: added ? undefined : old, new: now, file: name, readable, held });
+    pending.push({ path: tok.path, raw: rawPath(tok, cell), cell, old: added ? undefined : old, new: now, file: name, readable });
   };
   /** The raw entry at a raw path, when a `raw` carries it (its own, or a group above's, read down to the path). */
   const entryAt = (p: string): unknown => {
@@ -169,18 +173,22 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
         group: (path, g) => {
           const p = profileOf(g);
           if (p?.["raw"] === undefined) return;
-          const at = typeof p["source"] === "string" ? p["source"] : path;
+          const at = sourceOf(g, path);
           carried.add(at);
           entries.set(at, p["raw"]);
         },
         token: (path, t, type) => {
+          basePaths.add(path);
+          plainVals.set(path, new Map([["default", t["$value"]]]));
           const p = profileOf(t);
-          if (p === undefined || typeof p["source"] !== "string" || !isObj(p["written"])) return;
+          // a token with no `written` is a plain one: import reads its `$value`, there is nothing to compare it with (Q1374)
+          if (p === undefined || !isObj(p["written"])) return;
+          const source = sourceOf(t, path);
           if (p["raw"] !== undefined) {
-            carried.add(p["source"]);
-            entries.set(p["source"], p["raw"]);
+            carried.add(source);
+            entries.set(source, p["raw"]);
           }
-          const tok: Tok = { path, type, value: t["$value"], profile: p, written: p["written"], source: p["source"] };
+          const tok: Tok = { path, type, value: t["$value"], profile: p, written: p["written"], source };
           if (!toks.has(path)) toks.set(path, tok);
           cells.push(() => judge(tok, "default", t["$value"], name, type));
         },
@@ -189,6 +197,9 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
   }
   // the cells the profile knows, so a context the tool renamed is told from one it did not touch
   const known = new Set([...toks.values()].flatMap((t) => Object.keys(t.written)));
+  // a plain token has no `written`, so a context only plain tokens change is in no cell: a context is unmatched only when the profile knows others of its mode and one of them is gone from the resolver (a rename)
+  const knownCtx = new Map<string, Set<string>>(); // mode -> the contexts some written cell names
+  for (const cell of known) for (const part of cell.split(",")) { const [m, c] = part.split("="); if (m !== undefined && c !== undefined) (knownCtx.get(m) ?? knownCtx.set(m, new Set()).get(m)!).add(c); }
   const modifiers = isObj(resolver["modifiers"]) ? (resolver["modifiers"] as Json) : {};
   for (const [m, mod] of Object.entries(modifiers)) {
     if (!isObj(mod) || !isObj(mod["contexts"])) continue;
@@ -197,7 +208,11 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
       const cell = `${mode}=${ctx}`;
       const names = filesOf(resolver, refs).filter((n) => file(n) !== undefined);
       if (names.length === 0) continue;
-      if (!known.has(cell)) {
+      if (profileOf(mod)?.["generated"] === true) continue; // the brand modifier: its values are in the root's `brands`
+      // the contexts the export declared (the modifier's profile), else (a file written before) the cells the profile knows
+      const declared = profileOf(mod)?.["contexts"];
+      const gone = [...(knownCtx.get(mode) ?? [])].some((c) => !(c in (mod["contexts"] as Json)));
+      if (Array.isArray(declared) ? !declared.includes(ctx) : !known.has(cell) && gone) {
         messages.push({ code: "import.context-unmatched", level: "warning", path: `modifiers.${m}.contexts.${ctx}`, problem: `the context \`${ctx}\` of \`${m}\` (cell \`${cell}\`) is not one the profile wrote a value for, so its files are not compared`, fix: "keep the modifier and context names the export wrote, or add the values to the raw theme by hand" });
         continue;
       }
@@ -206,12 +221,13 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
         walkTyped(file(name)!, {
           group: () => {},
           token: (path, t, type) => {
+            (plainVals.get(path) ?? plainVals.set(path, new Map()).get(path)!).set(cell, t["$value"]);
             const tok = toks.get(path);
             if (tok === undefined) {
-              if (typeof profileOf(t)?.["source"] === "string") orphans.push(`${path} (default)`);
+              if (!basePaths.has(path) && profileOf(t) !== undefined) orphans.push(`${path} (default)`);
               return;
             }
-            cells.push(() => judge(tok, cell, t["$value"], name, t["$type"] ?? type ?? tok.type, typeof profileOf(t)?.["source"] === "string"));
+            cells.push(() => judge(tok, cell, t["$value"], name, t["$type"] ?? type ?? tok.type));
           },
         });
       }
@@ -221,10 +237,10 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
   for (const run of cells) run();
 
   // the edits, applied or not: a plain token's cell is read from its `$value` (the profile holds no entry for it, no origin, and no group above carries one); a child theme imports from `own`
-  for (const { held, ...e } of pending) {
+  for (const e of pending) {
     const tok = toks.get(e.path)!;
-    // a cell a context file added is read only when its token carries a profile `source`; else the raw theme does not take it (it is not applied, and can be pinned)
-    const applied = !child && e.readable && tok.profile["raw"] === undefined && tok.profile["origin"] === undefined && !under(tok.source) && (e.cell === "default" || e.old !== undefined || held);
+    // a cell a context file added is read by the import (it has a `source`, or its path is the source)
+    const applied = !child && e.readable && tok.profile["raw"] === undefined && tok.profile["origin"] === undefined && !under(tok.source);
     edits.push({ ...e, applied });
   }
   const done = edits.filter((e) => e.applied).length;

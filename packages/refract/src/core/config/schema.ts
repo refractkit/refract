@@ -143,6 +143,7 @@ const AdapterInstance = def("AdapterInstance", () =>
       prefix: opt(PREFIX),
       derivations: opt(bool()),
       partial: opt(bool()),
+      profile: opt(bool()),
       meta: opt(bool()),
       modes: opt(bool()),
     },

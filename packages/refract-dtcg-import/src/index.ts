@@ -6,9 +6,9 @@
 // (M1.T7.S5 part a, `edits.ts`; pinning it is part b).
 import type { Message } from "@theme-registry/refract/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
-import { type Json, filesOf, isObj, PROFILE, profileOf, walk } from "./util.js";
+import { type Json, filesOf, isObj, PROFILE, profileOf, sourceOf, walk } from "./util.js";
 import { type Edit, editText, editsOf } from "./edits.js";
-import { type Pin, pinEdits } from "./pin.js";
+import { type Pin, plainCheck, pinEdits } from "./pin.js";
 import { type GroupMapping, importTokens } from "./tokens.js";
 
 
@@ -201,8 +201,13 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
   let pins: Pin[] = [];
   /** Keeps the edits the raw theme does not take: each readable one is written into the raw theme when the pin is verified (a build, compared cell by cell), and its `import.edited` becomes an `import.pinned`; the summary counts them. */
   const pin = async (raw: Json): Promise<Json> => {
+    const via = options.load === undefined ? undefined : { load: options.load, ...(options.file !== undefined && { file: options.file }) };
+    // a plain token has no `written` to undo an unbuildable value to: the theme is built once even with no edit, and each plain entry that fails is said (and left out of the copy the pins are verified against)
+    const checked = isObj(root["own"]) ? undefined : await plainCheck(raw, plainSources, plainRoots, via);
+    for (const d of checked?.dropped ?? [])
+      messages.push({ code: "import.unbuildable", level: "warning", path: d.source, problem: `the value of \`${d.source}\` in the files does not build (${d.error}); the raw theme holds it as the file has it`, fix: `write a value the build takes in the token file and import again, or in the raw theme at \`${d.source}\`; a plain token's previous value is not recorded in the files` });
     if (edits.length === 0) return raw;
-    const done = await pinEdits(raw, edits, resolver, input.files, options.load === undefined ? undefined : { load: options.load, ...(options.file !== undefined && { file: options.file }) }, isObj(root["own"]));
+    const done = await pinEdits(raw, edits, resolver, input.files, via, isObj(root["own"]), checked?.probe);
     pins = done.pins;
     for (const e of done.reverted.keys()) e.applied = false;
     const key = (e: Edit): string => `${e.raw}\0${editText(e)}`;
@@ -257,6 +262,9 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
   const cells = new Map<string, Map<string, Map<string, unknown>>>(); // source path -> mode -> context -> raw value
   const carried = new Set<string>(); // raw paths whose entry a `raw` already holds (a token under them carries nothing of its own)
   const under = (path: string): boolean => [...carried].some((c) => path === c || path.startsWith(`${c}.`));
+  const plainRoots = new Set<string>();
+  const plainSources: string[] = []; // the raw paths placed from a plain token's `$value`
+  const basePaths = new Set<string>(); // the DTCG paths of the base files' tokens
   const plain: [string, Json, boolean][] = []; // source, token, whether it is its group's `$root` (its entry is the group object: `{ base, … }`)
   for (const name of base) {
     const doc = file(name);
@@ -265,7 +273,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
       group: (path, g) => {
         const p = profileOf(g);
         if (p?.["raw"] !== undefined) {
-          const at = typeof p["source"] === "string" ? p["source"] : path;
+          const at = sourceOf(g, path);
           put(raw, at, clone(p["raw"]));
           carried.add(at);
         } else if (!under(path)) {
@@ -277,18 +285,17 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
         }
       },
       token: (path, t, isRoot) => {
+        basePaths.add(path);
         const p = profileOf(t);
-        if (p === undefined || typeof p["source"] !== "string") {
-          messages.push({ code: "import.no-source", level: "warning", path, problem: `the token \`${path}\` carries no profile \`source\` (added by another tool?), so this import doesn't place it`, fix: "add it to the raw theme by hand; the tokens-only import (M1.T7.S4) places such tokens" });
-          return;
-        }
-        if (p["raw"] !== undefined) {
-          put(raw, p["source"], clone(p["raw"]));
-          carried.add(p["source"]);
-        } else if (p["origin"] === undefined) {
-          plain.push([p["source"], t, isRoot]);
+        // a token with no `source` is at its own path (the export leaves it out when it is the path)
+        const source = sourceOf(t, path);
+        if (p?.["raw"] !== undefined) {
+          put(raw, source, clone(p["raw"]));
+          carried.add(source);
+        } else if (p?.["origin"] === undefined) {
+          plain.push([source, t, isRoot]);
           // keep the token's place in the files' order: its key (a `$root`'s `base`) is reserved now and filled below
-          if (!under(p["source"])) put(raw, p["source"], isRoot ? { base: undefined } : undefined);
+          if (!under(source)) put(raw, source, isRoot ? { base: undefined } : undefined);
         }
       },
     });
@@ -300,37 +307,48 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     const mode = (profileOf(mod)?.["mode"] as string | undefined) ?? m;
     // the generated modifier (`brand`, of the brand-mode brands) is no authored mode: its values are in the root's `brands`, not a token's `modes`
     if (profileOf(mod)?.["generated"] === true) continue;
+    const declared = profileOf(mod)?.["contexts"]; // the contexts the export wrote: a context a tool added or renamed is `import.context-unmatched` (edits.ts) and its files are not read
     for (const [ctx, refs] of Object.entries(mod["contexts"] as Json)) {
+      if (Array.isArray(declared) && !declared.includes(ctx)) continue;
       for (const name of filesOf(resolver, refs)) {
         const doc = file(name);
         if (doc === undefined) continue;
         walk(doc, {
           group: () => {},
-          token: (_path, t) => {
-            const p = profileOf(t);
-            if (p === undefined || typeof p["source"] !== "string") return;
-            const v = fromDTCGValue(t as never);
-            if (v.value === undefined) {
-              messages.push({ code: "import.value-unread", level: "warning", path: p["source"], problem: `the \`${String(t["$type"])}\` value for ${mode}=${ctx} could not be read: ${"reason" in v ? v.reason : "no value"}`, fix: "write the token's value for that mode by hand" });
+          token: (path, t) => {
+            const source = sourceOf(t, path);
+            if (!basePaths.has(path) && under(source)) {
+              messages.push({ code: "import.no-source", level: "warning", path, problem: `the token \`${path}\` in ${name} has no base token and sits under a raw entry the profile carries, so this import doesn't place it`, fix: "the group is rebuilt from its raw entry: add the value to the raw theme by hand" });
               return;
             }
-            const byMode = cells.get(p["source"]) ?? new Map<string, Map<string, unknown>>();
+            const v = fromDTCGValue(t as never);
+            if (v.value === undefined) {
+              messages.push({ code: "import.value-unread", level: "warning", path: source, problem: `the \`${String(t["$type"])}\` value for ${mode}=${ctx} could not be read: ${"reason" in v ? v.reason : "no value"}`, fix: "write the token's value for that mode by hand" });
+              return;
+            }
+            const byMode = cells.get(source) ?? new Map<string, Map<string, unknown>>();
             const byCtx = byMode.get(mode) ?? new Map<string, unknown>();
             byCtx.set(ctx, v.value);
             byMode.set(mode, byCtx);
-            cells.set(p["source"], byMode);
+            cells.set(source, byMode);
           },
         });
       }
     }
   }
   for (const [source, t, isRoot] of plain) {
-    if (under(source)) continue;
+    if (under(source)) {
+      // every member of a carried group the export wrote has `written`: one without is a token another tool added, and the group is rebuilt from its raw entry
+      if (!isObj(profileOf(t)?.["written"])) messages.push({ code: "import.no-source", level: "warning", path: source, problem: `the token \`${source}\` sits under a raw entry the profile carries (a generator's group), which is rebuilt from that entry, so this import doesn't place it`, fix: "add the value to the raw theme by hand, in the group's own entry (a ladder step: `ladder.at`)" });
+      continue;
+    }
     const v = fromDTCGValue(t as never);
     if (v.value === undefined) {
       messages.push({ code: "import.value-unread", level: "warning", path: source, problem: `the \`${String(t["$type"])}\` value could not be read: ${"reason" in v ? v.reason : "no value"}`, fix: "write the token's value by hand" });
       continue;
     }
+    plainSources.push(source);
+    if (isRoot) plainRoots.add(source);
     const byMode = cells.get(source);
     const description = typeof t["$description"] === "string" ? t["$description"] : undefined;
     const ext = otherExtensions(t);

@@ -632,7 +632,7 @@ async function undoBroken(raw0: Json, edits: Edit[], index: Map<string, Cells>, 
  * @param raw0 the imported raw theme, or a child theme's own layer (the pin stays a delta on the parent).
  * @param load how a child theme's `extends` is read, for the check's build (as core's `load` option).
  */
-export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files: Readonly<Record<string, unknown>>, load: unknown, child: boolean): Promise<PinResult> {
+export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files: Readonly<Record<string, unknown>>, load: unknown, child: boolean, verifyRaw?: Json): Promise<PinResult> {
   const index = indexOf(resolver, files);
   const todo = edits.filter((e) => !e.applied && e.readable);
   const refused = new Map<Edit, string>();
@@ -651,7 +651,9 @@ export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files:
   if (cand.length === 0) return empty;
   const ctx = { index, load };
   // the model of the import as it is: what the pins are held against (a theme that does not build has nothing to hold them to)
-  const base = fixed.base;
+  // `verifyRaw`: the raw theme without the plain entries that do not build (`plainCheck`), so one bad plain value does not hold every pin back; the pins are written into the real one
+  const vraw = verifyRaw !== undefined && fixed.reverted.size === 0 ? verifyRaw : rawIn;
+  const base = vraw === rawIn ? fixed.base : await viewFor(vraw, load);
   if (base.error !== undefined) {
     for (const e of cand) refused.set(e, handFix(e, `the imported theme itself does not build (${base.error}), so a pin cannot be checked`, child));
     return empty;
@@ -659,7 +661,7 @@ export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files:
   const reasons = new Map<Edit, string>();
   // the largest set of edits that verifies, found by halving (left half first, then the right half on top of what stayed)
   const settle = async (list: Edit[], kept: Edit[], known = false): Promise<Edit[]> => {
-    const why = known ? "known" : await verify(rawIn, base, [...kept, ...list], ctx);
+    const why = known ? "known" : await verify(vraw, base, [...kept, ...list], ctx);
     if (why === undefined) return list;
     if (list.length === 1) {
       reasons.set(list[0]!, why);
@@ -671,7 +673,7 @@ export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files:
     return [...left, ...right];
   };
   let keep: Edit[];
-  const joint = await verify(rawIn, base, cand, ctx);
+  const joint = await verify(vraw, base, cand, ctx);
   if (joint === undefined) keep = cand;
   else if (cand.length === 1) {
     reasons.set(cand[0]!, joint);
@@ -680,7 +682,7 @@ export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files:
     // one build for all failed: each alone (n builds), then the ones that hold alone together
     const ok: Edit[] = [];
     for (const e of cand) {
-      const why = await verify(rawIn, base, [e], ctx);
+      const why = await verify(vraw, base, [e], ctx);
       if (why === undefined) ok.push(e);
       else reasons.set(e, why);
     }
@@ -748,3 +750,39 @@ export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files:
 }
 
 export { editText };
+
+/**
+ * A plain token has no `written`, so a value of it the build refuses (an opacity of 1.3) cannot be undone to the value the export held. Builds the raw theme and, while it fails at the path of a plain token's entry,
+ * takes that entry out of a copy (`probe`) and says why; the raw theme itself keeps what the file holds. `dropped` is empty when the theme builds or the failure is not at a plain entry.
+ * @param sources the raw paths the import placed from a plain token's `$value`; `roots` those that are also a group.
+ */
+export async function plainCheck(raw: Json, sources: readonly string[], roots: ReadonlySet<string>, load: unknown): Promise<{ probe?: Json; dropped: { source: string; error: string }[] }> {
+  const dropped: { source: string; error: string }[] = [];
+  let probe = raw;
+  for (let i = 0; i < 50; i++) {
+    const v = await viewFor(probe, load);
+    if (v.error === undefined) break;
+    const at = /^\S+ at (\S*): /.exec(v.error)?.[1];
+    const hit = at === undefined ? undefined : [...sources].filter((p) => at === p || at.startsWith(`${p}.`)).sort((a, b) => b.length - a.length)[0];
+    if (hit === undefined) return { dropped };
+    if (probe === raw) probe = clone(raw);
+    const keys = hit.split(".");
+    if (roots.has(hit)) { // a token that is also a group: its own `base` and `modes` go, its children stay
+      const entry = keys.reduce<unknown>((o, k) => (isObj(o) ? o[k] : undefined), probe);
+      if (!isObj(entry) || !("base" in entry || "modes" in entry)) return { dropped };
+      delete entry["base"];
+      delete entry["modes"];
+      dropped.push({ source: hit, error: v.error });
+      continue;
+    }
+    // the entry goes, and a group it leaves empty with it (an empty token is a build error of its own)
+    for (let n = keys.length; n > 0; n--) {
+      const parent = keys.slice(0, n - 1).reduce<unknown>((o, k) => (isObj(o) ? o[k] : undefined), probe);
+      if (!isObj(parent)) return { dropped };
+      delete parent[keys[n - 1]!];
+      if (Object.keys(parent).length > 0 || n === 1) break;
+    }
+    dropped.push({ source: hit, error: v.error });
+  }
+  return dropped.length > 0 ? { probe, dropped } : { dropped };
+}

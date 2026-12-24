@@ -7,7 +7,7 @@ import { dtcg } from "../src/index.ts";
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const PROFILE = "com.refractkit.profile";
 const run = async (theme: () => R, options: { partial?: boolean; themes?: R[]; load?: (target: { kind: string; name?: string }) => Promise<unknown> } = {}) => {
-  const config = { prefix: "df", adapters: [{ use: "dtcg", ...(options.partial !== undefined && { partial: options.partial }) }], ...(options.themes !== undefined && { themes: options.themes }) };
+  const config = { prefix: "df", adapters: [{ use: "dtcg", profile: true, ...(options.partial !== undefined && { partial: options.partial }) }], ...(options.themes !== undefined && { themes: options.themes }) };
   const r = await build(theme(), config as never, { adapters: { dtcg }, ...(options.load !== undefined && { load: options.load }) } as never);
   const files = (r.outputs["dtcg"] ?? {}) as Record<string, string>;
   const json = (name: string): R => JSON.parse(files[`dtcg/${name}`] ?? "null") as R;

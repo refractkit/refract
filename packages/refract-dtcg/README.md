@@ -9,11 +9,15 @@ The **DTCG adapter** for refract, 0.2, token part (experimental until M2.1). It 
 export default { adapters: [{ use: "dtcg" }] };
 ```
 
+**Plain by default.** With no option the files are plain DTCG 2025.10: no `com.refractkit.profile` key on any token, group or the resolver (what the theme wrote in `$extensions` stays, and a Figma id under `com.refractkit.figma`),
+a `$type` on a group when every token below it shares one (the tokens then leave theirs out), and no `alpha` on a colour that is opaque (DTCG's default). It is near 0.1's standard export in size. `{ use: "dtcg", profile: true }` adds the
+profile, so an import gives back the same raw theme. There is no CLI flag: `refract export dtcg` builds the project's dtcg instance, so `profile: true` is set in the config. The profile sections below describe what `profile: true` adds.
+
 `refract build` writes `<out>/dtcg/` (the package's `./dtcg/*`; a second instance writes under its own name); `refract export dtcg` is the same as `refract build --only dtcg`, and `refract import <out>/dtcg/resolver.json` (with `@refractkit/dtcg-import`) reads it back to a raw theme:
 
 - `resolver.json`: `{ version: "2025.10", sets: { base }, modifiers, resolutionOrder }`. Each registry mode is a modifier, in registry
   order: its values are the contexts, its `default` is the modifier's `default` (an on/off mode has the contexts `"false"` and `"true"`),
-  and `$extensions["com.refractkit.profile"]` names the mode and its OS binding (`theme` is `prefers-color-scheme`), and says `generated: true` on the `brand` modifier the build makes for brand-mode brands (their values are in the root's `owners.brands`). The root's profile
+  and, with `profile: true`, `$extensions["com.refractkit.profile"]` names the mode, its `contexts` (the values the export wrote, so a context a tool adds or renames is noticed) and its OS binding (`theme` is `prefers-color-scheme`), and says `generated: true` on the `brand` modifier the build makes for brand-mode brands (their values are in the root's `owners.brands`). The root's profile
   key holds `{ version: 2, prefix, extends?, extendsImported?, own?, partial?, children?, registry?, leftOut?, owners?, settings?, order? }` (see "The profile" and "Brands, islands and child themes").
 - `tokens.json`: the base set, every token at its default values.
 - `<mode>.<value>.json` (`theme.dark.json`, `tone.danger.json`, `brand.ocean.json`): one file per mode value that changes a token, holding only those
@@ -21,13 +25,13 @@ export default { adapters: [{ use: "dtcg" }] };
 
 ## Tokens
 
-- Every token has a real `$value` and a `$type`: colours are DTCG 2025.10 colour objects (`{ colorSpace: "srgb", components, alpha, hex }`),
+- Every token has a real `$value` and a `$type` (its own, or its group's: a group whose tokens share one holds it): colours are DTCG 2025.10 colour objects (`{ colorSpace: "srgb", components, alpha?, hex }`, the `alpha` only when it is not 1),
   lengths `dimension`, times `duration`, and so on. The value shapes are the JSON adapter's (`dtcgValue`), so the two outputs agree.
 - An alias stays an alias: `{colors.brand.600}`, in every file it appears in.
 - A token that is also the parent of other tokens (`colors.accent` and `colors.accent.hover`) is written at its group's `$root`, and
   an alias to it reads `{colors.accent.$root}`.
-- Names, `$description` and source ids travel under `$extensions["com.refractkit.profile"]` (`{ source, name?, ids? }`); a Figma id is also
-  written under `com.refractkit.figma`.
+- `$description` is DTCG's own key. With `profile: true`, names and source ids travel under `$extensions["com.refractkit.profile"]` (`{ source?, name?, ids? }`; `source` only when it is not the token's path); a Figma id is also
+  written under `com.refractkit.figma`, profile or not.
 - A token the build can't compute (over `{ external }` or `{ var }` in any cell), every token that reads it, and a token with any cell DTCG 2025.10
   has no type for or that is invalid for its type (a `%` or `em` dimension, a keyword colour, a shadow with a keyword colour, a weight outside
   DTCG's list) is left out of the token files whole. Each gets one `dtcg.left-out` note
@@ -52,8 +56,8 @@ export default { adapters: [{ use: "dtcg" }] };
 
 **Composites.** A foundation mixin whose `css` properties are exactly a composite's fields, on the one unconditioned entry with no `use`, exports one more token at the
 mixin's path (`typography.mixins.body`): `typography` (`fontFamily`, `fontSize`, `fontWeight`, `lineHeight`, `letterSpacing`) or `border` (`borderColor`, `borderWidth`,
-`borderStyle`, all sides). Each member is an alias to the token the mixin reads, or the literal value (a hex or `rgb()` colour, a `px` or `rem` length). The token's profile is
-`{ source, origin: "composite", written }`, so an importer does not create it twice. A typography mixin without `letterSpacing` exports with `{ value: 0, unit: "px" }` filled, and the profile
+`borderStyle`, all sides). Each member is an alias to the token the mixin reads, or the literal value (a hex or `rgb()` colour, a `px` or `rem` length). With `profile: true` the token's profile is
+`{ origin: "composite", written }`, so an importer does not create it twice. A typography mixin without `letterSpacing` exports with `{ value: 0, unit: "px" }` filled, and the profile
 lists `filled: ["letterSpacing"]` so import does not write it. A mixin with a side, an outline, a radius, or two fields exports nothing; one with three or four of the
 typography fields that lacks another gets a `dtcg.near-composite` note naming what is missing. A composite that has its shape and cannot be written (a member reads a token left out, or holds
 a value DTCG has no type for: a named colour, an `em` length) is left out with a `dtcg.left-out` note naming the member (`invalid typography.letterSpacing`) and counts in `left-out-count`.
@@ -70,7 +74,7 @@ and a `linear` gradient are the grammar's defaults and come back left out.
 
 ## The profile
 
-Everything DTCG cannot say rides under `$extensions["com.refractkit.profile"]`, in the raw theme's own words (ADR 0002's grammar, no second one to learn). The adapter reads the raw theme from `ctx.raw`:
+With `profile: true`, everything DTCG cannot say rides under `$extensions["com.refractkit.profile"]`, in the raw theme's own words (ADR 0002's grammar, no second one to learn). The adapter reads the raw theme from `ctx.raw`:
 the theme as authored, merged with `extends` and before `apply` expands, one frozen object for the whole build.
 
 **Where a fact lives.** Each entry of the raw theme is written once, verbatim, on the outermost node it belongs to, and never again: a group entry with `base` and children (`typography.fontSize`, a ladder, a
@@ -82,13 +86,13 @@ length and a ms time back as a number, the grammar's own form), a leaf written `
 and an entry whose keys are not in the order import writes them (`base`, `modes`, `$description`, `$extensions`; the modes in registry order,
 each mode's values in its order). A struct (a shadow, a transition, a gradient) carries `raw` only for what its `$value` and the kind's profile keys do not say.
 
-On a **token or a group**, next to `{ source, name?, ids? }`:
+On a **token or a group**, next to `{ source?, name?, ids? }` (`source` only when it differs from the node's own path; a node with nothing to say has no profile):
 
 - `raw`: the entry, as above.
 - `origin`: `"ladder"`, `"scale"`, `"derived"` or `"composite"`: this `$value` was made, not written. Import rebuilds it from the nearest `raw`.
-- `written`: on every token of an export (a child theme's too), the value exported in the cells a file prints: `default` and each single-mode context that has the token in its file (`theme=dark`, in registry order), the full `$value`
+- `written`: on a token import does not read from its `$value` (a made token, a token that carries `raw`, a member of a group that carries it, and every token of a child theme), the value exported in the cells a file prints: `default` and each single-mode context that has the token in its file (`theme=dark`, in registry order), the full `$value`
   (a colour is the DTCG colour object). It is for edit detection: a made token, a token that carries `raw` and a member of a group that carries it are rebuilt from the raw theme, and a child theme imports from `own`, so their `$value`
-  says nothing; import compares a cell's `$value` against it, within the kind's tolerance, and reports an edit. A plain token's edit is also read from its `$value` and applied; `written` lets the report list it. A combination (`theme=dark,tone=danger`) is in no file, so no tool can edit it and it is not written.
+  says nothing; import compares a cell's `$value` against it, within the kind's tolerance, and reports an edit. A plain token has no `written`: its `$value` is what import reads, so an edit to it is applied and not listed as an `import.edited`. A combination (`theme=dark,tone=danger`) is in no file, so no tool can edit it and it is not written.
 - A group also carries its `$description` (DTCG's own key) and `$extensions` as written, and in the profile its `settings`: the slot settings
   written beside its tokens that are no token (`unit: "rem"`), when no `raw` on it holds them already. A group no file has a node for (all
   its tokens left out) keeps its head too: a domain's goes into `owners`, a deeper group goes into `leftOut` whole, in its members' place.

@@ -38,7 +38,7 @@ export interface Composites {
  * @param printed the tokens the files hold, path to DTCG type (what a member may alias).
  * @param ref the printer's alias rewrite (a token that is also a group is read at its `$root`).
  */
-export const compositesOf = (model: ThemeModel, _core: Core, o: { printed: ReadonlyMap<string, string>; ref: (v: unknown) => unknown }): Composites => {
+export const compositesOf = (model: ThemeModel, _core: Core, o: { printed: ReadonlyMap<string, string>; ref: (v: unknown) => unknown; profile: boolean }): Composites => {
   const out: Composites = { tokens: [], left: [], near: [] };
   const byOwner = new Map<string, ThemeModel["rules"][number][]>();
   for (const r of model.rules) if (r.owner.kind === "mixin") (byOwner.get(r.owner.path) ?? byOwner.set(r.owner.path, []).get(r.owner.path)!).push(r);
@@ -83,7 +83,7 @@ export const compositesOf = (model: ThemeModel, _core: Core, o: { printed: Reado
       out.left.push({ path, why, fix: why.startsWith("reads ") ? `it reads ${why.slice(6)}, which is not in the token files; fix that token and this one prints` : `${why.slice(8)} is not a value DTCG 2025.10 accepts for it (px and rem lengths only, a colour as hex or rgb(), a weight and a stroke style from DTCG's lists, a reference to a token of that type)` });
       continue;
     }
-    out.tokens.push({ path, token: { $type: type, $value: o.ref(members), $extensions: { [PROFILE]: { source: path, origin: "composite", written: { default: o.ref(members) }, ...(filled.length > 0 && { filled }) } } } });
+    out.tokens.push({ path, token: { $type: type, $value: o.ref(members), ...(o.profile && { $extensions: { [PROFILE]: { origin: "composite", written: { default: o.ref(members) }, ...(filled.length > 0 && { filled }) } } }) } });
   }
   return out;
 };

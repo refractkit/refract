@@ -11,8 +11,10 @@ import { golden } from "@theme-registry/theme-fixtures";
 import { dtcg } from "../src/index.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-const run = async (theme: R, options: R = {}) => {
-  const r = await build(theme, { prefix: "df", adapters: ["dtcg"] } as never, { adapters: { dtcg }, ...options });
+const PROFILE_ON = { use: "dtcg", profile: true };
+/** @param instance the adapter instance: the default is plain DTCG (no profile); `PROFILE_ON` adds it. */
+const run = async (theme: R, options: R = {}, instance: string | R = "dtcg") => {
+  const r = await build(theme, { prefix: "df", adapters: [instance] } as never, { adapters: { dtcg }, ...options });
   const files = (r.outputs["dtcg"] ?? {}) as Record<string, string>;
   const json = (name: string): R => JSON.parse(files[`dtcg/${name}`] ?? "null") as R;
   const left = r.messages.filter((m) => m.code === "dtcg.left-out");
@@ -20,8 +22,9 @@ const run = async (theme: R, options: R = {}) => {
 };
 const worked = async (): Promise<R> => (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
 /** Every token of a token file as `path -> token`, a `$root` token at its group's path. */
-const tokensOf = (doc: R, prefix = ""): Record<string, R> =>
-  Object.fromEntries(Object.entries(doc).flatMap(([k, v]) => (k.startsWith("$") && k !== "$root" ? [] : "$value" in v ? [[`${prefix}${k === "$root" ? "" : k}`.replace(/\.$/, ""), v]] : Object.entries(tokensOf(v, `${prefix}${k}.`)))));
+// a token with no `$type` has its group's (DTCG 2025.10 group type inheritance, which the adapter uses since step 251)
+const tokensOf = (doc: R, prefix = "", inherited: unknown = doc["$type"]): Record<string, R> =>
+  Object.fromEntries(Object.entries(doc).flatMap(([k, v]) => (k.startsWith("$") && k !== "$root" ? [] : "$value" in v ? [[`${prefix}${k === "$root" ? "" : k}`.replace(/\.$/, ""), v["$type"] === undefined && inherited !== undefined ? { $type: inherited, ...v } : v]] : Object.entries(tokensOf(v, `${prefix}${k}.`, v["$type"] ?? inherited)))));
 
 const small = (extra: R = {}): R => ({
   format: 2,
@@ -83,7 +86,7 @@ describe("the worked example", () => {
   it("near-black and near-white colours keep their components: #010101, #000100, #fefefe", async () => {
     const { json } = await run({ format: 2, colors: { a: "#010101", b: "#000100", c: "#fefefe" } });
     const all = tokensOf(json("tokens.json"));
-    expect(all["colors.a"]!["$value"]).toEqual({ colorSpace: "srgb", components: [0.0039, 0.0039, 0.0039], alpha: 1, hex: "#010101" });
+    expect(all["colors.a"]!["$value"]).toEqual({ colorSpace: "srgb", components: [0.0039, 0.0039, 0.0039], hex: "#010101" }); // an opaque colour leaves its alpha out (DTCG's default 1, step 251)
     expect(all["colors.b"]!["$value"].components).toEqual([0, 0.0039, 0]);
     expect(all["colors.c"]!["$value"].components).toEqual([0.9961, 0.9961, 0.9961]);
     for (const t of Object.values(all)) expect(t["$value"].components.map((c: number) => Math.round(c * 255))).toEqual([1, 3, 5].map((i) => parseInt(t["$value"].hex.slice(i, i + 2), 16)));
@@ -92,7 +95,7 @@ describe("the worked example", () => {
 
 describe("modes are modifiers", () => {
   it("resolver.json: the modes in registry order, each with its default, its contexts, its binding; the root says version 2 and the prefix", async () => {
-    const { json, names } = await run(small());
+    const { json, names } = await run(small(), {}, PROFILE_ON);
     const doc = json("resolver.json");
     expect(doc["version"]).toBe("2025.10");
     expect(doc["sets"]).toEqual({ base: { sources: [{ $ref: "tokens.json" }] } });
@@ -100,9 +103,9 @@ describe("modes are modifiers", () => {
     expect(doc["modifiers"]["theme"]).toEqual({
       default: "light",
       contexts: { light: [], dark: [{ $ref: "theme.dark.json" }] },
-      $extensions: { "com.refractkit.profile": { mode: "theme", binding: "prefers-color-scheme" } },
+      $extensions: { "com.refractkit.profile": { mode: "theme", contexts: ["light", "dark"], binding: "prefers-color-scheme" } },
     });
-    expect(doc["modifiers"]["tone"]).toEqual({ default: "accent", contexts: { accent: [], danger: [{ $ref: "tone.danger.json" }] }, $extensions: { "com.refractkit.profile": { mode: "tone" } } });
+    expect(doc["modifiers"]["tone"]).toEqual({ default: "accent", contexts: { accent: [], danger: [{ $ref: "tone.danger.json" }] }, $extensions: { "com.refractkit.profile": { mode: "tone", contexts: ["accent", "danger"] } } });
     expect(doc["resolutionOrder"]).toEqual([{ $ref: "#/sets/base" }, { $ref: "#/modifiers/theme" }, { $ref: "#/modifiers/tone" }]);
     expect(doc["$extensions"]).toEqual({ "com.refractkit.profile": { version: 2, prefix: "df", registry: { modes: small()["modes"] }, settings: { format: 2 }, order: { "": ["format", "modes", "colors"], colors: Object.keys(small()["colors"]) } } }); // the registry as the raw theme writes it (the profile tests are in profile.test.ts)
     expect(names.sort()).toEqual(["resolver.json", "theme.dark.json", "tokens.json", "tone.danger.json"]);
@@ -135,10 +138,10 @@ describe("modes are modifiers", () => {
 
   it("names, descriptions and source ids travel on a token under the one profile key; a Figma id also under its own", async () => {
     const t = small({ colors: { flat: { base: "#336699", $description: "Flat blue", $extensions: { "com.refractkit.profile": { name: "Flat / Blue", ids: { figma: "VariableID:12:34" } } } } } });
-    const { json } = await run(t);
+    const { json } = await run(t, {}, PROFILE_ON);
     const flat = tokensOf(json("tokens.json"))["colors.flat"]!;
     expect(flat["$description"]).toBe("Flat blue");
-    expect(flat["$extensions"]["com.refractkit.profile"]).toEqual({ source: "colors.flat", name: "Flat / Blue", ids: { figma: "VariableID:12:34" }, written: { default: flat["$value"] } });
+    expect(flat["$extensions"]["com.refractkit.profile"]).toEqual({ name: "Flat / Blue", ids: { figma: "VariableID:12:34" } }); // a plain token: no source (its path), no written (Q1374)
     expect(flat["$extensions"]["com.refractkit.figma"]).toEqual({ id: "VariableID:12:34" });
   });
 });

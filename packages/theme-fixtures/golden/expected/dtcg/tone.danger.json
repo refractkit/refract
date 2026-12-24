@@ -1,86 +1,33 @@
 {
   "colors": {
+    "$type": "color",
     "tone": {
       "$root": {
-        "$type": "color",
-        "$value": "{colors.danger.$root}",
-        "$extensions": {
-          "com.refractkit.profile": {
-            "source": "colors.tone"
-          }
-        }
+        "$value": "{colors.danger.$root}"
       },
       "fill-hover": {
-        "$type": "color",
-        "$value": "{colors.danger.hover}",
-        "$extensions": {
-          "com.refractkit.profile": {
-            "source": "colors.tone.fill-hover"
-          }
-        }
+        "$value": "{colors.danger.hover}"
       },
       "fill-pressed": {
-        "$type": "color",
-        "$value": "{colors.danger.pressed}",
-        "$extensions": {
-          "com.refractkit.profile": {
-            "source": "colors.tone.fill-pressed"
-          }
-        }
+        "$value": "{colors.danger.pressed}"
       },
       "on-fill": {
-        "$type": "color",
-        "$value": "{colors.danger.on}",
-        "$extensions": {
-          "com.refractkit.profile": {
-            "source": "colors.tone.on-fill"
-          }
-        }
+        "$value": "{colors.danger.on}"
       },
       "tint": {
-        "$type": "color",
-        "$value": "{colors.danger.subtle}",
-        "$extensions": {
-          "com.refractkit.profile": {
-            "source": "colors.tone.tint"
-          }
-        }
+        "$value": "{colors.danger.subtle}"
       },
       "tint-hover": {
-        "$type": "color",
-        "$value": "{colors.danger.subtle-hover}",
-        "$extensions": {
-          "com.refractkit.profile": {
-            "source": "colors.tone.tint-hover"
-          }
-        }
+        "$value": "{colors.danger.subtle-hover}"
       },
       "tint-pressed": {
-        "$type": "color",
-        "$value": "{colors.danger.subtle-pressed}",
-        "$extensions": {
-          "com.refractkit.profile": {
-            "source": "colors.tone.tint-pressed"
-          }
-        }
+        "$value": "{colors.danger.subtle-pressed}"
       },
       "text": {
-        "$type": "color",
-        "$value": "{colors.danger.text}",
-        "$extensions": {
-          "com.refractkit.profile": {
-            "source": "colors.tone.text"
-          }
-        }
+        "$value": "{colors.danger.text}"
       },
       "line": {
-        "$type": "color",
-        "$value": "{colors.danger.$root}",
-        "$extensions": {
-          "com.refractkit.profile": {
-            "source": "colors.tone.line"
-          }
-        }
+        "$value": "{colors.danger.$root}"
       }
     }
   }

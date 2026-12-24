@@ -51,7 +51,7 @@ const run = async (cwd: string, ...argv: string[]) => {
   return { code, out, err };
 };
 const THEME = { format: 2, colors: { ink: "#111111", brand: "#4c6ef5" }, layout: { spacing: { base: 4, scale: { md: 4 } } } };
-const exporting = { "refract.config.json": JSON.stringify({ adapters: ["dtcg"], themes: [{ name: "main", theme: "./base.json" }] }), "base.json": JSON.stringify(THEME) };
+const exporting = { "refract.config.json": JSON.stringify({ adapters: [{ use: "dtcg", profile: true }], themes: [{ name: "main", theme: "./base.json" }] }), "base.json": JSON.stringify(THEME) };
 const read = (dir: string, f: string): string => readFileSync(join(dir, f), "utf8");
 const modelOf = async (raw: object): Promise<unknown> => (await build(raw, { prefix: "df", adapters: [] } as never, {} as never)).model;
 
@@ -72,7 +72,7 @@ describe("1. refract import writes the raw theme", () => {
 
   it("the worked example's theme round-trips through the CLI", async () => {
     const worked = pathToFileURL(golden("theme", "theme.ts")).href;
-    const dir = project({ "refract.config.json": JSON.stringify({ adapters: ["dtcg"], themes: [{ name: "main", theme: "./theme.ts" }] }), "theme.ts": `export { default } from ${JSON.stringify(worked)};\n` });
+    const dir = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "dtcg", profile: true }], themes: [{ name: "main", theme: "./theme.ts" }] }), "theme.ts": `export { default } from ${JSON.stringify(worked)};\n` });
     const b = await run(dir, "export", "dtcg");
     expect(b.code, b.err).toBe(0);
     const r = await run(dir, "import", "refract/dtcg/resolver.json");
@@ -100,7 +100,7 @@ describe("1. refract import writes the raw theme", () => {
   });
 
   it("an edit the raw theme cannot take is pinned: one line with its unpin, and the written theme holds the value", async () => {
-    const dir = project({ "refract.config.json": JSON.stringify({ adapters: ["dtcg"], themes: [{ name: "main", theme: "./base.json" }] }), "base.json": JSON.stringify({ format: 2, colors: { brand: { ladder: "#6d28d9" } } }) });
+    const dir = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "dtcg", profile: true }], themes: [{ name: "main", theme: "./base.json" }] }), "base.json": JSON.stringify({ format: 2, colors: { brand: { ladder: "#6d28d9" } } }) });
     await run(dir, "export", "dtcg");
     const file = join(dir, "refract/dtcg/tokens.json");
     const doc = JSON.parse(readFileSync(file, "utf8")) as { colors: { brand: Record<string, { $value: Record<string, unknown> }> } };
@@ -326,7 +326,7 @@ describe("5. the loader of extends, for build and import (Q1169)", () => {
   it("an edited child export imports with its pin, the parent read through the same loader", async () => {
     const parent = { format: 2, colors: { neutral: { base: "oklch(52% 0.012 280)", ladder: { at: { 50: { l: 98, c: 0.5 } } } } } };
     const child = { format: 2, extends: "./base.json", colors: { neutral: { base: "oklch(50% 0.02 250)" } } };
-    const dir = project({ "refract.config.json": JSON.stringify({ adapters: ["dtcg"], themes: [{ name: "main", theme: "./child.json" }] }), "base.json": JSON.stringify(parent), "child.json": JSON.stringify(child) });
+    const dir = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "dtcg", profile: true }], themes: [{ name: "main", theme: "./child.json" }] }), "base.json": JSON.stringify(parent), "child.json": JSON.stringify(child) });
     expect((await run(dir, "export", "dtcg")).code).toBe(0);
     const file = join(dir, "refract/dtcg/tokens.json");
     const doc = JSON.parse(readFileSync(file, "utf8")) as { colors: { neutral: Record<string, { $value: Record<string, unknown> }> } };
@@ -510,7 +510,7 @@ describe("8. output, messages and ease of use", () => {
   });
 
   it("a theme the file carries as a child is written beside the output, and the printed line names the file", async () => {
-    const dir = project({ "refract.config.json": JSON.stringify({ adapters: ["dtcg"], themes: [{ name: "main", theme: "./theme.ts" }, { name: "blue", theme: "./blue.json", route: "island" }] }), "theme.ts": `export default ${JSON.stringify(THEME)};\n`, "blue.json": JSON.stringify({ format: 2, extends: "./theme.ts", colors: { brand: "#0000ff" } }) });
+    const dir = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "dtcg", profile: true }], themes: [{ name: "main", theme: "./theme.ts" }, { name: "blue", theme: "./blue.json", route: "island" }] }), "theme.ts": `export default ${JSON.stringify(THEME)};\n`, "blue.json": JSON.stringify({ format: 2, extends: "./theme.ts", colors: { brand: "#0000ff" } }) });
     const b = await run(dir, "export", "dtcg");
     expect(b.code, b.err).toBe(0);
     // beside the parent it extends by a relative path: it builds, and the child is written next to the output

@@ -584,6 +584,6 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
   if (Object.keys(modeNames).length > 0) profileRoot["modeNames"] = modeNames;
   if (Object.keys(profileRoot).length > 0) raw["$extensions"] = { [PROFILE]: profileRoot };
   g.flush();
-  messages.push({ code: "import.summary", level: "note", path: "", problem: `placed ${entries.size}, unplaced ${unplaced.size}, renamed ${renamed.length} of ${base.size} tokens`, fix: "nothing to do unless a count is not what you expected" });
+  messages.push({ code: "import.summary", level: "note", path: "", problem: `placed ${entries.size}, unplaced ${unplaced.size}, renamed ${renamed.length} of ${base.size} tokens`, fix: "nothing to do unless a count is not what you expected; a file written by Refract's dtcg adapter imports back to the same raw theme only when its instance set `profile: true` (the plain default carries no authoring form)" });
   return raw;
 }

@@ -526,6 +526,10 @@
           "type": "boolean",
           "description": "dtcg: for a child theme (extends), write only the tokens the child set, for a tool that reads them on top of the parent's export. Default: false (the merged theme)."
         },
+        "profile": {
+          "type": "boolean",
+          "description": "dtcg: add Refract's profile (`com.refractkit.profile`) to the files, so an import gives back the same raw theme (generators, derivations, combinations, the registry, the owners). Default: false (plain DTCG 2025.10)."
+        },
         "meta": {
           "type": "boolean",
           "description": "json: print each token's kind, description, extensions, source, alias and derivation beside its value. Default: false (the value only)."
@@ -561,6 +565,7 @@
               "prefix",
               "derivations",
               "partial",
+              "profile",
               "meta",
               "modes"
             ]

@@ -205,6 +205,10 @@ describe("3. adapter instances (ADR 0010 decisions 10 and 11)", () => {
     expect(checkConfig({ adapters: [{ use: "dtcg", partial: true }] })).toEqual([]);
     expect(codes(checkConfig({ adapters: [{ use: "css", partial: true }] }))).toEqual(["config.adapter-option"]);
     expect(ADAPTER_OPTIONS["dtcg"]).toContain("partial");
+    // `profile` is the dtcg adapter's (step 251): a boolean there, an error on any other adapter or with another type
+    expect(checkConfig({ adapters: [{ use: "dtcg", profile: true }] })).toEqual([]);
+    expect(codes(checkConfig({ adapters: [{ use: "css", profile: true }] }))).toEqual(["config.adapter-option"]);
+    for (const bad of [{ profile: "yes" }, { profile: 1 }]) expect(checkConfig({ adapters: [{ use: "dtcg", ...bad }] }).length, JSON.stringify(bad)).toBeGreaterThan(0);
     // `meta` and `modes` are the json adapter's (step 250): booleans there, an error on any other adapter or with another type
     expect(checkConfig({ adapters: [{ use: "json", meta: true, modes: true }] })).toEqual([]);
     for (const bad of [{ modes: "true" }, { meta: 1 }, { modes: ["theme"] }]) expect(checkConfig({ adapters: [{ use: "json", ...bad }] }).length, JSON.stringify(bad)).toBeGreaterThan(0);

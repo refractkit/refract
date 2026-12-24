@@ -1,0 +1,18 @@
+{
+  "layout": {
+    "$type": "dimension",
+    "spacing": {
+      "control-x": {
+        "$value": "{layout.spacing.lg}"
+      },
+      "control-y": {
+        "$value": "{layout.spacing.sm}"
+      }
+    },
+    "sizes": {
+      "control": {
+        "$value": "{layout.sizes.control-lg}"
+      }
+    }
+  }
+}

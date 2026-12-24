@@ -388,7 +388,7 @@ describe("nothing is silent (E)", () => {
 describe("export, then import again", () => {
   it("the foreign theme re-exports with every placed value at its new path, and `unplaced` stays in the root's settings", async () => {
     const { raw } = await imp({ files: foreign });
-    const r = await build(raw as never, { prefix: "df", adapters: ["dtcg"] } as never, { adapters: { dtcg } });
+    const r = await build(raw as never, { prefix: "df", adapters: [{ use: "dtcg", profile: true }] } as never, { adapters: { dtcg } });
     expect(errors(r.messages)).toEqual([]);
     const out = Object.fromEntries(Object.entries(r.outputs["dtcg"] as Record<string, string>).map(([k, v]) => [k.replace(/^dtcg\//, ""), v]));
     const tokens = JSON.parse(out["tokens.json"]!) as R;

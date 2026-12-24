@@ -10,7 +10,7 @@ import { cellKey, isPlain, leftOutOf, rootOf, same } from "../src/profile.ts";
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const PROFILE = "com.refractkit.profile";
 const run = async (theme: R) => {
-  const r = await build(theme, { prefix: "df", adapters: ["dtcg"] } as never, { adapters: { dtcg } });
+  const r = await build(theme, { prefix: "df", adapters: [{ use: "dtcg", profile: true }] } as never, { adapters: { dtcg } });
   if (r.messages.some((m) => m.level === "error")) process.stdout.write(r.messages.filter((m) => m.level === "error").map((m) => `${m.code} ${m.path}: ${m.problem}\n`).join(""));
   const files = (r.outputs["dtcg"] ?? {}) as Record<string, string>;
   const json = (name: string): R => JSON.parse(files[`dtcg/${name}`] ?? "null") as R;
@@ -18,8 +18,9 @@ const run = async (theme: R) => {
 };
 const worked = async (): Promise<R> => (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
 /** Every token of a token file as `path -> token`, a `$root` token at its group's path. */
-const tokensOf = (doc: R, prefix = ""): Record<string, R> =>
-  Object.fromEntries(Object.entries(doc).flatMap(([k, v]) => (k.startsWith("$") && k !== "$root" ? [] : "$value" in v ? [[`${prefix}${k === "$root" ? "" : k}`.replace(/\.$/, ""), v]] : Object.entries(tokensOf(v, `${prefix}${k}.`)))));
+// a token with no `$type` has its group's (DTCG 2025.10 group type inheritance, which the adapter uses since step 251)
+const tokensOf = (doc: R, prefix = "", inherited: unknown = doc["$type"]): Record<string, R> =>
+  Object.fromEntries(Object.entries(doc).flatMap(([k, v]) => (k.startsWith("$") && k !== "$root" ? [] : "$value" in v ? [[`${prefix}${k === "$root" ? "" : k}`.replace(/\.$/, ""), v["$type"] === undefined && inherited !== undefined ? { $type: inherited, ...v } : v]] : Object.entries(tokensOf(v, `${prefix}${k}.`, v["$type"] ?? inherited)))));
 /** The group objects of a token file as `path -> group`, those that carry a profile. */
 const groupsOf = (doc: R, prefix = ""): Record<string, R> =>
   Object.fromEntries(Object.entries(doc).flatMap(([k, v]) => (k.startsWith("$") || "$value" in v ? [] : [...(v["$extensions"] === undefined ? [] : [[`${prefix}${k}`, v]]), ...Object.entries(groupsOf(v, `${prefix}${k}.`))])));
@@ -60,14 +61,14 @@ describe("on a token and a group", () => {
     const all = tokensOf(doc);
     // the generator sits on the group that owns its steps, and the group's own profile comes first in it
     expect(files["dtcg/tokens.json"]).toMatch(/"brand": \{\n\s+"\$extensions"/); // (a parsed object puts "50" first)
-    expect(groupsOf(doc)["colors.brand"]!["$extensions"][PROFILE]).toEqual({ source: "colors.brand", raw: { ladder: "#6d28d9" } });
+    expect(groupsOf(doc)["colors.brand"]!["$extensions"][PROFILE]).toEqual({ raw: { ladder: "#6d28d9" } });
     for (const step of [50, 100, 300, 600, 950]) {
       const p = profileOf(all[`colors.brand.${step}`]!);
       expect(p["origin"], String(step)).toBe("ladder");
       expect(p["raw"], String(step)).toBeUndefined();
       expect(p["written"], String(step)).toEqual({ default: all[`colors.brand.${step}`]!["$value"] });
     }
-    expect(profileOf(all["colors.brand"]!)).toEqual({ source: "colors.brand", written: { default: all["colors.brand"]!["$value"] } }); // the seed is a literal: the group has the generator; the seed has `written` (211a)
+    expect(profileOf(all["colors.brand"]!)).toEqual({ written: { default: all["colors.brand"]!["$value"] } }); // the seed is a literal under the group that carries the generator: import does not read its $value, so it has `written` (211a, Q1374); its source is its path
     // a derived colour: its authoring form, and the value in every cell its modes make (registry order)
     const soft = profileOf(all["colors.soft"]!);
     expect(soft["origin"]).toBe("derived");
@@ -78,10 +79,10 @@ describe("on a token and a group", () => {
     expect(soft["written"]["tone=danger"]["alpha"]).toBe(0.4);
     expect(soft["written"]["theme=dark,tone=danger"]).toBeUndefined(); // no file shows it, so no tool can edit it
     // plain literals, a single-mode table of literals and an alias: nothing to restore from a literal; an alias is not a literal
-    for (const p of ["colors.flat", "colors.ink"]) expect(profileOf(all[p]!), p).toEqual({ source: p, written: { default: all[p]!["$value"], ...(p === "colors.ink" && { "theme=dark": json("theme.dark.json")["colors"]["ink"]["$value"] }) } }); // `written` on every token (Q1161)
-    expect(profileOf(all["colors.same"]!)).toEqual({ source: "colors.same", raw: { ref: "colors.flat" }, written: { default: "{colors.flat}" } });
+    for (const p of ["colors.flat", "colors.ink"]) expect(all[p]!["$extensions"], p).toBeUndefined(); // a plain token has no profile: its source is its path and import reads its $value (Q1374)
+    expect(profileOf(all["colors.same"]!)).toEqual({ raw: { ref: "colors.flat" }, written: { default: "{colors.flat}" } });
     // a scale: its group has the scale with its base, each step origin scale
-    expect(groupsOf(doc)["layout.spacing"]!["$extensions"][PROFILE]).toEqual({ source: "layout.spacing", raw: { base: 4, scale: { sm: 2, md: 4 } } });
+    expect(groupsOf(doc)["layout.spacing"]!["$extensions"][PROFILE]).toEqual({ raw: { base: 4, scale: { sm: 2, md: 4 } } });
     expect(profileOf(all["layout.spacing.md"]!)).toMatchObject({ source: "layout.spacing.scale", origin: "scale", written: { default: all["layout.spacing.md"]!["$value"] } });
   });
 
@@ -215,7 +216,7 @@ describe("written", () => {
 
   it("every written value equals the $value printed in that cell's file (every cell of every token with an origin), the combination cells held for the profile", async () => {
     const small = await walk(theme());
-    expect(small.cells).toBe(26); // 11 ladder steps, 2 scale steps, soft's default and two single-mode cells, and every other token's cells (Q1161): the seed, fill (3), same, gutters, spacing, flat, ink (2), link
+    expect(small.cells).toBe(23); // 11 ladder steps, 2 scale steps, soft's default and two single-mode cells, and the cells of the tokens that keep `written` (Q1374): the seed, fill (3), same, gutters, spacing, link; a plain token (flat, ink) has none
     expect(small.combos).toBe(0);
     const w = await walk(await worked());
     expect(w.cells).toBeGreaterThan(60);
@@ -263,27 +264,30 @@ describe("the pieces", () => {
     expect(same({ ref: "a" }, { ref: "a" })).toBe(true);
   });
 
-  it("the profile source of a token is still the raw path (step 204), the ids and name as written", async () => {
+  it("the profile of a plain token is its ids and name as written, with no source (its path) and no written (step 204, 251)", async () => {
     const t = theme();
     t["colors"]["flat"] = { base: "#336699", $extensions: { [PROFILE]: { name: "Flat", ids: { figma: "VariableID:1:2" } } } };
     const { json } = await run(t);
-    expect(profileOf(tokensOf(json("tokens.json"))["colors.flat"]!)).toEqual({ source: "colors.flat", name: "Flat", ids: { figma: "VariableID:1:2" }, written: { default: tokensOf(json("tokens.json"))["colors.flat"]!["$value"] } });
+    expect(profileOf(tokensOf(json("tokens.json"))["colors.flat"]!)).toEqual({ name: "Flat", ids: { figma: "VariableID:1:2" } });
   });
 });
 
 describe("the golden", () => {
   const strip = (v: unknown): unknown => (Array.isArray(v) ? v.map(strip) : v !== null && typeof v === "object" ? Object.fromEntries(Object.entries(v as R).filter(([k]) => k !== "$extensions").map(([k, x]) => [k, strip(x)])) : v);
   const FILES = ["resolver.json", "size.lg.json", "size.sm.json", "theme.dark.json", "tokens.json", "tone.danger.json", "tone.neutral.json"];
-  it("with every $extensions removed the files are the pre-profile golden's, content and order (the profile adds nothing else)", () => {
+  it("with every $extensions removed the profile files are the plain default's, content and order (the profile adds nothing else)", () => {
     for (const f of FILES) {
-      const now = JSON.parse(readFileSync(golden("expected", "dtcg", f), "utf8")) as unknown;
-      const before = JSON.parse(readFileSync(golden("expected", "dtcg-plain", f), "utf8")) as unknown;
+      const now = JSON.parse(readFileSync(golden("expected", "dtcg-profile", f), "utf8")) as unknown;
+      const before = JSON.parse(readFileSync(golden("expected", "dtcg", f), "utf8")) as unknown;
       expect(JSON.stringify(strip(now)), f).toBe(JSON.stringify(strip(before)));
     }
   });
-  it("the pre-profile files themselves are what the adapter prints with the profile removed from the output text", async () => {
+  it("the profile files are byte for byte the golden's, and the plain files are what the adapter prints with the profile removed from the output text", async () => {
     const { files } = await run(await worked());
-    for (const f of FILES) expect(JSON.stringify(strip(JSON.parse(files[`dtcg/${f}`]!))), f).toBe(JSON.stringify(strip(JSON.parse(readFileSync(golden("expected", "dtcg-plain", f), "utf8")))));
+    for (const f of FILES) {
+      expect(files[`dtcg/${f}`], f).toBe(readFileSync(golden("expected", "dtcg-profile", f), "utf8"));
+      expect(JSON.stringify(strip(JSON.parse(files[`dtcg/${f}`]!))), f).toBe(JSON.stringify(strip(JSON.parse(readFileSync(golden("expected", "dtcg", f), "utf8")))));
+    }
   });
 });
 
@@ -324,19 +328,21 @@ describe("every leaf of the raw theme is recoverable from the export", () => {
     const homes: string[] = [];
     const tokens: Record<string, { source: string; token: R; path: string }> = {};
     const groups: Record<string, R> = {};
-    const visit = (node: R, path: string[]): void => {
-      for (const [k, v] of Object.entries(node)) {
+    const visit = (node: R, path: string[], inherited: unknown = node["$type"]): void => {
+      for (const [k, v0] of Object.entries(node)) {
         if (k.startsWith("$") && k !== "$root") continue;
+        const v: R = "$value" in v0 && v0["$type"] === undefined && inherited !== undefined ? { $type: inherited, ...v0 } : v0; // a token has its group's `$type` (step 251)
         if ("$value" in v) {
           const p = profileOf(v);
           const at = (k === "$root" ? path : [...path, k]).join(".");
-          tokens[p["source"] ?? at] = { source: p["source"], token: v, path: at };
-          if (p["raw"] !== undefined) homes.push(p["source"]);
+          const source = p["source"] ?? at; // a token with no `source` is at its own path (step 251)
+          tokens[source] = { source, token: v, path: at };
+          if (p["raw"] !== undefined) homes.push(source);
         } else {
           groups[[...path, k].join(".")] = v;
           const p = profileOf(v);
-          if (p["raw"] !== undefined) homes.push(p["source"]);
-          visit(v, [...path, k]);
+          if (p["raw"] !== undefined) homes.push(p["source"] ?? [...path, k].join("."));
+          visit(v, [...path, k], v["$type"] ?? inherited);
         }
       }
     };
@@ -429,7 +435,7 @@ describe("every leaf of the raw theme is recoverable from the export", () => {
 });
 
 describe("written, for edit detection (step 211a, Q1145)", () => {
-  it("every token has `written`: a token that carries `raw`, a `$root` whose group carries it, a made token and a plain one", async () => {
+  it("`written` is on a token that carries `raw`, a `$root` whose group carries it and a made token; a plain token has none (Q1374)", async () => {
     const { json, errors } = await run({
       format: 2,
       modes: { theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" }, scheme: { light: "light", dark: "dark" } } },
@@ -442,7 +448,7 @@ describe("written, for edit detection (step 211a, Q1145)", () => {
     expect(profileOf(all["layout.sizes.pad"]!)["written"]).toEqual({ default: { value: 12, unit: "px" } }); // raw "12px"
     expect(profileOf(all["colors.brand"]!)["written"]).toEqual({ default: all["colors.brand"]!["$value"] }); // the seed: its group carries the raw
     expect(profileOf(all["colors.brand.600"]!)["written"]).toEqual({ default: all["colors.brand.600"]!["$value"] });
-    expect(profileOf(all["colors.flat"]!)["written"]).toEqual({ default: all["colors.flat"]!["$value"] }); // a plain token too (Q1161): its edit is listed as applied
-    expect(profileOf(all["layout.sizes.plain"]!)["written"]).toEqual({ default: { value: 4, unit: "px" } });
+    expect(all["colors.flat"]!["$extensions"]).toBeUndefined(); // a plain token has none (Q1374): import reads its $value, so its edit is applied and not listed
+    expect(all["layout.sizes.plain"]!["$extensions"]).toBeUndefined();
   });
 });

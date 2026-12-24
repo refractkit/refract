@@ -10,7 +10,7 @@ import { edited } from "../src/tolerance.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const exported = async (theme: R, options: R = {}): Promise<Record<string, string>> => {
-  const r = await build(theme, { prefix: "df", adapters: ["dtcg"] } as never, { adapters: { dtcg }, ...options } as never);
+  const r = await build(theme, { prefix: "df", adapters: [{ use: "dtcg", profile: true }] } as never, { adapters: { dtcg }, ...options } as never);
   expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
   return Object.fromEntries(Object.entries(r.outputs["dtcg"] as Record<string, string>).map(([k, v]) => [k.replace(/^dtcg\//, ""), v]));
 };
@@ -468,12 +468,21 @@ describe("the report", () => {
     expect(line.fix).toMatch(/^(delete|restore) `/);
     expect(line.fix).toBe(r.pins![0]!.unpin);
   });
-  it("a plain token's edit is applied, not pinned", async () => {
+  it("a plain token's edit is applied, not pinned, and not listed (it has no `written`, Q1374); one that a file written before then lists is applied and listed", async () => {
     const files = await exported({ format: 2, layout: { sizes: { pad: 12 } } });
     const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.sizes.pad")["$value"] = { value: 14, unit: "px" }));
     expect(r.pins).toBeUndefined();
-    expect(r.edits).toMatchObject([{ applied: true }]);
+    expect(r.edits).toBeUndefined();
+    expect(level(r, "import.edited")).toEqual([]);
     expect((r.raw as R)["layout"]["sizes"]["pad"]).toBe(14);
+    // a file with `written` on a plain token (an export before step 251) still lists it
+    const old = await importEdited(files, (doc) => {
+      const pad = at(doc("tokens.json"), "layout.sizes.pad");
+      pad["$value"] = { value: 14, unit: "px" };
+      pad["$extensions"] = { "com.refractkit.profile": { source: "layout.sizes.pad", written: { default: { value: 12, unit: "px" } } } };
+    });
+    expect(old.edits).toMatchObject([{ applied: true }]);
+    expect((old.raw as R)["layout"]["sizes"]["pad"]).toBe(14);
   });
   it("no edit, no pins", async () => {
     expect((await fromDTCG({ files: await exported(brand()) })).pins).toBeUndefined();
@@ -672,7 +681,7 @@ describe("the number a cell held, the levels, and what the line says", () => {
     expect(lines[0]!.problem).not.toContain("tokens follow");
   });
 
-  it("a cell a context file added is read by the import (a profile `source`) or pinned: the raw theme has it either way, and the report says which", async () => {
+  it("a cell a context file added to a plain token is read by the import, with or without a profile `source` (no source is its path, step 251): the raw theme has it, and no edit is listed", async () => {
     const t = await worked();
     const files = await exported(t);
     for (const withProfile of [false, true]) {
@@ -680,18 +689,47 @@ describe("the number a cell held, the levels, and what the line says", () => {
       at(docs["theme.dark.json"]!, "colors")["white"] = { $type: "color", $value: colour([0.0667, 0.1333, 0.2]), ...(withProfile && { $extensions: { "com.refractkit.profile": { source: "colors.white" } } }) };
       const r = await fromDTCG({ files: Object.fromEntries(Object.entries(docs).map(([k, v]) => [k, JSON.stringify(v)])) });
       expect((r.raw as R)["colors"]["white"]["modes"]["theme"]["dark"]).toBe("#112233");
-      expect(r.edits?.map((e) => [e.path, e.cell, e.applied])).toEqual([["colors.white", "theme=dark", withProfile]]);
-      expect(level(r, withProfile ? "import.edited" : "import.pinned")).toHaveLength(1);
+      expect(r.edits, String(withProfile)).toBeUndefined();
+      expect(level(r, "import.edited"), String(withProfile)).toEqual([]);
     }
   });
 });
 
 describe("an applied edit that does not build is undone", () => {
-  it("a plain edit that makes the theme unbuildable is undone with the profile's value and named; the pins are then verified as usual", async () => {
+  it("a plain edit that makes the theme unbuildable cannot be undone (no `written`): it is an `import.unbuildable` warning with the build error, and the other pins are still verified and kept", async () => {
     const t = await worked();
     const files = await exported(t);
     const r = await importEdited(files, (doc) => {
       at(doc("tokens.json"), "effects.opacity.$root")["$value"] = 1.3;
+      at(doc("tokens.json"), "colors.neutral.400")["$value"] = colour(GREY);
+    });
+    expect(r.pins?.map((p) => p.path)).toEqual(["colors.neutral.400"]);
+    const w = level(r, "import.unbuildable");
+    expect(w).toHaveLength(1);
+    expect(w[0]).toMatchObject({ level: "warning", path: "effects.opacity" });
+    expect(w[0]!.problem).toContain("out-of-range");
+    expect(level(r, "import.edited").filter((m) => m.level === "warning")).toEqual([]);
+    expect((r.raw as R)["effects"]["opacity"]).not.toEqual(t["effects"]["opacity"]); // the raw theme holds the value as the file has it
+  });
+  it("an unbuildable plain value with no other edit is the same warning (the theme is built even when no edit was found)", async () => {
+    const files = await exported({ format: 2, effects: { opacity: { muted: 0.5, soft: 0.2 } }, colors: { flat: "#336699" } });
+    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "effects.opacity.muted")["$value"] = 1.3));
+    expect(r.edits).toBeUndefined();
+    const w = level(r, "import.unbuildable");
+    expect(w).toHaveLength(1);
+    expect(w[0]).toMatchObject({ level: "warning", path: "effects.opacity.muted" });
+    expect(w[0]!.problem).toContain("out-of-range");
+    expect(level(r, "import.unbuildable").length).toBe(1);
+    const fine = await importEdited(files, () => undefined);
+    expect(level(fine, "import.unbuildable")).toEqual([]);
+  });
+  it("a plain edit that makes the theme unbuildable is undone with the profile's value and named when a file written before step 251 gives the token `written`; the pins are then verified as usual", async () => {
+    const t = await worked();
+    const files = await exported(t);
+    const r = await importEdited(files, (doc) => {
+      const opacity = at(doc("tokens.json"), "effects.opacity.$root");
+      opacity["$extensions"] = { "com.refractkit.profile": { source: "effects.opacity", written: { default: opacity["$value"] } } };
+      opacity["$value"] = 1.3;
       at(doc("tokens.json"), "colors.neutral.400")["$value"] = colour(GREY);
     });
     expect(r.pins?.map((p) => p.path)).toEqual(["colors.neutral.400"]);

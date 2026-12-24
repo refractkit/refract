@@ -1,34 +1,17 @@
 {
   "layout": {
+    "$type": "dimension",
     "spacing": {
       "control-x": {
-        "$type": "dimension",
-        "$value": "{layout.spacing.lg}",
-        "$extensions": {
-          "com.refractkit.profile": {
-            "source": "layout.spacing.control-x"
-          }
-        }
+        "$value": "{layout.spacing.lg}"
       },
       "control-y": {
-        "$type": "dimension",
-        "$value": "{layout.spacing.sm}",
-        "$extensions": {
-          "com.refractkit.profile": {
-            "source": "layout.spacing.control-y"
-          }
-        }
+        "$value": "{layout.spacing.sm}"
       }
     },
     "sizes": {
       "control": {
-        "$type": "dimension",
-        "$value": "{layout.sizes.control-lg}",
-        "$extensions": {
-          "com.refractkit.profile": {
-            "source": "layout.sizes.control"
-          }
-        }
+        "$value": "{layout.sizes.control-lg}"
       }
     }
   }

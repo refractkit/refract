@@ -1,0 +1,64 @@
+{
+  "colors": {
+    "$type": "color",
+    "accent": {
+      "subtle": {
+        "$value": "{colors.violet.700}"
+      },
+      "subtle-hover": {
+        "$value": "{colors.violet.600}"
+      },
+      "subtle-pressed": {
+        "$value": "{colors.violet.500}"
+      },
+      "text": {
+        "$value": "{colors.violet.200}"
+      }
+    },
+    "danger": {
+      "subtle": {
+        "$value": "{colors.red.700}"
+      },
+      "subtle-hover": {
+        "$value": "{colors.red.600}"
+      },
+      "subtle-pressed": {
+        "$value": "{colors.red.500}"
+      },
+      "text": {
+        "$value": "{colors.red.200}"
+      }
+    },
+    "surface": {
+      "$root": {
+        "$value": "{colors.neutral.900}"
+      },
+      "raised": {
+        "$value": "{colors.neutral.800}"
+      },
+      "inverse": {
+        "$value": "{colors.neutral.50}"
+      },
+      "inverse-hover": {
+        "$value": "{colors.neutral.100}"
+      },
+      "inverse-pressed": {
+        "$value": "{colors.neutral.200}"
+      }
+    },
+    "text": {
+      "$root": {
+        "$value": "{colors.neutral.50}"
+      },
+      "secondary": {
+        "$value": "{colors.neutral.200}"
+      }
+    },
+    "border": {
+      "$value": "{colors.neutral.700}"
+    },
+    "focus": {
+      "$value": "{colors.accent.hover}"
+    }
+  }
+}

@@ -41,7 +41,7 @@ The way back is `refract export dtcg`: a build of the config's dtcg adapter inst
 
 ## A file with Refract's profile
 
-A file written by `@refractkit/dtcg` carries Refract's profile (`com.refractkit.profile`, version 2). It imports to the
+A file written by `@refractkit/dtcg` with `profile: true` (the default output has none, and imports as tokens only) carries Refract's profile (`com.refractkit.profile`, version 2). It imports to the
 raw theme it was exported from: the same entries, the same values as written, the same key order, and so the same model.
 Each fact is read from the one place the writer put it (see "The profile" in `@refractkit/dtcg`'s README):
 
@@ -49,7 +49,7 @@ Each fact is read from the one place the writer put it (see "The profile" in `@r
   and each `leftOut` entry back to its path.
 - A token or group with `raw` gets that entry, whole. A made token (`origin`: a ladder step, a scale step, a derivation, a
   composite) needs nothing: its generator's entry rebuilds it.
-- Any other token is read from its `$value`, plus one cell per mode value from that mode's context file. It comes back
+- Any other token is read from its `$value`, plus one cell per mode value from that mode's context file. A token with no `source` is at its own path; a token with no profile at all (added by another tool) is placed there too, and an edit to a plain token is applied with no `import.edited` (it has no `written`). It comes back
   bare (`12`) or as an entry (`{ base, modes, $description }`). A px length and a ms time come back as numbers, the
   grammar's own form. The writer puts the authored text in `raw` when it was written another way (`"12px"`).
 - A group keeps its `$description`, its other `$extensions` and its settings (`unit`). A token that is also a group
@@ -74,7 +74,6 @@ asks you to add one.
 | `import.no-base` | error | the resolver has no `sets.base` (a file with the profile) |
 | `import.bad-path` | error | a key or a profile path goes through `__proto__`, `constructor` or `prototype`; nothing is imported |
 | `import.extends-imported` | warning | a child theme extended an object: there is no `extends` to write |
-| `import.no-source` | warning | a token has no profile `source` (another tool added it): it is not imported |
 | `import.value-unread` | warning | a token's `$value`, or one of its mode cells, could not be read: it is left out |
 | `import.no-tokens` | warning | a file without the profile has no token with a `$value` (an empty file, a lone resolver with no sources, a legacy file) |
 | `import.legacy-format` | warning | tokens are written `{ value, type }` (Style Dictionary's own format, an older draft, Tokens Studio's), not read: write `$value` and `$type` |
@@ -93,7 +92,9 @@ asks you to add one.
 | `import.alias-inlined` | note | a tool replaced aliases by the values they resolve to: not an edit |
 | `import.unit-changed` | note | a length written in rem for px, or the reverse, at 16 px per rem: not an edit |
 | `import.deleted` | note | cells of the profile are gone from the files |
-| `import.context-unmatched` | warning | a modifier context the profile did not write (renamed by another tool): its files are not compared |
+| `import.context-unmatched` | warning | a modifier context the export did not declare (added or renamed by another tool): its files are not compared |
+| `import.unbuildable` | warning | a plain token's value in the files does not build (the build error is in the message); the raw theme keeps it as written, and the pins are verified without it |
+| `import.no-source` | warning | a token another tool added under a group the profile carries (a generator's, or a context cell with no base token): it is not placed, the group is rebuilt from its raw entry |
 | `import.renamed` | note | a name was written as the grammar's name rule needs it: normalised (`Brand Blue` is `brand-blue`), joined (a slot holds tokens one level deep), a reserved name (`base`, `default`, `at`, `unit`, `step`, `var`… and `on` under a colour) given a trailing `_`, a modifier named `brand` made `brand_` |
 | `import.prefix-kept` | note | dropping the prefix before a hint would have clashed with another token, so the prefix stays in the name (`filled-button-container`); one note per prefix |
 | `import.context-only` | note | a token exists only in a context that is not the default: it is the base |
@@ -109,7 +110,7 @@ asks you to add one.
 ## A file without the profile
 
 A DTCG file from any other tool (a Style Dictionary build, a Figma variables export) imports as **tokens only**: the raw theme core builds
-with no error. No generator, ladder or derivation is guessed; values are literals. Messages of one kind are one message that lists the paths.
+with no error. No generator, ladder or derivation is guessed; values are literals. A token with no `$type` takes the nearest group's (DTCG 2025.10 group type inheritance), and a colour with no `alpha` is opaque, so the plain default export of `@refractkit/dtcg` imports here. Messages of one kind are one message that lists the paths.
 
 ```ts
 const { raw, messages } = await fromDTCG({ files }, { groupMapping: { misc: "layout.sizes" } });
@@ -197,8 +198,9 @@ one form first (`src/tolerance.ts`):
 compared as text, trimmed and without `.$root`; an alias a tool replaced by the value it resolves to (in that cell, through
 chains, member by member for a composite) is **not** an edit. A combination cell (`theme=dark,tone=danger`) is in no file, so no tool
 can edit it. A cell a file holds that the profile did not write (a dark value added to a ladder step) is an edit with
-`old: undefined`. A context whose name the profile does not know (a renamed modifier or context) is a warning
-(`import.context-unmatched`) and its files are not compared.
+`old: undefined`. A context the export did not declare (the modifier's profile lists its `contexts`; a context a tool added or renamed) is a
+warning (`import.context-unmatched`) and its files are not read, for a plain token's cells too. (A file written before the modifier listed its contexts is
+judged by the cells its `written` knows.) A token with no `written` is a plain one (Q1374): its edit is read from its `$value` and applied, and it is not listed.
 
 `edits` holds one entry per cell: `{ path, raw, cell, old, new, file, applied, readable }`.
 
@@ -209,11 +211,12 @@ can edit it. A cell a file holds that the profile did not write (a dark value ad
 - `cell`, `old`, `new`: the cell's key, the `$value` the profile wrote, the `$value` now (as in the files).
 - `readable`: `false` when the new value is one this import cannot read; it is never applied and never pinned.
 
-Messages: one `import.edited` per cell that is not kept (`path` the `raw` path; level `note` when applied, `warning` when not
+Messages: one `import.edited` per cell that is not kept (`path` the `raw` path; level `note` when applied (only for a file that carries `written` on a token the import reads from its `$value`: an export before step 251), `warning` when not
 applied or not readable; `problem` `<cell>: <old> → <new>` as `#66656b → #99636b` or `16px → 18px`; `fix` names the file and
 the raw place; a pinned cell's is the `import.pinned` below), one `import.edits` summary note (`N edits found: A applied, B not applied`, or `A applied, P pinned, K not kept` when any was pinned), and grouped notes for what is not an
 edit: `import.alias-inlined`, `import.unit-changed` (px for rem), and `import.deleted` (a cell the files lost: a made
-token or cell is rebuilt from the profile; a token no file holds is left out, and one removed from every file leaves nothing to compare).
+token or cell is rebuilt from the profile; a token no file holds is left out, and one removed from every file leaves nothing to compare;
+a plain token or plain cell has no `written` and is not listed).
 
 ### An edit is pinned
 
@@ -227,9 +230,11 @@ are verified together first; when that fails each is checked alone, and the ones
 pins stay (a pin that fails costs one build). The result is deterministic. A pinned step or cell **stops following the
 seed**: it is the value the other tool wrote, until the pin is removed.
 
-The applied edits are checked by the same build. A plain edit that makes the raw theme unbuildable (an opacity of 1.3) is
-undone, the value the profile wrote stays, and its `import.edited` becomes a warning naming the build error; the pins are
-then verified as usual.
+The imported raw theme is built once even when no edit was found. A plain token has no `written`, so an unbuildable value of it
+(an opacity of 1.3) cannot be undone to the value the export held: the raw theme keeps it as the file has it, and `import.unbuildable`
+(a warning on its path, with the build error) says so. The pins are verified against a copy without that entry, so one bad plain value
+does not hold the others back. An applied edit of a file written before step 251 (a plain token with `written`) is still undone, the value
+the profile wrote stays, and its `import.edited` becomes a warning naming the build error.
 
 - A **ladder step** is pinned with `ladder.at`. A **default** edit is every context without a cell of its own (the files
   resolve them to the base), so it goes in the token's `ladder` (`colors.brand.ladder.at.600`), and each context that has its
