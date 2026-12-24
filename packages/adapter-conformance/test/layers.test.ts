@@ -64,3 +64,79 @@ describe("layersConformance plumbing", () => {
     expect(layerLines(r)[0]).toContain('needs "layers"');
   });
 });
+
+describe("parts the oracle cannot name or fully model are skipped, counted by reason", () => {
+  const seenParts = async (theme: Record<string, unknown>): Promise<{ parts: Set<string>; counts: Record<string, number> }> => {
+    const parts = new Set<string>();
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "s", theme }], run: async (page) => { page.probes.forEach((p) => parts.add(p.part)); return agree(page); } });
+    expect(layerLines(r)).toEqual([]);
+    return { parts, counts: r.counts };
+  };
+  it("an instance part is not read (the model holds the parent's layer on the nested root, not a part of that name)", async () => {
+    const { parts, counts } = await seenParts({
+      format: 2,
+      components: { b: { parts: { root: { element: "button", css: { paddingLeft: "1px" } } } }, r: { parts: { root: { css: { paddingLeft: "2px" } }, item: { instance: "b", css: { marginTop: "auto" } } } } },
+    });
+    expect([...parts].some((p) => p.startsWith("b."))).toBe(true);
+    expect([...parts].some((p) => p === "r.item")).toBe(false);
+    expect(Object.keys(counts).some((k) => k.startsWith("skipped:an instance part"))).toBe(true);
+  });
+  it("a part with a within read that has is not read (the oracle's ancestors carry no descendants)", async () => {
+    const { parts, counts } = await seenParts({
+      format: 2,
+      components: { w: { parts: { root: { css: { paddingLeft: "1px" } }, box: { css: { paddingLeft: "2px" }, when: [{ if: { within: { part: "root", has: { state: "checked" } } }, css: { paddingLeft: "3px" } }] }, plain: { css: { paddingLeft: "4px" } } } } },
+    });
+    expect(parts.has("w.box")).toBe(false);
+    expect(parts.has("w.plain")).toBe(true);
+    expect(Object.keys(counts).some((k) => k.startsWith("skipped:a part the oracle does not fully model (a within read with has)"))).toBe(true);
+  });
+});
+
+describe("pageSize", () => {
+  it("splits the probes over pages of at most pageSize, every probe read once, the body probe kept with its page", async () => {
+    const sizes: number[] = [];
+    const bodies: string[] = [];
+    const run: LayersRunner = async (page) => { sizes.push(page.probes.length); bodies.push(page.html.match(/<body([^>]*)>/)![1]!); return agree(page); };
+    const all = await layersConformance({ adapter: css, fixtures: [{ ...fx, theme: { ...theme, globals: { elements: { body: { css: { lineHeight: "1.4" } } } } } }], run, pageSize: 2 });
+    expect(layerLines(all)).toEqual([]);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(2);
+    expect(sizes.length).toBeGreaterThan(2);
+    expect(sizes.reduce((a, b) => a + b, 0)).toBe(all.counts["probes"]);
+    expect(bodies.filter((b) => b.includes("data-lc")).length).toBe(1);
+    const one = await layersConformance({ adapter: css, fixtures: [fx], run: agree });
+    expect(all.counts["checks"]! - 1).toBeLessThanOrEqual(one.counts["checks"]! + 5);
+  });
+});
+
+describe("a reading the page marks as not comparable", () => {
+  it("is counted under its reason and not compared; an empty part is skipped, not a failure", async () => {
+    const t = { format: 2, components: { c: { parts: { root: { css: { width: "2px" } }, empty: {} } } } };
+    const skipping: LayersRunner = async (page) => (await agree(page)).map((o) => ({ ...o, got: "9px", skip: "a size that follows the layout" }));
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "k", theme: t }], run: skipping });
+    expect(layerLines(r)).toEqual([]);
+    expect(r.counts["skipped:a size that follows the layout"]).toBeGreaterThan(0);
+    expect(r.counts["skipped:a part the model holds no rules for (an empty part)"]).toBe(1);
+  });
+});
+
+describe("cellsPerPart", () => {
+  it("caps the contexts of a part, the default first, and counts what it left", async () => {
+    const labels: string[] = [];
+    const all = await layersConformance({ adapter: css, fixtures: [fx], run: async (page) => { page.probes.forEach((p) => labels.push(p.label)); return agree(page); } });
+    const capped = await layersConformance({ adapter: css, fixtures: [{ ...fx, cellsPerPart: 2 }], run: agree });
+    expect(layerLines(capped)).toEqual([]);
+    expect(capped.counts["probes"]).toBe(2);
+    expect(capped.counts["probes"]! + capped.counts["skipped:contexts not read (cellsPerPart 2)"]!).toBe(all.counts["probes"]);
+  });
+});
+
+describe("a shorthand a longhand overrides", () => {
+  it("keeps `border` when only borderRadius is set beside it, drops it when borderWidth overrides it", async () => {
+    const t = { format: 2, components: { s: { axes: { boxed: [true] }, parts: { root: { css: { border: 0, borderRadius: "3px" }, when: [{ if: { axis: { boxed: true } }, css: { borderWidth: "2px" } }] } } } } };
+    const seen: string[] = [];
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "b", theme: t }], run: async (page) => { page.probes.forEach((p) => seen.push(`${JSON.stringify(p.context)}:${Object.keys(p.props).includes("border")}`)); return agree(page); } });
+    expect(layerLines(r)).toEqual([]);
+    expect(seen).toContain("{}:true");
+    expect(seen.filter((x) => x.includes("boxed"))).toEqual([expect.stringMatching(/:false$/)]);
+  });
+});

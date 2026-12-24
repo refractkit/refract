@@ -17,6 +17,15 @@ describe.each(ENGINES)("layers conformance, %s", (engine) => {
   });
 });
 
+describe.each(ENGINES)("layers conformance, a rule on the root element (html), %s", (engine) => {
+  it("reads the html element's own rule (its bare sibling sits in the body)", async () => {
+    const theme = { format: 2, globals: { elements: { html: { css: { lineHeight: "1.5", color: "rgb(10, 20, 30)" } } } } };
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "root-element", theme }], run: layersRunner(engine) });
+    expect(layerLines(r)).toEqual([]);
+    expect(r.counts["checks"]).toBeGreaterThan(0);
+  });
+});
+
 /** The css adapter with one change in what it prints. `fn` gets the file's path and text and returns the new text; `hits` counts the files it changed. */
 const mutated = (fn: (path: string, text: string) => string, hits: { n: number }) =>
   defineAdapter({
@@ -66,5 +75,46 @@ describe("the layers form catches a wrong adapter (chromium; engine-independent 
     const r = await layersConformance({ adapter: mutated(sub(/\.df-button:where\(:focus-visible\) \{[\s\S]*?\}/, ""), hits), fixtures: await golden(), run: layersRunner(engine) });
     expect(hits.n).toBeGreaterThan(0);
     expect(layerLines(r).some((l) => /focusVisible/.test(l) && /boxShadow|outline|zIndex/.test(l))).toBe(true);
+  });
+});
+
+describe.each(ENGINES)("layers conformance, an infinite animation on a part, %s", (engine) => {
+  it("reads the part; an animation that cannot finish does not stop the run", async () => {
+    const theme = { format: 2, components: { c: { parts: { root: { css: { paddingLeft: "3px", backgroundColor: "rgb(200, 200, 200)" } } } } } };
+    const hits = { n: 0 };
+    // one animation on a property that is read (a shimmer): the computed value must be the cascade's, not the frame the clock is at
+    const spinning = mutated((_p, t) => `${t}\n@keyframes lc-spin{from{rotate:0deg;background-color:rgb(250,250,250)}to{rotate:360deg;background-color:rgb(0,0,0)}}\n.df-c{animation:lc-spin 1s linear infinite}`, hits);
+    const r = await layersConformance({ adapter: spinning, fixtures: [{ name: "spin", theme }], run: layersRunner(engine) });
+    expect(hits.n).toBeGreaterThan(0);
+    expect(layerLines(r)).toEqual([]);
+    expect(r.counts["checks"]).toBeGreaterThan(0);
+  });
+});
+
+describe.each(ENGINES)("layers conformance, a hover state on an element with no box, %s", (engine) => {
+  it("is counted as skipped, not a timeout", async () => {
+    const theme = { format: 2, components: { c: { parts: { root: { css: { paddingLeft: "1px" }, states: { hover: { css: { paddingLeft: "2px" } } } } } } } };
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "nobox", theme }], run: layersRunner(engine) });
+    expect(layerLines(r)).toEqual([]);
+    expect(r.counts["skipped:a pointer state (hover, active) on an element with no box: nothing to point at"]).toBeGreaterThan(0);
+  });
+});
+
+describe.each(ENGINES)("layers conformance, border width keywords and a shorthand a longhand overrides, %s", (engine) => {
+  it("reads `medium` beside a border style of none as the engine does, and not an overridden shorthand", async () => {
+    const theme = { format: 2, components: { f: { axes: { boxed: [true] }, parts: { root: { css: { border: 0, borderWidth: "medium", display: "block" }, when: [{ if: { axis: { boxed: true } }, css: { borderWidth: "1px", borderStyle: "solid", borderColor: "rgb(1, 2, 3)" } }] } } } } };
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "border", theme }], run: layersRunner(engine) });
+    expect(layerLines(r)).toEqual([]);
+    expect(Object.keys(r.counts).some((k) => k.startsWith("skipped:a shorthand winner a longhand of the same part overrides"))).toBe(true);
+  });
+});
+
+describe.each(ENGINES)("layers conformance, values the layout decides, %s", (engine) => {
+  it("does not compare a percentage transform, an auto inset or grid tracks with a bare sibling", async () => {
+    const theme = { format: 2, components: { lay: { parts: { root: { css: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", position: "absolute", left: "10px", bottom: "auto", transform: "translateX(-50%)", width: "20px", height: "7px" } } } } } };
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "layout", theme }], run: layersRunner(engine) });
+    expect(layerLines(r)).toEqual([]);
+    expect(r.counts["skipped:a value that follows the layout (a size or offset the layout decides, a percentage of the own box, grid tracks): not comparable with a bare sibling"]).toBeGreaterThanOrEqual(3);
+    expect(r.counts["checks"]).toBeGreaterThan(0);
   });
 });

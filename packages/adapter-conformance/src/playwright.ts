@@ -15,8 +15,13 @@ const at = (id: string): string => `[data-lc="${id}"]`;
 async function reach(p: Page, id: string, kind: Interaction): Promise<string | undefined> {
   const held = (): Promise<boolean> => p.evaluate(holdsInPage, [id, MATCH[kind]] as const);
   const target = p.locator(at(id));
-  if (kind === "hover") await target.hover();
-  else if (kind === "active") { await target.hover(); await p.mouse.down(); }
+  if (kind === "hover" || kind === "active") {
+    // a pointer needs a box to point at: an element with none (empty, display: none) cannot be hovered
+    const box = await target.boundingBox({ timeout: 5000 }).catch(() => null);
+    if (box === null || box.width === 0 || box.height === 0) return "nobox";
+    await target.hover({ timeout: 10000 });
+    if (kind === "active") await p.mouse.down();
+  }
   else {
     // `focus({ focusVisible: true })` first in every engine; then the keyboard, which an engine with its own idea of focus-visible needs
     await p.evaluate(([i]) => (document.querySelector(`[data-lc="${i}"]`) as HTMLElement).focus({ focusVisible: true } as FocusOptions), [id] as const);
@@ -54,11 +59,13 @@ export function layersRunner(engine: Engine): LayersRunner {
       const out: LayersObservation[] = [];
       for (const probe of page.probes) {
         let unreached: string | undefined;
+        let noBox = false;
         for (const i of probe.interact ?? []) {
           const why = await reach(p, i.id, i.kind);
+          if (why === "nobox") { noBox = true; break; }
           if (why !== undefined) { unreached = `${i.kind}: ${why}`; break; }
         }
-        for (const r of await p.evaluate(readProbeInPage, [probe.id, probe.props] as const)) out.push({ id: probe.id, ...r, ...(unreached !== undefined && { forced: false, unreached }) });
+        for (const r of await p.evaluate(readProbeInPage, [probe.id, probe.props] as const)) out.push({ id: probe.id, ...r, ...(unreached !== undefined && { forced: false, unreached }), ...(noBox && { skip: "a pointer state (hover, active) on an element with no box: nothing to point at" }) });
         if (probe.interact !== undefined) {
           await p.mouse.up();
           await p.mouse.move(0, 0);

@@ -7,7 +7,7 @@
 import { defineAdapter } from "@theme-registry/refract/adapter";
 import type { Core, ThemeModel } from "@theme-registry/refract/adapter";
 import { build } from "@theme-registry/refract/build";
-import { resolve, valueAt } from "@theme-registry/refract/query";
+import { resolve, uncovered, valueAt } from "@theme-registry/refract/query";
 import type { PartContext } from "@theme-registry/refract/query";
 import Color from "colorjs.io";
 import { colourDiffers } from "./index.ts";
@@ -49,6 +49,8 @@ export interface LayersReading {
   got: string;
   want: string;
   taken: boolean;
+  /** Set when the reading cannot be compared in this page (a size the layout decides): counted under this reason, not compared. */
+  skip?: string;
 }
 export interface LayersObservation extends LayersReading {
   id: string;
@@ -65,6 +67,8 @@ export interface LayersFixture {
   /** Island children of the theme (`route: "island"`): `{ name, theme }`, the theme a child theme with `extends`. Their parts are read inside the island's attribute against the child as its own root. */
   islands?: readonly { name: string; theme: Record<string, unknown> }[];
   prefix?: string;
+  /** A cap for a run on a large theme: at most this many contexts per part, evenly spread over the part's list (the default context first); the rest is counted as skipped. Default: all. */
+  cellsPerPart?: number;
   /** Parts to read (`button.root`); default: every part the manifest lists. */
   parts?: readonly string[];
   /** Divergences the adapter's record states (a known gap): a failure that equals one of these (scope, part, context, property and the observed value) is reported under `known`, not as a failure. One that no longer happens fails: remove it. */
@@ -88,6 +92,8 @@ export interface LayersOptions {
   /** Default: the suite's own (`layersFixtures()`: the golden with its island and the component fixtures). */
   fixtures?: readonly LayersFixture[];
   run: LayersRunner;
+  /** The most probes on one page (default 1000): reading a probe recalculates the page's style, so a page of tens of thousands is quadratic. */
+  pageSize?: number;
 }
 export interface LayersFailure {
   fixture: string;
@@ -111,7 +117,7 @@ export interface LayersReport {
 }
 export const layerLines = (r: LayersReport): string[] => r.failures.map((f) => `${f.fixture} ${f.probe}${f.prop ? ` ${f.prop}` : ""}: ${f.message}`);
 
-interface ManifestPart { className: string; element?: string; requires?: { within?: string }; styles?: { states?: string[] } }
+interface ManifestPart { className: string; element?: string; instance?: string | null; requires?: { within?: string }; styles?: { states?: string[] } }
 interface Manifest {
   components?: Record<string, { parts: Record<string, ManifestPart>; axes?: Record<string, { attribute: string; values: string[]; default: string; parts: string[] }> }>;
   scopes?: Record<string, { attributes: Record<string, string> }>;
@@ -195,7 +201,8 @@ interface Cell {
   /** An OS-bound mode with no attribute: the model takes the bound value. */
   os?: { mode: string; value: string };
 }
-interface Group { emulate: Emulate; markup: string; probes: LayersProbe[]; bodyAttr: string }
+/** `markup[i]` is the markup of `probes[i]` (empty for the body probe, whose `data-lc` goes on the body element). */
+interface Group { emulate: Emulate; markup: string[]; probes: LayersProbe[] }
 type Counts = (why: string, n?: number) => void;
 
 const keyOf = (e: Emulate | undefined): string => JSON.stringify(e ?? {});
@@ -203,7 +210,7 @@ const keyOf = (e: Emulate | undefined): string => JSON.stringify(e ?? {});
 interface Ctx { fixture: LayersFixture; report: LayersReport; ids: { n: number }; groups: Map<string, Group>; skip: Counts }
 const groupOf = (c: Ctx, e: Emulate | undefined): Group => {
   const k = keyOf(e);
-  if (!c.groups.has(k)) c.groups.set(k, { emulate: e ?? {}, markup: "", probes: [], bodyAttr: "" });
+  if (!c.groups.has(k)) c.groups.set(k, { emulate: e ?? {}, markup: [], probes: [] });
   return c.groups.get(k)!;
 };
 
@@ -248,6 +255,13 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
     for (const [pname, part] of Object.entries(comp.parts)) {
       const qualified = `${cname}.${pname}`;
       if (fixture.parts !== undefined && !fixture.parts.includes(qualified)) continue;
+      // a part that instances another component has no part of its own in the model (the parent's layer on the nested root): the oracle cannot name it
+      if (typeof part.instance === "string") { skip("an instance part: the model holds the parent's layer on the nested root, not a part of this name"); continue; }
+      // a rule the oracle does not model (`within` with `has`, a conditioned mixin entry; `uncovered()`): the model would say it holds or not by guess, so the part is not read
+      try {
+        const gaps = uncovered(model, qualified);
+        if (gaps.length > 0) { skip(`a part the oracle does not fully model (${gaps[0]!.reason.startsWith("a within") ? "a within read with has" : "a conditioned mixin entry"}): not read`); continue; }
+      } catch { skip("a part the model holds no rules for (an empty part)"); continue; }
       const within = part.requires?.within;
       if (part.requires !== undefined && Object.keys(part.requires).some((k) => k !== "within")) { skip("a part requiring more than within"); continue; }
       // the elements above the part: its root, and the part its `requires.within` names
@@ -314,7 +328,10 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
         if (e === "reduced-motion") add({ emulate: { reducedMotion: "reduce" }, env: e }); else skip(`env ${e}: not emulated`);
       }
 
-      for (const cell of cells) {
+      const cap = fixture.cellsPerPart;
+      const picked = cap !== undefined && cap >= 1 && cells.length > cap ? [...new Set(Array.from({ length: cap }, (_, k) => Math.round((k * (cells.length - 1)) / Math.max(1, cap - 1))))].map((i) => cells[i]!) : cells;
+      if (picked.length < cells.length) skip(`contexts not read (cellsPerPart ${cap})`, cells.length - picked.length);
+      for (const cell of picked) {
         const id = `${fixture.name}:${scope ? `${scope.name}:` : ""}${qualified}#${c.ids.n++}`;
         const context: Record<string, unknown> = {
           ...(cell.levels.length > 0 && { modes: cell.levels.map((l) => ({ ...l.modes, ...(l.onScope && { onScope: true }) })) }),
@@ -339,7 +356,7 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
             else if (k !== undefined) interact.push({ id: elementId(partName), kind: k });
             else unknown = true;
           }
-          return `<${p.element ?? "div"} class="${p.className}" ${attrs.join(" ")} data-lc="${elementId(partName)}">`;
+          return `<${p.element ?? "div"} class="${p.className}" ${attrs.join(" ")}${cell.states.some((s) => s.on === partName && INTERACT[s.name] === "focus") ? ' tabindex="0"' : ""} data-lc="${elementId(partName)}">`;
         });
         if (unknown) { skip(`a state with no way to force it (${cell.states.map((s) => s.name).join(", ")})`); continue; }
         const close = [...chain].reverse().map((partName) => `</${comp.parts[partName]!.element ?? "div"}>`);
@@ -373,9 +390,11 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
           props[r.property] = lit;
           kinds[r.property] = v.kind;
         }
+        // a shorthand winner (`border: 0`) that a longhand of the same part overrides (`borderWidth` in a later entry) no longer says what the element computes: the longhands are read
+        for (const p of Object.keys(props)) if (Object.keys(props).some((q) => q !== p && q.startsWith(p) && /^[A-Z]/.test(q.slice(p.length)) && !/Radius|Collapse|Spacing/.test(q))) { delete props[p]; delete kinds[p]; skip(`a shorthand winner a longhand of the same part overrides (${p})`); }
         if (Object.keys(props).length === 0) { skip("a context with no spellable winner"); continue; }
         const g = groupOf(c, cell.emulate);
-        g.markup += html;
+        g.markup.push(html);
         g.probes.push({ id, label, part: qualified, ...(scope && { scope: scope.name }), context, props, kinds, ...(interact.length > 0 && { interact }) });
       }
     }
@@ -420,8 +439,7 @@ function globalsOf(c: Ctx, b: Built): void {
     const id = `${c.fixture.name}:globals.${tag}#${c.ids.n++}`;
     const label = `globals.${tag} {}`;
     g.probes.push({ id, label, part: `globals.${tag}`, context: {}, props, kinds });
-    if (tag === "body") g.bodyAttr = ` data-lc="${id}"`;
-    else g.markup += VOID.has(tag) ? `<${tag} data-lc="${id}">` : `<${tag} data-lc="${id}"></${tag}>`;
+    g.markup.push(tag === "body" ? "" : VOID.has(tag) ? `<${tag} data-lc="${id}">` : `<${tag} data-lc="${id}"></${tag}>`);
   }
 }
 
@@ -429,7 +447,7 @@ const canon = (x: unknown): unknown => (Array.isArray(x) ? x.map(canon) : x !== 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 
 /** Runs the layers form. Each fixture is built once with the adapter and rendered as a page per emulation (the island scopes read against the child as its own root). */
-export async function layersConformance({ adapter, instance = {}, fixtures, run }: LayersOptions): Promise<LayersReport> {
+export async function layersConformance({ adapter, instance = {}, fixtures, run, pageSize = 1000 }: LayersOptions): Promise<LayersReport> {
   const report: LayersReport = { failures: [], known: [], counts: { pages: 0, probes: 0, checks: 0 }, skipped: [] };
   if (adapter.capabilities.cascade !== "layers") {
     report.failures.push({ fixture: "-", part: "-", context: {}, probe: "-", message: `adapter ${adapter.name} states cascade ${JSON.stringify(adapter.capabilities.cascade)}: this form renders CSS in a browser and needs "layers"` });
@@ -455,27 +473,33 @@ export async function layersConformance({ adapter, instance = {}, fixtures, run 
       probesOf(c, main, { name: isl.name, attrs: Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(" ") }, own);
     }
     const before = report.failures.length;
-    for (const g of c.groups.values()) {
-      if (g.probes.length === 0) continue;
-      const html = `<!doctype html><html><head><meta charset="utf-8"><style>${main.css}</style></head><body${g.bodyAttr}>${g.markup}</body></html>`;
-      report.counts["pages"]!++;
-      report.counts["probes"]! += g.probes.length;
-      const seen = await run({ html, probes: g.probes, emulate: g.emulate });
-      const got = new Map(seen.map((o) => [`${o.id}\u0000${o.prop}`, o]));
-      for (const p of g.probes) {
-        const fail = (prop: string | undefined, gotText: string | undefined, message: string): void => { report.failures.push({ fixture: fx.name, ...(p.scope && { scope: p.scope }), part: p.part, context: p.context, probe: p.label, ...(prop && { prop }), ...(gotText !== undefined && { got: gotText }), message }); };
-        for (const prop of Object.keys(p.props)) {
-          const o = got.get(`${p.id}\u0000${prop}`);
-          if (o === undefined) { fail(prop, undefined, "the runner returned no reading"); continue; }
-          if (o.forced === false) { fail(prop, undefined, `a state could not be reached in this engine (${o.unreached ?? "unknown"}), so the probe is not read`); continue; }
-          if (!o.taken) { skip(`a literal the engine does not know as a property (${prop})`); continue; }
-          report.counts["checks"]!++;
-          const colour = p.kinds[prop] === "color";
-          let why: string | undefined;
-          if (colour) {
-            try { why = colourDiffers(new Color(o.want), o.got); } catch { why = o.got === o.want ? undefined : `cannot read the colours ${o.got} and ${o.want}`; }
-          } else if (o.got !== o.want) why = `differs`;
-          if (why !== undefined) fail(prop, o.got, `the engine computes ${o.got}, the model says ${p.props[prop]} (computes ${o.want})${colour ? ` (${why})` : ""}`);
+    for (const whole of c.groups.values()) {
+      // a page holds at most `pageSize` probes: reading one costs a style recalculation of the page, so one page of tens of thousands of probes is quadratic
+      for (let from = 0; from < whole.probes.length; from += pageSize) {
+        const g = { emulate: whole.emulate, probes: whole.probes.slice(from, from + pageSize), markup: whole.markup.slice(from, from + pageSize) };
+        const bodyAt = g.probes.findIndex((p, i) => g.markup[i] === "" && p.part === "globals.body");
+        const bodyAttr = bodyAt < 0 ? "" : ` data-lc="${g.probes[bodyAt]!.id}"`;
+        const html = `<!doctype html><html><head><meta charset="utf-8"><style>${main.css}</style></head><body${bodyAttr}>${g.markup.join("")}</body></html>`;
+        report.counts["pages"]!++;
+        report.counts["probes"]! += g.probes.length;
+        const seen = await run({ html, probes: g.probes, emulate: g.emulate });
+        const got = new Map(seen.map((o) => [`${o.id}\u0000${o.prop}`, o]));
+        for (const p of g.probes) {
+          const fail = (prop: string | undefined, gotText: string | undefined, message: string): void => { report.failures.push({ fixture: fx.name, ...(p.scope && { scope: p.scope }), part: p.part, context: p.context, probe: p.label, ...(prop && { prop }), ...(gotText !== undefined && { got: gotText }), message }); };
+          for (const prop of Object.keys(p.props)) {
+            const o = got.get(`${p.id}\u0000${prop}`);
+            if (o === undefined) { fail(prop, undefined, "the runner returned no reading"); continue; }
+            if (o.skip !== undefined) { skip(o.skip); continue; }
+            if (o.forced === false) { fail(prop, undefined, `a state could not be reached in this engine (${o.unreached ?? "unknown"}), so the probe is not read`); continue; }
+            if (!o.taken) { skip(`a literal the engine does not know as a property (${prop})`); continue; }
+            report.counts["checks"]!++;
+            const colour = p.kinds[prop] === "color";
+            let why: string | undefined;
+            if (colour) {
+              try { why = colourDiffers(new Color(o.want), o.got); } catch { why = o.got === o.want ? undefined : `cannot read the colours ${o.got} and ${o.want}`; }
+            } else if (o.got !== o.want) why = `differs`;
+            if (why !== undefined) fail(prop, o.got, `the engine computes ${o.got}, the model says ${p.props[prop]} (computes ${o.want})${colour ? ` (${why})` : ""}`);
+          }
         }
       }
     }
