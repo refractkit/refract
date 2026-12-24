@@ -116,7 +116,7 @@ function modePair(query: CheckQuery): Message[] {
     if (!hit) continue;
     if ([...kids.keys()].some((k) => k.startsWith(g + ".")) || query.model.tokens.some((t) => t.path === g) || names.some((n) => new RegExp(`${g}.${n}(?![\\w-])`.replace(/\./g, "\\.")).test(text))) continue;
     const t = modePairText(g, hit);
-    out.push(message("shape.mode-pair", g, t.problem, `${t.fix}, or rename the children if they are shades`));
+    out.push(message("shape.mode-pair", g, `${g}: its children ${t.children}`, `${t.fix}, or rename the children if they are shades`));
   }
   return out;
 }

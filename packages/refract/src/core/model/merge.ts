@@ -99,6 +99,8 @@ interface Ctx {
   route: Walk;
   /** The brand's or child's name, when it has one. */
   name?: string | undefined;
+  /** The parent theme, as written. */
+  root: Dict;
   additions: "note" | "error";
   /** The paths an unscoped child adds without `$new`, with the parent's names beside each. */
   added: { path: string; siblings: string[] }[];
@@ -512,14 +514,19 @@ function checkBase(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): 
     const keeps = kept.length > 0 ? `keeps the parent's ${names(kept.map((x) => x.name), 6)}, a literal the new base does not move` : undefined;
     const problem = hides !== undefined && keeps !== undefined ? `${hides}, and ${keeps}` : (hides ?? `${here} writes a base and ${keeps}`);
     const darkOnly = hidden.length > 0 && hidden.every((x) => x.name === dark);
-    const palette = ctx.route === "brand" && pForm !== undefined && typeof pForm["palette"] === "string" ? pForm["palette"] : undefined;
+    // a brand's literal over a role whose palette has a seed (a ladder): the seed is what a brand changes (Q1354)
+    const domain = here.slice(0, here.indexOf("."));
+    const literal = typeof c === "string" || (Array.isArray(c) && c.length === 2 && c.every((x) => typeof x === "string"));
+    const palette = ctx.route === "brand" && literal && pForm !== undefined && typeof pForm["palette"] === "string" ? pForm["palette"] : undefined;
+    const pal = palette !== undefined ? get(ctx.root, [domain, palette]) : undefined;
+    const seeded = isPlain(pal) && pal["ladder"] !== undefined && pal["ladder"] !== false;
     const fixes = [
-      ...(palette !== undefined ? [`a brand sets seeds: set brands.${ctx.name ?? "<name>"}.${here.slice(0, here.indexOf("."))}.${palette} and the role follows`] : []),
       ...(hidden.some((x) => x.name !== dark) ? [`write the entry in the ${who} too, or move the steps the token reads`] : []),
       ...(darkOnly || (hidden.length > 0 && hidden.some((x) => x.name === dark)) ? [`write the pair [light, dark] in the ${who}`] : []),
       ...(kept.length > 0 ? [`write ${names(kept.map((x) => x.name), 6)} in the ${who} as well`] : []),
     ];
-    ctx.messages.push(msg("merge.hidden-base", here, problem, fixes.join("; "), [...hidden, ...kept].map((x) => ({ path: x.src }))));
+    const fix = seeded ? `a brand sets seeds: set brands.${ctx.name ?? "<name>"}.${domain}.${palette}: "<colour>" and the role follows; or ${fixes.join("; ")}` : fixes.join("; ");
+    ctx.messages.push(msg("merge.hidden-base", here, problem, fix, [...hidden, ...kept].map((x) => ({ path: x.src }))));
   }
 }
 
@@ -835,7 +842,7 @@ function checkRemoved(parent: Dict, merged: Dict, grammar: AnyNode, messages: Me
       msg(
         "merge.removed-read",
         removed.path,
-        `${removed.what} ${removed.name} is removed${t ? ` (${t.problem})` : ""}, but ${who} still reads it, so it would have nothing to print`,
+        t ? `${removed.name} is now a group, not one token (its children ${t.children}), but ${who} still reads it` : `${removed.what} ${removed.name} is removed, but ${who} still reads it, so it would have nothing to print`,
         t ? t.fix : `keep ${removed.name}, or change or remove the ${readers.length === 1 ? "reader" : "readers"} in the child`,
         readers.map((r) => ({ path: at(r.path) })),
       ),
@@ -1017,6 +1024,7 @@ function mergeWith(parent: object, child: object, options: MergeOptions, route: 
   const ctx: Ctx = {
     route,
     name: options.name,
+    root: P,
     additions: options.additions ?? "note",
     added: [],
     reported: new Set(),

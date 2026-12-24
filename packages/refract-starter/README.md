@@ -5,3 +5,4 @@ A theme uses it with `extends: starter` and moves the look by a seed: `{ format:
 `refract init --starter` writes that file and the component templates.
 The five templates (`button`, `field`, `card`, `dialog`, `menu`) are in `templates/components/*.theme.ts`, written in `apply` over the starter's roles; `init --starter` copies them into `src/components/` for you to edit.
 `compact` sets the spacing base to 3; a theme that changes the base sets `compact` too.
+How to read and change what `init --starter` writes: [With the starter](../../docs/start/first-hour.md#with-the-starter).

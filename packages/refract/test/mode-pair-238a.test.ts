@@ -16,13 +16,13 @@ describe("shape.mode-pair (Q1345)", () => {
     expect(m).toHaveLength(1);
     expect(m[0]!.level).toBe("warning");
     expect(m[0]!.path).toBe("colors.text");
-    expect(m[0]!.problem).toContain("colors.text has only the children light, dark");
+    expect(m[0]!.problem).toContain("colors.text: its children light, dark are the theme mode's values");
     expect(m[0]!.fix).toContain("text: [<light>, <dark>]");
   });
   it("warns on a declared mode's values, with the modes form", async () => {
     const m = await run({ modes: { tone: { values: ["calm", "loud"], default: "calm" } }, colors: { accent: { calm: "#336699", loud: "#ff3300" } } });
     expect(m).toHaveLength(1);
-    expect(m[0]!.fix).toContain("accent: { value: <calm>, modes: { tone: { loud: <loud> } } }");
+    expect(m[0]!.fix).toContain("accent: { base: <calm>, modes: { tone: { loud: <loud> } } }");
   });
   it("targets the scheme mode when it has another name", async () => {
     const m = await run({ modes: { appearance: { values: ["day", "night"], default: "day", scheme: { day: "light", night: "dark" } } }, colors: { text: { day: "#111111", night: "#eeeeee" }, ink: { light: "#000000", dark: "#ffffff" } } });

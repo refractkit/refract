@@ -304,7 +304,7 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
       } else if (childrenOf(r.target).length > 0 && !kindOf.has(r.target) && !only.has(r.target)) {
         const pair = modePairOf(childrenOf(r.target), modeSets);
         const t = pair && modePairText(r.target, pair);
-        out.push(t ? msg("ref.group", at, `${q(r.target)} has no value of its own: ${t.problem}`, t.fix) : msg("ref.group", at, `${q(r.target)} has no value of its own, only ${childrenOf(r.target).length === 1 ? "the child" : "children"} ${list(childrenOf(r.target))}`, `read one of them (${r.target}.${childrenOf(r.target)[0]!}), or give ${r.target} a base`));
+        out.push(t ? msg("ref.group", at, `${q(r.target)} has no value of its own: its children ${t.children}`, `${t.fix}, or read one of them (${r.target}.${pair!.v[0]!})`) : msg("ref.group", at, `${q(r.target)} has no value of its own, only ${childrenOf(r.target).length === 1 ? "the child" : "children"} ${list(childrenOf(r.target))}`, `read one of them (${r.target}.${childrenOf(r.target)[0]!}), or give ${r.target} a base`));
       }
       else unknownToken(r.target, at);
     } else if (r.kind === "mixin" && !hasPath(facts, r.target, false)) {
