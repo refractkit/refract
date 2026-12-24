@@ -164,7 +164,9 @@ build, which `refract dev` runs on every save.
 
 ## Your first component, a little further
 
-The button from getting started, with a hover on both kinds and a disabled look:
+The button from getting started, with a hover on both kinds and a disabled look. The solid hover reads the ladder's
+`700`; the seed lands on the shade nearest its own lightness, so with a darker brand `700` can be the seed itself and
+the hover would not show: then read `800`, or follow the seed with [a shift](#a-hover-for-any-brand-colour).
 
 ```ts theme
 import { ref } from "@refractkit/core";
