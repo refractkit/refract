@@ -165,9 +165,10 @@ build, which `refract dev` runs on every save.
 ## Your first component, a little further
 
 The button from getting started, with a hover on both kinds and a disabled look, in `apply`: `hover:` and `disabled:`
-put a word under that state. The solid hover reads the ladder's `700`; the seed lands on the shade nearest its own
-lightness, so with a darker brand `700` can be the seed itself and the hover would not show: then read `800`, or follow
-the seed with [a shift](#a-hover-for-any-brand-colour).
+put a word under that state. The disabled look is two light shades of the ladder. The solid hover reads the ladder's
+`800`; the seed lands on the shade nearest its own lightness, often `700`, so `800` is darker than a mid brand. With a
+very dark brand `800` can be the seed itself and the hover would not show: then read `900`, or follow the seed with
+[a shift](#a-hover-for-any-brand-colour).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -177,10 +178,10 @@ export default {
   layout: { spacing: { sm: 8, md: 16 } },
   components: {
     button: {
-      apply: "py-sm px-md border-none disabled:opacity-[0.5]",
+      apply: "py-sm px-md border-none disabled:bg-brand-100 disabled:text-brand-400",
       axes: {
         kind: {
-          solid: { apply: "bg-brand text-surface hover:bg-brand-700" },
+          solid: { apply: "bg-brand text-surface hover:bg-brand-800" },
           soft: { apply: "bg-brand-50 text-brand-700 hover:bg-brand-100" },
         },
       },
@@ -189,8 +190,8 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-`opacity-[0.5]` is an arbitrary value: square brackets hold a literal the theme has no token for. Add
-`effects: { opacity: { disabled: 0.5 } }` to the theme and write `disabled:opacity-disabled` to name it instead.
+For a faded look instead, write `disabled:opacity-[0.5]`: square brackets hold a literal the theme has no token for.
+Add `effects: { opacity: { disabled: 0.5 } }` to the theme and write `disabled:opacity-disabled` to name it instead.
 
 For rounded corners, add `borders: { radius: { md: 8 } }` to the theme and `rounded-md` to the button's `apply`.
 
@@ -212,7 +213,7 @@ export default {
         kind: {
           solid: {
             css: { background: ref("colors.brand"), color: ref("colors.surface") },
-            states: { hover: { css: { background: ref("colors.brand.700") } } },
+            states: { hover: { css: { background: ref("colors.brand.800") } } },
           },
           soft: {
             css: { background: ref("colors.brand.50"), color: ref("colors.brand.700") },
@@ -220,7 +221,7 @@ export default {
           },
         },
       },
-      states: { disabled: { css: { opacity: 0.5 } } },
+      states: { disabled: { css: { background: ref("colors.brand.100"), color: ref("colors.brand.400") } } },
     },
   },
 } satisfies RawThemeInput;
