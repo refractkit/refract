@@ -54,8 +54,8 @@ interface Resolved {
   live: boolean;
 }
 
-/** A `join` of written CSS and references (`calc(-1 * ` + a token + `)`): the references as the values the model gives them, and a `calc()` of one product folded to its result (`calc(-1 * 1px)` is `-1px`); any other calc stays as the substituted text (a number written `1e1` is not folded). Undefined when a part is neither. */
-function joined(args: readonly Expr[], model: ThemeModel, core: Core, n: Names): Resolved | undefined {
+/** A `join` of written CSS and references (`calc(-1 * ` + a token + `)`): the references as the values the model gives them, and a `calc()` of one operation folded to its result (`calc(-1 * 1px)` is `-1px`, `calc(1px + 1px)` is `2px`); any other calc stays as the substituted text (a number written `1e1` is not folded). Undefined when a part is neither. */
+function joined(args: readonly Expr[], model: ThemeModel, core: Core, n: Names, depth = 0): Resolved | undefined {
   let text = "";
   let live = false;
   for (const a of args) {
@@ -66,14 +66,39 @@ function joined(args: readonly Expr[], model: ThemeModel, core: Core, n: Names):
       if (r === undefined) return undefined;
       text += r.text;
       live ||= r.live;
+    } else if (a.kind === "local") {
+      // a component variable moves (an axis, a state, a script sets it): its declared default, always `≈`
+      const r = localDefault(a.path, model, core, n, depth);
+      if (r === undefined) return undefined;
+      text += r.text;
+      live = true;
     } else return undefined;
   }
-  const number = "(-?\\d*\\.?\\d+)";
-  const unitAfter = new RegExp(`^calc\\(\\s*${number}\\s*\\*\\s*${number}([a-z%]*)\\s*\\)$`).exec(text);
-  const unitBefore = new RegExp(`^calc\\(\\s*${number}([a-z%]*)\\s*\\*\\s*${number}\\s*\\)$`).exec(text);
-  const [a, b, unit] = unitAfter !== null ? [unitAfter[1]!, unitAfter[2]!, unitAfter[3]!] : unitBefore !== null ? [unitBefore[1]!, unitBefore[3]!, unitBefore[2]!] : [];
-  if (a === undefined || b === undefined) return { text, live };
-  return { text: `${Math.round(Number(a) * Number(b) * 1e6) / 1e6}${unit ?? ""}`, live };
+  return { text: foldCalc(text) ?? text, live };
+}
+
+/** What a component variable (`{ local }`, `components.slider.from`) is declared as in the base context: the declaration of the rule with no condition, else the first rule that declares it, read as `leafOf` reads a value. Undefined when no rule declares it, or the declaration is no value core can read (the variable has no default). */
+function localDefault(path: string, model: ThemeModel, core: Core, n: Names, depth: number): Resolved | undefined {
+  if (depth > 4) return undefined;
+  const declared = model.rules.flatMap((r) => r.declarations.filter((d) => d.property === `--${path}`).map((d) => ({ d, base: Object.values(r.condition).every((v) => v === undefined) })));
+  const at = declared.find((x) => x.base) ?? declared[0];
+  if (at === undefined) return undefined;
+  const v = at.d.value;
+  return v.kind === "derive" && v.fn === "join" ? joined(v.args, model, core, n, depth + 1) : leafOf(v, model, core, n);
+}
+
+/** `calc(<n><u> <op> <n><u>)` of two plain numbers folded to its result: `*` with at most one unit, `/` by a unitless number, `+` and `-` over one unit (`calc(1px + 1px)` is `2px`). Undefined for any other calc (a number written `1e1`, mixed units, a nested function). */
+function foldCalc(text: string): string | undefined {
+  const m = /^calc\(\s*(-?\d*\.?\d+)([a-z%]*)\s*([*/+-])\s*(-?\d*\.?\d+)([a-z%]*)\s*\)$/.exec(text);
+  if (m === null) return undefined;
+  const [x, ux, op, y, uy] = [Number(m[1]), m[2]!, m[3]!, Number(m[4]), m[5]!];
+  let value: number;
+  let unit: string;
+  if (op === "*" && (ux === "" || uy === "")) [value, unit] = [x * y, ux + uy];
+  else if (op === "/" && uy === "" && y !== 0) [value, unit] = [x / y, ux];
+  else if ((op === "+" || op === "-") && ux === uy) [value, unit] = [op === "+" ? x + y : x - y, ux];
+  else return undefined;
+  return `${Math.round(value * 1e6) / 1e6}${unit}`;
 }
 
 /** What a toggle's leaf resolves to at the modes' defaults, from the model: a reference as the entry the model gives (a colour as the sheet prints it, a keyword, a length), a literal as written, a join as `joined`. Undefined for any other expression (core resolves none). */

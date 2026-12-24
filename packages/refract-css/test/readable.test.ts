@@ -201,6 +201,49 @@ describe("part toggles (`--_<prefix>-<component>-<part>-<property>`)", () => {
     const file = (await built())["theme.css"]!;
     expect(file).toContain("margin-inline-start: calc(-1 * var(--df-spacing-sm)); /* ≈ -8px */");
   });
+  it("a join that is a sum, a difference or a quotient folds too; mixed units stay as the substituted text", async () => {
+    const theme = {
+      format: 2,
+      layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } } },
+      components: { card: { css: { marginInlineStart: tokens`calc(1px + ${ref("layout.spacing.sm")})`, marginInlineEnd: tokens`calc(${ref("layout.spacing.md")} - 1px)`, paddingInline: tokens`calc(${ref("layout.spacing.md")} / 4)`, gap: tokens`calc(1em + ${ref("layout.spacing.sm")})` } } },
+    };
+    const file = (await run(theme, { readable: true }))["theme.css"]!;
+    expect(file).toContain("margin-inline-start: calc(1px + var(--df-spacing-sm)); /* = 9px */");
+    expect(file).toContain("margin-inline-end: calc(var(--df-spacing-md) - 1px); /* = 15px */");
+    expect(file).toContain("padding-inline: calc(var(--df-spacing-md) / 4); /* = 4px */");
+    expect(file).toContain("gap: calc(1em + var(--df-spacing-sm)); /* = calc(1em + 8px) */");
+  });
+});
+
+describe("a join over a component variable (Q1366)", () => {
+  const theme = (vars: R, extra: R = {}): R => ({
+    format: 2,
+    components: {
+      slider: {
+        parts: { root: { vars, css: { width: tokens`calc(${{ local: "to" }} - ${{ local: "from" }})`, insetInlineEnd: tokens`calc(${{ local: "gap" }} / -4)` }, ...extra } },
+      },
+    },
+  });
+  it("a local with a default reads `≈` over the default, folded", async () => {
+    const file = (await run(theme({ from: "0%", to: "10%", gap: "6px" }), { readable: true }))["theme.css"]!;
+    expect(file).toContain("width: calc(var(--df-slider-to) - var(--df-slider-from)); /* ≈ 10% */");
+    expect(file).toContain("inset-inline-end: calc(var(--df-slider-gap) / -4); /* ≈ -1.5px */");
+  });
+  it("an axis-varied local reads the base value, not an axis value", async () => {
+    const t = {
+      format: 2,
+      components: { av: { axes: { size: { $default: "sm", sm: { vars: { gap: "8px" } }, md: { vars: { gap: "10px" } } } }, parts: { root: { vars: { gap: "6px" }, css: { insetInlineEnd: tokens`calc(${{ local: "gap" }} / -4)` } } } } },
+    };
+    expect((await run(t, { readable: true }))["theme.css"]).toContain("inset-inline-end: calc(var(--df-av-gap) / -4); /* ≈ -1.5px */");
+  });
+  it("a local no part sets is a build error (ref.local-unset), so a read always has a declared default to print", async () => {
+    const t = { format: 2, components: { sl: { parts: { root: { vars: { other: "1px" }, css: { width: tokens`calc(${{ local: "to" }} - 1px)` } } } } } };
+    const r = await build(t as never, { prefix: "df", adapters: [{ use: "css", readable: true }] } as never, { adapters: { css } } as never);
+    expect(r.messages.some((m) => m.code === "ref.local-unset")).toBe(true);
+  });
+  it("off, the bytes are as before", async () => {
+    expect(await run(theme({ from: "0%", to: "10%", gap: "6px" }))).toEqual(await run(theme({ from: "0%", to: "10%", gap: "6px" }), { readable: false }));
+  });
 });
 
 describe("what is not commented", () => {
