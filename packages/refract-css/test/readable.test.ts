@@ -17,8 +17,8 @@ const run = async (theme: R, adapter: R = {}, prefix = "df", config: R = {}) => 
   return (r.outputs["css"] ?? {}) as Record<string, string>;
 };
 /** What `readable` adds, and nothing else: a trailing ` /* = … *\/` or ` /* ≈ … *\/` on a declaration line. */
-const stripNotes = (text: string): string => text.replace(/ \/\* [=≈] [^*]+ \*\//g, "");
-const NOTE = /\/\* [=≈] [^*]+ \*\//;
+const stripNotes = (text: string): string => text.replace(/ \/\* [=≈] [^\n]*? \*\//g, "");
+const NOTE = /\/\* [=≈] [^\n]*? \*\//;
 /** The block of a selector: its text between the braces (the selector is written once in the file). */
 const blockOf = (file: string, selector: string): string => {
   const at = file.indexOf(`${selector} {`);
@@ -215,34 +215,69 @@ describe("part toggles (`--_<prefix>-<component>-<part>-<property>`)", () => {
   });
 });
 
-describe("a join over a component variable (Q1366)", () => {
-  const theme = (vars: R, extra: R = {}): R => ({
-    format: 2,
-    components: {
-      slider: {
-        parts: { root: { vars, css: { width: tokens`calc(${{ local: "to" }} - ${{ local: "from" }})`, insetInlineEnd: tokens`calc(${{ local: "gap" }} / -4)` }, ...extra } },
-      },
-    },
+describe("a join over a component variable (Q1366, amended)", () => {
+  const read = (extra: R) => ({ format: 2, components: extra });
+  it("a local reads its default and names it: `= value at --var: default`", async () => {
+    const t = read({ slider: { parts: { root: { vars: { from: "0%", to: "10%", gap: "6px" }, css: { width: tokens`calc(${{ local: "to" }} - ${{ local: "from" }})`, insetInlineEnd: tokens`calc(${{ local: "gap" }} / -4)` } } } } });
+    const file = (await run(t, { readable: true }))["theme.css"]!;
+    expect(file).toContain("width: calc(var(--df-slider-to) - var(--df-slider-from)); /* = 10% at --df-slider-to: 10%, --df-slider-from: 0% */");
+    expect(file).toContain("inset-inline-end: calc(var(--df-slider-gap) / -4); /* = -1.5px at --df-slider-gap: 6px */");
   });
-  it("a local with a default reads `≈` over the default, folded", async () => {
-    const file = (await run(theme({ from: "0%", to: "10%", gap: "6px" }), { readable: true }))["theme.css"]!;
-    expect(file).toContain("width: calc(var(--df-slider-to) - var(--df-slider-from)); /* ≈ 10% */");
-    expect(file).toContain("inset-inline-end: calc(var(--df-slider-gap) / -4); /* ≈ -1.5px */");
+  it("the reading part's own declaration wins over another part's", async () => {
+    const t = read({ s: { parts: { root: { vars: { to: "1px" } }, thumb: { vars: { to: "5px" }, css: { width: tokens`calc(${{ local: "to" }} * 2)` } } } } });
+    expect((await run(t, { readable: true }))["theme.css"]).toContain("width: calc(var(--df-s-to) * 2); /* = 10px at --df-s-to: 5px */");
   });
-  it("an axis-varied local reads the base value, not an axis value", async () => {
-    const t = {
-      format: 2,
-      components: { av: { axes: { size: { $default: "sm", sm: { vars: { gap: "8px" } }, md: { vars: { gap: "10px" } } } }, parts: { root: { vars: { gap: "6px" }, css: { insetInlineEnd: tokens`calc(${{ local: "gap" }} / -4)` } } } } },
-    };
-    expect((await run(t, { readable: true }))["theme.css"]).toContain("inset-inline-end: calc(var(--df-av-gap) / -4); /* ≈ -1.5px */");
+  it("an axis `$default` that sets the variable wins over the base", async () => {
+    const t = read({ av: { axes: { size: { $default: "sm", sm: { vars: { gap: "8px" } }, md: { vars: { gap: "10px" } } } }, parts: { root: { vars: { gap: "6px" }, css: { insetInlineEnd: tokens`calc(${{ local: "gap" }} / -4)` } } } } });
+    expect((await run(t, { readable: true }))["theme.css"]).toContain("inset-inline-end: calc(var(--df-av-gap) / -4); /* = -2px at --df-av-gap: 8px */");
+  });
+  it("an axis default that sets nothing leaves the base", async () => {
+    const t = read({ av: { axes: { size: { $default: "xs", xs: {}, md: { vars: { gap: "10px" } } } }, parts: { root: { vars: { gap: "6px" }, css: { insetInlineEnd: tokens`calc(${{ local: "gap" }} / -4)` } } } } });
+    expect((await run(t, { readable: true }))["theme.css"]).toContain("/* = -1.5px at --df-av-gap: 6px */");
+  });
+  it("a variable only a state sets has no value at rest: no note", async () => {
+    const t = read({ h: { parts: { root: { states: { hover: { vars: { to: "9px" } } }, css: { width: tokens`calc(${{ local: "to" }} * 2)` } } } } });
+    const file = (await run(t, { readable: true }))["theme.css"]!;
+    expect(file).toContain("width: calc(var(--df-h-to) * 2);");
+    expect(file).not.toMatch(NOTE);
+  });
+  it("a variable a mode varies has no note (the value depends on the mode)", async () => {
+    const t = { format: 2, modes: { tone: ["a", "b"] }, components: { m: { parts: { root: { vars: { to: "1px" }, when: [{ if: { mode: { tone: "b" } }, vars: { to: "3px" } }], css: { width: tokens`calc(${{ local: "to" }} * 2)` } } } } } };
+    const file = (await run(t, { readable: true }))["theme.css"]!;
+    expect(file).toContain("width: calc(var(--df-m-to) * 2);");
+    expect(file).not.toMatch(/--df-m-to\) \* 2\); \/\*/);
   });
   it("a local no part sets is a build error (ref.local-unset), so a read always has a declared default to print", async () => {
     const t = { format: 2, components: { sl: { parts: { root: { vars: { other: "1px" }, css: { width: tokens`calc(${{ local: "to" }} - 1px)` } } } } } };
     const r = await build(t as never, { prefix: "df", adapters: [{ use: "css", readable: true }] } as never, { adapters: { css } } as never);
     expect(r.messages.some((m) => m.code === "ref.local-unset")).toBe(true);
   });
-  it("off, the bytes are as before", async () => {
-    expect(await run(theme({ from: "0%", to: "10%", gap: "6px" }))).toEqual(await run(theme({ from: "0%", to: "10%", gap: "6px" }), { readable: false }));
+  it("off, the bytes are the notes-stripped readable sheet", async () => {
+    const t = read({ slider: { parts: { root: { vars: { from: "0%", to: "10%" }, css: { width: tokens`calc(${{ local: "to" }} - ${{ local: "from" }})`, marginInlineStart: tokens`calc(1px + ${ref("layout.spacing.sm")})` } } } } });
+    const theme = { ...t, layout: { spacing: { base: 4, scale: { sm: 2 } } } };
+    const on = (await run(theme, { readable: true }))["theme.css"]!;
+    expect(on).toMatch(NOTE);
+    expect(stripNotes(on)).toBe((await run(theme))["theme.css"]);
+  });
+});
+
+describe("joins outside a math function, and the folding edges", () => {
+  const sheet = async (css: R): Promise<string> => (await run({ format: 2, layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } } }, components: { c: { css } } }, { readable: true }))["theme.css"]!;
+  it("a join with a token prints its substituted value whatever the function", async () => {
+    const file = await sheet({ gridTemplateColumns: tokens`repeat(7, ${ref("layout.spacing.md")})`, backdropFilter: tokens`blur(${ref("layout.spacing.sm")})`, borderWidth: tokens`0 ${ref("layout.spacing.sm")} ${ref("layout.spacing.sm")} 0` });
+    expect(file).toContain("grid-template-columns: repeat(7, var(--df-spacing-md)); /* = repeat(7, 16px) */");
+    expect(file).toContain("backdrop-filter: blur(var(--df-spacing-sm)); /* = blur(8px) */");
+    expect(file).toContain("border-width: 0 var(--df-spacing-sm) var(--df-spacing-sm) 0; /* = 0 8px 8px 0 */");
+  });
+  it("every calc of one operation inside the note folds", async () => {
+    const file = await sheet({ width: tokens`min(calc(${ref("layout.spacing.sm")} * 2), calc(1px + 1px))` });
+    expect(file).toContain("/* = min(16px, 2px) */");
+  });
+  it("+ and - need white space around them (CSS): calc(x -1px) and calc(x-1px) stay as text", async () => {
+    const file = await sheet({ marginInlineStart: tokens`calc(${ref("layout.spacing.sm")} -1px)`, marginInlineEnd: tokens`calc(${ref("layout.spacing.sm")}-1px)`, marginTop: tokens`calc(${ref("layout.spacing.sm")} - -1px)` });
+    expect(file).toContain("/* = calc(8px -1px) */");
+    expect(file).toContain("/* = calc(8px-1px) */");
+    expect(file).toContain("margin-top: calc(var(--df-spacing-sm) - -1px); /* = 9px */");
   });
 });
 

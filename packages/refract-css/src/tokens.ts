@@ -108,8 +108,8 @@ export function resolvedText(e: ValueEntry | undefined, n: Names): string | unde
 
 /** A printed value that is an expression: a function the adapter writes (`calc`, `round`, `clamp`, `min`, `max`, a colour derivation `oklch(from …)`). A toggle expression is known where it is built. */
 export const EXPRESSION = /(?<![\w-])(?:calc|round|pow|clamp|min|max|color-mix)\(|\boklch\(from /;
-/** The `readable` comment after a declaration (ADR 0010 "Readable print", Q1043): after the semicolon, on the same line. A value that is already what is printed (a written `min(100%, 72rem)` string) says nothing more, so it gets none. */
-export const readableNote = (value: string, printed: string, approx = false): string => (value === printed ? "" : ` /* ${approx ? "≈" : "="} ${value} */`);
+/** The `readable` comment after a declaration (ADR 0010 "Readable print", Q1043): after the semicolon, on the same line. A value that is already what is printed (a written `min(100%, 72rem)` string) says nothing more, so it gets none; a value read at component variables names them (` at --x: 6px`, Q1366). */
+export const readableNote = (value: string, printed: string, approx = false, inputs: readonly string[] = []): string => (value === printed ? "" : ` /* ${approx ? "≈" : "="} ${value}${inputs.length > 0 ? ` at ${inputs.join(", ")}` : ""} */`);
 /** Whether the entry's value is computed from a live seed (a live scale step, a live colour or derivation): its comment reads `≈` (Q1049). */
 export const isLive = (e: ValueEntry | undefined): boolean => e?.print === "expression" && e.derivation !== undefined && e.derivation.kind !== "struct";
 

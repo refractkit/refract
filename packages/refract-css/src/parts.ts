@@ -5,7 +5,7 @@ import { componentVarName, mixinVarName, partVarName } from "@theme-registry/ref
 import type { Core, Declaration, Expr, Rule, ThemeModel, Varying } from "@theme-registry/refract/adapter";
 import { exprText } from "./expression.js";
 import type { Names } from "./expression.js";
-import { defaultOf, EXPRESSION, isLive, readableNote, resolvedText, seedUnitOf, toggleExpression } from "./tokens.js";
+import { defaultOf, isLive, readableNote, resolvedText, seedUnitOf, toggleExpression } from "./tokens.js";
 import type { ModeRef } from "./tokens.js";
 
 /**
@@ -48,16 +48,23 @@ const nameOf = (property: string): string => {
   return p[1] === "mixins" ? `${p[2]}-${p.slice(3).join("-")}` : p.slice(2).join("-");
 };
 
-/** What a `readable` comment says: the text, and whether it is computed from a live seed (`≈`, Q1049). */
+/** What a `readable` comment says: the text, whether it is computed from a live seed (`≈`, Q1049), and the component variables it was read at (`--df-avatar-status: 6px`: the note then names its inputs, Q1366). */
 interface Resolved {
   text: string;
   live: boolean;
+  inputs?: readonly string[];
+}
+/** The part a join is read in: a component variable's own part is looked up first. */
+interface Reader {
+  owner: string;
+  part?: string;
 }
 
-/** A `join` of written CSS and references (`calc(-1 * ` + a token + `)`): the references as the values the model gives them, and a `calc()` of one operation folded to its result (`calc(-1 * 1px)` is `-1px`, `calc(1px + 1px)` is `2px`); any other calc stays as the substituted text (a number written `1e1` is not folded). Undefined when a part is neither. */
-function joined(args: readonly Expr[], model: ThemeModel, core: Core, n: Names, depth = 0): Resolved | undefined {
+/** A `join` of written CSS and references (`calc(-1 * ` + a token + `)`): the references as the values the model gives them, every `calc()` of one operation folded to its result (`calc(-1 * 1px)` is `-1px`, `calc(1px + 1px)` is `2px`); any other calc stays as the substituted text (a number written `1e1` is not folded). A component variable it reads is its default, named in `inputs`. Undefined when a part is neither. */
+function joined(args: readonly Expr[], model: ThemeModel, core: Core, n: Names, depth = 0, reader?: Reader): Resolved | undefined {
   let text = "";
   let live = false;
+  const inputs: string[] = [];
   for (const a of args) {
     const lit = a.kind === "literal" ? (a.value as unknown as { kind: string; text?: string }) : undefined;
     if (lit?.kind === "css" && typeof lit.text === "string") text += lit.text;
@@ -67,31 +74,60 @@ function joined(args: readonly Expr[], model: ThemeModel, core: Core, n: Names, 
       text += r.text;
       live ||= r.live;
     } else if (a.kind === "local") {
-      // a component variable moves (an axis, a state, a script sets it): its declared default, always `≈`
-      const r = localDefault(a.path, model, core, n, depth);
+      // a component variable moves (an axis, a state, a script sets it): the value read at its default, with the variable and its default named
+      const r = localDefault(a.path, model, core, n, depth, reader);
       if (r === undefined) return undefined;
       text += r.text;
-      live = true;
+      live ||= r.live;
+      const p = a.path.split(".");
+      inputs.push(...(r.inputs ?? []), `${propertyText(`--${a.path}`, p[1]!, n.prefix)}: ${r.text}`);
     } else return undefined;
   }
-  return { text: foldCalc(text) ?? text, live };
+  return { text: foldCalcs(text), live, ...(inputs.length > 0 && { inputs: [...new Set(inputs)] }) };
 }
 
-/** What a component variable (`{ local }`, `components.slider.from`) is declared as in the base context: the declaration of the rule with no condition, else the first rule that declares it, read as `leafOf` reads a value. Undefined when no rule declares it, or the declaration is no value core can read (the variable has no default). */
-function localDefault(path: string, model: ThemeModel, core: Core, n: Names, depth: number): Resolved | undefined {
+/**
+ * What a component variable (`{ local }`, `components.slider.from`) is declared as at the defaults (Q1366), read as `leafOf` reads a value. The declaration that holds there: the reading part's own, then the rule at an axis's `$default`, then the owner's base rule.
+ * A variable only a conditional rule declares (a state, a mode, a non-default axis value) has no value at rest, and one a mode varies has none here: no note (undefined).
+ */
+function localDefault(path: string, model: ThemeModel, core: Core, n: Names, depth: number, reader?: Reader): Resolved | undefined {
   if (depth > 4) return undefined;
-  const declared = model.rules.flatMap((r) => r.declarations.filter((d) => d.property === `--${path}`).map((d) => ({ d, base: Object.values(r.condition).every((v) => v === undefined) })));
-  const at = declared.find((x) => x.base) ?? declared[0];
+  const owner = model.context.axes;
+  const declared = model.rules.flatMap((r) => r.declarations.filter((d) => d.property === `--${path}`).map((d) => ({ r, d })));
+  if (declared.some(({ r }) => r.condition.mode !== undefined)) return undefined;
+  const kind = (r: Rule): "base" | "axis" | "other" => {
+    const keys = Object.entries(r.condition).filter(([, v]) => v !== undefined).map(([k]) => k);
+    if (keys.length === 0) return "base";
+    const axes = owner[r.owner.path] ?? {};
+    const at = r.condition.axis ?? {};
+    return keys.length === 1 && keys[0] === "axis" && Object.entries(at).every(([a, v]) => axes[a]?.default !== undefined && String(axes[a]!.default) === v) ? "axis" : "other";
+  };
+  const own = (r: Rule): boolean => reader !== undefined && r.owner.path === reader.owner && (r.part ?? "root") === (reader.part ?? "root");
+  const rank = (x: { r: Rule }): number => (own(x.r) ? 0 : 2) + (kind(x.r) === "axis" ? 0 : 1);
+  const live = declared.filter(({ r }) => kind(r) !== "other").sort((a, b) => rank(a) - rank(b) || b.r.order - a.r.order);
+  const at = live[0];
   if (at === undefined) return undefined;
   const v = at.d.value;
-  return v.kind === "derive" && v.fn === "join" ? joined(v.args, model, core, n, depth + 1) : leafOf(v, model, core, n);
+  const inner: Reader = { owner: at.r.owner.path, ...(at.r.part !== undefined && { part: at.r.part }) };
+  return v.kind === "derive" && v.fn === "join" ? joined(v.args, model, core, n, depth + 1, inner) : leafOf(v, model, core, n);
 }
 
-/** `calc(<n><u> <op> <n><u>)` of two plain numbers folded to its result: `*` with at most one unit, `/` by a unitless number, `+` and `-` over one unit (`calc(1px + 1px)` is `2px`). Undefined for any other calc (a number written `1e1`, mixed units, a nested function). */
+/** Every `calc()` of one operation inside a text folded to its result, innermost first (`color-mix(…, calc(0.6 * 100%), …)` reads `… 60%, …`). */
+function foldCalcs(text: string): string {
+  let out = text;
+  for (let i = 0; i < 8; i++) {
+    const next = out.replace(/calc\([^()]*\)/g, (m) => foldCalc(m) ?? m);
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+/** `calc(<n><u> <op> <n><u>)` of two plain numbers folded to its result: `*` with at most one unit, `/` by a unitless number, `+` and `-` over one unit and with white space on both sides (CSS needs it: `calc(1px -1px)` is invalid and stays as written). Undefined for any other calc (a number written `1e1`, mixed units, a nested function). */
 function foldCalc(text: string): string | undefined {
-  const m = /^calc\(\s*(-?\d*\.?\d+)([a-z%]*)\s*([*/+-])\s*(-?\d*\.?\d+)([a-z%]*)\s*\)$/.exec(text);
+  const m = /^calc\(\s*(-?\d*\.?\d+)([a-z%]*)(?:\s*([*/])\s*|\s+([+-])\s+)(-?\d*\.?\d+)([a-z%]*)\s*\)$/.exec(text);
   if (m === null) return undefined;
-  const [x, ux, op, y, uy] = [Number(m[1]), m[2]!, m[3]!, Number(m[4]), m[5]!];
+  const [x, ux, op, y, uy] = [Number(m[1]), m[2]!, (m[3] ?? m[4])!, Number(m[5]), m[6]!];
   let value: number;
   let unit: string;
   if (op === "*" && (ux === "" || uy === "")) [value, unit] = [x * y, ux + uy];
@@ -124,10 +160,10 @@ export function partDeclarations(rule: Rule, model: ThemeModel, core: Core, n: N
   const part = rule.part ?? "root";
   const prefix = n.prefix;
   // `readable`: after an expression's semicolon, the value it resolves to (Q1043); nothing when the model cannot give one
-  const note = (r: Resolved | undefined, printed: string): string => (n.readable !== true || r === undefined ? "" : readableNote(r.text, printed, r.live));
+  const note = (r: Resolved | undefined, printed: string): string => (n.readable !== true || r === undefined ? "" : readableNote(r.text, printed, r.live, r.inputs));
   const line = (d: Declaration): string[] => {
     const text = exprText(d.value, n);
-    return withPrefix(propertyText(d.property, component, prefix), text).map((l) => `${l}${note(d.value.kind === "derive" && d.value.fn === "join" && EXPRESSION.test(text) ? joined(d.value.args, model, core, n) : undefined, text)}`);
+    return withPrefix(propertyText(d.property, component, prefix), text).map((l) => `${l}${note(d.value.kind === "derive" && d.value.fn === "join" ? joined(d.value.args, model, core, n, 0, { owner: rule.owner.path, ...(rule.part !== undefined && { part: rule.part }) }) : undefined, text)}`);
   };
   // a global element's variable is named by the hash of its selector (`--_<prefix>-g-<hash>-<property>`, C27); `g` is a reserved component name, so it cannot meet a part's
   const name = (v: Varying, suffix: string): string => v.hash !== undefined ? partVarName("g", v.hash, nameOf(v.property), { prefix, ...(suffix !== "" && { condition: suffix }) }) : partVarName(component, part, nameOf(v.property), { prefix, ...(suffix !== "" && { condition: suffix }) });
