@@ -597,3 +597,152 @@ The steps follow the base in each mode: `--acme-spacing-md` is 24px, and 18px un
 `package: "@acme/theme"` in the config: the build writes a publishable package under `theme/out/manifest/`, and
 warns until you set its version. The check of each change against semver over its public names (classes,
 attributes, variables) comes later, with `refract diff`.
+
+## The second hour
+
+The forms below are the ones a second component, a second mode and a second width need. Each section is one example that builds on its own; merge its keys into your `theme.ts` as before.
+
+### A focus ring
+
+<a id="rule-focus-ring"></a>
+`outline-<n>` is a width in px, `outline-offset-<n>` an offset in px, and `outline-solid`, `outline-dashed`, `outline-dotted`, `outline-double` and `outline-none` are the styles. A width word also sets `outline-style: solid`, so the ring is three words under `focus-visible:`:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
+  layout: { spacing: { sm: 8, md: 16 } },
+  components: {
+    button: {
+      apply: "py-sm px-md border-none bg-brand text-surface focus-visible:outline-2 focus-visible:outline-brand-500 focus-visible:outline-offset-2",
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+<a id="rule-outline-style"></a>
+The implied `solid` is added only when the part sets no outline style anywhere: write `outline-dashed` (or `outlineStyle` in `css`) and that wins, in any order. The `outline` shorthand in `css` does not count as a style: write `outlineStyle`.
+
+### Two axes together
+
+<a id="rule-when-compound"></a>
+`when` is a list of rules, each with an `if` and the paint to add when it holds. An `if` with two axes holds when both values are chosen, and `axis` can sit beside `state` in the same `if`:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
+  layout: { spacing: { sm: 8, md: 16, lg: 24 } },
+  components: {
+    button: {
+      apply: "py-sm px-md border-none",
+      axes: {
+        kind: { solid: { apply: "bg-brand text-surface" }, soft: { apply: "bg-brand-50 text-brand-700" } },
+        size: { md: { apply: "px-md" }, lg: { apply: "px-lg" } },
+      },
+      when: [
+        { if: { axis: { kind: "solid", size: "lg" } }, apply: "py-md" },
+        { if: { axis: { kind: "solid" }, state: "hover" }, apply: "bg-brand-800" },
+      ],
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+### A parent's state on a child part
+
+<a id="rule-within"></a>
+A part reads the state of another part of the same component with `within`: `part` names the other part and `state` its state. The card's title turns brand coloured while the card has the pointer over it or focus inside it:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
+  layout: { spacing: { sm: 8, md: 16 } },
+  components: {
+    card: {
+      parts: {
+        root: { apply: "p-md bg-surface" },
+        title: {
+          apply: "mb-sm",
+          when: [{ if: { within: { part: "root", state: { any: ["hover", "focusWithin"] } } }, apply: "text-brand-700" }],
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+<a id="rule-state-list"></a>
+A list of states in one key means all of them at once: `state: ["hover", "focusWithin"]` is "hover and focus inside at the same time", and the build warns (`check.state-list-both`). For either, write `state: { any: [...] }` as above. If both at once is what you mean, turn the message off with `messages: { "check.state-list-both": "off" }` in the config.
+
+### `apply` in parts, states, widths and rules
+
+<a id="rule-apply-everywhere"></a>
+`apply` works in every place `css` does: in a part, in a `states` entry, in an `at` entry and in a `when` rule.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
+  layout: { spacing: { sm: 8, md: 16, lg: 32 } },
+  components: {
+    card: {
+      parts: {
+        root: {
+          apply: "p-md bg-surface",
+          states: { hover: { apply: "bg-brand-50" } },
+          at: { "700px": { apply: "p-lg" } },
+        },
+        title: { apply: "mb-sm" },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+### Steps that change in a mode
+
+<a id="rule-group-mode-table"></a>
+A group of named steps takes one `modes` table for all of them; each key under a mode value is a step of the group:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  layout: { spacing: { xs: 4, sm: 8, md: 16, modes: { density: { compact: { xs: 2, sm: 4, md: 8 } } } } },
+} satisfies RawThemeInput;
+```
+
+It is the same as a `modes` table on each step. A cell written in both places is an error (`build.token-cell-twice`). A group table entry holds a value for each step and nothing else: `at`, `when` and nested `modes` go in the step's own table. Flat colours at the root of `colors` cannot use a group table.
+
+<a id="rule-scale-shorter"></a>
+When the steps are one base and a ratio, the [base and scale](#a-second-mode-density) is the shorter way: one `base` in the mode, and the steps follow. Use the group table when the steps are your own numbers.
+
+### Widths: the standard set and `md:`
+
+<a id="rule-standard-breakpoints"></a>
+A theme with no `breakpoints` has the standard set: `sm` 640, `md` 768, `lg` 1024, `xl` 1280, `2xl` 1536 (px, from that width up). The `at` key and the `md:` prefix in `apply` read it the same way:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  typography: { fontSize: { lg: 20, xl: 24 } },
+  components: {
+    heading: {
+      apply: "text-lg md:text-xl",
+      at: { lg: { css: { letterSpacing: "0.02em" } } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+With no declared breakpoints `md:` is that breakpoint, so when a mode has a value named `md` (a mode `size` with `sm`, `md`, `lg`), the prefix in `apply` that means the mode is written `size=md:` and a bare `md:` is the width.
+
+<a id="rule-media-no-var"></a>
+A media query in a CSS file cannot read a variable: write the width there (`md` is 768px), or put the rule in the theme with `at` or `md:`, which share one value.
