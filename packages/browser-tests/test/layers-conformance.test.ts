@@ -88,33 +88,84 @@ describe.each(ENGINES)("layers conformance, an infinite animation on a part, %s"
     expect(hits.n).toBeGreaterThan(0);
     expect(layerLines(r)).toEqual([]);
     expect(r.counts["checks"]).toBeGreaterThan(0);
+    expect(r.counts["note:infinite animations cancelled before the read (their properties read at the cascade value)"]).toBeGreaterThan(0);
   });
 });
 
-describe.each(ENGINES)("layers conformance, a hover state on an element with no box, %s", (engine) => {
-  it("is counted as skipped, not a timeout", async () => {
-    const theme = { format: 2, components: { c: { parts: { root: { css: { paddingLeft: "1px" }, states: { hover: { css: { paddingLeft: "2px" } } } } } } } };
+describe.each(ENGINES)("layers conformance, a hover rule on a part with no height of its own, %s", (engine) => {
+  const theme = { format: 2, components: { c: { parts: { root: { css: { paddingLeft: "1px", color: "rgb(1, 2, 3)" }, states: { hover: { css: { color: "rgb(9, 9, 9)" } } } } } } } };
+  it("is read (the probe holds a text node, so it has a box)", async () => {
     const r = await layersConformance({ adapter: css, fixtures: [{ name: "nobox", theme }], run: layersRunner(engine) });
     expect(layerLines(r)).toEqual([]);
-    expect(r.counts["skipped:a pointer state (hover, active) on an element with no box: nothing to point at"]).toBeGreaterThan(0);
+    expect(Object.keys(r.counts).filter((k) => /pointer|no box/.test(k))).toEqual([]);
+  });
+  it("fails a wrong hover colour", async () => {
+    const hits = { n: 0 };
+    const r = await layersConformance({ adapter: mutated((_p, t) => `${t}\n.df-c:hover{color:rgb(7, 7, 7)}`, hits), fixtures: [{ name: "nobox", theme }], run: layersRunner(engine) });
+    expect(layerLines(r).some((l) => /hover/.test(l) && /color/.test(l))).toBe(true);
   });
 });
 
-describe.each(ENGINES)("layers conformance, border width keywords and a shorthand a longhand overrides, %s", (engine) => {
-  it("reads `medium` beside a border style of none as the engine does, and not an overridden shorthand", async () => {
+describe.each(ENGINES)("layers conformance, a focus-visible state on a div, %s", (engine) => {
+  const theme = { format: 2, components: { c: { parts: { root: { css: { paddingLeft: "1px" }, states: { focusVisible: { css: { paddingLeft: "4px" } } } } } } } };
+  it("is reached (the probe is made focusable) and read", async () => {
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "focus", theme }], run: layersRunner(engine) });
+    expect(layerLines(r)).toEqual([]); // an unreached state fails the run
+    expect(r.counts["checks"]).toBeGreaterThan(1);
+  });
+  it("fails a wrong focus-visible value", async () => {
+    const hits = { n: 0 };
+    const r = await layersConformance({ adapter: mutated((_p, t) => `${t}\n.df-c:focus-visible{padding-left:9px}`, hits), fixtures: [{ name: "focus", theme }], run: layersRunner(engine) });
+    expect(layerLines(r).some((l) => /focusVisible/.test(l))).toBe(true);
+  });
+});
+
+describe.each(ENGINES)("layers conformance, borders: keywords, per-side styles, px widths beside a style of none, an overridden shorthand, %s", (engine) => {
+  it("reads `medium` beside a style of none as the engine does, and not an overridden shorthand", async () => {
     const theme = { format: 2, components: { f: { axes: { boxed: [true] }, parts: { root: { css: { border: 0, borderWidth: "medium", display: "block" }, when: [{ if: { axis: { boxed: true } }, css: { borderWidth: "1px", borderStyle: "solid", borderColor: "rgb(1, 2, 3)" } }] } } } } };
     const r = await layersConformance({ adapter: css, fixtures: [{ name: "border", theme }], run: layersRunner(engine) });
     expect(layerLines(r)).toEqual([]);
-    expect(Object.keys(r.counts).some((k) => k.startsWith("skipped:a shorthand winner a longhand of the same part overrides"))).toBe(true);
+    expect(r.counts["note:a shorthand winner overridden by a longhand: not compared as itself, its other longhands read"]).toBeGreaterThan(0);
+  });
+  it("does not fail a correct sheet with a style on one side only, or a px width beside a style of none", async () => {
+    const theme = { format: 2, components: { f: { parts: { root: { css: { display: "block", borderStyle: "none none none solid", borderWidth: "medium" } }, other: { css: { display: "block", border: 0, borderTopWidth: "1px" } } } } } };
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "sides", theme }], run: layersRunner(engine) });
+    expect(layerLines(r)).toEqual([]);
+  });
+});
+
+describe.each(ENGINES)("layers conformance, a shorthand beside a name-alike property, %s", (engine) => {
+  const theme = { format: 2, components: { s: { parts: { root: { css: { flex: "1 1 0", flexDirection: "column", transform: "rotate(5deg)", transformOrigin: "left top" } } } } } };
+  it("a correct sheet passes", async () => {
+    expect(layerLines(await layersConformance({ adapter: css, fixtures: [{ name: "short", theme }], run: layersRunner(engine) }))).toEqual([]);
+  });
+  it("a wrong flex beside flexDirection, and a wrong transform beside transformOrigin, fail", async () => {
+    const hits = { n: 0 };
+    const r = await layersConformance({ adapter: mutated((_p, t) => `${t}\n.df-s{flex:2 1 0;transform:rotate(9deg)}`, hits), fixtures: [{ name: "short", theme }], run: layersRunner(engine) });
+    const lines = layerLines(r);
+    expect(lines.some((l) => /flex/.test(l))).toBe(true);
+    expect(lines.some((l) => /transform/.test(l))).toBe(true);
+  });
+  it("a shorthand that a longhand overrides still has its other longhands read", async () => {
+    const t = { format: 2, components: { s: { parts: { root: { css: { font: "12px serif", fontWeight: "700" } } } } } };
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "font", theme: t }], run: layersRunner(engine) });
+    expect(layerLines(r)).toEqual([]);
+    const hits = { n: 0 };
+    const bad = await layersConformance({ adapter: mutated((_p, x) => `${x}\n.df-s{font-size:20px}`, hits), fixtures: [{ name: "font", theme: t }], run: layersRunner(engine) });
+    expect(layerLines(bad).some((l) => /fontSize/.test(l))).toBe(true);
   });
 });
 
 describe.each(ENGINES)("layers conformance, values the layout decides, %s", (engine) => {
-  it("does not compare a percentage transform, an auto inset or grid tracks with a bare sibling", async () => {
-    const theme = { format: 2, components: { lay: { parts: { root: { css: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", position: "absolute", left: "10px", bottom: "auto", transform: "translateX(-50%)", width: "20px", height: "7px" } } } } } };
+  const theme = { format: 2, components: { fl: { parts: { root: { css: { display: "flex" } }, item: { css: { minWidth: "5px", maxHeight: "30px", width: "20px", bottom: "auto" } } } }, lay: { parts: { root: { css: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", position: "absolute", left: "10px", bottom: "auto", transform: "translateX(-50%)", width: "20px", height: "7px" } } } } } };
+  it("a correct sheet passes; only a percentage transform is not compared", async () => {
     const r = await layersConformance({ adapter: css, fixtures: [{ name: "layout", theme }], run: layersRunner(engine) });
     expect(layerLines(r)).toEqual([]);
-    expect(r.counts["skipped:a value that follows the layout (a size or offset the layout decides, a percentage of the own box, grid tracks): not comparable with a bare sibling"]).toBeGreaterThanOrEqual(3);
-    expect(r.counts["checks"]).toBeGreaterThan(0);
+    expect(Object.keys(r.counts).filter((k) => k.startsWith("skipped:") && r.counts[k]! > 0)).toEqual([expect.stringMatching(/^skipped:a % transform/)]);
+  });
+  it.each([["min-width on a flex item", ".df-fl-item{min-width:50px}", /minWidth/], ["max-height on a flex item", ".df-fl-item{max-height:3px}", /maxHeight/], ["width on a flex item", ".df-fl-item{width:200px}", /width/], ["grid tracks", ".df-lay{grid-template-columns:1fr 3fr}", /gridTemplateColumns/], ["an auto inset", ".df-lay{bottom:10px}", /bottom/]])("a wrong %s fails", async (_n, rule, re) => {
+    const hits = { n: 0 };
+    const r = await layersConformance({ adapter: mutated((_p, t) => `${t}\n${rule}`, hits), fixtures: [{ name: "layout", theme }], run: layersRunner(engine) });
+    expect(layerLines(r).some((l) => re.test(l))).toBe(true);
   });
 });

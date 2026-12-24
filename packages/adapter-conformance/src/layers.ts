@@ -36,6 +36,8 @@ export interface LayersProbe {
   props: Readonly<Record<string, string>>;
   /** camelCase property to its value kind (`color`, `length`, ...): a colour is compared within the token form's tolerance. */
   kinds: Readonly<Record<string, string>>;
+  /** A longhand read from a shorthand's literal that another winner overrode: `{ fontSize: ["font", "12px/1 serif"] }`. The longhand is in `props` and `kinds` too. */
+  via?: Readonly<Record<string, readonly [string, string]>>;
 }
 export interface LayersPage {
   /** A whole HTML document: the printed CSS in a style element, the markup of every probe. */
@@ -51,6 +53,8 @@ export interface LayersReading {
   taken: boolean;
   /** Set when the reading cannot be compared in this page (a size the layout decides): counted under this reason, not compared. */
   skip?: string;
+  /** On the first reading of a probe: how many infinite animations the page cancelled before reading (counted in the report). */
+  cancelled?: number;
 }
 export interface LayersObservation extends LayersReading {
   id: string;
@@ -117,7 +121,7 @@ export interface LayersReport {
 }
 export const layerLines = (r: LayersReport): string[] => r.failures.map((f) => `${f.fixture} ${f.probe}${f.prop ? ` ${f.prop}` : ""}: ${f.message}`);
 
-interface ManifestPart { className: string; element?: string; instance?: string | null; requires?: { within?: string }; styles?: { states?: string[] } }
+interface ManifestPart { className: string; element?: string; instance?: string | null; requires?: { within?: string }; styles?: { states?: string[]; properties?: Record<string, unknown> } }
 interface Manifest {
   components?: Record<string, { parts: Record<string, ManifestPart>; axes?: Record<string, { attribute: string; values: string[]; default: string; parts: string[] }> }>;
   scopes?: Record<string, { attributes: Record<string, string> }>;
@@ -130,6 +134,15 @@ const NATIVE_DISABLED = new Set(["button", "input", "select", "textarea", "field
 const VOID = new Set(["img", "input", "br", "hr"]);
 /** The manifest spells a state in kebab case (`focus-visible`), the model in camel case (`focusVisible`). */
 const camel = (s: string): string => s.replace(/-([a-z])/g, (_m, c: string) => c.toUpperCase());
+/** Shorthands that the model keeps as winners beside the longhands that override them, with the longhands they set (the `kind` is how a value is compared). Not a name prefix: `flexDirection` is not a longhand of `flex`. */
+const SHORTHANDS: Record<string, { name: string; kind: string }[]> = {
+  flex: ["flexGrow", "flexShrink", "flexBasis"].map((name) => ({ name, kind: "other" })),
+  font: ["fontStyle", "fontWeight", "fontStretch", "fontSize", "lineHeight", "fontFamily"].map((name) => ({ name, kind: "other" })),
+  border: ["Top", "Right", "Bottom", "Left"].flatMap((s) => ["Width", "Style", "Color"].map((p) => ({ name: `border${s}${p}`, kind: p === "Color" ? "color" : "other" }))),
+  background: [{ name: "backgroundColor", kind: "color" }, ...["backgroundImage", "backgroundRepeat", "backgroundSize", "backgroundPosition"].map((name) => ({ name, kind: "other" }))],
+  gap: ["rowGap", "columnGap"].map((name) => ({ name, kind: "other" })),
+  transition: ["transitionProperty", "transitionDuration", "transitionTimingFunction", "transitionDelay"].map((name) => ({ name, kind: "other" })),
+};
 const px = (n: number): string => `${Math.round(n * 1e4) / 1e4}px`;
 
 /** A model value as CSS text; a structured value (a shadow) is spelled by `spellShadow`. A time is held in ms (ADR 0008 decision 3): a number on a duration or a delay is milliseconds. */
@@ -260,8 +273,18 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
       // a rule the oracle does not model (`within` with `has`, a conditioned mixin entry; `uncovered()`): the model would say it holds or not by guess, so the part is not read
       try {
         const gaps = uncovered(model, qualified);
-        if (gaps.length > 0) { skip(`a part the oracle does not fully model (${gaps[0]!.reason.startsWith("a within") ? "a within read with has" : "a conditioned mixin entry"}): not read`); continue; }
-      } catch { skip("a part the model holds no rules for (an empty part)"); continue; }
+        if (gaps.length > 0) {
+          const r = gaps[0]!.reason;
+          skip(`a part with ${r.startsWith("a within") ? "a within read with has" : r.startsWith("a conditioned entry of mixin") ? "a conditioned mixin entry" : r.slice(0, 60)} (the oracle does not model it): not read`);
+          continue;
+        }
+      } catch (e) {
+        // only a part that prints nothing and that the model has no rules for is empty; any other throw is a manifest and model that disagree
+        const printsNothing = Object.keys(part.styles?.properties ?? {}).length === 0 && (part.styles?.states ?? []).length === 0;
+        if (/^no part|no part "/.test((e as Error).message) && printsNothing) { skip("an empty part (no rules in the model, nothing printed)"); continue; }
+        report.failures.push({ fixture: fixture.name, ...(scope && { scope: scope.name }), part: qualified, context: {}, probe: qualified, message: `the manifest lists the part and the model query throws: ${(e as Error).message.split("\n")[0]}` });
+        continue;
+      }
       const within = part.requires?.within;
       if (part.requires !== undefined && Object.keys(part.requires).some((k) => k !== "within")) { skip("a part requiring more than within"); continue; }
       // the elements above the part: its root, and the part its `requires.within` names
@@ -329,7 +352,27 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
       }
 
       const cap = fixture.cellsPerPart;
-      const picked = cap !== undefined && cap >= 1 && cells.length > cap ? [...new Set(Array.from({ length: cap }, (_, k) => Math.round((k * (cells.length - 1)) / Math.max(1, cap - 1))))].map((i) => cells[i]!) : cells;
+      let picked = cells;
+      if (cap !== undefined && cap >= 1 && cells.length > cap) {
+        // the default context first; then the contexts that add something not read yet (each mode value, each OS binding, each axis value, each state, each pair of states, each emulation), in order; then the rest spread evenly up to the cap. The cover is kept even where it is larger than the cap.
+        const keysOf = (x: Cell): string[] => {
+          const k: string[] = [];
+          for (const l of x.levels) for (const [m, v] of Object.entries(l.modes)) k.push(`mode ${m}=${v}${l.onScope ? " on the scope" : ""}`);
+          if (x.os) k.push(`os ${x.os.mode}=${x.os.value}`);
+          for (const [a, v] of Object.entries(x.axes)) k.push(`axis ${a}=${v}`);
+          const st = x.states.map((t) => `${t.on}:${t.name}${t.native ? "(native)" : ""}`).sort();
+          for (const t of st) k.push(`state ${t}`);
+          if (st.length > 1) k.push(`states ${st.join("+")}`);
+          if (x.emulate) k.push(`emulate ${JSON.stringify(x.emulate)}`);
+          if (x.env) k.push(`env ${x.env}`);
+          return k;
+        };
+        const seenKeys = new Set<string>(keysOf(cells[0]!));
+        const take = new Set<number>([0]);
+        cells.forEach((x, i) => { const fresh = keysOf(x).filter((k) => !seenKeys.has(k)); if (fresh.length > 0) { fresh.forEach((k) => seenKeys.add(k)); take.add(i); } });
+        for (let k = 0; take.size < cap && k < cap; k++) take.add(Math.round((k * (cells.length - 1)) / Math.max(1, cap - 1)));
+        picked = [...take].sort((x, y) => x - y).map((i) => cells[i]!);
+      }
       if (picked.length < cells.length) skip(`contexts not read (cellsPerPart ${cap})`, cells.length - picked.length);
       for (const cell of picked) {
         const id = `${fixture.name}:${scope ? `${scope.name}:` : ""}${qualified}#${c.ids.n++}`;
@@ -361,14 +404,15 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
         if (unknown) { skip(`a state with no way to force it (${cell.states.map((s) => s.name).join(", ")})`); continue; }
         const close = [...chain].reverse().map((partName) => `</${comp.parts[partName]!.element ?? "div"}>`);
         interact.sort((x, y) => ["hover", "active", "focus"].indexOf(x.kind) - ["hover", "active", "focus"].indexOf(y.kind));
-        const html = wrap(open.join("") + close.join(""), cell.levels);
+        const html = wrap(open.join("") + (VOID.has(comp.parts[pname]!.element ?? "") ? "" : "x") + close.join(""), cell.levels); // one text node in the part, so it has a box a pointer can reach
 
         // the oracle
         const modesIn = { ...(cell.os && { [cell.os.mode]: modeValue(cell.os.mode, cell.os.value) }), ...foldModes(cell.levels) };
         const ctx: PartContext = {
           ...(Object.keys(modesIn).length > 0 && { modes: modesIn }),
           ...(Object.keys(axesOn(cell.axes, pname)).length > 0 && { axes: axesOn(cell.axes, pname) }),
-          ...(cell.states.some((s) => s.on === pname) && { states: cell.states.filter((s) => s.on === pname).map((s) => s.name) }),
+          // a pressed element is a hovered one: the pointer that presses it is over it, so the engine holds `hover` with `active` and the oracle reads both
+          ...(cell.states.some((s) => s.on === pname) && { states: [...new Set([...cell.states.filter((s) => s.on === pname).map((s) => s.name), ...(cell.states.some((s) => s.on === pname && s.name === "active") && vocab.has("hover") ? ["hover"] : [])])] }),
           ...(cell.env !== undefined && { env: [cell.env] }),
           ...(above.length > 0 && {
             ancestors: above.map((a) => ({
@@ -390,12 +434,19 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
           props[r.property] = lit;
           kinds[r.property] = v.kind;
         }
-        // a shorthand winner (`border: 0`) that a longhand of the same part overrides (`borderWidth` in a later entry) no longer says what the element computes: the longhands are read
-        for (const p of Object.keys(props)) if (Object.keys(props).some((q) => q !== p && q.startsWith(p) && /^[A-Z]/.test(q.slice(p.length)) && !/Radius|Collapse|Spacing/.test(q))) { delete props[p]; delete kinds[p]; skip(`a shorthand winner a longhand of the same part overrides (${p})`); }
+        // a shorthand winner (`border: 0`) that a longhand of the same part overrides no longer says what the element computes: it is not compared as itself, the longhands it still decides are read from its literal
+        const via: Record<string, readonly [string, string]> = {};
+        for (const [sh, longs] of Object.entries(SHORTHANDS)) {
+          if (props[sh] === undefined || !longs.some((l) => props[l.name] !== undefined)) continue;
+          const lit = props[sh]!;
+          delete props[sh]; delete kinds[sh];
+          c.report.counts["note:a shorthand winner overridden by a longhand: not compared as itself, its other longhands read"] = (c.report.counts["note:a shorthand winner overridden by a longhand: not compared as itself, its other longhands read"] ?? 0) + 1;
+          for (const l of longs) if (props[l.name] === undefined) { props[l.name] = lit; kinds[l.name] = l.kind; via[l.name] = [sh, lit]; }
+        }
         if (Object.keys(props).length === 0) { skip("a context with no spellable winner"); continue; }
         const g = groupOf(c, cell.emulate);
         g.markup.push(html);
-        g.probes.push({ id, label, part: qualified, ...(scope && { scope: scope.name }), context, props, kinds, ...(interact.length > 0 && { interact }) });
+        g.probes.push({ id, label, part: qualified, ...(scope && { scope: scope.name }), context, props, kinds, ...(Object.keys(via).length > 0 && { via }), ...(interact.length > 0 && { interact }) });
       }
     }
   }
@@ -484,6 +535,7 @@ export async function layersConformance({ adapter, instance = {}, fixtures, run,
         report.counts["probes"]! += g.probes.length;
         const seen = await run({ html, probes: g.probes, emulate: g.emulate });
         const got = new Map(seen.map((o) => [`${o.id}\u0000${o.prop}`, o]));
+        for (const o of seen) if (o.cancelled) report.counts["note:infinite animations cancelled before the read (their properties read at the cascade value)"] = (report.counts["note:infinite animations cancelled before the read (their properties read at the cascade value)"] ?? 0) + o.cancelled;
         for (const p of g.probes) {
           const fail = (prop: string | undefined, gotText: string | undefined, message: string): void => { report.failures.push({ fixture: fx.name, ...(p.scope && { scope: p.scope }), part: p.part, context: p.context, probe: p.label, ...(prop && { prop }), ...(gotText !== undefined && { got: gotText }), message }); };
           for (const prop of Object.keys(p.props)) {

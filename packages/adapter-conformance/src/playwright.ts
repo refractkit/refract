@@ -16,15 +16,21 @@ async function reach(p: Page, id: string, kind: Interaction): Promise<string | u
   const held = (): Promise<boolean> => p.evaluate(holdsInPage, [id, MATCH[kind]] as const);
   const target = p.locator(at(id));
   if (kind === "hover" || kind === "active") {
-    // a pointer needs a box to point at: an element with none (empty, display: none) cannot be hovered
-    const box = await target.boundingBox({ timeout: 5000 }).catch(() => null);
-    if (box === null || box.width === 0 || box.height === 0) return "nobox";
-    await target.hover({ timeout: 10000 });
+    // the probe holds a text node, so it has a box; one that still has none (display: none, a void element) cannot be pointed at: the state is unreached, which fails the run
+    try {
+      await target.hover({ timeout: 10000 });
+    } catch (e) {
+      return `the element cannot be pointed at (${(e as Error).message.split("\n")[0]})`;
+    }
     if (kind === "active") await p.mouse.down();
   }
   else {
     // `focus({ focusVisible: true })` first in every engine; then the keyboard, which an engine with its own idea of focus-visible needs
     await p.evaluate(([i]) => (document.querySelector(`[data-lc="${i}"]`) as HTMLElement).focus({ focusVisible: true } as FocusOptions), [id] as const);
+    if (!(await held())) {
+      // an element a press already focused (WebKit focuses a button with text on a mouse press) keeps that focus: blurred and focused again, focus-visible follows how focus came
+      await p.evaluate(([i]) => { const e = document.querySelector(`[data-lc="${i}"]`) as HTMLElement; if (document.activeElement === e) e.blur(); e.focus({ focusVisible: true } as FocusOptions); }, [id] as const);
+    }
     if (!(await held())) {
       await p.keyboard.press("Shift");
       await target.focus();
@@ -59,13 +65,23 @@ export function layersRunner(engine: Engine): LayersRunner {
       const out: LayersObservation[] = [];
       for (const probe of page.probes) {
         let unreached: string | undefined;
-        let noBox = false;
-        for (const i of probe.interact ?? []) {
-          const why = await reach(p, i.id, i.kind);
-          if (why === "nobox") { noBox = true; break; }
-          if (why !== undefined) { unreached = `${i.kind}: ${why}`; break; }
+        const wanted = probe.interact ?? [];
+        // focus first (a press keeps a focus that was there; a press that focuses an element makes focus-visible false in some engines), then the pointer; if the engine drops one on the way, the other order (the pointer first, focus last) is tried
+        const attempt = async (list: typeof wanted): Promise<string | undefined> => {
+          for (const i of list) {
+            const why = await reach(p, i.id, i.kind);
+            if (why !== undefined) return `${i.kind}: ${why}`;
+          }
+          for (const i of list) if (!(await p.evaluate(holdsInPage, [i.id, MATCH[i.kind]] as const))) return `${i.kind}: ${MATCH[i.kind]} was lost by the next state`;
+          return undefined;
+        };
+        const reset = async (): Promise<void> => { await p.mouse.up(); await p.mouse.move(0, 0); await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); };
+        if (wanted.length > 0) {
+          const focusFirst = [...wanted].sort((x, y) => Number(y.kind === "focus") - Number(x.kind === "focus"));
+          unreached = await attempt(focusFirst);
+          if (unreached !== undefined && wanted.some((i) => i.kind === "focus") && wanted.length > 1) { await reset(); unreached = await attempt(wanted); }
         }
-        for (const r of await p.evaluate(readProbeInPage, [probe.id, probe.props] as const)) out.push({ id: probe.id, ...r, ...(unreached !== undefined && { forced: false, unreached }), ...(noBox && { skip: "a pointer state (hover, active) on an element with no box: nothing to point at" }) });
+        for (const r of await p.evaluate(readProbeInPage, [probe.id, probe.props, probe.via ?? {}] as const)) out.push({ id: probe.id, ...r, ...(unreached !== undefined && { forced: false, unreached }) });
         if (probe.interact !== undefined) {
           await p.mouse.up();
           await p.mouse.move(0, 0);

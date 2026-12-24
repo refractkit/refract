@@ -88,7 +88,7 @@ describe("parts the oracle cannot name or fully model are skipped, counted by re
     });
     expect(parts.has("w.box")).toBe(false);
     expect(parts.has("w.plain")).toBe(true);
-    expect(Object.keys(counts).some((k) => k.startsWith("skipped:a part the oracle does not fully model (a within read with has)"))).toBe(true);
+    expect(Object.keys(counts).some((k) => k.startsWith("skipped:a part with a within read with has (the oracle does not model it)"))).toBe(true);
   });
 });
 
@@ -104,7 +104,10 @@ describe("pageSize", () => {
     expect(sizes.reduce((a, b) => a + b, 0)).toBe(all.counts["probes"]);
     expect(bodies.filter((b) => b.includes("data-lc")).length).toBe(1);
     const one = await layersConformance({ adapter: css, fixtures: [fx], run: agree });
-    expect(all.counts["checks"]! - 1).toBeLessThanOrEqual(one.counts["checks"]! + 5);
+    // the same theme without the extra global: every check of the plain run is made at the small page size too
+    const small = await layersConformance({ adapter: css, fixtures: [fx], run: agree, pageSize: 2 });
+    expect(small.counts["checks"]).toBe(one.counts["checks"]);
+    expect(small.counts["pages"]!).toBeGreaterThan(one.counts["pages"]!);
   });
 });
 
@@ -115,18 +118,31 @@ describe("a reading the page marks as not comparable", () => {
     const r = await layersConformance({ adapter: css, fixtures: [{ name: "k", theme: t }], run: skipping });
     expect(layerLines(r)).toEqual([]);
     expect(r.counts["skipped:a size that follows the layout"]).toBeGreaterThan(0);
-    expect(r.counts["skipped:a part the model holds no rules for (an empty part)"]).toBe(1);
+    expect(r.counts["skipped:an empty part (no rules in the model, nothing printed)"]).toBe(1);
   });
 });
 
 describe("cellsPerPart", () => {
-  it("caps the contexts of a part, the default first, and counts what it left", async () => {
-    const labels: string[] = [];
-    const all = await layersConformance({ adapter: css, fixtures: [fx], run: async (page) => { page.probes.forEach((p) => labels.push(p.label)); return agree(page); } });
-    const capped = await layersConformance({ adapter: css, fixtures: [{ ...fx, cellsPerPart: 2 }], run: agree });
+  const big = {
+    format: 2,
+    modes: { tone: ["plain", "loud"], density: ["roomy", "tight"] },
+    components: { c: { axes: { kind: ["solid", "soft"] }, parts: { root: { css: { paddingLeft: "1px" }, states: { hover: { css: { paddingLeft: "2px" } }, pressed: { css: { paddingLeft: "3px" } } } } } } },
+  };
+  it("reads the default context first, and every mode value, axis value, state and pair of states at least once, whatever the cap", async () => {
+    const ctx: string[] = [];
+    const run: LayersRunner = async (page) => { page.probes.forEach((p) => ctx.push(JSON.stringify(p.context))); return agree(page); };
+    const all = await layersConformance({ adapter: css, fixtures: [{ name: "b", theme: big }], run: agree });
+    const capped = await layersConformance({ adapter: css, fixtures: [{ name: "b", theme: big, cellsPerPart: 2 }], run });
     expect(layerLines(capped)).toEqual([]);
-    expect(capped.counts["probes"]).toBe(2);
+    expect(ctx[0]).toBe("{}");
+    for (const want of ['"tone":"loud"', '"density":"tight"', '"kind":"soft"', '"hover"', '"pressed"', '"hover","pressed"']) expect(ctx.some((c) => c.includes(want)), want).toBe(true);
+    expect(capped.counts["probes"]!).toBeLessThan(all.counts["probes"]!);
     expect(capped.counts["probes"]! + capped.counts["skipped:contexts not read (cellsPerPart 2)"]!).toBe(all.counts["probes"]);
+  });
+  it("a cap above the number of contexts reads them all", async () => {
+    const all = await layersConformance({ adapter: css, fixtures: [{ name: "b", theme: big }], run: agree });
+    const same = await layersConformance({ adapter: css, fixtures: [{ name: "b", theme: big, cellsPerPart: 100000 }], run: agree });
+    expect(same.counts["probes"]).toBe(all.counts["probes"]);
   });
 });
 
