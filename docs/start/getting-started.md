@@ -136,8 +136,44 @@ the tokens print as:
 ### 3. Add a component
 
 <a id="rule-first-component"></a>
-A component with one part writes its `css` directly on the component. Add `ref` to the import and a
+A component with one part writes its rules directly on the component. `apply` takes utility words that read your
+theme's tokens. Give `spacing` two steps, because a word names a step and the plain `spacing: 4` has none, then add a
 `components` block:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#4c6ef5", text: "#1f2937", surface: "#ffffff" },
+  typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
+  layout: { spacing: { sm: 8, md: 16 } },
+  components: {
+    button: {
+      apply: "py-sm px-md border-none",
+      axes: {
+        kind: {
+          solid: { apply: "bg-brand text-surface" },
+          soft: { apply: "bg-surface text-brand" },
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+<a id="rule-apply-words"></a>
+A word is a utility name and a token path, joined by `-`: `py-sm` is the block padding from `layout.spacing.sm`,
+`bg-brand` is the background from `colors.brand`, `text-surface` is the text colour from `colors.surface`. A word the
+theme doesn't have is an error; it suggests the nearest word, or lists the tokens the utility reads (`bg-primary`:
+`bg reads colors: brand, text, surface`).
+
+<a id="rule-axes-value-map"></a>
+`axes` lists the component's own variations. Written as a value map, each value holds what it changes, its paint
+included, and the first value is the default.
+
+<a id="rule-css-camelcase"></a>
+The same button in `css` is the other way, for a property no word covers. `css` takes CSS properties in camelCase. A
+token is `ref("…")`; any other value is a literal. Add `ref` to the import:
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -146,14 +182,14 @@ import type { RawThemeInput } from "@refractkit/core";
 export default {
   colors: { brand: "#4c6ef5", text: "#1f2937", surface: "#ffffff" },
   typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
-  layout: { spacing: 4 },
+  layout: { spacing: { sm: 8, md: 16 } },
   components: {
     button: {
-      css: { paddingBlock: ref("layout.spacing"), paddingInline: ref("layout.spacing"), border: "none" },
+      css: { paddingBlock: ref("layout.spacing.sm"), paddingInline: ref("layout.spacing.md"), borderStyle: "none" },
       axes: {
         kind: {
-          solid: { css: { background: ref("colors.brand"), color: ref("colors.surface") } },
-          soft: { css: { background: ref("colors.surface"), color: ref("colors.brand") } },
+          solid: { css: { backgroundColor: ref("colors.brand"), color: ref("colors.surface") } },
+          soft: { css: { backgroundColor: ref("colors.surface"), color: ref("colors.brand") } },
         },
       },
     },
@@ -161,12 +197,7 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-<a id="rule-css-camelcase"></a>
-`css` takes CSS properties in camelCase. A token is `ref("…")`; any other value is a literal.
-
-<a id="rule-axes-value-map"></a>
-`axes` lists the component's own variations. Written as a value map, each value holds what it changes, its paint
-included, and the first value is the default.
+The two forms print the same rules; the rest of this page uses the first.
 
 ### 4. Write the markup
 
@@ -196,7 +227,7 @@ export function Save() {
 committed.
 
 ```txt
-css: 1.6 kB, 0.5 kB gzip, 0.4 kB brotli, 4 rules
+css: 1.7 kB, 0.5 kB gzip, 0.4 kB brotli, 4 rules
 floor (Refract's output): Chrome 111, Safari 15.4, Firefox 113
 token types: theme.tokens.d.ts
 wrote 12 files to ./refract (104 ms)
@@ -211,18 +242,18 @@ The button's rules in `refract/theme.css`, inside the theme's layers:
 
 ```css output
 .acme-button {
-  padding-block: var(--acme-spacing);
-  padding-inline: var(--acme-spacing);
-  border: none;
+  padding-block: var(--acme-spacing-sm);
+  padding-inline: var(--acme-spacing-md);
+  border-style: none;
 }
 
 .acme-button:where(:not([data-acme-button-kind]), [data-acme-button-kind="solid"]) {
-  background: var(--acme-color-brand);
+  background-color: var(--acme-color-brand);
   color: var(--acme-color-surface);
 }
 
 .acme-button:where([data-acme-button-kind="soft"]) {
-  background: var(--acme-color-surface);
+  background-color: var(--acme-color-surface);
   color: var(--acme-color-brand);
 }
 ```
@@ -230,8 +261,8 @@ The button's rules in `refract/theme.css`, inside the theme's layers:
 The default value, `solid`, also applies when the attribute is absent. Colours print as `oklch()`: the build converts
 the hex you wrote.
 
-What you see: a button in the brand blue with white text, 4px padding (the spacing value `init` wrote; set
-`layout.spacing` to 8 and it grows), and with `kind="soft"` white with blue text.
+What you see: a button in the brand blue with white text, 8px padding above and below and 16px at the sides (change
+`sm` and `md` in `layout.spacing` and it follows), and with `kind="soft"` white with blue text.
 
 ### A plain page without a bundler
 

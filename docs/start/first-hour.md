@@ -164,9 +164,39 @@ build, which `refract dev` runs on every save.
 
 ## Your first component, a little further
 
-The button from getting started, with a hover on both kinds and a disabled look. The solid hover reads the ladder's
-`700`; the seed lands on the shade nearest its own lightness, so with a darker brand `700` can be the seed itself and
-the hover would not show: then read `800`, or follow the seed with [a shift](#a-hover-for-any-brand-colour).
+The button from getting started, with a hover on both kinds and a disabled look, in `apply`: `hover:` and `disabled:`
+put a word under that state. The solid hover reads the ladder's `700`; the seed lands on the shade nearest its own
+lightness, so with a darker brand `700` can be the seed itself and the hover would not show: then read `800`, or follow
+the seed with [a shift](#a-hover-for-any-brand-colour).
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
+  layout: { spacing: { sm: 8, md: 16 } },
+  components: {
+    button: {
+      apply: "py-sm px-md border-none disabled:opacity-[0.5]",
+      axes: {
+        kind: {
+          solid: { apply: "bg-brand text-surface hover:bg-brand-700" },
+          soft: { apply: "bg-brand-50 text-brand-700 hover:bg-brand-100" },
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+`opacity-[0.5]` is an arbitrary value: square brackets hold a literal the theme has no token for. Add
+`effects: { opacity: { disabled: 0.5 } }` to the theme and write `disabled:opacity-disabled` to name it instead.
+
+For rounded corners, add `borders: { radius: { md: 8 } }` to the theme and `rounded-md` to the button's `apply`.
+
+### The same in `css`
+
+The long form writes each rule in `css` and `states`, and reads tokens with `ref()`:
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -174,10 +204,10 @@ import type { RawThemeInput } from "@refractkit/core";
 
 export default {
   colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
-  layout: { spacing: 4 },
+  layout: { spacing: { sm: 8, md: 16 } },
   components: {
     button: {
-      css: { paddingBlock: ref("layout.spacing"), paddingInline: ref("layout.spacing"), border: "none" },
+      css: { paddingBlock: ref("layout.spacing.sm"), paddingInline: ref("layout.spacing.md"), border: "none" },
       axes: {
         kind: {
           solid: {
@@ -198,7 +228,7 @@ export default {
 
 <a id="rule-states-order"></a>
 `states` hold what changes on `hover`, `active`, `focusVisible` and the other states; they apply in a fixed order
-(`hover`, then `active`, then `disabled`).
+(`hover`, then `active`, then `disabled`). A `hover:` or `disabled:` word in `apply` has the same order.
 
 <a id="rule-disabled"></a>
 `disabled` covers both the native `disabled` attribute and `aria-disabled="true"`.
@@ -206,28 +236,24 @@ export default {
 <a id="rule-paint-per-value"></a>
 Each axis value holds its own paint, its states included.
 
-For rounded corners, add `borders: { radius: { md: 8 } }` to the theme and `borderRadius: ref("borders.radius.md")` to the button's `css`.
-
 ### A hover for any brand colour
 
-The solid hover above reads a fixed ladder step. A `shift` makes it follow the seed instead:
+The solid hover above reads a fixed ladder step. A `shift` makes it follow the seed instead, and `apply` reads it as a
+word:
 
 ```ts theme
-import { ref, shift } from "@refractkit/core";
+import { shift } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
   colors: { brand: { ladder: "#4c6ef5" }, brandHover: shift("colors.brand", -8), surface: "#ffffff" },
-  layout: { spacing: 4 },
+  layout: { spacing: { sm: 8, md: 16 } },
   components: {
     button: {
-      css: { paddingBlock: ref("layout.spacing"), paddingInline: ref("layout.spacing"), border: "none" },
+      apply: "py-sm px-md border-none",
       axes: {
         kind: {
-          solid: {
-            css: { background: ref("colors.brand"), color: ref("colors.surface") },
-            states: { hover: { css: { background: ref("colors.brandHover") } } },
-          },
+          solid: { apply: "bg-brand text-surface hover:bg-brand-hover" },
         },
       },
     },
@@ -237,10 +263,11 @@ export default {
 
 <a id="rule-hover-relative"></a>
 The solid hover reads `brandHover`, the brand `shift`ed 8 lightness points darker (a negative number darkens), not a
-fixed ladder step. The seed lands on whichever shade is nearest its own lightness, so with another seed the fixed step
-`brand.700` can be the seed itself, and the hover would look the same as the rest. A `shift` is relative to the seed, so
-the hover differs for any brand colour, and in every [brand](#a-brand-on-a-section) it re-derives with the seed. A
-derivation is a token of its own: write it under `colors` and read it with `ref()`, not inside a declaration.
+fixed ladder step. The word is the token's name in kebab case: `brandHover` is `bg-brand-hover`. The seed lands on
+whichever shade is nearest its own lightness, so with another seed the fixed step `brand.700` can be the seed itself,
+and the hover would look the same as the rest. A `shift` is relative to the seed, so the hover differs for any brand
+colour, and in every [brand](#a-brand-on-a-section) it re-derives with the seed. A derivation is a token of its own:
+write it under `colors` and read it with a word, or with `ref("colors.brandHover")` in `css`, not inside a declaration.
 
 <a id="rule-parts-later"></a>
 A component with more than one element names its parts (`parts: { root, icon }`); start with one part and add
@@ -429,6 +456,13 @@ such as `text`, `surface`, `accent` and `danger`, each with a dark value), type 
 `theme` and `density` modes and the page's `globals`. It holds no component. `npx refract check --list` prints its
 seeds and modes.
 
+`format: 2` says the file is a 0.2 theme, not a 0.1 one; `refract check --fix` adds it where it is missing.
+
+<a id="rule-starter-scales"></a>
+The starter's type and spacing are scales: steps made from a base. A step you write by hand over one, such as
+`layout: { spacing: { sm: 8 } }`, is an error (`name.clash`: the name is made twice). Change the scale's `base` or
+`scale` instead, and the spacing's `compact` base for the compact density ([change the base](#density-and-the-spacing-base)).
+
 <a id="rule-starter-components"></a>
 Five components go into `src/components/` as `button.theme.ts`, `field.theme.ts`, `card.theme.ts`, `dialog.theme.ts` and
 `menu.theme.ts`. They are yours: edit them. The config needs nothing for them, because `themes[].include` already
@@ -459,7 +493,7 @@ export default {
 } satisfies RawThemeInclude;
 ```
 
-It is the button of [getting started](getting-started.md#3-add-a-component), written shorter:
+It is the button of [getting started](getting-started.md#3-add-a-component), over the starter's tokens:
 
 <a id="rule-starter-apply"></a>
 - **`apply`** is a string of utility words, read against the starter's tokens: `px-md` is the `md` spacing step as
