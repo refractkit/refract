@@ -10,6 +10,10 @@ The words the docs use, one spelling each.
 **Alias.** The import name of the output folder, `@refract-theme` (`@refract-theme/theme.css`,
 `@refract-theme/components/button`), set in the app's tsconfig by `init`.
 
+<a id="rule-glossary-apply"></a>
+**`apply`.** A string of utility words (`px-md bg-accent hover:bg-accent-hover`) on a component, read against the
+theme's tokens; it builds the same rules as `css`. See [With the starter](first-hour.md#with-the-starter).
+
 <a id="rule-glossary-axis"></a>
 **Axis.** A component's own variation (`kind` on a button), set in markup by an attribute
 (`data-acme-button-kind="soft"`). Its first value is the default.
@@ -66,7 +70,8 @@ that follows from them out, with no compiler.
 **Role.** A colour named for its use (`accent`, `surface`), usually shades of a palette.
 
 <a id="rule-glossary-scale"></a>
-**Scale.** Named steps generated from a base: by a ratio (type sizes) or by multiples (spacing).
+**Scale.** Named steps generated from a base: by a ratio (type sizes) or by multiples (spacing). Steps you write by hand
+(`sm: 8`) need no scale.
 
 <a id="rule-glossary-seed"></a>
 **Seed.** A token whose value is a literal (a colour, a length, a number), or a scale's base or ratio. Everything else
@@ -74,6 +79,10 @@ follows from seeds.
 
 <a id="rule-glossary-shade"></a>
 **Shade.** One entry of a ladder (`colors.brand.700`). A scale's entries are **steps**.
+
+<a id="rule-glossary-starter"></a>
+**Starter.** `@refractkit/starter`, a theme you extend and move by its seeds; `init --starter` writes the theme that
+extends it and five components to edit.
 
 <a id="rule-glossary-state"></a>
 **State.** What a part looks like on `hover`, `active`, `focusVisible`, `disabled` and the others, in a fixed order.

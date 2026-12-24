@@ -46,6 +46,26 @@ A `[light, dark]` pair gives a token a dark value. The first pair turns the `the
 colour scheme; you don't declare it.
 
 ```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    surface: ["#ffffff", "#0e1117"],
+    text: ["#1f2937", "#f4f4f5"],
+  },
+} satisfies RawThemeInput;
+```
+
+<a id="rule-theme-attribute"></a>
+With no attribute the page follows the OS. `data-acme-theme="dark"` on an element forces dark inside it, and
+`data-acme-theme="light"` forces light; an attribute always beats the OS. The variables switch; your own CSS paints
+the page from them.
+
+<a id="rule-theme-surface"></a>
+To paint the page from the tokens, with no CSS of your own, add `globals.themeSurface`: it sets the page's text colour
+and background from two tokens, so the page itself turns dark.
+
+```ts theme
 import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
@@ -58,17 +78,29 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-<a id="rule-theme-attribute"></a>
-With no attribute the page follows the OS. `data-acme-theme="dark"` on an element forces dark inside it, and
-`data-acme-theme="light"` forces light; an attribute always beats the OS. `globals.themeSurface` paints the page
-background and text from the two tokens, so the page itself turns dark; without it the variables switch and your own
-CSS paints the page.
+### Type and spacing steps
 
-### Scales for type and spacing
+<a id="rule-named-steps"></a>
+A step is a name and a value you write. Type steps are font sizes, spacing steps are lengths (a number is px); each
+prints a plain value and a variable of its own.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  typography: { fontSize: { sm: 14, md: 16, lg: 20, xl: 24 } },
+  layout: { spacing: { sm: 8, md: 16, lg: 24 } },
+} satisfies RawThemeInput;
+```
+
+The font sizes print as `--acme-text-sm` (`0.875rem`), `--acme-text-md` (`1rem`), `--acme-text-lg` (`1.25rem`) and
+`--acme-text-xl` (`1.5rem`); the spacing steps print as `--acme-spacing-sm` (`8px`), `--acme-spacing-md` (`16px`) and
+`--acme-spacing-lg` (`24px`). Add a step by adding a line.
 
 <a id="rule-scales"></a>
-A scale makes named steps from a base. Type steps follow a ratio; spacing steps are multiples of the base. Each step
-prints a plain value.
+**A scale** is the opt-in for steps that should follow a base: you write the base and the ratio, and the steps are
+made from them. Type steps follow a ratio; spacing steps are multiples of the base. Change the base or the ratio and
+every step follows.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -79,14 +111,15 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-Here `typography.fontSize.md` is 16px (printed as `1rem`) and `lg` 20px; `layout.spacing.md` is 16px. Change the
-base or the ratio and every step follows. The steps print as `--acme-text-lg` and `--acme-spacing-md`.
+Here `typography.fontSize.md` is 16px (printed as `1rem`) and `lg` 20px; `layout.spacing.md` is 16px. The steps print as
+`--acme-text-lg` and `--acme-spacing-md`, the same names as the plain steps.
 
 ### A second mode: density
 
 <a id="rule-mode-table"></a>
-A token's `modes` table gives its values per mode, and declares the mode the first time it is used. Under
-`compact` the spacing base is 3, and the steps follow:
+A token's `modes` table gives its values per mode, and declares the mode the first time it is used. This example
+keeps the base and the scale, because the steps have to follow a base that a mode changes: under `compact` the
+spacing base is 3, and the steps follow:
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -131,24 +164,23 @@ build, which `refract dev` runs on every save.
 
 ## Your first component, a little further
 
-The button from getting started, with hover, a disabled look and its paint per value:
+The button from getting started, with a hover on both kinds and a disabled look:
 
 ```ts theme
-import { ref, shift } from "@refractkit/core";
+import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: { ladder: "#4c6ef5" }, brandHover: shift("colors.brand", -8), surface: "#ffffff" },
-  layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } } },
-  borders: { radius: { md: 8 } },
+  colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
+  layout: { spacing: 4 },
   components: {
     button: {
-      css: { paddingBlock: ref("layout.spacing.sm"), paddingInline: ref("layout.spacing.md"), borderRadius: ref("borders.radius.md"), border: "none" },
+      css: { paddingBlock: ref("layout.spacing"), paddingInline: ref("layout.spacing"), border: "none" },
       axes: {
         kind: {
           solid: {
             css: { background: ref("colors.brand"), color: ref("colors.surface") },
-            states: { hover: { css: { background: ref("colors.brandHover") } } },
+            states: { hover: { css: { background: ref("colors.brand.700") } } },
           },
           soft: {
             css: { background: ref("colors.brand.50"), color: ref("colors.brand.700") },
@@ -162,13 +194,6 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-<a id="rule-hover-relative"></a>
-The solid hover reads `brandHover`, the brand `shift`ed 8 lightness points darker (a negative number darkens), not a
-fixed ladder step. The seed lands on whichever shade is nearest its own lightness, so with another seed the fixed step
-`brand.700` can be the seed itself, and the hover would look the same as the rest. A `shift` is relative to the seed, so
-the hover differs for any brand colour, and in every [brand](#a-brand-on-a-section) it re-derives with the seed. A
-derivation is a token of its own: write it under `colors` and read it with `ref()`, not inside a declaration.
-
 <a id="rule-states-order"></a>
 `states` hold what changes on `hover`, `active`, `focusVisible` and the other states; they apply in a fixed order
 (`hover`, then `active`, then `disabled`).
@@ -178,6 +203,42 @@ derivation is a token of its own: write it under `colors` and read it with `ref(
 
 <a id="rule-paint-per-value"></a>
 Each axis value holds its own paint, its states included.
+
+For rounded corners, add `borders: { radius: { md: 8 } }` to the theme and `borderRadius: ref("borders.radius.md")` to the button's `css`.
+
+### A hover for any brand colour
+
+The solid hover above reads a fixed ladder step. A `shift` makes it follow the seed instead:
+
+```ts theme
+import { ref, shift } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: { ladder: "#4c6ef5" }, brandHover: shift("colors.brand", -8), surface: "#ffffff" },
+  layout: { spacing: 4 },
+  components: {
+    button: {
+      css: { paddingBlock: ref("layout.spacing"), paddingInline: ref("layout.spacing"), border: "none" },
+      axes: {
+        kind: {
+          solid: {
+            css: { background: ref("colors.brand"), color: ref("colors.surface") },
+            states: { hover: { css: { background: ref("colors.brandHover") } } },
+          },
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+<a id="rule-hover-relative"></a>
+The solid hover reads `brandHover`, the brand `shift`ed 8 lightness points darker (a negative number darkens), not a
+fixed ladder step. The seed lands on whichever shade is nearest its own lightness, so with another seed the fixed step
+`brand.700` can be the seed itself, and the hover would look the same as the rest. A `shift` is relative to the seed, so
+the hover differs for any brand colour, and in every [brand](#a-brand-on-a-section) it re-derives with the seed. A
+derivation is a token of its own: write it under `colors` and read it with `ref()`, not inside a declaration.
 
 <a id="rule-parts-later"></a>
 A component with more than one element names its parts (`parts: { root, icon }`); start with one part and add
@@ -195,7 +256,7 @@ import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  layout: { spacing: { base: 4, scale: { md: 4, lg: 8 } } },
+  layout: { spacing: { md: 16, lg: 32 } },
   components: {
     panel: {
       css: { padding: ref("layout.spacing.md") },
@@ -335,6 +396,161 @@ them with no script: `brand: { ladder: "#6d28d9", live: true }`, then `.blue { -
 <a id="rule-hand-set-seed"></a>
 Without `live`, setting a seed's variable by hand in CSS or devtools changes that variable only: none of its shades
 or derived colours move.
+
+## With the starter
+
+`npx @refractkit/core init --starter` is the other way to start: instead of the values-only theme it writes a theme
+that extends the starter, a system you move by its seeds, and five components to edit. This section is what it writes
+and how to work with it.
+
+### What `init --starter` writes
+
+<a id="rule-starter-files"></a>
+`theme.ts` extends the starter and sets one seed, the brand colour:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+import starter from "@refractkit/starter";
+
+export default {
+  format: 2,
+  extends: starter,
+  colors: {
+    brand: "#4c6ef5",
+    // a dark value is the second of a pair: surface: ["#ffffff", "#0b0b0f"],
+  },
+} satisfies RawThemeInput;
+```
+
+The starter holds the foundations: colours from the brand seed (a shade ladder, a neutral tint, a danger red, and roles
+such as `text`, `surface`, `accent` and `danger`, each with a dark value), type and spacing steps, radii, shadows, the
+`theme` and `density` modes and the page's `globals`. It holds no component. `npx refract check --list` prints its
+seeds and modes.
+
+<a id="rule-starter-components"></a>
+Five components go into `src/components/` as `button.theme.ts`, `field.theme.ts`, `card.theme.ts`, `dialog.theme.ts` and
+`menu.theme.ts`. They are yours: edit them. The config needs nothing for them, because `themes[].include` already
+reads `src/**/*.theme.ts` and merges each file into the theme ([the config](#the-config)).
+
+### Read a component file: `apply`, `use`, `element`
+
+The button, as `init --starter` writes it:
+
+<!-- docs-check: skip an include file (RawThemeInclude) over the starter's roles; the starter package is built by its own tests -->
+```ts
+import type { RawThemeInclude } from "@refractkit/core";
+
+export default {
+  components: {
+    button: {
+      element: "button",
+      use: ["borders.mixins.hairline", "borders.mixins.focus-ring"],
+      apply: "inline-flex items-center justify-center gap-sm py-sm px-md rounded-md border-transparent font-medium cursor-pointer disabled:cursor-not-allowed disabled:opacity-disabled",
+      axes: {
+        kind: {
+          solid: { apply: "bg-accent text-accent-on hover:bg-accent-hover active:bg-accent-pressed" },
+          soft: { apply: "bg-accent-subtle text-accent-text hover:bg-accent-subtle-hover active:bg-accent-subtle-pressed" },
+        },
+      },
+    },
+  },
+} satisfies RawThemeInclude;
+```
+
+It is the button of [getting started](getting-started.md#3-add-a-component), written shorter:
+
+<a id="rule-starter-apply"></a>
+- **`apply`** is a string of utility words, read against the starter's tokens: `px-md` is the `md` spacing step as
+  inline padding, `rounded-md` the `md` radius, `bg-accent` and `text-accent-on` the accent role's colours. A
+  `hover:` or `disabled:` prefix puts the word under that state, with the order and the guards `states` has. It builds
+  the same rules `css` and `ref()` would; an unknown word is an error that names the nearest one. `css` stays the form
+  for anything a word lacks.
+- **`use`** lists mixins, named bundles of rules. `borders.mixins.hairline` and `borders.mixins.focus-ring` come with the
+  starter: the border, and the focus outline (with its forced-colours form).
+- **`element`** says which tag the part renders, for an adapter that renders elements (styled-components); the CSS
+  output ignores it.
+
+The markup is the same as before: `<button class="acme-button" data-acme-button-kind="soft">`.
+
+### Change a seed
+
+<a id="rule-starter-seed"></a>
+Set the brand and the roles follow: the accent and its hover, pressed and subtle shades, the neutral tint, the borders.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+import starter from "@refractkit/starter";
+
+export default {
+  format: 2,
+  extends: starter,
+  colors: { brand: "#e8590c" },
+} satisfies RawThemeInput;
+```
+
+To give one role its own colour, write that role in `theme.ts` (`text: ["#1f2937", "#f9fafb"]`): your value replaces the
+starter's for that role only.
+
+### Change or replace a component
+
+<a id="rule-starter-replace"></a>
+To change the button, edit `src/components/button.theme.ts`. To write your own, delete that file and write the component
+anywhere else: under `components` in `theme.ts`, or in a file of your own. A component with the same name in
+`theme.ts` and in an `include` file is an error, and the build exits 1 naming both files:
+
+```txt
+src/components/button.theme.ts: error[config.include-duplicate] components.button: the component components.button is written in theme.ts and in src/components/button.theme.ts; keep it in one file: remove it from src/components/button.theme.ts or from theme.ts
+```
+
+The `theme.ts` one is the one the build keeps, so the fix is to delete the file, or its twin.
+
+<a id="rule-starter-add"></a>
+A component of your own can be a new file beside the five, with the same shape as the button file (a file of the
+`src/**/*.theme.ts` kind needs no config):
+
+<!-- docs-check: skip an include file (RawThemeInclude) over the starter's roles; the starter package is built by its own tests -->
+```ts
+import type { RawThemeInclude } from "@refractkit/core";
+
+export default {
+  components: {
+    badge: {
+      element: "span",
+      use: ["borders.mixins.hairline"],
+      apply: "inline-flex px-sm py-xs rounded-sm text-sm",
+      axes: {
+        tone: {
+          accent: { apply: "bg-accent-subtle text-accent-text hover:bg-accent-subtle-hover" },
+          danger: { apply: "bg-danger-subtle text-danger-text" },
+        },
+      },
+    },
+  },
+} satisfies RawThemeInclude;
+```
+
+### Density and the spacing base
+
+<a id="rule-starter-density"></a>
+The starter declares the `density` mode (`comfortable`, the default, and `compact`): the spacing base is 4px, and 3px
+under `compact`. Change the spacing and either keep the starter's and change nothing, or write `compact` with your base.
+A new `base` alone leaves `compact` at 3px, and the build warns (`merge.hidden-base`: "layout.spacing writes a base
+the parent hides at density.compact"). Write both:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+import starter from "@refractkit/starter";
+
+export default {
+  format: 2,
+  extends: starter,
+  colors: { brand: "#4c6ef5" },
+  layout: { spacing: { base: 8, modes: { density: { compact: { base: 6 } } } } },
+} satisfies RawThemeInput;
+```
+
+The steps follow the base in each mode: `--acme-spacing-md` is 24px, and 18px under
+`data-acme-density="compact"`.
 
 ## The output
 

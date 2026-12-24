@@ -90,8 +90,8 @@ import type { RawThemeInput } from "@refractkit/core";
 
 export default {
   colors: { brand: "#4c6ef5" },
-  typography: { fontFamily: "system-ui, sans-serif", fontSize: { base: 16, scale: "major-third" } },
-  layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } } },
+  typography: { fontFamily: "system-ui, sans-serif", fontSize: { base: 16, sm: 14, lg: 20 } },
+  layout: { spacing: { base: 4, sm: 8, md: 16 } },
   components: {
     card: {
       parts: { root: { css: { padding: "1rem" } }, header: { css: { fontWeight: 600 } } },
@@ -108,12 +108,8 @@ the tokens print as:
   --acme-color-brand: oklch(0.5896 0.2054 268.6184);
   --acme-font: system-ui, sans-serif;
   --acme-text: 1rem;
-  --acme-text-xs: 0.625rem;
-  --acme-text-sm: 0.8125rem;
-  --acme-text-md: 1rem;
+  --acme-text-sm: 0.875rem;
   --acme-text-lg: 1.25rem;
-  --acme-text-xl: 1.5625rem;
-  --acme-text-2xl: 1.9375rem;
   --acme-spacing: 4px;
   --acme-spacing-sm: 8px;
   --acme-spacing-md: 16px;
@@ -269,7 +265,7 @@ colours known at build time, [`brands`](first-hour.md#a-brand-on-a-section) need
 
 ## Next
 
-- [The first hour](first-hour.md): shades, a dark value, type and spacing scales, the config, changing colours at
+- [The first hour](first-hour.md): shades, a dark value, type and spacing steps, the config, changing colours at
   runtime.
 - [Glossary](glossary.md): the words these pages use.
 - [CLI reference](../reference/cli.md).

@@ -346,7 +346,7 @@ Flags of `init`:
 for `--adapter json` and not for the default.
 
 <a id="rule-init-starter"></a>
-`--starter`: write `extends: starter` and a brand seed instead of the values-only theme.
+`--starter`: write `extends: starter` and a brand seed instead of the values-only theme, and the starter's five components into `src/components/`. What it writes and how to work with it: [With the starter](../start/first-hour.md#with-the-starter).
 
 <a id="rule-init-force"></a>
 `--force`: replace `theme.ts`, after saving the old one as `theme.ts.bak` (`.bak2` and on when it exists). It never
