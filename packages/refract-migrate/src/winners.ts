@@ -18,6 +18,8 @@ import type { PartContext, PartEntry } from "@theme-registry/refract/query";
 import { ARIA_ATTRIBUTE_STATE, STATE_ARIA } from "@theme-registry/refract/build";
 import { canon } from "./passes/emit.js";
 import { instanceWinners } from "./instance-winners.js";
+import { fake, likeProp, normalize, rawValue, segments, showValue } from "./winner-values.js";
+export { likeProp, rawValue, showValue };
 import { formatPath, isObj } from "./path.js";
 import type { Dict, ItemKind, PlanRule, WinnerPlan } from "./types.js";
 
@@ -211,32 +213,7 @@ function axisConfigs(plan: WinnerPlan, full = AXIS_FULL): { configs: Record<stri
 }
 
 // ---------------------------------------------------------------------------------------------- raw lookups
-function segments(path: string): (string | number)[] {
-  const out: (string | number)[] = [];
-  for (const m of path.matchAll(/([^.[\]]+)|\[(\d+)\]/g)) out.push(m[2] !== undefined ? Number(m[2]) : m[1]!);
-  return out;
-}
-const normalize = (k: string): string => k.replace(/[-_]/g, "").toLowerCase();
-/** The written value of a declaration of a 0.2 entry (by its source path), or undefined when it is not there (a mixin's declaration). */
-function rawValue(raw: Dict, source: string, prop: string): { found: true; value: unknown } | undefined {
-  let at: unknown = raw;
-  for (const s of segments(source)) {
-    if (at === null || typeof at !== "object") return undefined;
-    at = (at as Record<string | number, unknown>)[s];
-  }
-  if (!isObj(at)) return undefined;
-  const vars = prop.startsWith("--");
-  const block = at[vars ? "vars" : "css"];
-  if (!isObj(block)) return undefined;
-  const key = vars
-    ? Object.keys(block).find((k) => `--${k}` === prop || prop.endsWith(`.${k}`))
-    : (Object.keys(block).find((k) => k === prop) ?? Object.keys(block).find((k) => normalize(k) === normalize(prop)));
-  return key === undefined ? undefined : { found: true, value: block[key] };
-}
-
 // ---------------------------------------------------------------------------------------------- the comparison
-const lit = (v: unknown): unknown => (typeof v === "string" ? { kind: "literal", value: { kind: "string", value: v } } : { kind: "ref", path: "" });
-const fake = (source: string, property: string, value: unknown): PartEntry => ({ when: {}, style: {}, declarations: [{ property, value: lit(value) }], band: "base", order: 0, tier: 0, source }) as unknown as PartEntry;
 const OUT_OF_SCOPE = ["at", "mode", "env", "container", "data", "pseudo"];
 
 /**
@@ -293,15 +270,6 @@ const condText = (cond: Dict): string => {
   if (isObj(cond["has"])) bits.push(`has ${sub(cond["has"]).join(" + ")}`);
   return bits.length === 0 ? "the base" : bits.join(", ");
 };
-/** Whether a longhand is (a longhand of) a property as written (`borderTopColor` of `borderColor`, `backgroundColor` of `background`). */
-export const likeProp = (longhand: string, prop: string): boolean => {
-  const [l, p] = [normalize(longhand), normalize(prop)];
-  if (l === p) return true;
-  const m = /(color|width|style)$/.exec(p);
-  const head = m === null ? p : p.slice(0, -m[1]!.length);
-  return l.startsWith(head) && (m === null || l.endsWith(m[1]!));
-};
-export const showValue = (v: unknown): string => (typeof v === "string" ? v : JSON.stringify(v));
 const partName = (plan: WinnerPlan, p: string): string => (p === "root" ? plan.component : `${plan.component}.${p}`);
 const partPath = (plan: WinnerPlan, p: string): string => (plan.single ? `components.${plan.component}` : `components.${plan.component}.parts.${p}`);
 
@@ -652,7 +620,7 @@ export function compareWinners(plans: readonly WinnerPlan[], raw: Dict, model: u
       }
     }
   }
-  items.push(...instanceWinners(plans, raw));
+  items.push(...instanceWinners(plans, raw, model));
   return items;
 }
 
@@ -692,7 +660,6 @@ export function firstWhere(plans: readonly WinnerPlan[], raw: Dict, model: unkno
   }
   return undefined;
 }
-export { rawValue };
 
 /** Sets a declaration of one 0.2 entry (by source path) to the value of another's: the copy of the theme core can build while two entries tie (core builds no model on an error, so the comparison reads this one; the tie itself is listed as an `overlap` item). */
 export function equalise(raw: Dict, later: string, first: string, prop: string): boolean {
