@@ -395,10 +395,11 @@ only fixed keys, so no axis name can clash with one: `axes` (which 0.1 variants 
 form), `modifiers` (recipes that join another part's element, each `{ part, axis?, value? }`: modifiers that name the same `axis` are the values of one axis, one value is an on/off axis, and `value` defaults to the recipe name after `<part>-<axis>-`), `defaults` (the name of
 the value the 0.1 base class stood for), `rename` (a 0.1 variant's new value name), `fromModes` (registry modes used only
 by this component, which become its axes) and `instances` (the 0.1 parts that are a parent's layer on a nested
-component's root, each with the child it sits on). In `axes`, one value name may come from several recipes of the same
-`rootAxis` (`"size": ["full.md", "empty.md", "full.lg", "empty.lg"]`): they are one axis value, each pair keeps its own
-entry conditioned on its alternative, and entries equal across every alternative merge into one; the same name twice from
-one recipe, or from parts that are not root alternatives, stays an error.
+component's root, each with the child it sits on). In `axes`, one value name may come from several recipes of the same `rootAxis`: they are one axis value, each pair keeps
+its own entry conditioned on its alternative, and entries equal across every alternative merge into one (a property an
+alternative's own base also sets stays conditioned, so the value still wins). A bare name already covers every alternative
+that declares it (`"size": ["md", "lg"]`); write the pairs (`"full.md", "empty.md"`) only when another part declares the
+same name. The same name twice from one recipe, or from parts that are not root alternatives, stays an error.
 
 ```json
 {
@@ -406,7 +407,7 @@ one recipe, or from parts that are not root alternatives, stays an error.
   "chip": { "rename": { "base": "plain" }, "defaults": { "variant": "standard" } },
   "star": {
     "rootAxis": { "fill": ["full", "empty"] },
-    "axes": { "size": ["full.md", "empty.md", "full.lg", "empty.lg"] },
+    "axes": { "size": ["md", "lg"] },
     "defaults": { "fill": "full", "size": "sm" }
   }
 }
@@ -416,7 +417,7 @@ one recipe, or from parts that are not root alternatives, stays an error.
 Without `--axes`, `migrate` applies the drafted map and lists each guess in the report. `--draft-axes` writes that map
 instead of migrating, as a preview to edit: writing the map becomes reviewing it. Rule 4a drafts sibling recipes named
 `<part>-<axis>-<value>` (`label-type-nav`, `root-position-first`) as the values of one axis per `<axis>`, with a default when
-there are two or more (root alternatives that declare the same variants are drafted as one axis naming every alternative's pair); an axis named like a reserved prop (`style`) is drafted as `style-variant`. A name alone is not
+there are two or more (root alternatives that declare the same variants are drafted as one axis; a name another part declares too is written for every alternative's pair); an axis named like a reserved prop (`style`) is drafted as `style-variant`. A name alone is not
 enough: the recipe must be a delta of the root (one that sets no typography or display), or set a proper subset of its
 part's properties, or share its axis and value with a recipe that does; a recipe that has children of its own stays a
 part, and each guess says which evidence it used. Rule 4 does not draft a modifier when both the part and the recipe

@@ -351,8 +351,14 @@ export function shapeOf(map: ComponentAxes, items: Dict) {
   };
   // the axis each `<recipe>.<variant>` is a value of
   const axisOfVariant = new Map<string, { axis: string; value: string | true }>();
+  // the distinct final names of an axis's list (rename applied): one name from several root alternatives is one value (Q1357); a bare name is every recipe's that declares it
+  const finalsOf = (vals: readonly string[]): string[] => [...new Set(vals.flatMap((v) => {
+    const [r, bare] = v.includes(".") ? (v.split(".") as [string, string]) : [undefined, v];
+    const recs = r !== undefined ? [r] : recipes.filter((x) => isObj((items[x] as Dict)["variants"]) && bare in ((items[x] as Dict)["variants"] as Dict));
+    return (recs.length > 0 ? recs : [""]).map((rec) => finalOf(rec, bare));
+  }))];
   for (const [a, vals] of Object.entries(map.axes ?? {})) {
-    const onOff = new Set(vals.map((v) => (v.includes(".") ? v.slice(v.indexOf(".") + 1) : v))).size === 1 && defaults[a] === undefined; // one name from several root alternatives is one value (Q1357)
+    const onOff = finalsOf(vals).length === 1 && defaults[a] === undefined;
     for (const v of vals) {
       const [r, bare] = v.includes(".") ? (v.split(".") as [string, string]) : [undefined, v];
       for (const rec of r !== undefined ? [r] : recipes.filter((x) => isObj((items[x] as Dict)["variants"]) && bare in ((items[x] as Dict)["variants"] as Dict))) axisOfVariant.set(`${rec}.${bare}`, { axis: a, value: onOff ? true : finalOf(rec, bare) });
@@ -367,7 +373,7 @@ export function shapeOf(map: ComponentAxes, items: Dict) {
     for (const [key, a] of axisOfVariant) if (key.startsWith(`${r}.`)) carry(a.axis, partOf(r));
   }
   for (const [mode, { part }] of Object.entries(map.fromModes ?? {})) carry(mode, partOf(part));
-  return { recipes, rename, defaults, rootAxisName, rootMembers, finalOf, memberName, modifierOf, modifierAxis, groups, carriers, partOf, axisOfVariant };
+  return { recipes, rename, defaults, rootAxisName, rootMembers, finalOf, finalsOf, memberName, modifierOf, modifierAxis, groups, carriers, partOf, axisOfVariant };
 }
 
 /** One 0.1 component group → its 0.2 component. */
@@ -439,7 +445,7 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
   // the axes: name → { values, default } (on/off: values [true]); which recipes' variants each holds
   const axisDecl = new Map<string, { values: (string | true)[]; default?: string }>();
   for (const [a, vals] of Object.entries(map.axes ?? {})) {
-    const onOff = new Set(vals.map((v) => (v.includes(".") ? v.slice(v.indexOf(".") + 1) : v))).size === 1 && defaults[a] === undefined; // one name from several root alternatives is one value (Q1357)
+    const onOff = shape.finalsOf(vals).length === 1 && defaults[a] === undefined;
     const finals = vals.map((v) => {
       const [r, bare] = v.includes(".") ? (v.split(".") as [string, string]) : [undefined, v];
       return onOff ? (true as const) : finalOf(r ?? "", bare);
@@ -697,8 +703,17 @@ export function component(comp: string, items: Dict, map: ComponentAxes, look: L
       while (k < first.use.length && rest.every((c) => c.use[k] === first.use[k])) k++;
       const use = first.use.slice(0, k);
       const remaining = (c: Item): Item => ({ ...c, use: c.use.slice(k) });
-      const css = Object.keys(first.css).filter((p) => rest.every((c) => p in c.css && canon(c.css[p]) === canon(first.css[p])) && !g.some((c) => usesProp(remaining(c), p)));
-      const vars = Object.keys(first.vars).filter((p) => rest.every((c) => p in c.vars && canon(c.vars[p]) === canon(first.vars[p])));
+      // Q1359: an alternative's own, less specific entry (its base, `fill=full` alone) that sets the property would print after the hoisted entry (the root axis is later in `axes`) and win: the property stays conditioned on each alternative
+      const otherAxes = (c: Item): Dict => Object.fromEntries(Object.entries(c.cond["axis"] as Dict).filter(([k]) => k !== rootAxisName));
+      const lessSpecific = contents.filter((o) => {
+        const oa = o.cond["axis"];
+        if (g.includes(o) || o.part !== first.part || (o.pseudo ?? "") !== (first.pseudo ?? "") || !isObj(oa) || !(rootAxisName in oa)) return false;
+        const { axis: _x, ...oc } = o.cond;
+        const { axis: _y, ...fc } = first.cond;
+        return canon(oc) === canon(fc) && Object.keys(oa).every((k) => k === rootAxisName || canon((oa as Dict)[k]) === canon(otherAxes(first)[k])) && Object.keys(oa).length < Object.keys(first.cond["axis"] as Dict).length;
+      });
+      const css = Object.keys(first.css).filter((p) => rest.every((c) => p in c.css && canon(c.css[p]) === canon(first.css[p])) && !g.some((c) => usesProp(remaining(c), p)) && !lessSpecific.some((o) => p in o.css));
+      const vars = Object.keys(first.vars).filter((p) => rest.every((c) => p in c.vars && canon(c.vars[p]) === canon(first.vars[p])) && !lessSpecific.some((o) => p in o.vars));
       if (css.length + vars.length + use.length === 0) continue;
       const { [rootAxisName]: _drop, ...restAxis } = first.cond["axis"] as Dict;
       const { axis: _a, ...cond } = first.cond;

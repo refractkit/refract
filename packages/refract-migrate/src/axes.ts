@@ -608,7 +608,7 @@ export function draftAxes(raw01: unknown, options: DraftOptions = {}): Draft {
     const declaring = new Map<string, string[]>();
     for (const r of recs) for (const v of r.variants) (declaring.get(v) ?? declaring.set(v, []).get(v)!).push(r.name);
     /** A variant as the map writes it: bare, unless recipes of another part declare it too. */
-    const qual = (r: string, v: string): string => ((declaring.get(v) ?? []).every((x) => partOf(x) === partOf(r)) ? v : `${r}.${v}`);
+    const qual = (r: string, v: string): string => (!v.includes(".") && (declaring.get(v) ?? []).every((x) => partOf(x) === partOf(r)) ? v : `${r}.${v}`); // a name with a dot is written with its recipe: the map cuts a name at its first dot
     const taken = new Set<string>(used);
     const unique = (axis: string, part: string): string => {
       if (!taken.has(axis)) return axis;
@@ -625,8 +625,15 @@ export function draftAxes(raw01: unknown, options: DraftOptions = {}): Draft {
       const onOff = !bare && values.length === 1 && values[0] !== "base" && values[0] !== "default";
       const base = bare ? "variant" : onOff ? values[0]! : scale !== undefined ? "size" : "variant";
       const how = bare ? "" : onOff ? `one variant: an on/off axis named ${JSON.stringify(base)}` : scale !== undefined ? `every value is in the scale ${scale.join(" ")}: the axis is size` : `${values.length === 1 ? "one variant named like a base" : `${values.length} variants`}: one axis named variant`;
-      const shared = drafted.find((a) => a.base === base && a.part === part && a.values.length === values.length && a.values.every((v) => values.includes(v)));
+      const same = (a: (typeof drafted)[number]): boolean => a.base === base && a.part === part && a.values.length === values.length && a.values.every((v) => values.includes(v));
+      // root alternatives that share some variant names are one axis, also when one lacks a value (Q1357); a new value joins the list under the recipe's own name
+      const overlap = (a: (typeof drafted)[number]): boolean => root.has(r.name) && a.part === part && a.recipes.every((x) => root.has(x)) && a.values.some((v) => values.includes(v)) && !values.some((v) => v === "base" || v === "default") && !a.values.some((v) => v === "base" || v === "default");
+      const shared = drafted.find(same) ?? drafted.find((a) => a.values.length > 1 && overlap(a));
       if (shared !== undefined) {
+        for (const v of values.filter((x) => !shared.values.includes(x))) {
+          shared.values.push(v);
+          entry.axes![shared.axis]!.push(qual(r.name, v));
+        }
         shared.recipes.push(r.name);
         guess("5 (variants)", [...compPath, "parts", part], recipeFrom(r.name), `${JSON.stringify(r.name)} declares the same variants (${values.join(", ")}) as ${shared.recipes[0]}: one axis ${shared.axis}`, edit(`axes.${shared.axis}`));
         continue;
@@ -668,11 +675,25 @@ export function draftAxes(raw01: unknown, options: DraftOptions = {}): Draft {
       guess("6 (default)", [...compPath, "parts", part], recipeFrom(r.name), `the base class of ${JSON.stringify(r.name)} becomes the value ${JSON.stringify(def)} of the axis ${axis}${missingScale ? " (the one member of the scale the variants leave out)" : def === "plain" ? "" : "; plain was taken"}`, edit(`defaults.${axis}`));
       for (const rn of renames) guess("7 (rename)", [...compPath, "parts", part], recipeFrom(r.name), `the variant ${rn} (ADR 0002 decision 12)${rn.endsWith("plain") ? "" : "; plain was taken"}`, edit(`rename`));
     }
-    // Q1357: root alternatives that declare the same variants are one axis, and the list names every alternative's pair (`full.md`, `empty.md`, ...)
+    // Q1357: a variant the draft wrote as `<recipe>.<variant>` (another part declares the name too) names the pair of every root alternative that declares it, and a rename written for one pair goes to each of them;
+    // a bare name already covers every recipe that declares it, so it is left as it is
     for (const a of drafted) {
       if (a.recipes.length < 2 || entry.rootAxis === undefined || !a.recipes.every((x) => root.has(x))) continue;
       const list = entry.axes?.[a.axis];
-      if (list !== undefined) entry.axes![a.axis] = list.flatMap((w) => a.recipes.map((x) => `${x}.${w.slice(w.indexOf(".") + 1)}`));
+      if (list === undefined) continue;
+      const declares = (x: string, v: string): boolean => recs.find((q) => q.name === x)?.variants.includes(v) === true;
+      const split = (w: string): { r: string; v: string } | undefined => {
+        const r = a.recipes.find((x) => w.startsWith(`${x}.`));
+        return r === undefined ? undefined : { r, v: w.slice(r.length + 1) };
+      };
+      entry.axes![a.axis] = [...new Set(list.flatMap((w) => {
+        const d = split(w);
+        return d === undefined ? [w] : a.recipes.filter((x) => declares(x, d.v)).map((x) => `${x}.${d.v}`);
+      }))];
+      for (const [k, to] of Object.entries(entry.rename ?? {})) {
+        const d = split(k);
+        if (d !== undefined) for (const x of a.recipes) if (declares(x, d.v)) entry.rename![`${x}.${d.v}`] = to;
+      }
     }
     // an unmatched component lists each of its axes too (every guess is listed)
     if (bare) {
