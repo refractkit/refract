@@ -239,6 +239,62 @@ describe("docs:check", () => {
     assert.equal(check({ "start/a.md": "# A\n\n" + fence("ts theme", THEME) + "\n" + fence("css", ".acme-nope { color: red; }") }).code, 0);
   });
 
+  // a theme page with its levels table
+  const TABLE = (...ids) => "| Level | For | You get |\n| --- | --- | --- |\n" + ids.map((x) => `| [${x}](#${x.toLowerCase()}) | someone | something |`).join("\n") + "\n\n";
+  const themePage = (body, table = TABLE("Start", "Team")) => ({ "theme/a.md": `# A\n\n${table}${body}` });
+
+  it("a level marker: a known level, personas 1 to 6, a ## heading right after it", () => {
+    const ok = check(themePage("<!-- level: start personas=1 -->\n## Start\n\ntext\n\n<!-- level: team personas=3,4 -->\n## Team\n"));
+    assert.equal(ok.code, 0, ok.out);
+    const bad = (marker, rest = "## Start\n") => check({ "start/a.md": `# A\n\n${marker}\n${rest}` });
+    const level = bad("<!-- level: begin personas=1 -->");
+    assert.ok(failureAt(level, "docs/start/a.md", 3, "level") && level.out.includes('"begin" is not a level'), level.out);
+    const persona = bad("<!-- level: start personas=1,7 -->");
+    assert.ok(failureAt(persona, "docs/start/a.md", 3, "level") && persona.out.includes("from 1 to 6"), persona.out);
+    assert.ok(failureAt(bad("<!-- level: start personas=0 -->"), "docs/start/a.md", 3, "level"));
+    assert.ok(failureAt(bad("<!-- level: start -->"), "docs/start/a.md", 3, "level"), "no personas");
+    const noHeading = bad("<!-- level: start personas=1 -->", "\n## Start\n");
+    assert.ok(failureAt(noHeading, "docs/start/a.md", 3, "level") && noHeading.out.includes("right before a ## heading"), noHeading.out);
+    assert.ok(failureAt(bad("<!-- level: start personas=1 -->", "text, not a heading\n"), "docs/start/a.md", 3, "level"));
+    const twice = check({ "start/a.md": "# A\n\n<!-- level: start personas=1 -->\n## Start\n\n<!-- level: start personas=2 -->\n## Again\n" });
+    assert.ok(failureAt(twice, "docs/start/a.md", 6, "level") && twice.out.includes("already marked"), twice.out);
+    const caps = bad("<!-- Level: start personas=1 -->");
+    assert.ok(failureAt(caps, "docs/start/a.md", 3, "level") && caps.out.includes("write the marker exactly"), caps.out);
+    // a marker inside a code block is text
+    assert.equal(check({ "start/a.md": "# A\n\n" + fence("md", "<!-- level: nope personas=9 -->") }).code, 0);
+  });
+
+  it("a theme page: a look-alike comment, an unmarked level heading, no start, a wrong order, a table that differs", () => {
+    const lookalike = check(themePage("<!-- level: start personas=1 -->\n## Start\n\ntext <!-- Level : team --> text\n\n<!-- level: team personas=3 -->\n## Team\n"));
+    assert.ok(lookalike.out.includes("looks like a level marker"), lookalike.out);
+    const unmarked = check(themePage("<!-- level: start personas=1 -->\n## Start\n\n## Team\n"));
+    assert.ok(unmarked.out.includes('the "Team" heading has no level marker'), unmarked.out);
+    const noStart = check(themePage("<!-- level: team personas=3 -->\n## Team\n", TABLE("Team")));
+    assert.ok(noStart.out.includes("needs a start level"), noStart.out);
+    const order = check(themePage("<!-- level: team personas=3 -->\n## Team\n\n<!-- level: start personas=1 -->\n## Start\n", TABLE("Team", "Start")));
+    assert.ok(order.out.includes("write them as start, team"), order.out);
+    const table = check(themePage("<!-- level: start personas=1 -->\n## Start\n\n<!-- level: team personas=3 -->\n## Team\n", TABLE("Start", "Advanced")));
+    assert.ok(table.out.includes("the levels table lists [start, advanced] but the page marks [start, team]"), table.out);
+    const none = check(themePage("<!-- level: start personas=1 -->\n## Start\n", ""));
+    assert.ok(none.out.includes("levels table lists []"), none.out);
+    // the theme index is exempt, and so are pages of other folders
+    assert.equal(check({ "theme/README.md": "# Theme\n\n## Start\n" }).code, 0);
+    assert.equal(check({ "start/a.md": "# A\n\n## Team\n" }).code, 0);
+  });
+
+  it("an internal reference on a page under docs/theme fails (kind public); plain words and other folders pass", () => {
+    const leaks = ["Set by ADR 0002.", "See Q330 for why.", "R-CORE-2 says so.", "As question 149 says.", "After the review.", "In the record.", "A Fable pass.", "From decision 5.", "In step 52a.", "In step 130.", "In M1.T9.S28.", "This set is closed.", "An open point.", "ADR 0002 d9 says.", "Ask about Diffract."];
+    for (const text of leaks) {
+      const r = check({ "theme/README.md": `# A\n\n${text}\n` });
+      assert.ok(failureAt(r, "docs/theme/README.md", 3, "public"), `${text}: ${r.out}`);
+    }
+    assert.ok(failureAt(check({ "theme/README.md": "# A\n\n" + fence("css", "a { color: red; } /* ADR 0002 d9 */") }), "docs/theme/README.md", 4, "public"), "inside a code block too");
+    const fine = "Use this setting. A preview of shades 50 to 950, hex #d1bb99, spacing step 24, step 3 of 5. `Record<string, string>`. A table of records. A product review card. An open pointer. The d2 key. Dark in one place.";
+    const ok = check({ "theme/README.md": `# A\n\n${fine}\n` });
+    assert.equal(ok.code, 0, ok.out);
+    assert.equal(check({ "start/a.md": "# A\n\nSet by ADR 0002, after the review.\n" }).code, 0, "only docs/theme is held to it");
+  });
+
   it("a stale or missing dist stops the run with exit 2 before any build", () => {
     const fake = mkdtempSync(join(tmpdir(), "docs-check-pkgs-"));
     made.push(fake);

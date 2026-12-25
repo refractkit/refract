@@ -1,10 +1,12 @@
 // `pnpm docs:check` (step 226a, Q1287 and Q1288; ADR 0011 decision 3): keeps the 0.2 docs honest.
 //
-// It reads `docs/{start,reference,guides}/**/*.md` and `docs/README.md` under the root (the repo root, or `--root <dir>`; the workspace packages always come from this repo) and fails on:
+// It reads `docs/{start,theme,reference,guides}/**/*.md` and `docs/README.md` under the root (the repo root, or `--root <dir>`; the workspace packages always come from this repo) and fails on:
 //   links      a relative link to a file that is not there, a `#anchor` that matches no heading (GitHub's slug rules) and no `<a id="…"></a>`; `http(s)` and other schemes are not fetched
 //   rules      a rule is `<a id="rule-…"></a>` right before its paragraph; ids are unique across the docs; a link to `#rule-…` must hit one
 //   code       blocks by their fence info (below): type-checked, built, or `checkConfig`ed
 //   skips      `<!-- docs-check: skip <reason> -->` on the line before a block skips it; no reason fails
+//   level      `<!-- level: <start|generated|team|advanced> personas=<n>[,<n>…] -->` on the line before a `##` heading (the theme pages' levels): a known level, personas 1 to 6, the heading right after it, a level once per page; on a theme page (not the README) also: no look-alike comment, every Start/Generated/Team/Advanced heading marked, a `start` level, canonical order, and the levels table's `#anchor` rows equal to the marked levels
+//   public     a page under `docs/theme/` must not carry internal references (decision and question ids, review and record words, model names, step ids): the leak patterns of the examples page
 //
 // Fence info: `<lang> [theme|config] [continues] [expect=<code>[,<code>…]]`
 //   ```ts theme       a whole theme file: type-checked (`@refractkit/core` mapped to the workspace source), then built with the CSS adapter by the CLI's `build`; a build error, or a warning whose
@@ -37,7 +39,7 @@ const PKG = process.env.DOCS_CHECK_PACKAGES ? resolve(process.env.DOCS_CHECK_PAC
 
 // ---------------------------------------------------------------------------------------------------- the pages
 
-const FOLDERS = ["start", "reference", "guides"];
+const FOLDERS = ["start", "theme", "reference", "guides"];
 const walk = (dir) => {
   if (!existsSync(dir)) return [];
   const out = [];
@@ -60,12 +62,13 @@ let compiled = 0;
 
 const FENCE = /^( {0,3})(`{3,}|~{3,})[ \t]*(.*?)[ \t]*$/;
 const SKIP = /^\s*<!--\s*docs-check:\s*skip(?:\s+(.*?))?\s*-->\s*$/;
+const LEVEL = /^\s*<!--\s*level\s*:(.*?)-->\s*$/i;
 const ANCHOR_TAG = /<a\s+(?:id|name)\s*=\s*"([^"]+)"[^>]*>/g;
 
 /** One pass over a page: its headings' slugs, anchors, links, rule anchors and code blocks. Lines are 1-based. */
 const parsePage = (file) => {
   const lines = readFileSync(file, "utf8").split(/\r?\n/);
-  const page = { file, anchors: new Set(), links: [], rules: [], blocks: [], skips: [] };
+  const page = { file, anchors: new Set(), links: [], rules: [], blocks: [], skips: [], levels: [], lines };
   const seen = new Map();
   let open = null;
   for (let i = 0; i < lines.length; i++) {
@@ -87,6 +90,8 @@ const parsePage = (file) => {
       open = { line: n, char: f[2][0], len: f[2].length, info, lines: [], skip: prev ? { line: n - 1, reason: (prev[1] ?? "").trim() } : null };
       continue;
     }
+    const lv = LEVEL.exec(text);
+    if (lv) page.levels.push({ line: n, body: lv[1] });
     const sk = SKIP.exec(text);
     if (sk) page.skips.push({ line: n, reason: (sk[1] ?? "").trim() });
     const h = /^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(text);
@@ -170,6 +175,76 @@ for (const f of pages) {
     }
     if (anchor === "" || !target.endsWith(".md")) continue;
     if (!pageOf(target).anchors.has(anchor)) fail(f, l.line, anchor.startsWith("rule-") ? "rule" : "anchor", `${l.url}: ${rel(target)} has no heading or <a id> "${anchor}"`);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------- level markers and public text
+
+const LEVELS = ["start", "generated", "team", "advanced"];
+for (const f of pages) {
+  const page = pageOf(f);
+  const seenLevels = new Set();
+  for (const m of page.levels) {
+    const level = /^\s*([a-z-]+)\s+personas=(\S*)\s*$/.exec(m.body);
+    if (!level) {
+      fail(f, m.line, "level", `"<!-- level:${m.body}-->" is not <!-- level: <start|generated|team|advanced> personas=<n>[,<n>…] -->`);
+      continue;
+    }
+    if (!LEVELS.includes(level[1])) fail(f, m.line, "level", `"${level[1]}" is not a level: use ${LEVELS.join(", ")}`);
+    else if (seenLevels.has(level[1])) fail(f, m.line, "level", `the level "${level[1]}" is already marked on this page`);
+    else seenLevels.add(level[1]);
+    const personas = level[2].split(",");
+    if (!personas.every((x) => /^[1-6]$/.test(x))) fail(f, m.line, "level", `personas "${level[2]}" must be numbers from 1 to 6, comma-separated`);
+    else if (new Set(personas).size !== personas.length) fail(f, m.line, "level", `personas "${level[2]}" lists a persona twice`);
+    if (!/^ {0,3}##[ \t]+\S/.test(page.lines[m.line] ?? "")) fail(f, m.line, "level", "a level marker must be on the line right before a ## heading");
+    if (!/^<!-- level: [a-z]+ personas=[\d,]+ -->$/.test((page.lines[m.line - 1] ?? "").trim())) fail(f, m.line, "level", "write the marker exactly as <!-- level: <level> personas=<n>[,<n>…] -->");
+  }
+  // a theme page (not the index): every level is marked, `start` is there, the order is canonical, the levels table matches
+  if (!/^docs\/theme\/(?!README\.md$)/.test(rel(f))) continue;
+  const inFence = (n) => page.blocks.some((b) => n >= b.line && n <= (b.end ?? b.line));
+  const marked = page.levels.filter((m) => /^<!-- level: [a-z]+ personas=[\d,]+ -->$/.test((page.lines[m.line - 1] ?? "").trim())).map((m) => /^\s*([a-z-]+)\s/.exec(m.body)?.[1]).filter((x) => LEVELS.includes(x));
+  page.lines.forEach((text, i) => {
+    const n = i + 1;
+    if (inFence(n)) return;
+    if (/<!--[^>]*level\s*:/i.test(text) && !page.levels.some((m) => m.line === n)) fail(f, n, "level", "a comment that looks like a level marker but is not one: write <!-- level: <level> personas=<n>[,<n>…] --> on a line of its own");
+    const h = /^ {0,3}##[ \t]+(Start|Generated|Team|Advanced)[ \t]*$/i.exec(text);
+    if (h && !page.levels.some((m) => m.line === n - 1)) fail(f, n, "level", `the "${h[1]}" heading has no level marker before it`);
+  });
+  if (!marked.includes("start")) fail(f, 1, "level", "a theme page needs a start level");
+  const sorted = [...marked].sort((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b));
+  if (marked.join() !== sorted.join()) fail(f, 1, "level", `the levels are marked in the order ${marked.join(", ")}; write them as ${sorted.join(", ")}`);
+  const table = page.lines.map((text, i) => ({ i, m: /^\|\s*\[[^\]]+\]\(#([a-z-]+)\)\s*\|/.exec(text) })).filter((x) => x.m);
+  const rows = table.map((x) => x.m[1]);
+  if (rows.join() !== marked.join()) fail(f, table.length ? table[0].i + 1 : 1, "level", `the levels table lists [${rows.join(", ")}] but the page marks [${marked.join(", ")}]: they must be the same, in the same order`);
+}
+
+/** The internal references a theme page must not carry (the examples page's leak patterns, with word boundaries so plain words pass). `code: false` patterns skip inline code spans. */
+const LEAKS = [
+  ["ADR", /\bADRs?\b/, true],
+  ["question id (Q123)", /\bQ\d{2,4}\b/, true],
+  ["requirement id (R-XX-1)", /\bR-[A-Z]+-\d+/, true],
+  ["question n", /\bquestions? \d+\b/i, true],
+  ["review of the work", /\b(?:blind review|review finding|reviewer|(?:in|after|per|from|see) the review)\b/i, true],
+  ["record", /\brecord\b/i, false],
+  ["this set", /\bthis set\b/i, true],
+  ["open point", /\bopen point\b/i, true],
+  ["model name", /\b(?:Fable|Sonnet|Opus|Haiku)\b/, true],
+  ["decision n", /\bdecisions? \d+\b/i, true],
+  ["decision id (d9)", /\b(?:ADR\s*\d*|decisions?)[\s,]+d\d+\b/i, true],
+  ["step id", /\bstep (?:\d{3}|\d+[a-z])\b/i, true],
+  ["plan id (M1.T9.S28)", /\bM\d(?:\.T\d+\.S\d+|R)\b/, true],
+  ["Diffract", /\bdiffract\b/i, true],
+  ["b2bean", /b2bean/i, true],
+];
+for (const f of pages) {
+  if (!rel(f).startsWith("docs/theme/")) continue;
+  const lines = pageOf(f).lines;
+  for (let i = 0; i < lines.length; i++) {
+    const noSpans = lines[i].replace(/`[^`]*`/g, (c) => " ".repeat(c.length));
+    for (const [name, re, inCode] of LEAKS) {
+      const m = re.exec(inCode ? lines[i] : noSpans);
+      if (m) fail(f, i + 1, "public", `an internal reference on a public page [${name}]: "...${lines[i].slice(Math.max(0, m.index - 20), m.index + 30).trim()}..."`);
+    }
   }
 }
 

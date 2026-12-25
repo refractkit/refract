@@ -298,5 +298,6 @@ colours known at build time, [`brands`](first-hour.md#a-brand-on-a-section) need
 
 - [The first hour](first-hour.md): shades, a dark value, type and spacing steps, the config, changing colours at
   runtime.
+- [Writing a theme](../theme/README.md): every part of the theme file, from the smallest form up.
 - [Glossary](glossary.md): the words these pages use.
 - [CLI reference](../reference/cli.md).

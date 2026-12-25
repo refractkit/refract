@@ -1,12 +1,17 @@
 # Refract docs
 
-The short 0.2 pages, in three folders.
+The short 0.2 pages, in four folders.
 
 ## Start
 
 - [Getting started](start/getting-started.md) — from nothing to a built theme.
 - [First hour](start/first-hour.md) — the first hour with Refract.
 - [Glossary](start/glossary.md) — the words the docs use.
+
+## Theme
+
+- [Writing a theme](theme/README.md) — every part of the theme file, from the smallest form to the most complete.
+  - [Colors](theme/colors.md) — colours, palettes, light and dark, roles, modes and brands.
 
 ## Reference
 
