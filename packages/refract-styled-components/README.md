@@ -1,5 +1,7 @@
 # @theme-registry/refract-styled-components
 
+> 0.1 only: works with `@theme-registry/refract@^0.1`; a `@refractkit/styled-components` 0.2 version is planned.
+
 The **styled-components adapter** for [refract](https://www.npmjs.com/package/@theme-registry/refract) —
 emits TS/JS theme modules: a literal `theme` object, tree-shakeable `css` recipes, a `GlobalStyle`, and
 (in TS) a `theme.d.ts` that augments styled-components' `DefaultTheme`.

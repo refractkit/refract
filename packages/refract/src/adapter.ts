@@ -1,5 +1,5 @@
 // The `./adapter` entry: core's output interface (docs/output-interface-0.2.md): `defineAdapter`, the model's own types, the types an adapter writes against, the naming helpers and the value guards.
-// Named re-exports only (C36). Experimental until M2.1. `print` receives the finished model (Q752): read-only types, frozen objects in development builds, every field documented and `@experimental`.
+// Named re-exports only (C36). The output interface is experimental until the 0.2 contract freeze: it is public from 0.2.0, but a change can ship in a 0.2.x patch with a changelog note, and an adapter states a peer range on `@refractkit/core`. `print` receives the finished model (Q752): read-only types, frozen objects in development builds, every field documented and `@experimental`.
 // The helpers an adapter may call (`values`, `valueAt`, `spell`, `walk`) come through the `core` argument of `print`, never from here (Q725); they are conveniences over the same model. The tier-2 helpers
 // (`compose`, `contexts`, `resolve`) and `canonicalize` and `conditionKey` come with tier 2 (Q747).
 export { defineAdapter, FIRST_PARTY_KINDS } from "./core/output/index.js";

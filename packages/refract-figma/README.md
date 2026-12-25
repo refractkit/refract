@@ -1,5 +1,7 @@
 # @theme-registry/refract-figma (POC)
 
+> 0.1 only: works with `@theme-registry/refract@^0.1`; a `@refractkit/figma` 0.2 version is planned.
+
 A proof-of-concept **Figma plugin** that turns a refract theme into a **Figma Variable collection** —
 closing the designer↔code loop with refract as the source of truth.
 

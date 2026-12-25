@@ -1,5 +1,7 @@
 # @theme-registry/refract-mcp
 
+> 0.1 only: works with `@theme-registry/refract@^0.1`; a `@refractkit/mcp` 0.2 version is planned.
+
 > A [Model Context Protocol](https://modelcontextprotocol.io) server for refract. It
 > lets an AI agent (Claude Code, claude.ai, or any MCP client) **query and validate your project's
 > theme** while authoring — the "middleware" that keeps an agent bound to the theme's real vocabulary

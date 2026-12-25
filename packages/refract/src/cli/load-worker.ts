@@ -32,6 +32,8 @@ registerHooks({
         fresh.push({ file, hash });
       }
     }
+    // a project `.ts` file is ES module TypeScript whatever the package's `type` says (npm 11's `npm init -y` writes "commonjs"), and no syntax detection or its warning runs
+    if (url.startsWith("file:") && url.split("?")[0]!.endsWith(".ts") && !url.includes("/node_modules/")) return nextLoad(url, { ...context, format: "module-typescript" });
     return nextLoad(url, context);
   },
 });

@@ -75,6 +75,7 @@ describe("1. refract build", () => {
     expect(r.code).toBe(0);
     expect(existsSync(join(dir, "refract", "theme.css"))).toBe(true);
   });
+
 });
 
 describe("2. --json, exit codes", () => {
@@ -480,6 +481,16 @@ describe("5. the built bin (a real node process)", () => {
   it("dist/cli/bin.js exists and is newer than src/cli", () => {
     expect(existsSync(bin), "run pnpm -r build first").toBe(true);
     expect(statSync(bin).mtimeMs, "dist/cli/bin.js is older than src/cli: rebuild").toBeGreaterThanOrEqual(newest(join(PKG, "src", "cli")));
+  });
+
+  it("builds a theme.ts and a refract.config.ts (each importing a .ts file) in a \"type\": \"commonjs\" package, what npm 11's npm init -y writes, and in a typeless one, with no warning", () => {
+    for (const pkg of ['{"name":"app","type":"commonjs"}', '{"name":"app"}']) {
+      const dir = project({ "refract.config.ts": `import { css } from "./adapters.ts";\nexport default { adapters: [{ use: css }] };\n`, "adapters.ts": 'export const css: string = "css";\n', "brand.ts": 'export const ink: string = "#111111";\n', "theme.ts": `import { ink } from "./brand.ts";\nconst t = ${THEME};\nt.colors.ink = ink;\nexport default t;\n`, "package.json": pkg });
+      const r = spawnSync(process.execPath, [bin, "build", "--json"], { cwd: dir, encoding: "utf8" });
+      expect(r.stderr, pkg).toBe("");
+      expect(r.status, r.stdout).toBe(0);
+      expect(existsSync(join(dir, "refract", "theme.css"))).toBe(true);
+    }
   });
 
   it("builds a theme.ts written with type syntax (Node's type stripping), exit codes, --version", () => {

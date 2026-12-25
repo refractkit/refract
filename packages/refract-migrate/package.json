@@ -52,8 +52,7 @@
     "build": "rimraf dist && rollup -c",
     "typecheck": "tsc -p tsconfig.json",
     "clean": "rimraf dist",
-    "test": "vitest run",
-    "prepublishOnly": "npm run build"
+    "test": "vitest run"
   },
   "peerDependencies": {
     "@refractkit/core": "workspace:^"

@@ -43,12 +43,14 @@
     "prepublishOnly": "npm run clean && npm run build"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "@theme-registry/refract": "workspace:^"
+    "@modelcontextprotocol/sdk": "^1.29.0"
+  },
+  "peerDependencies": {
+    "@theme-registry/refract": "^0.1"
   },
   "devDependencies": {
     "@rollup/plugin-typescript": "^11.1.6",
-    "@theme-registry/refract-css": "workspace:^",
+    "@theme-registry/refract-css": "^0.1",
     "@types/node": "^24",
     "rimraf": "^5.0.5",
     "rollup": "^3.29.4",

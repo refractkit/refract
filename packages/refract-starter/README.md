@@ -1,8 +1,27 @@
 # @refractkit/starter
 
-The starter theme for [refract](https://www.npmjs.com/package/@refractkit/core), 0.2: library-neutral foundations only (colours from a brand seed, type, spacing, radii, shadows, `theme` and `density` modes, globals), no components.
-A theme uses it with `extends: starter` and moves the look by a seed: `{ format: 2, extends: starter, colors: { brand: "#e8590c" } }`.
-`refract init --starter` writes that file and the component templates.
-The five templates (`button`, `field`, `card`, `dialog`, `menu`) are in `templates/components/*.theme.ts`, written in `apply` over the starter's roles; `init --starter` copies them into `src/components/` for you to edit.
-`compact` sets the spacing base to 3; a theme that changes the base sets `compact` too.
-How to read and change what `init --starter` writes: [With the starter](../../docs/start/first-hour.md#with-the-starter).
+The starter theme for [refract](https://www.npmjs.com/package/@refractkit/core): library-neutral foundations (colours from a brand seed, type, spacing, radii, shadows, modes, globals), no components. `refract init --starter` writes the file below and five component templates.
+
+```sh
+npm install -D @refractkit/core @refractkit/css @refractkit/starter
+```
+
+A theme extends it and moves the look by a seed:
+
+```ts
+import type { RawThemeInput } from "@refractkit/core";
+import starter from "@refractkit/starter";
+
+export default {
+  format: 2,
+  extends: starter,
+  colors: {
+    brand: "#4c6ef5",
+    // a dark value is the second of a pair: surface: ["#ffffff", "#0b0b0f"],
+  },
+} satisfies RawThemeInput;
+```
+
+Docs: <https://refract.style>. Coming from 0.1: [the 0.1 → 0.2 guide](https://github.com/theme-registry/refract/blob/main/docs/guides/migrate-from-0.1.md).
+
+**Stability.** 0.x: pin the version; the starter's values can change in a 0.2.x release with a changelog note.

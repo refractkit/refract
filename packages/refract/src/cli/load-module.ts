@@ -4,6 +4,16 @@
 import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { registerHooks } from "node:module";
+
+// A project `.ts` file (a config, a theme, a file they import) is ES module TypeScript whatever the nearest package.json's `type` says: npm 11's
+// `npm init -y` writes "commonjs", under which Node would load `export default` as CommonJS and fail. Outside node_modules only; `.cts`/`.mts` keep theirs.
+registerHooks({
+  load(url, context, nextLoad) {
+    if (url.startsWith("file:") && url.split("?")[0]!.endsWith(".ts") && !url.includes("/node_modules/")) return nextLoad(url, { ...context, format: "module-typescript" });
+    return nextLoad(url, context);
+  },
+});
 
 export interface ImportFailure {
   problem: string;

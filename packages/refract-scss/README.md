@@ -1,5 +1,7 @@
 # @theme-registry/refract-scss
 
+> 0.1 only: works with `@theme-registry/refract@^0.1`; a `@refractkit/scss` 0.2 version is planned.
+
 The **SCSS adapter** for [refract](https://www.npmjs.com/package/@theme-registry/refract) — emits Sass
 `$variables` + classes.
 

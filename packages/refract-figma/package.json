@@ -15,9 +15,12 @@
     "clean": "rimraf dist",
     "test": "vitest run"
   },
+  "peerDependencies": {
+    "@theme-registry/refract": "^0.1"
+  },
   "devDependencies": {
     "@rollup/plugin-typescript": "^11.1.6",
-    "@theme-registry/refract": "workspace:^",
+    "@theme-registry/refract": "^0.1",
     "rimraf": "^5.0.5",
     "rollup": "^3.29.4",
     "typescript": "^5.4.2",

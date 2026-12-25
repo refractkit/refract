@@ -563,6 +563,17 @@ export default { prefix: name, content: ["./src/**/*.ts"] as const, budget: { cl
     const js = run({ "package.json": '{ "type": "module" }', "refract.config.js": 'export default { prefix: "js" };\n' }, "refract.config.js");
     expect(js.data).toEqual({ prefix: "js" });
   });
+  it("a .ts config and the .ts file it imports load as ES modules in a \"type\": \"commonjs\" package (npm 11's npm init -y) and in a typeless one, with no warning", () => {
+    const files = { "shared.ts": 'export const prefix: string = "cjs";\n', "refract.config.ts": 'import { prefix } from "./shared.ts";\nexport default { prefix };\n' };
+    expect(run({ ...files, "package.json": '{ "name": "p", "type": "commonjs" }' }).data).toEqual({ prefix: "cjs" });
+    const d = join(root, `n${n++}`);
+    mkdirSync(d, { recursive: true });
+    for (const [f, text] of Object.entries({ ...files, "package.json": '{ "name": "p" }' })) writeFileSync(join(d, f), text);
+    const script = `import { importConfigModule } from ${JSON.stringify(LOADER)}; console.log(JSON.stringify(await importConfigModule(${JSON.stringify(join(d, "refract.config.ts"))}, 1)));`;
+    const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8" });
+    expect(JSON.parse(r.stdout)).toEqual({ data: { prefix: "cjs" } });
+    expect(r.stderr).not.toContain(d); // no typeless-package warning about the project's files
+  });
   it("an enum is named, with the fix: a union of strings", () => {
     const r = run({ "refract.config.ts": 'enum Kind { A = "a" }\nexport default { prefix: Kind.A };\n' });
     expect(r.failure!.problem).toContain("refract.config.ts could not be loaded");

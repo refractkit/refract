@@ -1,158 +1,121 @@
 # Releasing
 
-The monorepo publishes seven packages with [Changesets](https://github.com/changesets/changesets).
+The monorepo publishes eight packages under the `@refractkit` scope with [Changesets](https://github.com/changesets/changesets).
+Each versions on its own: there is no lockstep group (the `fixed` group is gone).
 
-**Six move in lockstep** (the `fixed` group):
+| Package | Version | What it is |
+|---|---|---|
+| `@refractkit/core` | 0.2.0 | the core and the `refract` command |
+| `@refractkit/css` | 0.2.0 | the CSS adapter |
+| `@refractkit/json` | 0.2.0 | the JSON adapter (depends on `@refractkit/dtcg`) |
+| `@refractkit/dtcg` | 0.2.0 | the DTCG adapter |
+| `@refractkit/dtcg-import` | 0.2.0 | the DTCG importer (depends on `@refractkit/dtcg`) |
+| `@refractkit/migrate` | 0.2.0 | `refract migrate`, 0.1 to 0.2 |
+| `@refractkit/starter` | 0.2.0 | the starter theme |
+| `@refractkit/tools` | 0.2.0 | `refract audit` and `refract explain` |
 
-- `@refractkit/core` (core + CLI, incl. DTCG interop at `/dtcg`) — **stable**
-- `@refractkit/css` — **stable**
-- `@theme-registry/refract-styled-components` — **stable**
-- `@theme-registry/refract-mcp` (MCP server bin) — **stable**
-- `@theme-registry/refract-scss` — **stable**
-- `@refractkit/json` — **stable**
+`@refractkit/manifest` starts at 0.2.0 with step S22. The 0.1 packages (`@theme-registry/refract-scss`,
+`-styled-components`, `-mcp`, `-figma`, and `create-refract-theme`) are `"private": true` here: their source is in
+`legacy/` and nothing publishes from this branch. The adapters, the MCP server and the Figma bridge peer on
+`@theme-registry/refract@^0.1`; `create-refract-theme` has it as a dependency. The private workspace
+packages (`theme-fixtures`, `adapter-conformance`, `browser-tests`, `toy-adapter`) never publish and are not versioned.
 
-**One versions on its own** (outside the `fixed` group):
+## Versions and peers
 
-- `create-refract-theme` — the npm initializer (`npm create refract-theme`), unscoped so the
-  invocation reads properly
+- Internal dependencies are `workspace:^`; `pnpm pack` and `pnpm publish` rewrite them (`@refractkit/core: ^0.2.0`).
+  Every adapter and tool lists `@refractkit/core` in `peerDependencies`; `json` and `dtcg-import` also depend on `@refractkit/dtcg`.
+- `onlyUpdatePeerDependentsWhenOutOfRange` is on (`.changeset/config.json`): a core **patch** does not bump the packages that peer on it.
+- `privatePackages` is `{ version: false, tag: false }`: private workspace packages get no version and no CHANGELOG.
+- Publish with `pnpm` (through `changeset publish`), never `npm publish`: only pnpm rewrites `workspace:^`.
+- No package has a `prepublishOnly` script: the release builds everything first (`pnpm -r build`), and a per-package build in a
+  parallel publish could run core's `rimraf dist` while css is building against it.
+- Use one npm tag, `latest`. A surface that may still change is marked **Experimental** in the docs, not by a tag. The output
+  interface (`@refractkit/core/adapter`) is experimental until the 0.2 contract freeze.
 
-It is deliberately excluded from the lockstep group: an initializer's version is invisible to users
-(`npm create` always fetches `latest`), so binding it to the library cadence would add cascade risk
-for nothing. It takes its own `patch`/`minor` changesets, and `scripts/guard-changesets.mjs` reads the
-`fixed` list from the Changesets config so a `minor` here doesn't trip the 0.x cascade guard.
+## The guard: no new minor of core while it is 0.x
 
-It depends on `@refractkit/core` as a **real dependency** (not a peer), via `workspace:^`. That
-matters at release time — see [Ordering](#ordering-the-initializer-follows-core) below.
+`scripts/guard-changesets.mjs` runs at the front of `pnpm version-packages` and in CI (`pnpm guard-changesets`, tests:
+`pnpm guard-changesets:test`). It reads the real release plan (`@changesets/get-release-plan`), so every way of writing a
+changeset counts, and the bumps Changesets adds for dependents count too. While core is 0.x it fails when the plan
 
-The private workspaces (`@theme-registry/theme-fixtures`, `@theme-registry/integration-tests`) are `private: true` and never publish.
+- moves `@refractkit/core` to a new minor or major, or
+- takes any public package to a new major.
 
-## Ordering: the initializer follows core
+Why: the adapters peer on core as `^0.N.0`. A core minor takes core out of that range, so Changesets sends every package
+that peers on it to `1.0.0`, and each needs a release of its own. Through 0.x release core with `patch` changesets and put
+features in the CHANGELOG. An adapter's own `minor` is free: no package peers on it (a `dtcg` minor still patch-bumps `json` and `dtcg-import`, which depend on it). The first minor of core is a
+planned, joint release (each adapter is released with it). Once core is 1.0 the guard is a no-op.
 
-`create-refract-theme` calls into `@refractkit/core/build` (`runCreate`,
-`promptCreateAnswers`, `rawThemeImport`). Its `workspace:^` is rewritten to `^<core version>` at
-publish time, so **it must never be published ahead of a core release carrying the API it uses** —
-installing it would resolve a core that lacks those exports and crash on first run.
+## `baseBranch`
 
-In practice one `changeset publish` handles this correctly, because it publishes any non-private
-package whose version isn't already on the registry: run `pnpm version-packages` first (bumping core),
-then `pnpm release` publishes core **and** the initializer, with the dependency rewritten to the
-version that just went out. Only reach for a standalone initializer publish when core is unchanged.
+`.changeset/config.json` has `"baseBranch": "next/0.2"` while that branch lives, so `changeset status` compares against it.
+**At the merge (D1) set it back to `"main"`.**
 
-### Does this change need the initializer republished?
+## The empty changeset
 
-**It depends on which package the changed code lives in — not on which package the user runs.**
+`.changeset/applied-first-02.md` is an empty changeset (frontmatter with no packages). The 0.2.0 versions were applied
+with `pnpm version-packages`, which consumed the real changeset; against `next/0.2` that leaves package changes with no
+changeset, and `changeset status` would fail. The empty file keeps it passing. The next `changeset version` removes it.
 
-Both of these ship behaviour to `npm create refract-theme`, and they release differently:
+## The release gate
 
-| Changed file | Reaches users by |
-| --- | --- |
-| `packages/refract/src/build/*` (the interview, the prompts, the generator) | **Core release alone.** The published initializer resolves the new core through its `^0.1.x` range — no republish. |
-| `packages/create-refract-theme/src/*` (project questions, templates, flags) | **A republish of the initializer.** Nothing else can deliver it. |
+`pnpm release` runs `scripts/release-gate.mjs` first and stops unless `REFRACT_RELEASE_GO=1` is set: the 0.2.0 versions are set
+but unpublished. For the real release run (after the 0.2.0 go) set it for that one command.
 
-This has been got wrong once: the arrow-key prompts live in core and genuinely needed no republish, and
-that conclusion was then carried across to a change in the initializer's own source, which shipped a
-release where `npx create-refract-theme@latest --skills` failed with `Unknown option`. The
-[smoke test](#smoke-test-after-a-release) is what caught it — run it every time.
+## The first 0.2.0 release
 
-### npm token scope
+The versions (`0.2.0`) and the CHANGELOG stubs are already applied (step 261a), so **skip `pnpm version-packages`**. Before the go:
 
-The publish token is a **granular access token**. Granular tokens scope by package or by *scope* — a
-`@theme-registry` grant covers packages created in that scope later, which is why a new scoped package
-publishes without touching the token. `create-refract-theme` is **unscoped**, so it belongs to no
-scope and had to be added to the token's allowlist by name.
-
-That's a chicken-and-egg on a first publish: a package that doesn't exist yet can't be selected. It
-was resolved once, by hand, with a short-lived **all-packages** token:
+1. The READMEs and CHANGELOG entries are final (S22), and every gate is green (`pnpm -r build`, typecheck, lint, size, test, `docs:check`, guard tests).
+2. The merge is done: `baseBranch` in `.changeset/config.json` is back to `main`, and you publish from `main`.
+3. The `@refractkit` organisation exists on npm and the publish token covers its scope.
+4. Get a fresh OTP from the authenticator, then:
 
 ```sh
-cd packages/create-refract-theme
-printf '//registry.npmjs.org/:_authToken=%s\n' "$TOKEN" > /tmp/pub.npmrc
-NPM_CONFIG_USERCONFIG=/tmp/pub.npmrc pnpm publish --access public   # isolated; ~/.npmrc untouched
-rm -f /tmp/pub.npmrc
+REFRACT_RELEASE_GO=1 pnpm release --otp <code>
 ```
 
-Only needed again for the **next new unscoped package**. Publish with `pnpm`, never `npm` — only pnpm
-rewrites `workspace:^` to a real range, and `npm publish` would ship a spec no consumer can resolve.
+`pnpm release` runs the gate, builds, and runs `changeset publish`; pnpm passes `--otp <code>` on to `changeset publish`.
+It publishes every public package whose version is not on npm, and creates a git tag per package: **push the tags** (`git push --tags`;
+the user does this). An `E404` on a PUT means the npm session expired: `npm login` again. Poll the package's `.tgz` URL on the
+registry before the smoke test: it can lag.
 
-> **Outstanding:** delete that short-lived all-packages token, and add `create-refract-theme` to the
-> regular publish token's allowlist — it's selectable now that the package exists. Until then the
-> initializer only publishes with a broader token than it should need.
+## A patch release
+
+```sh
+pnpm changeset          # describe the change: writes .changeset/*.md
+pnpm version-packages   # guard, changeset version, gen-version.mjs; removes the empty changeset
+# review the version and CHANGELOG diff, commit
+REFRACT_RELEASE_GO=1 pnpm release --otp <code>
+```
+
+When the output interface (`@refractkit/core/adapter`) changes in a 0.2.x patch, release the affected adapters together with core
+and say so in the changelog: an adapter is written against that interface, so a core patch alone can leave it printing the old way.
 
 ### Smoke test after a release
 
-Workspace links hide packaging bugs — a missing dependency resolves from a sibling, and a bin that
-never runs looks fine when invoked directly. Three such bugs shipped as far as a packed tarball before
-being caught. So after publishing, install from the registry as a user would:
-
-**Clear the npx cache first, or the test is a lie.** `npx` keys its cache directory on the package
-*spec*, not on the resolved dependency tree — so when the initializer's own version hasn't changed,
-`create-refract-theme@latest` still resolves to the same version, npx finds a matching install on disk
-and reuses it **along with the core version pinned inside it at first run**. You get last release's
-code and no indication anything is stale.
+Workspace links hide packaging bugs (a missing dependency resolves from a sibling, a bin that never runs looks fine when run
+directly), so install from the registry as a user would. `node scripts/first-hour/run.mjs --from npm` is meant for this, but it
+exits 2 until step S18 lands it. Until then, by hand:
 
 ```sh
-rm -rf ~/.npm/_npx/*/            # or just the entry holding create-refract-theme
 cd $(mktemp -d)
-npx --prefer-online create-refract-theme@latest my-theme --yes --skills --mcp
-cd my-theme && npm install && npm run build && npm run audit && npm run typecheck
+npm init -y
+npm i -D @refractkit/core @refractkit/css
+npx refract init
+npx refract build
 ```
 
-`--prefer-online` additionally revalidates registry metadata, which `~/.npm/_cacache` holds with a TTL
-— relevant in the minutes right after a publish.
-
-Expect a `dist/css/theme.css`, `7/7 pass, 0 fail`, and — with the agent flags — the skills and
-`.mcp.json`. Confirm the resolved core is the version you just published:
+Then open a page that links the built `refract/theme.css` and check that it is styled (a class or variable from the theme applies).
+Confirm the resolved core is the version you just published, in that folder:
 
 ```sh
 node -p "require('@refractkit/core/package.json').version"
 ```
 
-## Versioning model (0.x)
+## History: the 0.1 to 0.2 versioning (step 261a, one time)
 
-The six above are in one **`fixed` group** (`.changeset/config.json`): they share a single version and
-publish together, lockstep, through the whole `0.x` line. Internal deps use `workspace:^`, which
-Changesets rewrites to `^<version>` at publish time.
-
-At **1.0** the plan is to split the `fixed` group into independent versioning — core stable on its own
-`1.x`, each adapter versioning on its own churn.
-
-### Through 0.x, release **patch-only**
-
-Author only `patch` changesets while the group is on `0.x`. A `minor`/`major` changeset pushes core out
-of the adapters' published `^0.1.x` peer range, and Changesets then **cascades the whole fixed group to
-`1.0.0`** at `changeset version` time (the surprise that forced the first release to be hand-published).
-In `0.x`, semver makes no minor/patch compatibility promise anyway — communicate features in the
-CHANGELOG, not the version slot. The first real minor/major **is** the 1.0 split above.
-
-This is enforced: **`scripts/guard-changesets.mjs`** runs at the front of `pnpm version-packages` and as a
-CI step, and fails if any pending changeset declares `minor`/`major` while core is `0.x`. Once core is
-`>= 1.0` the guard is a no-op and normal semver resumes.
-
-> If you ever *do* want a pre-1.0 `0.2.0` feature release, it needs two changes together: enable
-> `___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH.onlyUpdatePeerDependentsWhenOutOfRange` in the
-> changeset config **and** widen the four adapters' peer range from `workspace:^` to `>=0.1.0 <1.0.0`
-> (which loosens the matched-set guarantee). Prefer waiting for 1.0.
-
-### Output stays put after 0.1.62
-
-Every patch after 0.1.62 leaves an unchanged theme's output **byte-identical**. Fixes, new warnings, new
-opt-in features (off by default) and docs ship in patches; anything that changes what an existing theme
-emits (a name, a selector, a rule's order, a value) waits for 1.0.0, where it's listed on the migration
-page. Check it before every release: build a real multi-brand theme (Diffract) with the release and with
-the previous version from npm, and compare every emitted file. A difference blocks the release.
-
-## One npm tag
-
-Every package publishes to `latest`; there is no per-package dist-tag. A surface that may still change
-in a patch release (the DTCG profile, the importer contract) is marked **Experimental** in the docs,
-never by a tag or a divergent version. SCSS and JSON carried an `experimental` dist-tag until 0.1.23;
-it was removed when both were promoted to stable.
-
-## Cutting a release
-
-```sh
-pnpm changeset          # describe the change → writes a .changeset/*.md
-pnpm version-packages   # apply pending changesets → bumps versions + CHANGELOGs
-# review the version bump + changelog diff, commit
-pnpm release            # build all packages + publish to npm (needs npm auth)
-```
+Moving core from 0.1.66 to 0.2.0 takes it out of the adapters' `^0.1.66` peer range, so `changeset version` read it as a
+breaking change and sent all seven to `1.0.0` (the cascade the guard exists to stop). It was done once like this: with the
+changeset in place, every adapter's `@refractkit/core` peer was set to `*` for that single `changeset version` run, then
+set back to `workspace:^` (published as `^0.2.0`). No later release needs this: from 0.2.0 on, a core patch stays in range.
