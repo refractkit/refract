@@ -37,14 +37,14 @@ A key is either a part of the design (what the values are) or a setting (how the
 | `typography` | font families, sizes, weights, line heights, letter spacing, text styles | [Typography](typography.md) |
 | `layout` | spacing, gutters, widths, aspect ratios, the container, columns, stacks and grids | [Layout](layout.md) |
 | `breakpoints` | names for widths, such as `md`, that a part can change at | [Breakpoints](breakpoints.md) |
-| `borders` | radii, border widths and outlines | |
-| `effects` | shadows, opacity and z-index | |
+| `borders` | radii, border widths and outlines | [Borders](borders.md) |
+| `effects` | shadows, opacity and z-index | [Effects](effects.md) |
 | `animation` | durations, easings and transitions | |
-| `components` | the classes and attributes your markup uses, built from the tokens above | |
+| `components` | the classes and attributes your markup uses, built from the tokens above | [Components](components.md) |
 | `globals` | the reset and other rules on plain elements | |
-| `modes` | switches that swap values, such as `theme` (light and dark) or `density` | |
+| `modes` | switches that swap values, such as `theme` (light and dark) or `density` | [Modes](modes.md) |
 | `brands` | a few values on top of the theme, set on any element | |
-| `states` and `containers` | extra states a part can have, and container sizes a part can read | |
+| `states` and `containers` | extra states a part can have, and container sizes a part can read | [States](states.md) |
 
 The settings, which no page of their own describes:
 

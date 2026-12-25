@@ -23,5 +23,10 @@ A page leaves out a level when the part has nothing to add there, and its table 
 - [Typography](typography.md): fonts, a scale of sizes, roles, text styles, units, density and brands.
 - [Layout](layout.md): spacing, gutters and widths, a spacing scale, columns, the container, stacks and grids, units, density and brands.
 - [Breakpoints](breakpoints.md): names for widths, a part that changes from a width up, a container and columns that follow them, ranges and the query unit.
+- [Modes](modes.md): light and dark, a mode of your own such as density, a part that changes in a mode, a binding to the OS.
+- [States](states.md): hover, focus, disabled and the rest, states of your own, states in a condition.
+- [Components](components.md): parts, choices a component offers as attributes, mixins, a local variable, one component inside another.
+- [Borders](borders.md): radii, widths and outlines, a radius scale, roles, border mixins, a radius by mode and width.
+- [Effects](effects.md): opacity, stacking, shadows, gradients, a lift mixin, a darker shadow in dark.
 
 New to Refract? Start with [Getting started](../start/getting-started.md), then come back here. The words are in the [glossary](../start/glossary.md).

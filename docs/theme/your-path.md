@@ -19,7 +19,7 @@ A page leaves out a level when the part has nothing to add there, and the table 
 
 You work alone on small projects and want them consistent with the least effort. You write a small theme and build it.
 
-Read the **Start** level of each page, in this order: [Anatomy](anatomy.md), then [Colors](colors.md#start), [Typography](typography.md#start), [Layout](layout.md#start) and [Breakpoints](breakpoints.md#start).
+Read the **Start** level of each page, in this order: [Anatomy](anatomy.md), then [Colors](colors.md#start), [Typography](typography.md#start), [Layout](layout.md#start), [Breakpoints](breakpoints.md#start), [Borders](borders.md#start), [Effects](effects.md#start), [Modes](modes.md#start) (light and dark), [States](states.md#start) and [Components](components.md#start).
 
 You end with a `theme.ts` of plain values that prints CSS variables, and nothing else to learn.
 
@@ -34,7 +34,7 @@ npx refract build
 
 You want a bigger system than you have time to write. You give a few seeds, a brand colour, a base spacing, a column count, and Refract makes the rest.
 
-Read **Start** and **Generated** of each page: [Colors](colors.md#generated) (a palette from one seed, related hues), [Typography](typography.md#generated) (a scale of sizes), [Layout](layout.md#generated) (a spacing scale, columns) and [Breakpoints](breakpoints.md#generated) (a container and spans that follow your widths).
+Read **Start** and **Generated** of each page: [Colors](colors.md#generated) (a palette from one seed, related hues), [Typography](typography.md#generated) (a scale of sizes), [Layout](layout.md#generated) (a spacing scale, columns), [Breakpoints](breakpoints.md#generated) (a container and spans that follow your widths), [Borders](borders.md#generated) (a radius scale, a derived radius), [Effects](effects.md#generated) (scales and shadow colours from the ink) and [Modes](modes.md#generated) (a density that changes a seed). [States](states.md) and [Components](components.md) have no Generated level.
 
 You end with a theme of a dozen seeds that prints whole palettes, scales and a grid, and changes everywhere when a seed does.
 
@@ -48,7 +48,7 @@ npx @refractkit/core init --starter
 
 You ship fast and want the knowledge in the theme, not in people. A new hire should read the theme and know what everything is for.
 
-Read **Team** on each page: [Colors](colors.md#team) (roles, readable text, dark values), [Typography](typography.md#team) (named sizes and text styles), [Layout](layout.md#team) (named spacing, the container, stacks and grids) and [Breakpoints](breakpoints.md#team) (what changes below a width, an axis that changes by width). Read the levels before it too: Team uses what they show.
+Read **Team** on each page: [Colors](colors.md#team) (roles, readable text, dark values), [Typography](typography.md#team) (named sizes and text styles), [Layout](layout.md#team) (named spacing, the container, stacks and grids), [Breakpoints](breakpoints.md#team) (what changes below a width, an axis that changes by width), [Borders](borders.md#team) (named radii, shared mixins), [Effects](effects.md#team) (named shadows, a darker shadow in dark, a lift mixin, gradients), [Modes](modes.md#team) (a third theme value, a part in a mode), [States](states.md#team) (states of your own) and [Components](components.md#team) (choices as attributes). Read the levels before it too: Team uses what they show.
 
 You end with a theme where every colour, size and gap has a name that says its use, so a new person changes one line and the rest follows.
 
@@ -78,7 +78,7 @@ npx refract export dtcg
 
 Your source of truth is outside the code, in Figma or another design tool, and it feeds several products and platforms. The theme is generated from it and written out to many formats.
 
-Read **Advanced** on each page, after the levels before it: [Colors](colors.md#advanced), [Typography](typography.md#advanced), [Layout](layout.md#advanced) and [Breakpoints](breakpoints.md#advanced): control over the generated parts, your own modes, brands on one page.
+Read **Advanced** on each page, after the levels before it: [Colors](colors.md#advanced), [Typography](typography.md#advanced), [Layout](layout.md#advanced), [Breakpoints](breakpoints.md#advanced), [Borders](borders.md#advanced), [Effects](effects.md#advanced), [Modes](modes.md#advanced), [States](states.md#advanced) and [Components](components.md#advanced): control over the generated parts, your own modes, brands on one page.
 
 You read the levels to know what an import gives you and what you still map by hand: your design tool's names against the theme's keys, and its modes against `modes` and `brands`. You end with a raw theme imported from your design tool's tokens, checked, and exported to every format your products use.
 
