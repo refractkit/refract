@@ -11,8 +11,8 @@
 // `scanContent` is the written globs alone (no project). A watch run passes a cache so a rebuild reads only the files that changed.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { closeSync, globSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
-import { matchesGlob, resolve } from "node:path";
+import { closeSync, globSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
+import { matchesGlob, relative, resolve } from "node:path";
 
 export interface Scan {
   /** How many files were read. */
@@ -27,6 +27,8 @@ export interface Scan {
   unmatched: string[];
   /** The files read (relative to the folder, `/` separators) with the hash of what was read (a watch run only, else ""): the watcher's sources, so an edit to one rebuilds. */
   read: { file: string; hash: string; stamp: string }[];
+  /** The imports of a `fonts.css` (an `import`, an `@import` or a `<link href>`) in the files read, each with the path as written and the file (relative to the folder): the build keeps the theme's `fonts.css` when its faces go (Q1418), the caller picks the ones that name the theme's own. */
+  fontsImports: { file: string; spec: string }[];
   /** What listed the project's files: `git`, or `walk`. Absent for `scanContent`. */
   lister?: "git" | "walk";
 }
@@ -70,9 +72,17 @@ export const stampOf = (abs: string): string | undefined => {
 };
 
 /** What a watch run remembers of a file, by path and prefix: it is read again only when its size or modified time changed, and never for a file that triggered the run. */
-export type ScanCache = Map<string, { stamp: string; hash: string; names: string[]; partial: string[] }>;
+export type ScanCache = Map<string, { stamp: string; hash: string; names: string[]; partial: string[]; fonts?: string[] }>;
 const MAX_BYTES = 1024 * 1024;
 const HEAD = 8192;
+/** An import of a `fonts.css`: `import "…/fonts.css"`, `@import url(…/fonts.css)`, `<link href="…/fonts.css">`; the capture is the path as written. */
+const FONTS_IMPORT = /(?:@import|\bimport\b|\bhref\s*=|\brequire\()[^\n;]*?["'`(]((?:[^"'`()\s]*\/)?fonts\.css)(?![\w.-])/g;
+/** The `fonts.css` paths a file imports, as written: not in a comment, and not in a Markdown file (a README line shows how to import, it does not import). */
+export function fontsSpecs(file: string, text: string): string[] {
+  if (/\.md$/i.test(file)) return [];
+  const live = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/<!--[\s\S]*?-->/g, "").replace(/^[ \t]*\/\/.*$/gm, "");
+  return [...live.matchAll(FONTS_IMPORT)].map((m) => m[1]!);
+}
 
 interface Listed {
   file: string;
@@ -89,6 +99,7 @@ function readFiles(dir: string, list: readonly Listed[], prefix: string, unmatch
   const partial: Scan["partial"] = [];
   const done: Scan["read"] = [];
   const touched = new Set<string>();
+  const fontsImports: Scan["fontsImports"] = [];
   let read = 0;
   for (const { file: f, written } of list) {
     if (MIGRATE_FILES.has(f.split(/[\\/]/).pop()!)) continue;
@@ -98,6 +109,7 @@ function readFiles(dir: string, list: readonly Listed[], prefix: string, unmatch
     let partials: string[];
     let hash: string;
     let stamp: string;
+    let fonts: string[];
     try {
       const st = statSync(abs, { bigint: true });
       if (!st.isFile()) continue;
@@ -106,6 +118,7 @@ function readFiles(dir: string, list: readonly Listed[], prefix: string, unmatch
       const hit = cache?.get(key);
       if (hit !== undefined && hit.stamp === stamp) {
         ({ names, partial: partials, hash } = hit);
+        fonts = hit.fonts ?? [];
       } else {
         let bytes: Buffer;
         const fd = openSync(abs, "r");
@@ -121,7 +134,8 @@ function readFiles(dir: string, list: readonly Listed[], prefix: string, unmatch
         partials = [];
         for (const m of bytes.toString("utf8").matchAll(re)) (m[0].endsWith("-") ? partials : names).push(m[0]);
         hash = cache === undefined ? "" : createHash("sha1").update(bytes).digest("hex");
-        cache?.set(key, { stamp, hash, names, partial: partials });
+        fonts = fontsSpecs(f, bytes.toString("utf8"));
+        cache?.set(key, { stamp, hash, names, partial: partials, fonts });
       }
     } catch {
       continue; // a folder the glob matched, or a file that went away
@@ -129,6 +143,7 @@ function readFiles(dir: string, list: readonly Listed[], prefix: string, unmatch
     touched.add(key);
     read++;
     done.push({ file: f, hash, stamp });
+    for (const spec of new Set(fonts)) fontsImports.push({ file: f, spec });
     for (const name of names) {
       vars.add(name);
       where[name] ??= f;
@@ -137,7 +152,7 @@ function readFiles(dir: string, list: readonly Listed[], prefix: string, unmatch
   }
   // what is no longer listed is forgotten
   if (cache !== undefined) for (const k of cache.keys()) if (k.startsWith(`${prefix}\0`) && !touched.has(k)) cache.delete(k);
-  return { files: read, vars: [...vars].sort(), where, partial, unmatched, read: done };
+  return { files: read, vars: [...vars].sort(), where, partial, unmatched, read: done, fontsImports };
 }
 
 /** The files the written globs name (relative to `dir`, `..` allowed), and the globs that matched none; `!` entries are returned as matchers. */
@@ -251,10 +266,21 @@ export function projectFolders(dir: string, skip: readonly string[], listed: rea
 }
 
 /**
- * The whole scan (Q1083, Q1087): the project's text files plus the written globs, minus the `!` entries. `cache` is a watch run's.
+ * The whole scan (Q1083, Q1087): the project's text files plus the written globs, minus the `!` entries. `cache` is a watch run's. `leave` are the files that are no reader of a name: the theme sources and the config
+ * (a name in a comment there says nothing about the app); a file a written glob names is still read.
  */
-export function scanAll(dir: string, content: readonly string[], prefix: string, skip: readonly string[] = [], cache?: ScanCache): Scan {
+export function scanAll(dir: string, content: readonly string[], prefix: string, skip: readonly string[] = [], cache?: ScanCache, leave: readonly string[] = []): Scan {
   const project = projectFiles(dir, skip);
+  // by real path: a loader reports the files it read as the system names them (`/private/var` for `/var`), the lister as the folder holds them
+  const real = (p: string): string => {
+    try {
+      return realpathSync(p);
+    } catch {
+      return resolve(p);
+    }
+  };
+  const root = real(dir);
+  const away = new Set(leave.map((f) => slash(relative(root, real(resolve(dir, f))))));
   const w = writtenFiles(dir, content, skip);
   const seen = new Set<string>();
   const list: Listed[] = [];
@@ -262,7 +288,7 @@ export function scanAll(dir: string, content: readonly string[], prefix: string,
     seen.add(file);
     list.push({ file, written: true });
   }
-  for (const file of project.files) if (!seen.has(file) && !w.negated.some((x) => matchesGlob(file, x))) list.push({ file, written: false });
+  for (const file of project.files) if (!seen.has(file) && !away.has(file) && !w.negated.some((x) => matchesGlob(file, x))) list.push({ file, written: false });
   list.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
   return { ...readFiles(dir, list, prefix, w.unmatched, cache), lister: project.lister };
 }

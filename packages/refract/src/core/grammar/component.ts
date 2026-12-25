@@ -547,5 +547,5 @@ export const foundationMixins = (s: Source): DefNode => foundationBlock(s);
  * `states`, `at` or `pseudo` also offers the mixin keys. Accepted: the editor limit stays; the runtime check is exact.
  */
 export const componentsBlock = memo((s) =>
-  def("Components", () => obj({ mixins: opt(componentBlock(s)) }, { rest: { key: name(), value: component(s) }, kebabUnique: true, what: "the components", where: "components" })),
+  def("Components", () => obj({ mixins: opt(componentBlock(s)) }, { rest: { key: name(), value: component(s) }, tsRestNever: true, kebabUnique: true, what: "the components", where: "components" })),
 );

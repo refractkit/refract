@@ -454,5 +454,5 @@ What this page leaves out:
 - More container forms: `base: "fixed"` steps through the breakpoint widths, `maxWidth: "none"` lifts a cap, and `direction`, `align` and `justify` make a flex bar.
 - Columns with a gap: `columns: { size: 12, gap: ref("layout.gutters.md") }`.
 - A stack or grid that changes at a width: its `when: [{ if: { at: "md" }, direction: "row" }]` entry (see [Breakpoints](breakpoints.md)).
-- A length at a width: put the width on the part that reads it (`at: { md: { css: { paddingBlock: ref("layout.spacing.lg") } } }`). A token's own `at` is not printed to CSS in this release.
+- A length at a width: put the width on the part that reads it (`at: { md: { css: { paddingBlock: ref("layout.spacing.lg") } } }`). A token's own `at` prints a media block for its variable too: `gutters: { base: 16, at: { md: 24 } }`.
 - Fluid steps, `fluid: { to: "xl", base: 5 }` beside `base` and `scale`, are not built in this release: the build warns and skips the key.

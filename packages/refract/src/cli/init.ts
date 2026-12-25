@@ -1015,6 +1015,16 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     io.stderr.write(`files written; fix the error above, then run \`${exec} refract build\`\n`);
     return 1;
   }
+  // the build says whether the theme has font faces (`fonts.css`, ADR 0002 decision 9): a theme kept from before has them, a new one has none. The wiring is planned again from the files now, so it links the fonts beside the theme's sheet
+  if (wiredFiles.size > 0 && flags.adapter === "css" && framework !== "library") {
+    const again = (await planApp({ cwd, pkg: readJson(pkgFile) ?? pkg, framework, ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }) })).files;
+    const more = [...again].filter(([rel, text]) => readFileSync(join(cwd, rel), "utf8") !== text);
+    for (const [rel, text] of more) {
+      writeFileSync(join(cwd, rel), text);
+      written.push(rel);
+    }
+    if (!ctx.json && more.length > 0) io.stdout.write(`wrote ${more.map(([rel]) => rel).join(", ")} (the theme's font faces, fonts.css)\n`);
+  }
   if (!ctx.json) {
     io.stdout.write(`${prefixLine}\nrun \`${exec} refract dev\` (or \`${exec} refract build --watch\`) to keep the output and token types fresh\nthe variable names (--${prefix.value}-…) are listed by \`${listCommand(exec)}\` and in the "tokens" of the manifest.json beside the output; an unknown one in your CSS is a \`check.unknown-variable\` warning with the nearest name\n`);
     for (const c of changes) if (c.kind === "not-yet") io.stdout.write(`${describe(c)}\n`);

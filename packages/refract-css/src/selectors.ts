@@ -39,6 +39,10 @@ function rangeText(range: Range, edge: (name: string) => number, next: (name: st
     if (range.min !== undefined) lo = edge(range.min);
     if (range.max !== undefined) hi = edge(range.max);
   }
+  return windowText(lo, hi, unit);
+}
+/** A width window in px as a media-query range: a lower edge of 0 prints nothing; `undefined` when the window holds everywhere. */
+export function windowText(lo: number | undefined, hi: number | undefined, unit: (px: number) => string): string | undefined {
   if (lo === 0) lo = undefined;
   if (lo !== undefined && hi !== undefined) return `(${unit(lo)} <= width < ${unit(hi)})`;
   if (lo !== undefined) return `(width >= ${unit(lo)})`;

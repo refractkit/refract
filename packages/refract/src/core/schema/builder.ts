@@ -453,6 +453,8 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   deny?: Readonly<Record<string, IssueText>>;
   /** Of the `deny` keys, those the TS type writes as `?: never` (default: all). The others are runtime messages only, so completion doesn't offer them. */
   tsDeny?: readonly string[];
+  /** TS only: a named prop that is a group holding itself (a group of mixins) joins the index type with the rest child's keys written `never`, so its index signature is not a contextual type for every key of every child (the editor checks the file slower). */
+  tsRestNever?: true;
   /** A key outside `props` (no `rest`, no `deny`): its own text when this returns one, else the plain unknown-key issue. */
   unknownMsg?: (key: string, value: unknown) => IssueText | undefined;
   /** Keys that exist only in `partial()` (child-theme grammar, A0002.11). */

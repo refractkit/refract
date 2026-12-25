@@ -389,7 +389,7 @@ Moving from a design tool or another system? [DTCG import and export](../referen
 
 What this page leaves out:
 
-- A token at a width: `gutters: { base: 16, at: { md: 24 } }` is read by the build, but this release prints no media query for a token's own `at` or `when`. Put the width on the part that reads the token, as on the Start level.
+- A token at a width: `gutters: { base: 16, at: { md: 24 } }` prints a `@media (width >= 768px)` block after the token's default, so `--acme-gutter` is 24px from md up (`when: [{ if: { at: "md" }, value: 24 }]` is the long form). A mode's own value holds at every width; a mode value that changes by width writes its own `at`. Combinations follow the same rule: a token that depends on two modes (or on a brand and a mode) has the value of each combination at each width, so `compact` with `dark` gets the combination's own cell if it writes one, else the single-mode cell, whatever the attributes' elements (both on one element or split across `html` and a `div`).
 - Utilities across widths, `utilities: { spacing: { at: ["md", "lg"] } }` (classes such as `md:p-lg`): the `utilities` key is not built in this release, so the build warns and skips it. The `md:` prefix of [`apply`](../start/first-hour.md#widths-the-standard-set-and-md) works today.
 - Stacks and grids that change at a width: their `when: [{ if: { at: "md" }, direction: "row" }]` entry takes the same names (see [Layout](layout.md)).
 - Media helpers for styled-components (`media.up("md")`) arrive with that adapter; the manifest above works today.

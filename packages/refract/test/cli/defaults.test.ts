@@ -139,6 +139,24 @@ describe("content default: the whole project", () => {
     for (const n of ["unread", "accent", "muted"]) expect(has(css(dir), n)).toBe(false);
     expect(JSON.parse(r.out)["result"].summary.themes[0].trimmed[0].tokens).toEqual(expect.arrayContaining(["colors.unread", "colors.accent", "colors.muted"]));
   });
+  it("5b: the theme's own sources and the config are no readers: a variable named in their comments keeps no token (step 265, ADR 0007 decision 8)", async () => {
+    const note = (n: string): string => `// the page reads --app-color-${n} somewhere\n`;
+    const dir = project({
+      "theme.ts": `${note("unread")}import base from "./base/colors.ts";\nexport default { ...base, components: { chip: { css: { color: "red" } } } };\n`,
+      "base/colors.ts": `${note("accent")}export default ${JSON.stringify({ format: 2, colors: { brand: "#0a0a0a", unread: "#123456", accent: "#ff0000", muted: "#999999" } })};\n`,
+      "refract.config.ts": `${note("muted")}export default { prefix: "app" };\n`,
+      "package.json": PKGJSON,
+      "src/App.tsx": reads("brand"),
+    });
+    const r = await run(dir, "build", "--json");
+    expect(r.code).toBe(0);
+    expect(has(css(dir), "brand")).toBe(true);
+    for (const n of ["unread", "accent", "muted"]) expect(has(css(dir), n), n).toBe(false);
+    // a file a written glob names is read, whatever it is
+    const written = project({ "theme.ts": `${note("unread")}export default ${JSON.stringify(THEME)};\n`, "package.json": PKGJSON, "src/App.tsx": reads("brand"), "refract.config.json": JSON.stringify({ prefix: "app", content: ["theme.ts"] }) });
+    expect((await run(written, "build")).code).toBe(0);
+    expect(has(css(written), "unread")).toBe(true);
+  });
   it("6: a variable read only in a .scss, in a .ts and in an .html is kept (no extension list)", async () => {
     const dir = project(base({ "app/Card.component.scss": ".a { color: var(--app-color-unread); }\n", "lib/theme-hook.ts": reads("accent"), "index.html": '<div style="color: var(--app-color-brand)"></div>\n' }));
     expect((await run(dir, "build")).code).toBe(0);
@@ -302,6 +320,21 @@ describe("check and build agree", () => {
 });
 
 // Watch tests wait on file events; under the full suite's load they can pass 5 s, so the block gets 60 s (they take ~2 s alone; each test chains up to three 20 s waits).
+describe("a token with breakpoint values (step 265)", () => {
+  it("12b: check and build say nothing of it, it is kept when read and printed with its media block; `check --list` shows the entry", async () => {
+    const at = { format: 2, breakpoints: { md: 768 }, layout: { gutters: { base: 16, at: { md: 24 } } }, colors: { brand: "#0a0a0a" } };
+    const dir = project({ "theme.ts": mod(at), "package.json": PKGJSON, "src/App.css": ".a { padding: var(--app-gutter); color: var(--app-color-brand); }\n" });
+    for (const command of ["build", "check"]) {
+      const r = await run(dir, command, "--json");
+      expect(r.code, command).toBe(0);
+      const said = (JSON.parse(r.out)["messages"] as R[]).filter((m) => m["level"] !== "note" || /gutter/.test(`${m["path"]}${m["problem"]}`));
+      expect(said, command).toEqual([]);
+    }
+    expect(css(dir)).toContain("@media (width >= 768px) {\n    :root {\n      --app-gutter: 24px;");
+    expect((await run(dir, "check", "--list=tokens")).out).toMatch(/layout\.gutters\[at=md\]\s+24px/);
+  });
+});
+
 describe("watch trims and rebuilds when a scanned file changes (Q1084)", { timeout: 60_000 }, () => {
   const watching = (cwd: string) => {
     const ac = new AbortController();

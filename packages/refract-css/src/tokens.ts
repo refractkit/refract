@@ -1,9 +1,9 @@
 // The root token block (ADR 0007 decision 6, ADR 0010 decision 6): `@layer refract.tokens { :root { --<prefix>-<path>: …; } }`, every token at its defaults, in the model's path order. What a token prints as
 // comes from `core.values()` and its `form` (ADR 0008 decision 3): a plain reference is `var()`, a structured value takes its fields' forms, a value core can't know is its expression, the rest is the resolved
 // value. The number rule is the interface's: a length is kept in px and printed in its slot's unit (`entry.unit`, `model.context.rootSize`), a time is ms, a colour is `core.spell(…, "oklch")`.
-import type { Core, EntryValue, ModeInfo, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
+import type { Core, EntryValue, ModeInfo, ThemeModel, Token, ValueEntry, WhenValue } from "@refractkit/core/adapter";
 import { exprText, literalText, NoForm } from "./expression.js";
-import { printPartRule } from "./selectors.js";
+import { printPartRule, windowText } from "./selectors.js";
 import { emitFor, oneLine } from "./emit.js";
 import type { Emit } from "./emit.js";
 import { keyframesBlock, STRUCTURED_KINDS, structuredText } from "./structured.js";
@@ -201,7 +201,7 @@ export const varNames = (text: string): string[] => [...text.matchAll(/var\((--[
  * by reference (`var(--s)`) an M-sensitive token (closure), or when it is in `keep` (a token that varies by a generated mode, the brand: `retheme` writes no brand text, so its blocks keep it). A token in `vary` for M that is not
  * M-sensitive is left out of every block of M (`plan` entries deleted; the result lists them per mode: an island's file re-declares those its changes reach); the root still declares it. A generated mode's blocks stay complete. Every writer of M's blocks (value blocks, bindings, `sets` rules, brand selector rules) reads `plan`, so they stay in step.
  */
-function pruneInsensitive(plan: Map<string, { blocks: Map<string, { value: string }> }>, ordered: readonly ModeRef[], key: (mode: string, value: Mode) => string, name: (path: string) => string, keep: ReadonlySet<string>): Map<string, Set<string>> {
+function pruneInsensitive(plan: Map<string, { blocks: Map<string, { value: string }>; windows: readonly { lo: number; hi: number; value: string; combo?: Combo }[] }>, ordered: readonly ModeRef[], key: (mode: string, value: Mode) => string, name: (path: string) => string, keep: ReadonlySet<string>): Map<string, Set<string>> {
   const pruned = new Map<string, Set<string>>();
   const byName = new Map<string, string>();
   for (const path of plan.keys()) byName.set(name(path), path);
@@ -214,8 +214,11 @@ function pruneInsensitive(plan: Map<string, { blocks: Map<string, { value: strin
     const refs = new Map<string, string[]>();
     for (const [path, p] of members) {
       const texts = values.map((v) => p.blocks.get(key(mode.name, v))?.value);
-      if (keep.has(path) || texts.some((t) => t !== texts[0])) sensitive.add(path);
-      refs.set(path, texts.flatMap((t) => (t === undefined ? [] : refsOf(t))));
+      // the breakpoint values count too: what a window says is text a mode value's block must be able to override (a `var()` in it resolves where it is declared), and a window that differs between values
+      // (a cell's own `at`) is a value of that mode the blocks must say again where the other values take the base
+      const seen = values.map((v) => p.windows.filter((w) => w.combo === undefined || String(w.combo[mode.name] ?? v) === String(v)).map((w) => `${w.lo}|${w.hi}|${w.value}`).sort().join("\n"));
+      if (keep.has(path) || texts.some((t) => t !== texts[0]) || seen.some((t) => t !== seen[0])) sensitive.add(path);
+      refs.set(path, [...texts.flatMap((t) => (t === undefined ? [] : refsOf(t))), ...p.windows.flatMap((w) => refsOf(w.value))]);
     }
     for (let grew = true; grew; ) {
       grew = false;
@@ -232,6 +235,78 @@ function pruneInsensitive(plan: Map<string, { blocks: Map<string, { value: strin
     }
   }
   return pruned;
+}
+
+/** One breakpoint value of a token as a declaration's entry: the window's value, expression and form in place of the token's (ADR 0008 decision 3). */
+const whenEntry = (e: ValueEntry, w: WhenValue): ValueEntry => ({ path: e.path, kind: e.kind, modes: [], when: [], source: e.source, print: w.print ?? "resolved", ...(w.value !== undefined && { value: w.value }), ...(w.derivation !== undefined && { derivation: w.derivation }), ...(w.fields !== undefined && { fields: w.fields }) });
+/** A breakpoint value of a token (`at`, a `when` on a token): its window's sort key and media text, the modes of its own entry (a mode cell that changes by width), its declaration. */
+interface Window {
+  lo: number;
+  hi: number;
+  media: string;
+  combo?: Combo;
+  /** The value, and the declaration. */
+  value: string;
+  decl: string;
+}
+/** A token's breakpoint values (ADR 0002 decision 5: `at` is the shorthand of the `when` entries), each as a declaration; the media text is the parts' for an `at`. A value core can't spell throws as the token's own does. */
+function windowsOf(e: ValueEntry, model: ThemeModel, n: Names, name: string, readable: boolean): Window[] {
+  const { queryUnit } = model.context;
+  return e.when.flatMap((w) => {
+    const c = w.condition;
+    const range = c.kind === "at" ? windowText(c.min, c.max, (px) => (queryUnit === "px" ? `${px}px` : `${px / 16}${queryUnit}`)) : undefined;
+    if (c.kind !== "at" || range === undefined) return [];
+    const text = declarationValue(whenEntry(e, w), n);
+    const note = readable && EXPRESSION.test(text) ? readableNote(resolvedText(whenEntry(e, { ...w, derivation: undefined, print: "resolved" }), n) ?? text, text) : "";
+    return [{ lo: c.min ?? 0, hi: c.max ?? Infinity, media: `@media ${range}`, ...(w.combo && { combo: w.combo }), value: text, decl: `${name}: ${text};${note}` }];
+  });
+}
+/**
+ * The `@media` blocks of breakpoint values: one block per window (narrowest last, so it wins), the values sharing a window and a selector in one rule; `bind` wraps a block in a mode's media binding. The
+ * caller says where the rules go (`selectorsOf`): a token's own come right after the root (before the bindings and the mode blocks, which have the same specificity and come later: a mode value holds at every
+ * width, Q357, Q592), a mode cell's own after every mode block.
+ */
+function windowBlocks(out: Emit, list: readonly Window[], selectorsOf: (w: Window) => { sel: string; bind?: string }[]): string[] {
+  const groups = new Map<string, { bind?: string; media: string; rules: Map<string, string[]> }>();
+  for (const w of [...list].sort((a, b) => a.lo - b.lo || b.hi - a.hi))
+    for (const { sel, bind } of selectorsOf(w)) {
+      const k = `${bind ?? ""}\0${w.media}`;
+      const g = groups.get(k) ?? groups.set(k, { ...(bind !== undefined && { bind }), media: w.media, rules: new Map() }).get(k)!;
+      (g.rules.get(sel) ?? g.rules.set(sel, []).get(sel)!).push(w.decl);
+    }
+  return [...groups.values()].map((g) => {
+    const depth = g.bind === undefined ? 2 : 3;
+    const inner = out.at(g.media, [...g.rules].map(([sel, decls]) => out.rule(sel, decls, depth)), depth - 1);
+    return g.bind === undefined ? inner : out.at(g.bind, [inner], 1);
+  });
+}
+/** The selectors a mode cell's breakpoint value prints under: the cell's modes (the first mode's selector, the rest in `:where()` so the specificity stays (0,1,0)), and again on the binding of a media-bound value. `under` is what the cell sits in (an island's scope element). */
+function cellSelectors(core: Core, prefix: string, ordered: readonly ModeRef[], w: Window, under?: string): { sel: string; bind?: string }[] {
+  const pairs = ordered.flatMap((m) => (w.combo![m.name] === undefined ? [] : [{ m, v: w.combo![m.name]! }]));
+  const join = (sels: string[]): string => `${under === undefined ? sels[0] : `${under} :where(${sels[0]})`}${sels.slice(1).map((x) => `:where(${x})`).join("")}`;
+  const attrs = pairs.map(({ m, v }) => modeSelector(core, prefix, m.name, v));
+  const bound = pairs.findIndex(({ m, v }) => boundBy(m.info, v) !== undefined);
+  if (bound < 0) return [{ sel: join(attrs) }];
+  const b = boundBy(pairs[bound]!.m.info, pairs[bound]!.v)!;
+  return [{ sel: join(attrs) }, { sel: join(attrs.map((x, i) => (i === bound ? bindingSelector(core, prefix, pairs[bound]!.m.name) : x))), bind: `@media (${b.feature}: ${b.value})` }];
+}
+/** A token whose declarations read a mode's toggles and that more than one mode's blocks hold (a table on two modes, or a table on one and a `var()` into another's): its breakpoint values print whole, a toggle expression at every selector (`tokenBlock`, `scopeBlock`). */
+const dependsOnSeveral = (t: Token): boolean => (t.dep ?? []).length >= 1 && new Set([...(t.vary ?? []), ...(t.dep ?? [])]).size >= 2;
+/** Whether the token has a cell of its own for a mode value: a value that has none takes the token's base. */
+const hasCell = (t: Token, mode: string, value: Mode): boolean => t.overrides.some((o) => o.condition.at === undefined && o.condition.container === undefined && o.condition.mode?.[mode] !== undefined && String(o.condition.mode[mode]) === String(value));
+/**
+ * What the cascade gives a token for a combination of its modes at the start of a width window (ADR 0001 decision 3's winner order): the entry with the most mode keys wins, and at equal keys an entry with a width
+ * (a cell's own `at`, or a top-level one) beats one without; among the windows that cover the start the narrowest (the latest start) wins. `base` gives the value of the cell or the token's base.
+ */
+function legOf(t: Token, list: readonly Window[], at: { lo: number }, combo: Combo, base: () => string): string {
+  const fits = (c: Combo | undefined): number => (c === undefined ? 0 : Object.entries(c).every(([m, v]) => String(combo[m]) === String(v)) ? Object.keys(c).length : -1);
+  const cell = Math.max(0, ...t.overrides.filter((o) => o.condition.at === undefined && o.condition.container === undefined && o.condition.mode !== undefined).map((o) => fits(o.condition.mode as Combo)));
+  const best = list
+    .filter((w) => w.lo <= at.lo && at.lo < w.hi)
+    .map((w) => ({ w, k: fits(w.combo) }))
+    .filter((x) => x.k >= 0)
+    .sort((a, b) => b.k - a.k || b.w.lo - a.w.lo || a.w.hi - b.w.hi)[0];
+  return best !== undefined && best.k >= cell ? best.w.value : base();
 }
 
 /**
@@ -269,7 +344,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     /** The modes whose toggles the declaration reads. */
     reads: Set<string>;
   }
-  const plan = new Map<string, { root: Decl; blocks: Map<string, Decl> }>(); // token path -> its root declaration and its declaration in the block of each mode value
+  const plan = new Map<string, { root: Decl; blocks: Map<string, Decl>; windows: Window[] }>(); // token path -> its root declaration, its declaration in the block of each mode value and its breakpoint values
   const key = (mode: string, value: Mode): string => `${mode}\0${String(value)}`;
   const frames: ValueEntry[] = []; // keyframes tokens: an `@keyframes` block each, no variable
   // `tokens: "used"` (ADR 0007 decision 8): the paths the instance prints; absent prints every token. Core keeps every keyframes token in it.
@@ -289,7 +364,8 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
         if (!(t.vary ?? []).includes(mode.name)) continue;
         for (const value of blockValues(mode.info)) blocks.set(key(mode.name, value), blockDecl(e, mode, value));
       }
-      plan.set(e.path, { root, blocks });
+      const windows = windowsOf(e, model, n, name(e.path), readable);
+      plan.set(e.path, { root, blocks, windows });
     } catch (err) {
       if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
       notYet.push({ entry: e, why: err.message, noForm: err instanceof NoForm });
@@ -336,6 +412,13 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
 
   const rootDecls = [...[...plan.values()].map((p) => p.root.text), ...ordered.flatMap((m) => toggles(m, defaultOf(m.info))), ...(schemeMode !== undefined ? scheme(schemeMode, defaultOf(schemeMode.info)) : [])];
   const parts: string[] = [rule(assertTokenSelector(":root"), rootDecls, 1)];
+  // the breakpoint values (ADR 0002 decision 5): a token's own right after the root, so every binding and mode block (the same specificity, later) wins over them
+  // a token that depends on more than one mode prints its windows whole, below: one rule per selector cannot give every combination its value
+  const multi = (path: string): boolean => dependsOnSeveral(tokenOf.get(path)!);
+  const windows = [...plan].filter(([path]) => !multi(path)).flatMap(([, p]) => p.windows);
+  // a mode value's block that takes the token's base (no cell of its own) would hold that base at every width, over the root's breakpoint values: the value says them again under its selector
+  const inherited = [...plan].filter(([path]) => !multi(path)).flatMap(([path, p]) => ordered.flatMap((m) => blockValues(m.info).flatMap((value) => (!p.blocks.has(key(m.name, value)) || hasCell(tokenOf.get(path)!, m.name, value) ? [] : p.windows.filter((w) => w.combo === undefined).map((w) => ({ ...w, combo: { [m.name]: value } }))))));
+  parts.push(...windowBlocks(out, windows.filter((w) => w.combo === undefined), () => [{ sel: ":root" }]));
   // the bindings: a bound value's block again, inside its media query, on a root with no attribute of the mode (an attribute always beats a binding)
   for (const mode of ordered)
     for (const value of blockValues(mode.info)) {
@@ -412,6 +495,66 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
       if (decls.length > 0) parts.push(rule(modeSelector(core, prefix, mode.name, value), decls, 1));
     }
   }
+  // a mode cell's own breakpoint values, after every mode block
+  parts.push(...windowBlocks(out, [...windows.filter((w) => w.combo !== undefined), ...inherited], (w) => cellSelectors(core, prefix, ordered, w)));
+  // a token that depends on more than one mode: each of its windows prints as the base does, every block in the base's order inside the `@media`, each declaration a toggle expression over the other modes whose legs are
+  // the cascade's value at that width. Every element then finds a rule of its own combination in the last matching window block (a rule per window and selector cannot: they tie at (0,1,0), and a compound
+  // selector needs the attributes on one element).
+  const wide = [...plan].filter(([path, p]) => multi(path) && p.windows.length > 0);
+  const spans = new Map<string, Window>();
+  for (const [, p] of wide) for (const w of p.windows) spans.set(`${w.lo}|${w.hi}|${w.media}`, w);
+  for (const span of [...spans.values()].sort((a, b) => a.lo - b.lo || b.hi - a.hi)) {
+    const here = wide.filter(([, p]) => p.windows.some((w) => w.lo === span.lo && w.hi === span.hi && w.media === span.media));
+    const decl = (path: string, p: (typeof here)[number][1], mode: ModeRef | undefined, value: Mode | undefined): string[] => {
+      const t = tokenOf.get(path)!;
+      const e = entries.find((x) => x.path === path)!;
+      try {
+        const dep = ordered.filter((m) => (t.dep ?? []).includes(m.name));
+        const others = dep.filter((m) => m.name !== mode?.name);
+        const leaf = (c: Combo): string =>
+          legOf(t, p.windows, span, c, () => {
+            const at = core.entryAt(model, path, c);
+            if (at === undefined) throw new NotYet("a value core cannot give under a combination of modes");
+            return declarationValue(at, n);
+          });
+        const text = mode === undefined ? leaf(Object.fromEntries(dep.map((m) => [m.name, defaultOf(m.info)]))) : toggleExpression(core, prefix, others, { [mode.name]: value! }, leaf);
+        return [`${name(path)}: ${text};`];
+      } catch (err) {
+        if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
+        notYet.push({ entry: e, why: err.message, noForm: err instanceof NoForm });
+        return [];
+      }
+    };
+    const declsOf = (mode: ModeRef, value: Mode): string[] => here.flatMap(([path, p]) => ((tokenOf.get(path)!.vary ?? []).includes(mode.name) ? decl(path, p, mode, value) : []));
+    const items: { sel: string | string[]; decls: string[]; bind?: string }[] = [];
+    const base = here.flatMap(([path, p]) => decl(path, p, undefined, undefined));
+    if (base.length > 0) items.push({ sel: ":root", decls: base });
+    for (const mode of ordered)
+      for (const value of blockValues(mode.info)) {
+        const b = boundBy(mode.info, value);
+        const d = declsOf(mode, value);
+        if (b !== undefined && d.length > 0) items.push({ sel: bindingSelector(core, prefix, mode.name), decls: d, bind: `@media (${b.feature}: ${b.value})` });
+      }
+    for (const mode of ordered) {
+      if (mode.info.kind === "values" && mode.info.selectors !== undefined)
+        for (const value of blockValues(mode.info)) {
+          const own = typeof value === "string" ? mode.info.selectors[value] : undefined;
+          const d = declsOf(mode, value);
+          if (own !== undefined && d.length > 0) items.push({ sel: assertTokenSelector(own), decls: d });
+        }
+      for (const conditioned of [false, true])
+        for (const value of blockValues(mode.info)) {
+          const list = setters(mode, value, conditioned);
+          const d = declsOf(mode, value);
+          if (list.length > 0 && d.length > 0) items.push({ sel: list, decls: d });
+        }
+      for (const value of blockValues(mode.info)) {
+        const d = declsOf(mode, value);
+        if (d.length > 0) items.push({ sel: modeSelector(core, prefix, mode.name, value), decls: d });
+      }
+    }
+    if (items.length > 0) parts.push(out.at(span.media, items.map((i) => (i.bind === undefined ? rule(i.sel, i.decls, 2) : out.at(i.bind, [rule(i.sel, i.decls, 3)], 2))), 1));
+  }
   // the keyframes last in the layer: a token that cannot print is reported like any other
   for (const f of frames) {
     try {
@@ -473,6 +616,18 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     }
   };
   const rule = (selector: string, decls: readonly string[]): string => out.rule(selector, decls, 1);
+  /** The breakpoint values of a token the island prints (its own model's: a brand that writes no `at` hides the parent's, ADR 0002 decision 11). */
+  const windowsFor = (path: string): Window[] => {
+    const e = entryOf.get(path);
+    if (e === undefined) return [];
+    try {
+      return windowsOf(e, model, n, core.variableName(path, { prefix }), readable);
+    } catch (err) {
+      if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
+      notYet.push({ entry: e, why: err.message, noForm: err instanceof NoForm });
+      return [];
+    }
+  };
   const parts: string[] = [];
   const records: (DeclRecord & { path: string })[] = [];
   const root = scope.changed.flatMap((p) => {
@@ -504,6 +659,72 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
       });
       if (decls.length > 0) parts.push(rule(assertTokenSelector(`${own} :where(${modeSelector(core, prefix, mode.name, value)})`), decls));
     }
+  // the island's breakpoint values, after its rules: on the scope element for the changed tokens it printed, and under each copy that takes the token's base (the copy would hold it at every width)
+  const printed = new Set(records.filter((r) => r.mode === undefined).map((r) => r.path));
+  const inCopy = (path: string, w: Window): boolean => ordered.every((m) => w.combo![m.name] === undefined || copies.get(copyKey(m.name, w.combo![m.name]!))?.has(path) === true);
+  // an island's root has no default to fall back on (its tokens read the modes' toggles), so a token that depends on modes has its breakpoint value as a toggle expression too: each leg is what the cascade gives that combination at that width
+  const rooted = (path: string, list: readonly Window[]): Window[] => {
+    const t = tokenOf.get(path)!;
+    const others = ordered.filter((m) => (t.dep ?? []).includes(m.name));
+    if (others.length === 0) return [...list];
+    const medias = [...new Map(list.map((w) => [w.media, w] as const)).values()];
+    return [
+      ...list.filter((w) => w.combo !== undefined),
+      ...medias.map((m) => {
+        const text = toggleExpression(core, prefix, others, {}, (combo) =>
+          legOf(t, list, m, combo, () => {
+            const at = core.entryAt(model, path, combo);
+            if (at === undefined) throw new NotYet("a value core cannot give under a combination of modes");
+            return declarationValue(at, n);
+          }),
+        );
+        return { ...m, combo: undefined, value: text, decl: `${core.variableName(path, { prefix })}: ${text};` } as Window;
+      }),
+    ];
+  };
+  const raw = [...printed].map((path) => ({ path, list: windowsFor(path) }));
+  const several = (path: string): boolean => dependsOnSeveral(tokenOf.get(path)!);
+  // a token several modes' blocks hold prints each of its windows the way the main sheet does (`tokenBlock`): in the window, the island root and a copy of every mode value's block under it, each declaration a toggle
+  // expression over the other modes with the cascade's value at that width for its legs. A copy is said in every window of the token, not only where core's copies (the base's) say: the nested element's own mode block
+  // in the main sheet (`refract.tokens`) beats what it inherits from the island root, so wherever the island's leg differs from the main sheet's at some width the copy has to be there; it beats the main sheet's by its layer.
+  const wide: Window[] = [];
+  for (const { path, list } of raw.filter((r) => several(r.path))) {
+    const t = tokenOf.get(path)!;
+    const dep = ordered.filter((m) => (t.dep ?? []).includes(m.name));
+    const var_ = core.variableName(path, { prefix });
+    try {
+      for (const span of new Map(list.map((w) => [`${w.lo}|${w.hi}|${w.media}`, w] as const)).values()) {
+        const text = (mode?: ModeRef, value?: Mode): string =>
+          toggleExpression(core, prefix, dep.filter((m) => m.name !== mode?.name), mode === undefined ? {} : { [mode.name]: value! }, (combo) =>
+            legOf(t, list, span, combo, () => {
+              const at = core.entryAt(model, path, combo);
+              if (at === undefined) throw new NotYet("a value core cannot give under a combination of modes");
+              return declarationValue(at, n);
+            }),
+          );
+        wide.push({ lo: span.lo, hi: span.hi, media: span.media, value: "", decl: `${var_}: ${text()};` });
+        for (const m of ordered)
+          if (m.info.generated !== true && ((t.vary ?? []).includes(m.name) || dep.includes(m)))
+            for (const v of blockValues(m.info)) wide.push({ lo: span.lo, hi: span.hi, media: span.media, combo: { [m.name]: v }, value: "", decl: `${var_}: ${text(m, v)};` });
+      }
+    } catch (err) {
+      if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
+      notYet.push({ entry: entryOf.get(path)!, why: err.message, noForm: err instanceof NoForm });
+    }
+  }
+  const one = raw.filter((r) => !several(r.path));
+  const windows = one.flatMap(({ path, list }) => {
+    try {
+      return rooted(path, list).map((w) => ({ path, w }));
+    } catch (err) {
+      if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
+      notYet.push({ entry: entryOf.get(path)!, why: err.message, noForm: err instanceof NoForm });
+      return [];
+    }
+  });
+  const inherited = one.flatMap(({ path, list }) => list.map((w) => ({ path, w }))).flatMap(({ path, w }) => (w.combo !== undefined ? [] : ordered.flatMap((m) => blockValues(m.info).flatMap((value) => (copies.get(copyKey(m.name, value))?.has(path) === true && !hasCell(tokenOf.get(path)!, m.name, value) ? [{ ...w, combo: { [m.name]: value } }] : [])))));
+  const cells = [...windows.filter(({ path, w }) => w.combo !== undefined && inCopy(path, w)).map(({ w }) => w), ...inherited];
+  parts.push(...windowBlocks(out, [...windows.filter(({ w }) => w.combo === undefined).map(({ w }) => w), ...cells, ...wide], (w) => (w.combo === undefined ? [{ sel: own }] : cellSelectors(core, prefix, ordered, w, own).filter((x) => x.bind === undefined))));
   return { text: layerText(out, `refract.scopes.d${scope.depth}`, parts), decls: records, notYet };
 }
 

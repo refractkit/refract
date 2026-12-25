@@ -32,7 +32,9 @@ describe.each(CASES)("toolchain, static: $name", (c) => {
       const where = `${tool} ${path}`;
       expect(a.layerOrderKept, `${where}: the layer order changed`).toBe(true);
       expect(a.functionsChanged, `${where}: a function was rewritten or dropped`).toEqual([]);
-      if (tool !== "lightningcss") expect(a.statementKept, `${where}: the statement is not the first rule any more`).toBe(true); // Lightning CSS splits it (ADR 0007 decision 6 allows the form)
+      // `fonts.css` holds `@font-face` only, no layered rule, so it prints no layer statement (ADR 0002 decision 9, ADR 0010 decision 2; commit 626508d): the check there is that none appears
+      if (path === "fonts.css") expect(a.statement[1], `${where}: a statement appeared`).toEqual([]);
+      else if (tool !== "lightningcss") expect(a.statementKept, `${where}: the statement is not the first rule any more`).toBe(true); // Lightning CSS splits it (ADR 0007 decision 6 allows the form)
       if (tool === "cssnano") expect(a.orderKept, `${where}: cssnano's merge moves rules in ${[...CSSNANO_MOVES].join(", ")} and only there`).toBe(!CSSNANO_MOVES.has(`${c.name} ${path}`));
       else expect(a.orderKept, `${where}: ${a.firstDifference}`).toBe(true);
     }
@@ -47,7 +49,7 @@ describe.each(CASES)("toolchain, static: $name", (c) => {
     for (const { path, text, out } of await run(cssnanoOptOut)) {
       const a = analyse(text, out);
       expect(a.orderKept, `${path}: ${a.firstDifference}`).toBe(true);
-      expect(a.statementKept && a.layerOrderKept && a.functionsChanged.length === 0, path).toBe(true);
+      expect((path === "fonts.css" ? a.statement[1]!.length === 0 : a.statementKept) && a.layerOrderKept && a.functionsChanged.length === 0, path).toBe(true);
     }
   });
 });

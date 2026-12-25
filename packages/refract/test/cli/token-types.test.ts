@@ -83,7 +83,9 @@ describe("1. a one-theme project", () => {
     writeFileSync(join(dir, "slot.ts"), `import type { RawThemeInput } from "${NAME}";\nexport const t = { colors: { x: { base: { ref: "colors.nope" } } } } satisfies RawThemeInput;\n`);
     const slot = check(dir, ["theme.tokens.d.ts", "slot.ts"]).join("\n");
     expect(slot).toContain("colors.nope");
-    expect(slot).toContain("not assignable to type 'TokenPath | undefined'"); // the alias, not its union (about 450 characters in all, five lines)
+    // the alias, not its union (about 500 characters in all, five lines). A colour token is also read as a group of mixins (a domain's index signature holds its `mixins` type), and a group of mixins is typed since step 265
+    // (a group in a group failed the types in the declaration files), so the slot's type names that alternative before the alias.
+    expect(slot).toContain("not assignable to type 'FoundationMixinOrGroup | TokenPath | undefined'");
     expect(slot.length).toBeLessThan(600);
     // without the file (a fresh clone) `ref` takes any string: nothing completes and nothing is a false error
     expect(check(dir, ["bad.ts"])).toEqual([]);

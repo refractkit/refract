@@ -45,6 +45,13 @@ describe("core.values(): one entry per token, in path order", () => {
     const e = byPath(createCore(), await model());
     expect(e["layout.gutters"]!.when).toEqual([{ condition: { kind: "at", min: 900, unit: "px" }, value: { kind: "length", value: 24, unit: "px" } }]);
   });
+  it("a width entry that is a reference carries its expression and form, as an entry does (step 265)", async () => {
+    const m = (await build({ format: 2, breakpoints: { md: 900 }, layout: { spacing: { base: 4, scale: { sm: 2, xl: 8 }, inset: { base: { ref: "layout.spacing.sm" }, at: { md: { ref: "layout.spacing.xl" } } } } } } as never, { adapters: [] } as never)).model!;
+    const w = byPath(createCore(), m as never)["layout.spacing.inset"]!.when[0]!;
+    expect(w.derivation).toEqual({ kind: "ref", path: "layout.spacing.xl" });
+    expect(w.print).toBe("expression");
+    expect(w.value).toMatchObject({ kind: "length", value: 32 });
+  });
   it("alias, derivation and source; a keyword colour has no value", async () => {
     const e = byPath(createCore(), await model());
     expect(e["colors.alias"]!.alias).toBe("colors.ink");

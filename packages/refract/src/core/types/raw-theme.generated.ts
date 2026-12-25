@@ -3572,7 +3572,19 @@ export type FoundationMixinGroup = {
   [k: string]: FoundationMixinOrGroup;
 };
 /** a mixin ({ css, use, when, … }) or a group of mixins */
-export type FoundationMixinOrGroup = FoundationMixin | FoundationMixinGroup & { css?: never; apply?: never; use?: never; when?: never; vars?: never; pseudo?: never; states?: never; at?: never; $description?: never; $extensions?: never };
+export type FoundationMixinOrGroup = FoundationMixin | {
+  css?: never;
+  apply?: never;
+  use?: never;
+  when?: never;
+  vars?: never;
+  pseudo?: never;
+  states?: never;
+  at?: never;
+  $description?: never;
+  $extensions?: never;
+  [k: string]: FoundationMixinOrGroup | undefined;
+};
 /**
  * a mixin
  * a foundation mixin (keys: css, apply, use, when, pseudo, states, at)
@@ -6443,7 +6455,7 @@ export type TransitionChild = TransitionValue | {
  */
 export type Components = {
   mixins?: ComponentMixinGroup;
-  [k: string]: Component | ComponentMixinGroup | undefined;
+  [k: string]: Component | ComponentMixinGroup & { axes?: never; nests?: never; parts?: never; $description?: never; $extensions?: never; use?: never; css?: never; apply?: never; vars?: never; sets?: never; element?: never; when?: never; pseudo?: never; instance?: never; states?: never; at?: never; container?: never } | undefined;
 };
 /**
  * mixins
@@ -6453,7 +6465,19 @@ export type ComponentMixinGroup = {
   [k: string]: ComponentMixinOrGroup;
 };
 /** a mixin ({ css, use, when, … }) or a group of mixins */
-export type ComponentMixinOrGroup = ComponentMixin | ComponentMixinGroup & { css?: never; apply?: never; use?: never; when?: never; vars?: never; pseudo?: never; states?: never; at?: never; $description?: never; $extensions?: never };
+export type ComponentMixinOrGroup = ComponentMixin | {
+  css?: never;
+  apply?: never;
+  use?: never;
+  when?: never;
+  vars?: never;
+  pseudo?: never;
+  states?: never;
+  at?: never;
+  $description?: never;
+  $extensions?: never;
+  [k: string]: ComponentMixinOrGroup | undefined;
+};
 /**
  * a mixin
  * a component mixin (keys: css, apply, vars, use, when, pseudo, states, at)

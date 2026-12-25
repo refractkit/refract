@@ -114,7 +114,7 @@ The faces are not in `theme.css`. The build writes them to `refract/fonts.css`, 
 }
 ```
 
-To load it, import the file once, beside the theme's CSS: `import "@refract-theme/fonts.css";`. The build copies no font files. A font from a loader (next/font, Fontsource) or a provider (Google Fonts) needs no face here: write `fontFamily: { sans: { var: "--font-inter" } }` to read the variable it sets.
+To load it, import the file once, beside the theme's CSS: `import "@refract-theme/fonts.css";` (`refract init` adds the line for you once the theme has faces: run it again after you add them). The build copies no font files. A font from a loader (next/font, Fontsource) or a provider (Google Fonts) needs no face here: write `fontFamily: { sans: { var: "--font-inter" } }` to read the variable it sets.
 
 <!-- level: generated personas=2 -->
 ## Generated
@@ -453,6 +453,6 @@ What this page leaves out:
 - A live scale: `fontSize: { base: 16, scale: "major-third", live: true }` prints every step as an expression over `--acme-text-ratio` and `--acme-text-px`, so setting them in CSS resizes the steps with no build (see [live](../start/glossary.md#rule-glossary-live)). A live scale may not have a `modes` table on a mode a visitor can flip.
 - Faces in full: `fontFaces: { Inter: { faces: [{ src, weight: "100 900", style: "italic", preload: true }], fallback: { local: "Arial", sizeAdjust: "107%" } } }` writes a variable font, an italic, a preload entry for the manifest and a fallback face that keeps the page from jumping while the font loads.
 - A text style that changes at a width: a mixin takes `when: [{ if: { at: "md" }, css: { … } }]`.
-- A size at a width: put the width on the part that reads the size (`at: { md: { css: { fontSize: ref("typography.fontSize.xl") } } }`, see [Breakpoints](breakpoints.md)). A token's own `at` is not printed to CSS in this release.
+- A size at a width: put the width on the part that reads the size (`at: { md: { css: { fontSize: ref("typography.fontSize.xl") } } }`, see [Breakpoints](breakpoints.md)). A token's own `at` prints a media block for its variable too: `display: { base: ref("typography.fontSize.xl"), at: { md: ref("typography.fontSize.2xl") } }`.
 - Fluid sizes, `fluid: { to: "xl", base: 20 }` beside `base` and `scale`, are not built in this release: the build warns and skips the key.
 - A single size on a mode of its own: `control: { base: ref("typography.fontSize.md"), modes: { size: { sm: ref("typography.fontSize.sm"), lg: ref("typography.fontSize.lg") } } }` (the mode `size` is registered in `modes`, with `default: "md"`).

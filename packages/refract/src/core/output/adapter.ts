@@ -82,6 +82,10 @@ export interface WhenValue {
   condition: ConditionDescriptor;
   combo?: Readonly<Record<string, string | boolean>>;
   value?: EntryValue;
+  /** As on the entry, present when the value is not a literal (a reference, a derivation): the expression, and what a CSS-printing output prints of it (ADR 0008 decision 3). */
+  derivation?: Expr;
+  print?: "resolved" | "expression";
+  fields?: Readonly<Record<string, "resolved" | "expression">>;
 }
 
 /** One token as `core.values()` gives it (Q726: the model's raw token fields are core's). */

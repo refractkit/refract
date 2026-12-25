@@ -3,7 +3,7 @@
 // The types accept a superset of what the shape check accepts (a rest child is typed as the union with the grammar
 // keys' types; reserved names, ranges and patterns are not typed): the check is the authority.
 import { nearKeysOf } from "./builder.js";
-import type { AnyNode, Case, DefNode, ObjNode, Prop } from "./builder.js";
+import type { AnyNode, Case, ChoiceNode, DefNode, ObjNode, Prop } from "./builder.js";
 import { DefTable, proseOf, SchemaEmitError } from "./emit-defs.js";
 
 export { SchemaEmitError } from "./emit-defs.js";
@@ -67,7 +67,29 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
     const miss = o ? others.filter((k) => !(k in o.props)) : [];
     if (!o || miss.length === 0) return text(b, path, false, false, ind);
     if (b.tag === "obj") return object(b, path, false, false, ind, miss);
+    // A group that holds itself (a map whose values are this choice: a group of mixins in groups) is written inline with the `never` keys: its alias intersected with them (`Group & { css?: never }`) is not read as a group by a
+    // declaration file (TS2353 on `mixins: { text: { body: { css } } }` against the built types).
+    if (holdsItself(b) && Object.keys(o!.props).length === 0) return object(o!, path, false, false, ind, miss);
     return `${text(b, path, false, false, ind)} & { ${miss.map((k) => `${key(k)}?: never`).join("; ")} }`;
+  }
+
+  /** A map whose values are a choice that has this map as a case (a group of mixins in groups). */
+  function holdsItself(n: AnyNode): boolean {
+    const value = asObj(n)?.opts.rest?.value;
+    return value?.tag === "def" && value.get().tag === "choice" && (value.get() as ChoiceNode).cases.some(([, c]) => c === n);
+  }
+
+  /** The object a node is or names (through a def), if any. */
+  function asObj(n: AnyNode): ObjNode | undefined {
+    return n.tag === "obj" ? n : n.tag === "def" && n.get().tag === "obj" ? (n.get() as ObjNode) : undefined;
+  }
+
+  /** The keys an object, or every case of a choice, declares as its own props. */
+  function keysOf(n: AnyNode): string[] {
+    const o = asObj(n);
+    if (o) return Object.keys(o.props);
+    const c = n.tag === "def" ? n.get() : n;
+    return c.tag === "choice" ? [...new Set(c.cases.flatMap(([, b]) => keysOf(b)))] : [];
   }
 
   function prop(k: string, p: Prop, path: string, top: boolean, asInput: boolean, ind: string, tsOptionalKeys?: readonly string[]): string[] {
@@ -92,7 +114,17 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
       const m = members(rest.value, `${path}[]`, false, false, inner);
       const keyType = rest.key.tag === "str" && rest.key.opts.tsKey ? rest.key.opts.tsKey : "string";
       // A `string` index signature must accept every named key's type; a pattern key type (tsKey) needs only those it matches.
-      if (keyType === "string") for (const [k, p] of props) for (const x of members(p.node, `${path}.${k}`, false, false, inner)) if (!m.includes(x)) m.push(x);
+      // A named prop that is a group that holds itself (a group of mixins beside the components) joins the index type with the keys of the rest child written `never`:
+      // without them its index signature is a contextual type for every key of every child, and the editor checks the file slower.
+      const childKeys = n.opts.tsRestNever ? keysOf(rest.value) : [];
+      if (keyType === "string")
+        for (const [k, p] of props) {
+          const held = childKeys.length > 0 && holdsItself(p.node);
+          for (const x of members(p.node, `${path}.${k}`, false, false, inner)) {
+            const y = held ? `${x} & { ${childKeys.map((c) => `${key(c)}?: never`).join("; ")} }` : x;
+            if (!m.includes(y)) m.push(y);
+          }
+        }
       if ((never.length > 0 || retired.length > 0 || props.some(([k, p]) => p.optional || (asInput && p.tsOptional === true) || (n.opts.tsOptionalKeys?.includes(k) ?? false))) && !m.includes("undefined")) m.push("undefined");
       const near = nearKeysOf(n);
       const long = near.filter((k) => k.length >= 5);

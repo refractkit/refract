@@ -1533,3 +1533,96 @@ describe("8. typescript 7 in the project", () => {
     expect(rd(dir, "src/main.tsx").split("\n")[0]).toBe("import '@refract-theme/theme.css'");
   });
 });
+
+describe("9. fonts.css beside the theme sheet (step 265; ADR 0002 decision 9 \"Font faces\", `init` wires it next to the theme sheet)", () => {
+  const faces = `import type { RawThemeInput } from "@refractkit/core";\nexport default { format: 2, colors: { brand: "#336699" }, typography: { fontFamily: { base: "Inter, sans-serif" }, fontFaces: { Inter: "/fonts/inter-var.woff2" } } } satisfies RawThemeInput;\n`;
+  it("a theme with font faces: the first build makes fonts.css and init links it right after the theme's CSS; a second run changes nothing", async () => {
+    const dir = project({ "theme.ts": faces }, { fixture: "cna-ts", link: true });
+    withDeps(dir);
+    const r = await run(dir, ["init"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(existsSync(join(dir, "refract", "fonts.css"))).toBe(true);
+    expect(rd(dir, "app/layout.tsx").split("\n").slice(0, 3)).toEqual(['import "@refract-theme/theme.css";', 'import "@refract-theme/fonts.css";', 'import type { Metadata } from "next";']);
+    const snap = snapshot(dir);
+    expect((await run(dir, ["init"])).out).toMatch(/^nothing to (?:do|change)/);
+    expect(snapshot(dir)).toEqual(snap);
+  });
+  it("a theme with none: no fonts line, and a face added later is wired by running init again", async () => {
+    const dir = project({}, { fixture: "cna-ts", link: true });
+    withDeps(dir);
+    expect((await run(dir, ["init"])).code).toBe(0);
+    expect(rd(dir, "app/layout.tsx")).not.toContain("fonts.css");
+    writeFileSync(join(dir, "theme.ts"), faces);
+    expect((await run(dir, ["build"])).code).toBe(0);
+    const again = await run(dir, ["init"]);
+    expect(again.code, again.out + again.err).toBe(0);
+    expect(rd(dir, "app/layout.tsx").split("\n").slice(0, 2)).toEqual(['import "@refract-theme/theme.css";', 'import "@refract-theme/fonts.css";']);
+  });
+  it("plain HTML: a link after the theme's, in the same style", async () => {
+    const dir = project({ "theme.ts": faces }, { fixture: "wire-html", link: true });
+    withDeps(dir);
+    const r = await run(dir, ["init"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(rd(dir, "index.html")).toContain('    <link rel="stylesheet" href="/refract/theme.css">\n    <link rel="stylesheet" href="/refract/fonts.css">\n  </head>');
+  });
+  it("the fonts line replaces the last theme.css of the theme's line (an attribute or a folder before it may hold the same text)", async () => {
+    const dir = project({ "theme.ts": faces }, { fixture: "wire-html", link: true });
+    withDeps(dir);
+    expect((await run(dir, ["init"])).code).toBe(0);
+    const one = rd(dir, "index.html").split("\n").filter((l) => !l.includes("fonts.css")).join("\n").replace('<link rel="stylesheet" href="/refract/theme.css">', '<link data-copy="theme.css" rel="stylesheet" href="/refract/theme.css">');
+    writeFileSync(join(dir, "index.html"), one);
+    const r = await run(dir, ["init"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(rd(dir, "index.html")).toContain('<link data-copy="theme.css" rel="stylesheet" href="/refract/theme.css">\n    <link data-copy="theme.css" rel="stylesheet" href="/refract/fonts.css">');
+  });
+  it("faces removed while a project file still imports fonts.css: the file stays, empty of faces, and the build says which file imports it (Q1418)", async () => {
+    const dir = project({ "theme.ts": faces }, { fixture: "cna-ts", link: true });
+    withDeps(dir);
+    expect((await run(dir, ["init"])).code).toBe(0);
+    expect(rd(dir, "refract/fonts.css")).toContain("@font-face");
+    writeFileSync(join(dir, "theme.ts"), faces.replace(/fontFaces: \{[^}]*\}, ?/, "").replace(/, fontFaces: \{[^}]*\}/, ""));
+    const r = await run(dir, ["build"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(existsSync(join(dir, "refract", "fonts.css"))).toBe(true);
+    expect(rd(dir, "refract/fonts.css")).not.toContain("@font-face");
+    expect(r.out + r.err).toContain("app/layout.tsx");
+    expect(rd(dir, "app/layout.tsx")).toContain("fonts.css");
+  });
+  const none = faces.replace(/, typography: \{[^]*\} \}/, " }");
+  it("a theme that never had faces and a project file importing its fonts.css: the build writes the stub (S2)", async () => {
+    const dir = project({ "theme.ts": none }, { fixture: "cna-ts", link: true });
+    withDeps(dir);
+    expect((await run(dir, ["init"])).code).toBe(0);
+    expect(existsSync(join(dir, "refract", "fonts.css"))).toBe(false);
+    writeFileSync(join(dir, "app/layout.tsx"), `import "@refract-theme/fonts.css";\n${rd(dir, "app/layout.tsx")}`);
+    const r = await run(dir, ["build"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(rd(dir, "refract/fonts.css")).toContain("no font faces");
+    expect(r.out + r.err).toContain("app/layout.tsx still imports fonts.css");
+  });
+  it("a README line or a commented-out import of fonts.css is no import (S1); several files take the plural verb", async () => {
+    const dir = project({ "theme.ts": none, "README.md": 'Add `import "@refract-theme/fonts.css";` to your layout.\n', "app/old.ts": '// import "@refract-theme/fonts.css";\n/* import "./refract/fonts.css"; */\nimport "./other/fonts.css";\n' }, { fixture: "cna-ts", link: true });
+    withDeps(dir);
+    expect((await run(dir, ["init"])).code).toBe(0);
+    const r = await run(dir, ["build"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(existsSync(join(dir, "refract", "fonts.css"))).toBe(false);
+    writeFileSync(join(dir, "app/a.ts"), 'import "./refract/fonts.css";\n');
+    writeFileSync(join(dir, "app/b.ts"), 'import "../refract/fonts.css";\n');
+    const r2 = await run(dir, ["build"]);
+    expect(r2.code, r2.out + r2.err).toBe(0);
+    expect(rd(dir, "refract/fonts.css")).toContain("no font faces");
+    expect(r2.out + r2.err).toContain("app/a.ts, app/b.ts still import fonts.css");
+  });
+  it("faces removed and nothing imports fonts.css: the file goes with them", async () => {
+    const dir = project({ "theme.ts": faces }, { fixture: "wire-html", link: true });
+    withDeps(dir);
+    expect((await run(dir, ["init"])).code).toBe(0);
+    expect(existsSync(join(dir, "refract", "fonts.css"))).toBe(true);
+    writeFileSync(join(dir, "index.html"), rd(dir, "index.html").split("\n").filter((l) => !l.includes("fonts.css")).join("\n"));
+    writeFileSync(join(dir, "theme.ts"), faces.replace(/fontFaces: \{[^}]*\}, ?/, "").replace(/, fontFaces: \{[^}]*\}/, ""));
+    const r = await run(dir, ["build"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(existsSync(join(dir, "refract", "fonts.css"))).toBe(false);
+  });
+});

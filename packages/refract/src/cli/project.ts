@@ -32,6 +32,15 @@ const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? "" : "s"}
 const usage = (problem: string, fix: string, level: Message["level"] = "error"): Message => ({ code: "cli.usage", level, path: "", problem, fix });
 
 /** The output folders of the themes, relative to the project with `/` separators (a path the scan and the include globs compare as text). */
+/** Whether an import path names the theme's own `fonts.css`: `@refract-theme/fonts.css`, a path that ends in `<out folder>/fonts.css`, or the theme's alias or package name with `/fonts.css`. */
+export function ownFontsImport(t: { out?: string; packageDir?: string; alias?: string; package?: string }): (spec: string) => boolean {
+  const folders = [t.out, t.packageDir].filter((f): f is string => f !== undefined && f !== "").map((f) => f.replace(/\\/g, "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, ""));
+  const names = ["@refract-theme", ...[t.alias, t.package].filter((x): x is string => x !== undefined && x !== "")];
+  return (spec) => {
+    const s = spec.replace(/\\/g, "/");
+    return names.some((n) => s === `${n}/fonts.css`) || folders.some((f) => s === `${f}/fonts.css` || s.endsWith(`/${f}/fonts.css`));
+  };
+}
 export const outputFolders = (cwd: string, rc: ResolvedConfig): string[] => rc.themes.flatMap((x) => [x.out, x.packageDir]).filter((f): f is string => f !== undefined).map((f) => (isAbsolute(f) ? relative(cwd, f) : f).split(sep).join("/"));
 
 /** What a watch run read of each scanned file (by size and modified time), so a rebuild reads only the files that changed. */
@@ -400,7 +409,9 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     const outFolders = outputFolders(cwd, rc);
     const cache = sources !== undefined ? scanCache : undefined;
     if (cache !== undefined) for (const t of o.trigger ?? []) for (const k of [...cache.keys()]) if (k.endsWith(`\0${resolve(cwd, t)}`)) cache.delete(k);
-    scan = scanAll(cwd, rc.content, rc.prefix, outFolders, cache);
+    // the theme's own sources and the config are no consumers: a variable named in a comment there would keep a token (Q1008)
+    const sourceFiles = [...(await neverPartials(cwd, rc)).files, ...CONFIG_FILES.map((f) => join(cwd, f)), ...(loaded.file !== undefined ? [loaded.file] : [])];
+    scan = scanAll(cwd, rc.content, rc.prefix, outFolders, cache, sourceFiles);
     for (const f of scan.read) sources?.scanned(resolve(cwd, f.file), f.hash, f.stamp);
     const lister = scan.lister ?? "walk";
     if (sources !== undefined) {
@@ -588,6 +599,23 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       if (seen.has(k)) continue;
       seen.add(k);
       messages.push(m);
+    }
+    // a theme with no font faces writes no `fonts.css`, and a project file that still imports it would fail in the bundler (Q1418): the file is written as a one-line comment while a project file imports the theme's own
+    if (o.modelOnly !== true && result.model !== undefined) {
+      const holders = Object.entries(result.outputs).filter(([, files]) => "theme.css" in files && !("fonts.css" in files));
+      if (holders.length > 0) {
+        const own = ownFontsImport(t);
+        const imports = (scan ?? scanAll(cwd, rc.content, rc.prefix, outputFolders(cwd, rc), undefined, [...(await neverPartials(cwd, rc)).files, ...CONFIG_FILES.map((f) => join(cwd, f)), ...(loaded.file !== undefined ? [loaded.file] : [])])).fontsImports;
+        const importers = [...new Set(imports.filter((x) => own(x.spec)).map((x) => x.file))];
+        if (importers.length > 0) {
+          for (const [name, files] of holders) {
+            files["fonts.css"] = "/* this theme has no font faces; fonts.css stays so the import of it in your project keeps working */\n";
+            const exp = result.layout?.exports[name];
+            if (exp !== undefined && !("./fonts.css" in exp)) exp["./fonts.css"] = "fonts.css";
+          }
+          messages.push({ code: "cli.fonts-import-kept", level: "note", path: "typography.fontFaces", problem: `the theme has no font faces, and ${importers.join(", ")} still ${importers.length === 1 ? "imports" : "import"} fonts.css: the file is written with no faces`, fix: "remove the import when you no longer need it, then fonts.css is no longer written", theme: t.name });
+        }
+      }
     }
     results.push({ theme: t, result });
     if (result.summary !== undefined) summaries.push({ theme: t.name, ...(includes.length > 0 && { includes }), ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), ...(result.summary.floor !== undefined && { floor: result.summary.floor }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });

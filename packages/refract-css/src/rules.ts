@@ -143,8 +143,8 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
   // a part that establishes a container and has no base rule: its own rule, so the container still exists
   for (const [part, decl] of established) pieces.push({ layer: "refract.base.parts", selectors: [{ selector: `.${className(part.slice(0, part.indexOf(".")), { prefix, part: part.slice(part.indexOf(".") + 1) })}`, wrappers: [] }], lines: [decl], source: `containers.${part}`, ...(split && { component: partComponent(part) }) });
 
-  // the globals: the reset, the elements, themeSurface, the accessibility entries and the reduced-motion floor (model order)
-  for (const rule of model.rules) {
+  // the globals: the reset, the elements, themeSurface, the accessibility entries and the reduced-motion floor (model order); an element's `use` is folded in as a part's is (`compose`, ADR 0002 decision 13: its mixins' declarations, its own winning)
+  for (const rule of core.compose(model)) {
     if (rule.owner.kind !== "global") continue;
     let printed: PrintedSelector[] | undefined;
     try {

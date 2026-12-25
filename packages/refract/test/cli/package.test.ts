@@ -133,6 +133,18 @@ describe("fix round: a stopped build, --only, ledger, metadata", () => {
     expect(snapshot(root)).toEqual(good);
   });
 
+  it("N2: the stub fonts.css a project import keeps is in the package's exports, and an import of another package's fonts.css keeps nothing", async () => {
+    const dir = project({ "refract.config.json": JSON.stringify({ link: true, adapters: ["css"] }), "theme.json": JSON.stringify(THEME), "package.json": '{"name":"@acme/app"}', "src/app.ts": 'import "@refractkit/manifest/fonts.css";\nimport "other-lib/fonts.css";\n', "src/other.ts": 'import "other-lib/fonts.css";\n' });
+    const r = await run(dir, "build");
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(tree(dir, "theme", "out", "manifest")).toContain("fonts.css");
+    expect(pkgOf(dir, "theme", "out", "manifest").exports["./fonts.css"]).toBe("./fonts.css");
+    expect(r.out + r.err).toContain("src/app.ts still imports fonts.css");
+    expect(r.out + r.err).not.toContain("src/other.ts");
+    const none = project({ "refract.config.json": JSON.stringify({ link: true, adapters: ["css"] }), "theme.json": JSON.stringify(THEME), "package.json": '{"name":"@acme/app"}', "src/other.ts": 'import "other-lib/fonts.css";\n' });
+    expect((await run(none, "build")).code).toBe(0);
+    expect(tree(none, "theme", "out", "manifest")).not.toContain("fonts.css");
+  });
   it("M1: --only an instance leaves the package.json exports as a full build has them", async () => {
     const dir = project({ "refract.config.json": JSON.stringify({ link: true, adapters: ["css", { use: "css", name: "alt" }] }), "theme.json": JSON.stringify(WITH_BUTTON), "package.json": '{"name":"@acme/app"}' });
     expect((await run(dir, "build")).code).toBe(0);

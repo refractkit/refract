@@ -767,9 +767,32 @@ export const entries = (framework: string, router: "app" | "pages" | undefined):
 const cssRel = (file: string, out = "refract"): string => dotted(posix(relative(dirname(file), `${out}/theme.css`)));
 const NAMES: Record<string, string> = { astro: "Astro", nuxt: "Nuxt", sveltekit: "SvelteKit", remix: "Remix", angular: "Angular" };
 const HAS_CSS_IMPORT = /import\s+["'][^"']*(?:@refract-theme|\brefract)\/theme\.css["']/;
+const HAS_FONTS_IMPORT = /import\s+["'][^"']*(?:@refract-theme|\brefract)\/fonts\.css["']/;
+/** A line of `text` that matches `at`, as its range (without the end of line). */
+const lineOf = (text: string, at: number): { start: number; end: number } => {
+  const nl = text.indexOf("\n", at);
+  const end = nl === -1 ? text.length : nl;
+  return { start: text.lastIndexOf("\n", at) + 1, end: text[end - 1] === "\r" ? end - 1 : end };
+};
+/**
+ * `fonts.css` beside the theme sheet (ADR 0002 decision 9 "Font faces": every CSS output prints the faces once to their own document-level file, `init` wires it next to the theme sheet). The file exists only when the
+ * theme has font faces, which `init` does not know before a build (a new theme has none): the build's output says, so it is wired when `<out>/fonts.css` is on disk, on `init`'s run after its first build and on a re-run.
+ * `link` is the line of the theme's sheet (an import or a `<link>`); the new line is that line with `theme.css` read as `fonts.css`, right after it, in the file's own style.
+ */
+function addFonts(text: string, link: RegExp, has: RegExp): { text: string; line: string } | undefined {
+  if (has.test(text)) return undefined;
+  const m = link.exec(text);
+  if (m === null) return undefined;
+  const { start, end } = lineOf(text, m.index);
+  // the last `theme.css` of the line is the file (a folder or alias above it may hold the same text)
+  const was = text.slice(start, end), at = was.lastIndexOf("theme.css");
+  const line = at === -1 ? was : `${was.slice(0, at)}fonts.css${was.slice(at + "theme.css".length)}`;
+  return { text: `${text.slice(0, end)}${eolOf(text)}${line}${text.slice(end)}`, line: line.trim() };
+}
 
 function wireEntry(i: WireInput, aliasRead: boolean, files: Map<string, string>, items: WireItem[]): void {
   const { cwd, framework, router } = i;
+  const fonts = existsSync(join(cwd, i.outDir ?? "refract", "fonts.css"));
   if (framework === "plain") {
     const html = firstFile(cwd, ["index.html"]);
     const link = '<link rel="stylesheet" href="/refract/theme.css">';
@@ -778,8 +801,14 @@ function wireEntry(i: WireInput, aliasRead: boolean, files: Map<string, string>,
       return;
     }
     const text = read(cwd, html)!;
-    if (/href=["']\/?(?:\.\/)?refract\/theme\.css["']/.test(text)) {
-      items.push({ kind: "keep", path: html, reason: "stylesheet link present" });
+    const THEME_LINK = /<link[^>]*href=["']\/?(?:\.\/)?refract\/theme\.css["'][^>]*>/;
+    if (THEME_LINK.test(text)) {
+      const more = fonts ? addFonts(text, THEME_LINK, /href=["']\/?(?:\.\/)?refract\/fonts\.css["']/) : undefined;
+      if (more === undefined) items.push({ kind: "keep", path: html, reason: "stylesheet link present" });
+      else {
+        files.set(html, more.text);
+        items.push({ kind: "edit", path: html, what: "the fonts link (the theme has font faces)", lines: [more.line] });
+      }
       return;
     }
     const at = text.search(/<\/head>/i);
@@ -792,8 +821,10 @@ function wireEntry(i: WireInput, aliasRead: boolean, files: Map<string, string>,
     const lineStart = text.lastIndexOf("\n", at - 1) + 1;
     const onOwnLine = text.slice(lineStart, at).trim() === "";
     const head = lineIndent(text, at);
-    files.set(html, onOwnLine ? `${text.slice(0, lineStart)}${head}  ${link}${eol}${text.slice(lineStart)}` : `${text.slice(0, at)}${link}${text.slice(at)}`);
-    items.push({ kind: "edit", path: html, what: "the stylesheet link (serve the refract folder as static files)", lines: [link] });
+    const linked = onOwnLine ? `${text.slice(0, lineStart)}${head}  ${link}${eol}${text.slice(lineStart)}` : `${text.slice(0, at)}${link}${text.slice(at)}`;
+    const more = fonts ? addFonts(linked, THEME_LINK, /href=["']\/?(?:\.\/)?refract\/fonts\.css["']/) : undefined;
+    files.set(html, more?.text ?? linked);
+    items.push({ kind: "edit", path: html, what: "the stylesheet link (serve the refract folder as static files)", lines: more === undefined ? [link] : [link, more.line] });
     return;
   }
   const candidates = entries(framework, router);
@@ -808,13 +839,20 @@ function wireEntry(i: WireInput, aliasRead: boolean, files: Map<string, string>,
   }
   const text = read(cwd, file)!;
   if (HAS_CSS_IMPORT.test(text)) {
-    items.push({ kind: "keep", path: file, reason: "CSS import present" });
+    const more = fonts ? addFonts(text, HAS_CSS_IMPORT, HAS_FONTS_IMPORT) : undefined;
+    if (more === undefined) items.push({ kind: "keep", path: file, reason: "CSS import present" });
+    else {
+      files.set(file, more.text);
+      items.push({ kind: "edit", path: file, what: "the theme's font faces, after its CSS (the theme has font faces)", lines: [more.line] });
+    }
     return;
   }
   const st = scriptStyle(text);
   const line = `import ${st.str(aliasRead ? CSS : cssRel(file, i.outDir))}${st.semi}`;
-  files.set(file, insertFirstImport(text, line));
-  items.push({ kind: "edit", path: file, what: aliasRead ? "the theme's CSS, first among the imports" : "the theme's CSS, first among the imports (relative path: the alias is not wired)", lines: [line] });
+  const placed = insertFirstImport(text, line);
+  const more = fonts ? addFonts(placed, HAS_CSS_IMPORT, HAS_FONTS_IMPORT) : undefined;
+  files.set(file, more?.text ?? placed);
+  items.push({ kind: "edit", path: file, what: aliasRead ? "the theme's CSS, first among the imports" : "the theme's CSS, first among the imports (relative path: the alias is not wired)", lines: more === undefined ? [line] : [line, more.line] });
 }
 
 // ---- ignores and sort-keys ----

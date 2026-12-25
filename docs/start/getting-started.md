@@ -27,7 +27,7 @@ Under pnpm or Yarn PnP, use `pnpm dlx` or `yarn dlx` instead of `npx`.
 - runs the first build into `./refract/`;
 - adds `refract build` before your app's scripts (`prebuild`, and `prepare` for a fresh clone) and wraps `dev` as
   `refract dev -- <your dev command>` when that command is a plain one;
-- adds the theme's CSS import to your root layout or entry: `import "@refract-theme/theme.css"`;
+- adds the theme's CSS import to your root layout or entry: `import "@refract-theme/theme.css"` (and `import "@refract-theme/fonts.css"` after it when the theme has font faces);
 - adds `/refract/` and `*.tokens.d.ts` to `.gitignore`;
 - adds the `@refract-theme` alias to the tsconfig that checks your app.
 

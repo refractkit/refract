@@ -83,7 +83,8 @@ function entryOf(model: ThemeModel, t: Token, css: boolean): ValueEntry {
     const condition = o.condition.at !== undefined || o.condition.container !== undefined ? descriptorOf(o, model.context) : undefined;
     if (condition === undefined) return [];
     const combo = o.condition.mode === undefined ? undefined : (Object.fromEntries(Object.entries(o.condition.mode)) as Combo);
-    return [{ condition, ...(combo && { combo }), ...valueProp(shaped(t, o.computed, css, root)) }];
+    const form = o.form ?? t.form ?? { css: "resolved" as const, values: "resolved" as const };
+    return [{ condition, ...(combo && { combo }), ...valueProp(shaped(t, o.computed, css, root)), ...(o.value.kind !== "literal" && { derivation: o.value, print: form.css, ...(form.fields !== undefined && { fields: form.fields }) }) }];
   });
   const form = t.form ?? { css: "resolved" as const, values: "resolved" as const };
   return {
