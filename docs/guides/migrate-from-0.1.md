@@ -1,7 +1,7 @@
 # Migrate from 0.1
 
 Moving a 0.1 theme to 0.2 with `refract migrate`: run it, read the report, fix what it lists, check, build. The flags,
-files, exit codes and the axis map are in [DTCG and migrate](../reference/dtcg-and-migrate.md#rule-migrate-once); this page
+files, exit codes and the axis map are in [`refract migrate`](../reference/migrate.md#rule-migrate-once); this page
 is the walkthrough, and does not repeat them. A script that writes 0.1 themes (from Figma, a token file) is ported
 rather than migrated: see the package's [porting checklist](../../packages/refract-migrate/docs/porting.md).
 
@@ -66,7 +66,7 @@ wrote theme.json (1786 bytes) and migrate-report.md and refract.config.ts from t
 0 errors, 1 warning
 ```
 
-It exits 0: the written theme [checks clean](../reference/dtcg-and-migrate.md#rule-migrate-exit) (a warning is not an
+It exits 0: the written theme [checks clean](../reference/migrate.md#rule-migrate-exit) (a warning is not an
 error). Three files are new, beside the 0.1 ones, which it never edits: `theme.json`, `refract.config.ts` (the config
 input is a 0.1 build config, so it writes one) and `migrate-report.md`. This is the theme:
 
@@ -226,7 +226,7 @@ shades follow modes: no (0.1's default)
 <a id="rule-migrate-guide-sections"></a>
 The sections, in the order the report prints them. A section is there only when it has items; the sections with items (every one but "Mechanical rewrites", "Next steps", "What was converted" and the colour table) are
 checklists: each item is a checkbox with its kind, the 0.2 path, the 0.1 file and line, what happened and its `Fix:` (the
-kinds are [listed in the reference](../reference/dtcg-and-migrate.md#rule-migrate-items)):
+kinds are [listed in the reference](../reference/migrate.md#rule-migrate-items)):
 
 | Section | What it means | What to do |
 | --- | --- | --- |
@@ -238,7 +238,7 @@ kinds are [listed in the reference](../reference/dtcg-and-migrate.md#rule-migrat
 | Call sites to update by hand | code that calls 0.1's output (`getClass`, `theme.classes`, `theme.media`, a utility class in markup) | Replace each with what the item names; `--scan` lists them with file and line |
 | Not built yet | what `migrate` copied as it was or could only partly read, because its rewrite isn't built: every `unmigrated` item (a key `carry` copied, a structured token's variants, containers, a partly read colour, states) and the `scoped-rules` items | Rewrite it by hand in the 0.2 grammar; see [below](#keys-migrate-does-not-rewrite-yet) |
 | Dropped | 0.1 named tones nothing in the theme reads: 0.2 generates nothing unless asked | Write them again with `--keep-tones`, or by hand, if anything outside the theme reads their variable |
-| Mechanical rewrites | the count of what was rewritten without asking | Nothing; the [rewrites](../reference/dtcg-and-migrate.md#rule-migrate-mechanical) are listed in the reference |
+| Mechanical rewrites | the count of what was rewritten without asking | Nothing; the [rewrites](../reference/migrate.md#rule-migrate-mechanical) are listed in the reference |
 | Next steps | what to delete and uninstall once the move is done, and the `npm install -D @refractkit/<adapter>` for each adapter the written config names that is not installed | Do them last |
 | What was converted | the coverage table: one row per kind of 0.1 feature the input used, with what became of it | Read it to see that nothing is missing |
 
@@ -260,7 +260,7 @@ used:
 <a id="rule-migrate-guide-guesses"></a>
 A guess is the drafted axis map at work: `buttons` has no root recipe, so each of its parts keeps its variants as one axis
 named `variant`. To decide it yourself, write the map and migrate again; an entry of the map holds only the fixed keys of the
-[axis map](../reference/dtcg-and-migrate.md#rule-migrate-axis-map) (here `buttons: { root: "primary" }` would name the root):
+[axis map](../reference/migrate.md#rule-migrate-axis-map) (here `buttons: { root: "primary" }` would name the root):
 
 ```txt
 - [ ] axis-guess: components.buttons (theme-ok.config.ts) — rule unmatched: no rule matched buttons (primary, secondary): each part keeps its variants as one axis named variant, and the component has no root. Fix: run refract migrate <file> --draft-axes, edit axes.json (buttons.root), then refract migrate <file> --axes axes.json.
@@ -287,7 +287,7 @@ fixture (`values-modes.json`), where a dark mode changes the brand seed:
 ```
 
 Writing the 0.1 colour (`#6f2cdc`) at `colors.brand.modes.theme.dark.ladder.at.500` keeps it. The threshold is
-[`--delta-e`](../reference/dtcg-and-migrate.md#rule-migrate-colour).
+[`--delta-e`](../reference/migrate.md#rule-migrate-colour).
 
 "Renames" is the section that touches the most files outside the theme. The variables are the usual one: 0.1 printed
 `--dt-colors-brand`, 0.2 prints `--dt-color-brand`; the report lists every variable of the theme with its new name, and
@@ -316,7 +316,7 @@ In 0.2: the component's helper from the manifest: button.root({ ... }) returns {
 …
 ```
 
-0.2 has [no compatibility helper](../reference/dtcg-and-migrate.md#rule-migrate-no-calls) for these.
+0.2 has [no compatibility helper](../reference/migrate.md#rule-migrate-no-calls) for these.
 
 "What was converted" is the last check. Each row names its unit; `converted` is a count of what was written, `cut` means
 0.2 has no form for it, `not built yet` means the key was copied or the config entry commented out. The excerpt is shortened: six of this run's nine rows (the `structures`, `breakpoints` and `modes` rows are left out). The

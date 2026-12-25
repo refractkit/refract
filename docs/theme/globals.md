@@ -482,7 +482,7 @@ export default {
 <section data-acme-brand="ocean">Ocean text on an ocean background, and an ocean link.</section>
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes the tokens that globals read. A [child theme](child-themes.md) states only the values it changes, such as one declaration of one element, and everything else of the element stays. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+Moving from a design tool or another system? [DTCG import and export](../outputs/dtcg.md) reads and writes the tokens that globals read. A [child theme](child-themes.md) states only the values it changes, such as one declaration of one element, and everything else of the element stays. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## More
 

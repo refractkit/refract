@@ -495,7 +495,7 @@ Set the brand on any element:
 </section>
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes these colours. A [child theme](child-themes.md) states only the colours it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+Moving from a design tool or another system? [DTCG import and export](../outputs/dtcg.md) reads and writes these colours. A [child theme](child-themes.md) states only the colours it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## More
 

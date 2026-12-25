@@ -318,7 +318,7 @@ export default {
 } satisfies RefractConfig;
 ```
 
-The JSON adapter is its own package: `npm install -D @refractkit/json`.
+The JSON adapter is its own package: `npm install -D @refractkit/json` ([JSON](../outputs/json.md) says what the file holds).
 
 <a id="rule-config-rows"></a>
 The keys a first project meets (every one has a default):
@@ -593,7 +593,7 @@ The steps follow the base in each mode: `--acme-spacing-md` is 24px, and 18px un
 
 <a id="rule-output-artifact"></a>
 `./refract/` is a build artifact: regenerated on every build, gitignored, never edited. A fresh clone builds it in
-`prepare`, `prebuild` and `refract dev`. To publish the output as a versioned package for other projects, set
+`prepare`, `prebuild` and `refract dev`. The files in it, and which of them your app loads, are in the [Outputs overview](../outputs/overview.md). To publish the output as a versioned package for other projects, set
 `package: "@acme/theme"` in the config: the build writes a publishable package under `theme/out/manifest/`, and
 warns until you set its version. The check of each change against semver over its public names (classes,
 attributes, variables) comes later, with `refract diff`.

@@ -368,7 +368,7 @@ for each app. A bare `--theme` is `packages/ui`. See the [monorepo guide](../gui
 
 <a id="rule-import-export-pointer"></a>
 `import` reads a file with an installed importer and writes the raw theme it returns; `export dtcg` builds the DTCG
-output. [DTCG and migrate](dtcg-and-migrate.md) has what they read and write.
+output. [DTCG](../outputs/dtcg.md) has what they read and write.
 
 <a id="rule-import-with"></a>
 `refract import <file> --with <kind>` runs the importer of that kind on any file. Without it, the importer whose file
@@ -436,7 +436,7 @@ read by
 
 <a id="rule-migrate-pointer"></a>
 `refract migrate <file>` converts a 0.1 raw theme once into a 0.2 one and writes `migrate-report.md` beside it.
-[DTCG and migrate](dtcg-and-migrate.md) covers it.
+[`refract migrate`](migrate.md) covers it.
 
 <a id="rule-migrate-axes"></a>
 `--axes <file>` gives the axis map of the components. Without it, `migrate` drafts a map and lists each guess in the

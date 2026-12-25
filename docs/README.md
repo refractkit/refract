@@ -1,6 +1,6 @@
 # Refract docs
 
-The short 0.2 pages, in four folders.
+The short 0.2 pages, in five folders.
 
 ## Start
 
@@ -13,12 +13,21 @@ The short 0.2 pages, in four folders.
 - [Writing a theme](theme/README.md) — every part of the theme file, from the smallest form to the most complete.
   - [Colors](theme/colors.md) — colours, palettes, light and dark, roles, modes and brands.
 
+## Outputs
+
+- [Overview](outputs/overview.md) — what a build writes, and which files you load.
+- [CSS in your app](outputs/css-in-your-app.md) — the stylesheet, its layers, frameworks and bundlers.
+- [Switching themes](outputs/switching-themes.md) — a mode, a brand or a seed after the build.
+- [Manifest and helpers](outputs/manifest.md) — the manifest and the helpers a build writes.
+- [JSON](outputs/json.md) — the JSON adapter (experimental).
+- [DTCG](outputs/dtcg.md) — the DTCG export and import (experimental).
+- [Write an adapter](outputs/write-an-adapter.md) — the adapter contract.
+
 ## Reference
 
 - [CLI](reference/cli.md) — the commands and their flags.
-- [Manifest and helpers](reference/manifest.md) — the manifest and the helpers a build writes.
-- [DTCG and migrate](reference/dtcg-and-migrate.md) — the DTCG round trip and `refract migrate`.
-- [Adapter contract](reference/adapter-contract.md) — writing an adapter.
+- [`refract migrate`](reference/migrate.md) — the command that converts a 0.1 theme.
+- Formats: the [manifest format](outputs/manifest.md#the-manifest) and the [config keys](theme/build-config.md).
 
 ## Guides
 

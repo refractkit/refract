@@ -17,7 +17,7 @@ name from being taken by anyone else.
 **What to do.** Run `npx refract init` in the app (it links the folder by a relative path: `link:` on pnpm and Yarn,
 `file:` on npm and Bun). A shared library lists the peer as `"@refractkit/manifest": "*"`: the linked package has no published version, so a range such as `^0.2.0` fails to resolve (ERESOLVE) against it.
 
-Nothing here is meant to be used directly. See [the manifest page](https://github.com/theme-registry/refract/blob/main/docs/reference/manifest.md)
+Nothing here is meant to be used directly. See [the manifest page](https://github.com/theme-registry/refract/blob/main/docs/outputs/manifest.md)
 for the manifest and the `link` setting.
 
 Coming from 0.1: [MIGRATING.md](https://github.com/theme-registry/refract/blob/main/MIGRATING.md).

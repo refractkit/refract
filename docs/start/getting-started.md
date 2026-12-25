@@ -236,7 +236,7 @@ variable names: npx refract check --list=variables (or "tokens" in ./refract/man
 ```
 
 <a id="rule-variable-list"></a>
-`npx refract check --list=variables` lists every variable the build printed, with its value.
+`npx refract check --list=variables` lists every variable the build printed, with its value. The files in `./refract/` are in the [Outputs overview](../outputs/overview.md).
 
 The button's rules in `refract/theme.css`, inside the theme's layers:
 
@@ -299,5 +299,6 @@ colours known at build time, [`brands`](first-hour.md#a-brand-on-a-section) need
 - [The first hour](first-hour.md): shades, a dark value, type and spacing steps, the config, changing colours at
   runtime.
 - [Writing a theme](../theme/README.md): every part of the theme file, from the smallest form up.
+- [Outputs](../outputs/overview.md): the files a build writes, [CSS in your app](../outputs/css-in-your-app.md) (layers, bundlers), [switching modes and brands](../outputs/switching-themes.md) and the [manifest and helpers](../outputs/manifest.md).
 - [Glossary](glossary.md): the words these pages use.
 - [CLI reference](../reference/cli.md).

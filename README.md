@@ -69,7 +69,8 @@ Each package versions on its own, all on the npm `latest` tag. Release history: 
 ## Documentation
 
 - **[Getting started](docs/start/getting-started.md)** and **[the first hour](docs/start/first-hour.md)**, the **[glossary](docs/start/glossary.md)**.
-- Reference: [CLI](docs/reference/cli.md), [adapter contract](docs/reference/adapter-contract.md), [manifest](docs/reference/manifest.md), [DTCG and migrate](docs/reference/dtcg-and-migrate.md).
+- Outputs: [overview](docs/outputs/overview.md), [CSS in your app](docs/outputs/css-in-your-app.md), [manifest](docs/outputs/manifest.md), [JSON](docs/outputs/json.md), [DTCG](docs/outputs/dtcg.md), [write an adapter](docs/outputs/write-an-adapter.md).
+- Reference: [CLI](docs/reference/cli.md), [`refract migrate`](docs/reference/migrate.md).
 - Guides: [migrate from 0.1](docs/guides/migrate-from-0.1.md), [monorepo and Docker](docs/guides/monorepo-deploy-docker.md).
 - **[docs/README.md](docs/README.md)** lists the pages; **[AGENTS.md](AGENTS.md)** is the orientation for AI coding agents.
 

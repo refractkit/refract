@@ -1,4 +1,4 @@
-# Adapter contract
+# Write an adapter
 
 How to write an adapter: a package that prints the finished theme in a format of your own, with the same contract the
 CSS, JSON and DTCG adapters are written against. The contract is **experimental until the 0.2 contract freeze**: it is
@@ -47,7 +47,7 @@ export default plain;
 ```
 
 <a id="rule-contract-minimal-output"></a>
-Built for the app `acme-web` with the theme of the [CLI page](cli.md), `tokens.txt` has lines such as:
+Built for the app `acme-web` with the theme of the [CLI page](../reference/cli.md), `tokens.txt` has lines such as:
 
 ```txt
 colors.brand = #4c6ef5
@@ -268,7 +268,7 @@ export default defineAdapter({
 });
 ```
 
-For the theme of the [CLI page](cli.md) it writes `parts.txt`:
+For the theme of the [CLI page](../reference/cli.md) it writes `parts.txt`:
 
 ```txt
 button.root {}: 3 declarations

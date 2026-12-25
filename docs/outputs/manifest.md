@@ -1,7 +1,6 @@
 # Manifest and helpers
 
-What a build writes into `./refract/`: the files, `manifest.json` key by key, the typed helpers that return a part's
-class and attributes, and `retheme`. The examples are for an app named `acme-web` (prefix `acme`) with this theme:
+`manifest.json` key by key, and the typed helpers that return a part's class and attributes. The files of the build are in the [Overview](overview.md); the app side of modes and `retheme` is in [Switching themes](switching-themes.md). The examples are for an app named `acme-web` (prefix `acme`) with this theme:
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -35,91 +34,6 @@ export default {
 | The DOM, from a script | `apply(element, button({ … }))` | [outside JSX](#outside-jsx-toattrs-tohtml-and-apply) |
 | A script tag, with no bundler | `createHelpers(manifest)` | [`createHelpers`](#createhelpers) |
 | Plain HTML | no helper: write the class and attributes | [the manifest](#the-manifest) |
-
-## The output folder
-
-<a id="rule-folder-artifact"></a>
-`refract build` writes every output into one folder in the project, `./refract/` (`out` in the config). It is a build
-artifact: regenerated on every build, deterministic, and not committed. A fresh clone has no folder until `refract
-build` runs, which `prepare`, `prebuild` and `refract dev` do.
-
-<a id="rule-folder-alias"></a>
-App code imports the folder through one alias, `@refract-theme` (`alias` in the config): `@refract-theme/theme.css`,
-`@refract-theme/components/button`. The bare name reaches `index.js`. `init` sets the alias in your tsconfig and, for a
-bundler that does not read it, in the bundler config.
-
-<a id="rule-folder-files"></a>
-The files of the build above, in the folder:
-
-```txt
-refract/.refract-files
-refract/_runtime.d.ts
-refract/_runtime.js
-refract/components/button.d.ts
-refract/components/button.js
-refract/css-data.json
-refract/derivations.d.ts
-refract/derivations.js
-refract/diagnostics.json
-refract/index.d.ts
-refract/index.js
-refract/manifest.json
-refract/raw.d.ts
-refract/raw.js
-refract/theme.css
-```
-
-<a id="rule-file-theme-css"></a>
-`theme.css`: the theme's CSS, in its layers. `scopes/<name>.css` is one island's stylesheet, written when the theme has
-an island.
-
-<a id="rule-file-index"></a>
-`index.js` and `index.d.ts`: `scope`, `elements`, `portalHost`, `portalProps` and the theme data (`theme`), with
-`createHelpers`, `toAttrs`, `toHtml`, `apply` and `selector` re-exported.
-
-<a id="rule-file-components"></a>
-`components/<name>.js` and `.d.ts`: one module per component, its name in kebab case (`components/icon-button`), so a
-bundle ships only the components it imports. `structures/<domain>.js` and `.d.ts` is the same for a domain's generated
-owners (`structures/layout`: columns, stacks, grids and the container).
-
-<a id="rule-file-runtime"></a>
-`_runtime.js` and `_runtime.d.ts`: the small runtime the modules share (the part helper, `scope`, `selector`, `toAttrs`,
-`toHtml`, `apply`, the development warnings) and the types they share. The modules import no other package, so the folder
-works from any link or layout. It computes no style.
-
-<a id="rule-file-derivations"></a>
-`derivations.js` and `derivations.d.ts`: `retheme` with the data and the colour functions it runs. The build writes them
-when the theme derives something (a ladder, a scale, a role, a token another token reads), so a values-only theme has
-none.
-
-<a id="rule-file-raw"></a>
-`raw.js` and `raw.d.ts`: the raw theme the folder was built from, so an app can `extends` it.
-
-<a id="rule-file-manifest"></a>
-`manifest.json`: the contract as data, described [below](#the-manifest).
-
-<a id="rule-file-diagnostics"></a>
-`diagnostics.json`: what the contract leaves out: the rules each part and token owner has (`rules`), and the parts, axis
-values and utilities that have none (`noRules`). It holds no selectors. It is for tools and is not an export.
-
-<a id="rule-file-css-data"></a>
-`css-data.json`: VS Code's CSS custom data, one entry per variable with its resolved value, so a variable completes and
-hovers where app CSS uses it.
-
-<a id="rule-file-ledger"></a>
-`.refract-files`: the list of the files the last build wrote, one path a line.
-
-<a id="rule-file-package"></a>
-`package.json`: only when `link` or `package` is set in the config, which makes the folder a package.
-
-<a id="rule-file-more"></a>
-Other outputs add their own files when configured: `theme.json` (the JSON adapter), `dtcg/` (the DTCG adapter) and
-`<name>/` for a named adapter instance. The `scss/`, `styled/` and `native/` outputs are not in 0.2.0.
-
-<a id="rule-file-schemas"></a>
-`@refractkit/core` exports the JSON Schemas of `manifest.json` and `diagnostics.json`, versioned and unversioned:
-`@refractkit/core/manifest.v1.schema.json`, `@refractkit/core/manifest.schema.json`,
-`@refractkit/core/diagnostics.v1.schema.json` and `@refractkit/core/diagnostics.schema.json`.
 
 ## The manifest
 
@@ -325,29 +239,8 @@ export const names = [button.root.anchor, button.root.attributes, button.$axes.k
 acme-button ["data-acme-button-kind","data-acme-theme"] ["solid","soft"]
 ```
 
-<a id="rule-helper-scope"></a>
-`scope({ … })` is the one helper for registry modes and brands, on any element. A mode value is always written, the default
-included, so an explicit `light` wins over an inherited or OS `dark`; a missing key inherits. An on/off mode takes a
-boolean: `true` writes the attribute with an empty value, `false` writes `"false"`, which turns it off inside an element
-where an ancestor turned it on.
-
-```tsx
-import { scope } from "@refract-theme";
-
-export const Dark = () => <main {...scope({ theme: "dark" })}>…</main>;
-```
-
-```txt
-{"data-acme-theme":"dark"}
-```
-
-<a id="rule-helper-brand"></a>
-`scope("blue")` is the shorthand for `scope({ brand: "blue" })`, and the brand key works the same for an island and a
-brand-mode child.
-
-<a id="rule-helper-elements"></a>
-`elements.<name>(…)` writes the attributes of a global element that has some of its own, and `portalHost({ scope?, modes? })`
-and `portalProps(trigger)` give portalled content the scope and modes of its trigger.
+<a id="rule-helper-scope-moved"></a>
+`scope({ … })`, `scope("blue")`, `elements.<name>(…)`, `portalHost` and `portalProps` are in [Switching themes](switching-themes.md#set-a-mode-or-a-brand-with-scope): they set a mode or a brand on any element, and carry a scope into portalled content.
 
 <a id="rule-helper-structure"></a>
 A theme with layout columns also has a structure module. `layout.columns.col({ span: { base: 6, md: 4 }, offset: { md: 2 } })`
@@ -426,50 +319,3 @@ export async function loadHelpers() {
 <a id="rule-create-helpers-no-global"></a>
 There is no global `init()` and no provider.
 
-## `retheme`
-
-<a id="rule-retheme"></a>
-`retheme(seeds, { selector? })`, from `@refract-theme/derivations`, re-declares seeds at runtime with no compiler. `seeds`
-is a partial raw theme nested as a child theme writes it, and a path that is not a seed is an error that names `extends`
-as the fix. It returns `{ css, vars }`: `css` is one `@layer refract.scopes.runtime` rule for the selector (the theme root
-by default), which must load after `theme.css`, and `vars` holds the seeds marked `live: true`, for an inline `style`.
-
-```ts
-import { retheme } from "@refract-theme/derivations";
-
-export const tenant = retheme({ colors: { brand: "#e8590c" } }, { selector: ".tenant" });
-```
-
-```txt
-@layer refract.scopes.runtime {
-  .tenant {
-    --acme-color-brand: oklch(0.6442 0.1916 41.6866);
-    --acme-color-brand-50: oklch(0.975 0.0129 41.6866);
-```
-
-<a id="rule-retheme-pair"></a>
-A [pair](../start/glossary.md#rule-glossary-pair) is written as in the raw theme, `[default, other]`: the first value
-belongs to the mode's default value, the second to its other value (`[light, dark]` for `theme`). One value replaces
-both sides.
-
-<a id="rule-retheme-apply"></a>
-`retheme.apply(target, seeds)` writes the rule into a stylesheet the page adopts: the selector is `:root` when the target
-is `document`, or the target element. It returns a function that removes the sheet. A second `apply` on one target
-replaces the first, and it throws without a document.
-
-```ts
-import { retheme } from "@refract-theme/derivations";
-
-const remove = retheme.apply(document, { colors: { surface: ["#fffaf0", "#1a1208"] } });
-remove();
-```
-
-<a id="rule-retheme-server"></a>
-For server rendering, print `retheme(seeds).css` in the page head.
-
-<a id="rule-retheme-seed-error"></a>
-A path that is not a seed throws, naming the path and `extends`:
-
-```txt
-retheme: "layout.nope" is not a seed of this theme: only a literal token or a scale's base or ratio moves at runtime: use a child theme (extends)
-```

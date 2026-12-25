@@ -25,16 +25,16 @@ A page leaves out a level when the part has nothing to add there, and its table 
 - [Breakpoints](breakpoints.md): names for widths, a part that changes from a width up, a container and columns that follow them, ranges and the query unit.
 - [Modes](modes.md): light and dark, a mode of your own such as density, a part that changes in a mode, a binding to the OS.
 - [States](states.md): hover, focus, disabled and the rest, states of your own, states in a condition.
+- [Animation](animation.md): durations and delays, easings, transitions, keyframes, a mixin for a hover, reduced motion, durations that follow the OS.
 - [Components](components.md): parts, choices a component offers as attributes, mixins, a local variable, one component inside another.
 - [Borders](borders.md): radii, widths and outlines, a radius scale, roles, border mixins, a radius by mode and width.
 - [Effects](effects.md): opacity, stacking, shadows, gradients, a lift mixin, a darker shadow in dark.
-- [Animation](animation.md): durations and delays, easings, transitions, keyframes, a mixin for a hover, reduced motion, durations that follow the OS.
 - [Containers](containers.md): a part that other parts size themselves against, ranges of sizes, a container beside a breakpoint, the anchor class.
 - [Globals](globals.md): the reset, the page colours, links and headings on plain elements, any selector.
-- [Utilities](utilities.md): not built in this release; the same utility words on a part with `apply`.
-- [Presets](presets.md): not built in this release; a headless library's states written by hand.
 - [Brands](brands.md): a few values on top of the theme, set by an attribute on any element; a seed that makes a palette, dark values, the three ways to print a brand.
 - [Child themes](child-themes.md): a theme file that extends another and states only what changes; an app over a published system, what a child adds, removes and replaces.
 - [Build config](build-config.md): `refract.config.ts`, the choices about how the theme is printed: the prefix, the folder, the outputs, several themes.
+- [Utilities](utilities.md): not built in this release; the same utility words on a part with `apply`.
+- [Presets](presets.md): not built in this release; a headless library's states written by hand.
 
 New to Refract? Start with [Getting started](../start/getting-started.md), then come back here. The words are in the [glossary](../start/glossary.md).

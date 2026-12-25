@@ -587,7 +587,7 @@ export default {
 }
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md#rule-dtcg-brand) exports a child merged, so any tool reads it whole, and records its parent so an import restores the child. A theme your consumers extend is a published package: its `./raw` export is the parent they write `extends` against ([A child theme](../guides/migrate-from-0.1.md#a-child-theme) shows one coming from 0.1). Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+Moving from a design tool or another system? [DTCG import and export](../outputs/dtcg.md#rule-dtcg-brand) exports a child merged, so any tool reads it whole, and records its parent so an import restores the child. A theme your consumers extend is a published package: its `./raw` export is the parent they write `extends` against ([A child theme](../guides/migrate-from-0.1.md#a-child-theme) shows one coming from 0.1). Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## More
 
