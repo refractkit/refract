@@ -5,7 +5,7 @@ The JSON adapter prints the built theme as data: `refract/theme.json`, for a scr
 ## What it prints
 
 <a id="rule-json-prints"></a>
-One file, `theme.json`, in the folder of the build (`refract/`; a second JSON instance goes in the folder its `out` names). It writes no CSS, no helpers and no class names; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([Overview](overview.md#every-build)).
+One file, `theme.json`, in the folder of the build (`refract/`; a second JSON instance goes in the folder its `out` names). It writes no CSS, no helpers and no class names; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([What every build writes](every-build.md)).
 
 ## Use it
 
@@ -82,11 +82,11 @@ With `modes: true`, a surface written `["#ffffff", "#0e1117"]` prints its light 
 ## Not the same as DTCG
 
 <a id="rule-json-vs-dtcg"></a>
-`theme.json` is Refract's own data: it keeps the registry and the rules, and nothing in it is meant for a design tool. To hand your tokens to Figma or another tool that reads the DTCG standard, use [DTCG](dtcg.md). To read a design tool's file back, that page has `refract import`.
+`theme.json` is Refract's own data: it keeps the registry and the rules, and nothing in it is meant for a design tool. To hand your tokens to Figma or another tool that reads the DTCG standard, use [DTCG](dtcg/export.md). To read a design tool's file back, [DTCG import](dtcg/import.md) has `refract import`.
 
 ## More
 
-- [Overview](overview.md): the files of a build.
+- [What every build writes](every-build.md): the files of a build.
 - [Config](../reference/config.md#json): every option.
-- [DTCG](dtcg.md): the same tokens in the standard design tools read.
-- [Write an adapter](write-an-adapter.md): a format of your own.
+- [DTCG export](dtcg/export.md): the same tokens in the standard design tools read.
+- [Write an adapter](custom/write-an-adapter.md): a format of your own.

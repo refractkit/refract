@@ -91,7 +91,7 @@ Every key is optional. With no `themes`, the build uses the first of `theme.ts`,
 ## Adapters
 
 <a id="rule-config-adapters"></a>
-`adapters` lists what the build prints. Each entry is a name (`"css"`), a package or a path, or an object `{ use: "css", ...options }` for an instance with options. The default is `["css"]`. The same adapter can be written twice, with a `name` each, to print one theme two ways; [Outputs](../outputs/overview.md#rule-adapters-key) shows how the folder is laid out.
+`adapters` lists what the build prints. Each entry is a name (`"css"`), a package or a path, or an object `{ use: "css", ...options }` for an instance with options. The default is `["css"]`. The same adapter can be written twice, with a `name` each, to print one theme two ways; [Outputs](../adapters/configure-adapters.md#rule-adapters-key) shows how the folder is laid out.
 
 <a id="rule-config-adapters-built"></a>
 These adapters take part in 0.2.0. An instance of one that is not built yet fails the build with `adapter.not-yet` and writes nothing; the other instances still print. Take the instance out of the config until the adapter arrives.
@@ -140,7 +140,7 @@ export default {
 ### CSS
 
 <a id="rule-config-css"></a>
-[`css`](../outputs/css.md) writes `theme.css` and the files beside it. Its options:
+[`css`](../adapters/css/options.md) writes `theme.css` and the files beside it. Its options:
 
 <!-- config-docs: adapter:css -->
 | Key | Values | Default | What it does |
@@ -159,7 +159,7 @@ export default {
 ### JSON
 
 <a id="rule-config-json"></a>
-[`json`](../outputs/json.md) (experimental) writes `theme.json`. Its options:
+[`json`](../adapters/json.md) (experimental) writes `theme.json`. Its options:
 
 <!-- config-docs: adapter:json -->
 | Key | Values | Default | What it does |
@@ -171,7 +171,7 @@ export default {
 ### DTCG
 
 <a id="rule-config-dtcg"></a>
-[`dtcg`](../outputs/dtcg.md) (experimental) writes the DTCG 2025.10 file set. Its options:
+[`dtcg`](../adapters/dtcg/export.md) (experimental) writes the DTCG 2025.10 file set. Its options:
 
 <!-- config-docs: adapter:dtcg -->
 | Key | Values | Default | What it does |
@@ -188,5 +188,5 @@ export default {
 ## Next
 
 - [Build config](../theme/build-config.md): when each setting is worth making.
-- [Outputs](../outputs/overview.md): what each adapter prints and how you use it.
+- [Adapters](../adapters/how-adapters-work.md): what each adapter prints and how you use it.
 - [CLI](cli.md): the commands, and the flags that override the config.

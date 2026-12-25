@@ -1,0 +1,176 @@
+# Write an adapter
+
+An adapter prints the finished theme in a format of your own: a text list, a platform's token file, a style sheet for another toolkit. It is a file or a package with the same contract the CSS, JSON and DTCG adapters are written against. This page builds a small one, a few lines at a time, and runs it in a real build. The [contract](contract.md) is the reference for everything the walkthrough only touches, and [Test it](test-it.md) checks an adapter against the model.
+
+<a id="rule-contract-status"></a>
+The contract is **experimental until the 0.2 contract freeze**: it is public from 0.2.0, but a change can ship in a 0.2.x patch with a changelog note, and an adapter states a peer range on `@refractkit/core`. The [glossary](../../start/glossary.md#rule-glossary-adapter) says what an adapter and an adapter instance are.
+
+## The theme it prints
+
+The walkthrough prints this theme, for an app named `acme-web`:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#4c6ef5", surface: ["#ffffff", "#0e1117"] },
+  layout: { spacing: { sm: 8, md: 16 } },
+} satisfies RawThemeInput;
+```
+
+## 1. One line for each token
+
+Create `adapters/plain.ts` in the project. Everything an adapter needs comes from one entry of core, `@refractkit/core/adapter` ([the contract](contract.md#rule-contract-entry)). An adapter is the value `defineAdapter` returns. It needs a `name`, what it can print (`capabilities`) and a `print` function that receives the finished theme and returns the files to write:
+
+```ts
+// Experimental until the 0.2 contract freeze: this contract may change in a 0.2.x patch, with a changelog note.
+import { defineAdapter, isColor, isLength, isNumber, isString } from "@refractkit/core/adapter";
+import type { EntryValue } from "@refractkit/core/adapter";
+
+export const plain = defineAdapter({
+  name: "plain",
+  capabilities: { kinds: ["color", "length", "number", "string"], cascade: "tokens" },
+  print(model, core) {
+    const text = (v: EntryValue | undefined): string => {
+      if (v === undefined) return "";
+      if (isColor(v)) return core.spell(v, "hex");
+      if (isLength(v)) return `${v.value}${v.unit}`;
+      if (isNumber(v) || isString(v)) return String(v.value);
+      return JSON.stringify(v);
+    };
+    const lines = core.values(model).map((t) => `${t.path} = ${text(t.value)}`);
+    return [{ path: "tokens.txt", contents: `${lines.join("\n")}\n` }];
+  },
+});
+
+export default plain;
+```
+
+<a id="rule-contract-minimal"></a>
+`core.values(model)` lists every token with its path and its value at the defaults. A value is typed: a colour is its numbers, which `core.spell(value, "hex")` writes as text, and a length is a number with a unit. `kinds` says which kinds the adapter prints, and `cascade: "tokens"` says that the target has no cascade, so the adapter prints tokens and no rules. Both are checked before `print` runs.
+
+## 2. Name it in the config and build
+
+Name the file in `adapters`, with a `name` of its own. The first instance of an adapter writes at the top of the output folder:
+
+```ts config
+import type { RefractConfig } from "@refractkit/core/config";
+
+export default {
+  adapters: ["css", { use: "./adapters/plain.ts", name: "plain" }],
+} satisfies RefractConfig;
+```
+
+<a id="rule-contract-minimal-output"></a>
+`npx refract build` now also writes `refract/tokens.txt`, beside the CSS:
+
+```txt
+colors.brand = #4c6ef5
+colors.surface = #ffffff
+layout.spacing.sm = 8px
+layout.spacing.md = 16px
+```
+
+The build prints two notes that it cannot check the options of an adapter of your own (`config.adapter-unchecked`, one from the config and one from the adapter, which gave no options schema). They are notes, not errors, and 0.2.0 has no public options schema to silence them with.
+
+A theme with a kind the adapter does not list, such as a shadow, fails that instance and writes nothing of it, with the fix in the message: `effects.shadow.card is a shadow token, and the adapter prints color, length, number, string (the instance plain); list shadow in the instance's skip to leave these tokens out, or use an adapter that prints shadow`. `{ use: "./adapters/plain.ts", name: "plain", skip: ["shadow"] }` leaves them out and the build says so in a note; the other instances still print either way.
+
+## 3. A token that changes in a mode
+
+`surface` has a dark value, and the file above shows only its light one. The other combinations are in `t.modes`; print them after the token's own line:
+
+```diff
+-    const lines = core.values(model).map((t) => `${t.path} = ${text(t.value)}`);
++    const combo = (c: object) => Object.entries(c).map(([k, x]) => `${k}=${x}`).join(",");
++    const lines = core.values(model).flatMap((t) => [
++      `${t.path} = ${text(t.value)}`,
++      ...t.modes.map((m) => `${t.path} [${combo(m.combo)}] = ${text(m.value)}`),
++    ]);
+```
+
+<a id="rule-contract-values"></a>
+A value is an `EntryValue`. A colour is its numbers, which `core.spell(value, "hex" | "rgb" | "oklch")` writes as text. A
+length is `{ kind: "length", value, unit }`, a number `{ kind: "number", value }`, a string `{ kind: "string", value }`, a time
+`{ kind: "time", value, unit: "ms" }`, an easing `{ kind: "easing", value }` and a shadow `{ kind: "shadow", value: layers }`,
+each layer holding its fields as values. The guards `isColor`, `isLength`, `isNumber` and `isString` narrow a value to the
+first four. A token that depends on a mode has one more entry per combination in `t.modes` (`{ combo, value }`, `combo`
+naming only the modes it depends on); `core.valueAt(model, path, { theme: "dark" })` reads one token in any combination.
+
+The file now has the dark value too:
+
+```txt
+colors.brand = #4c6ef5
+colors.surface = #ffffff
+colors.surface [theme=light] = #ffffff
+colors.surface [theme=dark] = #0e1117
+layout.spacing.sm = 8px
+layout.spacing.md = 16px
+```
+
+## 4. Say what is wrong
+
+An adapter reports through `ctx`, the third argument of `print`. A theme with no tokens prints an empty file, which is probably a mistake, so the adapter says so:
+
+```diff
+-  print(model, core) {
++  print(model, core, ctx) {
+```
+
+```diff
++    if (lines.length === 0) ctx.report({ code: "plain.empty", path: "colors", level: "note", problem: "the theme has no tokens", fix: "add a token" });
+```
+
+<a id="rule-contract-report"></a>
+`ctx.report` adds a message at a source path, as `plain.empty` does for a theme with no tokens. A third-party adapter's
+codes are `<adapter name>.<code>`, so `plain.empty`; a code outside that namespace fails the instance. The build prints it like any other message, and an error fails the instance:
+
+```txt
+theme.ts: note[plain.empty] colors: the theme has no tokens; add a token
+```
+
+## 5. Brands
+
+A theme with [brands](../../theme/brands.md) reaches the adapter in one of two ways. By default a brand is a mode: its values are entries in `t.modes`, and step 3 already prints them (`colors.brand [brand=ocean] = #0369a1`), in the one file. With `brands: "island"` in the config ([Build config](../../theme/build-config.md#brands-and-scoped-themes)) each brand is a call of `print` of its own, before the theme's, and `ctx.brand` holds its name; an adapter names its files from it, or the brands would overwrite one another. Here is the whole file, with that path:
+
+```ts
+// Experimental until the 0.2 contract freeze: this contract may change in a 0.2.x patch, with a changelog note.
+import { defineAdapter, isColor, isLength, isNumber, isString } from "@refractkit/core/adapter";
+import type { EntryValue, File } from "@refractkit/core/adapter";
+
+export const plain = defineAdapter({
+  name: "plain",
+  capabilities: { kinds: ["color", "length", "number", "string"], cascade: "tokens" },
+  print(model, core, ctx) {
+    const text = (v: EntryValue | undefined): string => {
+      if (v === undefined) return "";
+      if (isColor(v)) return core.spell(v, "hex");
+      if (isLength(v)) return `${v.value}${v.unit}`;
+      if (isNumber(v) || isString(v)) return String(v.value);
+      return JSON.stringify(v);
+    };
+    const combo = (c: object) => Object.entries(c).map(([k, x]) => `${k}=${x}`).join(",");
+    const lines = core.values(model).flatMap((t) => [
+      `${t.path} = ${text(t.value)}`,
+      ...t.modes.map((m) => `${t.path} [${combo(m.combo)}] = ${text(m.value)}`),
+    ]);
+    if (lines.length === 0) ctx.report({ code: "plain.empty", path: "colors", level: "note", problem: "the theme has no tokens", fix: "add a token" });
+    const path = ctx.brand === undefined ? "tokens.txt" : `brands/${ctx.brand}/tokens.txt`;
+    const files: File[] = [{ path, contents: `${lines.join("\n")}\n` }];
+    return files;
+  },
+});
+
+export default plain;
+```
+
+## 6. Publish it
+
+<a id="rule-install-package"></a>
+A published adapter is an ordinary package whose default export is the value `defineAdapter` returned. Give it
+`@refractkit/core` as a peer dependency with the range it was written against, and name it so people find it. Its users name the package in `use` ([Configure adapters](../configure-adapters.md#rule-install-use)).
+
+## Next
+
+- [The contract](contract.md): every key of the spec, the call and the model.
+- [Test it](test-it.md): check that the adapter prints what the model holds.
+- [Configure adapters](../configure-adapters.md): several instances, `theme` and `out`.

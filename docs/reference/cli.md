@@ -368,7 +368,7 @@ for each app. A bare `--theme` is `packages/ui`. See the [monorepo guide](../gui
 
 <a id="rule-import-export-pointer"></a>
 `import` reads a file with an installed importer and writes the raw theme it returns; `export dtcg` builds the DTCG
-output. [DTCG](../outputs/dtcg.md) has what they read and write.
+output. [DTCG](../adapters/dtcg/export.md) has what they read and write.
 
 <a id="rule-import-with"></a>
 `refract import <file> --with <kind>` runs the importer of that kind on any file. Without it, the importer whose file

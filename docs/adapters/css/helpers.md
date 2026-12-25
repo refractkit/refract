@@ -1,0 +1,268 @@
+# CSS: Helpers and switching themes
+
+The CSS adapter writes small typed modules beside the stylesheet: helpers that return a part's class and attributes, and `scope()` to set a mode or a brand on any element. They come with the CSS adapter, because they belong to a class-based output; the JSON and DTCG adapters write none. You need this page when you write markup in code and want the names checked, or when the page switches a mode, a brand or a seed after the build. The markup they read is the contract in [the manifest](../every-build.md#the-manifest); plain HTML needs no helper, as [Start](start.md#2-use-a-class) shows. The examples are for an app named `acme-web` (prefix `acme`) with this theme:
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: { ladder: "#4c6ef5" }, text: "#1f2937", surface: ["#ffffff", "#0e1117"] },
+  typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
+  layout: { spacing: 4 },
+  components: {
+    button: {
+      css: { paddingBlock: ref("layout.spacing"), paddingInline: ref("layout.spacing"), border: "none" },
+      axes: {
+        kind: {
+          solid: { css: { background: ref("colors.brand"), color: ref("colors.surface") } },
+          soft: { css: { background: ref("colors.surface"), color: ref("colors.brand") } },
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+## The files
+
+<a id="rule-file-index"></a>
+`index.js` and `index.d.ts`: `scope`, `elements`, `portalHost`, `portalProps` and the theme data (`theme`), with
+`createHelpers`, `toAttrs`, `toHtml`, `apply` and `selector` re-exported.
+
+<a id="rule-file-components"></a>
+`components/<name>.js` and `.d.ts`: one module per component, its name in kebab case (`components/icon-button`), so a
+bundle ships only the components it imports. `structures/<domain>.js` and `.d.ts` is the same for a domain's generated
+owners (`structures/layout`: columns, stacks, grids and the container).
+
+<a id="rule-file-runtime"></a>
+`_runtime.js` and `_runtime.d.ts`: the small runtime the modules share (the part helper, `scope`, `selector`, `toAttrs`,
+`toHtml`, `apply`, the development warnings) and the types they share. The modules import no other package, so the folder
+works from any link or layout. It computes no style.
+
+<a id="rule-file-derivations"></a>
+`derivations.js` and `derivations.d.ts`: `retheme` with the data and the colour functions it runs. The build writes them
+when the theme derives something (a ladder, a scale, a role, a token another token reads), so a values-only theme has
+none. `derivations: false` on the CSS instance turns them off.
+
+## Which helper do I call
+
+| Where the markup is written | Call | Section |
+| --- | --- | --- |
+| JSX (React, Preact) | the component helper, spread: `{...button({ kind: "soft" })}` | [typed helpers](#the-typed-helpers) |
+| Vue, Svelte, Lit, Angular | `toAttrs(button({ … }))` for `class` and attributes | [outside JSX](#outside-jsx-toattrs-tohtml-and-apply) |
+| A server template or an HTML string | `toHtml(button({ … }))` | [outside JSX](#outside-jsx-toattrs-tohtml-and-apply) |
+| The DOM, from a script | `apply(element, button({ … }))` | [outside JSX](#outside-jsx-toattrs-tohtml-and-apply) |
+| A script tag, with no bundler | `createHelpers(manifest)` | [`createHelpers`](#createhelpers) |
+| A mode or a brand on any element | `scope({ … })` | [`scope()`](#set-a-mode-or-a-brand-with-scope) |
+| Plain HTML | no helper: write the class and attributes | [the manifest](../every-build.md#rule-manifest-hand-written) |
+
+## The typed helpers
+
+<a id="rule-helper-part"></a>
+A component's module has a callable default export. `button({ kind: "soft" })` is `button.root({ kind: "soft" })`; the
+other parts of a component are on it by name. A helper takes the component's axes as flat props, an optional second
+argument of overrides (in 0.2.0 only `instance`, which places a parent's instance part on this component's root:
+`button.root({ kind: "solid" }, { instance: rail.itemFilled() })`), and returns `{ className, …attributes }` to spread onto the element. A wrong value is a type
+error.
+
+```tsx
+import button from "@refract-theme/components/button";
+
+export const Save = () => <button {...button({ kind: "soft" })}>Save</button>;
+```
+
+```txt
+{"className":"acme-button","data-acme-button-kind":"soft"}
+```
+
+<a id="rule-helper-default-axis"></a>
+An axis at its default value, or a missing prop, writes no attribute: `button()` is `{ className: "acme-button" }`.
+
+<a id="rule-helper-classname"></a>
+A `className` prop is appended after the part's own classes and never replaces them:
+`button({ kind: "solid", className: "wide" })` gives `className: "acme-button wide"`.
+
+<a id="rule-helper-boolean"></a>
+An on/off component axis (`axes: { elevated: [true] }`) takes a boolean: `true` writes the attribute with an empty value,
+and `false` or a missing prop writes none.
+
+<a id="rule-helper-responsive"></a>
+A responsive axis takes a value or a breakpoint map, `size: "sm" | { base?: "sm", md?: "md" }`. `base` writes the plain
+attribute and a breakpoint writes its own `-<bp>` attribute.
+
+<a id="rule-helper-data"></a>
+Data on the helper: `button.root.anchor`, `button.root.className` and `button.root.attributes` (every attribute the part
+can carry). A module's own data sits under `$` keys: `button.$axes`, `button.$modes` and `button.$part("root")`. `$part(name)` returns a part's helper by the theme's own name
+(`$part("header-cell")`) and warns in development on an unknown name; `lookup(map, name)`, returned by `createHelpers`,
+is the same lookup over any map and returns `undefined` for an unknown name.
+
+```tsx
+import button from "@refract-theme/components/button";
+
+export const names = [button.root.anchor, button.root.attributes, button.$axes.kind.values];
+```
+
+```txt
+acme-button ["data-acme-button-kind","data-acme-theme"] ["solid","soft"]
+```
+
+<a id="rule-helper-structure"></a>
+A theme with layout columns also has a structure module. `layout.columns.col({ span: { base: 6, md: 4 }, offset: { md: 2 } })`
+returns the `acme-col` class with `data-acme-col-span-md="4"` and `data-acme-col-offset-md="2"` (and `base` writes
+`data-acme-col-span`), and `layout.container()` returns the container class. A structure's values are attributes, so its
+`className` is fixed.
+
+<a id="rule-helper-selector"></a>
+`selector(part, props?)` returns a CSS selector for a part, for scripts. A default value also matches the missing
+attribute. A component counts as its root part.
+
+```ts
+import button from "@refract-theme/components/button";
+import { selector } from "@refract-theme";
+
+export const soft = selector(button.root, { kind: "soft" });
+export const solid = selector(button, { kind: "solid" });
+```
+
+```txt
+.acme-button[data-acme-button-kind="soft"]
+.acme-button:not([data-acme-button-kind]), .acme-button[data-acme-button-kind="solid"]
+```
+
+<a id="rule-helper-dev-warnings"></a>
+In development an unknown part or value warns and in production it is ignored. Each warning sits behind its own
+`process.env.NODE_ENV !== "production"` check, so a bundler's define drops it.
+
+## Outside JSX: `toAttrs`, `toHtml` and `apply`
+
+<a id="rule-to-attrs"></a>
+`toAttrs(result)` returns `{ class, …attributes }` for Vue, Svelte, Lit, Angular and attribute builders. It takes a part,
+`scope()` or `elements.<name>()` result.
+
+<a id="rule-to-html"></a>
+`toHtml(result)` prints an escaped attribute string for templates and server rendering.
+
+<a id="rule-apply"></a>
+`apply(element, result)` adds the classes and sets or removes the listed attributes on an element, leaving its other
+classes alone.
+
+```ts
+import button from "@refract-theme/components/button";
+import { apply, toAttrs, toHtml } from "@refract-theme";
+
+const result = button({ kind: "soft" });
+
+export const attrs = toAttrs(result);
+export const html = toHtml(result);
+export const stop = () => apply(document.querySelectorAll("button")[0]!, result);
+```
+
+```txt
+{"class":"acme-button","data-acme-button-kind":"soft"}
+class="acme-button" data-acme-button-kind="soft"
+```
+
+## `createHelpers`
+
+<a id="rule-create-helpers"></a>
+`createHelpers(manifest)` builds the same helpers from the data of `manifest.json`, for script tags, several themes in one
+bundle and micro-frontends. It returns `{ components, scope, portalHost, portalProps, lookup, selector, toAttrs, toHtml,
+apply }`; each component is callable as its root and carries its parts and the `$` data. The parts and props are not
+typed, because the data is read at run time.
+
+```ts
+import { createHelpers } from "@refract-theme";
+
+export async function loadHelpers() {
+  const manifest: object = await (await fetch("/refract/manifest.json")).json();
+  const { components, scope } = createHelpers(manifest);
+  return { soft: components["button"]!({ kind: "soft" }), dark: scope({ theme: "dark" }) };
+}
+```
+
+<a id="rule-create-helpers-no-global"></a>
+There is no global `init()` and no provider.
+
+## Set a mode or a brand with `scope()`
+
+<a id="rule-helper-scope"></a>
+`scope({ … })` is the one helper for registry modes and brands, on any element. A mode value is always written, the default
+included, so an explicit `light` wins over an inherited or OS `dark`; a missing key inherits. An on/off mode takes a
+boolean: `true` writes the attribute with an empty value, `false` writes `"false"`, which turns it off inside an element
+where an ancestor turned it on.
+
+```tsx
+import { scope } from "@refract-theme";
+
+export const Dark = () => <main {...scope({ theme: "dark" })}>…</main>;
+```
+
+```txt
+{"data-acme-theme":"dark"}
+```
+
+<a id="rule-helper-brand"></a>
+`scope("blue")` is the shorthand for `scope({ brand: "blue" })`, and the brand key works the same for an island and a
+brand-mode child.
+
+<a id="rule-helper-elements"></a>
+`elements.<name>(…)` writes the attributes of a global element that has some of its own, and `portalHost({ scope?, modes? })`
+and `portalProps(trigger)` give portalled content the scope and modes of its trigger.
+
+<a id="rule-switch-first-paint"></a>
+**First paint.** A saved choice has to be on the element before the page paints, or the page flashes the other colours. The small script for that, and the three-way switch (light, dark, system), are in [Modes: a switch in your app](../../theme/modes.md#a-switch-in-your-app). A brand set at build time, with no script, is in [Brands](../../theme/brands.md#set-a-brand-from-your-app).
+
+## Change a seed at run time: `retheme`
+
+<a id="rule-retheme"></a>
+`retheme(seeds, { selector? })`, from `@refract-theme/derivations`, re-declares seeds at runtime with no compiler. `seeds`
+is a partial raw theme nested as a child theme writes it, and a path that is not a seed is an error that names `extends`
+as the fix. It returns `{ css, vars }`: `css` is one `@layer refract.scopes.runtime` rule for the selector (the theme root
+by default), which must load after `theme.css`, and `vars` holds the seeds marked `live: true`, for an inline `style`.
+
+```ts
+import { retheme } from "@refract-theme/derivations";
+
+export const tenant = retheme({ colors: { brand: "#e8590c" } }, { selector: ".tenant" });
+```
+
+```txt
+@layer refract.scopes.runtime {
+  .tenant {
+    --acme-color-brand: oklch(0.6442 0.1916 41.6866);
+    --acme-color-brand-50: oklch(0.975 0.0129 41.6866);
+```
+
+<a id="rule-retheme-pair"></a>
+A [pair](../../start/glossary.md#rule-glossary-pair) is written as in the raw theme, `[default, other]`: the first value
+belongs to the mode's default value, the second to its other value (`[light, dark]` for `theme`). One value replaces
+both sides.
+
+<a id="rule-retheme-apply"></a>
+`retheme.apply(target, seeds)` writes the rule into a stylesheet the page adopts: the selector is `:root` when the target
+is `document`, or the target element. It returns a function that removes the sheet. A second `apply` on one target
+replaces the first, and it throws without a document.
+
+```ts
+import { retheme } from "@refract-theme/derivations";
+
+const remove = retheme.apply(document, { colors: { surface: ["#fffaf0", "#1a1208"] } });
+remove();
+```
+
+<a id="rule-retheme-server"></a>
+For server rendering, print `retheme(seeds).css` in the page head.
+
+<a id="rule-retheme-seed-error"></a>
+A path that is not a seed throws, naming the path and `extends`:
+
+```txt
+retheme: "layout.nope" is not a seed of this theme: only a literal token or a scale's base or ratio moves at runtime: use a child theme (extends)
+```
+
+## More
+
+- [Modes](../../theme/modes.md) and [Brands](../../theme/brands.md): declaring what you switch.
+- [What every build writes](../every-build.md#the-manifest): the manifest the helpers read.
+- [Start](start.md): the stylesheet, without a helper.

@@ -126,7 +126,7 @@ colours stay literals: `migrate` never rewrites one to `contrast`.
 
 <a id="rule-migrate-no-calls"></a>
 Markup call sites (`getClass`, `theme.classes`) are not rewritten and there is no compatibility helper: 0.2 has no
-variant classes for them to return. The report lists each with the [manifest helper](../outputs/manifest.md) it becomes.
+variant classes for them to return. The report lists each with the [manifest helper](../adapters/css/helpers.md) it becomes.
 
 <a id="rule-migrate-v1"></a>
 `migrate` also upgrades a profile version 1 DTCG file: it reads it back to the 0.1 theme it was written from and migrates

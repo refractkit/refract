@@ -1,0 +1,137 @@
+# Test it
+
+Two ways to check an adapter, both from the Refract repository today: a quick build of a theme in a script, and the conformance suite, which compares everything your adapter prints with what the model holds. You need this page once an adapter prints something you do not want to check by eye. The conformance suite is private to the repository in 0.2.0 and is published with the contract freeze, so the second way means working in a checkout of the repository until then.
+
+## A quick check with `build()`
+
+<a id="rule-contract-test"></a>
+Test an adapter without installing it: the programmatic `build()` takes a third argument, `{ adapters }`, that maps the names in the config to adapter objects (a name needs a hyphen, as a package name has), and returns each instance's files as text in `outputs`. This script builds a two-colour theme with a tiny adapter of its own and prints the file:
+
+```ts
+import { defineAdapter, isColor } from "@refractkit/core/adapter";
+import { build } from "@refractkit/core/build";
+
+const plain = defineAdapter({
+  name: "plain",
+  capabilities: { kinds: ["color"], cascade: "tokens" },
+  print(model, core) {
+    const lines = core.values(model).flatMap((t) => (t.value !== undefined && isColor(t.value) ? [`${t.path} = ${core.spell(t.value, "hex")}`] : []));
+    return [{ path: "tokens.txt", contents: `${lines.join("\n")}\n` }];
+  },
+});
+
+const result = await build(
+  { format: 2, colors: { brand: "#4c6ef5", surface: ["#ffffff", "#0e1117"] } },
+  { prefix: "acme", adapters: ["refract-plain"] },
+  { adapters: { "refract-plain": plain } },
+);
+console.log(result.outputs["refract-plain"]?.["tokens.txt"]);
+console.log(result.messages.map((m) => m.code));
+
+const empty = await build({ format: 2 }, { prefix: "acme", adapters: ["refract-plain"] }, { adapters: { "refract-plain": plain } });
+console.log(empty.messages.map((m) => m.code));
+```
+
+```txt
+colors.brand = #4c6ef5
+colors.surface = #ffffff
+
+[ 'build.implied' ]
+[]
+```
+
+The second run is a theme with no tokens: it builds with no message, so an adapter that has something to say about an empty theme (as `plain.empty` does in [Write an adapter](write-an-adapter.md)) would show its code there.
+
+<a id="rule-install-object"></a>
+The programmatic `build()` of `@refractkit/core/build` takes `{ adapters: { name: adapterObject } }` as its third argument, so a test or a tool runs an adapter without installing it. `result.messages` holds the build's messages, so a test can assert that the adapter's own message (`plain.empty` in [Write an adapter](write-an-adapter.md)) is there, or that no error is.
+
+This shows that an adapter prints and what it prints. It does not show that the values are right in every mode, which is what the suite is for.
+
+## The conformance suite
+
+<a id="rule-conformance-private"></a>
+The conformance suite is not public in 0.2.0: it is a private package of the Refract repository, `@theme-registry/adapter-conformance` (`packages/adapter-conformance`), and is published with the contract freeze. The repository's smallest adapter, `packages/toy-adapter`, is tested with it, so its tests are a worked example.
+
+<a id="rule-conformance-suite"></a>
+What it checks: the suite says what "the same theme in every format" means for a third-party adapter. It has one form for
+each value of `cascade`, all on the same fixtures: `"tokens"` compares every printed token value, per mode combination,
+with the model's; `"layers"` renders the output in a browser and compares computed styles with the fixtures' expected
+winners; `"resolve"` compares the adapter's printed styles per context.
+
+<a id="rule-conformance-status"></a>
+The `"tokens"` and `"layers"` forms are built. The `"resolve"` form is not built yet.
+
+## Run the token form on your adapter
+
+The token form builds its fixtures with your adapter, beside a probe that reads the model. The fixtures are the worked example, a two-mode theme, a theme with every kind of value, a theme with values only the app knows (an external value) and a theme with a name clash. You write one function, `read`, that turns your files back into values. Put the adapter and a test file in the suite's `test` folder; for the `plain` adapter of [Write an adapter](write-an-adapter.md), whose file has a line `<path> = <value>` and `<path> [<mode>=<value>] = <value>` for a value that changes in a mode:
+
+<!-- docs-check: skip imports the repository's private suite, which no package of the docs check provides -->
+```ts
+// packages/adapter-conformance/test/plain.test.ts
+import { describeConformance } from "../src/vitest.ts";
+import { scalar } from "../src/readers.ts";
+import type { Read } from "../src/index.ts";
+import { plain } from "./plain.ts";
+
+const read: Read = (files, env) => {
+  const tokens = new Map<string, { value: string; modes: { combo: Record<string, string>; value: string }[] }>();
+  for (const line of String(files["tokens.txt"] ?? "").split("\n")) {
+    const m = line.match(/^(\S+)(?: \[(.*?)\])? = (.*)$/);
+    if (!m) continue;
+    const [, path, combo, value] = m as unknown as [string, string, string | undefined, string];
+    const t = tokens.get(path) ?? { value: "", modes: [] };
+    if (combo === undefined) t.value = value;
+    else t.modes.push({ combo: Object.fromEntries(combo.split(",").map((p) => p.split("="))) as Record<string, string>, value });
+    tokens.set(path, t);
+  }
+  return {
+    names: () => tokens.keys(),                  // the token paths your files hold
+    name: (p) => (tokens.has(p) ? p : undefined), // the name as you print it
+    value(p, combo) {                            // combo names only some modes; the others are at their defaults
+      const t = tokens.get(p);
+      if (!t) return undefined;
+      const hit = t.modes.find((m) => Object.entries(m.combo).every(([k, v]) => String(combo[k] ?? env.modes[k]?.default) === v));
+      const text = hit ? hit.value : t.value;
+      return text === "" ? undefined : scalar(env.kinds[p]!, text);   // nothing printed: undefined, not a throw
+    },
+  };
+};
+
+describeConformance(plain, read);
+```
+
+```sh
+cd packages/adapter-conformance
+pnpm exec vitest run test/plain.test.ts
+```
+
+A passing run reports the test as passed. A wrong adapter fails with one line for each difference, naming the fixture, the token and who is at fault (the adapter, or core). With the length in `plain` printed one too large:
+
+```txt
+[default] worked-example typography.fontSize (adapter): at the defaults: 1rem vs 2rem
+[default] worked-example typography.fontSize.xs (adapter): at the defaults: 0.625rem vs 1.625rem
+```
+
+## What it checks
+
+- Every token the model holds is in your files, with the right value at the defaults and in every combination of modes, and no file holds a token the model does not have (a ghost).
+- Printed names are unique, and two builds print equal bytes.
+- An adapter that lists only some `kinds` passes: core refuses the tokens outside them, and the suite builds with `skip` set to those kinds and lists each as skipped. The adapter above lists four, so the shadows, times and easings are skipped, not failed.
+- A value the model cannot know (one that reads `{ external }`, or a variable) is listed in your files but holds no value: `read` returns `undefined` for it. A value printed there is a failure.
+- A stub adapter that fails, or that is not built yet, beside yours does not stop it from printing the same files.
+- Colours compare within one 8-bit channel when your text is hex, and within 0.05 dE in any other form; numbers compare to 1e-4 after the unit; a length is read in the unit core holds, so `rem` stays `rem`.
+
+<a id="rule-conformance-token"></a>
+The suite's README lists every rule, the value shapes `read` may return (`color`, `length`, `time`, `number`, `text`, `easing`, `fontFamily`, `shadow`, and `opaque` for a value you can print but not read back), and the readers it ships for the JSON and the CSS adapters.
+
+Not checked yet: values that change at a breakpoint (`when`). The suite's report says what it skipped and why.
+
+## For an adapter that prints CSS
+
+An adapter with `cascade: "layers"` has a second form, `layersConformance`, which asks a browser. It builds each fixture with your adapter, makes pages from the manifest's class and attribute names, and compares the computed style of every part, in every state, mode and scope, with what the model says should win. Its runner drives Chromium, Firefox and WebKit through `playwright-core`, which is an optional peer; the repository's `packages/browser-tests` runs it for the CSS adapter (`pnpm browser:install` once, then `pnpm browser:check`). Use it when your adapter prints rules; a token adapter does not need it.
+
+## More
+
+- [Write an adapter](write-an-adapter.md): the adapter used on this page.
+- [The contract](contract.md): what an adapter is checked against.
+- [Configure adapters](../configure-adapters.md): the adapter in a project's config.

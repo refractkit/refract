@@ -94,7 +94,7 @@ export default {
 } satisfies RefractConfig;
 ```
 
-The JSON adapter is its own package: `npm install -D @refractkit/json`. The build then also writes `theme.json` into the folder ([JSON](../outputs/json.md)). The DTCG output is `"dtcg"`, from `@refractkit/dtcg` ([DTCG](../outputs/dtcg.md)).
+The JSON adapter is its own package: `npm install -D @refractkit/json`. The build then also writes `theme.json` into the folder ([JSON](../adapters/json.md)). The DTCG output is `"dtcg"`, from `@refractkit/dtcg` ([DTCG](../adapters/dtcg/export.md)).
 
 <!-- level: team personas=3,4 -->
 ## Team
@@ -276,7 +276,7 @@ export default {
 
 `sourceMap` is a source map from each printed declaration back to its theme line, and `budget.classAtoms` counts atoms under an output strategy that is not built. An adapter that is not built (`scss`, `styled-components`) and `strategy: "atomic"` are errors that name them, and the other adapter instances still write their files. `refract check --strict` makes every warning of this kind an error.
 
-Moving from a design tool or another system? [DTCG import and export](../outputs/dtcg.md) reads and writes the theme, and a Figma export carries the prefix in its profile, so the config sets none. A [child theme](child-themes.md) states only what it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes the theme, and a Figma export carries the prefix in its profile, so the config sets none. A [child theme](child-themes.md) states only what it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## More
 

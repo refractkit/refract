@@ -485,7 +485,7 @@ const { css } = retheme({ colors: { brand: "#e8590c" } }, { selector: ".tenant" 
 
 Only seeds move: a token that reads another, such as `accent: ref("colors.brand.700")`, is not a seed, and `retheme` throws an error that names `extends`. [What each way costs](../start/first-hour.md#what-each-way-costs) compares `brands`, `live` and `retheme`.
 
-Moving from a design tool or another system? [DTCG import and export](../outputs/dtcg.md#rule-dtcg-brand) carries a brand as one more modifier, so a design tool reads it. A [child theme](child-themes.md) states only the values it changes, and inherits the `brands` of its parent, derived again from its own values. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md#rule-dtcg-brand) carries a brand as one more modifier, so a design tool reads it. A [child theme](child-themes.md) states only the values it changes, and inherits the `brands` of its parent, derived again from its own values. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## More
 

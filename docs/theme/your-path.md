@@ -76,13 +76,13 @@ npx refract build --only css
 npx refract export dtcg
 ```
 
-`--only` builds the named adapter instances alone. `export dtcg` builds the DTCG output; run `npm install -D @refractkit/dtcg` and add `adapters: ["css", "dtcg"]` to `refract.config.ts` first, or it stops and says so ([CLI reference](../reference/cli.md), [DTCG](../outputs/dtcg.md)). Today the CSS, JSON and DTCG adapters are built.
+`--only` builds the named adapter instances alone. `export dtcg` builds the DTCG output; run `npm install -D @refractkit/dtcg` and add `adapters: ["css", "dtcg"]` to `refract.config.ts` first, or it stops and says so ([CLI reference](../reference/cli.md), [DTCG](../adapters/dtcg/export.md)). Today the CSS, JSON and DTCG adapters are built.
 
 ## Design system team (persona 5)
 
 Your source of truth is outside the code, in Figma or another design tool, and it feeds several products and platforms. The theme is generated from it and written out to many formats.
 
-Start with [DTCG import and export](../outputs/dtcg.md): it is how your design tool's tokens reach Refract, and it shows what an import gives you. Then read **Advanced** on the pages your tokens touch, after the levels before them, in the order of the [page list](README.md#the-pages): [Colors](colors.md#advanced), [Typography](typography.md#advanced), [Layout](layout.md#advanced), [Modes](modes.md#advanced), [Components](components.md#advanced), [Brands](brands.md#advanced) (the three ways to print a brand, what a brand may hold, brands at run time) and [Build config](build-config.md#advanced) (several themes, partials, a shared or published output).
+Start with [DTCG import and export](../adapters/dtcg/export.md): it is how your design tool's tokens reach Refract, and it shows what an import gives you. Then read **Advanced** on the pages your tokens touch, after the levels before them, in the order of the [page list](README.md#the-pages): [Colors](colors.md#advanced), [Typography](typography.md#advanced), [Layout](layout.md#advanced), [Modes](modes.md#advanced), [Components](components.md#advanced), [Brands](brands.md#advanced) (the three ways to print a brand, what a brand may hold, brands at run time) and [Build config](build-config.md#advanced) (several themes, partials, a shared or published output).
 
 When you need it: [Borders](borders.md#advanced), [Effects](effects.md#advanced), [Animation](animation.md#advanced), [Breakpoints](breakpoints.md#advanced), [Containers](containers.md#advanced), [States](states.md#advanced), [Globals](globals.md#advanced), [Child themes](child-themes.md#advanced) (what merges, what a child hides, replacing a part) and [Utilities](utilities.md#advanced) (Presets has no Advanced level).
 
@@ -93,7 +93,7 @@ npx refract import figma.tokens.json --out imported/theme.json
 npx refract export dtcg
 ```
 
-`import` needs `npm install -D @refractkit/dtcg-import`; it reads a DTCG file and writes the raw theme it returns. Give `--out` a file of its own and name it in `themes` in `refract.config.ts`, or remove the old `theme.ts` first: a `theme.ts` and a `theme.json` side by side is an error. `export dtcg` needs the setup above, and a round trip back into the same names also needs the adapter written as `{ use: "dtcg", profile: true }` ([DTCG import and export](../outputs/dtcg.md)). A design tool reaches Refract through DTCG in this release.
+`import` needs `npm install -D @refractkit/dtcg-import`; it reads a DTCG file and writes the raw theme it returns. Give `--out` a file of its own and name it in `themes` in `refract.config.ts`, or remove the old `theme.ts` first: a `theme.ts` and a `theme.json` side by side is an error. `export dtcg` needs the setup above, and a round trip back into the same names also needs the adapter written as `{ use: "dtcg", profile: true }` ([DTCG import and export](../adapters/dtcg/export.md)). A design tool reaches Refract through DTCG in this release.
 
 ## UI library or white-label team (persona 6)
 

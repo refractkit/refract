@@ -5,7 +5,7 @@
 //
 // A table sits between two markers in a page and is rewritten whole:
 //   <!-- config-docs: top -->            ... <!-- /config-docs -->
-// Names: top, entry, budget, shared, adapters, adapter:<use> (css, json, dtcg). Pages: reference/config.md has all of them; outputs/<use>.md has its adapter's (one for every built adapter that has options, so building an adapter asks for its page's table).
+// Names: top, entry, budget, shared, adapters, adapter:<use> (css, json, dtcg). Pages: reference/config.md has all of them; an adapter's page (ADAPTER_PAGES) has its adapter's (one for every built adapter that has options, so building an adapter asks for its page's table).
 //
 //   node scripts/config-docs.mjs [--root <dir>]          rewrite the tables
 //   node scripts/config-docs.mjs --check [--root <dir>]  list the tables that differ (`file:line  config  message`); exit 1 on any
@@ -229,10 +229,13 @@ export async function buildTables() {
 
 // ---------------------------------------------------------------------------------------------------- the pages
 
-/** The pages that hold tables and the tables each must hold: the config page holds all of them, an adapter's page (`outputs/<use>.md`) its own. `built` is the built adapters with options, from the source. */
+/** The page that holds each adapter's options table (the Options page of CSS, the JSON page, the export page of DTCG); an adapter with none listed here holds it at `adapters/<use>.md`. */
+const ADAPTER_PAGES = { css: "adapters/css/options.md", json: "adapters/json.md", dtcg: "adapters/dtcg/export.md" };
+
+/** The pages that hold tables and the tables each must hold: the config page holds all of them, an adapter's page (ADAPTER_PAGES) its own. `built` is the built adapters with options, from the source. */
 const pagesFor = (built) => ({
   "reference/config.md": ["top", "entry", "budget", "shared", "adapters", ...built.map((u) => `adapter:${u}`)],
-  ...Object.fromEntries(built.map((u) => [`outputs/${u}.md`, [`adapter:${u}`]])),
+  ...Object.fromEntries(built.map((u) => [ADAPTER_PAGES[u] ?? `adapters/${u}.md`, [`adapter:${u}`]])),
 });
 const MARKER = /(<!-- config-docs: ([a-z:-]+) -->)\n([\s\S]*?)\n?(<!-- \/config-docs -->)/g;
 

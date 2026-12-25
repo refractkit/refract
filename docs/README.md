@@ -13,27 +13,35 @@ The short 0.2 pages, in five folders.
 - [Writing a theme](theme/README.md) — every part of the theme file, from the smallest form to the most complete.
   - [Colors](theme/colors.md) — colours, palettes, light and dark, roles, modes and brands.
 
-## Outputs
+## Adapters
 
-What a build prints, by adapter, and how you use it.
+What a build prints, by adapter, and how you use it. [CSS › Start](adapters/css/start.md) is the shortest way to a styled page.
 
-- [Overview](outputs/overview.md) — what a build is, the `adapters` key, the files it writes and which you load.
-- Adapters
-  - [CSS](outputs/css.md) — the stylesheet, its layers, frameworks and bundlers, and the options (stable).
-  - [JSON](outputs/json.md) — the theme as data (experimental).
-  - [DTCG](outputs/dtcg.md) — the DTCG export and import for design tools (experimental).
-- In your app
-  - [Switching themes](outputs/switching-themes.md) — a mode, a brand or a seed after the build.
-  - [Manifest and helpers](outputs/manifest.md) — the manifest and the helpers a build writes.
-- Extend
-  - [Write an adapter](outputs/write-an-adapter.md) — the adapter contract.
+- Setup
+  - [How adapters work](adapters/how-adapters-work.md) — themes in, files out: the adapters that are built, the output folder, the alias and the build step.
+  - [Configure adapters](adapters/configure-adapters.md) — `use`, `name`, `theme`, `out` and several instances of one adapter.
+  - [What every build writes](adapters/every-build.md) — the manifest, the raw theme, the diagnostics and the token types.
+- CSS (stable)
+  - [Start](adapters/css/start.md) — what you get, the one import, three steps.
+  - [Your CSS and the theme](adapters/css/your-css.md) — cascade layers from zero, and your rules over or under the theme's.
+  - [Loading less](adapters/css/loading-less.md) — a file per component, fonts, a page with no bundler.
+  - [Helpers and switching themes](adapters/css/helpers.md) — the typed helpers, `scope()`, brands and `retheme`.
+  - [Options](adapters/css/options.md) — every option with an example.
+- [JSON](adapters/json.md) (experimental) — the theme as data.
+- DTCG (experimental)
+  - [Export](adapters/dtcg/export.md) — the files for a design tool, and the profile.
+  - [Import](adapters/dtcg/import.md) — a design tool's file back into a raw theme.
+- Custom
+  - [Write an adapter](adapters/custom/write-an-adapter.md) — a walkthrough from a small working adapter.
+  - [The contract](adapters/custom/contract.md) — the spec, the call and the model.
+  - [Test it](adapters/custom/test-it.md) — check an adapter against the model.
 
 ## Reference
 
 - [CLI](reference/cli.md) — the commands and their flags.
 - [Config](reference/config.md) — every key of `refract.config.ts` and every adapter's options.
 - [`refract migrate`](reference/migrate.md) — the command that converts a 0.1 theme.
-- Formats: the [manifest format](outputs/manifest.md#the-manifest).
+- Formats: the [manifest format](adapters/every-build.md#the-manifest).
 
 ## Guides
 

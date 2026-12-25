@@ -512,7 +512,7 @@ export default {
 }
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../outputs/dtcg.md) reads and writes these tokens; a `linear()` spring and `steps()` have no standard DTCG form, so the plain DTCG output leaves them out, and the adapter written as `{ use: "dtcg", profile: true }` keeps them in Refract's own profile. A [child theme](child-themes.md) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes these tokens; a `linear()` spring and `steps()` have no standard DTCG form, so the plain DTCG output leaves them out, and the adapter written as `{ use: "dtcg", profile: true }` keeps them in Refract's own profile. A [child theme](child-themes.md) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## More
 

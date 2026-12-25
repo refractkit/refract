@@ -1,6 +1,48 @@
-# Manifest and helpers
+# What every build writes
 
-`manifest.json` key by key, and the typed helpers that return a part's class and attributes. The files of the build are in the [Overview](overview.md); the app side of modes and `retheme` is in [Switching themes](switching-themes.md). The examples are for an app named `acme-web` (prefix `acme`) with this theme:
+Whatever adapters a build prints, it also writes the same few files: the manifest, the raw theme, the diagnostics and the token types. They belong to the build, not to an adapter, and they exist even when the only adapter is JSON or DTCG. This page lists them and then reads `manifest.json` key by key. The files of one adapter are on its own pages; [How adapters work](how-adapters-work.md) shows the whole folder.
+
+| File | Load it | More |
+| --- | --- | --- |
+| `manifest.json` | by tools, or by `createHelpers` on a page with no bundler | [below](#the-manifest), [Helpers](css/helpers.md#createhelpers) |
+| `raw.js`, `raw.d.ts` | in a theme that `extends` this one | [below](#rule-file-raw) |
+| `diagnostics.json` | never by the page: the build report | [below](#rule-file-diagnostics) |
+| `.refract-files` | never: the ledger of the last build | [below](#rule-file-ledger) |
+| `theme.tokens.d.ts` | by TypeScript, for `ref("…")` | [below](#rule-file-tokens-types) |
+
+## The files
+
+<a id="rule-file-tokens-types"></a>
+One file is written outside the folder: `theme.tokens.d.ts`, the types of the theme's token paths (for `ref("…")`), beside `theme.ts`. It is gitignored with the folder.
+
+<a id="rule-file-manifest"></a>
+`manifest.json`: the contract as data, described [below](#the-manifest). Every build with at least one adapter writes it, so a build with only the JSON or the DTCG adapter has it too.
+
+<a id="rule-file-raw"></a>
+`raw.js` and `raw.d.ts`: the raw theme the folder was built from, so an app can `extends` it.
+
+<a id="rule-file-diagnostics"></a>
+`diagnostics.json`: what the contract leaves out: the rules each part and token owner has (`rules`), and the parts, axis
+values and utilities that have none (`noRules`). It holds no selectors. It is for tools and is not an export.
+
+<a id="rule-file-ledger"></a>
+`.refract-files`: the list of the files the last build wrote, one path a line.
+
+<a id="rule-file-package"></a>
+`package.json`: only when `link` or `package` is set in the config, which makes the folder a package.
+
+<a id="rule-file-schemas"></a>
+`@refractkit/core` exports the JSON Schemas of `manifest.json` and `diagnostics.json`, versioned and unversioned:
+`@refractkit/core/manifest.v1.schema.json`, `@refractkit/core/manifest.schema.json`,
+`@refractkit/core/diagnostics.v1.schema.json` and `@refractkit/core/diagnostics.schema.json`.
+
+<a id="rule-file-empty-adapters"></a>
+With `adapters: []` the build prints no CSS and no JavaScript: it checks the theme and writes the token types and the type declarations of the import alias (`index.d.ts`, `components/*.d.ts`), for a monorepo's theme package.
+
+
+## The manifest
+
+The examples are for an app named `acme-web` (prefix `acme`) with this theme:
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -23,19 +65,6 @@ export default {
   },
 } satisfies RawThemeInput;
 ```
-
-## Which helper do I call
-
-| Where the markup is written | Call | Section |
-| --- | --- | --- |
-| JSX (React, Preact) | the component helper, spread: `{...button({ kind: "soft" })}` | [typed helpers](#the-typed-helpers) |
-| Vue, Svelte, Lit, Angular | `toAttrs(button({ … }))` for `class` and attributes | [outside JSX](#outside-jsx-toattrs-tohtml-and-apply) |
-| A server template or an HTML string | `toHtml(button({ … }))` | [outside JSX](#outside-jsx-toattrs-tohtml-and-apply) |
-| The DOM, from a script | `apply(element, button({ … }))` | [outside JSX](#outside-jsx-toattrs-tohtml-and-apply) |
-| A script tag, with no bundler | `createHelpers(manifest)` | [`createHelpers`](#createhelpers) |
-| Plain HTML | no helper: write the class and attributes | [the manifest](#the-manifest) |
-
-## The manifest
 
 <a id="rule-manifest-contract"></a>
 `manifest.json` is the markup contract for class-based outputs, and the same data tools read: it lists every component,
@@ -189,133 +218,8 @@ Under the default strategy a part's class string is its anchor alone, so markup 
 <button class="acme-button" data-acme-button-kind="soft">Save</button>
 ```
 
-## The typed helpers
+## More
 
-<a id="rule-helper-part"></a>
-A component's module has a callable default export. `button({ kind: "soft" })` is `button.root({ kind: "soft" })`; the
-other parts of a component are on it by name. A helper takes the component's axes as flat props, an optional second
-argument of overrides (in 0.2.0 only `instance`, which places a parent's instance part on this component's root:
-`button.root({ kind: "solid" }, { instance: rail.itemFilled() })`), and returns `{ className, …attributes }` to spread onto the element. A wrong value is a type
-error.
-
-```tsx
-import button from "@refract-theme/components/button";
-
-export const Save = () => <button {...button({ kind: "soft" })}>Save</button>;
-```
-
-```txt
-{"className":"acme-button","data-acme-button-kind":"soft"}
-```
-
-<a id="rule-helper-default-axis"></a>
-An axis at its default value, or a missing prop, writes no attribute: `button()` is `{ className: "acme-button" }`.
-
-<a id="rule-helper-classname"></a>
-A `className` prop is appended after the part's own classes and never replaces them:
-`button({ kind: "solid", className: "wide" })` gives `className: "acme-button wide"`.
-
-<a id="rule-helper-boolean"></a>
-An on/off component axis (`axes: { elevated: [true] }`) takes a boolean: `true` writes the attribute with an empty value,
-and `false` or a missing prop writes none.
-
-<a id="rule-helper-responsive"></a>
-A responsive axis takes a value or a breakpoint map, `size: "sm" | { base?: "sm", md?: "md" }`. `base` writes the plain
-attribute and a breakpoint writes its own `-<bp>` attribute.
-
-<a id="rule-helper-data"></a>
-Data on the helper: `button.root.anchor`, `button.root.className` and `button.root.attributes` (every attribute the part
-can carry). A module's own data sits under `$` keys: `button.$axes`, `button.$modes` and `button.$part("root")`. `$part(name)` returns a part's helper by the theme's own name
-(`$part("header-cell")`) and warns in development on an unknown name; `lookup(map, name)`, returned by `createHelpers`,
-is the same lookup over any map and returns `undefined` for an unknown name.
-
-```tsx
-import button from "@refract-theme/components/button";
-
-export const names = [button.root.anchor, button.root.attributes, button.$axes.kind.values];
-```
-
-```txt
-acme-button ["data-acme-button-kind","data-acme-theme"] ["solid","soft"]
-```
-
-<a id="rule-helper-scope-moved"></a>
-`scope({ … })`, `scope("blue")`, `elements.<name>(…)`, `portalHost` and `portalProps` are in [Switching themes](switching-themes.md#set-a-mode-or-a-brand-with-scope): they set a mode or a brand on any element, and carry a scope into portalled content.
-
-<a id="rule-helper-structure"></a>
-A theme with layout columns also has a structure module. `layout.columns.col({ span: { base: 6, md: 4 }, offset: { md: 2 } })`
-returns the `acme-col` class with `data-acme-col-span-md="4"` and `data-acme-col-offset-md="2"` (and `base` writes
-`data-acme-col-span`), and `layout.container()` returns the container class. A structure's values are attributes, so its
-`className` is fixed.
-
-<a id="rule-helper-selector"></a>
-`selector(part, props?)` returns a CSS selector for a part, for scripts. A default value also matches the missing
-attribute. A component counts as its root part.
-
-```ts
-import button from "@refract-theme/components/button";
-import { selector } from "@refract-theme";
-
-export const soft = selector(button.root, { kind: "soft" });
-export const solid = selector(button, { kind: "solid" });
-```
-
-```txt
-.acme-button[data-acme-button-kind="soft"]
-.acme-button:not([data-acme-button-kind]), .acme-button[data-acme-button-kind="solid"]
-```
-
-<a id="rule-helper-dev-warnings"></a>
-In development an unknown part or value warns and in production it is ignored. Each warning sits behind its own
-`process.env.NODE_ENV !== "production"` check, so a bundler's define drops it.
-
-## Outside JSX: `toAttrs`, `toHtml` and `apply`
-
-<a id="rule-to-attrs"></a>
-`toAttrs(result)` returns `{ class, …attributes }` for Vue, Svelte, Lit, Angular and attribute builders. It takes a part,
-`scope()` or `elements.<name>()` result.
-
-<a id="rule-to-html"></a>
-`toHtml(result)` prints an escaped attribute string for templates and server rendering.
-
-<a id="rule-apply"></a>
-`apply(element, result)` adds the classes and sets or removes the listed attributes on an element, leaving its other
-classes alone.
-
-```ts
-import button from "@refract-theme/components/button";
-import { apply, toAttrs, toHtml } from "@refract-theme";
-
-const result = button({ kind: "soft" });
-
-export const attrs = toAttrs(result);
-export const html = toHtml(result);
-export const stop = () => apply(document.querySelectorAll("button")[0]!, result);
-```
-
-```txt
-{"class":"acme-button","data-acme-button-kind":"soft"}
-class="acme-button" data-acme-button-kind="soft"
-```
-
-## `createHelpers`
-
-<a id="rule-create-helpers"></a>
-`createHelpers(manifest)` builds the same helpers from the data of `manifest.json`, for script tags, several themes in one
-bundle and micro-frontends. It returns `{ components, scope, portalHost, portalProps, lookup, selector, toAttrs, toHtml,
-apply }`; each component is callable as its root and carries its parts and the `$` data. The parts and props are not
-typed, because the data is read at run time.
-
-```ts
-import { createHelpers } from "@refract-theme";
-
-export async function loadHelpers() {
-  const manifest: object = await (await fetch("/refract/manifest.json")).json();
-  const { components, scope } = createHelpers(manifest);
-  return { soft: components["button"]!({ kind: "soft" }), dark: scope({ theme: "dark" }) };
-}
-```
-
-<a id="rule-create-helpers-no-global"></a>
-There is no global `init()` and no provider.
-
+- [How adapters work](how-adapters-work.md): the output folder and the alias.
+- [CSS › Helpers](css/helpers.md): the typed helpers that read this contract.
+- [Config](../reference/config.md): the keys that decide what a build writes.

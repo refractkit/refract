@@ -1,0 +1,114 @@
+# CSS: Start
+
+The CSS adapter prints your theme as a stylesheet: variables for your tokens, a reset and one class per part of every component, which your markup uses. It is the stable adapter and the one most apps load. This page puts it on a page in three steps; most apps need nothing more. You need it once your `theme.ts` builds ([Getting started](../../start/getting-started.md) gets you there). The examples are for an app named `acme-web`, so every name starts with its prefix, `acme`; the prefix comes from the `name` in your `package.json`, and your classes and variables start with yours.
+
+## What you get
+
+<a id="rule-css-prints"></a>
+A build writes `theme.css`, the stylesheet, with a few files beside it ([the table at the end](#the-files-it-writes)).
+
+## Three steps
+
+### 1. Import it once
+
+<a id="rule-css-one-import"></a>
+`theme.css` is the stylesheet. Load it once, before your own CSS. In a Next.js or Vite app it is one import in the root layout or the entry file, through the `@refract-theme` alias:
+
+```txt
+import "@refract-theme/theme.css";
+```
+
+`refract init` adds the line (and the alias) for you; [Getting started](../../start/getting-started.md#setup) lists everything it changes. A page with no bundler links the file instead ([Loading less](loading-less.md#a-page-without-a-bundler)).
+
+### 2. Use a class
+
+Every part of a component is one class, and each axis (a variation of the component, such as its `kind`) is an attribute on it. This is the button of [Getting started](../../start/getting-started.md#3-add-a-component): `apply` takes words that read your tokens (`py-sm` is the block padding from `layout.spacing.sm`, [the words](../../start/getting-started.md#rule-apply-words)), and the same rules can be written with `css` and `ref()`, which prints the same stylesheet.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#4c6ef5", text: "#1f2937", surface: "#ffffff" },
+  typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
+  layout: { spacing: { sm: 8, md: 16 } },
+  components: {
+    button: {
+      apply: "py-sm px-md border-none",
+      axes: {
+        kind: {
+          solid: { apply: "bg-brand text-surface" },
+          soft: { apply: "bg-surface text-brand" },
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+the stylesheet holds these rules, the first two of the button. They sit in cascade layers (named groups of rules, [explained](your-css.md#what-a-layer-is) on the next page), which is why your own CSS wins over them; the `:where(:not(…), […])` selector makes the default `solid` kind apply when the attribute is missing:
+
+```css output
+.acme-button {
+  padding-block: var(--acme-spacing-sm);
+  padding-inline: var(--acme-spacing-md);
+  border-style: none;
+}
+
+.acme-button:where(:not([data-acme-button-kind]), [data-acme-button-kind="solid"]) {
+  background-color: var(--acme-color-brand);
+  color: var(--acme-color-surface);
+}
+```
+
+and the markup uses the class, with the axis as an attribute:
+
+```html
+<button class="acme-button">Save</button>
+<button class="acme-button" data-acme-button-kind="soft">Cancel</button>
+```
+
+The first button is the default `solid` kind, in the brand blue with white text; the second is white with blue text. [Helpers](helpers.md) can write the class and the attribute for you, with types, when you would rather not type them.
+
+### 3. Change one variable
+
+Every token is a variable, so a line of your own CSS changes it everywhere it is read. This one turns the brand blue into orange, on the page and on every part that reads it:
+
+```css
+:root {
+  --acme-color-brand: #e8590c;
+}
+```
+
+Put it in your own stylesheet, after the import. A rule of yours outside any layer beats the theme's, so it wins whatever its place in the file; [Your CSS and the theme](your-css.md) says why and how to order it when you want it to lose.
+
+That is all most apps need: one import, the classes in your markup and, when a value should differ, a variable of yours.
+
+## The files it writes
+
+<a id="rule-files-load"></a>
+Only the CSS adapter writes files a page or a bundle loads; the other adapters write files for tools. These are the CSS adapter's, and which of them you load:
+
+| File | Load it | More |
+| --- | --- | --- |
+| `theme.css` | always: the tokens, the reset and the page rules, in layers, and the component rules too unless the adapter writes a file per component | [above](#1-import-it-once) |
+| `fonts.css` | when the theme has font faces (`fontFaces`), after `theme.css` | [Loading less](loading-less.md#fonts), [Typography](../../theme/typography.md#start) |
+| `components/<name>.css` | `files: "components"`: after `theme.css`, the ones you use | [Loading less](loading-less.md#a-file-per-component) |
+| `scopes/<name>.css` | the page that uses an island (a part of the page with its own token values, see [Brands](../../theme/brands.md)) | [below](#rule-file-theme-css) |
+| `components/<name>.js`, `index.js` | in your code, for the typed helpers, `scope()` and the theme data | [Helpers](helpers.md) |
+| `derivations.js` | in your code, for `retheme`; written only when the theme derives something (a ladder, a scale, a role) | [Helpers](helpers.md#change-a-seed-at-run-time-retheme) |
+| `css-data.json` | never by the page: the editor's variable list | [below](#rule-file-css-data) |
+
+<a id="rule-file-theme-css"></a>
+`theme.css`: the theme's CSS, in its layers. `scopes/<name>.css` is one island's stylesheet, written when the theme has
+an island. `fonts.css` and `components/<name>.css` are in [Loading less](loading-less.md).
+
+<a id="rule-file-css-data"></a>
+`css-data.json`: VS Code's CSS custom data, one entry per variable with its resolved value, so a variable completes and
+hovers where app CSS uses it.
+
+## Where to go next
+
+- [Your CSS and the theme](your-css.md): your rules beside the theme's, and which one wins.
+- [Loading less](loading-less.md): a file per component, fonts, a page with no bundler.
+- [Helpers and switching themes](helpers.md): the typed helpers, a mode or a brand on any element.
+- [Options](options.md): every option of the adapter.

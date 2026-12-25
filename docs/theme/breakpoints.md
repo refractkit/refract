@@ -383,7 +383,7 @@ The `breakpoints` entry of `refract/manifest.json` for this theme:
 }
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../outputs/dtcg.md) reads and writes your tokens. A [child theme](child-themes.md) states only what it changes. Every variable the build prints is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes your tokens. A [child theme](child-themes.md) states only what it changes. Every variable the build prints is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## More
 

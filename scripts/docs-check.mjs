@@ -1,6 +1,6 @@
 // `pnpm docs:check` (step 226a, Q1287 and Q1288; ADR 0011 decision 3): keeps the 0.2 docs honest.
 //
-// It reads `docs/{start,theme,outputs,reference,guides}/**/*.md` and `docs/README.md` under the root (the repo root, or `--root <dir>`; the workspace packages always come from this repo) and fails on:
+// It reads `docs/{start,theme,adapters,reference,guides}/**/*.md` and `docs/README.md` under the root (the repo root, or `--root <dir>`; the workspace packages always come from this repo) and fails on:
 //   links      a relative link to a file that is not there, a `#anchor` that matches no heading (GitHub's slug rules) and no `<a id="…"></a>`; `http(s)` and other schemes are not fetched
 //   rules      a rule is `<a id="rule-…"></a>` right before its paragraph; ids are unique across the docs; a link to `#rule-…` must hit one
 //   code       blocks by their fence info (below): type-checked, built, or `checkConfig`ed
@@ -42,7 +42,7 @@ const PKG = process.env.DOCS_CHECK_PACKAGES ? resolve(process.env.DOCS_CHECK_PAC
 
 // ---------------------------------------------------------------------------------------------------- the pages
 
-const FOLDERS = ["start", "theme", "outputs", "reference", "guides"];
+const FOLDERS = ["start", "theme", "adapters", "reference", "guides"];
 const walk = (dir) => {
   if (!existsSync(dir)) return [];
   const out = [];
