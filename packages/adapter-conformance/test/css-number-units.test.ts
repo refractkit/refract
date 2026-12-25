@@ -1,14 +1,13 @@
 // M1.T6.S24 (step 186): the printed theme.css against the whole catalogue (every length property, every UNITLESS name) and the worked example's model. This package may read the catalogue
 // from the core source (an adapter package may not: import-direction); the rule itself is core's (packages/refract/test/css-number-units.test.ts).
 import { pathToFileURL } from "node:url";
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
-import { css, cssPropertyName } from "@theme-registry/refract-css";
+import { css, cssPropertyName } from "@refractkit/css";
 import { catalogueOf, UNITLESS } from "../../refract/src/core/index.ts";
 import { SUBSYSTEMS } from "../../refract/src/subsystems/index.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const sheet = async (theme: R) => {

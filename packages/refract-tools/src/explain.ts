@@ -20,11 +20,11 @@
 //    (a `warning` each, `fix` naming the nearest, `result.nearest` the list); 1 when any theme or the project has an error (`result` kept), so `ok: true` never sits beside an error; a name that matches nothing at all is a usage error (exit 2, no `result`, nearest in the `fix`). An answer: `{ theme, island?, target: { kind, text,
 //    matched: [{ kind: "token"|"part"|"mode"|"component"|"private", ... }] }, context, value?, from?, cells?, islands?, readers?, part?, declarations?, generated?, tokens?, ignored? }`; every `when` is an object.
 //  - Exit 0 when something is answered (a class list that names some classes the theme does not have answers the rest); 2 for a usage error, a name that matches nothing at all, or a project that cannot start; 1 when a theme or the project has an error, or no selected theme built.
-import { loadProject } from "@theme-registry/refract/node";
-import { colourHex, dependents, entries, parts as partsOf, resolve, tokenCells, valueAt } from "@theme-registry/refract/query";
-import type { Condition, Expr, PartContext, PartEntry, ThemeModel } from "@theme-registry/refract/query";
-import { CORE_STATE_MEMBERS, kebab, toggleName } from "@theme-registry/refract/adapter";
-import type { Rule, StateMember } from "@theme-registry/refract/adapter";
+import { loadProject } from "@refractkit/core/node";
+import { colourHex, dependents, entries, parts as partsOf, resolve, tokenCells, valueAt } from "@refractkit/core/query";
+import type { Condition, Expr, PartContext, PartEntry, ThemeModel } from "@refractkit/core/query";
+import { CORE_STATE_MEMBERS, kebab, toggleName } from "@refractkit/core/adapter";
+import type { Rule, StateMember } from "@refractkit/core/adapter";
 import type { Message } from "./audit.js";
 import { envelope } from "./envelope.js";
 

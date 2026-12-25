@@ -6,7 +6,7 @@ import { FAMILIES } from "../../refract/src/core/grammar/utilities.ts";
 import { migrate } from "../../refract-migrate/src/index.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { applyIndex, kindReads, parseApply } from "../../refract/src/core/apply.ts";
 import type { ApplyEnv } from "../../refract/src/core/apply.ts";
 import { CORE_STATES } from "../../refract/src/core/grammar/conditions.ts";

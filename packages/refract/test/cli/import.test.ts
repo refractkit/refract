@@ -27,8 +27,8 @@ const project = (files: Record<string, string>, deps: string[] = ["@refractkit/d
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
-  link(dir, "@theme-registry", "refract", PKG);
-  link(dir, "@theme-registry", "refract-css", join(PACKAGES, "refract-css"));
+  link(dir, "@refractkit", "core", PKG);
+  link(dir, "@refractkit", "css", join(PACKAGES, "refract-css"));
   link(dir, "@refractkit", "dtcg", join(PACKAGES, "refract-dtcg"));
   link(dir, "@refractkit", "dtcg-import", join(PACKAGES, "refract-dtcg-import"));
   return dir;
@@ -90,7 +90,7 @@ describe("1. refract import writes the raw theme", () => {
     expect(r.code, r.err).toBe(0);
     expect(r.out).toContain("wrote theme.ts");
     const text = read(dir, "theme.ts");
-    expect(text.startsWith('import type { RawThemeInput } from "@theme-registry/refract";\n\nexport default {\n')).toBe(true);
+    expect(text.startsWith('import type { RawThemeInput } from "@refractkit/core";\n\nexport default {\n')).toBe(true);
     expect(text.endsWith("} satisfies RawThemeInput;\n")).toBe(true);
     const program = ts.createProgram([join(dir, "theme.ts")], { noEmit: true, strict: true, skipLibCheck: true, module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext, target: ts.ScriptTarget.ES2022, types: [] });
     expect(ts.getPreEmitDiagnostics(program).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"))).toEqual([]);

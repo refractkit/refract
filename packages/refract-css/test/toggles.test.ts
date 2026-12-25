@@ -3,9 +3,9 @@
 import { pathToFileURL } from "node:url";
 import postcss from "postcss";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import type { ThemeModel } from "@theme-registry/refract/adapter";
+import { build } from "@refractkit/core/build";
+import { defineAdapter } from "@refractkit/core/adapter";
+import type { ThemeModel } from "@refractkit/core/adapter";
 import { css } from "../src/index.ts";
 import { golden } from "@theme-registry/theme-fixtures";
 

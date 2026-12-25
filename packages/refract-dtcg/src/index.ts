@@ -1,11 +1,11 @@
 // The 0.2 DTCG adapter, token part (ADR 0009 decision 1; step 204, M1.T7.S1): a DTCG 2025.10 resolver document (`resolver.json`) and token files (`tokens.json`, one file per registry-mode value that changes a token).
-// Written against `@theme-registry/refract/adapter` only. The value shapes are the JSON adapter's (`dtcgValue`, Q1115): one conversion. Experimental until M2.1.
+// Written against `@refractkit/core/adapter` only. The value shapes are the JSON adapter's (`dtcgValue`, Q1115): one conversion. Experimental until M2.1.
 // The kinds ADR 0008 maps (step 205, M1.T7.S12): time, easing, shadow, stroke style, transition, gradient, and the typography and border composites from foundation mixins; `fromDTCGValue` is the way back, for the importer.
 // The profile (ADR 0009 decision 2, step 206a, M1.T7.S2 part a): on a token or a group the raw entry, its `origin` and the value `written` in each cell; at the root of resolver.json the registry, the tokens left out and the owners, from `ctx.raw`.
 // The relatives (ADR 0009 decision 1, step 206b, M1.T7.S2 part b): the brand-mode brands are the contexts of one more modifier, `brand`, after the registry's; an island is a set of its own; a child theme exports merged, the root profile
 // recording `extends` and the child's own layer verbatim (`own`), each token `from` ("child": the layer wrote its entry or its generator's); `partial: true` writes what the child wrote and what derives from it, an overlay on the parent's export.
-import { defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
-import type { Core, EntryValue, Expr, ModeInfo, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
+import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
+import type { Core, EntryValue, Expr, ModeInfo, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
 import { DTCG_TYPES, dtcgConvert, dtcgShape, dtcgValue, fromDTCGValue } from "./shapes.js";
 import { compositesOf } from "./composites.js";
 import { childrenOf, wrote } from "./children.js";

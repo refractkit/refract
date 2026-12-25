@@ -1,19 +1,18 @@
 // Step 252 (M1.T9.S25, Q1376, Q1377): a mode's blocks hold only the declarations a change of that mode can reach, and a toggle whose legs are the same text prints that text once.
 import postcss from "postcss";
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { contrast, ref } from "@theme-registry/refract";
-import type { Core, ModeInfo } from "@theme-registry/refract/adapter";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
+import { contrast, ref } from "@refractkit/core";
+import type { Core, ModeInfo } from "@refractkit/core/adapter";
 import { css } from "../src/index.ts";
 import { toggleExpression, tokenBlock } from "../src/tokens.ts";
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import type { ThemeModel } from "@theme-registry/refract/adapter";
+import { defineAdapter } from "@refractkit/core/adapter";
+import type { ThemeModel } from "@refractkit/core/adapter";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 async function sheet(theme: R): Promise<string> {

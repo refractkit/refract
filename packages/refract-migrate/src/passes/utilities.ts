@@ -6,7 +6,7 @@
 //    `reduced-motion`), or a registry mode value (`modes`). `peer-` and `motion-safe` are cut and listed. `breakpoints` is `at`, `containers` is `containers`, `stack` is the scan (0.2 prints a stacked class when the content
 //    scan finds it or `keep` names it) and is listed. The block is accepted by 0.2.0 and skipped with a warning (`build.not-yet`), which the report shows as a check line.
 //  - The class names change (`<prefix>-utilities-padding-md` is `<prefix>-p-md`), so each category is one `utility` item with the names, and so is each thing 0.2 cannot say per 0.1 family.
-import { ARIA_ATTRIBUTE_STATE } from "@theme-registry/refract/build";
+import { ARIA_ATTRIBUTE_STATE } from "@refractkit/core/build";
 import { isObj } from "../path.js";
 import { DEFAULT_BREAKPOINTS, stateCondition } from "./conditions.js";
 import type { AliasBook } from "./conditions.js";

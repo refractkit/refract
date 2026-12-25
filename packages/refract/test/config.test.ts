@@ -20,7 +20,7 @@ import type { RefractConfig } from "../src/config";
 const TYPES = fileURLToPath(new URL("../src/core/config/config.generated.ts", import.meta.url));
 const SCHEMA = fileURLToPath(new URL("../schema/refract-config.schema.json", import.meta.url));
 const TYPES_HEADER = `// Generated from the config schema by test/config.test.ts; do not edit.
-// Regenerate with \`UPDATE_CONFIG=1 pnpm --filter @theme-registry/refract test config\`.
+// Regenerate with \`UPDATE_CONFIG=1 pnpm --filter @refractkit/core test config\`.
 `;
 const generatedTypes = (): string => TYPES_HEADER + emitTs([RefractConfigSchema]);
 // `$id` is a placeholder URL until the site exists.

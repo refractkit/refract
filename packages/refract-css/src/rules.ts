@@ -2,8 +2,8 @@
 // statement's order. A rule's selector, wrappers and layer come from `selector` and `layerOf`; its declarations from `partDeclarations` (references as `var(--…)`, a varying declaration as its generated variable).
 // Written against the output interface only. An island's file prints its token side and the page colour of its scope element (`themeSurface`), no part rules: they have no carrier yet (step 162 Open 2).
 // A rule that cannot be written (a selector over a state the context lacks, a value with no CSS form) is reported and left out; the tokens and the other rules still print (Q949).
-import { className } from "@theme-registry/refract/adapter";
-import type { Core, PrintContext, Rule, ThemeModel } from "@theme-registry/refract/adapter";
+import { className } from "@refractkit/core/adapter";
+import type { Core, PrintContext, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { layerNames } from "./layers.js";
 import { partDeclarations } from "./parts.js";
 import { containerRules } from "./selectors.js";

@@ -1,6 +1,6 @@
 {
   "name": "@refractkit/migrate",
-  "version": "0.1.66",
+  "version": "0.2.0",
   "description": "Migrates a 0.1 raw theme to a 0.2 one (0.2, experimental until M2.1): refract migrate. It plugs into core's refract bin.",
   "keywords": [
     "refract",
@@ -56,13 +56,13 @@
     "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
-    "@theme-registry/refract": "workspace:*"
+    "@refractkit/core": "workspace:^"
   },
   "devDependencies": {
     "@rollup/plugin-terser": "^0.4.4",
     "@rollup/plugin-typescript": "^11.1.6",
-    "@theme-registry/refract": "workspace:*",
-    "@theme-registry/refract-css": "workspace:*",
+    "@refractkit/core": "workspace:^",
+    "@refractkit/css": "workspace:^",
     "@types/node": "^24",
     "rimraf": "^5.0.5",
     "rollup": "^3.29.4",

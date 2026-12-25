@@ -1,7 +1,7 @@
 // Step 241 (M1.T7.S20, Q1358, Q1360): the parent's instance layer against the nested component's own root rules. 0.1 printed both classes on one element (the more specific rule won, then the one printed later, and
 // the components in the theme's order); 0.2 prints the layer after the child's parts in each band, every condition in `:where()`, so in one band the layer wins. Each case is one rule list as 0.1's plan holds it plus the 0.2 theme core builds.
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { compareWinners, migrate } from "../src/index.ts";
 import type { PlanRule, WinnerPlan } from "../src/types.ts";
 

@@ -1,7 +1,7 @@
 // The toy token adapter (docs/output-interface-0.2.md, "The toy adapter"): the output interface's test. It prints `tokens.json` from `core.values()` and nothing else, and it imports core
 // through the package's `exports` only, never a source path. Options (the instance's own keys): `aliases: "keep" | "resolve"` (default resolve) and `names: "path" | "identifier"` (default path).
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import type { Core, EntryValue, Expr, ValueEntry } from "@theme-registry/refract/adapter";
+import { defineAdapter } from "@refractkit/core/adapter";
+import type { Core, EntryValue, Expr, ValueEntry } from "@refractkit/core/adapter";
 
 /** A value as plain JSON: a colour as hex, a length as text, a structured value field by field. */
 const plain = (core: Core, v: EntryValue | undefined): unknown => {

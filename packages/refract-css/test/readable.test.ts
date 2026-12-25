@@ -1,13 +1,12 @@
 // M1.T6.S19 (step 189): the `readable` option (ADR 0010 "Readable print", ADR 0003 decision 4, Q1043, R-BAR-3): after each declaration whose value is an expression, a comment with the value it resolves to in that block at the other modes' defaults.
 import { pathToFileURL } from "node:url";
 import postcss from "postcss";
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { alpha, ref, tokens } from "@theme-registry/refract";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
+import { alpha, ref, tokens } from "@refractkit/core";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css, EXPRESSION } from "../src/index.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const load = async (...p: string[]): Promise<R> => (await import(pathToFileURL(golden(...p)).href)).default as R;

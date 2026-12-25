@@ -1,7 +1,7 @@
 // Step 205 (M1.T7.S12): the kinds ADR 0008 maps to DTCG types and back: time, easing, transition, gradient, stroke style, the typography and border composites, and `fromDTCGValue`.
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { dtcg, fromDTCGValue } from "../src/index.ts";
 

@@ -6,8 +6,8 @@
 // for every part, ADR 0007 decision 6); ties across parts by the `at` range's edges, then part order (P4); inside one part two rules with one key reading the same axes with different
 // values (never on one element together) follow the `at` edges, then the values as written; else the part's `Rule.order`. A rule's hover-media selector comes before its plain one.
 // Inside a rule the component variables print first (`--…`, the golden's), then the declarations in composed order; `compose` itself keeps the authored order.
-import { boundPx, className } from "@theme-registry/refract/adapter";
-import type { Core, PrintContext, Rule, ThemeModel } from "@theme-registry/refract/adapter";
+import { boundPx, className } from "@refractkit/core/adapter";
+import type { Core, PrintContext, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { forcedColorsFixes } from "./forced-colors.js";
 import { layerNames } from "./layers.js";
 import { selector } from "./selectors.js";

@@ -1,6 +1,6 @@
 // Step 250 (M1.T9.S23): the token part prints each token's default value and nothing else; `meta` and `modes` are opt-in.
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { readFileSync } from "node:fs";
 import { validateSchema } from "@theme-registry/theme-fixtures";
 import { json } from "../src/index.ts";

@@ -1,11 +1,11 @@
-// `@theme-registry/refract/node` (step 195, Q1090): core's Node-only entry for a package that adds a command (ADR 0011 decision 8: "a command package reads a project through
+// `@refractkit/core/node` (step 195, Q1090): core's Node-only entry for a package that adds a command (ADR 0011 decision 8: "a command package reads a project through
 // core's Node-only entry `./node`"). `loadProject({ cwd, config?, theme? })` loads the project as `refract check` does, with the same config, include, partial and in-memory
 // build (`cli/project.ts`'s `loadThemes`, which `build` and `check` run too: not a second copy of it), in a model-only mode (no adapter loaded, no content scan, no output sized), and writes nothing. Per selected theme it returns `{ name, model?, messages }` and the project its `prefix`; the model is the one
 // `./query` reads (`parts`, `checks`, …), a theme that does not load or build is listed with its messages and no model, and the messages that belong to no theme (the config's, the project's)
 // are `messages` of the result. Node-only: it reads files and imports the theme and the config. Load it and `./query` in the same module format (both import or both require).
 //
-//   import { loadProject } from "@theme-registry/refract/node";
-//   import { checks } from "@theme-registry/refract/query";
+//   import { loadProject } from "@refractkit/core/node";
+//   import { checks } from "@refractkit/core/query";
 //   const { themes, messages } = await loadProject({ cwd: process.cwd() });
 //   for (const t of themes) if (t.model) checks(t.model);
 //

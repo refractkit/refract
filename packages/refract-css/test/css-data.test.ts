@@ -1,12 +1,11 @@
 // Step 188 (M1.T6.S31): every css build writes `css-data.json`, VS Code's CSS custom data (ADR 0006 decision 3, "Editor data"): one `properties` entry per custom property the instance printed.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 interface Entry { name: string; description: { kind: string; value: string } }

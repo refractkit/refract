@@ -1,7 +1,7 @@
 // M1.T5.S13 (step 155): a responsive axis's breakpoint rule prints as an ordinary part rule: the generated axis's attribute inside the breakpoint's media.
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import type { Rule } from "@theme-registry/refract/adapter";
+import { build } from "@refractkit/core/build";
+import type { Rule } from "@refractkit/core/adapter";
 import { printPartRule } from "../src/selectors.ts";
 
 describe("responsive axes print (S13)", () => {

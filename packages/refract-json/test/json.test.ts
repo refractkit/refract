@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { json } from "../src/index.ts";
 
@@ -214,6 +214,6 @@ describe("the JSON token adapter", () => {
       ...[...src.matchAll(/\brequire\s*\(\s*(["'])([^"']+)\1/g)].map((m) => m[2]),
     ];
     expect(specs.length).toBeGreaterThan(0);
-    expect(specs.every((x) => x === "@theme-registry/refract/adapter" || x === "@refractkit/dtcg")).toBe(true);
+    expect(specs.every((x) => x === "@refractkit/core/adapter" || x === "@refractkit/dtcg")).toBe(true);
   });
 });

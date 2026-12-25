@@ -1,12 +1,12 @@
 // `refract export dtcg` (ADR 0009 decision 1, Q260–Q267, Q1172; step 212): "export dtcg is a build of the adapter". The config is loaded once; every adapter instance whose adapter is the dtcg
-// adapter (`dtcg`, `@refractkit/dtcg` or `@theme-registry/refract-dtcg` as `use`, whatever its `name`) is built, as `refract build --only <those names>`: the files are the ones that build writes
+// adapter (`dtcg` or `@refractkit/dtcg` as `use`, whatever its `name`) is built, as `refract build --only <those names>`: the files are the ones that build writes
 // (`<out>/dtcg/`, or the instance's own folder). With none it is an error naming the line to add. `--only` and `--watch` are refused: this verb names the instances itself.
 import type { Message, RefractConfig } from "../config.js";
 import { loadConfig } from "./config.js";
 import type { LoadedConfig } from "./config.js";
 import { UNREADABLE } from "./project.js";
 
-const DTCG_USE = new Set(["dtcg", "@refractkit/dtcg", "@theme-registry/refract-dtcg"]);
+const DTCG_USE = new Set(["dtcg", "@refractkit/dtcg"]);
 
 export const EXPORT_HELP = `usage: refract export dtcg [--json] [--strict] [--check]
 

@@ -1,7 +1,7 @@
 // Edit detection (ADR 0009 decision 3, M1.T7.S5): a cell counts as edited when its `$value` differs from the profile's `written` for it beyond the kind's
 // tolerance, never by comparing with a re-derivation. The files are read here a second time and quietly: a missing or unreadable one is the main import's message.
 // A token that import does not read from its `$value` (made, carrying `raw`, under a group that does, a child theme's) carries `written`; a plain token has none (Q1374): its edit is read from its `$value` and applied by the main import, and not listed here. A file written before then, with `written` on a plain token, still lists it (`applied`).
-import type { Message } from "@theme-registry/refract/adapter";
+import type { Message } from "@refractkit/core/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
 import { type Json, filesOf, isObj, profileOf, sourceOf } from "./util.js";
 import { type Seen, aliasOf, changeText, edited } from "./tolerance.js";

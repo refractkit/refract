@@ -1,4 +1,4 @@
-// M1.T7.S4a: path hints on the token slots and the published table `@theme-registry/refract/slots.json` (ADR 0008, Q1141, Q1146 to Q1149).
+// M1.T7.S4a: path hints on the token slots and the published table `@refractkit/core/slots.json` (ADR 0008, Q1141, Q1146 to Q1149).
 import { describe, expect, it } from "vitest";
 import { defineSubsystem, token } from "../src/core/index";
 import { checkRegistry } from "../src/core/registry";
@@ -9,8 +9,8 @@ import { fileURLToPath } from "node:url";
 import { slotRows } from "../src/core/slot-rows";
 import type { SlotRow } from "../src/query";
 
-// The published table (`@theme-registry/refract/slots.json`): the built-in token slots with their path hints (Q1146).
-// Regenerate with `UPDATE_SLOTS=1 pnpm --filter @theme-registry/refract test query-slots`.
+// The published table (`@refractkit/core/slots.json`): the built-in token slots with their path hints (Q1146).
+// Regenerate with `UPDATE_SLOTS=1 pnpm --filter @refractkit/core test query-slots`.
 const FILE = fileURLToPath(new URL("../schema/slots.v1.json", import.meta.url));
 const generated = (): string => `${JSON.stringify({ version: 1, slots: slotRows(SUBSYSTEMS) }, null, 2)}\n`;
 if (process.env["UPDATE_SLOTS"]) {
@@ -167,12 +167,12 @@ describe("consumers load the published table", () => {
   const run = (args: string[]): string => execFileSync(process.execPath, args, { cwd, encoding: "utf8" }).trim();
   const probe = 'const t = X; console.log(JSON.stringify([t.version, t.slots.length, t.slots.find((s) => s.path === "borders.radius").hints[0]]))';
   const expected = JSON.stringify([1, slots().length, "radius"]);
-  it("require(\"@theme-registry/refract/slots.json\")", () => {
-    expect(run(["-e", probe.replace("X", 'require("@theme-registry/refract/slots.json")')])).toBe(expected);
-    expect(run(["-e", probe.replace("X", 'require("@theme-registry/refract/slots.v1.json")')])).toBe(expected);
+  it("require(\"@refractkit/core/slots.json\")", () => {
+    expect(run(["-e", probe.replace("X", 'require("@refractkit/core/slots.json")')])).toBe(expected);
+    expect(run(["-e", probe.replace("X", 'require("@refractkit/core/slots.v1.json")')])).toBe(expected);
   });
   it("import(…, { with: { type: \"json\" } })", () => {
-    const code = `const { default: t } = await import("@theme-registry/refract/slots.json", { with: { type: "json" } }); ${probe.replace("const t = X; ", "")}`;
+    const code = `const { default: t } = await import("@refractkit/core/slots.json", { with: { type: "json" } }); ${probe.replace("const t = X; ", "")}`;
     expect(run(["--input-type=module", "-e", code])).toBe(expected);
   });
 });

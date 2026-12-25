@@ -15,12 +15,12 @@ import { unlayeredElementRules } from "../../src/cli/wire-more";
 const PKG = fileURLToPath(new URL("../..", import.meta.url));
 const FIXTURES = join(PKG, "test", "cli", "fixtures", "init");
 const LINKS: Record<string, string> = {
-  refract: PKG,
-  "refract-css": join(PKG, "..", "refract-css"),
-  "refract-json": join(PKG, "..", "refract-json"),
-  "refract-starter": join(PKG, "..", "refract-starter"),
+  core: PKG,
+  css: join(PKG, "..", "refract-css"),
+  json: join(PKG, "..", "refract-json"),
+  starter: join(PKG, "..", "refract-starter"),
 };
-const CORE = "@theme-registry/refract";
+const CORE = "@refractkit/core";
 const made: string[] = [];
 afterAll(() => {
   for (const d of made) rmSync(d, { recursive: true, force: true });
@@ -36,8 +36,8 @@ const project = (files: Record<string, string> = {}, o: { fixture?: string; link
     writeFileSync(join(dir, name), text);
   }
   if (o.link === true) {
-    mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-    for (const [n, target] of Object.entries(LINKS)) symlinkSync(target, join(dir, "node_modules", "@theme-registry", n), "dir");
+    mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+    for (const [n, target] of Object.entries(LINKS)) symlinkSync(target, join(dir, "node_modules", "@refractkit", n), "dir");
   }
   return dir;
 };
@@ -147,8 +147,8 @@ describe("2. --dry-run", () => {
     expect(r.code).toBe(0);
     expect(r.calls).toEqual([]);
     expect(listing(dir)).toEqual(before);
-    expect(r.out).toContain("install   npm install -D @theme-registry/refract@^");
-    expect(r.out).toContain("@theme-registry/refract-css@^");
+    expect(r.out).toContain("install   npm install -D @refractkit/core@^");
+    expect(r.out).toContain("@refractkit/css@^");
     expect(r.out).toContain("write     theme.ts");
     expect(r.out).toContain("run       refract build");
     expect(r.out).toContain("prefix: acme (from the package name \"acme-web\")");
@@ -171,7 +171,7 @@ describe("2. --dry-run", () => {
     const declared = JSON.stringify({ name: "acme-web", devDependencies: { [CORE]: `^${v}` } });
     const both = await dry(project({ "package.json": declared }, { link: true }));
     expect(both.changes.find((c: R) => c.kind === "keep")).toMatchObject({ package: CORE, reason: "present" });
-    expect(both.changes.find((c: R) => c.kind === "install").packages).toEqual(["@theme-registry/refract-css"]);
+    expect(both.changes.find((c: R) => c.kind === "install").packages).toEqual(["@refractkit/css"]);
     // declared, but a fresh clone has no node_modules: installed again
     expect((await dry(project({ "package.json": declared }))).changes.find((c: R) => c.kind === "install").packages).toContain(CORE);
     // in node_modules, but not declared: installed (it is added to package.json)
@@ -194,7 +194,7 @@ describe("3. a real run", () => {
       const dir = project({ "package.json": '{"name":"acme-web"}', [lock]: "" }, { link: true });
       const r = await run(dir, ["init"]);
       expect(r.code, r.out + r.err).toBe(0);
-      expect(r.calls).toEqual([{ cmd: m, args: [...flags, `@theme-registry/refract@^${v}`, `@theme-registry/refract-css@^${v}`], cwd: dir }]);
+      expect(r.calls).toEqual([{ cmd: m, args: [...flags, `@refractkit/core@^${v}`, `@refractkit/css@^${v}`], cwd: dir }]);
     }
   });
   it("writes theme.ts as ADR 0006's block, no config, and the first build prints --<prefix>-color-brand into ./refract/", async () => {
@@ -202,7 +202,7 @@ describe("3. a real run", () => {
     const r = await run(dir, ["init"]);
     expect(r.code, r.out + r.err).toBe(0);
     const text = readFileSync(join(dir, "theme.ts"), "utf8");
-    expect(text).toBe(`import type { RawThemeInput } from "@theme-registry/refract";
+    expect(text).toBe(`import type { RawThemeInput } from "@refractkit/core";
 
 export default {
   colors: { brand: "#4c6ef5", text: "#1f2937", surface: "#ffffff" },
@@ -233,13 +233,13 @@ export default {
     const dir = project({ "package.json": '{"name":"acme-web"}' }, { link: true });
     const r = await run(dir, ["init", "--starter"]);
     expect(r.code, r.out + r.err).toBe(0);
-    expect(r.calls[0]!.args.filter((a) => a.startsWith("@theme-registry/"))).toHaveLength(3);
+    expect(r.calls[0]!.args.filter((a) => a.startsWith("@refractkit/"))).toHaveLength(3);
     const text = readFileSync(join(dir, "theme.ts"), "utf8");
-    expect(text).toContain('import starter from "@theme-registry/refract-starter";');
+    expect(text).toContain('import starter from "@refractkit/starter";');
     expect(text).toContain("extends: starter");
     expect(text).toContain("refract check --list");
     for (const f of ["button", "field", "card", "dialog", "menu"]) expect(existsSync(join(dir, "src", "components", `${f}.theme.ts`))).toBe(true);
-    expect(readFileSync(join(dir, "src", "components", "button.theme.ts"), "utf8")).toBe(readFileSync(join(LINKS["refract-starter"]!, "templates", "components", "button.theme.ts"), "utf8"));
+    expect(readFileSync(join(dir, "src", "components", "button.theme.ts"), "utf8")).toBe(readFileSync(join(LINKS["starter"]!, "templates", "components", "button.theme.ts"), "utf8"));
     expect(readFileSync(join(dir, "refract", "theme.css"), "utf8")).toMatch(/\.acme-button\b/);
     expect(existsSync(join(dir, "refract.config.ts"))).toBe(false);
   });
@@ -276,7 +276,7 @@ describe("4. refusals", () => {
   });
   it("a fresh clone (theme there, no node_modules, no ./refract/) is repaired by running init again", async () => {
     const v = (JSON.parse(readFileSync(join(PKG, "package.json"), "utf8")) as { version: string }).version;
-    const deps = { [CORE]: `^${v}`, "@theme-registry/refract-css": `^${v}` };
+    const deps = { [CORE]: `^${v}`, "@refractkit/css": `^${v}` };
     const dir = project({ "package.json": JSON.stringify({ name: "acme-web", devDependencies: deps }), "theme.ts": themeText(CORE) });
     const r = await run(dir, ["init", "--dry-run", "--json"]);
     const changes = (JSON.parse(r.out) as R)["result"].changes as R[];
@@ -307,7 +307,7 @@ describe("4. refusals", () => {
   });
   it("everything present and built: nothing to do, exit 0, no --force hint", async () => {
     const v = (JSON.parse(readFileSync(join(PKG, "package.json"), "utf8")) as { version: string }).version;
-    const dir = project({ "package.json": JSON.stringify({ name: "acme-web", devDependencies: { [CORE]: `^${v}`, "@theme-registry/refract-css": `^${v}` } }) }, { link: true });
+    const dir = project({ "package.json": JSON.stringify({ name: "acme-web", devDependencies: { [CORE]: `^${v}`, "@refractkit/css": `^${v}` } }) }, { link: true });
     expect((await run(dir, ["init"])).code).toBe(0);
     const before = listing(dir);
     const r = await run(dir, ["init"]);
@@ -325,7 +325,7 @@ describe("4. refusals", () => {
     const r = await run(dir, ["init"], { code: 1 });
     expect(r.code).toBe(1);
     expect(r.err).toContain("cli.init-install-failed");
-    expect(r.err).toContain("pnpm add -D @theme-registry/refract@^");
+    expect(r.err).toContain("pnpm add -D @refractkit/core@^");
     expect(listing(dir)).toEqual(before);
     // a throwing runner is the same failure
     let err = "";
@@ -338,9 +338,9 @@ describe("4. refusals", () => {
     const dir = project({ "package.json": '{"name":"acme-web"}' }, { link: true });
     const r = await run(dir, ["init", "--adapter", "json"]);
     expect(r.code, r.out + r.err).toBe(0);
-    expect(readFileSync(join(dir, "refract.config.ts"), "utf8")).toBe('import type { RefractConfig } from "@theme-registry/refract/config";\n\nexport default {\n  adapters: [{ use: "json" }],\n} satisfies RefractConfig;\n');
-    const pkgs = r.calls[0]!.args.filter((a) => a.startsWith("@theme-registry/"));
-    expect(pkgs.map((p) => p.replace(/@\^.*$/, ""))).toEqual(["@theme-registry/refract", "@theme-registry/refract-json"]);
+    expect(readFileSync(join(dir, "refract.config.ts"), "utf8")).toBe('import type { RefractConfig } from "@refractkit/core/config";\n\nexport default {\n  adapters: [{ use: "json" }],\n} satisfies RefractConfig;\n');
+    const pkgs = r.calls[0]!.args.filter((a) => a.startsWith("@refractkit/"));
+    expect(pkgs.map((p) => p.replace(/@\^.*$/, ""))).toEqual(["@refractkit/core", "@refractkit/json"]);
     expect(existsSync(join(dir, "refract", "theme.json"))).toBe(true);
     for (const name of ["scss", "styled-components", "swift"]) {
       const bad = project({ "package.json": '{"name":"acme-web"}' });
@@ -492,7 +492,7 @@ const SOFT = "refract build --soft || exit 0";
 const withDeps = (dir: string): void => {
   const v = (JSON.parse(readFileSync(join(PKG, "package.json"), "utf8")) as { version: string }).version;
   const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as R;
-  pkg["devDependencies"] = { ...pkg["devDependencies"], [CORE]: `^${v}`, "@theme-registry/refract-css": `^${v}` };
+  pkg["devDependencies"] = { ...pkg["devDependencies"], [CORE]: `^${v}`, "@refractkit/css": `^${v}` };
   writeFileSync(join(dir, "package.json"), `${JSON.stringify(pkg, null, 2)}\n`);
 };
 const rd = (dir: string, f: string): string => readFileSync(join(dir, f), "utf8");
@@ -944,7 +944,7 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
   it("the package install lines name the packages at this version", async () => {
     const dir = project({}, { fixture: "monorepo-pnpm", link: true });
     const r = await run(dir, ARGS);
-    for (const c of r.calls) expect(c.args.slice(-2)).toEqual([`${CORE}@^${V}`, `@theme-registry/refract-css@^${V}`]);
+    for (const c of r.calls) expect(c.args.slice(-2)).toEqual([`${CORE}@^${V}`, `@refractkit/css@^${V}`]);
   });
   it("a second run writes nothing (bytes equal) and lists everything present; --dry-run writes nothing", async () => {
     const dir = project({}, { fixture: "monorepo-pnpm", link: true });
@@ -1045,7 +1045,7 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
     const d = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web", "--dry-run"]);
     expect(d.code, d.out + d.err).toBe(0);
     // npm takes several -w in one command, and both packages get the same list: one install
-    expect(d.out).toContain(`install   npm install -D -w packages/ui -w apps/web ${CORE}@^${V} @theme-registry/refract-css@^${V}`);
+    expect(d.out).toContain(`install   npm install -D -w packages/ui -w apps/web ${CORE}@^${V} @refractkit/css@^${V}`);
     expect(d.calls).toEqual([]);
     const r = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web"]);
     expect(r.code, r.out + r.err).toBe(0);
@@ -1163,7 +1163,7 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
     expect(r.calls.map((c) => c.args.slice(0, 5))).toEqual([["add", "-D", "--filter", "acme-web", "--filter"]]);
     const mixed = project({}, { fixture: "monorepo-pnpm", link: true });
     const p = JSON.parse(rd(join(mixed, "apps", "web"), "package.json")) as R;
-    p.devDependencies = { "@theme-registry/refract": `^${V}` };
+    p.devDependencies = { "@refractkit/core": `^${V}` };
     writeFileSync(join(mixed, "apps", "web", "package.json"), JSON.stringify(p));
     const m = await run(mixed, ARGS);
     expect(m.calls).toHaveLength(2);
@@ -1182,7 +1182,7 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
           for (const f of ["packages/ui", "apps/web", "apps/admin"]) {
             const file = join(dir, f, "package.json");
             const j = JSON.parse(readFileSync(file, "utf8")) as R;
-            j.devDependencies = { ...j.devDependencies, [CORE]: `^${V}`, "@theme-registry/refract-css": `^${V}` };
+            j.devDependencies = { ...j.devDependencies, [CORE]: `^${V}`, "@refractkit/css": `^${V}` };
             writeFileSync(file, `${JSON.stringify(j, null, 2)}\n`);
           }
           return 0;
@@ -1191,7 +1191,7 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
     });
     expect(code, out + err).toBe(0);
     const web = JSON.parse(rd(join(dir, "apps", "web"), "package.json")) as R;
-    expect(Object.keys(web.devDependencies)).toEqual([CORE, "@theme-registry/refract-css", "acme-ui"]);
+    expect(Object.keys(web.devDependencies)).toEqual([CORE, "@refractkit/css", "acme-ui"]);
     expect(web.scripts.prepare).toBe(SOFT);
     expect(Object.keys(web)).toEqual(["name", "private", "scripts", "dependencies", "devDependencies"]);
     expect(existsSync(join(dir, "apps", "web", "refract", "theme.css"))).toBe(true);

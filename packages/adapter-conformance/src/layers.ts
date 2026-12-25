@@ -1,14 +1,14 @@
 // M1.T6.S16: the "layers" form of the conformance suite (ADR 0010 decision 10): `layersConformance({ adapter, run })` builds a theme with a CSS-printing adapter, makes a page per fixture and emulation, and compares the engine's computed styles per element
 // with the model's winners: every part in the contexts the model names (the defaults; an axis value; a state; an axis with a state; two states; a mode; a mode with an axis, a state or another mode; modes nested; a mode on an island's own element;
 // an OS-bound mode with and without an attribute; reduced motion), each part inside its root and its `requires` ancestors, each island scope, and the global elements.
-// The oracle is the model query (`resolve()` of `@theme-registry/refract/query`), never the adapter's own print: a wrong adapter cannot agree with itself.
+// The oracle is the model query (`resolve()` of `@refractkit/core/query`), never the adapter's own print: a wrong adapter cannot agree with itself.
 // The browser is not here: the caller passes `run`, a function from a page to computed styles (`LayersRunner`), which only drives a browser (`./in-page.ts` holds what is evaluated in the page). `./playwright` has one for Chromium, Firefox and WebKit.
 // The markup comes from the build's manifest (class names, attribute names), as an app would write it.
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import type { Core, ThemeModel } from "@theme-registry/refract/adapter";
-import { build } from "@theme-registry/refract/build";
-import { resolve, uncovered, valueAt } from "@theme-registry/refract/query";
-import type { PartContext } from "@theme-registry/refract/query";
+import { defineAdapter } from "@refractkit/core/adapter";
+import type { Core, ThemeModel } from "@refractkit/core/adapter";
+import { build } from "@refractkit/core/build";
+import { resolve, uncovered, valueAt } from "@refractkit/core/query";
+import type { PartContext } from "@refractkit/core/query";
 import Color from "colorjs.io";
 import { colourDiffers } from "./index.ts";
 import type { AdapterUnderTest } from "./index.ts";

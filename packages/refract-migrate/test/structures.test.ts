@@ -3,7 +3,7 @@
 // `golden/generate-layout.cjs` from the 0.1 library: this test never reads that library).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { migrate } from "../src/index.ts";
 import { INVENTORY } from "../src/passes/structures.ts";
 import { roleUnit, unitSlots } from "../src/units.ts";

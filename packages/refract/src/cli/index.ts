@@ -34,8 +34,7 @@
 //    that can't be read (`config.load-failed`, `shape.json-syntax`, `config.two-files`), no theme found. A theme file the config names that is missing is exit 1 (the project's fault).
 //  - Q770: the defaults are core's: `CONFIG_DEFAULTS` and `resolveConfig`. The CLI only says which file is the theme when `themes` is not written (`theme.ts`, `theme.js` or
 //    `theme.json`; two present is an error naming both).
-//  - Q771: an adapter is loaded with `import()` from the project: a built-in short name (`css`) is `@refractkit/<name>` (then 0.1's `@theme-registry/refract-<name>` until the
-//    0.2 packages are published); anything else is a package name (scoped or not) or a path, as written. A module that throws while loading is one `adapter.failed`.
+//  - Q771: an adapter is loaded with `import()` from the project: a built-in short name (`css`) is `@refractkit/<name>`; anything else is a package name (scoped or not) or a path, as written. A module that throws while loading is one `adapter.failed`.
 //  - Q768: a dispatched command runs the package's `refract.bin` (or its `bin.refract`) as `node <bin> <command> <args>`, as git and oclif do: one bin serves every command the
 //    package declares. Stdio is passed through; SIGINT and SIGTERM are forwarded to the child and the run ends with its code (128 + the signal when it dies of one).
 //    A package that declares a command core runs itself gets a `cli.usage` warning and is not dispatched to.

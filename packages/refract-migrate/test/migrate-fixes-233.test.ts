@@ -1,6 +1,6 @@
 // Step 233 (M1.T9.S2): the b2bean port's review found a declaration migrate dropped as "equal to the base" though the axis value's own plain entry set it otherwise and printed later.
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { migrate } from "../src/index.ts";
 
 type Dict = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

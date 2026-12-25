@@ -4,7 +4,7 @@
 // caniuse-lite is not a direct dependency of any package (it comes with cssnano's browserslist), so it is resolved through that chain; a package that lists it directly is the next lockfile change.
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
-import { FLOOR_BASE, FLOOR_FEATURES } from "@theme-registry/refract-css";
+import { FLOOR_BASE, FLOOR_FEATURES } from "@refractkit/css";
 import { PREFIXED } from "../../refract-css/src/parts.ts";
 
 const req = createRequire(import.meta.url);

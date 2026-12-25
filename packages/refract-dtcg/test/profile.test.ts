@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { dtcg, fromDTCGValue } from "../src/index.ts";
 import { cellKey, isPlain, leftOutOf, rootOf, same } from "../src/profile.ts";

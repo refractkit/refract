@@ -18,7 +18,7 @@ patch. Full narrative reference lives in [`docs/authoring.md`](https://github.co
 ## Frame the theme
 
 - **Type it.** `export default { … } satisfies RawThemeInput`, with
-  `import type { RawThemeInput } from "@theme-registry/refract"` (a child theme: `{ extends: parent, … } satisfies RawThemePartialInput`). It gives autocomplete, rejects a wrong
+  `import type { RawThemeInput } from "@refractkit/core"` (a child theme: `{ extends: parent, … } satisfies RawThemePartialInput`). It gives autocomplete, rejects a wrong
   shape, and checks every `ref("…")` path, component composition field (`colors: "solid.primary"`)
   and subsystem recipe value (`background: "brand"`, `fontSize: "3xl"`) against the theme: an
   unknown one fails `tsc` naming it, and a token path left as a bare string in `css` fails with
@@ -135,7 +135,7 @@ utilities: {
 Don't ask for everything with every variant by default: the output grows with tokens × states ×
 breakpoints. An app trims it with the build target's `content` scan (see **build-config**). Names go
 through the adapter's `naming.className` (`kind: "utility"`); `shortNames()` from
-`@theme-registry/refract/naming` is ready-made, and a name clash fails the build (fix with `rename` or
+`@refractkit/core/naming` is ready-made, and a name clash fails the build (fix with `rename` or
 `exclude`). Mistakes fail with `REFRACT_E_UTILITIES`, all listed at once.
 
 ## Verify

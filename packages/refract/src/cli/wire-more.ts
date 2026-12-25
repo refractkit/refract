@@ -54,7 +54,7 @@ const JEST_FILES = ["jest.config.js", "jest.config.cjs", "jest.config.mjs", "jes
 const STUB = "test/style-stub.cjs";
 const STUB_TEXT = "module.exports = {};\n";
 const STYLE_KEY = String.raw`\.(css|scss)$`;
-const ADAPTER = "@theme-registry/refract-css";
+const ADAPTER = "@refractkit/css";
 const THEME_FILES = ["theme.ts", "theme.js", "theme.json"] as const;
 const posix = (p: string): string => p.split(sep).join("/");
 

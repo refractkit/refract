@@ -1,9 +1,9 @@
 // M1.T8.S3a (step 190a): the starter theme builds clean with the css and json adapters, its output is a drift snapshot, its text is readable, and a child moves it by a seed.
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { css } from "@theme-registry/refract-css";
-import { json } from "@theme-registry/refract-json";
-import type { RawThemeInput } from "@theme-registry/refract";
+import { build } from "@refractkit/core/build";
+import { css } from "@refractkit/css";
+import { json } from "@refractkit/json";
+import type { RawThemeInput } from "@refractkit/core";
 import starter from "../src/index.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

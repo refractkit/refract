@@ -1,7 +1,7 @@
 // `css-data.json` (ADR 0006 decision 3, "Editor data"; Q1048): VS Code's CSS custom data, format 1.1. One `properties` entry per custom property the instance printed (so a trimmed token is not listed), in the order the
 // sheet prints them. The description comes from the model's resolved values, not from the declaration text (a mode's declaration is a toggle expression): the token's `$description`, its path (and the alias it points to,
 // chased to the end), its value at the defaults, then one line per mode value or island that changes the value, each at the other modes' defaults.
-import type { Core, ModeInfo, ThemeModel } from "@theme-registry/refract/adapter";
+import type { Core, ModeInfo, ThemeModel } from "@refractkit/core/adapter";
 import { exprText } from "./expression.js";
 import type { Names } from "./expression.js";
 import { oneLine } from "./emit.js";

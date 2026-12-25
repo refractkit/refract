@@ -1,11 +1,10 @@
 // M1.T6.S26 (step 180): what is not a token's variable keeps its name (a toggle, a component-local variable, a generated part variable), and an `external` name is the other system's (ADR 0010 decision 6, Q1013).
 import { pathToFileURL } from "node:url";
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 

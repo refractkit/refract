@@ -1,7 +1,7 @@
 // The part oracle: the model's answer for a part in a context (`resolve`), as the strings an engine computes, and the page reader. The part rules themselves come from refract-css's real printer (the sheet's own `theme.css`, M1.T6.S5);
 // the test-only part printer that stood here (M1.T5.S11) is gone. The oracle stays the model, never the printed text.
-import { resolve } from "@theme-registry/refract/query";
-import type { PartContext } from "@theme-registry/refract/query";
+import { resolve } from "@refractkit/core/query";
+import type { PartContext } from "@refractkit/core/query";
 import type { Page } from "playwright-core";
 import type { Sheet } from "./fixture.ts";
 

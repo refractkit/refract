@@ -2,16 +2,15 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import type { Core, Message, Rule, ThemeModel } from "@theme-registry/refract/adapter";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
+import { defineAdapter } from "@refractkit/core/adapter";
+import type { Core, Message, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 import { partDeclarations } from "../src/parts.ts";
 import { printPartRule } from "../src/selectors.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 async function run(theme: R, prefix = "df", adapters: unknown[] = ["css"]): Promise<{ model: ThemeModel; core: Core; messages: Message[]; lines: (r: Rule) => string[] }> {

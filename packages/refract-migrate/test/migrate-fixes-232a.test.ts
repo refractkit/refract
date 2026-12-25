@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { css } from "@theme-registry/refract-css";
+import { build } from "@refractkit/core/build";
+import { css } from "@refractkit/css";
 import { coverage, migrate, runMigrate } from "../src/index.ts";
 
 const HERE = `${__dirname}/`;
@@ -72,7 +72,7 @@ describe("4b. no headline", () => {
 });
 
 describe("3. next steps name the adapters to install, with one spelling", () => {
-  it("is looked for from the folder the config is written to, under either of core's names", () => {
+  it("is looked for from the folder the config is written to, under the 0.2 name only", () => {
     const input = tmp();
     writeFileSync(join(input, "package.json"), JSON.stringify({ name: "acme-web" }));
     mkdirSync(join(input, "node_modules", "@theme-registry"), { recursive: true });
@@ -92,9 +92,13 @@ describe("3. next steps name the adapters to install, with one spelling", () => 
     const one = runWith(join(tmp(), "out"), "@refractkit/css");
     expect(one).toContain("npm install -D @refractkit/json");
     expect(one).not.toContain("npm install -D @refractkit/css");
-    // either name counts as installed
+    // an installed 0.1 adapter is not the 0.2 one: the install line (and the uninstall line) still come
     const two = runWith(join(tmp(), "out"), "@refractkit/css", "@theme-registry/refract-json");
-    expect(two).not.toContain("npm install -D");
+    expect(two).toContain("npm install -D @refractkit/json");
+    expect(two).toContain("uninstall the 0.1 adapter packages it imported");
+    // the 0.2 names installed: nothing to install
+    const three = runWith(join(tmp(), "out"), "@refractkit/css", "@refractkit/json");
+    expect(three).not.toContain("npm install -D");
   });
 });
 

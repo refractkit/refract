@@ -144,7 +144,7 @@ dash form (`"solid.primary-sm"`) is still accepted.
 adds an own `css` delta (which wins on conflict):
 
 ```ts
-import { ref } from "@theme-registry/refract";
+import { ref } from "@refractkit/core";
 
 components: { recipes: { buttons: { primary: {
   colors: "solid.brand", typography: "button.large", layout: "padding.button", borders: "outline.hairline",

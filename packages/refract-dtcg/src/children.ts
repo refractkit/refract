@@ -1,6 +1,6 @@
 // The relatives of a theme in the profile (ADR 0009 decision 1, step 206b): whether a child theme's layer reached a token (`from`), and the theme's scoped `themes` children.
 // The child's own layer rides verbatim in the root profile (`own`, from `ctx.layers`); this file only reads it to say, per token, whether the child wrote it.
-import type { ThemeModel } from "@theme-registry/refract/adapter";
+import type { ThemeModel } from "@refractkit/core/adapter";
 
 type Dict = Record<string, unknown>;
 export type From = "parent" | "child";

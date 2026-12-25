@@ -1,5 +1,5 @@
 // Generated from the schema by test/types-generated.test.ts; do not edit.
-// Regenerate with `UPDATE_TYPES=1 pnpm --filter @theme-registry/refract test types-generated`.
+// Regenerate with `UPDATE_TYPES=1 pnpm --filter @refractkit/core test types-generated`.
 import type { TokenPath } from "./token-path.js";
 
 /**

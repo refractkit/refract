@@ -21,7 +21,7 @@
 // `draftAxes` writes the modifiers of one axis as siblings named `<part>-<axis>-<value>` (rule 4a, Q1339, Q1340): named deltas of the longest recipe that prefixes them, grouped by `<axis>` ('<axis>-variant' for a reserved name).
 // `checkAxes(map, raw01)` returns one message per fault (an error, with the map's path and "did you mean" where a name is near). `draftAxes(raw01)` applies 203 §4's nine rules, in order, per component,
 // and writes one `axis-guess` item per entry it drafts, naming the rule and the evidence. It reads the 0.1 theme as plain data and nothing else: no markup.
-import type { Locator, Message } from "@theme-registry/refract/build";
+import type { Locator, Message } from "@refractkit/core/build";
 import { formatPath, isObj } from "./path.js";
 import type { AxisMap, ComponentAxes, Dict, ReportItem, Segment } from "./types.js";
 

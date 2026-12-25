@@ -25,10 +25,8 @@ const fresh = (setup: (dir: string) => void): string => {
   const dir = mkdtempSync(join(tmpdir(), "refract-determinism-"));
   made.push(dir);
   setup(dir);
-  mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
   mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
-  symlinkSync(CSS_PKG, join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
-  symlinkSync(PKG, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
+  symlinkSync(CSS_PKG, join(dir, "node_modules", "@refractkit", "css"), "dir");
   symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "core"), "dir");
   return dir;
 };

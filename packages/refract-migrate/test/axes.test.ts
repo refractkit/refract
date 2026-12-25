@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { parseJson } from "@theme-registry/refract/build";
+import { parseJson } from "@refractkit/core/build";
 import { checkAxes, draftAxes, migrate, nearest, runMigrate } from "../src/index.ts";
 import type { AxisMap, ReportItem } from "../src/index.ts";
 

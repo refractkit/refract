@@ -1,7 +1,7 @@
 // M1.T6.S16: the layers form without a browser: a stub runner stands in for the engine. It checks the suite's own plumbing (the probes made from the manifest, the oracle, the report, known divergences); the three-engine run is in browser-tests.
 import { describe, expect, it } from "vitest";
-import { css } from "@theme-registry/refract-css";
-import { json } from "@theme-registry/refract-json";
+import { css } from "@refractkit/css";
+import { json } from "@refractkit/json";
 import { layerLines, layersConformance } from "../src/index.ts";
 import type { LayersFixture, LayersObservation, LayersRunner } from "../src/index.ts";
 

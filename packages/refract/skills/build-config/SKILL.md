@@ -18,8 +18,8 @@ flags. Multiple targets emit multiple formats from one theme. Keep the raw theme
 `theme.raw.ts` (the `.ts` config graph-compiles, so `import { raw } from "./theme.raw"` resolves).
 
 ```ts
-import { defineConfig } from "@theme-registry/refract/build";
-import { createCssAdapter } from "@theme-registry/refract-css";
+import { defineConfig } from "@refractkit/core/build";
+import { createCssAdapter } from "@refractkit/css";
 import { createStyledComponentsAdapter } from "@theme-registry/refract-styled-components";
 import { raw } from "./theme.raw";
 

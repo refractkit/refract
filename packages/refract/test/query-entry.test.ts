@@ -30,7 +30,7 @@ describe.skipIf(!built)("./query (dist)", () => {
     const r = await distBuild(structuredClone(theme), { adapters: [] });
     expect(query.parts(r.model)).toEqual(["card.root"]);
     expect(query.checks(r.model)[0].wcag2).toBe(21);
-    expect(() => query.parts(structuredClone(r.model))).toThrow(/this copy of @theme-registry\/refract/);
+    expect(() => query.parts(structuredClone(r.model))).toThrow(/this copy of @refractkit\/core/);
   });
   it("mixed formats are refused with the message that says so (Q907)", async () => {
     const req = createRequire(__filename);

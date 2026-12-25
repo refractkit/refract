@@ -1,11 +1,11 @@
-# @theme-registry/refract-json
+# @refractkit/json
 
-The **JSON adapter** for [refract](https://www.npmjs.com/package/@theme-registry/refract), 0.2
-(experimental until M2.1; the npm name changes with the rename step). It prints `theme.json` (tokens, `registry`, `rules`, `fonts`) and, for an island, `scopes/<name>.json`, written against
-`@theme-registry/refract/adapter` only. The JSON Schema is `theme.schema.json`.
+The **JSON adapter** for [refract](https://www.npmjs.com/package/@refractkit/core), 0.2
+(experimental until M2.1). It prints `theme.json` (tokens, `registry`, `rules`, `fonts`) and, for an island, `scopes/<name>.json`, written against
+`@refractkit/core/adapter` only. The JSON Schema is `theme.schema.json`.
 
 ```ts
-import { json } from "@theme-registry/refract-json";
+import { json } from "@refractkit/json";
 ```
 
 ## The file
@@ -44,4 +44,4 @@ import { json } from "@theme-registry/refract-json";
 | shadow | an array of layers; `offsetX`, `offsetY`, `blur`, `spread` are px dimensions, `color` a colour | `[{"offsetX":{"value":0,"unit":"px"},...,"color":{...}}]` |
 | gradient, transition, border, ... | the same rules over their fields (`duration` and `delay` in ms) | `[{"property":"all","duration":{"value":200,"unit":"ms"}}]` |
 
-Peer-depends on `@theme-registry/refract`. MIT (c) Petyo Stoyanov
+Peer-depends on `@refractkit/core`. MIT (c) Petyo Stoyanov

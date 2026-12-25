@@ -1,9 +1,9 @@
 // Step 157 (M1.T5.S15): the rest of globals reaches the model as rules and refract-css prints each rule's selector, wrappers and declarations: the mode entry's variable, the env sub-layer order,
 // the reset, the headings, themeSurface and reducedMotion (ADR 0002 decision 13; Q306-Q311, Q384-Q388, Q404-Q411). Printed forms are asserted as strings.
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import type { Core, Message, Rule, ThemeModel } from "@theme-registry/refract/adapter";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
+import { defineAdapter } from "@refractkit/core/adapter";
+import type { Core, Message, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { canonCss, golden } from "@theme-registry/theme-fixtures";
@@ -11,7 +11,6 @@ import { css } from "../src/index.ts";
 import { partDeclarations } from "../src/parts.ts";
 import { printGlobalRule } from "../src/selectors.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 async function run(theme: R, prefix = "rf", root?: string) {

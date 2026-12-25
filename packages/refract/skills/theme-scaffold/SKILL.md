@@ -109,7 +109,7 @@ steps }` with literal pixels — that throws away the intent the engine uses to 
 The generator is exported, so tooling can call it without a TTY:
 
 ```ts
-import { scaffoldTheme, runCreate } from "@theme-registry/refract/build";
+import { scaffoldTheme, runCreate } from "@refractkit/core/build";
 
 const { raw, report } = scaffoldTheme({ seed: "#4c6ef5", brandCount: 3, feel: "editorial" });
 report.contrast;  // per-palette: ratio before/after, the nudge applied, whether it cleared the bar

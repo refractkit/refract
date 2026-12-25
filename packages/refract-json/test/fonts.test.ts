@@ -1,7 +1,7 @@
 // M1.T6.S21 (step 207): the JSON adapter carries the font faces as data (`fonts` in theme.json, ADR 0002 decision 9); the build writes no font file.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { validateSchema } from "@theme-registry/theme-fixtures";
 import { json } from "../src/index.ts";
 

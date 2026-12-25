@@ -3,16 +3,15 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import postcss from "postcss";
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import type { Core, Rule, ThemeModel } from "@theme-registry/refract/adapter";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
+import { defineAdapter } from "@refractkit/core/adapter";
+import type { Core, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 import { selector } from "../src/selectors.ts";
 import { checkLayers, layerOf, printOrder, strategyResult } from "../src/strategy.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const ws = (s: string): string => s.replace(/\s+/g, " ").trim();

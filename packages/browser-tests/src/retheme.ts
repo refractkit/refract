@@ -3,8 +3,8 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build } from "@theme-registry/refract/build";
-import { css } from "@theme-registry/refract-css";
+import { build } from "@refractkit/core/build";
+import { css } from "@refractkit/css";
 
 type Raw = Record<string, unknown>;
 export interface Files {

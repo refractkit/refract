@@ -12,7 +12,7 @@ npx refract audit
 
 Lists the text/background pairings whose contrast is too low, in every part, state and mode. It loads the project the way
 `refract check` does (same config, includes and in-memory build, nothing written, no adapter needed) and reads the pairings from
-`checksReport(model)` of `@theme-registry/refract/query`.
+`checksReport(model)` of `@refractkit/core/query`.
 
 ```
 theme diffract (WCAG 2)
@@ -38,8 +38,8 @@ theme diffract (WCAG 2)
 ## `refract explain`
 
 Takes a name the theme printed (a CSS variable, a class or a selector) and answers from the model where it came from. It loads the project
-as `audit` does (`loadProject` of `@theme-registry/refract/node`, with `manifest: true` for the printed names; nothing written, no adapter needed)
-and reads the part queries of `@theme-registry/refract/query`, never the printed files.
+as `audit` does (`loadProject` of `@refractkit/core/node`, with `manifest: true` for the printed names; nothing written, no adapter needed)
+and reads the part queries of `@refractkit/core/query`, never the printed files.
 
 ```sh
 npx refract explain --variable --acme-color-surface      # the dashes and the prefix are optional: color-surface

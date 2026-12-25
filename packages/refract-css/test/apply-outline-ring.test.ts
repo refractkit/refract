@@ -1,11 +1,10 @@
 // Step 253a (Q1378): the focus ring is three words, and prints what the long form prints (width, colour, offset, and the solid style an outline width brings).
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
 import { canonCss } from "@theme-registry/theme-fixtures";
-import { ref } from "@theme-registry/refract";
+import { ref } from "@refractkit/core";
 import { css } from "../src/index.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const sheet = async (theme: R): Promise<string[]> => {

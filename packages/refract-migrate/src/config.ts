@@ -4,9 +4,9 @@
 // which 0.1 option is kept, moved or dropped, and its replacement text, is core's `LEGACY_OPTIONS`; what the build does not print yet is core's `NOT_YET_ADAPTERS` and `NOT_YET_BAKED`: this file holds no copy.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { NOT_YET_ADAPTERS, NOT_YET_BAKED, checkConfig, legacyOption, resolveConfig, whenOf } from "@theme-registry/refract/config";
-import type { NotYet } from "@theme-registry/refract/config";
-import type { Message } from "@theme-registry/refract/build";
+import { NOT_YET_ADAPTERS, NOT_YET_BAKED, checkConfig, legacyOption, resolveConfig, whenOf } from "@refractkit/core/config";
+import type { NotYet } from "@refractkit/core/config";
+import type { Message } from "@refractkit/core/build";
 import { OLD_ADAPTER_PACKAGES } from "./load.js";
 import type { OldConfig } from "./load.js";
 import { clone, isObj } from "./path.js";
@@ -563,9 +563,9 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   const packages = [...new Set(instances.flatMap((x) => (Object.prototype.hasOwnProperty.call(OLD_ADAPTER_PACKAGES, x.use) ? [OLD_ADAPTER_PACKAGES[x.use]!] : [])))];
   if (packages.length > 0) next.push(`uninstall the 0.1 adapter packages it imported: ${packages.join(", ")}; each 0.2 adapter is its own package (@refractkit/<adapter>)`);
   // the 0.2 adapters the written config names that are not installed (a live instance only; a commented one is not built yet)
-  // (`OLD_ADAPTER_PACKAGES` holds the short names 0.1 had a package for; each is `@refractkit/<name>` in 0.2, the first of core's `adapterPackages`)
-  // looked for from the folder the config is written to (that is where the project builds), under either name core accepts
-  const missing = [...new Set(instances.filter((y) => y.comment === undefined && Object.prototype.hasOwnProperty.call(OLD_ADAPTER_PACKAGES, y.use)).map((y) => y.use))].filter((use) => !installedFrom(i.outDir, [`@refractkit/${use}`, `@theme-registry/refract-${use}`])).map((use) => `@refractkit/${use}`);
+  // (`OLD_ADAPTER_PACKAGES` holds the short names 0.1 had a package for; each is `@refractkit/<name>` in 0.2, core's `adapterPackages`)
+  // looked for from the folder the config is written to (that is where the project builds), under the 0.2 name only (an installed 0.1 adapter is not the 0.2 one)
+  const missing = [...new Set(instances.filter((y) => y.comment === undefined && Object.prototype.hasOwnProperty.call(OLD_ADAPTER_PACKAGES, y.use)).map((y) => y.use))].filter((use) => !installedFrom(i.outDir, [`@refractkit/${use}`])).map((use) => `@refractkit/${use}`);
   if (missing.length > 0) next.push(`install the adapters the written config names: ${missing.map((m) => `npm install -D ${m}`).join("; ")}`);
   if (plan !== undefined && !unscopedChild) {
     const where = topOut ?? "./refract";

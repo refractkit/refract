@@ -2,8 +2,8 @@
 // so the edit survives: a ladder step by `ladder.at`, any other cell as a literal in that cell of the token's `modes` table, or in its `base`. A pin is one line, with how to undo it.
 // A pin is kept only when it is verified (Q1164): the pinned raw theme is built and its model compared, cell by cell, with the model of the unpinned import. Only the edited cells and the
 // tokens that read them may differ, and each pinned cell must show its edit; a pin that does not build, moves another cell or does not show its edit is undone and its edit stays a warning.
-import type { Message } from "@theme-registry/refract/adapter";
-import { build } from "@theme-registry/refract/build";
+import type { Message } from "@refractkit/core/adapter";
+import { build } from "@refractkit/core/build";
 import { fromDTCGValue } from "@refractkit/dtcg";
 import { type Json, filesOf, isObj, profileOf } from "./util.js";
 import { type Edit, editText } from "./edits.js";

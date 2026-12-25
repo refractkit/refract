@@ -1,6 +1,6 @@
 // A neutral expression printed as CSS (ADR 0008 decision 3: the expression form for a CSS-printing output; ADR 0010 decision 1: references are `var(--…)`). Used for a token whose value core can't know
 // (over `{ external }`, `{ var }` or a keyword colour) and for an expression-form field of a structured value. A function with no CSS form here throws, and the printer reports the token.
-import type { Core, Expr, TypedValue } from "@theme-registry/refract/adapter";
+import type { Core, Expr, TypedValue } from "@refractkit/core/adapter";
 
 export interface Names {
   core: Core;

@@ -1,5 +1,5 @@
 // Generated from the config schema by test/config.test.ts; do not edit.
-// Regenerate with `UPDATE_CONFIG=1 pnpm --filter @theme-registry/refract test config`.
+// Regenerate with `UPDATE_CONFIG=1 pnpm --filter @refractkit/core test config`.
 /** the config */
 export type RefractConfig = {
   $schema?: string;

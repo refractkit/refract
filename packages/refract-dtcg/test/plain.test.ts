@@ -1,7 +1,7 @@
 // Step 251 (M1.T9.S24): the default output is plain DTCG 2025.10: no `com.refractkit.profile` anywhere, a shared `$type` on the group, no `alpha: 1`; the theme's own `$extensions` and the Figma ids stay.
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { dtcg } from "../src/index.ts";
 

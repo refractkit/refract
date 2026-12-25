@@ -176,10 +176,10 @@ function startWatcher(dir) {
 /** One size (or the worked example): the saves and their latencies. */
 async function run(label, setup) {
   const dir = join(work, label.replace(/\W+/g, "-"));
-  mkdirSync(join(dir, "node_modules/@theme-registry"), { recursive: true });
-  symlinkSync(PKG, join(dir, "node_modules/@theme-registry/refract"), "dir");
+  mkdirSync(join(dir, "node_modules/@refractkit"), { recursive: true });
+  symlinkSync(PKG, join(dir, "node_modules/@refractkit/core"), "dir");
   // the css adapter, so the watch builds with no error (an error keeps the last output, types included)
-  symlinkSync(join(ROOT, "packages/refract-css"), join(dir, "node_modules/@theme-registry/refract-css"), "dir");
+  symlinkSync(join(ROOT, "packages/refract-css"), join(dir, "node_modules/@refractkit/css"), "dir");
   const { themeRel, text: base, extra } = setup(dir);
   const themeFile = join(dir, themeRel);
   const typesFile = join(dirname(themeFile), "theme.tokens.d.ts");

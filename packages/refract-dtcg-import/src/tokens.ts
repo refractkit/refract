@@ -4,7 +4,7 @@
 // slot by its `$type` and the slots' path hints (place.ts); composites become foundation mixins; a token no slot takes is kept, with its mode cells and a
 // warning, under the profile's `unplaced`. Values are literals: no generator or derivation is guessed. Nothing is dropped without a message; messages of
 // one kind are grouped.
-import type { Message } from "@theme-registry/refract/adapter";
+import type { Message } from "@refractkit/core/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
 import { legacyPaths, lenient, TOKENS_STUDIO_TYPES } from "./lenient.js";
 import { grouper, hintForm, kebab, safe } from "./names.js";

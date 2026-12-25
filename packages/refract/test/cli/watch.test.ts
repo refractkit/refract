@@ -21,9 +21,9 @@ const project = (files: Record<string, string>): string => {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
-  mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-  symlinkSync(CSS_PKG, join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
-  symlinkSync(PKG, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
+  mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+  symlinkSync(CSS_PKG, join(dir, "node_modules", "@refractkit", "css"), "dir");
+  symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "core"), "dir");
   return dir;
 };
 afterAll(() => {
@@ -497,7 +497,7 @@ describe("1g2. the watcher's own writes (step 202)", () => {
 
   it("with the css adapter missing the watch still writes the token types, and reports the adapter error", async () => {
     const dir = project(base());
-    rmSync(join(dir, "node_modules", "@theme-registry", "refract-css"), { force: true });
+    rmSync(join(dir, "node_modules", "@refractkit", "css"), { force: true });
     const w = watching(dir);
     try {
       await w.runs(1);
@@ -524,9 +524,9 @@ describe("1h. a workspace theme's token types (Q1104)", () => {
       "apps/web/refract.config.json": JSON.stringify({ prefix: "x", adapters: [{ use: "css" }], themes: [{ theme: "../../packages/ui/theme.json" }] }),
     });
     const app = join(dir, "apps", "web");
-    mkdirSync(join(app, "node_modules", "@theme-registry"), { recursive: true });
-    symlinkSync(CSS_PKG, join(app, "node_modules", "@theme-registry", "refract-css"), "dir");
-    symlinkSync(PKG, join(app, "node_modules", "@theme-registry", "refract"), "dir");
+    mkdirSync(join(app, "node_modules", "@refractkit"), { recursive: true });
+    symlinkSync(CSS_PKG, join(app, "node_modules", "@refractkit", "css"), "dir");
+    symlinkSync(PKG, join(app, "node_modules", "@refractkit", "core"), "dir");
     const file = join(dir, "packages", "ui", "theme.tokens.d.ts");
     const w = watching(app);
     try {

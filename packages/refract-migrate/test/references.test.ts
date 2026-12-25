@@ -2,8 +2,8 @@
 // (a bare name is the same property's variant, `"base"` the property, a dotted path absolute, a recipe field a bare token name) were checked against 0.1's dist by a scratch script, not here.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { parseJson } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
+import { parseJson } from "@refractkit/core/build";
 import { migrateWith, PASSES, renamesOf, renderReport } from "../src/index.ts";
 import { migrate as migrateAll } from "../src/index.ts";
 import type { Pass } from "../src/index.ts";

@@ -2,7 +2,7 @@
 // A pin is kept only when it is verified (Q1164): the pinned theme builds, and only the edited cells and the tokens that read them differ in the model. These tests build every theme they check.
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { dtcg } from "@refractkit/dtcg";
 import { fromDTCG } from "../src/index.ts";

@@ -2,12 +2,11 @@
 // raw.js and raw.d.ts; the folder layout (modules at the root, an adapter's own files under its folder) is checked on a small theme.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it, vi } from "vitest";
-import { build, packageFiles } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build, packageFiles } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const load = async (...p: string[]): Promise<R> => (await import(pathToFileURL(golden(...p)).href)) as R;

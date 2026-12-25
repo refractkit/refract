@@ -11,6 +11,9 @@ importers:
       '@changesets/cli':
         specifier: ^2.31.1
         version: 2.31.1(@types/node@24.13.3)
+      '@changesets/get-release-plan':
+        specifier: ^4.0.16
+        version: 4.0.16
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@9.39.5)
@@ -32,11 +35,11 @@ importers:
 
   packages/adapter-conformance:
     dependencies:
-      '@theme-registry/refract':
-        specifier: workspace:*
+      '@refractkit/core':
+        specifier: workspace:^
         version: link:../refract
       '@theme-registry/theme-fixtures':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../theme-fixtures
       colorjs.io:
         specifier: ^0.7.1
@@ -45,14 +48,14 @@ importers:
         specifier: ^8.5.35
         version: 8.5.35
     devDependencies:
-      '@theme-registry/refract-css':
-        specifier: workspace:*
+      '@refractkit/css':
+        specifier: workspace:^
         version: link:../refract-css
-      '@theme-registry/refract-json':
-        specifier: workspace:*
+      '@refractkit/json':
+        specifier: workspace:^
         version: link:../refract-json
       '@theme-registry/toy-adapter':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../toy-adapter
       '@types/node':
         specifier: ^24
@@ -69,17 +72,17 @@ importers:
 
   packages/browser-tests:
     devDependencies:
-      '@theme-registry/adapter-conformance':
-        specifier: workspace:*
-        version: link:../adapter-conformance
-      '@theme-registry/refract':
-        specifier: workspace:*
+      '@refractkit/core':
+        specifier: workspace:^
         version: link:../refract
-      '@theme-registry/refract-css':
-        specifier: workspace:*
+      '@refractkit/css':
+        specifier: workspace:^
         version: link:../refract-css
+      '@theme-registry/adapter-conformance':
+        specifier: workspace:^
+        version: link:../adapter-conformance
       '@theme-registry/theme-fixtures':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../theme-fixtures
       '@types/node':
         specifier: ^24
@@ -115,7 +118,7 @@ importers:
         specifier: ^11.1.6
         version: 11.1.6(rollup@3.30.0)(tslib@2.8.1)(typescript@5.9.3)
       '@theme-registry/theme-fixtures':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../theme-fixtures
       '@types/node':
         specifier: ^24
@@ -147,17 +150,17 @@ importers:
 
   packages/refract-css:
     devDependencies:
+      '@refractkit/core':
+        specifier: workspace:^
+        version: link:../refract
       '@rollup/plugin-terser':
         specifier: ^0.4.4
         version: 0.4.4(rollup@3.30.0)
       '@rollup/plugin-typescript':
         specifier: ^11.1.6
         version: 11.1.6(rollup@3.30.0)(tslib@2.8.1)(typescript@5.9.3)
-      '@theme-registry/refract':
-        specifier: workspace:*
-        version: link:../refract
       '@theme-registry/theme-fixtures':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../theme-fixtures
       '@types/node':
         specifier: ^24
@@ -183,20 +186,20 @@ importers:
 
   packages/refract-dtcg:
     devDependencies:
+      '@refractkit/core':
+        specifier: workspace:^
+        version: link:../refract
+      '@refractkit/css':
+        specifier: workspace:^
+        version: link:../refract-css
       '@rollup/plugin-terser':
         specifier: ^0.4.4
         version: 0.4.4(rollup@3.30.0)
       '@rollup/plugin-typescript':
         specifier: ^11.1.6
         version: 11.1.6(rollup@3.30.0)(tslib@2.8.1)(typescript@5.9.3)
-      '@theme-registry/refract':
-        specifier: workspace:*
-        version: link:../refract
-      '@theme-registry/refract-css':
-        specifier: workspace:*
-        version: link:../refract-css
       '@theme-registry/theme-fixtures':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../theme-fixtures
       '@types/node':
         specifier: ^24
@@ -220,23 +223,23 @@ importers:
   packages/refract-dtcg-import:
     dependencies:
       '@refractkit/dtcg':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../refract-dtcg
     devDependencies:
+      '@refractkit/core':
+        specifier: workspace:^
+        version: link:../refract
+      '@refractkit/css':
+        specifier: workspace:^
+        version: link:../refract-css
       '@rollup/plugin-terser':
         specifier: ^0.4.4
         version: 0.4.4(rollup@3.30.0)
       '@rollup/plugin-typescript':
         specifier: ^11.1.6
         version: 11.1.6(rollup@3.30.0)(tslib@2.8.1)(typescript@5.9.3)
-      '@theme-registry/refract':
-        specifier: workspace:*
-        version: link:../refract
-      '@theme-registry/refract-css':
-        specifier: workspace:*
-        version: link:../refract-css
       '@theme-registry/theme-fixtures':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../theme-fixtures
       '@types/node':
         specifier: ^24
@@ -260,20 +263,20 @@ importers:
   packages/refract-json:
     dependencies:
       '@refractkit/dtcg':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../refract-dtcg
     devDependencies:
+      '@refractkit/core':
+        specifier: workspace:^
+        version: link:../refract
       '@rollup/plugin-terser':
         specifier: ^0.4.4
         version: 0.4.4(rollup@3.30.0)
       '@rollup/plugin-typescript':
         specifier: ^11.1.6
         version: 11.1.6(rollup@3.30.0)(tslib@2.8.1)(typescript@5.9.3)
-      '@theme-registry/refract':
-        specifier: workspace:*
-        version: link:../refract
       '@theme-registry/theme-fixtures':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../theme-fixtures
       '@types/node':
         specifier: ^24
@@ -296,18 +299,18 @@ importers:
 
   packages/refract-migrate:
     devDependencies:
+      '@refractkit/core':
+        specifier: workspace:^
+        version: link:../refract
+      '@refractkit/css':
+        specifier: workspace:^
+        version: link:../refract-css
       '@rollup/plugin-terser':
         specifier: ^0.4.4
         version: 0.4.4(rollup@3.30.0)
       '@rollup/plugin-typescript':
         specifier: ^11.1.6
         version: 11.1.6(rollup@3.30.0)(tslib@2.8.1)(typescript@5.9.3)
-      '@theme-registry/refract':
-        specifier: workspace:*
-        version: link:../refract
-      '@theme-registry/refract-css':
-        specifier: workspace:*
-        version: link:../refract-css
       '@types/node':
         specifier: ^24
         version: 24.13.3
@@ -329,21 +332,21 @@ importers:
 
   packages/refract-starter:
     devDependencies:
+      '@refractkit/core':
+        specifier: workspace:^
+        version: link:../refract
+      '@refractkit/css':
+        specifier: workspace:^
+        version: link:../refract-css
+      '@refractkit/json':
+        specifier: workspace:^
+        version: link:../refract-json
       '@rollup/plugin-terser':
         specifier: ^0.4.4
         version: 0.4.4(rollup@3.30.0)
       '@rollup/plugin-typescript':
         specifier: ^11.1.6
         version: 11.1.6(rollup@3.30.0)(tslib@2.8.1)(typescript@5.9.3)
-      '@theme-registry/refract':
-        specifier: workspace:*
-        version: link:../refract
-      '@theme-registry/refract-css':
-        specifier: workspace:*
-        version: link:../refract-css
-      '@theme-registry/refract-json':
-        specifier: workspace:*
-        version: link:../refract-json
       '@types/node':
         specifier: ^24
         version: 24.13.3
@@ -365,18 +368,18 @@ importers:
 
   packages/refract-tools:
     devDependencies:
+      '@refractkit/core':
+        specifier: workspace:^
+        version: link:../refract
+      '@refractkit/css':
+        specifier: workspace:^
+        version: link:../refract-css
       '@rollup/plugin-terser':
         specifier: ^0.4.4
         version: 0.4.4(rollup@3.30.0)
       '@rollup/plugin-typescript':
         specifier: ^11.1.6
         version: 11.1.6(rollup@3.30.0)(tslib@2.8.1)(typescript@5.9.3)
-      '@theme-registry/refract':
-        specifier: workspace:*
-        version: link:../refract
-      '@theme-registry/refract-css':
-        specifier: workspace:*
-        version: link:../refract-css
       '@types/node':
         specifier: ^24
         version: 24.13.3
@@ -413,12 +416,12 @@ importers:
 
   packages/toy-adapter:
     dependencies:
-      '@theme-registry/refract':
-        specifier: workspace:*
+      '@refractkit/core':
+        specifier: workspace:^
         version: link:../refract
     devDependencies:
       '@theme-registry/theme-fixtures':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../theme-fixtures
       '@types/node':
         specifier: ^24

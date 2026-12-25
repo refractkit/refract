@@ -1,7 +1,7 @@
 // `fonts.css` (ADR 0002 decision 9 "Font faces", ADR 0010 decision 2; plan M1.T6.S21): one `@font-face` per face of `model.context.fontFaces`, in written order, then the family's `"<Family> Fallback"` face over `local()`. The
 // document-level file the theme sheet does not hold, so a `:host` root, an island and styled-components all load the faces from the document. The file has no layer statement: it holds no layered rule (Q1138). Present only when the theme has faces. Only the descriptors written print (the
 // weight and `font-display` always have a value in the model); the build copies no font file.
-import type { ThemeModel } from "@theme-registry/refract/adapter";
+import type { ThemeModel } from "@refractkit/core/adapter";
 import { emitFor } from "./emit.js";
 
 /** A string as a CSS string: double-quoted, the quote and the backslash escaped, a line break as its hex escape. */

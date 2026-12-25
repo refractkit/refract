@@ -1,5 +1,5 @@
-// Placement (ADR 0008): which slot takes a token, by its `$type` and the slots' path hints (`@theme-registry/refract/slots.json`).
-import slotTable from "@theme-registry/refract/slots.json" with { type: "json" };
+// Placement (ADR 0008): which slot takes a token, by its `$type` and the slots' path hints (`@refractkit/core/slots.json`).
+import slotTable from "@refractkit/core/slots.json" with { type: "json" };
 import { DTCG_TYPES } from "@refractkit/dtcg";
 import { hintForm } from "./names.js";
 

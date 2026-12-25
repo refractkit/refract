@@ -15,7 +15,7 @@ message text. Post-build reference validation **collects all failures** and thro
 `REFRACT_E_VALIDATION` — `err.failures` is the array of every bad reference, so fix them in one pass:
 
 ```ts
-import { RefractError } from "@theme-registry/refract";
+import { RefractError } from "@refractkit/core";
 try { createTheme(raw, { adapter }); }
 catch (e) {
   if (e instanceof RefractError && e.code === "REFRACT_E_VALIDATION") console.error(e.failures);

@@ -4,7 +4,7 @@
 // raw theme it was exported from: every entry is read back from the one place the writer put it (the README's
 // "where a fact lives"). A file without the profile is the tokens-only import (M1.T7.S4); an edited cell is reported
 // (M1.T7.S5 part a, `edits.ts`; pinning it is part b).
-import type { Message } from "@theme-registry/refract/adapter";
+import type { Message } from "@refractkit/core/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
 import { type Json, filesOf, isObj, PROFILE, profileOf, sourceOf, walk } from "./util.js";
 import { type Edit, editText, editsOf } from "./edits.js";

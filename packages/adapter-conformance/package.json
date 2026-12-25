@@ -15,15 +15,15 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@theme-registry/refract": "workspace:*",
-    "@theme-registry/theme-fixtures": "workspace:*",
+    "@refractkit/core": "workspace:^",
+    "@theme-registry/theme-fixtures": "workspace:^",
     "colorjs.io": "^0.7.1",
     "postcss": "^8.5.35"
   },
   "devDependencies": {
-    "@theme-registry/refract-css": "workspace:*",
-    "@theme-registry/refract-json": "workspace:*",
-    "@theme-registry/toy-adapter": "workspace:*",
+    "@refractkit/css": "workspace:^",
+    "@refractkit/json": "workspace:^",
+    "@theme-registry/toy-adapter": "workspace:^",
     "@types/node": "^24",
     "typescript": "^5.4.2",
     "vitest": "^4.1.10",

@@ -9,7 +9,7 @@ tier: optional
 refract's adapter contract is public and stable, so if the shipped adapters (CSS, SCSS,
 styled-components, JSON — see **adapter-usage**) don't target your format, you can write one **in
 your own project** — a small standalone npm package or just a local module. You depend only on the
-published `@theme-registry/refract`; you do **not** fork or clone the refract repo. Full contract
+published `@refractkit/core`; you do **not** fork or clone the refract repo. Full contract
 reference: [`docs/extending.md`](https://github.com/theme-registry/refract/blob/main/docs/extending.md).
 
 ## The contract
@@ -51,10 +51,10 @@ full document isn't a flat concatenation.
 ## The module
 
 ```ts
-import type { ThemeModel, AdapterSpec, RenderContext, ThemeAdapter } from "@theme-registry/refract";
-import { defineAdapter } from "@theme-registry/refract";
-// naming helpers if you need them: from "@theme-registry/refract/adapter-kit"
-// OKLCH color math if you need it:  from "@theme-registry/refract/color-math"
+import type { ThemeModel, AdapterSpec, RenderContext, ThemeAdapter } from "@refractkit/core";
+import { defineAdapter } from "@refractkit/core";
+// naming helpers if you need them: from "@refractkit/core/adapter-kit"
+// OKLCH color math if you need it:  from "@refractkit/core/color-math"
 
 export type MyUnit = string;                       // ← or your object type
 export type MyAdapterOptions = { /* prefix?, … */ };
@@ -85,13 +85,13 @@ Use it like any adapter: `createTheme(raw, { adapter: createMyAdapter() })`.
 - **Local module** — simplest: a file in your app, imported straight into your `theme.config` or a
   `createTheme` call. No publishing.
 - **Standalone package** — if you want to reuse or share it: a normal npm package with
-  `@theme-registry/refract` as a **peer dependency** (the consumer's single installed core is
+  `@refractkit/core` as a **peer dependency** (the consumer's single installed core is
   shared), marked `external` in your bundler so you never ship a copy of core.
 
 ## Notes
 
 - Never import from a relative core path — always the published specifiers
-  (`@theme-registry/refract`, `/adapter-kit`, `/color-math`).
+  (`@refractkit/core`, `/adapter-kit`, `/color-math`).
 - Adapters are **not** subsystems; you don't register anything on core.
 - Read [`docs/extending.md`](https://github.com/theme-registry/refract/blob/main/docs/extending.md) for the full `ThemeModel` walk and the `emit()` file contract.
 

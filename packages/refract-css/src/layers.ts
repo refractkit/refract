@@ -1,4 +1,4 @@
-import { layerNames } from "@theme-registry/refract/adapter";
+import { layerNames } from "@refractkit/core/adapter";
 export { layerNames };
 
 /** `@layer a, b, c;` wrapped at 120 columns with the continuation indented under the first name, as the golden is written. */

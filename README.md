@@ -1,8 +1,8 @@
-# @theme-registry/refract
+# @refractkit/core
 
 [![CI](https://github.com/theme-registry/refract/actions/workflows/ci.yml/badge.svg)](https://github.com/theme-registry/refract/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@theme-registry/refract)](https://www.npmjs.com/package/@theme-registry/refract)
-[![license](https://img.shields.io/npm/l/@theme-registry/refract)](LICENSE)
+[![npm](https://img.shields.io/npm/v/@refractkit/core)](https://www.npmjs.com/package/@refractkit/core)
+[![license](https://img.shields.io/npm/l/@refractkit/core)](LICENSE)
 
 **1,579 tests · 5 CI gates · six gzip-budgeted packages (core ≤50 KB).** Docs, live playground and the [status page](https://refract.style/reference/status.html) are on **[refract.style](https://refract.style)**.
 
@@ -15,7 +15,7 @@ SCSS `$variables`, or plain JSON. One source of truth, many targets.
 raw theme ──▶ Model (format-neutral) ──▶ adapter ──▶ CSS │ styled-components │ SCSS │ JSON
 ```
 
-> **Status: pre-release (`0.x`).** Published on npm as `@theme-registry/refract` (with its adapter and
+> **Status: pre-release (`0.x`).** Published on npm as `@refractkit/core` (with its adapter and
 > MCP packages) in a single lockstep `fixed` group. Pin exact versions through `0.x`; see
 > [Versioning](#versioning).
 
@@ -42,12 +42,12 @@ new** — a clean, standardized rewrite that earns its own miles (see the test s
 
 | Surface | Package | Tier |
 | --- | --- | --- |
-| Core + CLI (incl. DTCG interop at `/dtcg`) | `@theme-registry/refract` | **Stable** |
-| CSS adapter | `@theme-registry/refract-css` | **Stable** |
+| Core + CLI (incl. DTCG interop at `/dtcg`) | `@refractkit/core` | **Stable** |
+| CSS adapter | `@refractkit/css` | **Stable** |
 | styled-components adapter | `@theme-registry/refract-styled-components` | **Stable** |
 | MCP server (agent query surface) | `@theme-registry/refract-mcp` | **Stable** |
 | SCSS adapter | `@theme-registry/refract-scss` | **Stable** |
-| JSON adapter | `@theme-registry/refract-json` | **Stable** |
+| JSON adapter | `@refractkit/json` | **Stable** |
 
 **Stable** — breaking changes are deliberate, announced events. **Experimental** — the shape may
 still change in a patch release (the DTCG profile and the importer contract).
@@ -66,7 +66,7 @@ versioned), and DTCG round-trips can bind to it. Removals/renames are breaking (
 ## Install
 
 ```bash
-npm install @theme-registry/refract
+npm install @refractkit/core
 ```
 
 `styled-components` is an **optional** peer, needed only for the styled-components adapter. Refract
@@ -96,8 +96,8 @@ it's design work: see [Recipes](https://refract.style/grammar/recipes.html).
 ships no default, which is what keeps it format-neutral.
 
 ```ts
-import { createTheme } from "@theme-registry/refract";
-import { createCssAdapter } from "@theme-registry/refract-css"; // adapters are separate packages
+import { createTheme } from "@refractkit/core";
+import { createCssAdapter } from "@refractkit/css"; // adapters are separate packages
 
 const theme = createTheme(
   {
@@ -135,7 +135,7 @@ The raw theme is the file you live in. It is one key per **subsystem**, each wit
 properties and an optional nested `recipes` block:
 
 ```ts
-import { defineTheme } from "@theme-registry/refract";
+import { defineTheme } from "@refractkit/core";
 
 // defineTheme checks the shape and every token path in tsc (a typo fails on its line)
 const raw = defineTheme({
@@ -162,10 +162,10 @@ Core ships **zero** adapters; each is its own installable package (`npm i @theme
 
 | Adapter | Package | Output | Notes |
 | --- | --- | --- | --- |
-| **CSS** | `@theme-registry/refract-css` | `:root` custom properties + classes | the batteries-included default |
+| **CSS** | `@refractkit/css` | `:root` custom properties + classes | the batteries-included default |
 | **styled-components** | `@theme-registry/refract-styled-components` | `css` blocks + `createGlobalStyle` + `theme.media` | needs the `styled-components` peer |
 | **SCSS** | `@theme-registry/refract-scss` | compile-time `$variables` + classes from Sass | `TUnit = string`, a genuinely distinct format |
-| **JSON** | `@theme-registry/refract-json` | the full Model as address-keyed data | `TUnit = object` — proves the contract is format-generic |
+| **JSON** | `@refractkit/json` | the full Model as address-keyed data | `TUnit = object` — proves the contract is format-generic |
 
 Write your own with `defineAdapter(spec)` — you fill four primitives (`recipeName`,
 `renderRecipe`, `renderVariables`, `join`) and core supplies the rest. See
@@ -183,8 +183,8 @@ npx refract tokens    # export theme.tokens as a DTCG tokens.json (adapter-free)
 `theme.config.ts` is your code — it imports the adapters (and the raw theme) it wants:
 
 ```ts
-import { defineConfig } from "@theme-registry/refract/build";
-import { createCssAdapter } from "@theme-registry/refract-css";
+import { defineConfig } from "@refractkit/core/build";
+import { createCssAdapter } from "@refractkit/css";
 import { raw } from "./theme.raw"; // a native, RawTheme-typed sibling .ts (graph-compiled)
 
 export default defineConfig({
@@ -256,7 +256,7 @@ placed, write an importer with `defineImporter` and pass it as `importDTCG(doc, 
 `refract import tokens.json --importer ./tokens.importer.ts`.
 
 ```ts
-import { fromDTCG, toDTCG } from "@theme-registry/refract/dtcg";
+import { fromDTCG, toDTCG } from "@refractkit/core/dtcg";
 
 const raw   = fromDTCG(designTokensJson);        // DTCG document → createTheme raw input
 const doc   = toDTCG(theme);                     // built theme's tokens → DTCG document
@@ -273,7 +273,7 @@ shipped at `schema/dtcg-profile/v1.json` in 0.1 (now `legacy/refract-0.1/schema/
 
 | Subpath | Contents |
 | --- | --- |
-| `@theme-registry/refract` | `createTheme`, `createCssAdapter`, `createStyledComponentsAdapter`, `defineAdapter`, the Model/adapter types, subsystem descriptors |
+| `@refractkit/core` | `createTheme`, `createCssAdapter`, `createStyledComponentsAdapter`, `defineAdapter`, the Model/adapter types, subsystem descriptors |
 | `…/css` · `…/styled-components` · `…/json` · `…/scss` | each adapter's factory + types, as its own bundle |
 | `…/dtcg` | `importDTCG` / `fromDTCG` / `defineImporter` / `toDTCG` / `parseDTCGGraph` / `parseDTCGDocument` (pure, no runtime adapter graph) |
 | `…/build` | `defineConfig`, `emitTheme`, the `RawTheme` authoring types, the `Emit` vocabulary (Node-only) |

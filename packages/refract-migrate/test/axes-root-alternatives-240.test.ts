@@ -1,7 +1,7 @@
 // Step 240 (M1.T7.S19): one variant name across root alternatives (Q1357, Q1359). Diffract's `star`: `full` and `empty` both declare `md` and `lg`.
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { css as cssAdapter } from "@theme-registry/refract-css";
+import { build } from "@refractkit/core/build";
+import { css as cssAdapter } from "@refractkit/css";
 import { checkAxes, draftAxes, migrate } from "../src/index.ts";
 import type { AxisMap } from "../src/index.ts";
 

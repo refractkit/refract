@@ -58,7 +58,7 @@ type Node = import("typescript").Node;
 type Obj = import("typescript").ObjectLiteralExpression;
 type SourceFile = import("typescript").SourceFile;
 const MAX_ROUNDS = 6;
-const CORE_PACKAGE = /^(?:@refractkit\/core|@theme-registry\/refract)$/;
+const CORE_PACKAGE = /^@refractkit\/core$/;
 
 /** The core package's own name, read from its package.json (`src/cli` and `dist/cli` are both two folders under it). */
 const corePackage = ((): string => {

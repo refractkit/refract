@@ -3,9 +3,9 @@
 //
 // The compound form is C20b's: a key with several alternatives (a state's members, an axis default's "absent or equal") is alone the `:where()` list, and next to other keys one `:is(…)` in the key's place; a one-member
 // key stays bare. Keys in C10's order (data, aria, axis, state, env `:dir()`, has), then the negation (Q238).
-import { attributeName, className, containerAnchorName, CORE_STATE_MEMBERS, kebab, modeAttributeName, boundPx } from "@theme-registry/refract/adapter";
+import { attributeName, className, containerAnchorName, CORE_STATE_MEMBERS, kebab, modeAttributeName, boundPx } from "@refractkit/core/adapter";
 import { selectorItems } from "./specificity.js";
-import type { Condition, Container, Context, Core, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, SurfaceSubjects, Subject, ThemeModel, Within } from "@theme-registry/refract/adapter";
+import type { Condition, Container, Context, Core, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, SurfaceSubjects, Subject, ThemeModel, Within } from "@refractkit/core/adapter";
 
 /**
  * One selector of a printed rule and the at-rules it sits in, outermost first (`"@media (hover: hover)"`, `"@media (width >= 768px)"`, `"@container ex-panel (width >= 480px)"`), each its own block (C20b). The order is fixed: the

@@ -31,11 +31,10 @@ const project = (files: Record<string, string>, installed = true): string => {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
-  mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-  symlinkSync(CORE, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
-  symlinkSync(CSS, join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
+  mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+  symlinkSync(CORE, join(dir, "node_modules", "@refractkit", "core"), "dir");
+  symlinkSync(CSS, join(dir, "node_modules", "@refractkit", "css"), "dir");
   if (installed) {
-    mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
     symlinkSync(TOOLS, join(dir, "node_modules", "@refractkit", "tools"), "dir");
   }
   return dir;

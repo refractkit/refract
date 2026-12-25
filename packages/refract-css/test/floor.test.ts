@@ -1,13 +1,12 @@
 // M1.T8.S16 (step 200): the CSS adapter's browser floor (ADR 0010 decision 1, Q997, Q1010, Q1105): the table, the detection from what was printed, the build summary's `floor`, and every printed state and env media having a row or being base. The numbers against caniuse-lite and PREFIXED against Lightning CSS are in packages/browser-tests/test/floor-data.test.ts.
 import { pathToFileURL } from "node:url";
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
-import { CORE_STATE_MEMBERS } from "@theme-registry/refract/adapter";
+import { CORE_STATE_MEMBERS } from "@refractkit/core/adapter";
 import { css, FLOOR_BASE, FLOOR_FEATURES, floorOf } from "../src/index.ts";
 import { ENV_MEDIA } from "../src/selectors.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const floorOfTheme = async (theme: R, config: R = {}) => {

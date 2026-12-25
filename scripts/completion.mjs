@@ -245,8 +245,8 @@ try {
   const check = await loadCheck(work);
   for (const n of SIZES) for (const variant of VARIANTS) {
     const dir = join(work, `x${n}-${variant}`);
-    mkdirSync(join(dir, "node_modules/@theme-registry"), { recursive: true });
-    symlinkSync(PKG, join(dir, "node_modules/@theme-registry/refract"), "dir");
+    mkdirSync(join(dir, "node_modules/@refractkit"), { recursive: true });
+    symlinkSync(PKG, join(dir, "node_modules/@refractkit/core"), "dir");
     const g = generate(n, variant);
     // the generated theme is a valid 0.2 theme: zero shape errors
     const errs = check(JSON.parse(JSON.stringify({ format: 2, ...g.data })));

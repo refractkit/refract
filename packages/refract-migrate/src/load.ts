@@ -8,8 +8,8 @@ import { register } from "node:module";
 import { createRequire } from "node:module";
 import { dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { parseJson } from "@theme-registry/refract/build";
-import type { Locator, Message } from "@theme-registry/refract/build";
+import { parseJson } from "@refractkit/core/build";
+import type { Locator, Message } from "@refractkit/core/build";
 import { isObj } from "./path.js";
 import type { Dict } from "./types.js";
 

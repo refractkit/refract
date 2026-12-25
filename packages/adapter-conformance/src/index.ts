@@ -4,9 +4,9 @@
 // What `read` is: the adapter's own reader (README). Given the files of one instance it answers, per token and per mode combination, the value the files hold in a small neutral shape (`ReadValue`), and the name
 // the adapter printed for the token. Two readers ship in `./readers` (the JSON/DTCG form and the CSS-variables form).
 import Color from "colorjs.io";
-import { defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
-import type { Core, EntryValue, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
-import { build } from "@theme-registry/refract/build";
+import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
+import type { Core, EntryValue, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
+import { build } from "@refractkit/core/build";
 import { clashTheme, fixtures as defaultFixtures } from "./fixtures.ts";
 import type { Fixture } from "./fixtures.ts";
 

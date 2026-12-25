@@ -1,6 +1,6 @@
 // M1.T6.S28 (step 183b): a literal width is written as px in the model, so the JSON output carries `"700px"` for `"43.75rem"` (Q1029).
 import { expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { json } from "../src/index.ts";
 
 it("carries 700px for 43.75rem, in the rules", async () => {

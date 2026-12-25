@@ -1,9 +1,8 @@
 // M1.T6.S21 (step 207, review fixes): `fonts.css`, the manifest's `fonts` and the faces core resolves (ADR 0002 decision 9 "Font faces", ADR 0005 decision 2, ADR 0010 decision 2). Built through the real build with the css adapter; no font file is written.
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
 import { css } from "../src/index.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const run = async (theme: R, config: R = {}, instance: R = {}) => {

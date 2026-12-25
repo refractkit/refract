@@ -1,13 +1,12 @@
 // Step 184b (M1.T6.S29): the CSS adapter prints only the tokens in `model.context.tokens` (ADR 0007 decision 8, Q1008), in every block it prints. The read set is core's (refract/test/token-trimming.test.ts).
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
 import { canonCss, golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 import { loadModule } from "./load-module.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const THEME: R = {

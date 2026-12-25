@@ -3,8 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { layerLines, layersConformance, layersFixtures } from "@theme-registry/adapter-conformance";
 import type { LayersReport } from "@theme-registry/adapter-conformance";
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import { css } from "@theme-registry/refract-css";
+import { defineAdapter } from "@refractkit/core/adapter";
+import { css } from "@refractkit/css";
 import { ENGINES, layersRunner } from "../src/index.ts";
 
 describe.each(ENGINES)("layers conformance, %s", (engine) => {

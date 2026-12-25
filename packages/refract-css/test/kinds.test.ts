@@ -3,12 +3,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
 import { canonCss, golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const load = async (...p: string[]): Promise<R> => (await import(pathToFileURL(golden(...p)).href)).default as R;
@@ -108,7 +107,7 @@ describe("ADR 0008 decision 3's both-forms table, in its CSS forms (one test per
     expect(r.get("--df-sizes-gap")).toBe("calc(var(--df-spacing-md) + 2px)");
   });
   it("row 6: another kind, through a function with no live form: the resolved value (core sets `print`, the printer follows it; no shipped non-colour function lacks a live form, so the entry is as core would set it)", async () => {
-    const { defineAdapter } = await import("@theme-registry/refract/adapter");
+    const { defineAdapter } = await import("@refractkit/core/adapter");
     const flipped = defineAdapter({ ...css, print: (m, c, ctx) => css.print(m, { ...c, values: (x) => c.values(x).map((e) => (e.path === "layout.sizes.gap" ? { ...e, print: "resolved" as const } : e)) }, ctx) });
     const theme = { format: 2, layout: { spacing: { base: 4, scale: { md: 4 } }, sizes: { gap: { ref: "layout.spacing.md", modifiers: [{ add: "2px" }] } } } };
     const r = await build(theme as never, { prefix: "df", adapters: ["css"] } as never, { adapters: { css: flipped } } as never);
@@ -118,7 +117,7 @@ describe("ADR 0008 decision 3's both-forms table, in its CSS forms (one test per
   });
   it("a kind with no CSS form keeps the capability error: a kind the adapter does not list fails the instance, naming it", async () => {
     const { css: base } = await import("../src/index.ts");
-    const { defineAdapter } = await import("@theme-registry/refract/adapter");
+    const { defineAdapter } = await import("@refractkit/core/adapter");
     const narrow = defineAdapter({ ...base, capabilities: { ...base.capabilities, kinds: base.capabilities.kinds.filter((k) => k !== "gradient") } });
     const r = await build({ format: 2, colors: { a: "#111111", b: "#222222" }, effects: { gradient: { g: { angle: 90, stops: [{ color: { ref: "colors.a" } }, { color: { ref: "colors.b" } }] } } } } as never, { prefix: "df", adapters: ["css"] } as never, { adapters: { css: narrow } } as never);
     expect(r.messages.filter((m) => m.code === "adapter.capability" && m.problem.includes("gradient"))).toHaveLength(1);
@@ -127,7 +126,7 @@ describe("ADR 0008 decision 3's both-forms table, in its CSS forms (one test per
 
 describe("every first-party kind prints (step 232b: integer and textTransform were refused)", () => {
   it("the adapter lists every kind core declares", async () => {
-    const { FIRST_PARTY_KINDS } = await import("@theme-registry/refract/adapter");
+    const { FIRST_PARTY_KINDS } = await import("@refractkit/core/adapter");
     expect([...css.capabilities.kinds].sort()).toEqual([...FIRST_PARTY_KINDS].sort());
   });
   it("a zIndex and a textTransform token print as variables and rules read them", async () => {

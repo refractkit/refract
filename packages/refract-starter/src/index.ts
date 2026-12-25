@@ -1,7 +1,7 @@
 // The starter theme (ADR 0006 decision 4; M1.T8.D1, Q1050-Q1055): library-neutral foundations, no components.
 // A theme uses it with `extends: starter` and moves the look by its seeds: `colors.brand` re-derives the accent, the neutral tint and every role.
-import { adjust, alpha, contrast, ref } from "@theme-registry/refract";
-import type { RawThemeInput } from "@theme-registry/refract";
+import { adjust, alpha, contrast, ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
 
 export const starter = {
   format: 2,

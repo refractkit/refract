@@ -15,10 +15,10 @@
 //    `weight` (or null), the grouped problems, the exempt count and the list of unmeasurable pairings with their reasons. A theme that does not build has `built: false` and no rows; its messages are the envelope's `messages` (every message of the model-only load: the config's and each theme's notes, warnings and errors, each with its `theme`; what an adapter says and what `check` finds in the project are not in it, so `counts` can be lower than `check --json`'s). `ok` is true exactly when the exit code is 0. A usage error has no `result`.
 //  - exit 1 when a problem is found, a selected theme has no model, or the project has an error message that is not an adapter's (the audit reads the model, not the printed files); 2 for a usage error, a theme
 //    name that is no theme, or a project that cannot start.
-import { loadProject } from "@theme-registry/refract/node";
+import { loadProject } from "@refractkit/core/node";
 import { envelope } from "./envelope.js";
-import { checksReport, resolve } from "@theme-registry/refract/query";
-import type { ColourCheck, PartContext, Skipped, ThemeModel, Token } from "@theme-registry/refract/query";
+import { checksReport, resolve } from "@refractkit/core/query";
+import type { ColourCheck, PartContext, Skipped, ThemeModel, Token } from "@refractkit/core/query";
 
 export type Method = "wcag2" | "apca";
 export type Verdict = "pass" | "fail" | "exempt";

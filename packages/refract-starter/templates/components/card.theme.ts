@@ -1,6 +1,6 @@
 // A card: `<article class="<prefix>-card"><header class="<prefix>-card-header">…</header><div class="<prefix>-card-body">…</div><footer class="<prefix>-card-footer">…</footer></article>`.
 // `<prefix>` is your config's prefix (the app `acme-web` gets `acme`, so `acme-card`); `refract check --list=variables` and the manifest list every printed name.
-import type { RawThemeInclude } from "@theme-registry/refract";
+import type { RawThemeInclude } from "@refractkit/core";
 
 export default {
   components: {

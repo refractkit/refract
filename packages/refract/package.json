@@ -1,6 +1,6 @@
 {
-  "name": "@theme-registry/refract",
-  "version": "0.1.66",
+  "name": "@refractkit/core",
+  "version": "0.2.0",
   "description": "The Refract compiler: checks a raw theme, builds the theme model and hands it to output adapters, which are separate packages. Includes the `refract` command line.",
   "keywords": [
     "refract",
@@ -99,7 +99,7 @@
   "devDependencies": {
     "@rollup/plugin-terser": "^0.4.4",
     "@rollup/plugin-typescript": "^11.1.6",
-    "@theme-registry/theme-fixtures": "workspace:*",
+    "@theme-registry/theme-fixtures": "workspace:^",
     "@types/node": "^24",
     "ajv": "^8.20.0",
     "colorjs.io": "^0.7.1",

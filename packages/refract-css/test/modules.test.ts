@@ -6,11 +6,10 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { format } from "prettier";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type F = R & ((...args: any[]) => any); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -67,7 +66,7 @@ describe("the printer prints the golden button module and types", () => {
     expect(Object.values(r.outputs).flatMap((o) => Object.keys(o as object)).some((k) => k.startsWith("components/button"))).toBe(false);
   });
   it("an adapter that prints one of the files itself fails alone (a clash)", async () => {
-    const { defineAdapter } = await import("@theme-registry/refract/adapter");
+    const { defineAdapter } = await import("@refractkit/core/adapter");
     const own = defineAdapter({ name: "css", capabilities: css.capabilities, markup: css.markup, exports: css.exports, print: async (m: never, c: never, x: never) => [...(await css.print(m, c, x)), { path: "components/button.js", contents: "mine" }] } as never);
     const theme = (await load("theme", "theme.ts"))["default"];
     const r = await build(theme as never, { prefix: "df", themes: [{ name: "diffract", theme }], adapters: [{ use: "css" }] } as never, { adapters: { css: own }, theme: "diffract" } as never);

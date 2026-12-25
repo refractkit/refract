@@ -28,7 +28,7 @@ export interface Envelope {
 function coreVersion(fromModel: string | undefined, cwd: string): string {
   if (fromModel !== undefined) return fromModel;
   try {
-    const file = typeof require === "function" ? require.resolve("@theme-registry/refract/package.json") : createRequire(join(cwd, "noop.js")).resolve("@theme-registry/refract/package.json");
+    const file = typeof require === "function" ? require.resolve("@refractkit/core/package.json") : createRequire(join(cwd, "noop.js")).resolve("@refractkit/core/package.json");
     return (JSON.parse(readFileSync(file, "utf8")) as { version: string }).version;
   } catch {
     return "unknown";

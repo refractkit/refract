@@ -1,8 +1,8 @@
 // The CSS adapter (0.2): `theme.css` (the layer statement, the `refract.tokens` block with every token, mode block, toggle and `@keyframes`, then the `@layer` blocks of the reset, the globals and the component
 // rules) and, for each island, `scopes/<brand>.css`; the instance options `minify` and `banner` (R-IN-8). A token or a rule it can't print is reported once and left out. Written against the output interface only
 // (`defineAdapter`, `core.values()`), no private hooks (ADR 0010 decision 10).
-import { defineAdapter, FIRST_PARTY_KINDS, kebab } from "@theme-registry/refract/adapter";
-import type { Core, File, PrintContext, ThemeModel } from "@theme-registry/refract/adapter";
+import { defineAdapter, FIRST_PARTY_KINDS, kebab } from "@refractkit/core/adapter";
+import type { Core, File, PrintContext, ThemeModel } from "@refractkit/core/adapter";
 import { layerStatement } from "./layers.js";
 import { derivationsModule } from "./derivations.js";
 import { scopeBlock, tokenBlock } from "./tokens.js";

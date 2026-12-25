@@ -1,12 +1,11 @@
 // Step 154 (M1.T5.S12), rule 1: the core-state member table matches ADR 0004 decision 7's table ("What each core state matches", Q442, Q447) cell for cell, and prints through `printPartRule`: `hover` inside
 // `@media (hover: hover)` for parts, globals and (when they print) utilities; `active` and `focusVisible` not wrapped (Q443).
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import type { Condition, Rule } from "@theme-registry/refract/adapter";
-import { CORE_STATE_MEMBERS } from "@theme-registry/refract/adapter";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
+import type { Condition, Rule } from "@refractkit/core/adapter";
+import { CORE_STATE_MEMBERS } from "@refractkit/core/adapter";
 import { printGlobalRule, printPartRule } from "../src/selectors.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 /** The ADR's table, row for row (notes/adr-0.2/0004-components.md, decision 7): state to its members. A row naming several states with "the pseudo-class" lists each one's pseudo-class here. */
 const ADR_TABLE: Record<string, string[]> = {

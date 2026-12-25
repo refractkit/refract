@@ -68,7 +68,7 @@ function refusal(from: Place, to: Place): string {
 }
 
 const NODE_MSG = "Node built-ins are for cli/ only: core and subsystems run in a Worker";
-const OWN_PACKAGE = /^(@theme-registry\/refract|@refractkit\/)/;
+const OWN_PACKAGE = /^@refractkit\//;
 const isBuiltin = (spec: string) => spec.startsWith("node:") || builtinModules.includes(spec) || builtinModules.includes(spec.split("/")[0]);
 
 /** null when `spec` is allowed from `file` (an absolute path under packages/refract/src), else why not. */
@@ -144,7 +144,7 @@ describe("import direction, part B: the checker on synthetic files", () => {
     ["core/a.ts", "../../src/index.js", true],
     ["core/a.ts", "node:fs", true, "Worker"],
     ["core/a.ts", "fs/promises", true],
-    ["core/a.ts", "@theme-registry/refract", true],
+    ["core/a.ts", "@refractkit/core", true],
     ["core/a.ts", "@refractkit/core/adapter", true],
     ["core/a/b/c/x.ts", "../../../../index.js", true],
     ["core/a/b/c/x.ts", "../../../../adapter.js", true],
@@ -267,15 +267,11 @@ describe("lint: adapter and tool packages", () => {
   const A = "packages/refract-css/src/x.ts";
   const T = "packages/refract-tools/src/x.ts";
   it.each([
-    [A, "@theme-registry/refract/adapter", false],
     [A, "@refractkit/core/adapter", false],
     [A, "./y.js", false],
-    [A, "@theme-registry/refract", true],
     [A, "@refractkit/core", true],
-    [A, "@theme-registry/refract/kit", true],
     [A, "@refractkit/core/kit", true],
-    [A, "@theme-registry/refract/dist/index.esm.js", true],
-    [A, "@theme-registry/refract-json", true],
+    [A, "@refractkit/core/dist/index.esm.js", true],
     [A, "@refractkit/json", true],
     ["packages/refract-css/test/x.test.ts", "@refractkit/core", false],
     ["packages/refract-css/test/x.test.ts", "@refractkit/core/adapter", false],
@@ -283,16 +279,11 @@ describe("lint: adapter and tool packages", () => {
     ["packages/refract-css/test/x.test.ts", "@refractkit/json", true],
     [T, "@refractkit/core", false],
     [T, "@refractkit/core/adapter", false],
-    [T, "@theme-registry/refract", false],
-    [T, "@theme-registry/refract/adapter", false],
     [T, "@refractkit/css", false],
-    [T, "@theme-registry/refract-css", false],
-    [T, "@theme-registry/refract/kit", true],
     [T, "@refractkit/core/kit", true],
     [T, "@refractkit/css/dist/x.js", true],
-    [T, "@theme-registry/refract-css/dist/x.js", true],
-    ["packages/refract-mcp/src/x.ts", "@theme-registry/refract-css", false],
-    ["packages/create-refract-theme/src/x.ts", "@theme-registry/refract/kit", true],
+    ["packages/refract-mcp/src/x.ts", "@refractkit/css", false],
+    ["packages/create-refract-theme/src/x.ts", "@refractkit/core/kit", true],
   ])("%s imports %s", async (file, spec, fires) => {
     expect(await ruleIds(file, imp(spec))).toEqual(fires ? ["no-restricted-imports"] : []);
   });

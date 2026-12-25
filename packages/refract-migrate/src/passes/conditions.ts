@@ -3,7 +3,7 @@
 // attribute as `aria` / `data`, a direction and a reader setting as `env`. A 0.1 `within` is placed by the caller (the component's axis map, Q1226); a state no core state holds is an alias (Q1225).
 import { isKnownBreakpoint, isZeroBreakpoint, nextBreakpoint } from "./breakpoint-order.js";
 export { DEFAULT_BREAKPOINTS, isZeroBreakpoint, nextBreakpoint, useBreakpoints } from "./breakpoint-order.js";
-import { ARIA_ATTRIBUTE_STATE, CORE_BANDS, STATE_ARIA } from "@theme-registry/refract/build";
+import { ARIA_ATTRIBUTE_STATE, CORE_BANDS, STATE_ARIA } from "@refractkit/core/build";
 import { isObj } from "../path.js";
 import { canon } from "./emit.js";
 import { modeOf } from "./values-shared.js";

@@ -28,10 +28,9 @@ const project = (files: Record<string, string>, config: unknown = { prefix: "acm
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
-  mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-  symlinkSync(CORE, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
-  symlinkSync(CSS, join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
   mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+  symlinkSync(CORE, join(dir, "node_modules", "@refractkit", "core"), "dir");
+  symlinkSync(CSS, join(dir, "node_modules", "@refractkit", "css"), "dir");
   symlinkSync(TOOLS, join(dir, "node_modules", "@refractkit", "tools"), "dir");
   return dir;
 };
@@ -78,7 +77,7 @@ const ISLAND_CONFIG = { prefix: "acme", themes: [{ name: "main", theme: "./main.
 const islandProject = (): string =>
   project(
     {
-      "main.ts": `import { ref } from "@theme-registry/refract";\nexport default ${THEME.replace(/"\{([\w.-]+)\}"/g, 'ref("$1")')};\n`,
+      "main.ts": `import { ref } from "@refractkit/core";\nexport default ${THEME.replace(/"\{([\w.-]+)\}"/g, 'ref("$1")')};\n`,
       "blue.ts": `import main from "./main.ts";\nexport default { extends: main, colors: { ink: ["#0000ff", "#8888ff"] } };\n`,
     },
     ISLAND_CONFIG,

@@ -28,10 +28,8 @@ const project = (css: string | undefined = undefined, extra: Record<string, unkn
     mkdirSync(dirname(join(dir, f)), { recursive: true });
     writeFileSync(join(dir, f), text);
   }
-  mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-  symlinkSync(CSS_PKG, join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
-  symlinkSync(PKG, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
   mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+  symlinkSync(CSS_PKG, join(dir, "node_modules", "@refractkit", "css"), "dir");
   symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "core"), "dir");
   return dir;
 };

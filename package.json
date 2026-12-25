@@ -2,7 +2,7 @@
   "name": "theme-toolkit-monorepo",
   "version": "0.0.0",
   "private": true,
-  "description": "Monorepo root for @theme-registry/refract and its adapter packages. Not published — see packages/*.",
+  "description": "Monorepo root for @refractkit/core and its adapter packages. Not published — see packages/*.",
   "author": {
     "name": "Petyo Stoyanov",
     "email": "petyosv@gmail.com"
@@ -32,11 +32,13 @@
     "bench": "node scripts/bench.mjs",
     "changeset": "changeset",
     "version-packages": "node scripts/guard-changesets.mjs && changeset version && node packages/refract/scripts/gen-version.mjs",
-    "release": "pnpm -r build && changeset publish",
-    "guard-changesets": "node scripts/guard-changesets.mjs"
+    "release": "node scripts/release-gate.mjs && pnpm -r build && changeset publish",
+    "guard-changesets": "node scripts/guard-changesets.mjs",
+    "guard-changesets:test": "node --test scripts/guard-changesets.test.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^2.31.1",
+    "@changesets/get-release-plan": "^4.0.16",
     "@eslint/js": "^10.0.1",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^9.1.0",

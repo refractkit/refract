@@ -1,8 +1,8 @@
 // Step 117a (M1.T4.S2 part 1): the output interface, tier 1, through a toy token adapter. The adapter and this file import the package by its `exports` (the built `dist`), never a source path.
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import { build } from "@theme-registry/refract/build";
+import { defineAdapter } from "@refractkit/core/adapter";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { toy } from "../src/index.ts";
 

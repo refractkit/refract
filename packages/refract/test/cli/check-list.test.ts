@@ -17,12 +17,10 @@ const project = (files: Record<string, string>, starter = false): string => {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
-  mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-  symlinkSync(CSS_PKG, join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
-  symlinkSync(PKG, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
-  if (starter) symlinkSync(STARTER_PKG, join(dir, "node_modules", "@theme-registry", "refract-starter"), "dir");
   mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+  symlinkSync(CSS_PKG, join(dir, "node_modules", "@refractkit", "css"), "dir");
   symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "core"), "dir");
+  if (starter) symlinkSync(STARTER_PKG, join(dir, "node_modules", "@refractkit", "starter"), "dir");
   return dir;
 };
 afterAll(() => {
@@ -216,7 +214,7 @@ describe("refract check --list: sections, prefix, themes", () => {
 
   it("the starter theme lists both modes, and a named spacing token with its exact compact value", async () => {
     if (!existsSync(join(STARTER_PKG, "dist", "index.esm.js"))) throw new Error("build the starter first: pnpm -r build");
-    const dir = project({ "refract.config.json": CONFIG, "theme.ts": 'import { starter } from "@theme-registry/refract-starter";\nexport default { format: 2, extends: starter };\n', "package.json": '{"name":"app"}' }, true);
+    const dir = project({ "refract.config.json": CONFIG, "theme.ts": 'import { starter } from "@refractkit/starter";\nexport default { format: 2, extends: starter };\n', "package.json": '{"name":"app"}' }, true);
     const r = await run(dir, "check", "--list");
     expect(r.code).toBe(0);
     expect(section(r.out, "modes")).toEqual(["  density  comfortable (default), compact  flips", "  theme  light (default), dark  flips"]);

@@ -2,7 +2,7 @@
 // is its map, given as `--axes` would give it.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { migrate } from "../src/index.ts";
 import type { AxisMap } from "../src/index.ts";
 

@@ -2,8 +2,8 @@ import terser from '@rollup/plugin-terser';
 import typescript from '@rollup/plugin-typescript';
 import external from 'rollup-plugin-peer-deps-external';
 
-// @theme-registry/refract, 0.2 clean room. Five entries for now (`/query`: the part queries over a build result, Q902): the public barrel, the adapter entry
-// (`@theme-registry/refract/adapter`: core's output interface and naming helper) and the config entry (`/config`: the config check, grammar and defaults). The `/build` entry is `build()` bound to the subsystems (a theme file does not import it). The cli bundle comes with its own subtask.
+// @refractkit/core, 0.2 clean room. Five entries for now (`/query`: the part queries over a build result, Q902): the public barrel, the adapter entry
+// (`@refractkit/core/adapter`: core's output interface and naming helper) and the config entry (`/config`: the config check, grammar and defaults). The `/build` entry is `build()` bound to the subsystems (a theme file does not import it). The cli bundle comes with its own subtask.
 const lib = {
   // the node entry is the CLI's loader: Node's own modules and the optional `typescript` stay outside the bundle
   external: [/^node:/, 'typescript'],

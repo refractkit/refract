@@ -6,7 +6,7 @@ import { PASSES } from "./passes/index.js";
 import { clone, formatPath, isObj } from "./path.js";
 import { orderItems, renderReport } from "./report.js";
 import type { AxisClass, AxisMap, ColourChange, Ctx, Dict, Dropped, Pass, ReportItem, Segment, UtilityNames, WinnerPlan } from "./types.js";
-import type { Locator, Message } from "@theme-registry/refract/build";
+import type { Locator, Message } from "@refractkit/core/build";
 
 export const DEFAULT_DELTA_E = 2;
 

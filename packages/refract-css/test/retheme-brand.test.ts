@@ -2,7 +2,7 @@
 // `tokens[].dep`, `tokens[].decls[].mode`, `resolved[].cells[].modes`), and `retheme` of every colour seed gives the same sheet as for the theme without the brands: it prints no brand toggle and no brand copy.
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 import { loadModule } from "./load-module.ts";

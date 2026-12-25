@@ -6,7 +6,7 @@
 // Not compared, counted in one `check` line per instance part: a pair of rules that read different states on the two sides (they agree: a state over a plain base wins in both versions, 0.1 by specificity and 0.2 by its later
 // band, `interactive.*` after `base.*`, whichever side holds the state; two different states are counted, not listed), a rule that reads `within`, `has`, `at`, `mode` or `env`, and a declaration the written
 // theme does not hold as 0.1 had it (edited or moved: it cannot be located).
-import { mergeEntries } from "@theme-registry/refract/query";
+import { mergeEntries } from "@refractkit/core/query";
 import { canon } from "./passes/emit.js";
 import { formatPath, isObj } from "./path.js";
 import { fake, likeProp, normalize, showValue } from "./winner-values.js";

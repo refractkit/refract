@@ -82,7 +82,7 @@ re-import: write an importer that overrides only that rule and hands the rest to
 
 ```ts
 // tokens.importer.ts
-import { defineImporter } from "@theme-registry/refract/dtcg";
+import { defineImporter } from "@refractkit/core/dtcg";
 
 export default defineImporter({
   name: "scale-is-spacing",
@@ -148,8 +148,8 @@ recipes, components and globals. Modes use the DTCG Resolver (`resolver.json` + 
 // theme.config.ts — every CLI command reads the files
 export default defineConfig({ raw: "./tokens/resolver.json", targets: [/* … */] });
 
-import { fromDTCGProfile, importDTCGProfile, toDTCG } from "@theme-registry/refract/dtcg";
-import { loadDTCG } from "@theme-registry/refract/build"; // Node
+import { fromDTCGProfile, importDTCGProfile, toDTCG } from "@refractkit/core/dtcg";
+import { loadDTCG } from "@refractkit/core/build"; // Node
 createTheme(fromDTCGProfile(doc), { adapter });            // a token file, or { resolver, files }
 createTheme(await loadDTCG("./tokens/resolver.json"), { adapter });
 const { resolver, files } = toDTCG(raw, { profile: true }); // raw theme → profile files
@@ -177,7 +177,7 @@ The **standard** DTCG surface carries property tokens as *resolved literals* —
 plain round-trip. For a lossless refract-to-refract trip, opt in:
 
 ```ts
-import { toDTCG, fromDTCGTheme } from "@theme-registry/refract/dtcg";
+import { toDTCG, fromDTCGTheme } from "@refractkit/core/dtcg";
 
 const doc = toDTCG(theme, { includeModel: true }); // stashes the whole built Model under a $extensions key
 const restored = fromDTCGTheme(doc, { adapter: createCssAdapter() }); // byte-identical Model back
@@ -202,7 +202,7 @@ treated as genuinely external and imported as a refract `external` token (`{colo
 
 ## Programmatic API
 
-The same conversions are on the `@theme-registry/refract/dtcg` subpath:
+The same conversions are on the `@refractkit/core/dtcg` subpath:
 
 - `importDTCG(doc, opts?)` → `{ raw, report }` — the raw theme plus `placements`, `unmapped` (with
   reasons), `bases`, `renamed`, `notes`, `diagnostics`.

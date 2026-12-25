@@ -1,10 +1,9 @@
 // M1.T5.S14 (step 156): the printed `at` and `container` forms and the container establishment (ADR 0004 decision 2, ADR 0002 decision 13; Q422, Q427, Q431).
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import type { Condition, Rule } from "@theme-registry/refract/adapter";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
+import type { Condition, Rule } from "@refractkit/core/adapter";
 import { containerDeclaration, containerRules, printPartRule } from "../src/selectors.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const theme = (extra: R = {}): R => ({

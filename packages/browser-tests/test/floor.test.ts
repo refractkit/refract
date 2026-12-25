@@ -3,7 +3,7 @@
 // gate has, so this proves the CSS works at all and that the detection finds it; it does not check the minimum version. The minimums come from caniuse-lite (`floor-data.test.ts`). Each probe is also read by the detection: it must
 // find its own feature, so a probe cannot drift from what the printer is taken to print.
 import { describe, expect, it } from "vitest";
-import { FLOOR_FEATURES, floorOf } from "@theme-registry/refract-css";
+import { FLOOR_FEATURES, floorOf } from "@refractkit/css";
 import { computed, ENGINES, withPage } from "../src/index.ts";
 
 const GREEN = "rgb(0, 128, 0)";

@@ -5,7 +5,7 @@
 // Where the numbers come from: a feature with a `caniuse` id has its numbers read from caniuse-lite's data (the first version marked fully supported, without a prefix): `packages/browser-tests/test/floor-data.test.ts` fails
 // when the table and caniuse-lite disagree, so the numbers cannot drift. A feature with no caniuse id (caniuse-lite 1.0.30001835 has none for `forced-colors`, `:user-invalid`, `:popover-open`, `round()` and `pow()`) keeps the
 // number written here, from the browsers' release notes and MDN's compat tables, with that said beside it. `pnpm browser:check` runs each feature's CSS in the current engines (that it applies, not what the minimum is).
-import type { AdapterFloor } from "@theme-registry/refract/adapter";
+import type { AdapterFloor } from "@refractkit/core/adapter";
 
 /** One browser line per engine: the first version that reads the feature. */
 export interface Needs {

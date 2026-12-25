@@ -1,17 +1,17 @@
-# @theme-registry/refract-css
+# @refractkit/css
 
-The **CSS adapter** for [refract](https://www.npmjs.com/package/@theme-registry/refract) — lowers a
+The **CSS adapter** for [refract](https://www.npmjs.com/package/@refractkit/core) — lowers a
 theme Model to `:root` custom properties + class rules. The batteries-included default adapter.
 
 **Docs, live playground & API:** <https://refract.style>
 
 ```bash
-npm install @theme-registry/refract @theme-registry/refract-css
+npm install @refractkit/core @refractkit/css
 ```
 
 ```ts
-import { createTheme } from "@theme-registry/refract";
-import { createCssAdapter } from "@theme-registry/refract-css";
+import { createTheme } from "@refractkit/core";
+import { createCssAdapter } from "@refractkit/css";
 
 const theme = createTheme(raw, { adapter: createCssAdapter() });
 theme.css;        // full stylesheet — :root vars + .classes
@@ -20,7 +20,7 @@ theme.classes;    // recipe → className map
 
 Emit modes (`single` / `split` / `subsystem` / `components`), inline value baking, scope namespacing,
 an opt-in cascade `@layer`, and naming overrides — see the [CSS adapter docs](https://refract.style/adapters/css.html).
-Peer-depends on `@theme-registry/refract`.
+Peer-depends on `@refractkit/core`.
 
 ## Font files
 
@@ -78,13 +78,13 @@ Per stack, from the versions installed in this repository (check your version fo
 
 An element with **no** theme attribute follows the OS with no script (the sheet binds `dark` to
 `prefers-color-scheme`), and an attribute always beats the OS. For a visitor's own choice, set the attribute
-before the first frame in one of two ways. `firstPaint` (from the subpath `@theme-registry/refract-css/first-paint`,
+before the first frame in one of two ways. `firstPaint` (from the subpath `@refractkit/css/first-paint`,
 so an app's server layout never imports the adapter itself) prints both for your theme. The prefix and the mode's
 values come from the theme's registry: with the build result, `result.model.context.modes.theme.values` (the build result's `model`; absent when the build has an error), and the
 prefix is the one in your config.
 
 ```ts
-import { firstPaint } from "@theme-registry/refract-css/first-paint";
+import { firstPaint } from "@refractkit/css/first-paint";
 const fp = firstPaint({ prefix: "df", values: result.model.context.modes["theme"].values, nonce });
 fp.scriptTag;                 // 1. the inline script (`nonce` is optional)
 fp.serverAttribute("dark");   // 2. the server form: data-df-theme="dark" (HTML-escaped)

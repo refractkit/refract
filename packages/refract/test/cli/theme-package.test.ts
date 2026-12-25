@@ -22,9 +22,9 @@ const project = (files: Record<string, string>, theme: string): string => {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
-  mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-  symlinkSync(CSS_PKG, join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
-  symlinkSync(PKG, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
+  mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+  symlinkSync(CSS_PKG, join(dir, "node_modules", "@refractkit", "css"), "dir");
+  symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "core"), "dir");
   return dir;
 };
 const run = async (cwd: string) => {
@@ -107,9 +107,9 @@ describe("a brand-mode child that changes rules (Q1252)", () => {
     made.push(dir);
     const files = { "package.json": '{"name":"@acme/app"}', "base.json": JSON.stringify(base), "promo.json": JSON.stringify(promo), "refract.config.json": JSON.stringify({ themes: [{ name: "base", theme: "./base.json" }, { name: "promo", theme: "./promo.json", route: "mode" }], adapters: [{ use: "css" }] }) };
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
-    mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-    symlinkSync(CSS_PKG, join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
-    symlinkSync(PKG, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
+    mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+    symlinkSync(CSS_PKG, join(dir, "node_modules", "@refractkit", "css"), "dir");
+    symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "core"), "dir");
     const r = await run(dir);
     expect(r.code, r.out + r.err).toBe(0);
     const messages = (JSON.parse(r.out) as { messages: { code: string; level: string; problem: string }[] }).messages;

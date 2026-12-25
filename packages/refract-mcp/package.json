@@ -1,6 +1,7 @@
 {
   "name": "@theme-registry/refract-mcp",
   "version": "0.1.66",
+  "private": true,
   "description": "Model Context Protocol server for refract — query + validate a project's theme from an AI agent.",
   "keywords": [
     "refract",

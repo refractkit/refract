@@ -3,21 +3,20 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
 import { golden, validateSchema as validate } from "@theme-registry/theme-fixtures";
-import { defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
+import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import { css } from "../src/index.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const load = async (...p: string[]): Promise<R> => (await import(pathToFileURL(golden(...p)).href)).default as R;
 const gold = (...p: string[]): R => JSON.parse(readFileSync(golden(...p), "utf8")) as R;
 // the schema as a consumer reaches it: through the package's export
 const read = (spec: string): R => JSON.parse(readFileSync(createRequire(`${process.cwd()}/package.json`).resolve(spec), "utf8")) as R;
-const schema = read("@theme-registry/refract/manifest.schema.json");
-const dschema = read("@theme-registry/refract/diagnostics.schema.json");
+const schema = read("@refractkit/core/manifest.schema.json");
+const dschema = read("@refractkit/core/diagnostics.schema.json");
 const GOLDENS: [string, string[]][] = [
   ["css-only", ["expected", "css-only", "manifest.json"]],
   ["css-components", ["expected", "css-components", "manifest.json"]],
@@ -42,9 +41,9 @@ const one = async (dir: string, file: string, prefix: string, name: string) => {
 describe("the manifest's JSON Schema", () => {
   it("is versioned: a relative $id that is its file name, reached by a versioned and an unversioned export (Q974), manifest 1", () => {
     expect(schema["$id"]).toBe("manifest.v1.schema.json");
-    expect(read("@theme-registry/refract/manifest.v1.schema.json")).toEqual(schema);
+    expect(read("@refractkit/core/manifest.v1.schema.json")).toEqual(schema);
     expect(readdirSync("../refract/schema")).toContain(schema["$id"]);
-    expect(read("@theme-registry/refract/diagnostics.v1.schema.json")).toEqual(dschema);
+    expect(read("@refractkit/core/diagnostics.v1.schema.json")).toEqual(dschema);
     expect(readdirSync("../refract/schema")).toContain(dschema["$id"]);
     expect(schema["properties"]["manifest"]["const"]).toBe(1);
     expect(schema["additionalProperties"]).toBe(false);

@@ -1,9 +1,9 @@
 // The worked example built once with the CSS adapter, with the model and `core` kept: the browser checks compare what an engine computes with what the build resolved (`core.entryAt`), never with the printed text alone.
 import { pathToFileURL } from "node:url";
-import { build } from "@theme-registry/refract/build";
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import type { Core, ThemeModel } from "@theme-registry/refract/adapter";
-import { css } from "@theme-registry/refract-css";
+import { build } from "@refractkit/core/build";
+import { defineAdapter } from "@refractkit/core/adapter";
+import type { Core, ThemeModel } from "@refractkit/core/adapter";
+import { css } from "@refractkit/css";
 import { golden } from "@theme-registry/theme-fixtures";
 
 export interface Worked {

@@ -3,8 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { resolve } from "@theme-registry/refract/query";
+import { build } from "@refractkit/core/build";
+import { resolve } from "@refractkit/core/query";
 import { compareWinners, migrate, runMigrate } from "../src/index.ts";
 import { aliasPlace, coreRank } from "../src/passes/conditions.ts";
 

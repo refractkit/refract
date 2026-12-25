@@ -1,4 +1,4 @@
-// 0.2 clean room. Public entry of `@theme-registry/refract`.
+// 0.2 clean room. Public entry of `@refractkit/core`.
 export { local, ref, tokens } from "./core/helpers/index.js";
 export { add, adjust, alpha, contrast, multiply, pow, round, shift } from "./core/helpers/index.js";
 export { and, aria, at, axis, env, has, mode, state, within } from "./core/helpers/index.js";

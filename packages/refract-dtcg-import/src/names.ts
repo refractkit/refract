@@ -1,4 +1,4 @@
-import { COLOUR_CHILD_NAMES, RESERVED_TOKEN_NAMES } from "@theme-registry/refract/query";
+import { COLOUR_CHILD_NAMES, RESERVED_TOKEN_NAMES } from "@refractkit/core/query";
 export { RESERVED_TOKEN_NAMES };
 // Names (ADR 0002 decision 4): a written name is letters, digits, `-` and `_`, starting with a letter or a digit; its kebab form is what clashes are compared on.
 /** A name as the grammar writes it: words split as change-case does (`iconButton` is `icon-button`, `Brand Blue` is `brand-blue`), anything else becomes `-`. `_` stays. */

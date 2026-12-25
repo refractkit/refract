@@ -1,7 +1,7 @@
 // Step 191 (Q1056): `retheme` re-picks a `contrast` over several backgrounds as the build does: a new brand seed at runtime gives the same `on` as a child build with that seed.
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { contrast, ref } from "@theme-registry/refract";
+import { build } from "@refractkit/core/build";
+import { contrast, ref } from "@refractkit/core";
 import { css } from "../src/index.ts";
 import { loadModule } from "./load-module.ts";
 

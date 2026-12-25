@@ -1,8 +1,8 @@
 // M1.T5.S8: a part rule's declaration lines, with its mode-dependent declarations as generated variables (ADR 0003 decision 5): `--_<prefix>-<component>-<part>-<property>[-<condition>]: <toggle
 // expression>` declared where the declaration sits, then `<property>: var(--_…)`. The rule's selector is `printPartRule`'s; writing rules into layer files is T6's.
 import { cssPropertyName } from "./css-names.js";
-import { componentVarName, mixinVarName, partVarName } from "@theme-registry/refract/adapter";
-import type { Core, Declaration, Expr, Rule, ThemeModel, Varying } from "@theme-registry/refract/adapter";
+import { componentVarName, mixinVarName, partVarName } from "@refractkit/core/adapter";
+import type { Core, Declaration, Expr, Rule, ThemeModel, Varying } from "@refractkit/core/adapter";
 import { exprText } from "./expression.js";
 import type { Names } from "./expression.js";
 import { defaultOf, isLive, readableNote, resolvedText, seedUnitOf, toggleExpression } from "./tokens.js";

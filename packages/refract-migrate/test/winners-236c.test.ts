@@ -1,7 +1,7 @@
 // Step 236c (M1.T7.S18c, Q1334): the changed-winner comparison loses its false positives. Each case is one rule written as a 0.1 plan (`WinnerPlan`: what `components` read) and the 0.2 theme core builds
 // from it; none needs a port. Every "no item" case fails on the comparison before this step (the item it used to list is named in the case), and the last case is a real changed winner that stays listed.
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { compareWinners } from "../src/index.ts";
 import type { PlanRule, WinnerPlan } from "../src/types.ts";
 

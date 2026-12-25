@@ -1,9 +1,9 @@
 // The JS/CSS parity fixture (M1.T3.S6): one theme of live trees, built with the CSS adapter. Every derived token is printed by the build as the CSS form (`oklch(from var(--seed) …)`, `calc()`, `round()`, `pow()`) over a
 // live seed; the JS form is the printed derivations module's own functions (ADR 0008 decision 6, Q817: the one source text the build runs and the module prints), run over the seed the model holds.
-import { build } from "@theme-registry/refract/build";
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import type { Core, ThemeModel } from "@theme-registry/refract/adapter";
-import { css } from "@theme-registry/refract-css";
+import { build } from "@refractkit/core/build";
+import { defineAdapter } from "@refractkit/core/adapter";
+import type { Core, ThemeModel } from "@refractkit/core/adapter";
+import { css } from "@refractkit/css";
 
 export interface Built {
   css: string;

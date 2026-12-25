@@ -11,10 +11,10 @@
     "layers:devtools": "node scripts/layers-devtools.ts"
   },
   "devDependencies": {
-    "@theme-registry/adapter-conformance": "workspace:*",
-    "@theme-registry/refract": "workspace:*",
-    "@theme-registry/refract-css": "workspace:*",
-    "@theme-registry/theme-fixtures": "workspace:*",
+    "@theme-registry/adapter-conformance": "workspace:^",
+    "@refractkit/core": "workspace:^",
+    "@refractkit/css": "workspace:^",
+    "@theme-registry/theme-fixtures": "workspace:^",
     "@types/node": "^24",
     "cssnano": "10.2.0",
     "esbuild": "0.28.2",

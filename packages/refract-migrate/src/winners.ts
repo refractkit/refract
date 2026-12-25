@@ -13,9 +13,9 @@
 // specificity than another.
 // An instance part (the parent's layer on a nested component's root) against the nested component's own base is read apart, in `instance-winners.ts` (step 241).
 // What is compared: states, axes, `has` and `within`; entries under `at`, `mode`, `env`, `container` or `data` and pseudo-elements are not (0.1 printed them after these, outside the state order).
-import { entries, mergeEntries, parts as modelParts } from "@theme-registry/refract/query";
-import type { PartContext, PartEntry } from "@theme-registry/refract/query";
-import { ARIA_ATTRIBUTE_STATE, STATE_ARIA } from "@theme-registry/refract/build";
+import { entries, mergeEntries, parts as modelParts } from "@refractkit/core/query";
+import type { PartContext, PartEntry } from "@refractkit/core/query";
+import { ARIA_ATTRIBUTE_STATE, STATE_ARIA } from "@refractkit/core/build";
 import { canon } from "./passes/emit.js";
 import { instanceWinners } from "./instance-winners.js";
 import { fake, likeProp, normalize, rawValue, segments, showValue } from "./winner-values.js";

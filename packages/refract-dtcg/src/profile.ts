@@ -1,6 +1,6 @@
 // The pieces of the profile that carry the raw theme's own data (ADR 0009 decision 2, step 206a): the authoring form on a token or a group, the cell keys of `written`, the registry, the owners and the tokens left out.
 // Everything is read from the merged raw theme the build gives the adapter (`ctx.raw`) and written verbatim, so the profile has no second grammar.
-import type { ModeInfo } from "@theme-registry/refract/adapter";
+import type { ModeInfo } from "@refractkit/core/adapter";
 
 type Dict = Record<string, unknown>;
 const isDict = (v: unknown): v is Dict => typeof v === "object" && v !== null && !Array.isArray(v);

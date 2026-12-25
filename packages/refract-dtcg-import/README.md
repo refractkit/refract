@@ -12,7 +12,7 @@ const { raw, messages, themes } = await fromDTCG({
 });
 ```
 
-- `fromDTCG` is async: it builds the pinned raw theme to check every pin (see "An edit is pinned"), through core's `@theme-registry/refract/build`, the peer dependency. Nothing else of the import needs a build.
+- `fromDTCG` is async: it builds the pinned raw theme to check every pin (see "An edit is pinned"), through core's `@refractkit/core/build`, the peer dependency. Nothing else of the import needs a build.
 - `options.load`: how a child theme's `extends` parent is read, as core's `load` build option does (a target `{ kind: "file", path }` or `{ kind: "package", name }` to a raw theme, or `{ theme, format }`). `options.file`: the file the raw theme will be written to, for a relative `extends`. A pin in a child is checked by building it, so without `load` a child's edits are not pinned.
 - `options.groupMapping`: places a group of a file without the profile by hand (see "A file without the profile").
 - `input.files`: each file by the name the resolver's `$ref`s use, parsed or as JSON text. `input.resolver` is optional;
@@ -128,7 +128,7 @@ const { raw, messages } = await fromDTCG({ files }, { groupMapping: { misc: "lay
   earlier value, the other contexts get a cell with the earlier value; a set later in `resolutionOrder` than a modifier wins in every
   context. Two modes that both have a cell for a token get the combination written under the first cell.
 - **Placement.** A token's `$type` picks the slots that take it (an alias without one takes its target's), then the slots' path hints
-  (`@theme-registry/refract/slots.json`) choose: a hint matches whole path segments anywhere in the path (colours too; camelCase is
+  (`@refractkit/core/slots.json`) choose: a hint matches whole path segments anywhere in the path (colours too; camelCase is
   kebab-cased first), the longest match wins, a slot's weak hints count only when no strong hint matches. The segments before the hint
   are dropped, the segments after it are the member name; when the hint is the last segment, the segment before it and the hint word name
   the token (`control.padding` is `layout.spacing.control-padding`). When dropping the prefix would clash with another token, the prefix

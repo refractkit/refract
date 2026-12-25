@@ -17,7 +17,7 @@
 //   ```css output     must hold a contiguous run of rules of that build's `refract/theme.css`, rule by rule, same selector and declarations, same order (kind `output`)
 //   ```ts continues  (ts/tsx only) concatenated after the previous plain ts/tsx block of the page, so it may use that block's names
 //   css (without output) sh bash txt dockerfile jsonc json and no info, and every other language: not compiled
-// Every `@refractkit/<x>` maps to the workspace package's `src/index.ts` (core also by subpath: `@refractkit/core/config` is `src/config.ts`), so blocks check before the rename (M1.T9).
+// Every `@refractkit/<x>` maps to the workspace package's `src/index.ts` (core also by subpath: `@refractkit/core/config` is `src/config.ts`).
 //
 // Output: one line per failure (`file:line  kind  message`), the skipped blocks, a summary; exit 1 on any failure.
 import { spawnSync } from "node:child_process";
@@ -211,7 +211,6 @@ const WORKSPACE = {
   dtcg: "refract-dtcg",
   "dtcg-import": "refract-dtcg-import",
 };
-const OLD = { "@theme-registry/refract": "refract", "@theme-registry/refract-css": "refract-css", "@theme-registry/refract-json": "refract-json" };
 
 /** The built files a run reads: any `src` file newer than them means the build would not show the current code (as scripts/completion.mjs does). Exit 2 before any build. */
 let distChecked = false;
@@ -249,10 +248,8 @@ const ensureDist = () => {
 const project = (name) => {
   const dir = join(TMP, name);
   mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
-  mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
   writeFileSync(join(dir, "package.json"), '{"name":"acme-web"}');
   for (const [x, folder] of Object.entries(WORKSPACE)) if (existsSync(join(PKG, folder))) symlinkSync(join(PKG, folder), join(dir, "node_modules", "@refractkit", x), "dir");
-  for (const [n, folder] of Object.entries(OLD)) if (existsSync(join(PKG, folder))) symlinkSync(join(PKG, folder), join(dir, "node_modules", n), "dir");
   return dir;
 };
 
@@ -512,7 +509,6 @@ if (tcFiles.length > 0) {
     if (x === "core" || !existsSync(join(PKG, folder, "src", "index.ts"))) continue;
     base[`@refractkit/${x}`] = [join(PKG, folder, "src", "index.ts")];
   }
-  for (const [n, folder] of Object.entries(OLD)) if (existsSync(join(PKG, folder, "src", "index.ts"))) base[n] = [join(PKG, folder, "src", "index.ts")];
   // A tsx block needs JSX types, and React's are not installed here: a minimal `react/jsx-runtime` whose intrinsic elements take any
   // props, so a block is checked for its Refract imports and calls (a helper's props, an import path), not for element or prop names.
   const shim = join(project("jsx"), "react-jsx-runtime.d.ts");

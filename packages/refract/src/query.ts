@@ -1,10 +1,10 @@
-// `@theme-registry/refract/query` (step 152): read a finished theme for a tool (the audit command, the MCP server, an editor plugin): which
+// `@refractkit/core/query` (step 152): read a finished theme for a tool (the audit command, the MCP server, an editor plugin): which
 // declarations a component part ends up with in a context, where each came from, every context the part distinguishes, and the colour
 // pairings with their WCAG 2 and APCA contrast. A superset of the queries an adapter gets on `core` (ADR 0010 decision 10, ADR 0011
 // decision 1). @experimental Until M2.1: a change ships in a 0.2.x patch with a changelog note.
 //
-//   import { build } from "@theme-registry/refract/build";
-//   import { parts, resolve, checks } from "@theme-registry/refract/query";
+//   import { build } from "@refractkit/core/build";
+//   import { parts, resolve, checks } from "@refractkit/core/query";
 //   const { model, messages } = await build(theme, config);
 //   if (model) {
 //     parts(model);                                          // ["button.root", "button.icon", …]
@@ -30,7 +30,7 @@ function own(model: ThemeModel): ThemeModel {
   try {
     readerOf(model);
   } catch {
-    throw new Error("this model was not made by the build() of this copy of @theme-registry/refract: pass result.model itself (not a clone), and load ./build and ./query in the same module format (both import or both require) from one install");
+    throw new Error("this model was not made by the build() of this copy of @refractkit/core: pass result.model itself (not a clone), and load ./build and ./query in the same module format (both import or both require) from one install");
   }
   return model;
 }
@@ -85,7 +85,7 @@ export const colourHex = (colour: import("./core/colour/convert.js").ColourValue
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
 export { tokenCells } from "./core/query/library.js";
-/** One token slot of the published table `@theme-registry/refract/slots.json` (`{ version: 1, slots: SlotRow[] }`): path, kind, unit, strong `hints` and `weak` hints (ADR 0008). A type only: the table is data a tool imports itself. */
+/** One token slot of the published table `@refractkit/core/slots.json` (`{ version: 1, slots: SlotRow[] }`): path, kind, unit, strong `hints` and `weak` hints (ADR 0008). A type only: the table is data a tool imports itself. */
 export type { SlotRow } from "./core/slot-rows.js";
 /** The names the grammar reserves for a token or a child in a domain (`base`, `default`, `at`, `unit`, `ref`, `ratio`, `px`…), and the one only a colour's child reserves (`on`): an importer writes them with a trailing `_`. @experimental */
 export { COLOUR_CHILD_NAMES, RESERVED_TOKEN_NAMES } from "./core/grammar/reserved-names.js";

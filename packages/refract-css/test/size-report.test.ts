@@ -3,16 +3,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
 import { golden, validateSchema as validate } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const load = async (...p: string[]): Promise<R> => (await import(pathToFileURL(golden(...p)).href)).default as R;
-const dschema = JSON.parse(readFileSync(createRequire(`${process.cwd()}/package.json`).resolve("@theme-registry/refract/diagnostics.schema.json"), "utf8")) as R;
+const dschema = JSON.parse(readFileSync(createRequire(`${process.cwd()}/package.json`).resolve("@refractkit/core/diagnostics.schema.json"), "utf8")) as R;
 const counters = { gzipSize: (b: Uint8Array) => gzipSync(b, { level: 9 }).length, brotliSize: (b: Uint8Array) => brotliCompressSync(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length };
 const run = async (adapters: R[], config: R = {}, options: R = {}) => {
   const theme = await load("theme", "theme.ts");

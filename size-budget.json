@@ -1,25 +1,25 @@
 {
-  "@theme-registry/refract (runtime core)": {
+  "@refractkit/core (runtime core)": {
     "entry": "packages/refract/dist/index.esm.js",
     "maxGzip": 2048,
     "measuredGzip": 1358
   },
-  "@theme-registry/refract/adapter": {
+  "@refractkit/core/adapter": {
     "entry": "packages/refract/dist/adapter.esm.js",
     "maxGzip": 6176,
     "measuredGzip": 4746
   },
-  "@theme-registry/refract/config": {
+  "@refractkit/core/config": {
     "entry": "packages/refract/dist/config.esm.js",
     "maxGzip": 19456,
     "measuredGzip": 16380
   },
-  "@theme-registry/refract/build": {
+  "@refractkit/core/build": {
     "entry": "packages/refract/dist/build.esm.js",
     "maxGzip": 243712,
     "measuredGzip": 140923
   },
-  "@theme-registry/refract/query": {
+  "@refractkit/core/query": {
     "entry": "packages/refract/dist/query.esm.js",
     "maxGzip": 17920,
     "measuredGzip": 0

@@ -14,12 +14,12 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSy
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { build, formatMessage, parseJson } from "@theme-registry/refract/build";
-import type { Message } from "@theme-registry/refract/build";
+import { build, formatMessage, parseJson } from "@refractkit/core/build";
+import type { Message } from "@refractkit/core/build";
 import { checkAxes, draftAxes } from "./axes.js";
 import { namingItems } from "./naming.js";
 import type { Naming } from "./naming.js";
-import { resolveConfig } from "@theme-registry/refract/config";
+import { resolveConfig } from "@refractkit/core/config";
 import { migrateConfig, nearestPackage, scriptItems, withConfigKeys } from "./config.js";
 import type { ConfigResult } from "./config.js";
 import { loadInput } from "./load.js";
@@ -154,7 +154,7 @@ const VERSION = ((): string => {
 
 /** Core's package name, for the `import type` line of a TS output: read from the peer, never guessed. */
 function corePackage(): string {
-  const name = (createRequire(join(HERE, "x.js"))("@theme-registry/refract/package.json") as { name?: unknown }).name;
+  const name = (createRequire(join(HERE, "x.js"))("@refractkit/core/package.json") as { name?: unknown }).name;
   if (typeof name !== "string" || name === "") throw new Error("cannot read the package name of the core");
   return name;
 }

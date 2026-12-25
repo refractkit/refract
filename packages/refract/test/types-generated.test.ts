@@ -1,5 +1,5 @@
 // The generated theme types (A0002 decision 2): `raw-theme.generated.ts` is the emitted types of the one schema.
-// Drift fails here; regenerate with `UPDATE_TYPES=1 pnpm --filter @theme-registry/refract test types-generated`.
+// Drift fails here; regenerate with `UPDATE_TYPES=1 pnpm --filter @refractkit/core test types-generated`.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -9,7 +9,7 @@ import { RawTheme } from "../src/subsystems/index";
 
 const FILE = fileURLToPath(new URL("../src/core/types/raw-theme.generated.ts", import.meta.url));
 const HEADER = `// Generated from the schema by test/types-generated.test.ts; do not edit.
-// Regenerate with \`UPDATE_TYPES=1 pnpm --filter @theme-registry/refract test types-generated\`.
+// Regenerate with \`UPDATE_TYPES=1 pnpm --filter @refractkit/core test types-generated\`.
 import type { TokenPath } from "./token-path.js";
 
 `;

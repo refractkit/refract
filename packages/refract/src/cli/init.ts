@@ -112,10 +112,10 @@ function ownPackage(): { name: string; version: string } {
 /** The adapters this repo has a working package for (0.1's names, as `build` loads them); `css` is the default and needs no config. `scss` and `styled-components` are package.json stubs with no source yet (the build says
  *  `adapter.not-yet` for them), so they are refused like any other name until their steps land: add them here then. */
 const ADAPTERS: Readonly<Record<string, string>> = {
-  css: "@theme-registry/refract-css",
-  json: "@theme-registry/refract-json",
+  css: "@refractkit/css",
+  json: "@refractkit/json",
 };
-const STARTER = "@theme-registry/refract-starter";
+const STARTER = "@refractkit/starter";
 const THEME_FILES = ["theme.ts", "theme.js", "theme.json"] as const;
 const UI_PEERS = ["react", "react-dom", "vue", "svelte", "solid-js", "preact", "lit", "@angular/core"];
 const LEDGER = join("refract", ".refract-files");

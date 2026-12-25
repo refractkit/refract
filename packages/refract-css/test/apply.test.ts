@@ -1,11 +1,10 @@
 // M1.T6.S27b (step 181): `apply` prints what the same component written with `css`, `states`, `at` and `when` prints (ADR 0004 decision 2, Q1014, Q1016).
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
 import { canonCss } from "@theme-registry/theme-fixtures";
-import { ref, tokens } from "@theme-registry/refract";
+import { ref, tokens } from "@refractkit/core";
 import { css } from "../src/index.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const run = async (theme: R) => build(theme as never, { prefix: "df", adapters: [{ use: "css" }] } as never, { adapters: { css } } as never);

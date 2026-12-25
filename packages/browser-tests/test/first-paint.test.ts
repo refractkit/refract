@@ -1,7 +1,7 @@
 // 130b items 1 and 2 (R-OUT-9, Q440, ADR 0003 decisions 1 and 9): the attribute can be set before first paint (the inline script and the server form), and an absent attribute follows the OS with no script.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { firstPaint } from "@theme-registry/refract-css/first-paint";
+import { firstPaint } from "@refractkit/css/first-paint";
 import { computed, emulateMedia, ENGINES, setAttr, withPage } from "../src/index.ts";
 import { pageOf, worked } from "../src/worked.ts";
 import type { Worked } from "../src/worked.ts";

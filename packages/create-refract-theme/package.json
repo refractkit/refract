@@ -1,6 +1,7 @@
 {
   "name": "create-refract-theme",
   "version": "0.2.3",
+  "private": true,
   "description": "Scaffold a publishable design-system package powered by refract — one seed colour in, a theme package out.",
   "keywords": [
     "refract",

@@ -2,8 +2,8 @@
 // draws a focus ring with a `boxShadow` and no outline: a transparent outline as wide as the ring (forced colours drop shadows; the outline stays); for a rule that paints a background where the part has no
 // border or outline: a transparent 1px edge. The fixes are rules of the `forced-colors` env: `layerOf` routes them to `refract.env.parts`. A part's own `forced-colors` entry replaces the derived
 // declarations for the properties it sets (E13). Values are read at the mode defaults; anything unknown counts as painting, as 0.1's unresolved `var()` did.
-import type { Condition, Core, EntryValue, Expr, Rule, StateInfo, ThemeModel } from "@theme-registry/refract/adapter";
-import { CORE_STATE_MEMBERS } from "@theme-registry/refract/adapter";
+import type { Condition, Core, EntryValue, Expr, Rule, StateInfo, ThemeModel } from "@refractkit/core/adapter";
+import { CORE_STATE_MEMBERS } from "@refractkit/core/adapter";
 import { selector } from "./selectors.js";
 import type { PrintedSelector } from "./selectors.js";
 

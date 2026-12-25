@@ -3,8 +3,8 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { css } from "@theme-registry/refract-css";
+import { build } from "@refractkit/core/build";
+import { css } from "@refractkit/css";
 import { deltaE, fromOklch } from "../src/colour.ts";
 import type { Rgb } from "../src/colour.ts";
 import { migrate, renamesOf } from "../src/index.ts";

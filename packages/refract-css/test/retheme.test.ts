@@ -4,7 +4,7 @@
 // element with a descendant that carries the mode attributes, per combination; colours within 0.05 dE and alpha 0.005, everything else (lengths, text) exactly.
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 import { parseSheets, resolve } from "./cascade.ts";

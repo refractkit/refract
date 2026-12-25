@@ -1,7 +1,7 @@
 {
-  "name": "@theme-registry/refract-starter",
-  "version": "0.1.66",
-  "description": "The starter theme for @theme-registry/refract (0.2): library-neutral foundations (colours, type, spacing, radii, shadows, modes, globals), no components. A theme extends it with `extends: starter`.",
+  "name": "@refractkit/starter",
+  "version": "0.2.0",
+  "description": "The starter theme for @refractkit/core (0.2): library-neutral foundations (colours, type, spacing, radii, shadows, modes, globals), no components. A theme extends it with `extends: starter`.",
   "keywords": [
     "refract",
     "design-tokens",
@@ -23,7 +23,6 @@
     "url": "https://github.com/theme-registry/refract/issues"
   },
   "homepage": "https://refract.style",
-  "private": true,
   "license": "MIT",
   "main": "./dist/index.cjs.js",
   "module": "./dist/index.esm.js",
@@ -54,14 +53,14 @@
     "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
-    "@theme-registry/refract": "workspace:*"
+    "@refractkit/core": "workspace:^"
   },
   "devDependencies": {
     "@rollup/plugin-terser": "^0.4.4",
     "@rollup/plugin-typescript": "^11.1.6",
-    "@theme-registry/refract": "workspace:*",
-    "@theme-registry/refract-css": "workspace:*",
-    "@theme-registry/refract-json": "workspace:*",
+    "@refractkit/core": "workspace:^",
+    "@refractkit/css": "workspace:^",
+    "@refractkit/json": "workspace:^",
     "@types/node": "^24",
     "rimraf": "^5.0.5",
     "rollup": "^3.29.4",

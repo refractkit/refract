@@ -3,7 +3,7 @@
 //   1. the inline script: in <head>, before the stylesheet's first use, sets `data-<prefix>-<mode>` from the stored choice (it never reads matchMedia: the binding in the sheet is what follows the OS);
 //   2. the server form: the attribute written into the HTML the server sends (the choice read from a cookie).
 // Both are plain strings the page owner copies; this module prints nothing into theme.css.
-import { modeAttributeName } from "@theme-registry/refract/adapter";
+import { modeAttributeName } from "@refractkit/core/adapter";
 
 export interface FirstPaintOptions {
   /** The theme's prefix (`df` gives `data-df-theme`); `""` prints unprefixed. */

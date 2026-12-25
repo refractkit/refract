@@ -6,8 +6,8 @@
 import { describe, expect, it } from "vitest";
 import { attempt, built } from "../src/fixture.ts";
 import type { Sheet } from "../src/fixture.ts";
-import { build } from "@theme-registry/refract/build";
-import { css } from "@theme-registry/refract-css";
+import { build } from "@refractkit/core/build";
+import { css } from "@refractkit/css";
 import { ENGINES, withPage } from "../src/index.ts";
 import { readAll, wanted } from "../src/parts-oracle.ts";
 import { delta, parent, withBrands } from "@theme-registry/adapter-conformance";

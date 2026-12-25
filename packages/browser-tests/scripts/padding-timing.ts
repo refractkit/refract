@@ -7,8 +7,8 @@
 //
 // Per set and flip: a fresh page per run; the root's mode attribute is set and the layout flushed (`offsetHeight`), timed with `performance.now()`. The first flip of a page is the "first-ever" cell, the batch average the "hot" cell; each cell
 // is the median over the pages. WebKit's clock is whole milliseconds, so the first-ever cell (one flip) reads on that grain, while the hot cell is a batch of flips timed as one interval and divided, so it resolves a fraction of a millisecond. The sets are P1 step 12's (flip-lab), exported by `@theme-registry/theme-fixtures` and read by the printer test too.
-import { build } from "@theme-registry/refract/build";
-import { css } from "@theme-registry/refract-css";
+import { build } from "@refractkit/core/build";
+import { css } from "@refractkit/css";
 import { PADDING_SETS } from "@theme-registry/theme-fixtures";
 import { ENGINES, withPage } from "../src/index.ts";
 import type { Engine } from "../src/index.ts";

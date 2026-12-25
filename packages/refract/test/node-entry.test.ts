@@ -19,9 +19,9 @@ const project = (files: Record<string, string>): string => {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
-  mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-  symlinkSync(PKG, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
-  symlinkSync(join(PKG, "..", "refract-css"), join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
+  mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+  symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "core"), "dir");
+  symlinkSync(join(PKG, "..", "refract-css"), join(dir, "node_modules", "@refractkit", "css"), "dir");
   return dir;
 };
 afterAll(() => {

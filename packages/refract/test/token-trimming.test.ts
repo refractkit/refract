@@ -252,9 +252,9 @@ describe("4. the CLI: scan, warning, summary line", () => {
       mkdirSync(dirname(join(dir, name)), { recursive: true });
       writeFileSync(join(dir, name), text);
     }
-    mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-    symlinkSync(join(PKG, "..", "refract-css"), join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
-    symlinkSync(PKG, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
+    mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+    symlinkSync(join(PKG, "..", "refract-css"), join(dir, "node_modules", "@refractkit", "css"), "dir");
+    symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "core"), "dir");
     return dir;
   };
   const run = async (cwd: string, ...argv: string[]) => {

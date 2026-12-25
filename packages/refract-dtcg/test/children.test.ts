@@ -1,7 +1,7 @@
 // Step 206b (M1.T7.S2 part b): the relatives of a theme in the export: brand-mode brands as the contexts of a `brand` modifier, islands as sets of their own, a child theme exported merged with its own layer verbatim (`own`) and `from` per token,
 // the scoped `themes` children in the parent's export, and `partial` as an overlay on the parent's export.
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { dtcg } from "../src/index.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

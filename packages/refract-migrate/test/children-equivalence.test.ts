@@ -7,8 +7,8 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { resolve } from "@theme-registry/refract/query";
+import { build } from "@refractkit/core/build";
+import { resolve } from "@refractkit/core/query";
 import { migrate } from "../src/index.ts";
 
 type Dict = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -39,7 +39,7 @@ function setup(files: Record<string, string>): string {
   writeFileSync(join(dir, "axes.json"), JSON.stringify(spec.axes));
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "acme-web", type: "module" }));
   mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-  cpSync(join(PKG, "node_modules", "@theme-registry", "refract"), join(dir, "node_modules", "@theme-registry", "refract"), { recursive: true, dereference: false, verbatimSymlinks: true });
+  cpSync(join(PKG, "node_modules", "@refractkit", "core"), join(dir, "node_modules", "@theme-registry", "refract"), { recursive: true, dereference: false, verbatimSymlinks: true });
   return dir;
 }
 const cli = (dir: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "--json", "--axes", "axes.json", "--force", ...args], { cwd: dir, encoding: "utf8" });

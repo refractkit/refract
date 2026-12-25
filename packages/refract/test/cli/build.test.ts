@@ -19,9 +19,9 @@ const project = (files: Record<string, string>, opts: { css?: boolean } = { css:
     writeFileSync(join(dir, name), text);
   }
   if (opts.css !== false) {
-    mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-    symlinkSync(CSS_PKG, join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
-    symlinkSync(PKG, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
+    mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+    symlinkSync(CSS_PKG, join(dir, "node_modules", "@refractkit", "css"), "dir");
+    symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "core"), "dir");
   }
   return dir;
 };
@@ -224,7 +224,7 @@ describe("4. an adapter instance that fails fails alone", () => {
 });
 
 describe("step 160: --only reads the whole instance list; a write that fails is one instance's message", () => {
-  const AD = (name: string, body: string) => `import { defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";\nexport default defineAdapter({ name: ${JSON.stringify(name)}, capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers" }, print: (m, c, ctx) => { ${body} } });\n`;
+  const AD = (name: string, body: string) => `import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";\nexport default defineAdapter({ name: ${JSON.stringify(name)}, capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers" }, print: (m, c, ctx) => { ${body} } });\n`;
   it("H2: --only dark keeps dark a later instance (its subfolder, ctx.first false); --only dark with ./b.js sees their clash", async () => {
     const config = JSON.stringify({ adapters: [{ use: "css" }, { use: "css", name: "dark" }] });
     const dir = project({ "refract.config.json": config, "theme.json": THEME, "package.json": '{"name":"app"}' });
@@ -304,7 +304,7 @@ describe("6. review fixes (Q768-Q773)", () => {
   });
 
   it("F11: an adapter whose print throws fails alone with adapter.failed; the other instance is written", async () => {
-    const adapter = `import { defineAdapter } from "@theme-registry/refract/adapter";\nexport default defineAdapter({ name: "thrower", capabilities: { kinds: ["color", "length", "number", "string"], cascade: "layers" }, print() { throw new Error("print failed"); } });\n`;
+    const adapter = `import { defineAdapter } from "@refractkit/core/adapter";\nexport default defineAdapter({ name: "thrower", capabilities: { kinds: ["color", "length", "number", "string"], cascade: "layers" }, print() { throw new Error("print failed"); } });\n`;
     const config = JSON.stringify({ adapters: [{ use: "css" }, { use: "./thrower.mjs", name: "thrower" }] });
     const dir = project({ "refract.config.json": config, "theme.json": THEME, "thrower.mjs": adapter, "package.json": '{"name":"app"}' });
     const r = await run(dir, "build", "--json");

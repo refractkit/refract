@@ -11,7 +11,7 @@ import { clone, isObj } from "../path.js";
 import { TOKEN_DOMAINS } from "./domains.js";
 import { fieldReader } from "./recipe-fields.js";
 import { COMPOSITION, rawVariant, readComponentRecipe, readDomainRecipe } from "./recipes.js";
-import { CORE_BANDS } from "@theme-registry/refract/build";
+import { CORE_BANDS } from "@refractkit/core/build";
 import { AliasBook, atCondition, CORE_STATES, scanStates, useBreakpoints, useContainers } from "./conditions.js";
 import type { CondOpts } from "./conditions.js";
 import type { Entry, Unread } from "./recipes.js";

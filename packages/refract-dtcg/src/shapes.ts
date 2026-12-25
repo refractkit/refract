@@ -1,6 +1,6 @@
 // The value shapes of DTCG 2025.10, in one place (Q1116, replacing Q1115): the DTCG adapter prints them, and the JSON adapter follows them (Q779).
 // `dtcgValue` returns `{ $type, $value }` or `undefined` when DTCG 2025.10 has no type for the value or the value is not valid for it; `dtcgShape` is the same conversion without the type (the JSON adapter's literal leaves).
-import type { Core, EntryValue, Expr } from "@theme-registry/refract/adapter";
+import type { Core, EntryValue, Expr } from "@refractkit/core/adapter";
 
 type Json = unknown;
 type Dict = Record<string, unknown>;

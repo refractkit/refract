@@ -1,6 +1,6 @@
 ---
 name: colors
-description: Author the `colors` slice of a refract theme — palettes as bare hex / `[r,g,b]` / extended colours, the OKLCH numeric step ladder, tonal + derivation-spec + harmony variants, and palette recipes. Also the `@theme-registry/refract/color-math` helper subpath for computing colours live in an app that match the emitted CSS. Use when writing or tuning a palette. Triggers: "add a palette", "colour steps / tonal ramp", "lighten / darken / alpha a colour", "colour harmony", "OKLCH steps", "colour math helpers".
+description: Author the `colors` slice of a refract theme — palettes as bare hex / `[r,g,b]` / extended colours, the OKLCH numeric step ladder, tonal + derivation-spec + harmony variants, and palette recipes. Also the `@refractkit/core/color-math` helper subpath for computing colours live in an app that match the emitted CSS. Use when writing or tuning a palette. Triggers: "add a palette", "colour steps / tonal ramp", "lighten / darken / alpha a colour", "colour harmony", "OKLCH steps", "colour math helpers".
 tier: core
 ---
 
@@ -100,12 +100,12 @@ or a literal. Recipe structure (states, variants, composition) is in **recipes-a
 
 ## color-math — live colours that match the CSS
 
-The same OKLCH functions refract bakes with are published at `@theme-registry/refract/color-math`,
+The same OKLCH functions refract bakes with are published at `@refractkit/core/color-math`,
 string-in / string-out, so a colour computed live in the app matches the emitted CSS variable:
 
 ```ts
 import { lighten, darken, setL, rotateHue, complement, adjust, alpha,
-         toHexColor, toOklchColor } from "@theme-registry/refract/color-math";
+         toHexColor, toOklchColor } from "@refractkit/core/color-math";
 
 lighten("#4dabf7", 10);   // shift OKLCH lightness +10
 alpha("#4dabf7", 40);     // absolute 40% opacity
@@ -132,7 +132,7 @@ refract audit --large              # relax to large-text thresholds
 Programmatic — reads a built theme, same scores as structured data:
 
 ```ts
-import { audit } from "@theme-registry/refract";
+import { audit } from "@refractkit/core";
 const { pairings, summary, ok } = audit(theme, { minWcag: "AA" });
 // each pairing: { label, fg, bg, wcagRatio, wcagLevel, apcaLc, pass } or { skipped }
 ```

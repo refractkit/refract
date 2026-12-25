@@ -49,8 +49,8 @@ export const readPackageName = (cwd: string): { name?: string } | undefined => {
 
 /** The `use` values that are a first-party adapter's short name (ADR 0010 decision 11): core's table of them, as the config check reads it. */
 export const SHORT_NAMES = ["css", "scss", "styled-components", "json", "dtcg", "react-native", "swift", "kotlin"];
-/** What an adapter name stands for, in the order it is tried: a short name is `@refractkit/<name>`, then 0.1's name; a path or a package name is itself. */
-export const adapterPackages = (use: string): string[] => (SHORT_NAMES.includes(use) ? [`@refractkit/${use}`, `@theme-registry/refract-${use}`] : [use]);
+/** What an adapter name stands for, in the order it is tried: a short name is `@refractkit/<name>`; a path or a package name is itself. */
+export const adapterPackages = (use: string): string[] => (SHORT_NAMES.includes(use) ? [`@refractkit/${use}`] : [use]);
 /** The package a person installs for an adapter: the first of `adapterPackages` (a short name is `@refractkit/<name>`), so a message's `problem` and `fix` name one spelling. */
 export const installable = (use: string): string => adapterPackages(use)[0]!;
 

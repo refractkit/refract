@@ -1,6 +1,6 @@
 // The DTCG composites (ADR 0008 decision 3, Q376; step 205): a foundation mixin whose `css` properties are exactly a composite's fields exports as that composite, one more token at the mixin's path, its members aliases to the
 // tokens the mixin reads or literal values, marked `origin: "composite"` in the profile so the importer does not create it twice (ADR 0009 decision 2). Any other mixin exports nothing here (the profile carries them, as owners).
-import type { Core, ThemeModel } from "@theme-registry/refract/adapter";
+import type { Core, ThemeModel } from "@refractkit/core/adapter";
 import { dtcgLiteral } from "./shapes.js";
 
 type Dict = Record<string, unknown>;

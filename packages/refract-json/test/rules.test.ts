@@ -3,9 +3,9 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
-import { defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
-import type { Core, Rule, ThemeModel } from "@theme-registry/refract/adapter";
+import { build } from "@refractkit/core/build";
+import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
+import type { Core, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { golden, validateSchema as validate } from "@theme-registry/theme-fixtures";
 import { json } from "../src/index.ts";
 

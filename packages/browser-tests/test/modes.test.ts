@@ -1,7 +1,7 @@
 // 130b item 3: the three-engine check on the decided sheet. For the worked example, every mode value set on the root, on one nested element and in the pairs of modes reads the build's resolved values: every colour token, and every token
 // of each other kind the theme has. The expected value is `core.entryAt(model, path, combo)`, never read back from the sheet; the engine computes the probe property through `var(--token)`, the expectation through the literal.
 import { describe, expect, it } from "vitest";
-import type { Core, EntryValue } from "@theme-registry/refract/adapter";
+import type { Core, EntryValue } from "@refractkit/core/adapter";
 import { ENGINES, withPage } from "../src/index.ts";
 import type { Page } from "../src/index.ts";
 import { pageOf, valueModes, worked } from "../src/worked.ts";

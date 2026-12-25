@@ -2,7 +2,7 @@
 
 The **DTCG adapter** for refract, 0.2, token part (experimental until M2.1). It prints a theme as a
 [DTCG 2025.10](https://www.designtokens.org/) resolver document plus token files, written against
-`@theme-registry/refract/adapter` only (the npm scope changes with the rename step).
+`@refractkit/core/adapter` only.
 
 ```ts
 // refract.config.ts

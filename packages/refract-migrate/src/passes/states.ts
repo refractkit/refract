@@ -4,7 +4,7 @@
 // later tier wins; inside a tier the entry holding more states; two entries neither holding the other tie, which is `cascade.overlap` unless the entry for both exists), and writes the entry for every set where they
 // differ: the closure core's own fix text names. Each entry written counts for the larger sets after it (one flip is one entry, 223a). What this does not close (a `has`, `within`, `at`, an axis value, a shorthand
 // against a longhand) is found and listed by the comparison of `winners.ts`, which reads the written theme.
-import { ARIA_ATTRIBUTE_STATE } from "@theme-registry/refract/build";
+import { ARIA_ATTRIBUTE_STATE } from "@refractkit/core/build";
 import { coreRank } from "./conditions.js";
 import type { AliasBook } from "./conditions.js";
 import { canon, mergeIdentical } from "./emit.js";

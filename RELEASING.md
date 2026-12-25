@@ -4,12 +4,12 @@ The monorepo publishes seven packages with [Changesets](https://github.com/chang
 
 **Six move in lockstep** (the `fixed` group):
 
-- `@theme-registry/refract` (core + CLI, incl. DTCG interop at `/dtcg`) — **stable**
-- `@theme-registry/refract-css` — **stable**
+- `@refractkit/core` (core + CLI, incl. DTCG interop at `/dtcg`) — **stable**
+- `@refractkit/css` — **stable**
 - `@theme-registry/refract-styled-components` — **stable**
 - `@theme-registry/refract-mcp` (MCP server bin) — **stable**
 - `@theme-registry/refract-scss` — **stable**
-- `@theme-registry/refract-json` — **stable**
+- `@refractkit/json` — **stable**
 
 **One versions on its own** (outside the `fixed` group):
 
@@ -21,14 +21,14 @@ It is deliberately excluded from the lockstep group: an initializer's version is
 for nothing. It takes its own `patch`/`minor` changesets, and `scripts/guard-changesets.mjs` reads the
 `fixed` list from the Changesets config so a `minor` here doesn't trip the 0.x cascade guard.
 
-It depends on `@theme-registry/refract` as a **real dependency** (not a peer), via `workspace:^`. That
+It depends on `@refractkit/core` as a **real dependency** (not a peer), via `workspace:^`. That
 matters at release time — see [Ordering](#ordering-the-initializer-follows-core) below.
 
 The private workspaces (`@theme-registry/theme-fixtures`, `@theme-registry/integration-tests`) are `private: true` and never publish.
 
 ## Ordering: the initializer follows core
 
-`create-refract-theme` calls into `@theme-registry/refract/build` (`runCreate`,
+`create-refract-theme` calls into `@refractkit/core/build` (`runCreate`,
 `promptCreateAnswers`, `rawThemeImport`). Its `workspace:^` is rewritten to `^<core version>` at
 publish time, so **it must never be published ahead of a core release carrying the API it uses** —
 installing it would resolve a core that lacks those exports and crash on first run.
@@ -104,7 +104,7 @@ Expect a `dist/css/theme.css`, `7/7 pass, 0 fail`, and — with the agent flags 
 `.mcp.json`. Confirm the resolved core is the version you just published:
 
 ```sh
-node -p "require('@theme-registry/refract/package.json').version"
+node -p "require('@refractkit/core/package.json').version"
 ```
 
 ## Versioning model (0.x)

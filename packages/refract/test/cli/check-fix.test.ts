@@ -11,20 +11,16 @@ const PKG = fileURLToPath(new URL("../..", import.meta.url));
 const CSS_PKG = join(PKG, "..", "refract-css");
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "check-fix");
 const made: string[] = [];
-/** A temp project. The core package resolves under its real name (`@theme-registry/refract`); `kit` also links the 0.2 name, `core: false` links neither (a theme that cannot import the core package). */
-const project = (files: Record<string, string>, o: { kit?: boolean; core?: boolean; sub?: string } = {}): string => {
+/** A temp project. The core package resolves under its real name (`@refractkit/core`); `core: false` links neither (a theme that cannot import the core package). */
+const project = (files: Record<string, string>, o: { core?: boolean; sub?: string } = {}): string => {
   const root = mkdtempSync(join(tmpdir(), "refract-fix-"));
   made.push(root);
   const dir = o.sub === undefined ? root : join(root, o.sub);
   mkdirSync(dir, { recursive: true });
   for (const [name, text] of Object.entries(files)) put(root, name, text);
-  mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-  symlinkSync(CSS_PKG, join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
-  if (o.core !== false) symlinkSync(PKG, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
-  if (o.kit === true) {
-    mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
-    symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "core"), "dir");
-  }
+  mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+  symlinkSync(CSS_PKG, join(dir, "node_modules", "@refractkit", "css"), "dir");
+  if (o.core !== false) symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "core"), "dir");
   return dir;
 };
 const put = (root: string, name: string, text: string): void => {
@@ -141,7 +137,7 @@ export default {
 `;
 const TS_FIXED = `// the theme
 import type { RawThemeInput } from "@refractkit/core";
-import { ref } from "@theme-registry/refract";
+import { ref } from "@refractkit/core";
 
 export default {
   colors: {
@@ -176,10 +172,20 @@ describe("2. a TS theme", () => {
   });
 
   it("adds ref to a value import of the core package, and follows const theme = {…}; export default theme", async () => {
+    const theme = `import { local } from "@refractkit/core";\nconst theme = {\n  colors: { a: "#111111", b: "colors.a" },\n};\nexport default theme;\n`;
+    const dir = project({ "refract.config.json": CONFIG, "theme.ts": theme, "package.json": '{"name":"app"}' });
+    await run(dir, "check", "--fix");
+    expect(read(dir, "theme.ts")).toBe(`import { local, ref } from "@refractkit/core";\nconst theme = {\n  colors: { a: "#111111", b: ref("colors.a") },\n};\nexport default theme;\n`);
+  });
+
+  it("an import from 0.1's package name is not the core import: ref is added from the 0.2 package, the 0.1 import is left as written", async () => {
     const theme = `import { local } from "@theme-registry/refract";\nconst theme = {\n  colors: { a: "#111111", b: "colors.a" },\n};\nexport default theme;\n`;
     const dir = project({ "refract.config.json": CONFIG, "theme.ts": theme, "package.json": '{"name":"app"}' });
     await run(dir, "check", "--fix");
-    expect(read(dir, "theme.ts")).toBe(`import { local, ref } from "@theme-registry/refract";\nconst theme = {\n  colors: { a: "#111111", b: ref("colors.a") },\n};\nexport default theme;\n`);
+    const text = read(dir, "theme.ts");
+    expect(text).toContain('import { local } from "@theme-registry/refract";');
+    expect(text).toContain('import { ref } from "@refractkit/core";');
+    expect(text).not.toMatch(/import \{[^}]*\bref\b[^}]*\} from "@theme-registry\/refract"/);
   });
 
   // two corpus files (copied to fixtures/check-fix), broken in a temp copy, come back byte for byte
@@ -197,7 +203,7 @@ describe("2. a TS theme", () => {
       }
       expect(broken).not.toBe(original);
       // the file the fix writes has the import line the broken copy lacks only when the original had none
-      const dir = project({ "refract.config.json": CONFIG, "theme.ts": broken, "package.json": '{"name":"app"}' }, { kit: true });
+      const dir = project({ "refract.config.json": CONFIG, "theme.ts": broken, "package.json": '{"name":"app"}' });
       const r = await run(dir, "check", "--fix", "--json");
       expect(envelope(r.out).result.left).toEqual([]);
       expect(read(dir, "theme.ts")).toBe(original);
@@ -329,20 +335,20 @@ export default {
   it("a name `ref` of another module: ref is imported under a free name", async () => {
     const dir = setup('import { ref } from "./other.ts";\nexport default { colors: { a: "#111111", b: "colors.a", n: ref(0) } };\n', { "other.ts": "export const ref = (n: number): string => `#${n}00000`;\n" });
     const e = envelope((await run(dir, "check", "--fix", "--json")).out);
-    expect(read(dir, "theme.ts")).toBe('import { ref } from "./other.ts";\nimport { ref as tokenRef } from "@theme-registry/refract";\nexport default { colors: { a: "#111111", b: tokenRef("colors.a"), n: ref(0) } };\n');
+    expect(read(dir, "theme.ts")).toBe('import { ref } from "./other.ts";\nimport { ref as tokenRef } from "@refractkit/core";\nexport default { colors: { a: "#111111", b: tokenRef("colors.a"), n: ref(0) } };\n');
     expect(left(e)).toEqual([]);
   });
 
   it("a const named ref, and a taken tokenRef too", async () => {
     const dir = setup('const ref = "#222222";\nfunction tokenRef() {}\nexport default { colors: { a: ref, b: "colors.a" } };\nvoid tokenRef;\n');
     await run(dir, "check", "--fix");
-    expect(read(dir, "theme.ts")).toBe('import { ref as tokenRef2 } from "@theme-registry/refract";\n\nconst ref = "#222222";\nfunction tokenRef() {}\nexport default { colors: { a: ref, b: tokenRef2("colors.a") } };\nvoid tokenRef;\n');
+    expect(read(dir, "theme.ts")).toBe('import { ref as tokenRef2 } from "@refractkit/core";\n\nconst ref = "#222222";\nfunction tokenRef() {}\nexport default { colors: { a: ref, b: tokenRef2("colors.a") } };\nvoid tokenRef;\n');
   });
 
   it("the core package's ref under another name is used as it is", async () => {
-    const dir = setup('import { ref as r } from "@theme-registry/refract";\nexport default { colors: { a: "#111111", b: "colors.a" } };\n');
+    const dir = setup('import { ref as r } from "@refractkit/core";\nexport default { colors: { a: "#111111", b: "colors.a" } };\n');
     await run(dir, "check", "--fix");
-    expect(read(dir, "theme.ts")).toBe('import { ref as r } from "@theme-registry/refract";\nexport default { colors: { a: "#111111", b: r("colors.a") } };\n');
+    expect(read(dir, "theme.ts")).toBe('import { ref as r } from "@refractkit/core";\nexport default { colors: { a: "#111111", b: r("colors.a") } };\n');
   });
 
   it("when the core package does not resolve from the file, the object form is written", async () => {
@@ -354,10 +360,10 @@ export default {
   it("the import goes after the directive and the header, before the comment attached to the first statement", async () => {
     const dir = setup('"use client";\n\n/** the theme */\nexport default { colors: { a: "#111111", b: "colors.a" } };\n');
     await run(dir, "check", "--fix");
-    expect(read(dir, "theme.ts")).toBe('"use client";\n\nimport { ref } from "@theme-registry/refract";\n\n/** the theme */\nexport default { colors: { a: "#111111", b: ref("colors.a") } };\n');
+    expect(read(dir, "theme.ts")).toBe('"use client";\n\nimport { ref } from "@refractkit/core";\n\n/** the theme */\nexport default { colors: { a: "#111111", b: ref("colors.a") } };\n');
     const dir2 = setup('// header\n\n/** the theme */\nexport default { colors: { a: "#111111", b: "colors.a" } };\n');
     await run(dir2, "check", "--fix");
-    expect(read(dir2, "theme.ts")).toBe('// header\n\nimport { ref } from "@theme-registry/refract";\n\n/** the theme */\nexport default { colors: { a: "#111111", b: ref("colors.a") } };\n');
+    expect(read(dir2, "theme.ts")).toBe('// header\n\nimport { ref } from "@refractkit/core";\n\n/** the theme */\nexport default { colors: { a: "#111111", b: ref("colors.a") } };\n');
   });
 });
 
@@ -367,7 +373,7 @@ describe("3c. line endings and a BOM", () => {
     const dir = project({ "refract.config.json": CONFIG, "theme.ts": text, "package.json": '{"name":"app"}' });
     await run(dir, "check", "--fix");
     const out = read(dir, "theme.ts");
-    expect(out).toBe(text.replace('"@refractkit/core";\r\n', '"@refractkit/core";\r\nimport { ref } from "@theme-registry/refract";\r\n').replace('"colors.a"', 'ref("colors.a")'));
+    expect(out).toBe(text.replace('"@refractkit/core";\r\n', '"@refractkit/core";\r\nimport { ref } from "@refractkit/core";\r\n').replace('"colors.a"', 'ref("colors.a")'));
     expect(out.replace(/\r\n/g, "")).not.toContain("\n");
   });
 
@@ -381,7 +387,7 @@ describe("3c. line endings and a BOM", () => {
   it("a TS file with a BOM", async () => {
     const dir = project({ "refract.config.json": CONFIG, "theme.ts": '﻿export default { colors: { a: "#111111", b: "colors.a" } };\n', "package.json": '{"name":"app"}' });
     await run(dir, "check", "--fix");
-    expect(read(dir, "theme.ts")).toBe('﻿import { ref } from "@theme-registry/refract";\n\nexport default { colors: { a: "#111111", b: ref("colors.a") } };\n');
+    expect(read(dir, "theme.ts")).toBe('﻿import { ref } from "@refractkit/core";\n\nexport default { colors: { a: "#111111", b: ref("colors.a") } };\n');
   });
 });
 
@@ -404,7 +410,7 @@ describe("4. safety", () => {
   it("the same in a TS file, checked from the edited text", async () => {
     const dir = project({ "refract.config.json": CONFIG, "theme.ts": 'export default { colors: { a: "#336699" }, components: { c: { parts: { root: { css: { color: "colors.a", width: "colors.a", background: "colors.a" } } } } } };\n', "package.json": '{"name":"app"}' });
     const e = envelope((await run(dir, "check", "--fix", "--json")).out);
-    expect(read(dir, "theme.ts")).toBe('import { ref } from "@theme-registry/refract";\n\nexport default { colors: { a: "#336699" }, components: { c: { parts: { root: { css: { color: ref("colors.a"), width: "colors.a", background: ref("colors.a") } } } } } };\n');
+    expect(read(dir, "theme.ts")).toBe('import { ref } from "@refractkit/core";\n\nexport default { colors: { a: "#336699" }, components: { c: { parts: { root: { css: { color: ref("colors.a"), width: "colors.a", background: ref("colors.a") } } } } } };\n');
     expect(left(e).map((l) => l.path)).toEqual(["components.c.parts.root.css.width"]);
     expect(files(dir).filter((f) => f.includes(".fix-"))).toEqual([]);
   });

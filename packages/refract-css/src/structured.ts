@@ -1,8 +1,8 @@
 // The structured kinds the token printer wrote nothing for until step 165 (ADR 0008 decision 3): transition, animation and gradient print as the CSS shorthand their value holds (`opacity 120ms ease`,
 // `fade-in 200ms ease`, `linear-gradient(135deg, …)`), a field that is a reference as `var()` (the keyframes name of an animation as the name, `df-fade-in`), and a keyframes token as an `@keyframes` block.
 // Read from the entry's expression (its fields' forms are `entry.fields`, core's choice) and its resolved value; nothing here derives a value.
-import type { Expr, ValueEntry } from "@theme-registry/refract/adapter";
-import { keyframesName, kebab } from "@theme-registry/refract/adapter";
+import type { Expr, ValueEntry } from "@refractkit/core/adapter";
+import { keyframesName, kebab } from "@refractkit/core/adapter";
 import { exprText, literalText, NoForm } from "./expression.js";
 import type { Names } from "./expression.js";
 import { pretty } from "./emit.js";

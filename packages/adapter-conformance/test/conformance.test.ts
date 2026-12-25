@@ -2,9 +2,9 @@
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import Color from "colorjs.io";
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import { css } from "@theme-registry/refract-css";
-import { json } from "@theme-registry/refract-json";
+import { defineAdapter } from "@refractkit/core/adapter";
+import { css } from "@refractkit/css";
+import { json } from "@refractkit/json";
 import { golden } from "@theme-registry/theme-fixtures";
 import { toy } from "@theme-registry/toy-adapter";
 import { colourDiffers, differs, lines, runTokenConformance } from "../src/index.ts";

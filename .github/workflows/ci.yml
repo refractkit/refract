@@ -46,5 +46,5 @@ jobs:
       - name: Docs check
         run: pnpm run docs:check && pnpm run docs:check:test
 
-      - name: Changeset guard (0.x is patch-only)
-        run: pnpm run guard-changesets
+      - name: Changeset guard (no minor/major on core while it is 0.x)
+        run: pnpm run guard-changesets && pnpm run guard-changesets:test

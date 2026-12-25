@@ -21,9 +21,9 @@ const project = (files: Record<string, string>): string => {
     writeFileSync(join(dir, name), text);
   }
   for (const at of [dir, ...Object.keys(files).filter((f) => f.endsWith("/package.json")).map((f) => join(dir, dirname(f)))]) {
-    mkdirSync(join(at, "node_modules", "@theme-registry"), { recursive: true });
-    symlinkSync(CSS_PKG, join(at, "node_modules", "@theme-registry", "refract-css"), "dir");
-    symlinkSync(PKG, join(at, "node_modules", "@theme-registry", "refract"), "dir");
+    mkdirSync(join(at, "node_modules", "@refractkit"), { recursive: true });
+    symlinkSync(CSS_PKG, join(at, "node_modules", "@refractkit", "css"), "dir");
+    symlinkSync(PKG, join(at, "node_modules", "@refractkit", "core"), "dir");
   }
   return dir;
 };
@@ -199,7 +199,7 @@ describe("3. adapters: [] writes types and nothing else", () => {
 
   it("without the css adapter it is an error naming the package to install; the token types are still written (the model is good) and the folder is left as it is", async () => {
     const none = project({ "refract.config.json": JSON.stringify({ adapters: [] }), "theme.json": JSON.stringify(RAW), "package.json": '{"name":"acme-ui"}', "refract/old.css": "/* old */\n" });
-    rmSync(join(none, "node_modules", "@theme-registry", "refract-css"));
+    rmSync(join(none, "node_modules", "@refractkit", "css"));
     const r = await run(none, "build");
     expect(r.code, r.out + r.err).toBe(1);
     expect(r.err).toContain("adapter.not-installed");

@@ -2,10 +2,10 @@ import terser from '@rollup/plugin-terser';
 import typescript from '@rollup/plugin-typescript';
 import external from 'rollup-plugin-peer-deps-external';
 
-// @theme-registry/refract-json, 0.2 thin path (the npm name changes with the rename step). One entry; core is a peer dependency, never bundled.
+// @refractkit/json, 0.2 thin path. One entry; core is a peer dependency, never bundled.
 export default {
   input: { index: 'src/index.ts' },
-  external: [/^@theme-registry\/refract(\/|$)/, /^@refractkit\/dtcg$/],
+  external: [/^@refractkit\/core(\/|$)/, /^@refractkit\/dtcg$/],
   output: [
     { dir: 'dist', format: 'cjs', sourcemap: false, exports: 'named', entryFileNames: '[name].cjs.js', chunkFileNames: '_[name]-[hash].cjs.js' },
     { dir: 'dist', format: 'esm', sourcemap: false, exports: 'named', entryFileNames: '[name].esm.js', chunkFileNames: '_[name]-[hash].esm.js' }

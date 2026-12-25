@@ -1,7 +1,7 @@
 // M1.T7.S5 (steps 211a, 211a-fix): an edited cell is detected and reported (ADR 0009 decision 3): `import.edited`, one per cell, with the token path, the raw path, the cell, the old and the new value.
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { dtcg } from "@refractkit/dtcg";
 import { fromDTCG } from "../src/index.ts";

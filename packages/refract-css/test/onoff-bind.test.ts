@@ -2,7 +2,7 @@
 // on `:root:not(:where([attr]))` (0,1,0), as P1 step 11 fixture 6 did; an attribute (on or `="false"`) beats it.
 import postcss from "postcss";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { css } from "../src/index.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

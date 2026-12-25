@@ -1,5 +1,5 @@
 // What the winner comparisons share (steps 223a, 241): reading a written value of the 0.2 theme, showing it, the fake entry the comparison feeds core's merge, and the longhand test.
-import type { PartEntry } from "@theme-registry/refract/query";
+import type { PartEntry } from "@refractkit/core/query";
 import { isObj } from "./path.js";
 import type { Dict } from "./types.js";
 

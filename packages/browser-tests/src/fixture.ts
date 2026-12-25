@@ -1,8 +1,8 @@
 // Fixture builders for the correctness fixtures of M1.T4.S11 (step 135a): a raw theme built with the css adapter alone, keeping the model and core the theme's print call got, and the build's messages (an error is a result here, not a throw).
-import { build } from "@theme-registry/refract/build";
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import type { Core, ThemeModel } from "@theme-registry/refract/adapter";
-import { css } from "@theme-registry/refract-css";
+import { build } from "@refractkit/core/build";
+import { defineAdapter } from "@refractkit/core/adapter";
+import type { Core, ThemeModel } from "@refractkit/core/adapter";
+import { css } from "@refractkit/css";
 
 export interface Message {
   level: string;

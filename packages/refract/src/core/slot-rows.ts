@@ -1,6 +1,6 @@
 // The token slots of the subsystems as plain rows for a tool: path, kind, unit and path hints (ADR 0008, Q1141, Q1146). Core reads the schema generically and names no domain.
-// The built-in rows are published as `schema/slots.v1.json` (`@theme-registry/refract/slots.json`, typed by `SlotRow` of `./query`), written by
-// `UPDATE_SLOTS=1 pnpm --filter @theme-registry/refract test query-slots` (never in CI) and held by a drift test.
+// The built-in rows are published as `schema/slots.v1.json` (`@refractkit/core/slots.json`, typed by `SlotRow` of `./query`), written by
+// `UPDATE_SLOTS=1 pnpm --filter @refractkit/core test query-slots` (never in CI) and held by a drift test.
 import type { Subsystem } from "./subsystem.js";
 
 /** One token slot: its path (`borders.radius`; a domain's `"*"` slot is the domain, `colors`), its kind, its unit where it names one, and its path hints. */

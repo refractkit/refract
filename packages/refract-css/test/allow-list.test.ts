@@ -6,15 +6,14 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import postcss from "postcss";
-import { describe, expect, it, vi } from "vitest";
-import { defineAdapter } from "@theme-registry/refract/adapter";
-import type { Core, ThemeModel } from "@theme-registry/refract/adapter";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { defineAdapter } from "@refractkit/core/adapter";
+import type { Core, ThemeModel } from "@refractkit/core/adapter";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 import { PREFIXED } from "../src/parts.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 /** At-rules the printer may write. `@scope` is not here (ADR 0003 decision 8: Firefox 146); `@starting-style` (Firefox 129 is above the floor of 128), `@view-transition` and the like are outside the floors. */
 export const AT_RULES = ["charset", "container", "font-face", "import", "keyframes", "layer", "media", "property", "supports"] as const;

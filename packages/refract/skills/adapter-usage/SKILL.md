@@ -6,7 +6,7 @@ tier: core
 
 # Adapter usage
 
-Core (`@theme-registry/refract`) ships **zero adapters** — that's what keeps it format-neutral.
+Core (`@refractkit/core`) ships **zero adapters** — that's what keeps it format-neutral.
 Each adapter is a **separate package** you install alongside core. Pick by target format, then
 pass a constructed adapter to `createTheme`.
 
@@ -14,10 +14,10 @@ pass a constructed adapter to `createTheme`.
 
 | Package | Factory | Emits | Choose it when |
 |---|---|---|---|
-| `@theme-registry/refract-css` | `createCssAdapter` | `:root` custom properties + recipe classes, `@media`/`@container`/`@keyframes` | Default. Framework-agnostic; runtime theming by swapping `:root`; MFE isolation via `prefix`. |
+| `@refractkit/css` | `createCssAdapter` | `:root` custom properties + recipe classes, `@media`/`@container`/`@keyframes` | Default. Framework-agnostic; runtime theming by swapping `:root`; MFE isolation via `prefix`. |
 | `@theme-registry/refract-styled-components` | `createStyledComponentsAdapter` | TS/JS modules (literal `theme` object + tree-shakeable `css` recipes + `GlobalStyle`) | React apps on styled-components ^6. No `var()`; dark lives in each recipe so it tree-shakes. |
 | `@theme-registry/refract-scss` | `createScssAdapter` | Sass `$variables` + `@use` partials + mixins/classes | A Sass build wanting compile-time `$variables`. |
-| `@theme-registry/refract-json` | `createJsonAdapter` | The full model as address-keyed JSON (refs kept beside resolved values) | Data-interchange, tooling, or feeding a non-CSS consumer. |
+| `@refractkit/json` | `createJsonAdapter` | The full model as address-keyed JSON (refs kept beside resolved values) | Data-interchange, tooling, or feeding a non-CSS consumer. |
 
 If the format you need has no adapter, you can write one — see the opt-in **adapter-scaffold**
 guide (build a standalone adapter against the public `defineAdapter` contract).
@@ -27,7 +27,7 @@ guide (build a standalone adapter against the public `defineAdapter` contract).
 Add core **and** the chosen adapter (detect the package manager from the lockfile):
 
 ```
-npm i @theme-registry/refract @theme-registry/refract-css
+npm i @refractkit/core @refractkit/css
 # styled-components target also needs the peer:
 npm i @theme-registry/refract-styled-components styled-components
 ```
@@ -39,8 +39,8 @@ format-neutral surface (`model`, `tokens`, `resolveToken(path)`, `override(parti
 whatever the adapter attaches via `extend()`:
 
 ```ts
-import { createTheme } from "@theme-registry/refract";
-import { createCssAdapter } from "@theme-registry/refract-css";
+import { createTheme } from "@refractkit/core";
+import { createCssAdapter } from "@refractkit/css";
 
 const theme = createTheme(raw, { adapter: createCssAdapter({ prefix: "acme" }) });
 theme.css;                       // full stylesheet

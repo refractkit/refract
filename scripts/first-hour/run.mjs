@@ -172,7 +172,7 @@ async function makePacks() {
     if (!existsSync(tgz[pkg.name])) throw new Error(`pack of ${pkg.name} not at ${tgz[pkg.name]}`);
   }
   // A pack of the JSON adapter depends on @refractkit/dtcg at its own version, which is not on the registry: point that dependency at the dtcg pack.
-  repackJson(tgz["@theme-registry/refract-json"], `file:${tgz["@refractkit/dtcg"]}`, tgz["@theme-registry/refract-json"]);
+  repackJson(tgz["@refractkit/json"], `file:${tgz["@refractkit/dtcg"]}`, tgz["@refractkit/json"]);
   releaseItems.push("@refractkit/dtcg is a sixth pack: the JSON adapter depends on it, so the release set (M1.T9.S18) must include it; its pack here is repacked to point at that tarball");
   const bad = [];
   for (const [name, f] of Object.entries(tgz)) {
@@ -475,7 +475,7 @@ async function fixtureHtml(fx, tgz) {
     "json adapter",
     "refract.config.ts adapters css + json; refract build",
     async () => {
-      writeFileSync(join(dir, "refract.config.ts"), `import type { RefractConfig } from "@theme-registry/refract/config";\n\nexport default {\n  adapters: [{ use: "css" }, { use: "json" }],\n} satisfies RefractConfig;\n`);
+      writeFileSync(join(dir, "refract.config.ts"), `import type { RefractConfig } from "@refractkit/core/config";\n\nexport default {\n  adapters: [{ use: "css" }, { use: "json" }],\n} satisfies RefractConfig;\n`);
       await sh("pnpm", ["exec", "refract", "build"], { cwd: dir });
       const f = join(dir, "refract", "theme.json");
       if (!existsSync(f)) throw new Error(`refract/theme.json was not written (refract has ${readdirSync(join(dir, "refract")).join(", ")})`);
@@ -575,7 +575,7 @@ async function fixtureContainer(fx, tgz) {
         cpSync(f, files[name]);
       }
       // the JSON pack's dtcg dependency points at the vendored tarball, relative to the project
-      repackJson(tgz["@theme-registry/refract-json"], `file:./vendor/${files["@refractkit/dtcg"].split("/").pop()}`, files["@theme-registry/refract-json"]);
+      repackJson(tgz["@refractkit/json"], `file:./vendor/${files["@refractkit/dtcg"].split("/").pop()}`, files["@refractkit/json"]);
       const specs = PACKAGES.filter((p) => p !== "refract-dtcg").map((p) => `./vendor/${files[JSON.parse(readFileSync(join(root, "packages", p, "package.json"), "utf8")).name].split("/").pop()}`);
       await sh("pnpm", ["add", "-D", ...specs], { cwd: dir });
       return `${specs.length} packs (and the dtcg pack), ${Object.keys(files).length} tarballs in vendor/`;

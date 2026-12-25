@@ -3,8 +3,8 @@
 // The function texts are core's: they come from building probe themes with core's own build and reading `model.derivations.functions`.
 import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
-import { build } from "@theme-registry/refract/build";
-import { defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
+import { build } from "@refractkit/core/build";
+import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 
 /** The key of a text: its length and a 32-bit FNV-1a (the same function as src/printed-hash.ts). */
 const hashOf = (text) => {

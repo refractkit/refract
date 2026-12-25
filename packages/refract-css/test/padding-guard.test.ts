@@ -3,7 +3,7 @@
 // `packages/browser-tests/scripts/padding-timing.ts`, documented in that package's README.
 import postcss from "postcss";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { PADDING_SETS } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 

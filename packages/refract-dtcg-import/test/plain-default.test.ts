@@ -2,7 +2,7 @@
 // and with `profile: true` an edit to a plain token is applied from its `$value`.
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { dtcg } from "@refractkit/dtcg";
 import { fromDTCG } from "../src/index.ts";

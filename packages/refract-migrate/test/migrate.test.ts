@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { TOKEN_DOMAINS, carry, migrate, migrateWith, orderItems, renderReport, runMigrate, themeOf } from "../src/index.ts";
 import type { Pass, ReportItem } from "../src/index.ts";
 
@@ -174,7 +174,7 @@ describe("3. the options and the input", () => {
     expect(existsSync(join(dir, "t.json"))).toBe(false);
     const ts = await run(dir, "a.json", "--out", "t.ts");
     expect(ts.code).toBe(0);
-    expect(read(dir, "t.ts")).toMatch(/^import type \{ RawThemeInput \} from "@theme-registry\/refract";\n\nexport default \{\n {2}format: 2,/);
+    expect(read(dir, "t.ts")).toMatch(/^import type \{ RawThemeInput \} from "@refractkit\/core";\n\nexport default \{\n {2}format: 2,/);
     const dflt = await run(dir, "a.json", "--format", "ts", "--force"); // the report of the run before is there
     expect(dflt.code).toBe(0);
     expect(existsSync(join(dir, "theme.ts"))).toBe(true);
@@ -238,9 +238,8 @@ describe("4. core's bin dispatches to the package", () => {
   it("refract migrate runs from a project that has the package installed", () => {
     const dir = temp({ "package.json": JSON.stringify({ name: "@acme/app", devDependencies: { "@refractkit/migrate": "*" } }), "old.json": fixture("tokens-only") });
     mkdirSync(join(dir, "node_modules/@refractkit"), { recursive: true });
-    mkdirSync(join(dir, "node_modules/@theme-registry"), { recursive: true });
     symlinkSync(PKG, join(dir, "node_modules/@refractkit/migrate"), "dir");
-    symlinkSync(join(PACKAGES, "refract"), join(dir, "node_modules/@theme-registry/refract"), "dir");
+    symlinkSync(join(PACKAGES, "refract"), join(dir, "node_modules/@refractkit/core"), "dir");
     const bin = join(PACKAGES, "refract/dist/cli/bin.js");
     const r = spawnSync(process.execPath, [bin, "migrate", "old.json", "--json"], { cwd: dir, encoding: "utf8" });
     expect(r.status, r.stderr).toBe(0);

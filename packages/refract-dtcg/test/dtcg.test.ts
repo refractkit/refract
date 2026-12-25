@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { defineAdapter, FIRST_PARTY_KINDS } from "@theme-registry/refract/adapter";
-import { build } from "@theme-registry/refract/build";
+import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
+import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { dtcg } from "../src/index.ts";
 
@@ -257,7 +257,7 @@ describe("combinations and instances", () => {
 
 describe("a build through the CLI", () => {
   const PKG = join(__dirname, "..");
-  const CORE = join(PKG, "node_modules", "@theme-registry", "refract");
+  const CORE = join(PKG, "node_modules", "@refractkit", "core");
   const made: string[] = [];
   afterAll(() => {
     for (const d of made) rmSync(d, { recursive: true, force: true });
@@ -265,9 +265,8 @@ describe("a build through the CLI", () => {
   const project = (): string => {
     const dir = mkdtempSync(join(tmpdir(), "refract-dtcg-"));
     made.push(dir);
-    mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
     mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
-    symlinkSync(CORE, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
+    symlinkSync(CORE, join(dir, "node_modules", "@refractkit", "core"), "dir");
     symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "dtcg"), "dir");
     writeFileSync(join(dir, "package.json"), '{"name":"@acme/app"}');
     writeFileSync(join(dir, "theme.json"), JSON.stringify(small()));

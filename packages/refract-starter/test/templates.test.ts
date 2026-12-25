@@ -1,7 +1,7 @@
 // M1.T8.S3b (step 190b): the five component templates build clean over the starter, as an app's `include` list names them, and follow its modes.
 import { describe, expect, it } from "vitest";
-import { build, mergeIncludes } from "@theme-registry/refract/build";
-import { css } from "@theme-registry/refract-css";
+import { build, mergeIncludes } from "@refractkit/core/build";
+import { css } from "@refractkit/css";
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -12,7 +12,7 @@ import field from "../templates/components/field.theme.ts";
 import card from "../templates/components/card.theme.ts";
 import dialog from "../templates/components/dialog.theme.ts";
 import menu from "../templates/components/menu.theme.ts";
-import type { RawThemeInclude } from "@theme-registry/refract";
+import type { RawThemeInclude } from "@refractkit/core";
 
 const files: Record<(typeof templates)[number], RawThemeInclude> = { "button.theme.ts": button, "field.theme.ts": field, "card.theme.ts": card, "dialog.theme.ts": dialog, "menu.theme.ts": menu };
 // The build API takes no `include` list: that key is read by the CLI from the config file, off disk. `mergeIncludes` is the function the CLI calls on the files it read, so the test calls it on the five modules.
@@ -44,7 +44,7 @@ describe("the starter's component templates", () => {
 
   it("the `./templates` subpath of the package resolves to the names and the folder (built entry)", () => {
     const req = createRequire(resolve(__dirname, "x.js"));
-    const built = req(req.resolve("@theme-registry/refract-starter/templates")) as { templates: string[]; templatesDir: string };
+    const built = req(req.resolve("@refractkit/starter/templates")) as { templates: string[]; templatesDir: string };
     expect(built.templates).toEqual([...templates]);
     expect(built.templatesDir).toBe(templatesDir);
   });

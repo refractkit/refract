@@ -1,7 +1,7 @@
 // The root token block (ADR 0007 decision 6, ADR 0010 decision 6): `@layer refract.tokens { :root { --<prefix>-<path>: …; } }`, every token at its defaults, in the model's path order. What a token prints as
 // comes from `core.values()` and its `form` (ADR 0008 decision 3): a plain reference is `var()`, a structured value takes its fields' forms, a value core can't know is its expression, the rest is the resolved
 // value. The number rule is the interface's: a length is kept in px and printed in its slot's unit (`entry.unit`, `model.context.rootSize`), a time is ms, a colour is `core.spell(…, "oklch")`.
-import type { Core, EntryValue, ModeInfo, ThemeModel, ValueEntry } from "@theme-registry/refract/adapter";
+import type { Core, EntryValue, ModeInfo, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
 import { exprText, literalText, NoForm } from "./expression.js";
 import { printPartRule } from "./selectors.js";
 import { emitFor, oneLine } from "./emit.js";

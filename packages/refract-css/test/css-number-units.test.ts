@@ -1,11 +1,10 @@
 // M1.T6.S24 (step 186): the CSS adapter prints the units core gave a bare number in `css` (the rule, vars, join, rounding and keyword checks are core's: packages/refract/test/css-number-units.test.ts;
 // the exhaustive table over the catalogue and UNITLESS, and the worked example's model, are packages/adapter-conformance/test/css-number-units.test.ts: they need the catalogue, which an adapter package may not import).
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
 import { css } from "../src/index.ts";
 import { cssPropertyName } from "../src/css-names.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const sheet = async (theme: R) => {

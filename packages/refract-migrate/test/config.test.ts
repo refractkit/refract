@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { LEGACY_OPTIONS, NOT_YET_ADAPTERS, NOT_YET_BAKED, legacyOption, whenOf } from "@theme-registry/refract/config";
+import { LEGACY_OPTIONS, NOT_YET_ADAPTERS, NOT_YET_BAKED, legacyOption, whenOf } from "@refractkit/core/config";
 import { themeOf } from "../src/index.ts";
 import type { ReportItem } from "../src/index.ts";
 
@@ -32,6 +32,9 @@ function project(config: string, extra: Record<string, string> = {}, pkg: unknow
   }
   mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
   for (const name of ["refract", "refract-css", "refract-json"]) symlinkSync(join(PACKAGES, name), join(dir, "node_modules", "@theme-registry", name), "dir");
+  // the 0.2 packages, which core loads the written config's adapters from
+  mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+  for (const [name, folder] of [["core", "refract"], ["css", "refract-css"], ["json", "refract-json"]] as const) symlinkSync(join(PACKAGES, folder), join(dir, "node_modules", "@refractkit", name), "dir");
   return dir;
 }
 const BASE = { "node_modules/@acme/base/package.json": JSON.stringify({ name: "@acme/base", main: "theme.json" }), "node_modules/@acme/base/theme.json": JSON.stringify({ format: 2, colors: { ink: "#111111" } }) };
@@ -52,7 +55,7 @@ describe("1. a css target, a json target and a parent", () => {
     expect(config).toContain('themes: ["./theme.json"],');
     expect(config).toContain('{ use: "css", out: "./css", banner: "/*! Acme theme */", minify: true },');
     expect(config).toContain('{ use: "json", out: "./json", modes: true },');
-    expect(config).toContain('import type { RefractConfig } from "@theme-registry/refract/config";');
+    expect(config).toContain('import type { RefractConfig } from "@refractkit/core/config";');
     const theme = JSON.parse(read(dir, "theme.json")) as Record<string, unknown>;
     expect(Object.keys(theme).slice(0, 2)).toEqual(["format", "extends"]);
     expect(theme["extends"]).toBe("@acme/base");

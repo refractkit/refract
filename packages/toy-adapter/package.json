@@ -12,10 +12,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@theme-registry/refract": "workspace:*"
+    "@refractkit/core": "workspace:^"
   },
   "devDependencies": {
-    "@theme-registry/theme-fixtures": "workspace:*",
+    "@theme-registry/theme-fixtures": "workspace:^",
     "@types/node": "^24",
     "typescript": "^5.4.2",
     "vitest": "^4.1.10"

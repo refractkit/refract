@@ -1,6 +1,6 @@
 import { createTheme, extendTheme } from "@theme-registry/refract";
 import { createCssAdapter } from "@theme-registry/refract-css";
-import { toDTCG } from "@theme-registry/refract/dtcg"; // eslint-disable-line no-restricted-imports
+import { toDTCG } from "@theme-registry/refract/dtcg";
 import { raw } from "../theme.raw";
 export const theme = createTheme(raw, { adapter: createCssAdapter({ prefix: "dt" }) });
 export const css = theme.css;

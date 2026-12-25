@@ -1,7 +1,7 @@
 {
   "name": "@refractkit/dtcg",
-  "version": "0.1.66",
-  "description": "The DTCG output adapter for @theme-registry/refract (0.2, experimental until M2.1): a DTCG 2025.10 resolver document and token files, written against the output interface.",
+  "version": "0.2.0",
+  "description": "The DTCG output adapter for @refractkit/core (0.2, experimental until M2.1): a DTCG 2025.10 resolver document and token files, written against the output interface.",
   "keywords": [
     "refract",
     "design-tokens",
@@ -48,14 +48,14 @@
     "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
-    "@theme-registry/refract": "workspace:*"
+    "@refractkit/core": "workspace:^"
   },
   "devDependencies": {
     "@rollup/plugin-terser": "^0.4.4",
     "@rollup/plugin-typescript": "^11.1.6",
-    "@theme-registry/refract": "workspace:*",
-    "@theme-registry/refract-css": "workspace:*",
-    "@theme-registry/theme-fixtures": "workspace:*",
+    "@refractkit/core": "workspace:^",
+    "@refractkit/css": "workspace:^",
+    "@theme-registry/theme-fixtures": "workspace:^",
     "@types/node": "^24",
     "rimraf": "^5.0.5",
     "rollup": "^3.29.4",

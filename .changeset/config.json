@@ -2,23 +2,16 @@
   "$schema": "https://unpkg.com/@changesets/config@3.1.4/schema.json",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [
-    [
-      "@theme-registry/refract",
-      "@theme-registry/refract-css",
-      "@theme-registry/refract-scss",
-      "@theme-registry/refract-json",
-      "@refractkit/dtcg",
-      "@refractkit/dtcg-import",
-      "@refractkit/tools",
-      "@refractkit/migrate",
-      "@theme-registry/refract-styled-components",
-      "@theme-registry/refract-mcp"
-    ]
-  ],
   "linked": [],
   "access": "public",
-  "baseBranch": "main",
+  "baseBranch": "next/0.2",
   "updateInternalDependencies": "patch",
-  "ignore": []
+  "ignore": [],
+  "___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH": {
+    "onlyUpdatePeerDependentsWhenOutOfRange": true
+  },
+  "privatePackages": {
+    "version": false,
+    "tag": false
+  }
 }

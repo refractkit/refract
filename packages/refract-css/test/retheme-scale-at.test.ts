@@ -1,6 +1,6 @@
 // M1.T7.S16 (213): `scale.at` under `retheme`. A pinned step is fixed where it is pinned and follows the seed and the ratio everywhere else, in a plain and in a live scale; the pins travel in the derivation data: `scales[..].at` and `.cells` as written, and the printed text of each pinned step in `tokens[..].cells` (a colour's cell shape).
 import { describe, expect, it } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { build } from "@refractkit/core/build";
 import { css } from "../src/index.ts";
 import { loadModule } from "./load-module.ts";
 

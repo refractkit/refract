@@ -26,10 +26,8 @@ const project = (more: Record<string, string>): string => {
     mkdirSync(dirname(join(dir, f)), { recursive: true });
     writeFileSync(join(dir, f), text);
   }
-  mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
-  symlinkSync(CSS_PKG, join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
-  symlinkSync(PKG, join(dir, "node_modules", "@theme-registry", "refract"), "dir");
   mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+  symlinkSync(CSS_PKG, join(dir, "node_modules", "@refractkit", "css"), "dir");
   symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "core"), "dir");
   return dir;
 };
@@ -81,5 +79,20 @@ describe("step 232a item 3: adapter.not-installed names one package spelling", (
     expect(m.problem).toContain("@refractkit/json");
     expect(m.fix).toContain("npm install -D @refractkit/json");
     expect(m.problem + m.fix).not.toContain("@theme-registry/refract-json");
+  });
+});
+
+describe("step 261a: an adapter is the 0.2 package or nothing", () => {
+  it("a 0.1 adapter installed alone is not the css adapter: adapter.not-installed names @refractkit/css", async () => {
+    const dir = project({});
+    rmSync(join(dir, "node_modules", "@refractkit", "css"));
+    mkdirSync(join(dir, "node_modules", "@theme-registry"), { recursive: true });
+    symlinkSync(CSS_PKG, join(dir, "node_modules", "@theme-registry", "refract-css"), "dir");
+    let out = "";
+    const code = await main(["build", "--json"], { cwd: dir, stdout: { write: (t) => (out += t) }, stderr: { write: () => undefined } });
+    expect(code).toBe(1);
+    const m = JSON.parse(out).messages.find((x: { code: string }) => x.code === "adapter.not-installed");
+    expect(m.problem).toContain("@refractkit/css");
+    expect(m.fix).toContain("npm install -D @refractkit/css");
   });
 });

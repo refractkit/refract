@@ -1,11 +1,10 @@
 // Step 208 (M1.T6.S22): the time, transition, animation, gradient and easing kinds and the reduced-motion floor, printed by the CSS adapter (ADR 0008 decision 3's kind bullets, ADR 0002 decision 13).
 // The time kind prints its computed value, a number of milliseconds (a `"0.2s"` is `200ms`, ADR 0008 decision 3); the floor's own rules are also asserted in globals-surface-motion.test.ts, this file asserts them in the printed sheet.
-import { describe, expect, it, vi } from "vitest";
-import { build } from "@theme-registry/refract/build";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
 import { canonCss } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 
-vi.mock("@refractkit/core", async () => await import("@theme-registry/refract"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const run = async (theme: R, config: R = {}) => {

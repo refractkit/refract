@@ -1,7 +1,7 @@
 // The derivation data in the shape the derivations module holds (ADR 0008 decision 6, Q261), written from core's neutral data (`model.derivations`): names through `core.variableName`, printed forms as the sheets print
 // them (the declarations `tokenBlock` and `scopeBlock` plan, so the data cannot say what the CSS does not), colours spelled as `oklch()`, layer names as the CSS layers. The golden is
 // `packages/theme-fixtures/golden/expected/css-only/derivations.json`.
-import type { Core, DerivationScale, PrintContext, ThemeModel } from "@theme-registry/refract/adapter";
+import type { Core, DerivationScale, PrintContext, ThemeModel } from "@refractkit/core/adapter";
 import { layerNames } from "./layers.js";
 import { hashOf } from "./printed-hash.js";
 import { PRINTED_MIN } from "./printed-min.js";

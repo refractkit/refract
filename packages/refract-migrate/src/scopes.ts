@@ -4,8 +4,8 @@
 // a white-label child (an unscoped entry that extends the parent and builds alone). The parent is loaded the way 0.1 read it: a package or a file, and a parent that is not a 0.2 theme is listed to migrate first.
 import { existsSync, statSync } from "node:fs";
 import { basename, isAbsolute, relative, resolve, sep } from "node:path";
-import { SELECTOR } from "@theme-registry/refract/config";
-import { resolvePackage } from "@theme-registry/refract/node";
+import { SELECTOR } from "@refractkit/core/config";
+import { resolvePackage } from "@refractkit/core/node";
 import { loadInput } from "./load.js";
 import type { OldConfig } from "./load.js";
 import { isObj } from "./path.js";
