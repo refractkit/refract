@@ -267,7 +267,7 @@ recipes, modes, generator settings included — can also be written *as* DTCG fi
 directly. Point the config at them (`raw: "./tokens/resolver.json"`), or call
 `createTheme(fromDTCGProfile(doc), { adapter })`; `toDTCG(raw, { profile: true })` and
 `refract tokens --profile` write them, `refract validate <file>` checks them. The format's JSON Schema
-ships at `schema/dtcg-profile/v1.json`.
+shipped at `schema/dtcg-profile/v1.json` in 0.1 (now `legacy/refract-0.1/schema/dtcg-profile/v1.json`).
 
 ## Package entry points
 
