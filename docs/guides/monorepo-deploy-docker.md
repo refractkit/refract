@@ -147,7 +147,8 @@ With the default setup (no `link: true`), an app has an ordinary workspace depen
 gitignored output, so a filtered install, `turbo prune` and `pnpm deploy` need nothing from Refract. The output is not
 deployed: build the app, then deploy what it built. A build inside the deployed folder cannot reach a theme by its
 workspace path, and Node does not strip types under `node_modules`, so a theme package consumed from there must be
-built before the deploy (or be `.json` or `.js`).
+built before the deploy (or be `.json` or `.js`). `pnpm deploy` copies the files the app would publish, and `refract/` is
+gitignored: if the app reads it at run time instead of bundling it, list it in the app's `files`.
 
 <a id="rule-deploy-link"></a>
 With `link: true`, `pnpm deploy` fails on the linked manifest with `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`; Refract won't
