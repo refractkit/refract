@@ -184,7 +184,7 @@ variable names: npx refract check --list=variables (or "tokens" in ./refract/man
 <a id="rule-build-trimmed"></a>
 When the build leaves tokens out of the CSS (the app reads some variables and not others), the summary says so in
 one line, `css: 412 of 640 tokens printed, 228 left out`, and `refract build --json` lists the left-out paths in
-`result.summary.themes[].trimmed`. `tokens: { keep }` or `"all"` in the theme keeps them.
+`result.summary.themes[].trimmed`. `tokens: { keep: ["colors.text"] }` or `tokens: "all"`, as an option of the CSS adapter instance, keeps them.
 
 Flags of `build`:
 

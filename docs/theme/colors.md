@@ -310,7 +310,7 @@ export default {
 }
 ```
 
-The `--acme-theme-…` lines are the same switches as before. To move the role to another palette, add `blue: { ladder: "#2563eb" }` to `colors` and change `palette: "violet"` to `palette: "blue"`; every line of the role follows. A [brand](../start/first-hour.md#a-brand-on-a-section) or a [child theme](../start/glossary.md#rule-glossary-child-theme) can do the same.
+The `--acme-theme-…` lines are the same switches as before. To move the role to another palette, add `blue: { ladder: "#2563eb" }` to `colors` and change `palette: "violet"` to `palette: "blue"`; every line of the role follows. A [brand](brands.md) or a [child theme](child-themes.md) can do the same.
 
 <!-- level: advanced personas=5,6 -->
 ## Advanced
@@ -495,7 +495,7 @@ Set the brand on any element:
 </section>
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes these colours. A [child theme](../start/glossary.md#rule-glossary-child-theme) states only the colours it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes these colours. A [child theme](child-themes.md) states only the colours it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## More
 

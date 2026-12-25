@@ -141,7 +141,6 @@ export const CODES = {
   "build.derivation-missing": code("error", "build", "derivation-missing"),
   "build.derivation-source-missing": code("error", "build", "derivation-source-missing"),
   "build.scope-empty": code("warning", "build", "scope-empty"),
-  "build.brand-rules": code("note", "build", "brand-rules"),
   "build.token-base-missing": code("error", "build", "token-base-missing"),
   "build.token-cell-twice": code("error", "build", "token-cell-twice"),
   "build.token-combination": code("error", "build", "token-combination"),

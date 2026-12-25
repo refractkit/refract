@@ -22,6 +22,10 @@ theme's tokens; it builds the same rules as `css`. See [With the starter](first-
 **Breakpoint.** A name for a minimum width (`md` is 768 px), declared under `breakpoints`. A part, a column or a stack changes
 from that width up, written by the name.
 
+<a id="rule-glossary-brand"></a>
+**Brand.** A few values a part of the page takes over from the theme, written under `brands` and set by one attribute on
+any element (`data-acme-brand="mist"`). It holds values and never a rule ([Brands](../theme/brands.md)).
+
 <a id="rule-glossary-component"></a>
 **Component.** An entry of `components`: one or more **parts**, each one element with one class
 (`acme-button`). A component with one part writes its `css` on the component itself.
@@ -33,6 +37,10 @@ theme.
 <a id="rule-glossary-child-theme"></a>
 **Child theme.** A theme file with `extends`: it states only what changes, and everything that follows from it is
 recomputed.
+
+<a id="rule-glossary-island"></a>
+**Island.** A brand or a scoped child with `route: "island"`: it prints into a file of its own, `scopes/<name>.css`,
+that you load only on the pages that use it ([Brands](../theme/brands.md#brands-that-take-their-own-file)).
 
 <a id="rule-glossary-ladder"></a>
 **Ladder.** The eleven shades of a colour, `50` to `950`, generated from its seed by `ladder`.
@@ -79,6 +87,11 @@ that follows from them out, with no compiler.
 <a id="rule-glossary-scale"></a>
 **Scale.** Named steps generated from a base: by a ratio (type sizes) or by multiples (spacing). Steps you write by hand
 (`sm: 8`) need no scale.
+
+<a id="rule-glossary-scoped"></a>
+**Scoped theme.** A child theme in the config with a `route` (`"island"` or `"mode"`): it prints its token values inside
+the theme that builds it and changes nothing structural. A child with no `route` is a theme of its own
+([Child themes](../theme/child-themes.md#what-a-scoped-child-may-change)).
 
 <a id="rule-glossary-seed"></a>
 **Seed.** A token whose value is a literal (a colour, a length, a number), or a scale's base or ratio. Everything else

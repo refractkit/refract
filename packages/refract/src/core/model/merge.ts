@@ -103,7 +103,7 @@ interface Ctx {
   root: Dict;
   additions: "note" | "error";
   /** The paths an unscoped child adds without `$new`, with the parent's names beside each. */
-  added: { path: string; siblings: string[] }[];
+  added: { path: string; siblings: string[]; unmarkable?: boolean }[];
   /** A message once per code and path: a token reaches the checks by more than one way. */
   reported: Set<string>;
   /** The name of the theme mode: where a light/dark pair's second value goes. */
@@ -601,6 +601,8 @@ function reseedKey(seed: string, p: Dict, c: Dict, out: Dict): void {
   }
 }
 
+const ADDED_REGISTRY: ReadonlySet<string> = new Set(["modes", "states", "containers"]);
+
 function mergeObj(n: ObjNode, p: Dict, c0: Dict, path: Seg[], ctx: Ctx): Dict {
   const c = "states" in n.props && "when" in n.props ? relocateTwins(p, c0, componentOf(path)) : c0;
   const out: Dict = { ...p };
@@ -623,6 +625,8 @@ function mergeObj(n: ObjNode, p: Dict, c0: Dict, path: Seg[], ctx: Ctx): Dict {
     const sub = n.props[k]?.node ?? n.opts.rest?.value;
     if (p[k] === undefined) {
       if (here.length === 2) ctx.fresh.push(at(here));
+      // a mode, a state or a container the parent lacks is an addition too (ADR 0002 lines 703-706); the grammar has no `$new` mark for them, so under `additions: "error"` the fix is the setting
+      if (ctx.route === undefined && here.length === 2 && ADDED_REGISTRY.has(String(here[0])) && !k.startsWith("$")) ctx.added.push({ path: at(here), siblings: Object.keys(p), unmarkable: true });
       noteAdded(sub, v, here, Object.keys(p), ctx);
     }
     const merged = p[k] === undefined ? copyNew(v, here, ctx) : sub === undefined ? clone(v) : mergeNode(sub, p[k], v, here, ctx);
@@ -1004,12 +1008,12 @@ function reportAdditions(ctx: Ctx): void {
     const found = a.siblings.find((s) => norm(s) === norm(last)) ?? near(last, a.siblings)[0];
     return found === undefined ? undefined : `${a.path.slice(0, a.path.length - last.length)}${found}`;
   };
-  const fix = (x: string | undefined): string => (x !== undefined ? `fix the name (did you mean ${x}?), or mark it $new: true` : "mark it $new: true if it is meant, or check the name");
+  const fix = (x: string | undefined, unmarkable = false): string => (unmarkable ? 'a mode, a state or a container has no $new mark: write it in the parent, or set additions: "note" on this theme\'s entry' : x !== undefined ? `fix the name (did you mean ${x}?), or mark it $new: true` : "mark it $new: true if it is meant, or check the name");
   const error = ctx.additions === "error";
   for (const a of ctx.added) {
     const like = nearTo(a);
     if (!error && like === undefined) continue;
-    const m = msg("merge.addition", a.path, like === undefined ? `adds ${a.path}, which the parent does not have` : `adds ${a.path}; the parent has ${like}`, fix(like));
+    const m = msg("merge.addition", a.path, like === undefined ? `adds ${a.path}, which the parent does not have` : `adds ${a.path}; the parent has ${like}`, fix(like, a.unmarkable === true));
     ctx.messages.push(error ? { ...m, level: "error" } : m);
   }
   if (!error && ctx.added.length > 0) {
@@ -1066,6 +1070,14 @@ function mergeWith(parent: object, child: object, options: MergeOptions, route: 
       else merged["states"] = clone(P["states"]);
     }
   }
+  // the widths and the unit of the page are its own (ADR 0003 decision 7: a brand refuses them; ADR 0002 decision 12): a media query can't read a variable, so a scoped child may not change them
+  if (route === "island" || route === "mode")
+    for (const key of ["breakpoints", "rootSize", "queryUnit"]) {
+      if (C[key] === undefined) continue;
+      ctx.messages.push(msg("merge.scoped-structure", key, `${route === "island" ? "the island" : "the brand-mode child"}${options.name !== undefined ? ` ${options.name}` : ""} can't write ${key}: a media query or a length unit can't read a variable, so the page's widths and unit are the parent's`, "move the change to the parent theme, or remove route to make this child an unscoped child (white-label) with a sheet of its own"));
+      if (P[key] === undefined) delete merged[key];
+      else merged[key] = clone(P[key]);
+    }
   checkRemoved(P, merged, options.grammar, ctx.messages);
   if (route === "island" || route === "mode") pageWideEntries(root, P, merged, ctx);
   if (route !== undefined && isPlain(C["containers"])) containerSizes(P, C, route, ctx);

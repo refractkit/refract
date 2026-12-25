@@ -432,7 +432,7 @@ The OS rule holds the reduced values:
 
 ### A faster brand
 
-A [brand](../start/first-hour.md#a-brand-on-a-section) sets values only. `snappy` shortens the durations, and every animation that reads them follows. An animation is a whole value that a brand replaces, so `fade-in-slow` is written out again with its own duration. A keyframes token cannot be set in a brand.
+A [brand](brands.md) sets values only. `snappy` shortens the durations, and every animation that reads them follows. An animation is a whole value that a brand replaces, so `fade-in-slow` is written out again with its own duration. A keyframes token cannot be set in a brand.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -512,7 +512,7 @@ export default {
 }
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes these tokens; a `linear()` spring and `steps()` have no standard DTCG form, so the plain DTCG output leaves them out, and the adapter written as `{ use: "dtcg", profile: true }` keeps them in Refract's own profile. A [child theme](../start/glossary.md#rule-glossary-child-theme) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes these tokens; a `linear()` spring and `steps()` have no standard DTCG form, so the plain DTCG output leaves them out, and the adapter written as `{ use: "dtcg", profile: true }` keeps them in Refract's own profile. A [child theme](child-themes.md) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## More
 

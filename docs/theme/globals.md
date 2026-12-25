@@ -441,7 +441,7 @@ p {
 
 ### A brand that repaints the page
 
-A [brand](../start/first-hour.md#a-brand-on-a-section) sets values only. The surface rule also prints on every brand's scope element, so a brand that re-values the colours repaints its own section, text and background, with no rule of its own. The link reads its colours by `ref()`, so it follows the brand too.
+A [brand](brands.md) sets values only. The surface rule also prints on every brand's scope element, so a brand that re-values the colours repaints its own section, text and background, with no rule of its own. The link reads its colours by `ref()`, so it follows the brand too.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -482,7 +482,7 @@ export default {
 <section data-acme-brand="ocean">Ocean text on an ocean background, and an ocean link.</section>
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes the tokens that globals read. A [child theme](../start/glossary.md#rule-glossary-child-theme) states only the values it changes, such as one declaration of one element, and everything else of the element stays. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes the tokens that globals read. A [child theme](child-themes.md) states only the values it changes, such as one declaration of one element, and everything else of the element stays. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## More
 

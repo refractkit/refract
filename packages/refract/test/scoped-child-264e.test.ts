@@ -1,0 +1,132 @@
+// Fix round 1 of step 264e: a scoped child (route island or mode) built from the parent's config. The ADR lines each test quotes are the rule it holds.
+import { describe, expect, it } from "vitest";
+import { build } from "../src/build";
+import type { BuildResult } from "../src/build";
+import type { RefractConfig } from "../src/config";
+
+type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const parent: R = {
+  format: 2,
+  breakpoints: { md: 768 },
+  colors: { ink: "#111111", paper: "#ffffff" },
+  components: { box: { parts: { root: { css: { color: "#111111" } } }, axes: { size: { sm: { css: { padding: 2 } } } } } },
+  globals: { themeSurface: { color: "#111111", background: "#ffffff" } },
+};
+const ROUTES = ["island", "mode"] as const;
+/** The parent builds the scoped child named `kid`, as the CLI does (the child is a `themes` entry with a route). */
+const withChild = (route: "island" | "mode", own: R, config: R = {}): Promise<BuildResult> => {
+  const kid = { format: 2, extends: parent, ...own };
+  return build(parent as never, { prefix: "df", adapters: [], themes: [{ name: "main", theme: parent }, { name: "kid", theme: kid, route, ...(route === "mode" && { selector: ".kid" }) }], ...config } as unknown as RefractConfig, { theme: "main" } as never);
+};
+const found = (r: BuildResult, code: string) => r.messages.filter((m) => m.code === code);
+
+describe("C1: a scoped child's rule changes that do not print are a build.not-yet warning (ADR 0010 decision 8, line 529: changed rules come with the island rule carrier; ADR 0001 decision 9)", () => {
+  for (const route of ROUTES)
+    it(`${route}: a changed component and a changed global are one warning that names both paths`, async () => {
+      const r = await withChild(route, { components: { box: { parts: { root: { css: { color: "#222222" } } } } }, globals: { themeSurface: { color: "#222222", background: "#ffffff" } } });
+      const w = found(r, "build.not-yet").filter((m) => m.path.startsWith("themes["));
+      expect(w).toHaveLength(1);
+      expect(w[0]!.level).toBe("warning");
+      expect(w[0]!.problem).toContain("components.box");
+      expect(w[0]!.problem).toContain("globals.themeSurface");
+      expect(found(r, "build.brand-rules")).toEqual([]);
+    });
+  for (const route of ROUTES)
+    it(`${route}: a child that changes tokens only has no not-yet warning`, async () => {
+      const r = await withChild(route, { colors: { ink: "#222222" } });
+      expect(found(r, "build.not-yet")).toEqual([]);
+    });
+  it("check --strict (the strict option) raises it to an error, as for the other not-yet keys", async () => {
+    const kid = { format: 2, extends: parent, components: { box: { parts: { root: { css: { color: "#222222" } } } } } };
+    const r = await build(parent as never, { prefix: "df", adapters: [], themes: [{ name: "main", theme: parent }, { name: "kid", theme: kid, route: "island" }] } as unknown as RefractConfig, { theme: "main", strict: true } as never);
+    expect(found(r, "build.not-yet").map((m) => m.level)).toEqual(["error"]);
+  });
+});
+
+describe("C3: a route child writing breakpoints, rootSize or queryUnit is refused as a brand is (ADR 0003 decision 7, ADR 0002 decision 12)", () => {
+  for (const route of ROUTES)
+    for (const own of [{ breakpoints: { md: 800 } }, { rootSize: 10 }, { queryUnit: "em" }])
+      it(`${route}: ${Object.keys(own)[0]} is merge.scoped-structure at the key`, async () => {
+        const r = await withChild(route, { colors: { ink: "#222222" }, ...own });
+        const m = found(r, "merge.scoped-structure").filter((x) => x.path === Object.keys(own)[0]);
+        expect(m).toHaveLength(1);
+        expect(m[0]!.level).toBe("error");
+        expect(m[0]!.fix).toContain("white-label");
+      });
+});
+
+describe("C4: a route child adding a component, a part, an axis or an axis value is refused (ADR 0005 line 606: scopes may change rules but never add parts or axes; ADR 0003 line 652)", () => {
+  for (const route of ROUTES) {
+    it(`${route}: a new component, part, axis and axis value, each at its path`, async () => {
+      const r = await withChild(route, {
+        components: { box: { parts: { icon: { css: { margin: 1 } } }, axes: { size: { lg: { css: { padding: 6 } } }, tone: { a: { css: { margin: 1 } } } } }, badge: { css: { margin: 1 } } },
+      });
+      const paths = found(r, "merge.scoped-structure").map((m) => m.path).sort();
+      expect(paths).toEqual(["components.badge", "components.box.axes.size.lg", "components.box.axes.tone", "components.box.axes.tone.a", "components.box.parts.icon"].sort());
+    });
+    it(`${route}: a changed declaration of an existing part is not an addition`, async () => {
+      const r = await withChild(route, { components: { box: { parts: { root: { css: { color: "#222222" } } } } } });
+      expect(found(r, "merge.scoped-structure")).toEqual([]);
+    });
+  }
+});
+
+describe("C5: additions: error and the additions note also cover new containers, modes and states (ADR 0002 lines 703-706, Q463, Q469)", () => {
+  const base: R = { format: 2, colors: { ink: "#111111" }, modes: { tone: ["a", "b"] }, states: { busy: [{ aria: "busy" }] }, containers: { $sizes: { sm: 280 }, card: {} } };
+  const child = (own: R): R => ({ format: 2, extends: base, ...own });
+  const cases: [string, R, string][] = [
+    ["a mode", { modes: { dens: ["x", "y"] } }, "modes.dens"],
+    ["a state", { states: { fresh: [{ data: "fresh" }] } }, "states.fresh"],
+    ["a container", { containers: { panel: {} } }, "containers.panel"],
+  ];
+  for (const [what, own, path] of cases) {
+    it(`${what}: an error under additions: "error", at ${path}`, async () => {
+      const r = await build(child(own) as never, { prefix: "df", adapters: [], additions: "error" } as unknown as RefractConfig);
+      const m = found(r, "merge.addition");
+      expect(m.map((x) => [x.level, x.path])).toEqual([["error", path]]);
+    });
+    it(`${what}: counted in the merge.additions note by default`, async () => {
+      const r = await build(child(own) as never, { prefix: "df", adapters: [] } as unknown as RefractConfig);
+      expect(found(r, "merge.additions").map((x) => x.problem)).toEqual([expect.stringContaining(path)]);
+      expect(r.messages.filter((x) => x.level === "error")).toEqual([]);
+    });
+  }
+  it("a change to an existing mode, state or container is not an addition", async () => {
+    const r = await build(child({ states: { busy: [{ data: "working" }] } }) as never, { prefix: "df", adapters: [], additions: "error" } as unknown as RefractConfig);
+    expect(found(r, "merge.addition")).toEqual([]);
+  });
+});
+
+describe("round 2: removals, names the parent lacks, and the child's file (ADR 0005 lines 606-609)", () => {
+  for (const route of ROUTES) {
+    it(`${route}: removing a part or an axis value is refused like adding one (S1)`, async () => {
+      const rich: R = { ...parent, components: { box: { parts: { root: { css: { color: "#111111" } }, icon: { css: { margin: 1 } } }, axes: { size: { sm: { css: { padding: 2 } }, md: { css: { padding: 3 } } } } } } };
+      const kid = { format: 2, extends: rich, components: { box: { parts: { icon: null }, axes: { size: { sm: null } } } } };
+      const r = await build(rich as never, { prefix: "df", adapters: [], themes: [{ name: "main", theme: rich }, { name: "kid", theme: kid, route, ...(route === "mode" && { selector: ".kid" }) }] } as unknown as RefractConfig, { theme: "main" } as never);
+      const paths = found(r, "merge.scoped-structure").map((m) => m.path);
+      expect(paths).toContain("components.box.parts.icon");
+      expect(paths).toContain("components.box.axes.size.sm");
+      expect(found(r, "merge.scoped-structure").every((m) => m.problem.includes("removes"))).toBe(true);
+    });
+    it(`${route}: a component the parent lacks is refused once and is not in the rule-change warning (S2)`, async () => {
+      const r = await withChild(route, { components: { box: { parts: { root: { css: { color: "#222222" } } } }, badge: { css: { margin: 1 } } } });
+      expect(found(r, "merge.scoped-structure").map((m) => m.path)).toEqual(["components.badge"]);
+      const w = found(r, "build.not-yet").filter((m) => m.path.startsWith("themes["));
+      expect(w[0]!.problem).toContain("components.box");
+      expect(w[0]!.problem).not.toContain("components.badge");
+      expect(w[0]!.problem).toContain("changes 1 rule of its parent (components.box), which is printed nowhere");
+    });
+  }
+  it("the new messages name the child's own file (S3)", async () => {
+    const kid = { format: 2, extends: parent, breakpoints: { md: 800 }, components: { box: { axes: { size: { lg: { css: { padding: 6 } } } } } } };
+    const calm = { format: 2, extends: parent, components: { box: { parts: { root: { css: { color: "#222222" } } } } } };
+    const cfg = { prefix: "df", adapters: [], themes: [{ name: "main", theme: parent }, { name: "kid", theme: "./kid.ts", route: "island" }] } as unknown as RefractConfig;
+    const r = await build(parent as never, cfg, { theme: "main", scoped: { kid: { raw: kid, file: "kid.ts" } }, file: "theme.ts" } as never);
+    const m = r.messages.filter((x) => x.code === "merge.scoped-structure");
+    expect(m.length).toBeGreaterThan(0);
+    for (const x of m) expect(x.file, x.path).toBe("kid.ts");
+    const r2 = await build(parent as never, cfg, { theme: "main", scoped: { kid: { raw: calm, file: "kid.ts" } }, file: "theme.ts" } as never);
+    const w = r2.messages.filter((x) => x.code === "build.not-yet" && x.path.startsWith("themes["));
+    expect(w.map((x) => x.file)).toEqual(["kid.ts"]);
+  });
+});

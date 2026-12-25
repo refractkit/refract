@@ -154,14 +154,14 @@ describe("include", () => {
     expect(readFileSync(join(dir, "refract", "theme.css"), "utf8")).toMatch(/\.x-card\b/);
   });
   it("Q1045: an island's own include is merged into it, not dropped; Q1044: its include repeating a parent's include is a duplicate naming both files", async () => {
-    const dir = project(scopedFiles(["./menu.mjs"], { "menu.mjs": mod(MENU) }));
+    const dir = project(scopedFiles(["./menu.mjs"], { "menu.mjs": mod({ components: { button: { css: { margin: 0 } } } }) }));
     const e = env((await run(dir, "build", "--json")).out);
     expect(e["result"].summary.themes[0].includes).toEqual(["cards.mjs"]);
     expect(e["messages"].filter((m: R) => m["level"] === "error")).toEqual([]);
     expect(JSON.stringify(e)).not.toContain("include-duplicate");
     // the island's include reached the island: an error inside it names the include file (what an island prints is reported as today, `css.not-yet`)
-    const bad = env((await run(project(scopedFiles(["./menu.mjs"], { "menu.mjs": mod({ components: { menu: { css: { color: { ref: "colors.zzz" } } } } }) })), "build", "--json")).out);
-    expect(bad["messages"].find((m: R) => m["level"] === "error")).toMatchObject({ file: "menu.mjs", path: expect.stringContaining("components.menu") });
+    const bad = env((await run(project(scopedFiles(["./menu.mjs"], { "menu.mjs": mod({ components: { button: { css: { color: { ref: "colors.zzz" } } } } }) })), "build", "--json")).out);
+    expect(bad["messages"].find((m: R) => m["level"] === "error")).toMatchObject({ file: "menu.mjs", path: expect.stringContaining("components.button") });
     const dup = env((await run(project(scopedFiles(["./cards2.mjs"], { "cards2.mjs": mod(CARD) })), "build", "--json")).out);
     const m = dup["messages"].find((x: R) => x["code"] === "config.include-duplicate");
     expect(m).toMatchObject({ path: "components.card", file: "cards2.mjs", sources: [{ theme: "cards.mjs" }] });

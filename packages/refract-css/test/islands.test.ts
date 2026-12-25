@@ -53,12 +53,10 @@ describe("scopes/blue.css against the golden's (the worked example's island)", (
     expect(text).not.toMatch(/--df-brand-/);
     expect(text).toContain("@layer refract.scopes.d1 {");
   });
-  it("the island's component rules are a note, once: they have no carrier yet (step 162 Open 2); the page colour of its scope element is printed", async () => {
+  it("the adapter reports nothing about the island's component rules (the core says it once, as build.not-yet, when the island changes one); the page colour of its scope element is printed", async () => {
     const r = await built();
-    const n = r.messages.filter((m) => m.code === "css.not-yet" && m.path === "brands.blue");
-    expect(n.map((m) => m.level)).toEqual(["note"]);
-    expect(n[0]!.problem).toContain("no carrier");
-    expect(n[0]!.problem).toContain("page colour");
+    expect(r.messages.filter((m) => m.code === "css.not-yet" && m.path === "brands.blue")).toEqual([]);
+    expect(files(r)["scopes/blue.css"]).toContain("--df-color-surface");
   });
   it("bytes of the island file: raw and gzip (reported)", async () => {
     const text = files(await built())["scopes/blue.css"]!;

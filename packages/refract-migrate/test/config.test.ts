@@ -186,8 +186,6 @@ describe("3. every 0.1 option is rewritten or listed with core's table", () => {
     const configDone = (key: string): boolean => items.some((i) => i.kind === "done" && i.path === "config" && i.entries.includes(`${key}: ${rowOf("config", key).now}`));
     // ThemeConfig
     expect(theme["extends"]).toBe("./base.json"); // parent
-    expect(theme["queryUnit"]).toBe("em"); // media.unit
-    expect(theme["rootSize"]).toBe(18); // baseFontSize
     expect(read(dir, "migrate-report.md")).toContain("shades follow modes: yes (config)"); // shadesFollowModes
     expect(items.some((i) => i.path === "scope")).toBe(false); // scope is placed in the themes list (step 219)
     expect(config).toContain('{ name: "brand-x", theme: "./theme.json", route: "mode", selector: ".brand-x" },');
@@ -223,8 +221,25 @@ describe("3. every 0.1 option is rewritten or listed with core's table", () => {
     for (const k of ["refs", "indent"]) expect(done(3, "adapter", k), `json ${k}`).toBe(true);
     expect(config).toContain('{ use: "json", out: "./json", modes: true },');
     expect(config).toContain('prefix: "acme",'); // the prefix of every target
+    // a scoped child may not write queryUnit or rootSize in 0.2 (ADR 0003 decision 7): they are not written into it, and the report lists the decision; the project builds
+    expect(theme["queryUnit"]).toBeUndefined();
+    expect(theme["rootSize"]).toBeUndefined();
+    expect(items.find((i) => i.kind === "config" && i.path === "queryUnit" && i.entries.includes('queryUnit: "em"'))?.what).toContain("are not written".slice(0, 0) + "not written into the child");
+    expect(items.find((i) => i.kind === "config" && i.path === "rootSize")?.entries).toEqual(["rootSize: 18"]);
     ok(buildIn(dir));
     expect(existsSync(join(dir, "dist/css/theme.css"))).toBe(true);
+  });
+
+  it("round 2 F1: a scope whose raw theme writes breakpoints migrates without them, lists them as a decision, and the project builds", () => {
+    const dir = project("scope-attr.config.ts", { "node_modules/@acme/base/package.json": JSON.stringify({ name: "@acme/base", main: "theme.json" }), "node_modules/@acme/base/theme.json": JSON.stringify({ format: 2, breakpoints: { md: 768 }, colors: { ink: "#111111" } }) });
+    writeFileSync(join(dir, "scope-attr.config.ts"), `import { defineConfig } from "@theme-registry/refract/build";\nimport { createCssAdapter } from "@theme-registry/refract-css";\nexport default defineConfig({ parent: "@acme/base", scope: ".promo", baseFontSize: 18, media: { unit: "em" }, raw: { breakpoints: { md: 800 }, colors: { ink: "#2255aa" } }, targets: [{ adapter: createCssAdapter({ prefix: "df", layer: true, colorFormat: "oklch" }), outDir: "dist" }] });\n`);
+    const r = migrate(dir, "scope-attr.config.ts");
+    ok(r);
+    const items = itemsOf(r.stdout);
+    expect(JSON.parse(read(dir, "theme.json"))["breakpoints"]).toBeUndefined();
+    for (const k of ["breakpoints", "queryUnit", "rootSize"]) expect(items.some((i) => i.kind === "config" && i.path === k), k).toBe(true);
+    expect(items.find((i) => i.path === "breakpoints")?.entries).toEqual(['breakpoints: {"md":800}']);
+    ok(buildIn(dir));
   });
 
   it("targets that disagree on a prefix: each css instance carries its own, listed; a banner: true is the text of the package.json nearest the outDir", () => {
@@ -454,8 +469,8 @@ describe("6. scopes and child configs (steps 219, review Q1244-Q1248)", () => {
     expect(report.indexOf("promo changes rules")).toBeGreaterThan(report.indexOf("## Not built yet"));
     const built = buildIn(dir, "--json");
     ok(built);
-    // core says the brand's rule changes have no carrier yet, and the gap is pinned: the rule is not in the CSS
-    expect((JSON.parse(built.stdout) as { messages: { code: string; level: string; problem: string }[] }).messages).toContainEqual(expect.objectContaining({ code: "build.brand-rules", level: "note", problem: expect.stringContaining("brand promo changes 1 rule") }));
+    // core warns (build.not-yet) that the brand's rule changes have no carrier yet, and the gap is pinned: the rule is not in the CSS
+    expect((JSON.parse(built.stdout) as { messages: { code: string; level: string; problem: string }[] }).messages).toContainEqual(expect.objectContaining({ code: "build.not-yet", level: "warning", problem: expect.stringContaining("brand-mode child promo changes 1 rule") }));
     const css = read(dir, "dist/theme.css");
     expect(css).toContain("display: block");
     expect(css).not.toContain("inline-flex");

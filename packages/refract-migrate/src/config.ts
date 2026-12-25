@@ -60,6 +60,8 @@ export interface ThemeKeys {
   extends?: string;
   queryUnit?: "em" | "rem";
   rootSize?: number;
+  /** The theme is a scoped child (a route): it may not write queryUnit, rootSize or breakpoints. */
+  scopedChild?: true;
   reducedMotion?: true | "scoped";
   keep?: string[];
   /** A target named its classes with `naming` (shortNames() or a className hook): the names 0.1 printed are not the defaults (step 222b). */
@@ -250,6 +252,18 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   else if (config["scope"] !== undefined)
     items.push(item("unmigrated", "scope", file, sc === undefined ? "the config's scope is not a selector string or { selector, isolate }" : !OLD_SCOPE_SELECTOR.test(sc.selector) ? `0.1 would not have built the scope ${JSON.stringify(sc.selector)}: a scope is one compound selector with no space, comma or combinator, and no :where()` : "0.1 would not have built this scope: a scope needs the parent it is written against", row("config", "scope")?.now ?? "rewrite it by hand"));
   const unscopedChild = plan?.unscoped === true;
+  // a scoped child (a mode or island route) may not write the page's unit, root size or breakpoints (ADR 0003 decision 7; core refuses it, merge.scoped-structure): they are not written into it, and the report lists each as a decision
+  if (plan !== undefined && !unscopedChild) {
+    theme.scopedChild = true;
+    for (const k of ["queryUnit", "rootSize"] as const) {
+      if (theme[k] === undefined) continue;
+      const v = JSON.stringify(theme[k]);
+      delete theme[k];
+      const at = configDone.findIndex((e) => e.startsWith(`${k}: `));
+      if (at >= 0) configDone.splice(at, 1);
+      items.push(item("config", k, file, `0.1 let the scope's theme set the page's ${k === "queryUnit" ? "media unit" : "root size"}; a scoped child in 0.2 may not (${k === "queryUnit" ? "a media query can't read a variable" : "lengths in the child follow the parent's root size, so a different one would not apply"}), so ${k} ${v} is not written into the child`, "write it in the parent theme, where it applies to the whole page, or make the scope a theme of its own (no route)", [`${k}: ${v}`]));
+    }
+  }
   for (const k of Object.keys(config)) if (!KNOWN_CONFIG.includes(k)) items.push(item("unmigrated", k, file, `the 0.1 config key ${k} is not in core's table of 0.1 options`, "rewrite it by hand: it is not copied"));
 
   // ---- targets -> adapter instances (Q1220)
@@ -641,6 +655,7 @@ export function withConfigKeys(raw: Dict, t0: ThemeKeys, items: ReportItem[], fi
     } else listed.push({ name: String(n), why: r.why });
   }
   const t: ThemeKeys = { ...t0 };
+  const skip = new Set<string>();
   if (keptNames.length === 0) delete t.keep;
   else t.keep = keptNames;
   const out: Dict = {};
@@ -665,9 +680,13 @@ export function withConfigKeys(raw: Dict, t0: ThemeKeys, items: ReportItem[], fi
     if (has(k)) items.push(item("unmigrated", k, file, `the config's ${k === "extends" ? "parent" : k === "queryUnit" ? "media.unit" : "baseFontSize"} (${JSON.stringify(v)}) is not written: the theme already has ${k}`, `merge them by hand: write ${k} once in the theme`));
     else put(k, v);
   }
+  if (t.scopedChild === true && has("breakpoints")) {
+    items.push(item("config", "breakpoints", file, "the scope's theme wrote breakpoints; a scoped child in 0.2 may not (a media query can't read a variable), so they are not written into the child", "write them in the parent theme, where they apply to the whole page, or make the scope a theme of its own (no route)", [`breakpoints: ${JSON.stringify(raw["breakpoints"])}`]));
+    skip.add("breakpoints");
+  }
   const keepAt = (u: unknown): boolean => isObj(u) && !Object.prototype.hasOwnProperty.call(u, "keep");
   for (const [k, v] of Object.entries(raw)) {
-    if (k === "format") continue;
+    if (k === "format" || skip.has(k)) continue;
     put(k, k === "utilities" && t.keep !== undefined && keepAt(v) ? { ...(v as Dict), keep: t.keep } : k === "modes" && themeMode !== undefined && isObj(v) ? { theme: themeMode, ...v } : v);
   }
   const keepCount = (t0.keep ?? []).length;

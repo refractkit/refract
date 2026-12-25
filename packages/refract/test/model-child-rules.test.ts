@@ -113,9 +113,11 @@ describe("93a: additions are visible (Q463, Q500, Q469)", () => {
     expect(r.messages).toEqual([]);
     expect(r.markers.map((m) => [m.path, m.mark])).toEqual([["colors.sky", "$new"], ["components.badge", "$new"]]);
   });
-  it("a path the grammar has no mark for (a breakpoint, a state alias) is not an addition: nothing could mark it", () => {
-    const r = merge(theme({ breakpoints: { md: 768 }, states: { busy: [{ aria: "busy" }] } }), theme({ breakpoints: { lg: 1024 }, states: { open: [{ data: "open" }] } }));
-    expect(r.messages).toEqual([]);
+  it("a breakpoint is not an addition (nothing could mark it); a state, a mode or a container the parent lacks is (ADR 0002 lines 703-706), counted in the summary and unmarkable", () => {
+    expect(merge(theme({ breakpoints: { md: 768 } }), theme({ breakpoints: { lg: 1024 } })).messages).toEqual([]);
+    const r = merge(theme({ states: { busy: [{ aria: "busy" }] } }), theme({ states: { open: [{ data: "open" }] } }));
+    expect(r.messages.map((m) => [m.code, m.level])).toEqual([["merge.additions", "note"]]);
+    expect(r.messages[0]!.problem).toContain("states.open");
   });
   it("a near name gets its own note, naming the parent's name; the summary still counts it", () => {
     const r = merge(parent, theme({ colors: { barnd: "#166534", accent: "#0ea5e9" } }));
@@ -315,7 +317,7 @@ describe("93b: containers and sizes are a white-label child's to add, remove and
     const p = theme({ ...parent, components: { tile: { parts: { root: { container: true, at: { "@card/md": { css: { gap: 8 } } } } } } } });
     const added = merge(p, theme({ containers: { $sizes: { lg: 640 }, rail: {} } }));
     expect(added.theme["containers"]).toEqual({ $sizes: { sm: 280, md: 440, lg: 640 }, card: {}, rail: {} });
-    expect(added.messages).toEqual([]);
+    expect(added.messages.map((m) => m.code)).toEqual(["merge.additions"]); // the new container is an addition; a size is not
     expect(merge(p, theme({ containers: { $sizes: { sm: null } } })).messages).toEqual([]);
     const removed = merge(p, theme({ containers: { $sizes: { md: null } } }));
     expect(removed.messages.map((m) => [m.code, m.level])).toEqual([["merge.removed-read", "error"]]);

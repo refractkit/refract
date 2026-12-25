@@ -43,25 +43,25 @@ A key is either a part of the design (what the values are) or a setting (how the
 | `components` | the classes and attributes your markup uses, built from the tokens above | [Components](components.md) |
 | `globals` | the reset and other rules on plain elements | [Globals](globals.md) |
 | `modes` | switches that swap values, such as `theme` (light and dark) or `density` | [Modes](modes.md) |
-| `brands` | a few values on top of the theme, set on any element | |
+| `brands` | a few values on top of the theme, set on any element | [Brands](brands.md) |
 | `states` | extra states a part can have | [States](states.md) |
 | `containers` | container sizes a part can read | [Containers](containers.md) |
 | `utilities` | utility classes (not built in this release) | [Utilities](utilities.md) |
 | `presets` | a headless library's states (not built in this release) | [Presets](presets.md) |
 
-The settings, which no page of their own describes:
+The settings. `extends` and `external` are taught on [Child themes](child-themes.md), and the rest are described in this table:
 
 | Key | What it does |
 | --- | --- |
 | `rootSize` | what `1rem` is on your page, in px (16 unless your `html` says otherwise) |
 | `queryUnit` | the unit the media queries print in: `px`, `em` or `rem` |
-| `extends` | the parent of a [child theme](../start/glossary.md#rule-glossary-child-theme), which states only what it changes |
+| `extends` | the parent of a [child theme](child-themes.md), which states only what it changes |
 | `format` | `2`, for a JSON theme |
 | `external` | the prefix of variables another system prints outside this theme, for a value that reads one (`{ external: "colors.surface" }`) |
 | `$schema` | the JSON schema your editor checks a JSON theme against |
 | `$description`, `$extensions` | a note for readers, and data a tool keeps on the theme; neither changes the output |
 
-A key is read at the next build, and one you leave out prints nothing. The `utilities` and `presets` keys are accepted but not built in this release: the build warns and skips them, and their pages say what to use today.
+A key is read at the next build, and one you leave out prints nothing. How the theme is printed (the prefix, the output folder, which outputs, which themes) is not in the theme file: it is the [build config](build-config.md). The `utilities` and `presets` keys are accepted but not built in this release: the build warns and skips them, and their pages say what to use today.
 
 ## How a key reads another
 
@@ -87,7 +87,7 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-The button reads three tokens, and prints them as variables, so a change to the brand reaches it:
+The button reads four tokens, and prints them as variables, so a change to the brand reaches it:
 
 ```css output
 .acme-button {

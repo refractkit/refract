@@ -33,5 +33,8 @@ A page leaves out a level when the part has nothing to add there, and its table 
 - [Globals](globals.md): the reset, the page colours, links and headings on plain elements, any selector.
 - [Utilities](utilities.md): not built in this release; the same utility words on a part with `apply`.
 - [Presets](presets.md): not built in this release; a headless library's states written by hand.
+- [Brands](brands.md): a few values on top of the theme, set by an attribute on any element; a seed that makes a palette, dark values, the three ways to print a brand.
+- [Child themes](child-themes.md): a theme file that extends another and states only what changes; an app over a published system, what a child adds, removes and replaces.
+- [Build config](build-config.md): `refract.config.ts`, the choices about how the theme is printed: the prefix, the folder, the outputs, several themes.
 
 New to Refract? Start with [Getting started](../start/getting-started.md), then come back here. The words are in the [glossary](../start/glossary.md).

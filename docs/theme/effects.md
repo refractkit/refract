@@ -402,7 +402,7 @@ The two modes print the same line with their own value:
 
 ### A flat brand
 
-A [brand](../start/first-hour.md#a-brand-on-a-section) sets values only. `flat` sets a shadow step to `none`, and a role that points at the step follows. `tinted` changes the ink, so every shadow made from it follows.
+A [brand](brands.md) sets values only. `flat` sets a shadow step to `none`, and a role that points at the step follows. `tinted` changes the ink, so every shadow made from it follows.
 
 ```ts theme
 import { ref, alpha } from "@refractkit/core";
@@ -449,7 +449,7 @@ export default {
 <section data-acme-brand="flat">No shadows here.</section>
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes these tokens. A [child theme](../start/glossary.md#rule-glossary-child-theme) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes these tokens. A [child theme](child-themes.md) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## More
 

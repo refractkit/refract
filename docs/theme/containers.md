@@ -422,7 +422,7 @@ export default {
 }
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes the tokens; the DTCG output does not carry a container's sizes, so they stay in your theme. A [child theme](../start/glossary.md#rule-glossary-child-theme) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes the tokens; the DTCG output does not carry a container's sizes, so they stay in your theme. A [child theme](child-themes.md) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## More
 
@@ -431,4 +431,4 @@ What this page leaves out:
 - Container classes for utilities, `@card/md:p-lg` ([Utilities](utilities.md); not built in this release).
 - A container condition on a stack or a grid: the `when` of a structure reads breakpoints only ([Layout](layout.md)).
 - Two different containers read for one property: the one later in `containers` wins, and the build notes it.
-- A brand or an island that changes a container size: not allowed, because a threshold cannot read a variable.
+- A [brand](brands.md#what-a-brand-may-hold) or an island that changes a container size: not allowed, because a threshold cannot read a variable. A theme of its own, a [child theme](child-themes.md) with no `route`, may change a size value.

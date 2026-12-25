@@ -514,7 +514,7 @@ export default {
 }
 ```
 
-A [child theme](../start/glossary.md#rule-glossary-child-theme) can add a way to a state or remove one.
+Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) keeps a declared state in the profile, with the rest of the registry (the adapter written as `{ use: "dtcg", profile: true }`). A [child theme](child-themes.md) can add a way to a state or remove one. A state prints a selector and no variable, so there is nothing of it for your app's CSS to override: a state is changed in the theme.
 
 ## More
 

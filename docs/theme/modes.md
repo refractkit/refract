@@ -417,7 +417,7 @@ export default {
 <footer class="acme-footer">Dark, in a light page.</footer>
 ```
 
-An attribute on the same element wins over the part's `sets`. Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes the mode values. A [child theme](../start/glossary.md#rule-glossary-child-theme) states only the values it changes. Your app's CSS can override the token variables shown here (`--acme-color-…`, `--acme-spacing-…`). A value a mode changes is set again inside that mode's rule, so a value on `:root` does not reach an element that carries the mode's attribute: set it on a selector as specific as the mode's rule. The `--acme-theme-…`, `--acme-density-…` and `--acme-_pad-…` lines are Refract's own switches and padding; leave them alone.
+An attribute on the same element wins over the part's `sets`. Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes the mode values. A [child theme](child-themes.md) states only the values it changes. Your app's CSS can override the token variables shown here (`--acme-color-…`, `--acme-spacing-…`). A value a mode changes is set again inside that mode's rule, so a value on `:root` does not reach an element that carries the mode's attribute: set it on a selector as specific as the mode's rule. The `--acme-theme-…`, `--acme-density-…` and `--acme-_pad-…` lines are Refract's own switches and padding; leave them alone.
 
 ## More
 

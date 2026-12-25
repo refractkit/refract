@@ -266,7 +266,7 @@ interface BrandRun {
   context?: Context;
   tokens?: Token[];
   /** A scoped `themes` entry (a file of its own): its index in the config, the `extends` depth of an island and the raw theme its chain started from (what a nested island recognises its parent by). */
-  entry?: { index: number; depth: number; raw: unknown; ancestors: string[] };
+  entry?: { index: number; depth: number; raw: unknown; ancestors: string[]; file?: string };
 }
 
 type Place = "config" | "theme" | "adapters";
@@ -499,10 +499,10 @@ async function scopedChildren(s: State): Promise<{ runs: BrandRun[]; messages: M
       additions: f.additions,
       brands: f.brands,
     });
-    messages.push(...r.messages.map((m) => (m.theme === undefined || m.theme === r.chain[r.chain.length - 1] || m.theme === "(this theme)" ? { ...m, theme: f.name } : m)));
+    messages.push(...r.messages.map((m) => (m.theme === undefined || m.theme === r.chain[r.chain.length - 1] || m.theme === "(this theme)" ? { ...m, theme: f.name } : m)).map((m) => (m.file === undefined && f.file !== undefined ? { ...m, file: f.file } : m)));
     chains.set(f.name, r.layers);
     if (r.messages.some(isError)) continue;
-    runs.push({ name: f.name, route: f.route, theme: r.theme, fresh: new Set(r.fresh), entry: { index: f.index, depth: 1, raw: f.raw, ancestors: [] } });
+    runs.push({ name: f.name, route: f.route, theme: r.theme, fresh: new Set(r.fresh), entry: { index: f.index, depth: 1, raw: f.raw, ancestors: [], ...(f.file !== undefined && { file: f.file }) } });
   }
   // nesting follows `extends`: an island whose chain holds another island's theme (the same object, else the same file) sits inside it. A `route: "mode"` entry in the chain prints no layer and counts for no depth (Q813).
   // A theme read twice is two objects (a module imported by the entry and by its child), so the same data counts only when it names exactly one island.
@@ -760,6 +760,25 @@ function brandReports(brands: readonly BrandRun[], own: Readonly<Record<string, 
   });
 }
 
+/** The components, parts, axes and axis values a raw theme holds, by path (the rules of components are not built yet: the raw theme says what each holds). */
+const componentShape = (theme: Dict): Set<string> => {
+  const out = new Set<string>();
+  const comps = theme["components"];
+  if (isPlain(comps))
+    for (const [c, comp] of Object.entries(comps)) {
+      if (!isPlain(comp)) continue;
+      out.add(`components.${c}`);
+      if (isPlain(comp["parts"])) for (const p of Object.keys(comp["parts"])) out.add(`components.${c}.parts.${p}`);
+      if (isPlain(comp["axes"]))
+        for (const [a, axis] of Object.entries(comp["axes"])) {
+          out.add(`components.${c}.axes.${a}`);
+          if (isPlain(axis)) for (const v of Object.keys(axis)) out.add(`components.${c}.axes.${a}.${v}`);
+        }
+    }
+  return out;
+};
+const shapeName = (p: string): string => (/\.parts\./.test(p) ? "part" : /\.axes\.[^.]+\.[^.]+$/.test(p) ? "axis value" : /\.axes\./.test(p) ? "axis" : "component");
+
 /** The values (ADR 0008 decision 4, step 7): each token's reads, `vary`, `dep`, form and value per mode combination, over the theme and every brand, then the build-report checks on the finished model. */
 const valuesStage: StageFn = (s) => {
   emit(s, fluidPaths(s.merged!, s.grammar).map((p) => notYetKey(NOT_YET_KEYS["fluid"]!, p)));
@@ -770,16 +789,27 @@ const valuesStage: StageFn = (s) => {
   const modeBrands = brands.filter((b) => b.route === "mode");
   const changes = brandChanges(written, modeBrands.map((b) => ({ name: b.name, tokens: b.tokens! })));
   emit(s, changes.added.filter((a) => a.kind !== "fontFamily").map((a) => msg("merge.scoped-structure", `brands.${a.brand}.${a.path}`, `the brand ${a.brand} sets ${a.path}, which the theme doesn't have: a brand changes tokens the theme already has (a font family is the one exception)`, `add ${a.path} to the theme first, or make a child theme in the config's themes for a brand with its own tokens`)));
-  // a brand-mode child's rule changes have no carrier yet: it prints its token values in the main sheet, so a component or a global it writes differently from its parent's is printed nowhere (Q1252)
-  for (const b of modeBrands) {
+  // a scoped child (an island or a brand-mode child) prints its token values only: a component or a global it writes differently from its parent's has no carrier yet, so it is printed nowhere (Q1252; ADR 0010 decision 8, line 529: changed rules come with the island rule carrier)
+  const kind = (b: BrandRun): string => (b.route === "island" ? "island" : "brand-mode child");
+  const where = (b: BrandRun): Partial<Message> => ({ theme: b.name, ...(b.entry?.file !== undefined && { file: b.entry.file }) });
+  for (const b of s.brands.filter((x) => x.entry !== undefined)) {
     const changed: string[] = [];
     for (const key of ["components", "globals"]) {
       const mine = b.theme[key];
       const theirs = s.merged![key];
-      if (isPlain(mine)) for (const [n, v] of Object.entries(mine)) if (JSON.stringify(v) !== JSON.stringify(isPlain(theirs) ? theirs[n] : undefined)) changed.push(`${key}.${n}`);
+      // a name the parent lacks is not a rule change: it is refused below (an added component) and not repeated here
+      if (isPlain(mine) && isPlain(theirs)) for (const [n, v] of Object.entries(mine)) if (n in theirs && JSON.stringify(v) !== JSON.stringify(theirs[n])) changed.push(`${key}.${n}`);
     }
     if (changed.length > 0)
-      emit(s, [msg("build.brand-rules", b.entry !== undefined ? `themes[${b.entry.index}]` : `brands.${b.name}`, `the brand ${b.name} changes ${changed.length} rule${changed.length === 1 ? "" : "s"} of its parent (first: ${changed[0]}): a brand-mode child's rule changes have no carrier yet, so they are printed nowhere and its token values are all it adds`, "nothing to do for the tokens; keep the rule change in the parent, or wait for a release that prints it")]);
+      emit(s, [msg("build.not-yet", `themes[${b.entry!.index}]`, `printing a scoped child's rule changes is not supported yet (arrives in ${whenOf(NOT_YET_KEYS["scopedRules"]!)}): the ${kind(b)} ${b.name} changes ${changed.length === 1 ? "1 rule" : `${changed.length} rules`} of its parent (${changed.join(", ")}), ${changed.length === 1 ? "which is" : "which are"} printed nowhere; its token values are all it prints`, "keep the rule change in the parent, or make this an unscoped child (white-label) that builds its own sheet", where(b))]);
+  }
+  // nor does a scoped child add or remove a component, a part, an axis or an axis value (ADR 0005 lines 606-609, ADR 0003 line 652): the markup is the same under every scope
+  for (const b of s.brands.filter((x) => x.entry !== undefined)) {
+    const before = componentShape(s.merged!);
+    const after = componentShape(b.theme);
+    const fix = "make it an unscoped child (white-label) or change it in the parent";
+    for (const p of after) if (!before.has(p)) emit(s, [msg("merge.scoped-structure", p, `the ${kind(b)} ${b.name} adds the ${shapeName(p)} ${p}`, fix, where(b))]);
+    for (const p of before) if (!after.has(p)) emit(s, [msg("merge.scoped-structure", p, `the ${kind(b)} ${b.name} removes the ${shapeName(p)} ${p}`, fix, where(b))]);
   }
   // an island changes values and adds no token either (C91, Q806: a font family is the exception)
   const islandAdds = brandChanges(written, brands.filter((b) => b.route === "island").map((b) => ({ name: b.name, tokens: b.tokens! }))).added;
@@ -970,26 +1000,9 @@ const rulesStage: StageFn = (s) => {
     // a font family is the one token a scoped child may add (Q502: its faces are document-wide); every other addition or removal is an error
     for (const t of s.tokens!) if (!had.has(t.path) && t.kind !== "fontFamily") fresh.set(t.source ?? t.path, [...(fresh.get(t.source ?? t.path) ?? []), t.path]);
     const fix = "make it an unscoped child (white-label) or add it to the parent";
-    // the parts, axes and axis values of the components (the rules of components are not built yet: the raw theme says what each holds)
-    const shape = (theme: Dict): Set<string> => {
-      const out = new Set<string>();
-      const comps = theme["components"];
-      if (isPlain(comps))
-        for (const [c, comp] of Object.entries(comps)) {
-          if (!isPlain(comp)) continue;
-          out.add(`components.${c}`);
-          if (isPlain(comp["parts"])) for (const p of Object.keys(comp["parts"])) out.add(`components.${c}.parts.${p}`);
-          if (isPlain(comp["axes"]))
-            for (const [a, axis] of Object.entries(comp["axes"])) {
-              out.add(`components.${c}.axes.${a}`);
-              if (isPlain(axis)) for (const v of Object.keys(axis)) out.add(`components.${c}.axes.${a}.${v}`);
-            }
-        }
-      return out;
-    };
-    const before = shape(parent);
-    const after = shape(t);
-    const what = (p: string): string => (/\.parts\./.test(p) ? "part" : /\.axes\.[^.]+\.[^.]+$/.test(p) ? "axis value" : /\.axes\./.test(p) ? "axis" : "component");
+    const before = componentShape(parent);
+    const after = componentShape(t);
+    const what = shapeName;
     for (const p of after) if (!before.has(p)) emit(s, [msg("merge.scoped-structure", p, `a scoped child adds the ${what(p)} ${p}`, fix)]);
     for (const p of before) if (!after.has(p)) emit(s, [msg("merge.scoped-structure", p, `a scoped child removes the ${what(p)} ${p}`, fix)]);
     const mine = new Set(s.tokens!.map((t) => t.path));

@@ -77,8 +77,6 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
       const names: Names = { core, prefix: ctx.prefix, rootSize: ctx.rootSize, ...(readableOn && { readable: true }), ...(island.context.external !== undefined && { externalPrefix: island.context.external.prefix }) };
       const file = scopeBlock(island, core, ctx.prefix, ctx.rootSize, surfaceRule === undefined ? [] : partDeclarations(surfaceRule, island, core, names), { min, readable: readableOn, pruned: plain.pruned, ...(model.context.tokens !== undefined && { tokens: model.context.tokens }) });
       unprinted(file.notYet, `scopes/${kebab(s.name)}.css`);
-      if (island.rules.some((r) => r.owner.kind === "part"))
-        ctx.report({ code: "css.not-yet", path: `brands.${s.name}`, level: "note", problem: `the css adapter prints no component rules in ${s.name}.css: an island's rules have no carrier yet, so it holds its token side${surfaceRule === undefined ? "" : " and the page colour of its scope element"}`, fix: "nothing to do: the theme's own rules apply inside the island" });
       return [{ path: `scopes/${kebab(s.name)}.css`, contents: `${layerStatement(s.deepest, min)}${sep}${file.text}` }];
     });
     unprinted(block.notYet, "theme.css");

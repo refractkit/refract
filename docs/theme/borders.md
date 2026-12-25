@@ -375,7 +375,7 @@ export default {
 
 ### Brands that re-seed the scale
 
-A [brand](../start/first-hour.md#a-brand-on-a-section) states a few values on top of the theme. A brand that moves the `base` seed moves every step made from it, so one number gives a square brand and a soft one. A role that points at a step follows its step.
+A [brand](brands.md) states a few values on top of the theme. A brand that moves the `base` seed moves every step made from it, so one number gives a square brand and a soft one. A role that points at a step follows its step.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -452,7 +452,7 @@ export default {
 }
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes these tokens. A [child theme](../start/glossary.md#rule-glossary-child-theme) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+Moving from a design tool or another system? [DTCG import and export](../reference/dtcg-and-migrate.md) reads and writes these tokens. A [child theme](child-themes.md) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## More
 
