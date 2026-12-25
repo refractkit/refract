@@ -30,6 +30,6 @@ npx refract audit
 npx refract explain --class acme-card
 ```
 
-Docs: <https://refract.style>. Coming from 0.1: [the 0.1 → 0.2 guide](https://github.com/theme-registry/refract/blob/main/docs/guides/migrate-from-0.1.md).
+Docs: <https://refract.style>. Coming from 0.1: [MIGRATING.md](https://github.com/theme-registry/refract/blob/main/MIGRATING.md).
 
 **Stability.** Experimental through 0.2.x: it can change in a 0.2.x release, with a changelog note.

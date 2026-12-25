@@ -329,9 +329,32 @@ function wireLink(i: WireInput, cur: (rel: string) => string | undefined, files:
   const verb = i.manager === "npm" || i.manager === "bun" ? "file" : "link";
   const spec = `${verb}:${dir}`;
   const pkgText = cur("package.json")!;
-  const listed = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"].some((k) => typeof i.pkg[k] === "object" && i.pkg[k] !== null && name in (i.pkg[k] as object));
-  if (listed) items.push({ kind: "keep", path: "package.json", reason: `dependency ${name} present` });
-  else {
+  const sections = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
+  const specOf = (k: string): unknown => (typeof i.pkg[k] === "object" && i.pkg[k] !== null ? (i.pkg[k] as Record<string, unknown>)[name] : undefined);
+  const listed = sections.some((k) => typeof i.pkg[k] === "object" && i.pkg[k] !== null && name in (i.pkg[k] as object));
+  const present = sections.map((k) => ({ k, v: specOf(k) })).filter((x) => x.v !== undefined);
+  const isLink = (v: unknown): boolean => typeof v === "string" && (v.startsWith("file:") || v.startsWith("link:"));
+  const stale = listed && !present.every((x) => isLink(x.v));
+  if (listed && !stale) items.push({ kind: "keep", path: "package.json", reason: `dependency ${name} present` });
+  else if (stale) {
+    // a range (`^0.2.0`, from installing the published stub) resolves to the stub, which throws on import: replace it with the link
+    const root = jsonRoot(pkgText);
+    let next = pkgText;
+    const spots: { start: number; end: number }[] = [];
+    for (const { k, v } of present) {
+      if (isLink(v)) continue;
+      const sec = root === undefined ? undefined : jprop(root, k);
+      const p = sec !== undefined && sec.value.kind === "obj" ? jprop(sec.value, name) : undefined;
+      if (p !== undefined && p.value.kind === "str") spots.push({ start: p.value.start, end: p.value.end });
+    }
+    if (spots.length === 0 || spots.length !== present.filter((x) => !isLink(x.v)).length) items.push({ kind: "not-yet", what: `package.json: set ${quote(name)} to ${quote(spec)} (it holds a version range, which installs the stub that throws; link: the build writes the package at ${dir})` });
+    else {
+      for (const sp of spots.sort((a, b) => b.start - a.start)) next = next.slice(0, sp.start) + quote(spec) + next.slice(sp.end);
+      files.set("package.json", next);
+      items.push({ kind: "edit", path: "package.json", what: `${name} replaces the stub's version range with the link (link: the build writes the package at ${dir})`, lines: [`${quote(name)}: ${quote(spec)}`] });
+      items.push({ kind: "not-yet", what: `run \`${i.manager} install\` once ${dir} is built (the first build writes it; \`${verb}:\` to a folder that does not exist yet fails an install), so ${name} resolves` });
+    }
+  } else {
     const next = ensureIn(pkgText, ["devDependencies"], name, spec, jsonStyle(pkgText));
     if (next === undefined) items.push({ kind: "not-yet", what: `package.json: add ${quote(name)}: ${quote(spec)} to devDependencies (link: the build writes the package at ${dir})` });
     else {

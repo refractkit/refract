@@ -25,6 +25,6 @@ An element with no theme attribute follows the OS. To set a visitor's own choice
 <script>(function(){try{var v=localStorage.getItem("df-theme");if(["light","dark"].indexOf(v)>-1)document.documentElement.setAttribute("data-df-theme",v)}catch(e){}})()</script>
 ```
 
-Docs: <https://refract.style>. Coming from 0.1: [the 0.1 → 0.2 guide](https://github.com/theme-registry/refract/blob/main/docs/guides/migrate-from-0.1.md).
+Docs: <https://refract.style>. Coming from 0.1: [MIGRATING.md](https://github.com/theme-registry/refract/blob/main/MIGRATING.md).
 
 **Stability.** 0.x: pin the version. It follows core's output interface, which can change in a 0.2.x release with a changelog note.

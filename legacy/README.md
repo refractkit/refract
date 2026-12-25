@@ -9,6 +9,7 @@ The 0.1 source of every package as of 0.1.66 (`866f667`), kept for reference dur
   `packages/<package>/` (or `tests/`) with its `package.json`, README, CHANGELOG and LICENSE: 0.2 publishes the
   same packages.
 - `integration-tests-0.1/` — the 0.1 cross-adapter golden gate (`tests/`).
+- `skills-0.1/` — the 15 consumer skills `@theme-registry/refract@0.1` shipped (`packages/refract/skills/`); 0.2 ships no skills yet (Q1403).
 - `theme-fixtures-0.1/` — the 0.1 shared RawTheme fixtures (0.1 grammar); `migrate` (M1.T7) copies what it needs into its own fixtures.
 
 ## Bringing a package back (its 0.2 subtask)

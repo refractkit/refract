@@ -16,7 +16,7 @@ export default [
     plugins: [external(), typescript({ tsconfig: './tsconfig.build.json' }), terser()]
   },
   {
-    input: { bin: 'src/bin.ts' },
+    input: { bin: 'src/bin.ts', npx: 'src/npx.ts' },
     external: peers,
     output: { dir: 'dist', format: 'cjs', sourcemap: false, entryFileNames: '[name].js', banner: '#!/usr/bin/env node' },
     plugins: [typescript({ tsconfig: './tsconfig.build.json', declaration: false, declarationDir: undefined }), terser()]

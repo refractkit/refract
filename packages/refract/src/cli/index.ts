@@ -919,6 +919,8 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
     const found = lookup(o.cwd, command);
     r.json = rest.includes("--json");
     if (found.kind === "conflict") return finish(r, 2, [msg("cli.usage", `the command ${command} is declared by ${found.packages.join(" and ")}`, `remove one of them from the project's dependencies`)]);
+    if (found.kind === "unknown" && found.notYet !== undefined)
+      return finish(r, 2, [msg("cli.usage", `refract ${command} is not in 0.2.0: it arrives in a later release of ${found.notYet}`, "run refract --help for the commands 0.2.0 runs; there is nothing to install for it yet")]);
     if (found.kind === "unknown")
       return finish(r, 2, [msg("cli.usage", `unknown command ${command}`, found.install !== undefined ? `install ${found.install} (npm install -D ${found.install}) to get it` : "run refract --help for the commands")]);
     const p = found.package;

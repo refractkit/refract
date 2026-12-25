@@ -2,9 +2,9 @@
 
 ## 0.2.0
 
-### Minor Changes
+The CSS adapter: prints a theme as `theme.css` (the layer statement, the token variables, the classes). It replaces `@theme-registry/refract-css`.
 
-- First 0.2 release: see the 0.1 → 0.2 guide.
+Coming from 0.1: [MIGRATING.md](https://github.com/theme-registry/refract/blob/main/MIGRATING.md).
 
 ## 0.1.66
 

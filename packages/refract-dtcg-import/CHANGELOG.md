@@ -2,11 +2,7 @@
 
 ## 0.2.0
 
-### Minor Changes
+The DTCG importer: `refract import` turns a DTCG file into a raw theme (experimental through 0.2.x). First release.
 
-- First 0.2 release: see the 0.1 → 0.2 guide.
+Coming from 0.1: [MIGRATING.md](https://github.com/theme-registry/refract/blob/main/MIGRATING.md).
 
-### Patch Changes
-
-- Updated dependencies
-  - @refractkit/dtcg@0.2.0

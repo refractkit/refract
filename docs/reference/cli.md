@@ -69,7 +69,8 @@ Not in 0.2.0: the commands `lint`, `diff`, `names`, `add`, `requires`, `skills` 
 --from` and `init --commit`, the adapters `scss`, `styled-components`, `react-native`, `swift` and `kotlin`, and the
 theme and config keys `utilities`, `presets`, `fluid`, `root: ":host"`, the `shadow` option, `budget.classAtoms`,
 `sourceMap`, `values: "baked"` and `strategy: "atomic"`. A key not built yet is skipped with a warning that names it
-([`--strict`](#rule-check-strict) makes that warning an error).
+([`--strict`](#rule-check-strict) makes that warning an error). A command in that list is a usage error (exit 2) that says
+"`refract lint` is not in 0.2.0: it arrives in a later release of `@refractkit/tools`"; no package runs it yet, so there is nothing to install.
 
 ## Exit codes
 

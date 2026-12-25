@@ -174,15 +174,23 @@ describe("3. discovery", () => {
     expect((await run(dir, "bye")).code).toBe(7);
   });
 
-  it("an unknown command exits 2 and names no package; a first-party one names @refractkit/tools", async () => {
+  it("an unknown command exits 2 and names no package; a command a package runs names that package; one no 0.2.0 package runs is a cli.usage that names the later release (exit 2, no install line)", async () => {
     const dir = project({ "package.json": deps() }, { css: false });
     const a = await run(dir, "nope");
     expect(a.code).toBe(2);
     expect(a.err).toContain("unknown command nope");
     expect(a.err).not.toContain("npm install");
-    const b = await run(dir, "diff");
+    const b = await run(dir, "audit");
     expect(b.code).toBe(2);
     expect(b.err).toContain("@refractkit/tools");
+    for (const c of ["names", "add", "requires", "lint", "diff", "skills"]) {
+      const n = await run(dir, c, "--json");
+      expect(n.code).toBe(2);
+      const m = envelope(n.out).messages[0];
+      expect(m.code).toBe("cli.usage");
+      expect(m.problem).toContain(`refract ${c} is not in 0.2.0: it arrives in a later release of @refractkit/`);
+      expect(n.err + n.out).not.toContain("npm install");
+    }
   });
 
   it("a command two packages claim is a usage error naming both", async () => {

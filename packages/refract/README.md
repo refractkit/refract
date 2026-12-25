@@ -19,6 +19,6 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-Docs: <https://refract.style>. Coming from 0.1: [the 0.1 → 0.2 guide](https://github.com/theme-registry/refract/blob/main/docs/guides/migrate-from-0.1.md).
+Docs: <https://refract.style>. Coming from 0.1: [MIGRATING.md](https://github.com/theme-registry/refract/blob/main/MIGRATING.md).
 
 **Stability.** 0.x: pin the version. The output interface (`@refractkit/core/adapter`) is experimental until the 0.2 contract freeze: it is public from 0.2.0, but a change can ship in a 0.2.x patch with a changelog note, and an adapter states a peer range on `@refractkit/core`.

@@ -1,0 +1,54 @@
+{
+  "name": "@refractkit/manifest",
+  "version": "0.2.0",
+  "description": "A stub: importing it throws \"link your theme's manifest: run `refract init`\". Your theme's own manifest is linked under this name by `refract init` (link: true).",
+  "keywords": ["refract", "manifest", "stub"],
+  "author": {
+    "name": "Petyo Stoyanov",
+    "email": "petyosv@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/theme-registry/refract.git",
+    "directory": "packages/refract-manifest"
+  },
+  "bugs": {
+    "url": "https://github.com/theme-registry/refract/issues"
+  },
+  "homepage": "https://refract.style",
+  "license": "MIT",
+  "type": "module",
+  "main": "./index.cjs",
+  "types": "./index.d.ts",
+  "files": [
+    "/index.js",
+    "/index.cjs",
+    "/index.d.ts"
+  ],
+  "sideEffects": true,
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js",
+      "require": "./index.cjs"
+    },
+    "./*": {
+      "types": "./index.d.ts",
+      "import": "./index.js",
+      "require": "./index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "^5.4.2",
+    "vitest": "^4.1.10"
+  }
+}

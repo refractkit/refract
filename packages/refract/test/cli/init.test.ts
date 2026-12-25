@@ -1458,6 +1458,23 @@ describe("10. more wiring (step 198b): Jest, unlayered app rules, .dockerignore,
       const bun = withConfig('export default { link: "@acme/theme" };\n', "bun");
       expect((await run(bun, ["init", "--dry-run"])).out).toContain('+ "@acme/theme": "file:theme/out/manifest"');
     });
+    it("a version range under the link name (the published stub installed by itself) is replaced by the link spec with an edit item; a link spec is kept; --dry-run writes nothing", async () => {
+      const dir = withConfig("export default { link: true };\n", "pnpm");
+      const pj = JSON.parse(rd(dir, "package.json")) as R;
+      pj["devDependencies"] = { ...(pj["devDependencies"] as R), "@refractkit/manifest": "^0.2.0" };
+      writeFileSync(join(dir, "package.json"), JSON.stringify(pj, null, 2) + "\n");
+      const before = rd(dir, "package.json");
+      const d = await dry(dir);
+      const edit = d.changes.find((c: R) => c.kind === "edit" && c.path === "package.json" && /stub/.test(c.what));
+      expect(edit.what).toContain("replaces the stub's version range");
+      expect(edit.lines).toEqual(['"@refractkit/manifest": "link:theme/out/manifest"']);
+      expect(rd(dir, "package.json")).toBe(before);
+      const r = await run(dir, ["init"]);
+      expect(r.code, r.out + r.err).toBe(0);
+      expect(devDeps(dir)["@refractkit/manifest"]).toBe("link:theme/out/manifest");
+      const again = await dry(dir);
+      expect(again.changes.some((c: R) => c.kind === "edit" && /stub/.test(c.what ?? ""))).toBe(false);
+    });
     it("no link, no linked dependency and no helper line; Storybook and Metro are found by their files", async () => {
       const dir = project({ "refract.config.ts": "export default {};\n" }, { fixture: "link-app", link: true });
       const r = await run(dir, ["init", "--dry-run"]);

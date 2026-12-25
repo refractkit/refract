@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
-### Minor Changes
+The starter theme: library-neutral foundations (colours, type, spacing, radii, shadows, modes, globals) that a theme extends. First release.
 
-- First 0.2 release: see the 0.1 → 0.2 guide.
+Coming from 0.1: [MIGRATING.md](https://github.com/theme-registry/refract/blob/main/MIGRATING.md).
+

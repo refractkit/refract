@@ -1,4 +1,4 @@
-// `pnpm release` refuses until the 0.2.0 go (D1): the eight 0.2.0 packages are versioned and unpublished.
+// `pnpm release` refuses until the 0.2.0 go (D1): the nine 0.2.0 packages are versioned and unpublished.
 // Set REFRACT_RELEASE_GO=1 for the real release run (RELEASING.md).
 if (process.env.REFRACT_RELEASE_GO !== "1") {
   console.error(

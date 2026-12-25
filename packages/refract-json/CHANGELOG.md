@@ -2,14 +2,9 @@
 
 ## 0.2.0
 
-### Minor Changes
+The JSON adapter: prints a theme's tokens as JSON (experimental through 0.2.x). It replaces `@theme-registry/refract-json`.
 
-- First 0.2 release: see the 0.1 → 0.2 guide.
-
-### Patch Changes
-
-- Updated dependencies
-  - @refractkit/dtcg@0.2.0
+Coming from 0.1: [MIGRATING.md](https://github.com/theme-registry/refract/blob/main/MIGRATING.md).
 
 ## 0.1.66
 

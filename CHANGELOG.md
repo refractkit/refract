@@ -1,13 +1,63 @@
 # Changelog
 
-All six published packages version **in lockstep** — one shared version through the whole `0.x` line
-(a Changesets [`fixed` group](.changeset/config.json)), so an entry here applies to the matched set:
-`@theme-registry/refract`, `-css`, `-styled-components`, `-scss`, `-json`, and `-mcp`. Per-package
-detail lives in each package's own `CHANGELOG.md`. Release mechanics: [RELEASING.md](RELEASING.md).
+The 0.2 line is published under the `@refractkit` scope. Each package versions on its own (no lockstep group), so an
+entry below says which package it is about; per-package detail lives in each package's own `CHANGELOG.md`. Release
+mechanics: [RELEASING.md](RELEASING.md). The 0.1 history, when all six packages versioned in lockstep, is kept under
+[0.1.x](#01x-theme-registryrefract) at the end.
 
-This project adheres to [Semantic Versioning](https://semver.org). While on `0.x`, minor releases may
-carry breaking changes; **pin exact versions**. What is and isn't frozen is spelled out under
-[Stability](#stability) below.
+This project adheres to [Semantic Versioning](https://semver.org). While on `0.x`, minor releases may carry breaking
+changes; **pin exact versions**. What is and isn't frozen is spelled out in the docs.
+
+## 0.2.0
+
+Refract 0.2 is a rebuild on one model: a theme (a few seed values, tokens and a rule list for components) is compiled
+once into a model, and each adapter prints that model in its own format; the build also writes a manifest of the class
+names, variables and helpers, so your code imports names instead of typing them. A child theme states only what it
+changes, and modes (`theme`, `density`, or your own) are `data-*` attributes that swap variables instead of classes.
+
+| Package | Version | What it is |
+| --- | --- | --- |
+| `@refractkit/core` | 0.2.0 | the core and the `refract` command; its output interface (`@refractkit/core/adapter`) is experimental through 0.2.x |
+| `@refractkit/css` | 0.2.0 | the CSS adapter |
+| `@refractkit/json` | 0.2.0 | the JSON adapter (experimental through 0.2.x) |
+| `@refractkit/dtcg` | 0.2.0 | the DTCG adapter (experimental through 0.2.x) |
+| `@refractkit/dtcg-import` | 0.2.0 | the DTCG importer (experimental through 0.2.x) |
+| `@refractkit/migrate` | 0.2.0 | `refract migrate`, 0.1 to 0.2 (experimental through 0.2.x) |
+| `@refractkit/starter` | 0.2.0 | the starter theme |
+| `@refractkit/tools` | 0.2.0 | `refract audit` and `refract explain` (experimental through 0.2.x) |
+| `@refractkit/manifest` | 0.2.0 | a stub that throws "link your theme's manifest: run `refract init`" so a peer installed by itself fails loudly |
+
+The SCSS adapter, the styled-components adapter, the MCP server and the Figma bridge are **0.1 only** for now
+(`@theme-registry/refract-scss`, `-styled-components`, `-mcp`, `-figma`); they are not part of 0.2.0.
+
+What changed for a 0.1 user:
+
+- **New scope.** Everything is `@refractkit/*`, and each package has its own version. `@theme-registry/refract*` (0.1)
+  gets no new releases after 0.2.0 and is deprecated.
+- **Raw theme v2.** A theme is a `"format": 2` theme in TypeScript or JSON; variants are plain keys beside the base,
+  a mode is the token's `modes` table, and a component with one recipe is one part.
+- **`refract migrate`.** `@refractkit/migrate` converts a 0.1 theme or build config and writes `theme.json`,
+  `migrate-report.md` and, from a build config, `refract.config.ts`. Nothing is dropped silently: each 0.1 feature is
+  converted or listed in the report.
+- **The `./refract/` folder and the `@refract-theme` alias.** A build writes its output and manifest into `./refract/`;
+  your code imports `@refract-theme/…`, which `refract init` wires into the tsconfig. With `link: true` the folder is a
+  package linked under `@refractkit/manifest`.
+- **Adapters are separate packages.** CSS, JSON and DTCG ship as `@refractkit/css`, `-json` and `-dtcg`; an adapter is
+  written against the output interface, which is experimental through 0.2.x.
+- **`init` does the setup.** `npx @refractkit/core init` installs core and the CSS adapter, writes `theme.ts`, runs the
+  first build and adds the CSS import where it finds your entry (else it prints the line to add).
+- **Not built yet.** The commands `lint`, `diff`, `names`, `add`, `requires`, `skills` and `serve`, and the theme keys `utilities`,
+  `presets` and `fluid`, are not in 0.2.0 (a key not built yet is skipped with a warning that names it); see the
+  [CLI page](docs/reference/cli.md#rule-cli-not-yet).
+- **0.2 ships no skills yet.** The 0.1 skills and `refract skills` are not in 0.2.0; the 0.1 skills are kept in
+  [legacy/skills-0.1](legacy/skills-0.1).
+
+Coming from 0.1: [MIGRATING.md](MIGRATING.md) and the [0.1 → 0.2 guide](docs/guides/migrate-from-0.1.md).
+
+## 0.1.x (@theme-registry/refract*)
+
+All six 0.1 packages versioned **in lockstep**: `@theme-registry/refract`, `-css`, `-styled-components`, `-scss`,
+`-json` and `-mcp` (a Changesets `fixed` group), so an entry in this section applies to the matched set.
 
 ## 0.1.7
 
@@ -65,7 +115,7 @@ breaking changes (a patch across the lockstep group).
 - **`@theme-registry/refract-mcp`** — an MCP server exposing live theme queries (resolve/list/search
   tokens, recipes, contrast, validate, diff) to AI agents over stdio.
 
-## Stability
+## Stability (0.1)
 
 Two tiers, signalled by npm **dist-tag** (not by divergent versions):
 

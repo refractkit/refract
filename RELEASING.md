@@ -1,6 +1,6 @@
 # Releasing
 
-The monorepo publishes eight packages under the `@refractkit` scope with [Changesets](https://github.com/changesets/changesets).
+The monorepo publishes nine packages under the `@refractkit` scope with [Changesets](https://github.com/changesets/changesets).
 Each versions on its own: there is no lockstep group (the `fixed` group is gone).
 
 | Package | Version | What it is |
@@ -13,8 +13,9 @@ Each versions on its own: there is no lockstep group (the `fixed` group is gone)
 | `@refractkit/migrate` | 0.2.0 | `refract migrate`, 0.1 to 0.2 |
 | `@refractkit/starter` | 0.2.0 | the starter theme |
 | `@refractkit/tools` | 0.2.0 | `refract audit` and `refract explain` |
+| `@refractkit/manifest` | 0.2.0 | a stub that throws "link your theme's manifest: run `refract init`"; no dependencies, no build |
 
-`@refractkit/manifest` starts at 0.2.0 with step S22. The 0.1 packages (`@theme-registry/refract-scss`,
+The 0.1 packages (`@theme-registry/refract-scss`,
 `-styled-components`, `-mcp`, `-figma`, and `create-refract-theme`) are `"private": true` here: their source is in
 `legacy/` and nothing publishes from this branch. The adapters, the MCP server and the Figma bridge peer on
 `@theme-registry/refract@^0.1`; `create-refract-theme` has it as a dependency. The private workspace

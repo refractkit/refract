@@ -21,6 +21,7 @@ packages:
   - "packages/refract-tools"
   - "packages/refract-migrate"
   - "packages/refract-starter"
+  - "packages/refract-manifest"
   - "packages/toy-adapter"
   - "packages/adapter-conformance"
   - "packages/browser-tests"

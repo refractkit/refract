@@ -9,7 +9,7 @@ component's variations. You write the theme once; the `refract` command builds i
 format you need. Docs and the live playground: **[refract.style](https://refract.style)**.
 
 > **Status: 0.2 (`0.x`).** Published on npm under `@refractkit/*`; each package versions on its own. Pin exact
-> versions through `0.x`. Coming from 0.1: [the 0.1 → 0.2 guide](docs/guides/migrate-from-0.1.md).
+> versions through `0.x`. Coming from 0.1: [MIGRATING.md](MIGRATING.md) and [the 0.1 → 0.2 guide](docs/guides/migrate-from-0.1.md).
 
 ## Quick start
 
@@ -56,6 +56,7 @@ to a styled button.
 | `@refractkit/migrate` | `refract migrate`, 0.1 to 0.2 | 0.2.0, experimental through 0.2.x |
 | `@refractkit/starter` | the starter theme | 0.2.0 |
 | `@refractkit/tools` | `refract audit` and `explain` | 0.2.0, experimental through 0.2.x |
+| `@refractkit/manifest` | a stub: importing it throws "link your theme's manifest: run `refract init`" | 0.2.0 |
 | `@theme-registry/refract-scss` | SCSS adapter | **0.1 only** (`@theme-registry/refract@^0.1`); `@refractkit/scss` planned |
 | `@theme-registry/refract-styled-components` | styled-components adapter | **0.1 only**; `@refractkit/styled-components` planned |
 | `@theme-registry/refract-mcp` | MCP server | **0.1 only**; `@refractkit/mcp` planned |

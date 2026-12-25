@@ -17,15 +17,20 @@ export interface CommandPackage {
 
 /** Commands of the first-party packages, for the "install this" line (ADR 0011 decision 8's grouping; the names are provisional there). */
 export const FIRST_PARTY: Readonly<Record<string, string>> = {
+  explain: "@refractkit/tools",
+  audit: "@refractkit/tools",
+  migrate: "@refractkit/migrate",
+};
+
+/** Commands no 0.2.0 package runs yet, and the package that will run each: they answer a usage error (exit 2) that names the later release, never an install line (ADR 0006, ADR 0011 decision 8). */
+export const NOT_YET_COMMANDS: Readonly<Record<string, string>> = {
   names: "@refractkit/tools",
   add: "@refractkit/tools",
   requires: "@refractkit/tools",
-  explain: "@refractkit/tools",
   lint: "@refractkit/tools",
-  audit: "@refractkit/tools",
   diff: "@refractkit/tools",
-  migrate: "@refractkit/migrate",
   skills: "@refractkit/skills",
+  serve: "@refractkit/core",
 };
 
 /** The commands core's own bin runs, and the ones it will run later (said `cli.not-yet` until then). */
@@ -154,7 +159,7 @@ export function discover(dir: string): CommandPackage[] {
   return found;
 }
 
-export type Lookup = { kind: "package"; package: CommandPackage } | { kind: "conflict"; packages: string[] } | { kind: "unknown"; install?: string };
+export type Lookup = { kind: "package"; package: CommandPackage } | { kind: "conflict"; packages: string[] } | { kind: "unknown"; install?: string; notYet?: string };
 
 /** Who runs `command`: one installed package, two that claim it, or nobody (with the first-party package to install, when it is one of ours). */
 export function lookup(dir: string, command: string): Lookup {
@@ -162,7 +167,7 @@ export function lookup(dir: string, command: string): Lookup {
   if (claimed.length === 1) return { kind: "package", package: claimed[0]! };
   if (claimed.length > 1) return { kind: "conflict", packages: claimed.map((p) => p.name) };
   const install = Object.prototype.hasOwnProperty.call(FIRST_PARTY, command) ? FIRST_PARTY[command] : undefined;
-  return { kind: "unknown", ...(install !== undefined && { install }) };
+  return { kind: "unknown", ...(install !== undefined && { install }), ...(Object.prototype.hasOwnProperty.call(NOT_YET_COMMANDS, command) && { notYet: NOT_YET_COMMANDS[command]! }) };
 }
 
 /** The installed packages that declare a command core runs itself: they are never dispatched to, and the CLI says so (ADR 0011 decision 8). Pairs of package and command. */
