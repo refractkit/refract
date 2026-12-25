@@ -567,20 +567,28 @@ CELLS["pnpm-deploy-legacy"] = async (dir) => {
     n += p.code === 0 ? "; with theme.ts copied beside the config it builds" : `; even with theme.ts beside the config it fails: ${tail(p.out, 1)}`;
     notes.push(n);
   }
-  // link: true: a plain `pnpm deploy` fails on the linked manifest (the guide), --legacy deploys it
+  // link: true: a plain `pnpm deploy` failed on the linked manifest up to pnpm 12.16 (ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY) and works on
+  // 12.30; either outcome is accepted, a working plain deploy must carry an importable manifest, and --legacy must always deploy it
   const lw = await linkedWorkspace(mk(dir, "..", `${dir.split(sep).pop()}-linkws`));
   const lwPkg = readJson(join(lw.web, "package.json"));
   lwPkg.files = ["index.html", "main.js", "refract.config.ts", "theme/out/manifest"];
   writeJson(join(lw.web, "package.json"), lwPkg);
   await install("pnpm", join(lw.web, "..", ".."));
   const lroot = join(lw.web, "..", "..");
-  const pd = await run("pnpm", ["--filter", "acme-web", "deploy", join(lroot, "..", `${base}-link-plain`)], { cwd: lroot });
-  if (pd.code === 0 || !/ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY/.test(pd.out)) throw new Error(`a plain pnpm deploy of the link: workspace should fail with ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY; exit ${pd.code}: ${tail(pd.out, 3)}`);
+  const button = async (d, what) => {
+    const v = await nodeImport(d, "@refractkit/manifest/components/button", "m.default({ kind: 'soft' })");
+    if (!JSON.stringify(v.value).includes("button")) throw new Error(`${what}: the deployed linked manifest returned ${JSON.stringify(v.value)}`);
+    return JSON.stringify(v.value);
+  };
+  const plainDir = join(lroot, "..", `${base}-link-plain`);
+  const pd = await run("pnpm", ["--filter", "acme-web", "deploy", plainDir], { cwd: lroot });
+  let plainOut;
+  if (pd.code === 0) plainOut = `plain \`pnpm deploy\` works (the manifest's button imports there: ${await button(plainDir, "plain deploy")})`;
+  else if (/ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY/.test(pd.out)) plainOut = "plain `pnpm deploy` fails with ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY";
+  else throw new Error(`a plain pnpm deploy of the link: workspace failed with another error: exit ${pd.code}: ${tail(pd.out, 3)}`);
   const ldir = join(lroot, "..", `${base}-link`);
   await sh("pnpm", ["--filter", "acme-web", "deploy", "--legacy", ldir], { cwd: lroot });
-  const lc = await nodeImport(ldir, "@refractkit/manifest/components/button", "m.default({ kind: 'soft' })");
-  if (!JSON.stringify(lc.value).includes("button")) throw new Error(`the deployed linked manifest returned ${JSON.stringify(lc.value)}`);
-  notes.push(`link: true: init wrote ${lw.lines.join("; ")}; plain \`pnpm deploy\` fails with ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY (pnpm ${pm}); --legacy deploys and the manifest's button imports there (${JSON.stringify(lc.value)})`);
+  notes.push(`link: true: init wrote ${lw.lines.join("; ")}; ${plainOut} (pnpm ${pm}); --legacy deploys and the manifest's button imports there (${await button(ldir, "--legacy")})`);
   return { pm: `pnpm ${pm}`, note: notes.join("; "), findings };
 };
 

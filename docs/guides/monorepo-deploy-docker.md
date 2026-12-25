@@ -153,10 +153,10 @@ workspace path, and Node won't load a `.ts` file from `node_modules`, so a theme
 gitignored: if the app reads it at run time instead of bundling it, list it in the app's `files`.
 
 <a id="rule-deploy-link"></a>
-With `link: true`, `pnpm deploy` fails on the linked manifest with `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`; Refract won't
-change how it links to fix this. Use `pnpm deploy --legacy` or deploy from the output of `turbo prune`. Measured with pnpm
-12.16.1 on a workspace: a plain `pnpm deploy` fails with that error, and `--legacy` deploys it, with the manifest's
-components importing in the deployed folder. `turbo prune` has not been run, and [`refract check`](../reference/cli.md#rule-check)
+With `link: true`, older pnpm fails `pnpm deploy` on the linked manifest with `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`;
+Refract won't change how it links to fix this. Measured on a workspace: pnpm 12.16.1 fails with that error, pnpm 12.30.1
+deploys it, and `pnpm deploy --legacy` deploys it on both, with the manifest's components importing in the deployed folder.
+If your pnpm fails, use `--legacy` or deploy from the output of `turbo prune` (not run yet). [`refract check`](../reference/cli.md#rule-check)
 does not look for the error.
 
 ## Docker
