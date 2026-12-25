@@ -199,7 +199,9 @@ async function exportsCheck(dir) {
   for (const [name, f] of Object.entries(tgz)) {
     const dest = mk(dir, "node_modules", ...name.split("/"));
     const un = mkdtempSync(join(work, "un-"));
-    if (spawnSync("tar", ["xzf", f.replace(/\\/g, "/"), "-C", un.replace(/\\/g, "/")], { shell: false }).status !== 0) throw new Error(`could not unpack ${name}`);
+    // relative to `un`: GNU tar (Git for Windows) reads "C:/…" as a remote host
+    const t = spawnSync("tar", ["xzf", relative(un, f).split(sep).join("/")], { cwd: un, encoding: "utf8" });
+    if (t.status !== 0) throw new Error(`could not unpack ${name}: ${String(t.stderr || t.error || "").trim().slice(0, 300)}`);
     cpSync(join(un, "package"), dest, { recursive: true });
     for (const s of subpathsOf(name, dest, readJson(join(dest, "package.json")).exports)) specs.push(s);
   }

@@ -47,7 +47,7 @@ export function makePacks({ root, work, packages, releaseItems = [] }) {
   }
   const bad = [];
   for (const [name, f] of Object.entries(tgz)) {
-    const t = spawnSync("tar", ["xzf", f, "-O", "package/package.json"], { encoding: "utf8" }).stdout;
+    const t = spawnSync("tar", ["xzf", relative(packDir, f).split(sep).join("/"), "-O", "package/package.json"], { cwd: packDir, encoding: "utf8" }).stdout;
     if (/workspace:/.test(t)) bad.push(name);
   }
   if (bad.length > 0) throw new Error(`a workspace: range is left in the pack of ${bad.join(", ")}`);
