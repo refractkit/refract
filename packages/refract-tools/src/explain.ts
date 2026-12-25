@@ -16,15 +16,17 @@
 //    mode the token varies by is at its default, said in the line (`in theme=dark, others at defaults`). A generated, component-local or private variable names its owner and mode table; a mode toggle its mode and the tokens that vary by it.
 //    A class or selector: the part, the context (ancestors with their states: `in button.root[hover]`) and each winning declaration (`resolve`, its token from `resolve` Q1095) grouped by band, the non-base bands first, as
 //    `property  value  from <source>`; properties print as CSS names (`background-color`; `property` and `css` in JSON); `--property <name>` filters.
-//  - `--json` is one envelope: `{ version: 1, ok, themes: [{ theme, built, island?, messages? }], answers: [...] }` (a failure: `{ version, ok: false, themes, answers: [], messages, nearest? }`). An answer: `{ theme, island?, target: { kind, text,
+//  - `--json` is the one envelope (`./envelope.ts`, core's shape: `{ refract, command: "explain", ok, counts, messages, findings, result }`); `result` is `{ themes: [{ theme, built, island? }], answers: [...], nearest? }`; `messages` is every message the project load gave (Q1396-Q1397). Exit 0 when something is answered, also a class list with names that match nothing
+//    (a `warning` each, `fix` naming the nearest, `result.nearest` the list); 1 when any theme or the project has an error (`result` kept), so `ok: true` never sits beside an error; a name that matches nothing at all is a usage error (exit 2, no `result`, nearest in the `fix`). An answer: `{ theme, island?, target: { kind, text,
 //    matched: [{ kind: "token"|"part"|"mode"|"component"|"private", ... }] }, context, value?, from?, cells?, islands?, readers?, part?, declarations?, generated?, tokens?, ignored? }`; every `when` is an object.
-//  - Exit 0 when something is answered; 2 for a usage error, a name that matches nothing, or a project that cannot start; 1 when the project has an error that is not an adapter's, or no selected theme built.
+//  - Exit 0 when something is answered (a class list that names some classes the theme does not have answers the rest); 2 for a usage error, a name that matches nothing at all, or a project that cannot start; 1 when a theme or the project has an error, or no selected theme built.
 import { loadProject } from "@theme-registry/refract/node";
 import { colourHex, dependents, entries, parts as partsOf, resolve, tokenCells, valueAt } from "@theme-registry/refract/query";
 import type { Condition, Expr, PartContext, PartEntry, ThemeModel } from "@theme-registry/refract/query";
 import { CORE_STATE_MEMBERS, kebab, toggleName } from "@theme-registry/refract/adapter";
 import type { Rule, StateMember } from "@theme-registry/refract/adapter";
 import type { Message } from "./audit.js";
+import { envelope } from "./envelope.js";
 
 type Mode = string | boolean;
 type Dict = Record<string, unknown>;
@@ -665,7 +667,7 @@ Explains a printed name from the model, never from the printed files.
   --state name        (repeatable) add a state to the context
   --property name     show only the declarations of that property (background-color, or background for the whole family)
   --theme <name>      limit the run to one theme or island; --json prints the same data as an object
-What is not understood in a selector is listed as "ignored", never guessed. Exit 0 when answered, 2 for a usage error or a name that matches nothing, 1 when no theme builds.
+What is not understood in a selector is listed as "ignored", never guessed. Exit 0 when answered (a class list answers the classes it can); 1 when a theme or the project has an error; 2 for a usage error or a name that matches nothing at all.
 `;
 
 const problemLine = (m: Message): string => `${m.file !== undefined ? `${m.file}${m.line !== undefined ? `:${m.line}` : ""}: ` : ""}${m.level} ${m.code}${m.path !== "" ? ` at ${m.path}` : ""}: ${m.problem}${m.fix !== undefined && m.fix !== "" ? ` (${m.fix})` : ""}`;
@@ -976,27 +978,31 @@ export async function explain(args: readonly string[], o: ExplainOptions): Promi
   }
   const flags = parse(args);
   const json = typeof flags === "string" ? args.includes("--json") : flags.json;
-  const stop = (messages: Message[], code: number, extra: Dict = {}): number => {
-    if (json) o.stdout.write(`${JSON.stringify({ version: 1, ok: false, themes: [], answers: [], messages, ...extra })}\n`);
-    else for (const m of messages) o.stderr.write(`${problemLine(m)}\n`);
+  const fatal = (ms: readonly Message[]): Message[] => ms.filter((m) => m.level === "error");
+  // the text form prints the errors; the envelope has every message of the model-only load (no adapter is loaded, so an adapter's messages and `check`'s project findings are not in it and `counts` can be lower than `check --json`'s)
+  const ran: { model?: string } = {}; // the core version a built model carries: the one that ran
+  const stop = (messages: Message[], code: number, result?: Dict): number => {
+    if (json) o.stdout.write(`${JSON.stringify(envelope("explain", code, messages, result, { ...ran, cwd: o.cwd }))}\n`);
+    else for (const m of fatal(messages)) o.stderr.write(`${problemLine(m)}\n`);
     return code;
   };
   const usage = (problem: string, fix = "run refract explain --help for the options"): Message => ({ code: "cli.usage", level: "error", path: "", problem, fix });
   if (typeof flags === "string") return stop([usage(flags)], 2);
   const project = await loadProject({ cwd: o.cwd, manifest: true, ...(flags.theme !== undefined && { theme: flags.theme }) });
-  const fatal = (ms: readonly Message[]): Message[] => ms.filter((m) => m.level === "error" && !m.code.startsWith("adapter."));
+  ran.model = project.themes.find((t) => t.model !== undefined)?.model?.version;
   const projectErrors = fatal(project.messages as Message[]);
-  if (project.themes.length === 0) return stop(projectErrors, projectErrors.length > 0 && projectErrors.every((m) => m.code.startsWith("cli.") || m.code === "config.two-files") ? 2 : 1);
+  // every message of the load: the project's, then each theme's (they carry their `theme`)
+  const loaded: Message[] = [...(project.messages as Message[]), ...project.themes.flatMap((t) => t.messages as Message[])];
+  if (project.themes.length === 0) return stop(loaded, projectErrors.length > 0 && projectErrors.every((m) => m.code.startsWith("cli.") || m.code === "config.two-files") ? 2 : 1);
   const prefix = project.prefix ?? "";
   const indexes: Index[] = [];
   const themes: Dict[] = [];
   for (const t of project.themes) {
     const built = t.model !== undefined && t.manifest !== undefined;
     if (built) indexes.push(indexOf(t.name, t.model!, t.manifest!, prefix, t.island));
-    const messages = fatal(t.messages as Message[]);
-    themes.push({ theme: t.name, built, ...(t.island !== undefined && { island: t.island }), ...(messages.length > 0 && { messages }) });
+    themes.push({ theme: t.name, built, ...(t.island !== undefined && { island: t.island }) });
   }
-  if (indexes.length === 0) return stop([...fatal(project.themes.flatMap((t) => t.messages as Message[])), ...projectErrors], 1, { themes });
+  if (indexes.length === 0) return stop(loaded, 1, { themes, answers: [] });
   // the themes answer; an island answers on its own only when it is asked for by name, or its attribute is in the selector
   const islands = indexes.filter((i) => i.island !== undefined);
   const answering = flags.theme !== undefined && islands.some((i) => i.theme === flags.theme) ? islands.filter((i) => i.theme === flags.theme) : indexes.filter((i) => i.island === undefined);
@@ -1025,35 +1031,44 @@ export async function explain(args: readonly string[], o: ExplainOptions): Promi
       pool.push(...idx.classes.keys());
     }
   }
+  const warnings: Message[] = [];
+  let nearestAll: string[] = [];
   const unmatched = isClassList ? missed.filter((n) => !answers.some((a) => a.target.text === `.${n}` || a.target.text === `.${prefix}-${n}`)) : [];
   if (answers.length === 0 || unmatched.length > 0) {
     const names = flags.variable !== undefined ? [flags.variable] : isClassList ? unmatched : parseCompound(compoundsOf(splitTop(flags.selector!, ",")[0] ?? "").pop()?.text ?? "").classes;
-    const elements = new Set(indexes.flatMap((i) => i.model.rules.filter((r) => r.owner.kind === "global").map((r) => r.owner.path.replace(/^globals\.elements\./, ""))));
-    const near = [...new Set(names.flatMap((n) => nearest(n, pool, (s) => strip(s).replace(/^_/, "").replace(/^\./, ""))))].slice(0, 3);
+    const nearOf = (ns: readonly string[]): string[] => [...new Set(ns.flatMap((n) => nearest(n, pool, (x) => strip(x).replace(/^_/, "").replace(/^\./, ""))))].slice(0, 3);
+    const near = nearOf(names);
     const where = answering.length === 1 ? `the ${answering[0]!.island === undefined ? "theme" : "island"} ${answering[0]!.theme}` : `the themes ${some(answering.map((i) => i.theme), 6)}`;
-    const element = names.find((n) => elements.has(n.replace(/^\./, ""))) ?? (flags.selector !== undefined && elements.has(flags.selector.trim()) ? flags.selector.trim() : undefined);
-    const label = names.map((n) => (flags.variable === undefined && !isClassList ? `.${n}` : n)).join(", ") || (flags.selector ?? "");
-    const problem =
-      element !== undefined
-        ? `${element} is a global element of the theme: global elements are not explainable yet (their rules print with the globals, not as a part)`
-        : flags.variable !== undefined
-          ? `no variable called ${flags.variable} in ${where}`
-          : `${isClassList || names.length > 0 ? "no class" : "no class in the selector, so no part"} called ${label} in ${where}`;
-    const message = usage(problem, near.length > 0 ? `nearest: ${near.join(", ")}` : "the printed names are in manifest.json (refract build); refract check --list shows the tokens");
-    // a class list answers the classes it can and says which it could not
-    if (answers.length > 0 && !json) {
-      const several = project.themes.filter((t) => t.island === undefined).length > 1 || answers.some((a) => a.island !== undefined);
-      for (const a of answers) for (const l of answerText(a, several)) o.stdout.write(`${l}\n`);
+    const hint = "the printed names are in manifest.json (refract build); refract check --list shows the tokens";
+    if (answers.length === 0) {
+      const elements = new Set(indexes.flatMap((i) => i.model.rules.filter((r) => r.owner.kind === "global").map((r) => r.owner.path.replace(/^globals\.elements\./, ""))));
+      const element = names.find((n) => elements.has(n.replace(/^\./, ""))) ?? (flags.selector !== undefined && elements.has(flags.selector.trim()) ? flags.selector.trim() : undefined);
+      const label = names.map((n) => (flags.variable === undefined && !isClassList ? `.${n}` : n)).join(", ") || (flags.selector ?? "");
+      const problem =
+        element !== undefined
+          ? `${element} is a global element of the theme: global elements are not explainable yet (their rules print with the globals, not as a part)`
+          : flags.variable !== undefined
+            ? `no variable called ${flags.variable} in ${where}`
+            : `${isClassList || names.length > 0 ? "no class" : "no class in the selector, so no part"} called ${label} in ${where}`;
+      // nothing matched: a usage error (exit 2), no result; the nearest names are in the fix
+      return stop([...loaded, usage(problem, near.length > 0 ? `nearest: ${near.join(", ")}` : hint)], 2);
     }
-    return stop([message], 2, { themes, answers, ...(near.length > 0 && { nearest: near }) });
+    // a class list answers the classes it can: a warning each for the rest, the nearest names in `result.nearest`, exit 0 (1 when a theme has an error)
+    for (const n of unmatched) {
+      const nn = nearOf([n]);
+      warnings.push({ code: "cli.usage", level: "warning", path: "", problem: `no class called ${n} in ${where}`, fix: nn.length > 0 ? `nearest: ${nn.join(", ")}` : hint });
+    }
+    nearestAll = near;
   }
   const several = project.themes.filter((t) => t.island === undefined).length > 1 || answers.some((a) => a.island !== undefined);
+  // exit 0 when something is answered; 1 when any loaded message is an error (so `ok: true` never sits beside an error, as in core), the answers of the themes that built kept
+  const code = loaded.some((m) => m.level === "error") ? 1 : 0;
   if (json) {
-    o.stdout.write(`${JSON.stringify({ version: 1, ok: true, themes, answers, ...(projectErrors.length > 0 && { messages: projectErrors }) })}\n`);
+    o.stdout.write(`${JSON.stringify(envelope("explain", code, [...loaded, ...warnings], { themes, answers, ...(nearestAll.length > 0 && { nearest: nearestAll }) }, { ...ran, cwd: o.cwd }))}\n`);
   } else {
     for (const a of answers) for (const l of answerText(a, several)) o.stdout.write(`${l}\n`);
     for (const t of themes) if (t["built"] === false) o.stderr.write(`theme ${String(t["theme"])}: did not build\n`);
-    for (const m of projectErrors) o.stderr.write(`${problemLine(m)}\n`);
+    for (const m of [...fatal(loaded), ...warnings]) o.stderr.write(`${problemLine(m)}\n`);
   }
-  return 0;
+  return code;
 }

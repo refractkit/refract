@@ -334,5 +334,5 @@ describe.skipIf(!existsSync(EXAMPLES))("the reference examples (acceptance 4)", 
     expect(r.out[0]!.edit).toEqual({ path: ["components", "probe", "css", "width"], value: { var: "--mat-sys-surface" } });
   });
 });
-// the 44 themes whose values are numbers, references, lists and generators only (a token scale, a mode table of numbers): nothing to mutate, and their baseline still passes
-const NO_LITERAL = 44;
+// the 45 themes whose values are numbers, references, lists and generators only (a token scale, a mode table of numbers): nothing to mutate, and their baseline still passes
+const NO_LITERAL = 45;

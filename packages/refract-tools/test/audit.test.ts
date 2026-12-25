@@ -1,11 +1,12 @@
 // Step 195 (M1.T8.S6): `refract audit`, through core's own bin with this package installed into a temp project by symlink (as core's command-discovery tests do).
 // Needs both packages built (`pnpm -r build`): without the builds the tests fail, they do not skip. Temp projects under the OS temp dir, removed afterwards.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isLarge } from "../src/audit";
+import { envelope } from "../src/envelope";
 
 const TOOLS = join(__dirname, "..");
 const CORE = join(TOOLS, "..", "refract");
@@ -44,9 +45,12 @@ const run = (cwd: string, ...args: string[]) => {
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
 type J = { ok: boolean; themes: Record<string, any>[]; messages?: any[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
-const json = (cwd: string, ...args: string[]): { code: number | null; j: J } => {
+type Env = { refract: string; command: string; ok: boolean; counts: { error: number; warning: number; note: number }; messages: Record<string, any>[]; findings: Record<string, any>[]; result?: { themes: Record<string, any>[] } }; // eslint-disable-line @typescript-eslint/no-explicit-any
+/** `--json`: `env` is the envelope as printed; `j` is its `result` with `ok` and `messages` beside it (what these tests read). */
+const json = (cwd: string, ...args: string[]): { code: number | null; j: J; env: Env } => {
   const r = run(cwd, "--json", ...args);
-  return { code: r.code, j: JSON.parse(r.out) as J };
+  const env = JSON.parse(r.out) as Env;
+  return { code: r.code, j: { ok: env.ok, themes: env.result?.themes ?? [], messages: env.messages }, env };
 };
 const ref = (path: string) => ({ ref: path });
 /** A theme with one card whose root has the given text and background colours (a token each) and css. */
@@ -171,18 +175,89 @@ describe("refract audit", () => {
     expect(j.themes[0]!["skipped"]).toMatchObject([{ part: "card.root", reason: "translucent" }]);
   });
 
-  it("--json: { ok, themes: [{ theme, method, checked, parts, rows, problems, exempt, skipped }] }; every row with its verdict, the problems grouped", () => {
+  it("--json: result.themes is [{ theme, built, method, checked, parts, rows, problems, exempt, skipped }]; every row with its verdict, the problems grouped", () => {
     const { code, j } = json(project({ "theme.json": card("#9ca3af", "#f3f4f6", { fontSize: "16px" }) }));
     expect(code).toBe(1);
-    expect(Object.keys(j)).toEqual(["ok", "themes"]);
     expect(j.ok).toBe(false);
-    expect(Object.keys(j.themes[0]!)).toEqual(["theme", "method", "checked", "parts", "rows", "problems", "exempt", "skipped"]);
-    expect(j.themes[0]).toMatchObject({ method: "wcag2", checked: 1, parts: 1, exempt: 0, skipped: [] });
+    expect(Object.keys(j.themes[0]!)).toEqual(["theme", "built", "method", "checked", "parts", "rows", "problems", "exempt", "skipped"]);
+    expect(j.themes[0]).toMatchObject({ built: true, method: "wcag2", checked: 1, parts: 1, exempt: 0, skipped: [] });
     expect(j.themes[0]!["rows"][0]).toMatchObject({ part: "card.root", verdict: "fail", needs: 4.5, size: 16, wcag2: 2.3, text: { color: "#9ca3af", token: { path: "colors.muted", when: {} } }, background: { color: "#f3f4f6", token: { path: "colors.surface" } } });
     expect(j.themes[0]!["problems"][0]).toMatchObject({ text: "#9ca3af", background: "#f3f4f6", textToken: "colors.muted", backgroundToken: "colors.surface", contexts: 1, parts: ["card.root"], sizeUnknown: false });
     const ok = json(project({ "theme.json": card("#000000", "#ffffff") }));
     expect(ok.code).toBe(0);
     expect(ok.j.ok).toBe(true);
+  });
+
+  it("--json is the one envelope: success (exit 0), a failure (exit 1), a usage error (exit 2)", () => {
+    const keys = ["refract", "command", "ok", "counts", "messages", "findings", "result"];
+    const ok = json(project({ "theme.json": card("#000000", "#ffffff") }));
+    expect(ok.code).toBe(0);
+    expect(Object.keys(ok.env)).toEqual(keys);
+    expect(ok.env).toMatchObject({ command: "audit", ok: true, counts: { error: 0, warning: 0, note: 0 }, messages: [], findings: [] });
+    // the version of the core tools imports, the one core's own envelope prints
+    expect(ok.env.refract).toBe((JSON.parse(readFileSync(join(CORE, "package.json"), "utf8")) as { version: string }).version);
+    expect(Object.keys(ok.env.result!)).toEqual(["themes"]);
+
+    const problem = json(project({ "theme.json": card("#9ca3af", "#f3f4f6") }));
+    expect(problem.code).toBe(1);
+    expect(Object.keys(problem.env)).toEqual(keys);
+    expect(problem.env.ok).toBe(false);
+    expect(problem.env.result!.themes[0]!["problems"].length).toBe(1);
+
+    const config = JSON.stringify({ themes: [{ name: "a", theme: "./a.json" }, { name: "b", theme: "./b.json" }], adapters: ["css"] });
+    const broken = json(project({ "refract.config.json": config, "a.json": card("#000000", "#ffffff"), "b.json": "{ not json" }));
+    expect(broken.code).toBe(1);
+    expect(Object.keys(broken.env)).toEqual(keys);
+    expect(broken.env.ok).toBe(false);
+    // counts match messages + findings
+    const all = [...broken.env.messages, ...broken.env.findings];
+    expect(broken.env.counts).toEqual({ error: all.filter((m) => m.level === "error").length, warning: all.filter((m) => m.level === "warning").length, note: all.filter((m) => m.level === "note").length });
+    expect(broken.env.counts.error).toBeGreaterThan(0);
+
+    const usage = json(project({ "theme.json": card("#000000", "#ffffff") }), "--bogus");
+    expect(usage.code).toBe(2);
+    expect(Object.keys(usage.env)).toEqual(["refract", "command", "ok", "counts", "messages", "findings"]);
+    expect(usage.env).toMatchObject({ command: "audit", ok: false, counts: { error: 1, warning: 0, note: 0 }, findings: [] });
+    expect(usage.env.messages[0]).toMatchObject({ code: "cli.usage" });
+    expect("result" in usage.env).toBe(false);
+  });
+
+  it("a unit test of the envelope: a project.* message is a finding, the rest are messages, counts counts both, no result at exit 2", () => {
+    const m = (code: string, level: string) => ({ code, level, path: "", problem: "p" });
+    const e = envelope("audit", 1, [m("project.stale", "error"), m("build.x", "warning"), m("config.no-config", "note")], { themes: [] });
+    expect(e).toMatchObject({ command: "audit", ok: false, counts: { error: 1, warning: 1, note: 1 } });
+    expect(e.findings.map((x) => x.code)).toEqual(["project.stale"]);
+    expect(e.messages.map((x) => x.code)).toEqual(["build.x", "config.no-config"]);
+    expect(Object.keys(envelope("audit", 2, [], { themes: [] }))).not.toContain("result");
+  });
+
+  it("--json carries the messages of the model-only load, so its error and note counts match core's check --json here (check also has an adapter's messages and project findings, so counts can be lower)", () => {
+    // no config file: core's `config.no-config` note is in both
+    const dir = project({ "theme.json": card("#000000", "#ffffff") });
+    rmSync(join(dir, "refract.config.json"));
+    const core = JSON.parse(spawnSync(process.execPath, [BIN, "check", "--json"], { cwd: dir, encoding: "utf8" }).stdout) as { counts: unknown; messages: { code: string }[] };
+    const tools = json(dir).env;
+    expect(core.messages.some((x) => x.code === "config.no-config")).toBe(true);
+    // core's check also runs the adapters and the content scan, so it may hold messages a model-only load does not: ours are among them, counted the same
+    const codes = core.messages.map((x) => x.code);
+    for (const m of tools.messages) expect(codes).toContain(m["code"]);
+    expect(tools.counts.error).toBe((core.counts as { error: number }).error);
+    expect(tools.counts.note).toBe((core.counts as { note: number }).note);
+    expect(tools.counts.note).toBeGreaterThan(0);
+  });
+
+  it("an internal error (exit 70) under --json is an envelope with cli.internal and no result; the stack goes to stderr", () => {
+    const dir = project({ "theme.json": card("#000000", "#ffffff") });
+    // a preload that makes the first stdout write of `audit` throw, to reach the bin's catch
+    const boom = join(dir, "boom.cjs");
+    writeFileSync(boom, `const w = process.stdout.write.bind(process.stdout); let n = 0;\nprocess.stdout.write = (s, ...a) => { if (process.argv[2] === "audit" && n++ === 0) throw new Error("boom"); return w(s, ...a); };\n`);
+    const r = spawnSync(process.execPath, ["--require", boom, join(TOOLS, "dist", "bin.js"), "audit", "--json"], { cwd: dir, encoding: "utf8" });
+    expect(r.status).toBe(70);
+    const env = JSON.parse(r.stdout) as Env;
+    expect(Object.keys(env)).toEqual(["refract", "command", "ok", "counts", "messages", "findings"]);
+    expect(env).toMatchObject({ command: "audit", ok: false, counts: { error: 1, warning: 0, note: 0 }, findings: [] });
+    expect(env.messages[0]).toMatchObject({ code: "cli.internal", level: "error", problem: "boom", fix: "please report it" });
+    expect(r.stderr).toContain("hit an internal error");
   });
 
   it("two themes, one broken: the other is audited, the broken one is a theme with messages, exit 1 (even when the other passes)", () => {
@@ -195,7 +270,10 @@ describe("refract audit", () => {
     const { j } = json(dir);
     expect(j.ok).toBe(false);
     expect(j.themes.map((t) => t["theme"])).toEqual(["a", "b"]);
-    expect(j.themes[1]!["messages"].length).toBeGreaterThan(0);
+    expect(j.themes.map((t) => t["built"])).toEqual([true, false]);
+    expect(j.themes[1]!["messages"]).toBeUndefined();
+    expect(j.messages!.length).toBeGreaterThan(0);
+    expect(j.messages!.find((m) => m["level"] === "error")).toMatchObject({ theme: "b" });
     expect(j.themes[0]!["problems"]).toEqual([]);
   });
 
@@ -252,7 +330,7 @@ describe("refract audit: islands (Q1094)", () => {
     const golden = join(TOOLS, "..", "theme-fixtures", "golden");
     const bin = join(TOOLS, "dist", "bin.js");
     const text = spawnSync(process.execPath, [bin, "audit"], { cwd: golden, encoding: "utf8", maxBuffer: 1 << 28 }).stdout;
-    const j = JSON.parse(spawnSync(process.execPath, [bin, "audit", "--json"], { cwd: golden, encoding: "utf8", maxBuffer: 1 << 28 }).stdout) as J;
+    const j = JSON.parse(spawnSync(process.execPath, [bin, "audit", "--json"], { cwd: golden, encoding: "utf8", maxBuffer: 1 << 28 }).stdout).result as J;
     expect(j.themes.map((t) => [t["theme"], t["island"]?.parent])).toEqual([["diffract", undefined], ["blue", "diffract"]]);
     expect(text).toMatch(/^theme blue \(island of diffract, data-df-brand="blue"\)/m);
   }, 60000);

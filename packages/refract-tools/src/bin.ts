@@ -1,5 +1,6 @@
 // The one script core's `refract` bin runs for this package's commands (ADR 0011 decision 8): `node dist/bin.js <command> <args>`; the command is the first argument.
 import { audit } from "./audit.js";
+import { envelope } from "./envelope.js";
 import { explain } from "./explain.js";
 
 const [command, ...args] = process.argv.slice(2);
@@ -17,7 +18,10 @@ if (run === undefined) {
       process.exitCode = code;
     },
     (e: unknown) => {
-      process.stderr.write(`${e instanceof Error ? (e.stack ?? e.message) : String(e)}\nrefract ${command ?? ""} hit an internal error: please report it\n`);
+      const text = e instanceof Error ? (e.stack ?? e.message) : String(e);
+      // under --json an internal error is an envelope too (core's `cli.internal`, exit 70); the stack goes to stderr either way
+      if (args.includes("--json")) process.stdout.write(`${JSON.stringify(envelope(command ?? "", 70, [{ code: "cli.internal", level: "error", path: "", problem: e instanceof Error ? e.message : String(e), fix: "please report it" }]))}\n`);
+      process.stderr.write(`${text}\nrefract ${command ?? ""} hit an internal error: please report it\n`);
       process.exitCode = 70;
     },
   );

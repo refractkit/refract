@@ -11,11 +11,12 @@
 //    (text token cell, background token cell, colour pair), `#ffc8c0 on #e03931  2.97:1 (needs 4.5)  text colors.danger.text[theme=dark]  background colors.danger.pressed  — button.root, 24 contexts, e.g. [theme=dark,tone=danger,kind=outline,pressed]`.
 //    A colour that is a literal has no token: its raw-theme path is printed instead. The example is the problem's simplest context, the modes first. `--verbose` lists every context under its problem, then the
 //    exempt contexts and the pairings that could not be measured.
-//  - `--json`: `{ ok, themes: [{ theme, method, checked, parts, rows, problems, exempt, skipped }] }`: every row as `checks` returns it plus `verdict` (`pass`, `fail` or `exempt`), `needs`, `size` (px or null) and
-//    `weight` (or null), the grouped problems, the exempt count and the list of unmeasurable pairings with their reasons. A theme that does not build has `messages` and no rows. `ok` is true exactly when the exit code is 0.
+//  - `--json`: the one envelope (`./envelope.ts`, core's shape: `{ refract, command: "audit", ok, counts, messages, findings, result }`), `result` = `{ themes: [{ theme, built, method, checked, parts, rows, problems, exempt, skipped }] }`: every row as `checks` returns it plus `verdict` (`pass`, `fail` or `exempt`), `needs`, `size` (px or null) and
+//    `weight` (or null), the grouped problems, the exempt count and the list of unmeasurable pairings with their reasons. A theme that does not build has `built: false` and no rows; its messages are the envelope's `messages` (every message of the model-only load: the config's and each theme's notes, warnings and errors, each with its `theme`; what an adapter says and what `check` finds in the project are not in it, so `counts` can be lower than `check --json`'s). `ok` is true exactly when the exit code is 0. A usage error has no `result`.
 //  - exit 1 when a problem is found, a selected theme has no model, or the project has an error message that is not an adapter's (the audit reads the model, not the printed files); 2 for a usage error, a theme
 //    name that is no theme, or a project that cannot start.
 import { loadProject } from "@theme-registry/refract/node";
+import { envelope } from "./envelope.js";
 import { checksReport, resolve } from "@theme-registry/refract/query";
 import type { ColourCheck, PartContext, Skipped, ThemeModel, Token } from "@theme-registry/refract/query";
 
@@ -40,6 +41,8 @@ export interface Problem {
 }
 export interface ThemeAudit {
   theme: string;
+  /** False for a theme that did not build: it has no rows, and its messages are the envelope's (they carry its `theme`), not in `--json` here. */
+  built: boolean;
   method: Method;
   checked: number;
   parts: number;
@@ -49,7 +52,7 @@ export interface ThemeAudit {
   skipped: Skipped[];
   /** An island (Q1094): audited on its own model, under its parent. */
   island?: { parent: string; attribute: string };
-  /** The error messages of a theme that did not build. */
+  /** The error messages of a theme that did not build (the text form prints them; `--json` has them in the envelope's `messages`). */
   messages?: Message[];
 }
 export interface Message {
@@ -224,31 +227,36 @@ export async function audit(args: readonly string[], o: AuditOptions): Promise<n
   }
   const flags = parse(args);
   const json = typeof flags === "string" ? args.includes("--json") : flags.json;
+  const ran: { model?: string } = {}; // the core version a built model carries: the one that ran
   const stop = (messages: Message[], code: number): number => {
-    if (json) o.stdout.write(`${JSON.stringify({ ok: false, themes: [], messages })}\n`);
-    else for (const m of messages) o.stderr.write(`${problemLine(m)}\n`);
+    if (json) o.stdout.write(`${JSON.stringify(envelope("audit", code, messages, undefined, { ...ran, cwd: o.cwd }))}\n`);
+    else for (const m of messages.filter((x) => x.level === "error")) o.stderr.write(`${problemLine(m)}\n`);
     return code;
   };
   if (typeof flags === "string") return stop([{ code: "cli.usage", level: "error", path: "", problem: flags, fix: "run refract audit --help for the options" }], 2);
   const method: Method = flags.apca ? "apca" : "wcag2";
   const project = await loadProject({ cwd: o.cwd, ...(flags.theme !== undefined && { theme: flags.theme }) });
-  const fatal = (ms: readonly Message[]): Message[] => ms.filter((m) => m.level === "error" && !m.code.startsWith("adapter."));
+  ran.model = project.themes.find((t) => t.model !== undefined)?.model?.version;
+  const fatal = (ms: readonly Message[]): Message[] => ms.filter((m) => m.level === "error");
   const projectErrors = fatal(project.messages as Message[]);
-  if (project.themes.length === 0) return stop(projectErrors, projectErrors.length > 0 && projectErrors.every((m) => m.code.startsWith("cli.") || m.code === "config.two-files") ? 2 : 1);
+  // every message of the model-only load (the project's, then each theme's; they carry their `theme`): no adapter is loaded, so an adapter's messages and `check`'s project findings are not here and `counts` can be lower than `check --json`'s
+  const loaded = [...(project.messages as Message[]), ...project.themes.flatMap((t) => t.messages as Message[])];
+  if (project.themes.length === 0) return stop(loaded, projectErrors.length > 0 && projectErrors.every((m) => m.code.startsWith("cli.") || m.code === "config.two-files") ? 2 : 1);
   const themes: ThemeAudit[] = [];
   for (const t of project.themes) {
     if (t.model === undefined) {
-      themes.push({ theme: t.name, ...(t.island !== undefined && { island: t.island }), method, checked: 0, parts: 0, rows: [], problems: [], exempt: 0, skipped: [], messages: fatal(t.messages as Message[]) });
+      themes.push({ theme: t.name, built: false, ...(t.island !== undefined && { island: t.island }), method, checked: 0, parts: 0, rows: [], problems: [], exempt: 0, skipped: [], messages: fatal(t.messages as Message[]) });
       continue;
     }
     const report = checksReport(t.model);
     const rows = judgeRows(t.model, report.rows, method);
-    themes.push({ theme: t.name, ...(t.island !== undefined && { island: t.island }), method, checked: rows.length, parts: new Set(rows.map((r) => r.part)).size, rows, problems: problemsOf(rows, method), exempt: rows.filter((r) => r.verdict === "exempt").length, skipped: report.skipped });
+    themes.push({ theme: t.name, built: true, ...(t.island !== undefined && { island: t.island }), method, checked: rows.length, parts: new Set(rows.map((r) => r.part)).size, rows, problems: problemsOf(rows, method), exempt: rows.filter((r) => r.verdict === "exempt").length, skipped: report.skipped });
   }
-  const broken = themes.some((t) => t.messages !== undefined) || projectErrors.length > 0;
-  const code = broken || themes.some((t) => t.problems.length > 0) ? 1 : 0;
+  // one rule with `explain`: exit 1 when any loaded message is an error (a theme that did not build has one)
+  const code = loaded.some((m) => m.level === "error") || themes.some((t) => t.problems.length > 0) ? 1 : 0;
   if (json) {
-    o.stdout.write(`${JSON.stringify({ ok: code === 0, themes, ...(projectErrors.length > 0 && { messages: projectErrors }) })}\n`);
+    // a theme that did not build keeps its place in `result.themes` (`built: false`, no rows); its messages are the envelope's
+    o.stdout.write(`${JSON.stringify(envelope("audit", code, loaded, { themes: themes.map(({ messages: _m, ...t }) => t) }, { ...ran, cwd: o.cwd }))}\n`);
     return code;
   }
   for (const t of themes) {

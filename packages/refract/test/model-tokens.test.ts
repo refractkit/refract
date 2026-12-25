@@ -491,6 +491,7 @@ const FACTS: Record<string, [path: string, kind: string, value: string, cells: s
   "layout/11-columns.ts": ["layout.gutters.lg", "length", "length:24px", "", ""],
   "layout/12-stacks-and-grids.ts": ["layout.spacing", "length", "length:4px", "", "scale:{\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12}"],
   "layout/13-brands.ts": ["layout.spacing", "length", "length:4px", "", "scale:{\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12}"],
+  "layout/15-scale-pin.ts": ["layout.spacing", "length", "length:4px", "density=compact=length:2px", "scale:{\"curve\":\"multiples\",\"factors\":{\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8},\"at\":{\"md\":14}}"],
   "layout/14-beast-mode.ts": ["layout.spacing", "length", "length:4px", "density=compact=length:3px", "scale:{\"curve\":\"multiples\",\"factors\":{\"2xs\":0.5,\"xs\":1,\"sm\":2,\"md\":4,\"lg\":6,\"xl\":8,\"2xl\":12,\"3xl\":16}} fluid:{\"to\":\"lg\",\"base\":5}"],
   "borders/01-plain-values.ts": ["borders.radius.xl", "length", "length:1.5rem", "", ""],
   "borders/02-border-tokens.ts": ["borders.radius.circle", "length", "length:50%", "", ""],
@@ -539,7 +540,7 @@ const found = existsSync(EXAMPLES) ? FOLDERS.flatMap((d) => readdirSync(path.joi
 
 describe.skipIf(!existsSync(EXAMPLES))("the reference examples build the token set they describe", () => {
   it("finds every example in the seven folders and has a fact for each", () => {
-    expect(found.length).toBe(92);
+    expect(found.length).toBe(93);
     expect([...found].sort()).toEqual(Object.keys(FACTS).sort());
   });
   for (const file of found) {

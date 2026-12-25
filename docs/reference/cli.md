@@ -106,12 +106,11 @@ The messages go to stderr; stdout carries the build summary and the counts line.
 `refract.config.*` is in the `--json` form only.
 
 <a id="rule-json-envelope"></a>
-`--json` on core's `build`, `check`, `init`, `import` and `export`, and on `migrate`, prints one envelope on stdout and
-nothing else, whatever the exit code (`dev` prints one envelope per run, a line each). `audit` and `explain` print their
-own `--json` shape today, not this envelope. The fields: `refract` (the version),
+`--json` on core's `build`, `check`, `init`, `import` and `export`, and on `migrate`, `audit` and `explain`, prints one envelope on stdout and
+nothing else, whatever the exit code (`dev` prints one envelope per run, a line each). The fields: `refract` (the version),
 `command`, `ok` (true when the exit code is 0), `counts` (`{ error, warning, note }`), `messages`, `findings` (what
 `check`, `init` and `build --check` find in the project around the theme: files, ignore lists, peers) and `result`. A
-run that stops on a usage error has no `result`.
+run that stops on a usage error (exit 2) or an internal error (exit 70) has no `result`.
 
 <a id="rule-json-result"></a>
 For `check` and `build`, `result.summary` is the build summary as `{ themes: [{ theme, … }] }`: an array in config
@@ -451,7 +450,7 @@ report.
 ## More flags
 
 These flags are in each command's `--help` text and have no longer explanation yet. `--json` on `audit`, `explain`,
-`migrate` and `import` prints that command's result as data.
+`migrate` and `import` prints the envelope above with that command's result as `result`.
 
 | Command | Flag | `--help` says |
 | --- | --- | --- |
@@ -467,7 +466,7 @@ These flags are in each command's `--help` text and have no longer explanation y
 | `migrate` | `--shades-follow-modes` | 0.1's generated shades followed a mode's seed |
 | `migrate` | `--scan <glob>` | read the app's files for the call sites of 0.1's output (repeatable) |
 | `audit` | exit codes | 1 when there is a problem, a theme does not build or the project has an error; 2 for a usage error |
-| `explain` | exit codes | 0 when answered; 2 for a usage error or a name that matches nothing; 1 when no theme builds |
+| `explain` | exit codes | 0 when answered (a class list answers the classes it can); 1 when a theme or the project has an error; 2 for a usage error or a name that matches nothing at all |
 | `migrate` | exit codes | 1 when the written theme has check errors (both files are still written); 2 for a usage error |
 
 ## Flags at a glance

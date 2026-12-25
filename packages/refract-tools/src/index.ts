@@ -3,3 +3,5 @@ export { LARGE, LEVELS, audit, contextText, isDisabled, isLarge, judgeRows, look
 export type { AuditOptions, Message, Method, Problem, Row, ThemeAudit, Verdict } from "./audit.js";
 export { answerText, computedText, conditionText, explain, exprText, nearest } from "./explain.js";
 export type { Answer, Cellular, Context, Declaration, ExplainOptions, Reader } from "./explain.js";
+export { envelope } from "./envelope.js";
+export type { Counts, Envelope } from "./envelope.js";

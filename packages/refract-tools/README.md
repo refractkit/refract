@@ -28,8 +28,8 @@ theme diffract (WCAG 2)
 - "Not measurable": a pairing core cannot know (`currentColor` text, a background image, nothing opaque under a translucent layer).
 - `--verbose` lists every context under its problem, the exempt contexts and the pairings that could not be measured.
 - `--theme <name>` limits the run to one theme, by the theme's name (not an adapter instance's).
-- `--json` prints `{ ok, themes: [{ theme, method, checked, parts, rows, problems, exempt, skipped }] }`: every row as `checks` returns it plus
-  `verdict` (`pass`, `fail`, `exempt`), `needs`, `size` and `weight`, and the grouped problems.
+- `--json` prints core's one envelope (`refract`, `command`, `ok`, `counts`, `messages`, `findings`, `result`; see the CLI reference), with `result` as `{ themes: [{ theme, method, checked, parts, rows, problems, exempt, skipped }] }`: every row as `checks` returns it plus
+  `verdict` (`pass`, `fail`, `exempt`), `needs`, `size` and `weight`, and the grouped problems. Each theme has `built`. `messages` holds every message of the model-only load (the config's and each theme's notes, warnings and errors, each with its `theme`); what an adapter says and what `check` finds in the project are not in it, so `counts` can be lower than `check --json`'s. A usage error (exit 2) has no `result`.
 - Ratios are floored to two decimals (4.499 is 4.49), as core measures them; colours are judged as the build prints them.
 - Exit 0 when nothing is a problem, 1 when a pairing is a problem, a theme does not build or the project has an error (an adapter's message
   never counts), 2 for a usage error or a theme name that is no theme.
@@ -71,6 +71,6 @@ read by
 - Anything in a selector the theme does not name (`:not(...)`, an unknown pseudo-class or attribute, a tag, a value the axis does not have, a sibling `+`/`~`) is listed as
   `ignored: ...`, never guessed. A name that matches nothing exits 2 with the nearest names.
 - A project with several themes answers from each theme that has the name, under `theme <name>`; `--theme <name>` limits the run.
-- `--json` prints `{ version: 1, ok, themes: [{ theme, built, island?, messages? }], answers: [{ theme, island?, target: { kind, text, matched }, context, value?, from?, cells?, islands?, readers?, part?, declarations?, generated?, tokens?, ignored? }] }`; every `when` is an object.
+- `--json` prints core's one envelope (`refract`, `command`, `ok`, `counts`, `messages`, `findings`, `result`; see the CLI reference), with `result` as `{ themes: [{ theme, built, island? }], nearest?, answers: [{ theme, island?, target: { kind, text, matched }, context, value?, from?, cells?, islands?, readers?, part?, declarations?, generated?, tokens?, ignored? }] }`; every `when` is an object. `messages` holds every message of the model-only load (the config's and each theme's notes, warnings and errors, each with its `theme`); what an adapter says and what `check` finds in the project are not in it, so `counts` can be lower than `check --json`'s; a theme with an error makes the exit 1 (the answers of the themes that built are kept), so `ok: true` never sits beside an error. A class list with a name that is none still answers the others (exit 0): a `warning` message per name that matched nothing, with the nearest names in its `fix`, and `result.nearest` lists them. When nothing at all matched, that is a usage error (exit 2, no `result`) and the nearest names are in the message's `fix` when there are any.
 - Exit 0 when answered, 2 for a usage error, a name that matches nothing or a project that cannot start, 1 when no theme builds.
 - Not yet: source maps, global elements (named, not explained).

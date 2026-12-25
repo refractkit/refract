@@ -40,9 +40,11 @@ const run = (cwd: string, ...args: string[]) => {
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
 type A = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-const json = (cwd: string, ...args: string[]): { code: number | null; j: A } => {
+/** `--json`: `env` is the envelope as printed; `j` is its `result` with `ok`, `messages` and `findings` beside it (what these tests read). */
+const json = (cwd: string, ...args: string[]): { code: number | null; j: A; env: A } => {
   const r = run(cwd, "--json", ...args);
-  return { code: r.code, j: JSON.parse(r.out) as A };
+  const env = JSON.parse(r.out) as A;
+  return { code: r.code, j: { ok: env["ok"], messages: env["messages"], findings: env["findings"], ...env["result"] }, env };
 };
 
 // a [light, dark] role, an alias of it, a part that reads them, a kind axis, hover, pressed, disabled and a duration
@@ -184,13 +186,13 @@ describe("refract explain: a class and a selector (acceptance 2)", () => {
     const anc = run(dir, ":where(.acme-button:hover) .acme-button-icon");
     expect(anc.out).toMatch(/^context {2}\(defaults\) {2}in button\.root\[hover\]$/m);
   });
-  it("a class list answers each class, as --class or as the bare argument; the one that is none is named (exit 2) after the others are answered", () => {
+  it("a class list answers each class, as --class or as the bare argument; the one that is none is named (a warning, exit 0) after the others are answered", () => {
     const a = run(dir, "--class", "acme-button acme-button-icon");
     expect(a.code).toBe(0);
     expect(a.out.match(/-> {2}button\./g)).toHaveLength(2);
     expect(run(dir, "acme-button acme-button-icon").out).toBe(a.out);
     const miss = run(dir, "--class", "acme-button acme-buton");
-    expect(miss.code).toBe(2);
+    expect(miss.code).toBe(0);
     expect(miss.out).toMatch(/-> {2}button\.root/);
     expect(miss.err).toMatch(/no class called acme-buton/);
   });
@@ -236,7 +238,9 @@ describe("refract explain: generated names, errors, --json, --mode (acceptance 3
     expect(s.err).toMatch(/no class called \.nothing-here/);
     const j = json(dir, "--class", "acme-buton");
     expect(j.code).toBe(2);
-    expect(j.j).toMatchObject({ version: 1, ok: false, nearest: ["acme-button"] });
+    expect(j.j).toMatchObject({ ok: false });
+    expect(j.env.messages.find((m: A) => m.code === "cli.usage").fix).toContain("nearest: acme-button");
+    expect("result" in j.env).toBe(false);
     const g = project({ "theme.json": JSON.stringify({ format: 2, colors: { ink: "#111111" }, globals: { elements: { body: { css: { color: "{colors.ink}" } } } } }) });
     const body = run(g, "body");
     expect(body.code).toBe(2);
@@ -244,10 +248,8 @@ describe("refract explain: generated names, errors, --json, --mode (acceptance 3
   });
   it("--json: one answer of each kind, exact shapes", () => {
     const dir = project({ "theme.json": THEME });
-    const v = json(dir, "--variable", "color-surface").j;
+    const v = json(dir, "--variable", "color-surface").env.result;
     expect(v).toEqual({
-      version: 1,
-      ok: true,
       themes: [{ theme: "theme", built: true }],
       answers: [
         {
@@ -292,12 +294,63 @@ describe("refract explain: generated names, errors, --json, --mode (acceptance 3
       declarations: [{ property: "backgroundColor", css: "background-color", value: "#222222", source: "components.button.parts.root.states.hover", band: "interactive", token: { path: "colors.wash", when: { theme: "dark" } } }],
     });
   });
+  it("--json is the one envelope: success (exit 0), a failure (exit 1), a usage error (exit 2)", () => {
+    const keys = ["refract", "command", "ok", "counts", "messages", "findings", "result"];
+    const dir = project({ "theme.json": THEME });
+    const ok = json(dir, "--variable", "color-surface");
+    expect(ok.code).toBe(0);
+    expect(Object.keys(ok.env)).toEqual(keys);
+    // every message of the project load: the notes and warnings count too
+    const all = [...ok.env.messages, ...ok.env.findings];
+    expect(ok.env).toMatchObject({ command: "explain", ok: true, findings: [] });
+    expect(ok.env.counts).toEqual({ error: 0, warning: all.filter((m: A) => m.level === "warning").length, note: all.filter((m: A) => m.level === "note").length });
+    expect(ok.env.refract).toBe((JSON.parse(readFileSync(join(CORE, "package.json"), "utf8")) as { version: string }).version);
+    expect(Object.keys(ok.env.result)).toEqual(["themes", "answers"]);
+
+    const broken = json(project({ "theme.json": "{ not json" }, { prefix: "acme", adapters: [{ use: "css" }] }), "--class", "acme-button");
+    expect(broken.code).toBe(1);
+    expect(Object.keys(broken.env)).toEqual(keys);
+    expect(broken.env.ok).toBe(false);
+    expect(broken.env.result).toMatchObject({ answers: [] });
+    expect(broken.env.counts.error).toBe([...broken.env.messages, ...broken.env.findings].filter((m: A) => m.level === "error").length);
+    expect(broken.env.counts.error).toBeGreaterThan(0);
+
+    const usage = json(dir, "--class", "a", "--variable", "b");
+    expect(usage.code).toBe(2);
+    expect(Object.keys(usage.env)).toEqual(["refract", "command", "ok", "counts", "messages", "findings"]);
+    expect(usage.env).toMatchObject({ command: "explain", ok: false, counts: { error: 1, warning: 0, note: 0 }, findings: [] });
+    expect(usage.env.messages[0].code).toBe("cli.usage");
+    expect("result" in usage.env).toBe(false);
+  });
+  it("--json: a partly matched class list answers the rest (exit 0): a warning per unmatched name, result.nearest; nothing matched is exit 2 with no result", () => {
+    const dir = project({ "theme.json": THEME });
+    const r = json(dir, "--class", "acme-button acme-buton");
+    expect(r.code).toBe(0);
+    expect(r.env).toMatchObject({ ok: true, counts: { error: 0 } });
+    expect(r.env.messages.filter((m: A) => m.code === "cli.usage" && m.level === "warning")).toHaveLength(1);
+    expect(r.env.result.answers).toHaveLength(1);
+    expect(r.env.result.nearest).toEqual(["acme-button"]);
+    expect(r.env.messages.find((m: A) => m.code === "cli.usage")).toMatchObject({ level: "warning", fix: "nearest: acme-button" });
+    expect(Object.keys(r.env.result)).toEqual(["themes", "answers", "nearest"]);
+    const none = json(dir, "--class", "acme-buton");
+    expect(none.code).toBe(2);
+    expect("result" in none.env).toBe(false);
+  });
+  it("--json: a theme with an error makes the exit 1 and ok false, the answers of the themes that built kept (counts and ok agree)", () => {
+    const dir = project({ "a.json": THEME, "b.json": "{ not json" }, { prefix: "acme", themes: [{ name: "a", theme: "./a.json" }, { name: "b", theme: "./b.json" }], adapters: [{ use: "css" }] });
+    const r = json(dir, "--class", "acme-button");
+    expect(r.code).toBe(1);
+    expect(r.env.ok).toBe(false);
+    expect(r.env.counts.error).toBeGreaterThan(0);
+    expect(r.env.result.answers.length).toBeGreaterThan(0);
+  });
   it("--json lists the themes that did not build with their messages", () => {
     const dir = project({ "a.json": THEME, "b.json": "{ not json" }, { prefix: "acme", themes: [{ name: "a", theme: "./a.json" }, { name: "b", theme: "./b.json" }], adapters: [{ use: "css" }] });
     const r = json(dir, "--class", "acme-button");
-    expect(r.code).toBe(0);
+    expect(r.code).toBe(1);
     expect(r.j.themes.map((t: A) => [t.theme, t.built])).toEqual([["a", true], ["b", false]]);
-    expect(r.j.themes[1].messages.length).toBeGreaterThan(0);
+    expect(r.j.themes[1].messages).toBeUndefined();
+    expect(r.j.messages.find((m: A) => m.level === "error")).toMatchObject({ theme: "b" });
   });
   it("--mode theme=dark narrows a selector's context; a mode the theme does not have is listed as ignored", () => {
     const dir = project({ "theme.json": THEME });
@@ -372,7 +425,7 @@ describe("refract explain: the golden's own selectors (round trip)", () => {
       let out = "";
       const code = await explain([all.map((s) => `${prefix}${s}`).join(", "), "--json"], { cwd: GOLDEN, stdout: { write: (t: string) => (out += t) }, stderr: { write: () => undefined } });
       expect(code).toBe(0);
-      const j = JSON.parse(out) as { answers: A[] };
+      const j = (JSON.parse(out) as { result: { answers: A[] } }).result;
       expect(j.answers).toHaveLength(all.length);
       j.answers.forEach((a, i) => {
         // an island's model has no axes registry (core): its axis attributes are the only thing that may be listed, and say so
