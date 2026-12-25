@@ -1,6 +1,7 @@
 // Compares the per-OS output hashes the release-checks cell `output-hash` wrote (M1.T9.S9, step 263b).
 //
-//   node scripts/release-checks/compare.mjs <dir with output-hashes-<os>.json files>
+//   node scripts/release-checks/compare.mjs <dir with output-hashes-<os>.json files> [--gate]
+//   --gate: both Linux and macOS must be there (CI); without it a missing side is "nothing to compare", exit 0.
 //
 // Linux against macOS is a gate (exit 1 with the list of differing files); Windows against Linux is reported (a CRLF or path
 // difference is a finding, not a gate). The report goes to stdout (and to $GITHUB_STEP_SUMMARY when set).
@@ -8,6 +9,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const dir = process.argv[2];
+const gate = process.argv.includes("--gate");
 if (dir === undefined) {
   console.error("usage: compare.mjs <folder>");
   process.exit(2);
@@ -44,8 +46,8 @@ if (mac && linux) {
   lines.push(d.length === 0 ? `linux = macos: ${Object.keys(linux).length} files byte-equal (gate: pass)` : `linux != macos (gate: FAIL), ${d.length} files:\n${d.map((x) => `  ${x}`).join("\n")}`);
   fail ||= d.length > 0;
 } else {
-  lines.push("linux vs macos: not compared (a side is missing) (gate: FAIL)");
-  fail = true;
+  lines.push(`linux vs macos: nothing to compare (a side is missing)${gate ? " (gate: FAIL)" : ""}`);
+  fail ||= gate;
 }
 if (win && linux) {
   const d = diff(linux, win);

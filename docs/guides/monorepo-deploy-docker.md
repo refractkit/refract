@@ -137,8 +137,10 @@ leaves the import to the app's bundler, or uses `link: true` (next).
 `init` links it by a relative path (`link:` on pnpm and Yarn, `file:` on npm and Bun), so every app imports the same
 name. Because that package's real folder lies outside the app, its peers (react, styled-components) resolve from there,
 and `init` adds the bundler lines that need. You would want it for a UI package built ahead of time that several apps
-share. The default setup needs none of this. A workspace package that imports `@refractkit/manifest` links it too
-(`refract init --app <dir>` writes the line); otherwise it resolves the stub, which throws.
+share. The default setup needs none of this. A workspace package that imports `@refractkit/manifest` links it too:
+`refract init --app <dir>` writes the same `link:` line into it, and it then resolves the real manifest. A workspace package
+that has the stub installed instead resolves the stub, which throws. Bun copies a `file:` folder instead of linking it, so
+run `bun install` again after a build that changes the manifest.
 
 ## Deploy
 
@@ -146,15 +148,16 @@ share. The default setup needs none of this. A workspace package that imports `@
 With the default setup (no `link: true`), an app has an ordinary workspace dependency on the theme package and its own
 gitignored output, so a filtered install, `turbo prune` and `pnpm deploy` need nothing from Refract. The output is not
 deployed: build the app, then deploy what it built. A build inside the deployed folder cannot reach a theme by its
-workspace path, and Node does not strip types under `node_modules`, so a theme package consumed from there must be
-built before the deploy (or be `.json` or `.js`). `pnpm deploy` copies the files the app would publish, and `refract/` is
+workspace path, and Node won't load a `.ts` file from `node_modules`, so a theme package the app reads from there needs a built `.js` or
+`.json` entry. `pnpm deploy` copies the files the app would publish, and `refract/` is
 gitignored: if the app reads it at run time instead of bundling it, list it in the app's `files`.
 
 <a id="rule-deploy-link"></a>
 With `link: true`, `pnpm deploy` fails on the linked manifest with `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`; Refract won't
-change how it links to fix this. Deploy from the output of `turbo prune` instead, or use `pnpm deploy --legacy`.
-Neither has been run on a workspace yet, so this states the rule and the error, not a measured recipe, and
-[`refract check`](../reference/cli.md#rule-check) does not look for the error.
+change how it links to fix this. Use `pnpm deploy --legacy` or deploy from the output of `turbo prune`. Measured with pnpm
+12.16.1 on a workspace: a plain `pnpm deploy` fails with that error, and `--legacy` deploys it, with the manifest's
+components importing in the deployed folder. `turbo prune` has not been run, and [`refract check`](../reference/cli.md#rule-check)
+does not look for the error.
 
 ## Docker
 
@@ -261,4 +264,5 @@ output is not committed, so it has nothing to check.
 
 <a id="rule-ci-same-bytes"></a>
 The output is meant to be the same on macOS, Linux and Windows, so a check in a Linux container should agree with the one
-on your machine. That has not been measured yet: no Linux run has been compared with a macOS one.
+on your machine. Measured on a run of the release checks (GitHub Actions, run 4): the worked example's 28 output files were
+byte-equal on Linux, macOS and Windows with a checkout that keeps LF. A theme source with CRLF line endings was not measured.

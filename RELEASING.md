@@ -67,7 +67,7 @@ but unpublished. For the real release run (after the 0.2.0 go) set it for that o
 
 The versions (`0.2.0`) and the CHANGELOG stubs are already applied (step 261a), so **skip `pnpm version-packages`**. Before the go:
 
-1. The READMEs and CHANGELOG entries are final (S22), and every gate is green (`pnpm -r build`, typecheck, lint, size, test, `docs:check`, guard tests).
+1. The READMEs and CHANGELOG entries are final (S22), and every gate is green (`pnpm -r build`, typecheck, lint, size, test, `docs:check`, guard tests), and the Release checks run is green for the commit you release (push it to `ci/<name>` or run the workflow `Release checks` by hand).
 2. The merge is done: `baseBranch` in `.changeset/config.json` is back to `main`, and you publish from `main`.
 3. The `@refractkit` organisation exists on npm and the publish token covers its scope.
 4. Get a fresh OTP from the authenticator, then:
