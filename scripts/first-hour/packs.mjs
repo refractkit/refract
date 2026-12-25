@@ -3,21 +3,23 @@
 // re-pointed at the dtcg pack. Not part of the published packages.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 
 /** Repacks the JSON adapter's pack with its `@refractkit/dtcg` dependency set to `depSpec` (the tarball it names is the one on disk), written to `dest`. */
 export function repackJson(work, jsonTgz, depSpec, dest) {
   const unp = mkdtempSync(join(work, "unpack-"));
-  let r = spawnSync("tar", ["xzf", jsonTgz, "-C", unp]);
-  if (r.status !== 0) throw new Error("could not unpack the json pack");
+  // relative paths from `unp`: GNU tar (Git for Windows) reads "C:\\…" as a remote host, bsdtar doesn't; neither sees a drive letter here
+  const rel = (p) => relative(unp, p).split(sep).join("/");
+  let r = spawnSync("tar", ["xzf", rel(jsonTgz)], { cwd: unp });
+  if (r.status !== 0) throw new Error(`could not unpack the json pack: ${String(r.stderr || r.error || "").trim().slice(0, 300)}`);
   const pj = join(unp, "package", "package.json");
   const j = JSON.parse(readFileSync(pj, "utf8"));
   if (j.dependencies?.["@refractkit/dtcg"] !== undefined) {
     j.dependencies["@refractkit/dtcg"] = depSpec;
     writeFileSync(pj, JSON.stringify(j, null, 2));
   }
-  r = spawnSync("tar", ["czf", dest, "-C", unp, "package"]);
-  if (r.status !== 0) throw new Error("could not repack the json pack");
+  r = spawnSync("tar", ["czf", rel(dest), "package"], { cwd: unp });
+  if (r.status !== 0) throw new Error(`could not repack the json pack: ${String(r.stderr || r.error || "").trim().slice(0, 300)}`);
 }
 
 /**
