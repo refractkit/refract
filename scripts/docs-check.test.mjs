@@ -280,9 +280,9 @@ describe("docs:check", () => {
     // the theme index is exempt, and so are pages of other folders
     assert.equal(check({ "theme/README.md": "# Theme\n\n## Start\n" }).code, 0);
     assert.equal(check({ "start/a.md": "# A\n\n## Team\n" }).code, 0);
-    // anatomy.md and your-path.md have no levels of their own: no start level or table is asked of them, a bad marker still fails
-    assert.equal(check({ "theme/anatomy.md": "# Anatomy\n\n## Keys\n", "theme/your-path.md": "# Path\n\n## The four levels\n\n## Team\n" }).code, 0);
-    assert.ok(check({ "theme/your-path.md": "# Path\n\n<!-- level: begin personas=1 -->\n## Start\n" }).out.includes('"begin" is not a level'));
+    // anatomy.md has no levels of its own: no start level or table is asked of it, a bad marker still fails
+    assert.equal(check({ "theme/anatomy.md": "# Anatomy\n\n## Keys\n\n## Team\n" }).code, 0);
+    assert.ok(check({ "theme/anatomy.md": "# Anatomy\n\n<!-- level: begin personas=1 -->\n## Start\n" }).out.includes('"begin" is not a level'));
   });
 
   it("a comment in a theme block that names a printed variable fails (kind comment-var)", () => {

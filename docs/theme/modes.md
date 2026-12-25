@@ -4,12 +4,12 @@ A [mode](../start/glossary.md#rule-glossary-mode) is a switch that swaps values.
 
 | Level | For | You get |
 | --- | --- | --- |
-| [Start](#start) | solo, by hand ([persona 1](your-path.md#solo-by-hand-persona-1)) | light and dark from a pair, and the attribute that forces one |
-| [Generated](#generated) | solo with seeds ([persona 2](your-path.md#solo-with-seeds-persona-2)) | a mode that changes a seed, so a whole scale follows |
-| [Team](#team) | small and product teams ([personas 3–4](your-path.md#small-team-persona-3)) | a third theme value, and a part that changes in a mode |
-| [Advanced](#advanced) | design-system and UI-library teams ([personas 5–6](your-path.md#design-system-team-persona-5)) | combinations of modes, on and off modes, a binding to the OS, and a part that fixes a mode |
+| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | light and dark from a pair, and the attribute that forces one |
+| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | a mode that changes a seed, so a whole scale follows |
+| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | a third theme value, and a part that changes in a mode |
+| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | combinations of modes, on and off modes, a binding to the OS, and a part that fixes a mode |
 
-Read down to the level that fits and stop there; [Your path](your-path.md#the-four-levels) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
 
 <!-- level: start personas=1 -->
 ## Start

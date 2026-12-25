@@ -4,12 +4,12 @@ A brand is a few values written on top of your theme and switched on by one attr
 
 | Level | For | You get |
 | --- | --- | --- |
-| [Start](#start) | solo, by hand ([persona 1](your-path.md#solo-by-hand-persona-1)) | a brand with a few values, and the attribute that turns it on |
-| [Generated](#generated) | solo with seeds ([persona 2](your-path.md#solo-with-seeds-persona-2)) | one new seed that makes a whole palette, and scales that follow a seed |
-| [Team](#team) | small and product teams ([personas 3–4](your-path.md#small-team-persona-3)) | dark values in a brand, a table cell, the mistake to avoid, and the helper that sets a brand |
-| [Advanced](#advanced) | design-system and UI-library teams ([personas 5–6](your-path.md#design-system-team-persona-5)) | a seed far from the middle, the three routes, what a brand may hold, brands at run time |
+| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | a brand with a few values, and the attribute that turns it on |
+| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | one new seed that makes a whole palette, and scales that follow a seed |
+| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | dark values in a brand, a table cell, the mistake to avoid, and the helper that sets a brand |
+| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | a seed far from the middle, the three routes, what a brand may hold, brands at run time |
 
-Read down to the level that fits and stop there; [Your path](your-path.md#the-four-levels) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
 
 <!-- level: start personas=1 -->
 ## Start

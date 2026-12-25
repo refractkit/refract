@@ -5,6 +5,7 @@ The short 0.2 pages, in five folders.
 ## Start
 
 - [Getting started](start/getting-started.md) — from nothing to a built theme.
+- [Who is Refract for?](start/who-is-it-for.md) — find the pages and levels that fit you.
 - [First hour](start/first-hour.md) — the first hour with Refract.
 - [Glossary](start/glossary.md) — the words the docs use.
 

@@ -4,12 +4,12 @@ A [breakpoint](../start/glossary.md#rule-glossary-breakpoint) is a name for a wi
 
 | Level | For | You get |
 | --- | --- | --- |
-| [Start](#start) | solo, by hand ([persona 1](your-path.md#solo-by-hand-persona-1)) | the standard widths, your own widths, a part that changes from a width up |
-| [Generated](#generated) | solo with seeds ([persona 2](your-path.md#solo-with-seeds-persona-2)) | a container and column spans that follow the widths you declared |
-| [Team](#team) | small and product teams ([personas 3–4](your-path.md#small-team-persona-3)) | a part below a width, a component axis that markup sets per width |
-| [Advanced](#advanced) | design-system and UI-library teams ([personas 5–6](your-path.md#design-system-team-persona-5)) | one width band, widths as length strings, the query unit, the widths in a script |
+| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | the standard widths, your own widths, a part that changes from a width up |
+| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | a container and column spans that follow the widths you declared |
+| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | a part below a width, a component axis that markup sets per width |
+| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | one width band, widths as length strings, the query unit, the widths in a script |
 
-Read down to the level that fits and stop there; [Your path](your-path.md#the-four-levels) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
 
 <!-- level: start personas=1 -->
 ## Start

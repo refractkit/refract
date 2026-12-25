@@ -4,12 +4,12 @@
 
 | Level | For | You get |
 | --- | --- | --- |
-| [Start](#start) | solo, by hand ([persona 1](your-path.md#solo-by-hand-persona-1)) | what you get with no config, then a prefix, a folder and a second output |
-| Generated | solo with seeds ([persona 2](your-path.md#solo-with-seeds-persona-2)) | none: a config holds choices, not seeds |
-| [Team](#team) | small and product teams ([personas 3–4](your-path.md#small-team-persona-3)) | a CSS file per component, a size budget, a scan of your files, a check in CI |
-| [Advanced](#advanced) | design-system and UI-library teams ([personas 5–6](your-path.md#design-system-team-persona-5)) | several themes, partials, a shared or published output, and the settings that live in the theme |
+| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | what you get with no config, then a prefix, a folder and a second output |
+| Generated | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | none: a config holds choices, not seeds |
+| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | a CSS file per component, a size budget, a scan of your files, a check in CI |
+| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | several themes, partials, a shared or published output, and the settings that live in the theme |
 
-Read down to the level that fits and stop there; [Your path](your-path.md#the-four-levels) says which that is. Each level builds on the one before. The config is a TypeScript file next to your theme that Node runs without a build step, so it uses erasable syntax only (no enums, no namespaces). Every key and every adapter option is in the [config reference](../reference/config.md). The command line is in the [CLI reference](../reference/cli.md), and the first hour with a config is in [the config](../start/first-hour.md#the-config).
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. The config is a TypeScript file next to your theme that Node runs without a build step, so it uses erasable syntax only (no enums, no namespaces). Every key and every adapter option is in the [config reference](../reference/config.md). The command line is in the [CLI reference](../reference/cli.md), and the first hour with a config is in [the config](../start/first-hour.md#the-config).
 
 <!-- level: start personas=1 -->
 ## Start

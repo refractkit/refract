@@ -298,6 +298,7 @@ colours known at build time, [`brands`](first-hour.md#a-brand-on-a-section) need
 
 - [The first hour](first-hour.md): shades, a dark value, type and spacing steps, the config, changing colours at
   runtime.
+- [Who is Refract for?](who-is-it-for.md): which pages and levels fit you, from a solo developer to a design-system team.
 - [CSS › Start](../adapters/css/start.md): the import, a class in your markup and a variable of your own, in three steps.
 - [Writing a theme](../theme/README.md): every part of the theme file, from the smallest form up.
 - [Adapters](../adapters/how-adapters-work.md): the files a build writes, and [CSS](../adapters/css/your-css.md) (your CSS beside the theme, layers, bundlers), the [typed helpers and switching modes and brands](../adapters/css/helpers.md) and the [manifest](../adapters/every-build.md#the-manifest).

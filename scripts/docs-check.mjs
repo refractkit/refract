@@ -5,7 +5,7 @@
 //   rules      a rule is `<a id="rule-…"></a>` right before its paragraph; ids are unique across the docs; a link to `#rule-…` must hit one
 //   code       blocks by their fence info (below): type-checked, built, or `checkConfig`ed
 //   skips      `<!-- docs-check: skip <reason> -->` on the line before a block skips it; no reason fails
-//   level      `<!-- level: <start|generated|team|advanced> personas=<n>[,<n>…] -->` on the line before a `##` heading (the theme pages' levels): a known level, personas 1 to 6, the heading right after it, a level once per page; on a theme page (not the README) also: no look-alike comment, every Start/Generated/Team/Advanced heading marked, a `start` level, canonical order, and the levels table's `#anchor` rows equal to the marked levels (`theme/anatomy.md` and `theme/your-path.md` are exempt from these)
+//   level      `<!-- level: <start|generated|team|advanced> personas=<n>[,<n>…] -->` on the line before a `##` heading (the theme pages' levels): a known level, personas 1 to 6, the heading right after it, a level once per page; on a theme page (not the README) also: no look-alike comment, every Start/Generated/Team/Advanced heading marked, a `start` level, canonical order, and the levels table's `#anchor` rows equal to the marked levels (`theme/anatomy.md` is exempt from these)
 //   comment-var a comment in a `ts theme` block names a printed variable (`--<prefix>-…`); the build's content scan reads it as a use of the variable
 //   config     the tables between `<!-- config-docs: <name> -->` markers (reference/config.md and the adapter pages) must equal what `scripts/config-docs.mjs` writes from the config's source (`pnpm docs:config` rewrites them)
 //   public     a page under `docs/theme/` must not carry internal references (decision and question ids, review and record words, model names, step ids): the leak patterns of the examples page
@@ -204,8 +204,8 @@ for (const f of pages) {
   }
   // a theme page (not the index): every level is marked, `start` is there, the order is canonical, the levels table matches
   if (!/^docs\/theme\/(?!README\.md$)/.test(rel(f))) continue;
-  // the two pages that are about the theme file and its readers, not about one part of it, have no levels of their own
-  if (/^docs\/theme\/(anatomy|your-path)\.md$/.test(rel(f))) continue;
+  // the page about the theme file, not about one part of it, has no levels of its own
+  if (/^docs\/theme\/anatomy\.md$/.test(rel(f))) continue;
   const inFence = (n) => page.blocks.some((b) => n >= b.line && n <= (b.end ?? b.line));
   const marked = page.levels.filter((m) => /^<!-- level: [a-z]+ personas=[\d,]+ -->$/.test((page.lines[m.line - 1] ?? "").trim())).map((m) => /^\s*([a-z-]+)\s/.exec(m.body)?.[1]).filter((x) => LEVELS.includes(x));
   page.lines.forEach((text, i) => {

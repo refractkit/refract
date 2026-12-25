@@ -4,12 +4,12 @@ Typography is the text of your theme: font families, sizes, weights, line height
 
 | Level | For | You get |
 | --- | --- | --- |
-| [Start](#start) | solo, by hand ([persona 1](your-path.md#solo-by-hand-persona-1)) | a font, sizes you write, weights, line heights, letter spacing, fonts you host |
-| [Generated](#generated) | solo with seeds ([persona 2](your-path.md#solo-with-seeds-persona-2)) | a whole scale of sizes from one base and a ratio |
-| [Team](#team) | small and product teams ([personas 3–4](your-path.md#small-team-persona-3)) | sizes and fonts named for their use, and text styles a component pulls in |
-| [Advanced](#advanced) | design-system and UI-library teams ([personas 5–6](your-path.md#design-system-team-persona-5)) | control over the scale, units, a density mode, brands with their own type |
+| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | a font, sizes you write, weights, line heights, letter spacing, fonts you host |
+| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | a whole scale of sizes from one base and a ratio |
+| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | sizes and fonts named for their use, and text styles a component pulls in |
+| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | control over the scale, units, a density mode, brands with their own type |
 
-Read down to the level that fits and stop there; [Your path](your-path.md#the-four-levels) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
 
 <!-- level: start personas=1 -->
 ## Start

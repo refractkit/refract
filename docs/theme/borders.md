@@ -4,12 +4,12 @@ Borders are the edges of your theme: the rounding of corners, the width and styl
 
 | Level | For | You get |
 | --- | --- | --- |
-| [Start](#start) | solo, by hand ([persona 1](your-path.md#solo-by-hand-persona-1)) | radii, line widths, a style and an outline offset you write yourself |
-| [Generated](#generated) | solo with seeds ([persona 2](your-path.md#solo-with-seeds-persona-2)) | a radius scale and widths from one seed each, a radius worked out from other values |
-| [Team](#team) | small and product teams ([personas 3–4](your-path.md#small-team-persona-3)) | radii named for their use, border mixins a card, a button and a plain element share, with a focus ring |
-| [Advanced](#advanced) | design-system and UI-library teams ([personas 5–6](your-path.md#design-system-team-persona-5)) | a radius per mode and per width, brands, a thicker line for high contrast |
+| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | radii, line widths, a style and an outline offset you write yourself |
+| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | a radius scale and widths from one seed each, a radius worked out from other values |
+| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | radii named for their use, border mixins a card, a button and a plain element share, with a focus ring |
+| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | a radius per mode and per width, brands, a thicker line for high contrast |
 
-Read down to the level that fits and stop there; [Your path](your-path.md#the-four-levels) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
 
 <!-- level: start personas=1 -->
 ## Start

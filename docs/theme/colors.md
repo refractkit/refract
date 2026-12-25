@@ -4,12 +4,12 @@ Colors are the paint of your theme. Each colour you write under `colors` prints 
 
 | Level | For | You get |
 | --- | --- | --- |
-| [Start](#start) | solo, by hand ([persona 1](your-path.md#solo-by-hand-persona-1)) | plain colours, a palette you write yourself, light and dark values |
-| [Generated](#generated) | solo with seeds ([persona 2](your-path.md#solo-with-seeds-persona-2)) | a palette from one seed, related hues, colours made from colours |
-| [Team](#team) | small and product teams ([personas 3–4](your-path.md#small-team-persona-3)) | roles named for their use, with a readable text colour and dark values |
-| [Advanced](#advanced) | design-system and UI-library teams ([personas 5–6](your-path.md#design-system-team-persona-5)) | control over the ladder, dark values per group, your own modes, brands |
+| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | plain colours, a palette you write yourself, light and dark values |
+| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | a palette from one seed, related hues, colours made from colours |
+| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | roles named for their use, with a readable text colour and dark values |
+| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | control over the ladder, dark values per group, your own modes, brands |
 
-Read down to the level that fits and stop there; [Your path](your-path.md#the-four-levels) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts`, the file `npx @refractkit/core init` writes ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts`, the file `npx @refractkit/core init` writes ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
 
 <!-- level: start personas=1 -->
 ## Start

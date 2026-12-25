@@ -4,12 +4,12 @@ Utility classes are small classes that do one thing, such as `p-md` for padding 
 
 | Level | For | You get |
 | --- | --- | --- |
-| [Start](#start) | solo, by hand ([persona 1](your-path.md#solo-by-hand-persona-1)) | utility words on a part, and the words that need no token |
-| Generated | solo with seeds ([persona 2](your-path.md#solo-with-seeds-persona-2)) | none: a word reads a token, and makes none |
-| [Team](#team) | small and product teams ([personas 3–4](your-path.md#small-team-persona-3)) | a word under a state or a width, and in dark |
-| [Advanced](#advanced) | design-system and UI-library teams ([personas 5–6](your-path.md#design-system-team-persona-5)) | words beside `css` and inside a choice of a part |
+| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | utility words on a part, and the words that need no token |
+| Generated | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | none: a word reads a token, and makes none |
+| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | a word under a state or a width, and in dark |
+| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | words beside `css` and inside a choice of a part |
 
-Read down to the level that fits and stop there; [Your path](your-path.md#the-four-levels) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
 
 ## Not built in this release
 

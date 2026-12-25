@@ -4,12 +4,12 @@ Globals are the rules of your theme that sit on plain elements, not on parts: a 
 
 | Level | For | You get |
 | --- | --- | --- |
-| [Start](#start) | solo, by hand ([persona 1](your-path.md#solo-by-hand-persona-1)) | a reset, one element, and the page colours |
-| Generated | solo with seeds ([persona 2](your-path.md#solo-with-seeds-persona-2)) | none: the reset already reads your type scale |
-| [Team](#team) | small and product teams ([personas 3–4](your-path.md#small-team-persona-3)) | a dark page, states on a link, text styles on headings, any selector |
-| [Advanced](#advanced) | design-system and UI-library teams ([personas 5–6](your-path.md#design-system-team-persona-5)) | headings from hand-set sizes, an element with choices, widths and print, a brand |
+| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | a reset, one element, and the page colours |
+| Generated | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | none: the reset already reads your type scale |
+| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | a dark page, states on a link, text styles on headings, any selector |
+| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | headings from hand-set sizes, an element with choices, widths and print, a brand |
 
-Read down to the level that fits and stop there; [Your path](your-path.md#the-four-levels) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
 
 <!-- level: start personas=1 -->
 ## Start

@@ -4,12 +4,12 @@ A preset is a ready-made description of a headless UI library, such as Radix or 
 
 | Level | For | You get |
 | --- | --- | --- |
-| [Start](#start) | solo, by hand ([persona 1](your-path.md#solo-by-hand-persona-1)) | a library's attributes added to the states you already use |
-| Generated | solo with seeds ([persona 2](your-path.md#solo-with-seeds-persona-2)) | none: a library has no seed to make values from |
-| [Team](#team) | small and product teams ([personas 3–4](your-path.md#small-team-persona-3)) | a name for what the library calls a state, an exit that plays before the element goes, a part tied to a library component |
-| Advanced | design-system and UI-library teams ([personas 5–6](your-path.md#design-system-team-persona-5)) | none yet: two libraries side by side need presets |
+| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | a library's attributes added to the states you already use |
+| Generated | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | none: a library has no seed to make values from |
+| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | a name for what the library calls a state, an exit that plays before the element goes, a part tied to a library component |
+| Advanced | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | none yet: two libraries side by side need presets |
 
-Read down to the level that fits and stop there; [Your path](your-path.md#the-four-levels) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
 
 ## Not built in this release
 

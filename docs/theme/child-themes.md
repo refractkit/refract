@@ -4,12 +4,12 @@ A child theme is a theme file with `extends`: it names its parent and writes onl
 
 | Level | For | You get |
 | --- | --- | --- |
-| [Start](#start) | solo, by hand ([persona 1](your-path.md#solo-by-hand-persona-1)) | a theme that changes one value of another, and one that adds a part |
-| [Generated](#generated) | solo with seeds ([persona 2](your-path.md#solo-with-seeds-persona-2)) | one new seed, and a palette or a scale made again from it |
-| [Team](#team) | small and product teams ([personas 3–4](your-path.md#small-team-persona-3)) | an app over a published system, additions you mean, and what a child takes away |
-| [Advanced](#advanced) | design-system and UI-library teams ([personas 5–6](your-path.md#design-system-team-persona-5)) | what merges and what is replaced, the values a child hides, replacing a part, another system's variables, a chain |
+| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | a theme that changes one value of another, and one that adds a part |
+| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | one new seed, and a palette or a scale made again from it |
+| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | an app over a published system, additions you mean, and what a child takes away |
+| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | what merges and what is replaced, the values a child hides, replacing a part, another system's variables, a chain |
 
-Read down to the level that fits and stop there; [Your path](your-path.md#the-four-levels) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
 
 To keep each step in one file, the parent sits at the top of the block as `parent` (or `system`). In a project it is an import: another file of yours, or a published system's raw theme (`import system from "@acme/ds/raw"`). The child is the default export, and the build prints the child, merged over its parent.
 

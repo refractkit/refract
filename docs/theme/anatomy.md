@@ -106,8 +106,8 @@ The button reads four tokens, and prints them as variables, so a change to the b
 
 ## Where to start
 
-Write the smallest theme, build it, and add keys when you need them. [Your path](your-path.md) names the pages and levels that fit you, from a solo developer writing values by hand to a team that publishes a design system.
+Write the smallest theme, build it, and add keys when you need them. [Who is Refract for?](../start/who-is-it-for.md) names the pages and levels that fit you, from a solo developer writing values by hand to a team that publishes a design system.
 
 - New here: [Getting started](../start/getting-started.md) sets the app up in about ten minutes.
-- Every page is cut into [levels](your-path.md#the-four-levels), so you read down to the one that fits and stop there.
+- Every page is cut into [levels](README.md#levels), so you read down to the one that fits and stop there.
 - The words are in the [glossary](../start/glossary.md).
