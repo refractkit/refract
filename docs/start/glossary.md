@@ -18,6 +18,10 @@ theme's tokens; it builds the same rules as `css`. See [With the starter](first-
 **Axis.** A component's own variation (`kind` on a button), set in markup by an attribute
 (`data-acme-button-kind="soft"`). Its first value is the default.
 
+<a id="rule-glossary-breakpoint"></a>
+**Breakpoint.** A name for a minimum width (`md` is 768 px), declared under `breakpoints`. A part, a column or a stack changes
+from that width up, written by the name.
+
 <a id="rule-glossary-component"></a>
 **Component.** An entry of `components`: one or more **parts**, each one element with one class
 (`acme-button`). A component with one part writes its `css` on the component itself.
@@ -36,6 +40,9 @@ recomputed.
 <a id="rule-glossary-live"></a>
 **Live.** A seed marked `live: true`: what follows from it prints as an expression over its variable, so setting the
 variable in CSS moves it with no build.
+
+<a id="rule-glossary-mixin"></a>
+**Mixin.** A named bundle of settings a component pulls in with `use`. In typography it is a text style (`typography.mixins.body`).
 
 <a id="rule-glossary-mode"></a>
 **Mode.** A theme-wide switch (`theme` light or dark, `density`) that swaps variables, set by an attribute

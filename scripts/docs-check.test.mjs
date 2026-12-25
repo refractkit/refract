@@ -280,6 +280,15 @@ describe("docs:check", () => {
     // the theme index is exempt, and so are pages of other folders
     assert.equal(check({ "theme/README.md": "# Theme\n\n## Start\n" }).code, 0);
     assert.equal(check({ "start/a.md": "# A\n\n## Team\n" }).code, 0);
+    // anatomy.md and your-path.md have no levels of their own: no start level or table is asked of them, a bad marker still fails
+    assert.equal(check({ "theme/anatomy.md": "# Anatomy\n\n## Keys\n", "theme/your-path.md": "# Path\n\n## The four levels\n\n## Team\n" }).code, 0);
+    assert.ok(check({ "theme/your-path.md": "# Path\n\n<!-- level: begin personas=1 -->\n## Start\n" }).out.includes('"begin" is not a level'));
+  });
+
+  it("a comment in a theme block that names a printed variable fails (kind comment-var)", () => {
+    const bad = check({ "start/a.md": "# A\n\n" + fence("ts theme", THEME.replace("export default {", "export default {\n  // the size: --acme-text")) });
+    assert.ok(failureAt(bad, "docs/start/a.md", 8, "comment-var"), bad.out);
+    assert.equal(check({ "start/a.md": "# A\n\n" + fence("ts theme", THEME.replace("export default {", "export default {\n  // a plain comment, a dash -")) + "\nSay --acme-text in prose.\n" }).code, 0);
   });
 
   it("an internal reference on a page under docs/theme fails (kind public); plain words and other folders pass", () => {

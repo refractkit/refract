@@ -4,19 +4,24 @@ The theme file is the one file you edit. These pages show each part of it, from 
 
 ## Levels
 
-Each page is cut into levels. Read down to the level that fits you and stop there.
+Each page is cut into levels. Read down to the level that fits you and stop there. [Your path](your-path.md) says which pages and levels fit each kind of reader, and what command goes with them.
 
 | Level | For | What it adds |
 | --- | --- | --- |
-| Start | solo, by hand (persona 1) | values you write yourself, in the fewest lines |
-| Generated | solo with seeds (persona 2) | a few seeds, and Refract makes palettes, related hues and derived colours |
-| Team | small and product teams (personas 3–4) | names and meaning (roles, readable text colours, dark values), so a new person reads the use |
-| Advanced | design-system and UI-library teams (personas 5–6) | control over the generated parts, modes, brands, and the variables to override |
+| Start | solo, by hand ([persona 1](your-path.md#solo-by-hand-persona-1)) | values you write yourself, in the fewest lines |
+| Generated | solo with seeds ([persona 2](your-path.md#solo-with-seeds-persona-2)) | a few seeds, and Refract makes palettes, scales, grids and derived colours |
+| Team | small and product teams ([personas 3–4](your-path.md#small-team-persona-3)) | names and meaning (roles, text styles, a container, readable text colours, dark values), so a new person reads the use |
+| Advanced | design-system and UI-library teams ([personas 5–6](your-path.md#design-system-team-persona-5)) | control over the generated parts, modes, brands, and the variables to override |
 
 A page leaves out a level when the part has nothing to add there, and its table says so.
 
 ## The pages
 
+- [Anatomy of a theme](anatomy.md): what the file is, its keys, how one key reads another.
+- [Your path](your-path.md): the pages, levels and commands for each of the six kinds of reader.
 - [Colors](colors.md): plain colours, palettes from a seed, light and dark, roles, colour functions, modes and brands.
+- [Typography](typography.md): fonts, a scale of sizes, roles, text styles, units, density and brands.
+- [Layout](layout.md): spacing, gutters and widths, a spacing scale, columns, the container, stacks and grids, units, density and brands.
+- [Breakpoints](breakpoints.md): names for widths, a part that changes from a width up, a container and columns that follow them, ranges and the query unit.
 
 New to Refract? Start with [Getting started](../start/getting-started.md), then come back here. The words are in the [glossary](../start/glossary.md).
