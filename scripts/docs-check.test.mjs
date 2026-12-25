@@ -1,11 +1,11 @@
 // Tests of `scripts/docs-check.mjs` (step 226a): fixtures are temp page sets run through the script with `--root`. Run: `pnpm docs:check:test`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const made = [];
@@ -335,5 +335,101 @@ describe("docs:check", () => {
     const file = readFileSync(join(REPO, "scripts", "first-hour", "Dockerfile.next"), "utf8");
     assert.ok(!/^COPY vendor\b/m.test(file), "the file itself has no vendor line");
     assert.equal(blocks[0][1], file.replace(/\n$/, ""));
+  });
+
+  describe("config tables (step 267)", () => {
+    const gen = (root, ...flags) => spawnSync(process.execPath, [join(REPO, "scripts", "config-docs.mjs"), "--root", root, ...flags], { encoding: "utf8" });
+    const markers = (names) => names.map((n) => `<!-- config-docs: ${n} -->\n<!-- /config-docs -->\n`).join("\n");
+    const CONFIG = ["top", "entry", "budget", "shared", "adapters", "adapter:css", "adapter:json", "adapter:dtcg"];
+    /** A temp docs folder holding reference/config.md with the given markers, empty. */
+    const fixture = (names = CONFIG) => {
+      const root = mkdtempSync(join(tmpdir(), "config-docs-test-"));
+      made.push(root);
+      mkdirSync(join(root, "docs", "reference"), { recursive: true });
+      writeFileSync(join(root, "docs", "reference", "config.md"), `# Config\n\n${markers(names)}`);
+      return root;
+    };
+
+    it("empty tables fail docs:check as drift; the generator writes them and the check then passes", () => {
+      const root = fixture();
+      const before = spawnSync(process.execPath, [join(REPO, "scripts", "docs-check.mjs"), "--root", root], { encoding: "utf8" });
+      assert.equal(before.status, 1, before.stdout);
+      assert.match(before.stdout, /docs\/reference\/config\.md:\d+  config  the "top" table is not what the config's source says: run pnpm docs:config/);
+      const wrote = gen(root);
+      assert.equal(wrote.status, 0, wrote.stdout + wrote.stderr);
+      const after = spawnSync(process.execPath, [join(REPO, "scripts", "docs-check.mjs"), "--root", root], { encoding: "utf8" });
+      assert.equal(after.status, 0, after.stdout);
+      assert.equal(gen(root, "--check").status, 0);
+    });
+
+    it("a table edited by hand fails the check, naming it; writing again restores it", () => {
+      const root = fixture();
+      gen(root);
+      const file = join(root, "docs", "reference", "config.md");
+      const text = readFileSync(file, "utf8");
+      writeFileSync(file, text.replace("| `strictTokens` | `boolean` | `true` |", "| `strictTokens` | `boolean` | `false` |"));
+      const r = gen(root, "--check");
+      assert.equal(r.status, 1);
+      assert.match(r.stdout, /config\.md:\d+  config  the "top" table is not what the config's source says/);
+      assert.equal(r.stdout.split("\n").filter(Boolean).length, 1, "only the edited table is named");
+      gen(root);
+      assert.equal(readFileSync(file, "utf8"), text);
+    });
+
+    it("the generated tables say what the source says: every key, the not-built marks, the defaults", async () => {
+      const { buildTables } = await import(pathToFileURL(join(REPO, "scripts", "config-docs.mjs")).href);
+      const t = await buildTables();
+      const lists = readFileSync(join(REPO, "packages", "refract", "src", "core", "config", "adapters.ts"), "utf8");
+      assert.ok(lists.includes("json: [...EVERY"), "the source still lists the json adapter");
+      for (const key of ["files", "values", "sourceMap", "forcedColors", "readable", "shadow", "prefix", "derivations", "tokens"]) assert.ok(t["adapter:css"].includes(`| \`${key}\` |`), `css option ${key}`);
+      for (const key of ["meta", "modes"]) assert.ok(t["adapter:json"].includes(`| \`${key}\` |`), `json option ${key}`);
+      for (const key of ["partial", "profile"]) assert.ok(t["adapter:dtcg"].includes(`| \`${key}\` |`), `dtcg option ${key}`);
+      for (const key of ["use", "name", "theme", "out", "skip", "minify", "banner"]) assert.ok(t.shared.includes(`| \`${key}\` |`), `shared key ${key}`);
+      assert.match(t.top, /\| `out` \| `string` \| `"refract"` \|/);
+      assert.match(t.top, /\| `adapters` \|.*\| `\[\{ use: "css" \}\]` \|/);
+      assert.match(t["adapter:css"], /\| `sourceMap` \| `boolean` \| `false` \|.*skipped with a warning, an error with `--strict`/);
+      assert.match(t["adapter:css"], /\| `values` .*`"baked"` and its object form.*the instance prints nothing \(`adapter\.not-yet`\)/);
+      assert.match(t.top, /\| `root` .*Not built yet:\*\* `":host"` \(arrives in a later 0\.2 release\)/);
+      assert.match(t["adapter:css"], /\| `shadow` .*Not built yet/);
+      assert.match(t.adapters, /\| `scss` \| no: a later 0\.2 release \|/);
+      assert.match(t.adapters, /\| `css` \| built \| `@refractkit\/css` \|/);
+      assert.ok(!/\|\s*\|\s*\|/.test(t.top), "no empty cell");
+    });
+
+    it("a changed default or a new not-yet row in the source fails the generator instead of passing quietly", () => {
+      const core = join(REPO, "packages", "refract", "src", "core");
+      const copy = () => {
+        const d = mkdtempSync(join(tmpdir(), "config-docs-core-"));
+        made.push(d);
+        cpSync(join(core, "config"), join(d, "config"), { recursive: true });
+        cpSync(join(core, "messages"), join(d, "messages"), { recursive: true });
+        return d;
+      };
+      const run = (d) => spawnSync(process.execPath, [join(REPO, "scripts", "config-docs.mjs"), "--check", "--root", fixture()], { encoding: "utf8", env: { ...process.env, CONFIG_DOCS_CORE: d } });
+      const ok = run(copy());
+      assert.match(ok.stdout, /config {2}the "top" table/, "the copy builds tables (the fixture's are empty)");
+      const defaults = copy();
+      const f = join(defaults, "config", "defaults.ts");
+      writeFileSync(f, readFileSync(f, "utf8").replace('out: "refract"', 'out: "dist"'));
+      const changed = run(defaults);
+      assert.notEqual(changed.status, 0);
+      assert.match(changed.stderr, /docs\.ts says the default of out is "refract", CONFIG_DEFAULTS says "dist"/);
+      const rows = copy();
+      const g = join(rows, "messages", "not-yet.ts");
+      writeFileSync(g, readFileSync(g, "utf8").replace("  utilities: {", '  newThing: { feature: "a new thing", milestone: "M9" },\n  utilities: {'));
+      const added = run(rows);
+      assert.notEqual(added.status, 0);
+      assert.match(added.stderr, /not-yet\.ts row newThing has no mark in a config table/);
+    });
+
+    it("a marker that names no table fails; a page without markers is not checked", () => {
+      const root = fixture(["top", "nope"]);
+      assert.match(gen(root, "--check").stdout, /names no table/);
+      const none = mkdtempSync(join(tmpdir(), "config-docs-test-"));
+      made.push(none);
+      mkdirSync(join(none, "docs", "reference"), { recursive: true });
+      writeFileSync(join(none, "docs", "reference", "cli.md"), "# CLI\n");
+      assert.equal(gen(none, "--check").status, 0);
+    });
   });
 });

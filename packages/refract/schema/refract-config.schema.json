@@ -500,7 +500,7 @@
         },
         "readable": {
           "type": "boolean",
-          "description": "Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Default: false; `refract dev` and `--watch` will turn it on when they exist. Never printed with minify."
+          "description": "Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Default: false (on in `refract dev` and `refract build --watch`, for a css or scss instance that does not set it). Never printed with minify."
         },
         "shadow": {
           "enum": [

@@ -321,7 +321,7 @@ export default {
 The JSON adapter is its own package: `npm install -D @refractkit/json` ([JSON](../outputs/json.md) says what the file holds).
 
 <a id="rule-config-rows"></a>
-The keys a first project meets (every one has a default):
+The keys a first project meets (every one has a default; [Config](../reference/config.md) lists them all):
 
 | Key | Default | What it sets |
 | --- | --- | --- |

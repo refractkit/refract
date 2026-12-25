@@ -299,6 +299,6 @@ colours known at build time, [`brands`](first-hour.md#a-brand-on-a-section) need
 - [The first hour](first-hour.md): shades, a dark value, type and spacing steps, the config, changing colours at
   runtime.
 - [Writing a theme](../theme/README.md): every part of the theme file, from the smallest form up.
-- [Outputs](../outputs/overview.md): the files a build writes, [CSS in your app](../outputs/css-in-your-app.md) (layers, bundlers), [switching modes and brands](../outputs/switching-themes.md) and the [manifest and helpers](../outputs/manifest.md).
+- [Outputs](../outputs/overview.md): the files a build writes, [CSS](../outputs/css.md) (layers, bundlers), [switching modes and brands](../outputs/switching-themes.md) and the [manifest and helpers](../outputs/manifest.md).
 - [Glossary](glossary.md): the words these pages use.
 - [CLI reference](../reference/cli.md).

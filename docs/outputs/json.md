@@ -2,6 +2,13 @@
 
 The JSON adapter prints the built theme as data: `refract/theme.json`, for a script, a design-token pipeline or any tool that wants your values without parsing CSS. It is **experimental** through 0.2.x: the shape can change in a 0.2.x release, with a changelog note. The page's CSS and the markup contract do not depend on it.
 
+## What it prints
+
+<a id="rule-json-prints"></a>
+One file, `theme.json`, in the folder of the build (`refract/`; a second JSON instance goes in the folder its `out` names). It writes no CSS, no helpers and no class names; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([Overview](overview.md#every-build)).
+
+## Use it
+
 <a id="rule-json-install"></a>
 It is its own package. Install it and add `"json"` to the adapters of `refract.config.ts`, beside `"css"`:
 
@@ -53,12 +60,14 @@ A token prints its default value and nothing else, in the shapes of DTCG 2025.10
 ## Options
 
 <a id="rule-json-options"></a>
-Write the adapter as `{ use: "json", … }` to add what a tool may need:
+Write the adapter as `{ use: "json", … }` to add what a tool may need. The keys every adapter takes are in the [config reference](../reference/config.md#keys-of-every-adapter); `minify` and `banner` change nothing here, because the file is always written indented and JSON has no comments. The JSON adapter's own options:
 
-| Option | Adds |
-| --- | --- |
-| `modes: true` | to each token that varies with a mode, `values`: one entry for every other value, with the mode combinations (`in`) that hold it |
-| `meta: true` | to each token its kind, description, extensions, source path, the token it aliases and how it was derived |
+<!-- config-docs: adapter:json -->
+| Key | Values | Default | What it does |
+| --- | --- | --- | --- |
+| `meta` | `boolean` | `false` (the value only) | Print each token's kind, description, extensions, source, alias and derivation beside its value. |
+| `modes` | `boolean` | `false` | Print each token's per-mode values (`values`: one entry per distinct non-default value, with the combinations `in` that hold it). |
+<!-- /config-docs -->
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -68,9 +77,16 @@ export default {
 } satisfies RefractConfig;
 ```
 
-With `modes: true`, a surface written `["#ffffff", "#0e1117"]` prints its light value as `value` and the dark one as `values: [{ value: { … "hex": "#0e1117" }, in: [{ theme: "dark" }] }]`.
+With `modes: true`, a surface written `["#ffffff", "#0e1117"]` prints its light value as `value` and the dark one as `values: [{ value: { … "hex": "#0e1117" }, in: [{ theme: "dark" }] }]`. `meta: true` adds each token's kind, description, extensions, source path, the token it aliases and how it was derived.
 
 ## Not the same as DTCG
 
 <a id="rule-json-vs-dtcg"></a>
 `theme.json` is Refract's own data: it keeps the registry and the rules, and nothing in it is meant for a design tool. To hand your tokens to Figma or another tool that reads the DTCG standard, use [DTCG](dtcg.md). To read a design tool's file back, that page has `refract import`.
+
+## More
+
+- [Overview](overview.md): the files of a build.
+- [Config](../reference/config.md#json): every option.
+- [DTCG](dtcg.md): the same tokens in the standard design tools read.
+- [Write an adapter](write-an-adapter.md): a format of your own.

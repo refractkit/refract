@@ -15,19 +15,25 @@ The short 0.2 pages, in five folders.
 
 ## Outputs
 
-- [Overview](outputs/overview.md) — what a build writes, and which files you load.
-- [CSS in your app](outputs/css-in-your-app.md) — the stylesheet, its layers, frameworks and bundlers.
-- [Switching themes](outputs/switching-themes.md) — a mode, a brand or a seed after the build.
-- [Manifest and helpers](outputs/manifest.md) — the manifest and the helpers a build writes.
-- [JSON](outputs/json.md) — the JSON adapter (experimental).
-- [DTCG](outputs/dtcg.md) — the DTCG export and import (experimental).
-- [Write an adapter](outputs/write-an-adapter.md) — the adapter contract.
+What a build prints, by adapter, and how you use it.
+
+- [Overview](outputs/overview.md) — what a build is, the `adapters` key, the files it writes and which you load.
+- Adapters
+  - [CSS](outputs/css.md) — the stylesheet, its layers, frameworks and bundlers, and the options (stable).
+  - [JSON](outputs/json.md) — the theme as data (experimental).
+  - [DTCG](outputs/dtcg.md) — the DTCG export and import for design tools (experimental).
+- In your app
+  - [Switching themes](outputs/switching-themes.md) — a mode, a brand or a seed after the build.
+  - [Manifest and helpers](outputs/manifest.md) — the manifest and the helpers a build writes.
+- Extend
+  - [Write an adapter](outputs/write-an-adapter.md) — the adapter contract.
 
 ## Reference
 
 - [CLI](reference/cli.md) — the commands and their flags.
+- [Config](reference/config.md) — every key of `refract.config.ts` and every adapter's options.
 - [`refract migrate`](reference/migrate.md) — the command that converts a 0.1 theme.
-- Formats: the [manifest format](outputs/manifest.md#the-manifest) and the [config keys](theme/build-config.md).
+- Formats: the [manifest format](outputs/manifest.md#the-manifest).
 
 ## Guides
 

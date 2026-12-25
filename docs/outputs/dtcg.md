@@ -24,7 +24,14 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-## The packages
+## What it prints
+
+<a id="rule-dtcg-prints"></a>
+The export is a folder, `refract/dtcg/`: a base token file, one file for each mode value that changes a token, and a resolver that ties them together ([the files](#rule-dtcg-files)). It writes no CSS and no helpers; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([Overview](overview.md#every-build)). The import goes the other way, from a design tool's file to a raw theme, and is its own command ([Import](#import)).
+
+## Use it
+
+### The packages
 
 <a id="rule-dtcg-packages"></a>
 DTCG lives in two packages and none of it in core: the adapter `@refractkit/dtcg` writes it and the importer
@@ -35,7 +42,7 @@ no theme needs any of them to build.
 The goal is a round trip: a theme exported by the adapter imports back to the raw theme it was written from, so a design
 tool sees its names, descriptions and source ids and the theme loses none of them.
 
-## The DTCG export
+### The export
 
 <a id="rule-dtcg-adapter"></a>
 Add `"dtcg"` to the config's `adapters` and `refract build` writes the DTCG output into `./refract/dtcg/`, beside the
@@ -173,6 +180,18 @@ export default {
 The adapter's messages are notes with the code `dtcg.<code>`: `dtcg.left-out` and `dtcg.left-out-count` (what was left
 out, and why), `dtcg.combination` (a token two modes change together), `dtcg.near-composite`, and the `dtcg.partial-…`
 codes.
+
+## Options
+
+<a id="rule-dtcg-options"></a>
+The DTCG adapter takes the keys every adapter takes ([config reference](../reference/config.md#keys-of-every-adapter)) and two of its own. `minify` and `banner` change nothing here: the files are always written indented, and JSON has no comments. The two options are explained under [The profile](#the-profile) and [partial](#rule-dtcg-partial) below.
+
+<!-- config-docs: adapter:dtcg -->
+| Key | Values | Default | What it does |
+| --- | --- | --- | --- |
+| `partial` | `boolean` | `false` (the merged theme) | For a child theme (extends), write only the tokens the child set, for a tool that reads them on top of the parent's export. |
+| `profile` | `boolean` | `false` (plain DTCG 2025.10) | Add Refract's profile (`com.refractkit.profile`) to the files, so an import gives back the same raw theme (generators, derivations, combinations, the registry, the owners). |
+<!-- /config-docs -->
 
 ## The profile
 
@@ -337,3 +356,10 @@ and `pins` when there are any). `options.groupMapping` places a group of a file 
 
 <a id="rule-figma-not-yet"></a>
 Figma: not in 0.2.0. A theme from a design tool in 0.2.0 comes through DTCG, as above.
+
+## More
+
+- [Overview](overview.md): the files of a build.
+- [Config](../reference/config.md#dtcg): every option.
+- [JSON](json.md): the theme as Refract's own data.
+- [CLI](../reference/cli.md): `refract export` and `refract import`.

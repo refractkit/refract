@@ -7,6 +7,7 @@
 //   skips      `<!-- docs-check: skip <reason> -->` on the line before a block skips it; no reason fails
 //   level      `<!-- level: <start|generated|team|advanced> personas=<n>[,<n>…] -->` on the line before a `##` heading (the theme pages' levels): a known level, personas 1 to 6, the heading right after it, a level once per page; on a theme page (not the README) also: no look-alike comment, every Start/Generated/Team/Advanced heading marked, a `start` level, canonical order, and the levels table's `#anchor` rows equal to the marked levels (`theme/anatomy.md` and `theme/your-path.md` are exempt from these)
 //   comment-var a comment in a `ts theme` block names a printed variable (`--<prefix>-…`); the build's content scan reads it as a use of the variable
+//   config     the tables between `<!-- config-docs: <name> -->` markers (reference/config.md and the adapter pages) must equal what `scripts/config-docs.mjs` writes from the config's source (`pnpm docs:config` rewrites them)
 //   public     a page under `docs/theme/` must not carry internal references (decision and question ids, review and record words, model names, step ids): the leak patterns of the examples page
 //
 // Fence info: `<lang> [theme|config] [continues] [expect=<code>[,<code>…]]`
@@ -30,6 +31,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
+import { syncTables } from "./config-docs.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -638,6 +640,9 @@ if (tcFiles.length > 0) {
 }
 
 // ---------------------------------------------------------------------------------------------------- the report
+
+// config tables (step 267): the tables of reference/config.md and the adapter pages are written from the config's source; a page that differs fails
+for (const p of await syncTables(ROOT, { write: false })) failures.push(p.line !== undefined ? { ...p, kind: "config" } : p);
 
 failures.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
 for (const x of failures) console.log(`${x.file}:${x.line}  ${x.kind}  ${x.message}`);

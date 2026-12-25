@@ -1,5 +1,5 @@
 // What each config key means, one line each (not fix text): put into the published JSON Schema as the key's `description`, so an editor shows it on hover.
-// Used by the schema emitter only (the generator test), never by the check.
+// Read by the schema emitter (the generator test) and by scripts/config-docs.mjs, which writes the docs' config tables from it (`pnpm docs:check` fails when a page differs); never by the check.
 import type { JsonSchema } from "../schema/index.js";
 
 const TOP: Record<string, string> = {
@@ -47,7 +47,7 @@ const ADAPTER: Record<string, string> = {
   banner: "A comment put at the top of every printed file.",
   tokens: "css: used prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (* one segment, ** any depth). Default: used in an app build with content, all with package or link, or with no content.",
   forcedColors: "Print the forced-colors fix derived from each part's rules. Default: false.",
-  readable: "Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Default: false; `refract dev` and `--watch` will turn it on when they exist. Never printed with minify.",
+  readable: "Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Default: false (on in `refract dev` and `refract build --watch`, for a css or scss instance that does not set it). Never printed with minify.",
   shadow: "Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host).",
   js: "styled-components: print JavaScript with .d.ts files (default) or TypeScript sources (false).",
   derivations: "css: print derivations.js (the theme's derivation data and functions, for retheme) from the first css instance. Default: true; false turns it off.",
