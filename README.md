@@ -6,7 +6,7 @@
 
 Refract turns one theme file into CSS: variables for your tokens, one class per component, and attributes for a
 component's variations. You write the theme once; the `refract` command builds it, and an adapter prints it in the
-format you need. Docs and the live playground: **[refract.style](https://refract.style)**.
+format you need. Docs: **[refract.style](https://refract.style)**.
 
 > **Status: 0.2 (`0.x`).** Published on npm under `@refractkit/*`; each package versions on its own. Pin exact
 > versions through `0.x`. Coming from 0.1: [MIGRATING.md](MIGRATING.md) and [the 0.1 → 0.2 guide](docs/guides/migrate-from-0.1.md).
@@ -88,8 +88,7 @@ layout system (grids, columns, spacing), the media/breakpoint model, and colour/
 well but ad-hoc, project by project. refract is those foundations, taken from what actually worked, made
 solid and **format-neutral**, and made to **show their work** (WCAG `audit`) before
 anything ships. **The idea has the better part of a decade of production behind it; the package itself is
-new** — a clean, standardized rewrite that earns its own miles (see the test suite, size budgets, and
-[status](https://refract.style/reference/status.html)).
+new** — a clean, standardized rewrite that earns its own miles (see the test suite and size budgets).
 
 ## License
 
