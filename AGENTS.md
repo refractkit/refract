@@ -9,7 +9,7 @@
 >   their 0.1 source is in `legacy/<package>-0.1/`. `legacy/` is read-only reference: never import from it.
 >   Bringing a package back: the checklist in `legacy/README.md`.
 > - Gates, from the repo root: `pnpm -r build`, `pnpm typecheck`, `pnpm lint`, `pnpm size`, `pnpm test`, `pnpm docs:check` (the 0.2 pages in `docs/`; its own test: `pnpm docs:check:test`).
-> - `pnpm release` and `pnpm bench` are disabled on this branch.
+> - `pnpm bench` needs a build first; `pnpm release` is not to be run before M1.T9.S12.
 
 ---
 

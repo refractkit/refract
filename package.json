@@ -29,10 +29,10 @@
     "browser:check": "pnpm --filter @theme-registry/browser-tests browser:check",
     "completion:check": "node scripts/completion.mjs",
     "types:refresh": "node scripts/types-refresh.mjs",
-    "bench": "node -e \"console.error('bench: not on next/0.2 until the CSS printer returns (M1.T4.S2)');process.exit(1)\"",
+    "bench": "node scripts/bench.mjs",
     "changeset": "changeset",
     "version-packages": "node scripts/guard-changesets.mjs && changeset version && node packages/refract/scripts/gen-version.mjs",
-    "release": "node -e \"console.error('release: not from next/0.2 before M1.T9');process.exit(1)\"",
+    "release": "pnpm -r build && changeset publish",
     "guard-changesets": "node scripts/guard-changesets.mjs"
   },
   "devDependencies": {

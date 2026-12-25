@@ -2,8 +2,7 @@
   "compilerOptions": {
     "target": "es2019",
     "module": "esnext",
-    "moduleResolution": "node",
-    "jsx": "react-jsx",
+    "moduleResolution": "bundler",
     "declaration": true,
     "declarationDir": "dist",
     "emitDeclarationOnly": false,

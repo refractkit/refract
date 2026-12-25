@@ -1,7 +1,7 @@
 {
   "name": "@theme-registry/refract",
   "version": "0.1.66",
-  "description": "The framework-agnostic, format-neutral theme compiler core — build a ThemeModel from a RawTheme, then lower it with any adapter package (CSS, SCSS, JSON, styled-components).",
+  "description": "The Refract compiler: checks a raw theme, builds the theme model and hands it to output adapters, which are separate packages. Includes the `refract` command line.",
   "keywords": [
     "refract",
     "design-tokens",
@@ -33,7 +33,6 @@
   "types": "./dist/index.d.ts",
   "files": [
     "/dist",
-    "/skills",
     "/schema"
   ],
   "bin": {
