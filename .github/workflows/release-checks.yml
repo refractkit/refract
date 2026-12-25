@@ -22,15 +22,18 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
+      # LF on every OS: generated sources are compared byte for byte, and the output hashes must match
+      - name: No CRLF checkout
+        run: git config --global core.autocrlf false
 
-      - name: Enable corepack (pnpm)
-        run: corepack enable
+      - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
+
+      - name: Enable corepack (pnpm)
+        run: corepack enable
 
       - name: Install
         run: pnpm install --frozen-lockfile

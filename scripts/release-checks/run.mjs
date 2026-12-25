@@ -16,6 +16,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { makePacks, repackJson } from "../first-hour/packs.mjs";
 
+// CI turns on pnpm's frozen lockfile; the fixture apps have none, so every pnpm run here may write one
+process.env.npm_config_frozen_lockfile = "false";
+process.env.pnpm_config_frozen_lockfile = "false";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
 const flag = (n) => {
@@ -75,7 +78,7 @@ const PM = {
   yarn: { cmd: "corepack", pre: ["yarn"], env: YARN_ENV },
   bun: { cmd: "bun", pre: [], env: {} },
 };
-const pmRun = (pm, a, o = {}) => sh(PM[pm].cmd, [...PM[pm].pre, ...a], { ...o, env: { ...PM[pm].env, ...o.env } });
+const pmRun = (pm, a, o = {}) => sh(PM[pm].cmd, [...PM[pm].pre, ...a, ...(pm === "pnpm" && (a.includes("install") || a.includes("add")) ? ["--no-frozen-lockfile"] : [])], { ...o, env: { ...PM[pm].env, ...o.env } });
 async function need(cmd, a = ["--version"], what = cmd, inapplicable = false) {
   const r = await run(cmd, a, { ms: 60000, cwd: work });
   if (r.code !== 0) {
@@ -285,7 +288,12 @@ async function plainApp(pm, dir) {
   notes.push(`init replaced the stub's range with ${linkSpec}`);
   if (!existsSync(join(dir, "theme", "out", "manifest", "package.json"))) await refractOk(dir, ["build"]);
   await install(pm, dir);
-  notes.push(`linked as a ${linkKind(dir, "theme/out/manifest")}`);
+  const m = join(dir, "node_modules", "@refractkit", "manifest");
+  if (pm === "bun" && existsSync(m) && !lstatSync(m).isSymbolicLink()) {
+    // bun installs a file: folder as a copy: a later refract build is not seen until the next bun install
+    notes.push("FINDING: bun copies the file: manifest (no link), so the app sees a rebuild only after the next `bun install`");
+    notes.finding = true;
+  } else notes.push(`linked as a ${linkKind(dir, "theme/out/manifest")}`);
   // 3. resolve and import through the link; the helper `scope` export
   const c = await nodeImport(dir, "@refractkit/manifest/components/button", "m.default({ kind: 'soft' })");
   if (!c.value || !JSON.stringify(c.value).includes("button")) throw new Error(`the linked component returned ${JSON.stringify(c.value)}`);
@@ -359,7 +367,7 @@ CELLS["docker-check"] = async (dir) => {
     cpSync(tgz[n], f);
     return `./vendor/${f.split(/[\\/]/).pop()}`;
   });
-  await sh("pnpm", ["add", "-D", ...copies], { cwd: dir });
+  await sh("pnpm", ["add", "-D", ...copies, "--no-frozen-lockfile"], { cwd: dir });
   initEnv(await refractOk(dir, ["init", "--json"]));
   writeFileSync(join(dir, "theme.ts"), THEME);
   const tag = `refract-release-checks:${Date.now().toString(36)}`;
@@ -380,7 +388,7 @@ CELLS["docker-check"] = async (dir) => {
 CELLS.bun = async (dir) => {
   const v = await need("bun");
   const notes = await plainApp("bun", dir);
-  return { pm: `bun ${v}`, note: notes.join("; ") };
+  return { pm: `bun ${v}`, note: notes.join("; "), ...(notes.finding ? { finding: true } : {}) };
 };
 
 CELLS["yarn-node-modules"] = async (dir) => {
