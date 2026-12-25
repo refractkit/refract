@@ -14,6 +14,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { makePacks as makePacksShared, repackJson as repackJsonShared } from "./packs.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
@@ -41,7 +42,6 @@ const BUDGET = 300;
 // The packages of the first hour, in install order. The JSON adapter depends on @refractkit/dtcg, so that one is packed too.
 const PACKAGES = ["refract", "refract-css", "refract-json", "refract-tools", "refract-starter", "refract-dtcg"];
 const work = mkdtempSync(join(tmpdir(), "refract-first-hour-"));
-const packDir = join(work, "packs");
 // --cold gives pnpm an empty package store for the run (the first run on a new machine); without it the user's store is used (a warm second run).
 if (cold) process.env.npm_config_store_dir = process.env.pnpm_config_store_dir = process.env.PNPM_STORE_DIR = join(work, "pnpm-store");
 const children = new Set();
@@ -144,44 +144,8 @@ const sh = async (cmd, a, o) => {
 const edit = (file, fn) => writeFileSync(file, fn(readFileSync(file, "utf8")));
 
 // ---- packs ---------------------------------------------------------------------------------------------------------------------------------
-/** Repacks the JSON adapter's pack with its `@refractkit/dtcg` dependency set to `depSpec` (the tarball it names is the one on disk), written to `dest`. */
-function repackJson(jsonTgz, depSpec, dest) {
-  const unp = mkdtempSync(join(work, "unpack-"));
-  let r = spawnSync("tar", ["xzf", jsonTgz, "-C", unp]);
-  if (r.status !== 0) throw new Error("could not unpack the json pack");
-  const pj = join(unp, "package", "package.json");
-  const j = JSON.parse(readFileSync(pj, "utf8"));
-  if (j.dependencies?.["@refractkit/dtcg"] !== undefined) {
-    j.dependencies["@refractkit/dtcg"] = depSpec;
-    writeFileSync(pj, JSON.stringify(j, null, 2));
-  }
-  r = spawnSync("tar", ["czf", dest, "-C", unp, "package"]);
-  if (r.status !== 0) throw new Error("could not repack the json pack");
-}
-async function makePacks() {
-  mkdirSync(packDir, { recursive: true });
-  const tgz = {};
-  for (const p of PACKAGES) {
-    const dir = join(root, "packages", p);
-    if (!existsSync(join(dir, "dist"))) throw new Error(`packages/${p} is not built: run pnpm -r build first`);
-    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-    const r = spawnSync("pnpm", ["pack", "--pack-destination", packDir], { cwd: dir, encoding: "utf8" });
-    if (r.status !== 0) throw new Error(`pnpm pack ${p}: ${r.stderr || r.stdout}`);
-    if (pkg.private === true) releaseItems.push(`${pkg.name} is private: must be public before 0.2.0 (the pack works only because pnpm packs private packages; init --starter installs it)`);
-    tgz[pkg.name] = join(packDir, `${pkg.name.replace(/^@/, "").replace("/", "-")}-${pkg.version}.tgz`);
-    if (!existsSync(tgz[pkg.name])) throw new Error(`pack of ${pkg.name} not at ${tgz[pkg.name]}`);
-  }
-  // A pack of the JSON adapter depends on @refractkit/dtcg at its own version, which is not on the registry: point that dependency at the dtcg pack.
-  repackJson(tgz["@refractkit/json"], `file:${tgz["@refractkit/dtcg"]}`, tgz["@refractkit/json"]);
-  releaseItems.push("@refractkit/dtcg is a sixth pack: the JSON adapter depends on it, so the release set (M1.T9.S18) must include it; its pack here is repacked to point at that tarball");
-  const bad = [];
-  for (const [name, f] of Object.entries(tgz)) {
-    const t = spawnSync("tar", ["xzf", f, "-O", "package/package.json"], { encoding: "utf8" }).stdout;
-    if (/workspace:/.test(t)) bad.push(name);
-  }
-  if (bad.length > 0) throw new Error(`a workspace: range is left in the pack of ${bad.join(", ")}`);
-  return tgz;
-}
+const makePacks = async () => makePacksShared({ root, work, packages: PACKAGES, releaseItems });
+const repackJson = (jsonTgz, depSpec, dest) => repackJsonShared(work, jsonTgz, depSpec, dest);
 const sumOf = (fx) => Math.round(fx.steps.filter((s) => s.sum).reduce((a, s) => a + s.seconds, 0) * 10) / 10;
 
 // ---- the component and the page ----------------------------------------------------------------------------------------------------------

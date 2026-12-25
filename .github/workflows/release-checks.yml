@@ -1,0 +1,80 @@
+name: Release checks
+
+# The 0.2 release checks on each OS (M1.T9.S9): link: as a junction or symlink, export paths, init, the package managers, pnpm deploy,
+# Docker (Linux), and the output hashes compared across OSes. Not on every PR (the plain CI stays as it is).
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ci/**"]
+
+permissions:
+  contents: read
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+
+jobs:
+  cells:
+    name: cells (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable corepack (pnpm)
+        run: corepack enable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm -r build
+
+      - uses: oven-sh/setup-bun@v2
+
+      # --strict: a missing tool fails its cell; only a cell that does not apply to the OS (Docker off Linux) is skipped
+      - name: Release checks
+        shell: bash
+        run: node scripts/release-checks/run.mjs --strict | tee release-checks.md
+
+      - name: Table in the job summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f release-checks.md ]; then cat release-checks.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-checks-${{ matrix.os }}
+          path: scripts/out/
+          if-no-files-found: warn
+
+  compare:
+    name: compare output hashes
+    needs: cells
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-checks-*
+          path: artifacts
+
+      # Linux against macOS is the gate; Windows is compared and reported
+      - name: Compare
+        run: node scripts/release-checks/compare.mjs artifacts

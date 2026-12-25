@@ -137,14 +137,17 @@ leaves the import to the app's bundler, or uses `link: true` (next).
 `init` links it by a relative path (`link:` on pnpm and Yarn, `file:` on npm and Bun), so every app imports the same
 name. Because that package's real folder lies outside the app, its peers (react, styled-components) resolve from there,
 and `init` adds the bundler lines that need. You would want it for a UI package built ahead of time that several apps
-share. The default setup needs none of this.
+share. The default setup needs none of this. A workspace package that imports `@refractkit/manifest` links it too
+(`refract init --app <dir>` writes the line); otherwise it resolves the stub, which throws.
 
 ## Deploy
 
 <a id="rule-deploy-default"></a>
 With the default setup (no `link: true`), an app has an ordinary workspace dependency on the theme package and its own
 gitignored output, so a filtered install, `turbo prune` and `pnpm deploy` need nothing from Refract. The output is not
-deployed: build the app, then deploy what it built.
+deployed: build the app, then deploy what it built. A build inside the deployed folder cannot reach a theme by its
+workspace path, and Node does not strip types under `node_modules`, so a theme package consumed from there must be
+built before the deploy (or be `.json` or `.js`).
 
 <a id="rule-deploy-link"></a>
 With `link: true`, `pnpm deploy` fails on the linked manifest with `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`; Refract won't
@@ -213,7 +216,8 @@ Because this Dockerfile builds the output inside the image, a `.dockerignore` th
 
 That note is the "or build the output inside the image" half of the advice, which is what this Dockerfile does. In this
 setup `refract build --check` fails with `error[project.folder-ignored]` (the output is gitignored): `--check` is for
-committed output, and `refract check` is the command here.
+committed output, and `refract check` is the command here. Inside the image there is no `.git`, so `--check` cannot see
+the ignore and passes when the folder is fresh.
 
 <a id="rule-docker-dockerignore-committed"></a>
 A team that commits the output and builds it outside the image must keep it in the image instead: `refract check` then
