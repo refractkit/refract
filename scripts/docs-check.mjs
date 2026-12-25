@@ -8,6 +8,7 @@
 //   level      `<!-- level: <start|generated|team|advanced> personas=<n>[,<n>…] -->` on the line before a `##` heading (the theme pages' levels): a known level, personas 1 to 6, the heading right after it, a level once per page; on a theme page (not the README) also: no look-alike comment, every Start/Generated/Team/Advanced heading marked, a `start` level, canonical order, and the levels table's `#anchor` rows equal to the marked levels (`theme/anatomy.md` is exempt from these)
 //   comment-var a comment in a `ts theme` block names a printed variable (`--<prefix>-…`); the build's content scan reads it as a use of the variable
 //   config     the tables between `<!-- config-docs: <name> -->` markers (reference/config.md and the adapter pages) must equal what `scripts/config-docs.mjs` writes from the config's source (`pnpm docs:config` rewrites them)
+//   template   a page that declares `<!-- template: concept -->` (or `reference`) must have the template's parts (see docs/README.md, "The page template"); the declaration is required on no page yet
 //   public     a page under `docs/theme/` must not carry internal references (decision and question ids, review and record words, model names, step ids): the leak patterns of the examples page
 //
 // Fence info: `<lang> [theme|config] [continues] [expect=<code>[,<code>…]]`
@@ -19,6 +20,9 @@
 //                     none before it, the worked example's build (`packages/theme-fixtures/golden`); a failure names which. A tsx block's JSX is checked for Refract's imports and calls only, not for element or prop names
 //   ```html           every `<prefix>-…` class and `data-<prefix>-…` attribute (and its value, where the manifest lists values) must be known to the manifest of that same build (failure kind `markup`)
 //   ```css output     must hold a contiguous run of rules of that build's `refract/theme.css`, rule by rule, same selector and declarations, same order (kind `output`)
+//   ```ts theme fails  a theme the build must reject; the next block, ```txt, shows the message the build prints (each error's code, path, problem and fix appear in it, the theme's name left out)
+//   ```html preview  as html, and the site renders it with the CSS of the theme block before it (a theme block must come first)
+//   ```txt preview=swatches|specimen|bars  the site draws the colours, type or sizes of the built variables; the block's lines are globs on variable names (--acme-color-brand-*), none = all; each glob must match a printed variable
 //   ```ts continues  (ts/tsx only) concatenated after the previous plain ts/tsx block of the page, so it may use that block's names
 //   css (without output) sh bash txt dockerfile jsonc json and no info, and every other language: not compiled
 // Every `@refractkit/<x>` maps to the workspace package's `src/index.ts` (core also by subpath: `@refractkit/core/config` is `src/config.ts`).
@@ -218,9 +222,95 @@ for (const f of pages) {
   if (!marked.includes("start")) fail(f, 1, "level", "a theme page needs a start level");
   const sorted = [...marked].sort((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b));
   if (marked.join() !== sorted.join()) fail(f, 1, "level", `the levels are marked in the order ${marked.join(", ")}; write them as ${sorted.join(", ")}`);
+  if (page.lines.some((t) => /^<!--\s*template\s*:/.test(t))) continue; // a template page has no levels table: its At a glance table has a Level column (checked with the template)
   const table = page.lines.map((text, i) => ({ i, m: /^\|\s*\[[^\]]+\]\(#([a-z-]+)\)\s*\|/.exec(text) })).filter((x) => x.m);
   const rows = table.map((x) => x.m[1]);
   if (rows.join() !== marked.join()) fail(f, table.length ? table[0].i + 1 : 1, "level", `the levels table lists [${rows.join(", ")}] but the page marks [${marked.join(", ")}]: they must be the same, in the same order`);
+}
+
+// ---------------------------------------------------------------------------------------------------- the page template
+
+// `<!-- template: concept -->` (right after the title) or `<!-- template: reference -->`: the page must have the template's parts. Only the pages that declare it are checked.
+const CALLOUT = /^>\s+\*\*(Note|Warning|Not built yet):\*\*/;
+for (const f of pages) {
+  const page = pageOf(f);
+  const decl = page.lines.map((t, i) => ({ i, m: /^<!--\s*template\s*:\s*([a-z-]+)\s*-->\s*$/.exec(t) })).filter((x) => x.m);
+  if (!decl.length) continue;
+  const kind = decl[0].m[1], at = decl[0].i + 1;
+  if (decl.length > 1) fail(f, decl[1].i + 1, "template", "a page declares its template once");
+  if (kind !== "concept" && kind !== "reference") {
+    fail(f, at, "template", `"${kind}" is not a template: use concept or reference`);
+    continue;
+  }
+  const inFence = (n) => page.blocks.some((b) => n >= b.line && n <= (b.end ?? b.line));
+  const L = page.lines;
+  const titleAt = L.findIndex((t) => /^# \S/.test(t));
+  const need = (ok, message) => ok || fail(f, at, "template", message);
+  need(titleAt >= 0 && at - 1 > titleAt && L.slice(titleAt + 1, at - 1).every((t) => t.trim() === ""), "the declaration goes right after the title: <!-- template: concept -->");
+  // the paragraphs before the first ## heading, outside fences, tables, comments, lists
+  const intro = [];
+  for (let i = titleAt + 1; i < L.length && !/^ {0,3}##\s/.test(L[i]); i++) {
+    const t = L[i];
+    if (FENCE.test(t)) break; // the intro ends at the first code block
+    if (t.trim() === "" || /^\s*(<!--|\||[-*]\s|\d+\.\s|>)/.test(t)) continue;
+    if (i > 0 && L[i - 1].trim() !== "" && !/^\s*<!--/.test(L[i - 1])) continue; // a continuation line
+    intro.push({ line: i + 1, text: t });
+  }
+  const prose = intro.filter((p) => !/^\*\*Read first:\*\*/.test(p.text));
+  if (kind === "concept") {
+    need(prose.length >= 2 && prose.length <= 3, `a concept page opens with what it is (one line) and why it matters (one or two sentences): ${prose.length} paragraph(s) before the first heading, need 2 (or 3 with a line of what you need first)`);
+    if (prose[0] && prose[0].text.length > 260) fail(f, prose[0].line, "template", "the first line says what the page is in one short line (260 characters at most)");
+    if (prose[1] && (prose[1].text.match(/[.!?](?:\s|$)/g) ?? []).length > 2) fail(f, prose[1].line, "template", "why it matters is one or two sentences");
+    // the smallest example: a theme block (with the CSS) before the second heading
+    const h2 = L.map((t, i) => (/^ {0,3}##\s/.test(t) && !inFence(i + 1) ? i + 1 : 0)).filter(Boolean);
+    const firstTheme = page.blocks.find((b) => /^(?:ts|json) theme\b/.test(b.info));
+    need(!!firstTheme, "a concept page shows a smallest example: a `ts theme` block");
+    if (firstTheme && h2.length > 1 && firstTheme.line > h2[1]) fail(f, firstTheme.line, "template", "the smallest example comes above the fold: put the first theme block before the second ## heading");
+    need(page.blocks.some((b) => /\bpreview\b/.test(b.info)), "a concept page shows a rendered preview: a `html preview` block or a `txt preview=…` block");
+    // at a glance
+    const glance = L.findIndex((t) => /^#{2,3}\s+At a glance\s*$/.test(t));
+    need(glance >= 0, "a concept page has an \"At a glance\" section with a table of every key or form on the page");
+    if (glance >= 0) {
+      const rows = [];
+      for (let i = glance + 1; i < L.length && !/^#{1,3}\s/.test(L[i]); i++) if (/^\|/.test(L[i])) rows.push(L[i]);
+      need(rows.length >= 3 && rows.some((r) => /\]\(#[^)]+\)/.test(r)), "the At a glance table lists each key or form with a link to its section (a #anchor of this page)");
+      const cells = (r) => r.replace(/^\||\|\s*$/g, "").split("|").map((c) => c.trim());
+      const col = rows.length ? cells(rows[0]).findIndex((c) => c.toLowerCase() === "level") : -1;
+      need(col >= 0, "the At a glance table has a Level column (Start, Generated, Team, Advanced)");
+      if (col >= 0) {
+        const marked = page.levels.map((m) => /^\s*([a-z-]+)\s/.exec(m.body)?.[1]).filter(Boolean);
+        const shown = new Set(rows.slice(2).map((r) => (cells(r)[col] ?? "").toLowerCase()));
+        for (const v of shown) if (!LEVELS.includes(v)) fail(f, glance + 1, "template", `"${v}" in the Level column is not a level: use ${LEVELS.join(", ")}`);
+        for (const m of marked) if (!shown.has(m)) fail(f, glance + 1, "template", `the page marks the level "${m}" but no At a glance row has it in the Level column`);
+      }
+      for (const r of rows.slice(2)) for (const m of r.matchAll(/\]\(#([^)\s]+)\)/g)) if (!page.anchors.has(m[1])) fail(f, glance + 1, "template", `the At a glance table links to #${m[1]}, which this page does not have`);
+    }
+    const cm = L.findIndex((t) => /^##\s+Common mistakes\s*$/.test(t));
+    need(cm >= 0, "a concept page has a \"Common mistakes\" section");
+    if (cm >= 0) {
+      let items = 0, msgs = 0;
+      for (let i = cm + 1; i < L.length && !/^##\s/.test(L[i]); i++) { if (/^###\s/.test(L[i])) items++; if (/^```ts theme fails\b/.test(L[i])) msgs++; }
+      need(items >= 2 && items <= 4, `Common mistakes has 2 to 4 items (a ### heading each): ${items}`);
+      need(msgs >= items, `each common mistake shows the message the build prints (a \`\`\`ts theme fails block and a \`\`\`txt block): ${msgs} message(s) for ${items} item(s)`);
+    }
+    const rel2 = L.findIndex((t) => /^##\s+Related\s*$/.test(t));
+    need(rel2 >= 0, "a concept page has a \"Related\" section (2 or 3 links)");
+    if (rel2 >= 0) {
+      const links = [];
+      for (let i = rel2 + 1; i < L.length && !/^##\s/.test(L[i]); i++) if (/^[-*]\s/.test(L[i])) links.push(L[i]);
+      need(links.length >= 2 && links.length <= 3, `Related lists 2 or 3 links: ${links.length}`);
+    }
+    const next = L.map((t, i) => ({ t, i })).filter((x) => /^\*\*Next:\*\*\s*\[/.test(x.t));
+    need(next.length === 1, `a concept page ends with one Next line, **Next:** [page](path.md): ${next.length}`);
+  } else {
+    // reference: one-line purpose, a minimal example, a key table, anchored entries
+    const para = L.findIndex((t, i) => i > titleAt && t.trim() !== "" && !/^<!--/.test(t));
+    need(para > titleAt && !/^[#|`>-]/.test(L[para] ?? ""), "a reference page opens with a one-line purpose");
+    need(page.blocks.length > 0, "a reference page has a minimal example");
+    need(L.some((t) => /^\|/.test(t)), "a reference page has a key table");
+  }
+  // three kinds of callout only
+  L.forEach((t, i) => { if (!inFence(i + 1) && /^>\s+\*\*[^*]+:\*\*/.test(t) && !CALLOUT.test(t)) fail(f, i + 1, "template", "callouts are Note, Warning or Not built yet: write > **Note:** …"); });
 }
 
 /** The internal references a theme page must not carry (the examples page's leak patterns, with word boundaries so plain words pass). `code: false` patterns skip inline code spans. */
@@ -258,7 +348,7 @@ for (const f of pages) {
 /** The fence info: `<lang> [theme|config] [continues] [expect=a,b]`. Returns the parts, or a message. */
 const parseInfo = (info) => {
   if (info === "") return { lang: "" };
-  const [lang, ...rest] = info.split(/\s+/);
+  const [lang, ...rest] = info.match(/(?:[^\s"]+|"[^"]*")+/g) ?? [""]; // a value may be quoted: caption="a few words"
   const out = { lang: lang.toLowerCase(), kind: "plain", continues: false, output: false, expect: [] };
   if (["typescript", "js", "jsx", "javascript", "mjs"].includes(out.lang)) return { error: `"${lang}" blocks are not compiled: write ts or tsx (or skip the block with a reason)` };
   for (const t of rest) {
@@ -267,14 +357,23 @@ const parseInfo = (info) => {
       out.kind = t;
     } else if (t === "continues") out.continues = true;
     else if (t === "output") out.output = true;
+    else if (t === "fails") out.fails = true;
+    else if (/^caption="[^"]*"$/.test(t)) out.caption = t.slice(9, -1);
+    else if (t === "preview") out.preview = "markup";
+    else if (/^preview=(?:swatches|specimen|bars)$/.test(t)) out.preview = t.slice(8);
     else if (t.startsWith("expect=") && t.length > 7) out.expect.push(...t.slice(7).split(",").filter(Boolean));
-    else return { error: `"${t}" is not part of the fence grammar: <lang> [theme|config] [continues] [output] [expect=code,code]` };
+    else return { error: `"${t}" is not part of the fence grammar: <lang> [theme|config] [continues] [output] [fails] [preview|preview=swatches|specimen|bars] [caption="…"] [expect=code,code]` };
   }
   const code = out.lang === "ts" || out.lang === "tsx";
   if (out.kind === "theme" && !(out.lang === "ts" || out.lang === "json")) return { error: "theme blocks are ts or json" };
   if (out.kind === "config" && out.lang !== "ts") return { error: "config blocks are ts" };
   if (out.continues && !(code && out.kind === "plain")) return { error: "continues goes on a plain ts or tsx block" };
   if (out.output && !(out.lang === "css" && out.kind === "plain" && !out.continues && out.expect.length === 0)) return { error: "output goes on a css block alone: ```css output" };
+  if (out.caption !== undefined && !out.preview) return { error: "caption= goes on a preview block" };
+  if (out.fails && !(out.kind === "theme" && out.lang === "ts")) return { error: "fails goes on a ts theme block: ```ts theme fails" };
+  if (out.fails && out.expect.length) return { error: "a fails block has no expect=" };
+  if (out.preview === "markup" && !(out.lang === "html" && out.kind === "plain")) return { error: "preview goes on an html block: ```html preview" };
+  if (out.preview && out.preview !== "markup" && !(out.lang === "txt" && out.kind === "plain")) return { error: "preview=swatches|specimen|bars goes on a txt block: ```txt preview=swatches" };
   if (out.expect.length && out.kind === "plain") return { error: "expect= goes on a theme or config block" };
   return out;
 };
@@ -346,6 +445,17 @@ const buildTheme = (dir) => {
     return { messages: [], broke: (r.stderr || r.stdout || `exit ${r.status}`).trim().split("\n").slice(0, 3).join(" | ") };
   }
   return { messages: env.messages ?? [], broke: undefined, ok: env.ok };
+};
+
+/** The txt block after a `ts theme fails` block must show every error the build printed: code, path, problem and fix (the theme's name is left out). */
+const checkMessage = (f, block, text, errors) => {
+  const flat = (t) => t.replace(/\s+/g, " ").replace(/ in [\w-]+:/g, ":");
+  const shown = flat(text);
+  for (const m of errors) {
+    const bits = [`error[${m.code}]`, ...(m.path ? [m.path] : []), m.problem, ...(m.fix ? [m.fix] : [])];
+    const miss = bits.find((b) => !shown.includes(flat(b)));
+    if (miss) fail(f, block.line, "fails", `the message block does not show what the build prints: "${miss}" is missing (the build says: error[${m.code}] ${m.path ?? ""}: ${m.problem}${m.fix ? "; " + m.fix : ""})`);
+  }
 };
 
 const judge = (page, block, messages, expect, kind) => {
@@ -481,6 +591,7 @@ for (const f of pages) {
   const page = pageOf(f);
   let lastPlain = null; // { text, ext } of the previous plain ts/tsx block, with its own chain
   let lastTheme = null; // { dir, label } of the nearest preceding theme block that was built
+  let pendingFail = null; // { line, errors } of a `ts theme fails` block whose message block is next
   for (const block of page.blocks) {
     const skip = block.skip;
     if (skip) {
@@ -500,6 +611,12 @@ for (const f of pages) {
       continue;
     }
     const id = ++seq;
+    if (pendingFail) {
+      const want = pendingFail;
+      pendingFail = null;
+      if (info.lang !== "txt" || info.kind !== "plain") fail(f, want.line, "fails", "a ts theme fails block is followed by a txt block with the message the build prints");
+      else checkMessage(f, block, text, want.errors);
+    }
     if (code && info.kind === "plain") {
       ensureDist();
       let body = text;
@@ -527,8 +644,9 @@ for (const f of pages) {
       text.split("\n").forEach((l, k) => {
         if (/(?:\/\/|\/\*|^\s*\*).*(?:^|[^\w-])--[a-z][a-z0-9]*-[a-z0-9]/.test(l)) fail(f, block.line + k + 1, "comment-var", "a comment in a theme block names a printed variable (--<prefix>-…): the content scan reads it as a use and trims the output; say it in the prose");
       });
-      if (!json) addTc(`${id}.ts`, text, page, block, 0, null);
-      else {
+      if (!json) {
+        if (!info.fails) addTc(`${id}.ts`, text, page, block, 0, null); // a theme the build must reject is not type-checked: an editor error would hide the build message
+      } else {
         try {
           JSON.parse(text);
         } catch (e) {
@@ -543,7 +661,11 @@ for (const f of pages) {
       writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ themes: [{ name: "docs", theme: `./${file}` }], adapters: [{ use: "css" }] }));
       const r = buildTheme(dir);
       if (r.broke) fail(f, block.line, "build", r.broke);
-      else judge(page, block, r.messages, info.expect, "build");
+      else if (info.fails) {
+        const errors = r.messages.filter((m) => m.level === "error");
+        if (!errors.length) fail(f, block.line, "fails", "this theme is marked `fails` but the build accepts it");
+        else pendingFail = { line: block.line, errors };
+      } else judge(page, block, r.messages, info.expect, "build");
       lastTheme = existsSync(join(dir, "refract", "manifest.json")) ? { dir, label: `the theme at line ${block.line}` } : null;
       page.themeLines = [...(page.themeLines ?? []), block.line];
     } else if (info.lang === "ts" && info.kind === "config") {
@@ -560,7 +682,22 @@ for (const f of pages) {
       } catch (e) {
         fail(f, block.line, "config", `the config does not load: ${String(e?.message ?? e).split("\n")[0]}`);
       }
+    } else if (info.preview && info.preview !== "markup") {
+      if (!lastTheme) {
+        fail(f, block.line, "preview", themeSeen(page, block) ? "the theme block before it did not build" : "a preview needs a theme block before it on the page");
+        continue;
+      }
+      compiled++;
+      const names = [...readFileSync(join(lastTheme.dir, "refract", "theme.css"), "utf8").matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]);
+      for (const g of text.split("\n").map((l) => l.trim()).filter(Boolean)) {
+        const re = new RegExp("^" + g.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$");
+        if (!names.some((n) => re.test(n))) fail(f, block.line, "preview", `"${g}" matches no variable of the built theme.css (${lastTheme.label})`);
+      }
     } else if (info.lang === "html") {
+      if (info.preview && !lastTheme) {
+        fail(f, block.line, "preview", themeSeen(page, block) ? "the theme block before it did not build" : "a preview needs a theme block before it on the page");
+        continue;
+      }
       const t = lastTheme ?? (themeSeen(page, block) ? null : (ensureDist(), getGolden()));
       if (!t) continue;
       compiled++;

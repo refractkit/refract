@@ -61,9 +61,48 @@ Rules a page states are marked `<a id="rule-<words>"></a>` right before their pa
 | `ts config` | type-check, then `checkConfig`; `expect=` as above |
 | `ts`, `tsx` | type-check, with `@refract-theme/…` read from the build of the nearest `ts theme` or `json theme` block before it on the page, else from the worked example's build (prefix `df`); a failure says which. `ts continues` joins the previous `ts` block of the page. JSX is checked for Refract's imports and calls only, not for element or prop names |
 | `html` | every `acme-…` class and `data-acme-…` attribute (and its value, where the manifest lists values) must be in the manifest of that same build (failure `markup`). With no theme block before it, the worked example's manifest answers under its own prefix `df`, so `acme-…` names are not checked |
+| `ts theme fails` | a theme the build must reject (not type-checked); the next `txt` block must show the message the build prints |
+| `html preview`, `txt preview=swatches`, `txt preview=specimen`, `txt preview=bars` | see "Rendered previews" below |
 | `css output` | must be a contiguous run of rules of that build's `theme.css`: same selectors and declarations, same order, whitespace ignored (failure `output`, naming the first rule that differs) |
 | `css`, `sh`, `bash`, `txt`, `dockerfile`, `jsonc`, `json`, none, other languages | not compiled |
 | `typescript`, `js`, `jsx`, `javascript`, `mjs` | fail: write `ts` or `tsx` |
+
+## The page template
+
+Every page has one shape, like a user guide: a reader who has seen one page knows where things are on the next. Pages are converted one section at a time; a page that declares `<!-- template: concept -->` (or `reference`) right after its title is checked for the parts below by `pnpm docs:check` (`template`). Colors (`theme/colors.md`) is the worked example.
+
+**Voice: specify and sell.** The page is a specification and an invitation. The opening says what the reader gets and why it beats doing it by hand, in plain words, and only then how it works. Every claim is true and was built, never an adjective that promises ("powerful", "seamless").
+
+- Good: "Write one seed colour and get a full palette, shades 50 to 950, with light and dark values beside it, instead of choosing eleven hex values by hand."
+- Bad: "Colors are powerful, flexible tokens that integrate seamlessly with your design system." (no result, nothing a reader can check)
+
+### Concept page (Theme, Adapters)
+
+1. **Title and one line**: `# Title`, then one short line saying what it is.
+2. **Why it matters**: one or two sentences, the benefit and not the mechanism.
+3. **Read first**: `**Read first:** [page](path.md) …`, the pages needed before this one; leave it out when there are none.
+4. **Smallest example**, above the fold: the theme block, a rendered preview, then the output tabs (the site adds CSS, JSON and DTCG under a `ts theme` block).
+5. **At a glance**: `## At a glance`, a table of every key or form on the page: `You write`, `You get` (linking its section), `Level`.
+6. **Sections named by task** ("A palette from one colour"), one idea each, with the level markers the Theme pages have. Output blocks over 14 lines start folded on the site.
+7. **Callouts**, three kinds only: `> **Note:** …`, `> **Warning:** …`, `> **Not built yet:** …` (they read as quotes on GitHub).
+8. **Common mistakes**: `## Common mistakes`, 2 to 4 items, each a `###` heading, a `ts theme fails` block and a `txt` block with the message the build prints. The check builds the theme, requires it to fail, and requires every error's code, path, problem and fix to be in the `txt` block (the theme's name left out).
+9. **Related** (`## Related`, 2 or 3 links) and one `**Next:** [page](path.md)`, the page's primary next step.
+10. The footer (Edit this page, Report a problem) is added by the site.
+
+A **reference page** (Config, CLI, options, migrate) is: a one-line purpose, a minimal example, a key table with one short line per key, then one anchored entry per key.
+
+### Rendered previews
+
+A fenced block after a `ts theme` block draws the example. The site builds the same theme once, so a preview uses the CSS of the output tabs; it sits in its own iframe, follows the site's light/dark switch, and fails the site build when its markup uses a class or attribute the CSS does not have.
+
+| fence | preview |
+| --- | --- |
+| `html preview` | the block's markup, rendered (the block is also shown as code); the check is the `html` check |
+| `txt preview=swatches` | colour variables: a row of steps (`brand-50` … `brand-950`) and chips for single colours, light and dark when the theme has both. The lines of the block are globs on variable names (`--acme-color-brand-*`); none means every colour |
+| `txt preview=specimen` | font families and sizes |
+| `txt preview=bars` | spacing and sizes as bars |
+
+`docs:check` requires a theme block before a preview and, for `preview=…`, a glob that matches a printed variable.
 
 Skip a block with `<!-- docs-check: skip <reason> -->` on the line right before it; the reason is required and listed in the output.
 
