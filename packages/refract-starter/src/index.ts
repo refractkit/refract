@@ -114,6 +114,7 @@ export const starter = {
 
   globals: {
     reset: true,
+    reducedMotion: true,
     themeSurface: { color: ref("colors.text"), background: ref("colors.surface") },
     elements: {
       body: { css: { fontSize: ref("typography.fontSize"), fontFamily: ref("typography.fontFamily"), lineHeight: ref("typography.lineHeight") } },

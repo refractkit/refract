@@ -523,6 +523,17 @@
   }
 }
 
+@layer refract.env.floor {
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms;
+      animation-iteration-count: 1;
+      transition-duration: 0.01ms;
+      scroll-behavior: auto;
+    }
+  }
+}
+
 @layer refract.env.parts {
   @media (forced-colors: active) {
     .st-button:where(:focus-visible) {

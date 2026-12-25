@@ -610,5 +610,5 @@ What this page leaves out:
 - Relations: `has` reads a part inside, `within` reads a part above, and `nests: true` lets a component hold itself, as a menu holds a submenu.
 - A pseudo-element block, `pseudo: { before: { css: { … } } }`.
 - The conditions written with TypeScript helpers beside the data form.
-- Utility strings in `apply: "inline-flex px-md hover:bg-brand-700"` beside `css`.
+- Utility strings in `apply: "inline-flex px-md hover:bg-brand-700"` beside `css` ([Utilities](utilities.md)).
 - A brand that restyles a component through the tokens it reads ([Colors](colors.md#brands-on-one-page)).

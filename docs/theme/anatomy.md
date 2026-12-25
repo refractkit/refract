@@ -39,12 +39,15 @@ A key is either a part of the design (what the values are) or a setting (how the
 | `breakpoints` | names for widths, such as `md`, that a part can change at | [Breakpoints](breakpoints.md) |
 | `borders` | radii, border widths and outlines | [Borders](borders.md) |
 | `effects` | shadows, opacity and z-index | [Effects](effects.md) |
-| `animation` | durations, easings and transitions | |
+| `animation` | durations, easings, transitions, keyframes and animations | [Animation](animation.md) |
 | `components` | the classes and attributes your markup uses, built from the tokens above | [Components](components.md) |
-| `globals` | the reset and other rules on plain elements | |
+| `globals` | the reset and other rules on plain elements | [Globals](globals.md) |
 | `modes` | switches that swap values, such as `theme` (light and dark) or `density` | [Modes](modes.md) |
 | `brands` | a few values on top of the theme, set on any element | |
-| `states` and `containers` | extra states a part can have, and container sizes a part can read | [States](states.md) |
+| `states` | extra states a part can have | [States](states.md) |
+| `containers` | container sizes a part can read | [Containers](containers.md) |
+| `utilities` | utility classes (not built in this release) | [Utilities](utilities.md) |
+| `presets` | a headless library's states (not built in this release) | [Presets](presets.md) |
 
 The settings, which no page of their own describes:
 
@@ -58,7 +61,7 @@ The settings, which no page of their own describes:
 | `$schema` | the JSON schema your editor checks a JSON theme against |
 | `$description`, `$extensions` | a note for readers, and data a tool keeps on the theme; neither changes the output |
 
-A key is read at the next build, and one you leave out prints nothing. The `utilities` and `presets` keys are accepted but not built in this release: the build warns and skips them.
+A key is read at the next build, and one you leave out prints nothing. The `utilities` and `presets` keys are accepted but not built in this release: the build warns and skips them, and their pages say what to use today.
 
 ## How a key reads another
 

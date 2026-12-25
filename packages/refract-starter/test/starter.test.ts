@@ -47,6 +47,11 @@ describe("the starter theme", () => {
     expect(starter).not.toHaveProperty("utilities");
   });
 
+  it("turns the reduced-motion floor on", async () => {
+    expect(starter.globals).toMatchObject({ reducedMotion: true });
+    expect((await run(starter)).css).toContain("prefers-reduced-motion: reduce");
+  });
+
   it("drift snapshot: the built theme.css and the JSON tokens match the committed files", async () => {
     const { css: sheet, json: doc } = await run(starter);
     await expect(sheet).toMatchFileSnapshot("./drift/theme.css");

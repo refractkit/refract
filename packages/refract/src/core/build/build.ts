@@ -893,6 +893,12 @@ const rulesStage: StageFn = (s) => {
   if (isPlain(t["presets"]))
     for (const name of Object.keys(t["presets"]))
       found.push(msg("build.not-yet", `presets.${name}`, `the preset ${name} is not supported yet: its states and selectors are not applied (arrives in ${whenOf(NOT_YET_KEYS["presets"]!)})`, "remove it, or keep it: it is skipped until then"));
+  // a state entry's `guard` and `native` are preset keys: the members apply to every element until presets are built, so each is a warning (ADR 0006 decision 2)
+  if (isPlain(t["states"]))
+    for (const [name, e] of Object.entries(t["states"]))
+      if (isPlain(e))
+        for (const k of ["guard", "native"])
+          if ((e as Dict)[k] !== undefined) found.push(msg("build.not-yet", `states.${name}.${k}`, `${k} on the state ${name} is not supported yet: its members apply to every element until presets are built (arrives in ${whenOf(NOT_YET_KEYS["stateGuard"]!)})`, "remove it, or keep it: the members are applied without it"));
   emit(s, found);
   const env = { grammar: s.grammar, context: s.context!, units: unitDefaults(s.grammars.subsystems) };
   const structures = runStructures(s.grammars.subsystems, t, env);

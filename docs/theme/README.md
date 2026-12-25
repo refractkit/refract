@@ -28,5 +28,10 @@ A page leaves out a level when the part has nothing to add there, and its table 
 - [Components](components.md): parts, choices a component offers as attributes, mixins, a local variable, one component inside another.
 - [Borders](borders.md): radii, widths and outlines, a radius scale, roles, border mixins, a radius by mode and width.
 - [Effects](effects.md): opacity, stacking, shadows, gradients, a lift mixin, a darker shadow in dark.
+- [Animation](animation.md): durations and delays, easings, transitions, keyframes, a mixin for a hover, reduced motion, durations that follow the OS.
+- [Containers](containers.md): a part that other parts size themselves against, ranges of sizes, a container beside a breakpoint, the anchor class.
+- [Globals](globals.md): the reset, the page colours, links and headings on plain elements, any selector.
+- [Utilities](utilities.md): not built in this release; the same utility words on a part with `apply`.
+- [Presets](presets.md): not built in this release; a headless library's states written by hand.
 
 New to Refract? Start with [Getting started](../start/getting-started.md), then come back here. The words are in the [glossary](../start/glossary.md).

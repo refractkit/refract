@@ -252,6 +252,19 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
     expect(r.model).toBeDefined();
   });
 
+  it("a state entry with a guard or a native is applied unguarded, and warns until presets are built (strict: an error)", async () => {
+    const states = { hover: { guard: { data: "rac" }, native: "outside", members: [{ data: "hovered" }] }, busy: { guard: { data: "rac" }, members: [{ data: "busy" }] } };
+    const r = await build(theme({ states }), NONE);
+    const w = r.messages.filter((x) => x.code === "build.not-yet");
+    expect(w.map(line)).toEqual(["warning[build.not-yet] states.hover.guard", "warning[build.not-yet] states.hover.native", "warning[build.not-yet] states.busy.guard"]);
+    expect(w[0]!.problem).toContain("apply to every element until presets are built");
+    expect(w[0]!.problem).toContain("a later 0.2 release");
+    expect(r.model).toBeDefined();
+    const strict = await build(theme({ states }), NONE, { strict: true });
+    expect(strict.messages.filter((x) => x.code === "build.not-yet").every((x) => x.level === "error")).toBe(true);
+    expect(lines(await build(theme({ states: { open: [{ data: "x" }] } }), NONE)).some((x) => x.includes("build.not-yet"))).toBe(false);
+  });
+
   it("the config keys not built yet: root :host, budget.classAtoms, shadow and sourceMap on an instance", async () => {
     const r = await build(theme(), { root: ":host", budget: { classAtoms: 10 }, adapters: [{ use: "css", shadow: "inherit", sourceMap: true }] } as never, { adapters: { css: files } });
     expect(lines(r)).toEqual(

@@ -3550,6 +3550,44 @@
         }
       ]
     },
+    "globals.reducedMotion": {
+      "kind": "global",
+      "rules": [
+        {
+          "key": "reduced-motion",
+          "condition": {
+            "env": [
+              "reduced-motion"
+            ]
+          },
+          "band": "base",
+          "order": 0,
+          "declarations": [
+            {
+              "property": "animationDuration",
+              "value": "0.01ms",
+              "source": "globals.reducedMotion.when[0].css.animationDuration"
+            },
+            {
+              "property": "animationIterationCount",
+              "value": "1",
+              "source": "globals.reducedMotion.when[0].css.animationIterationCount"
+            },
+            {
+              "property": "transitionDuration",
+              "value": "0.01ms",
+              "source": "globals.reducedMotion.when[0].css.transitionDuration"
+            },
+            {
+              "property": "scrollBehavior",
+              "value": "auto",
+              "source": "globals.reducedMotion.when[0].css.scrollBehavior"
+            }
+          ],
+          "source": "globals.reducedMotion.when[0]"
+        }
+      ]
+    },
     "globals.elements.body": {
       "kind": "global",
       "rules": [
