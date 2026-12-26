@@ -231,7 +231,7 @@ for (const f of pages) {
 // ---------------------------------------------------------------------------------------------------- the page template
 
 // `<!-- template: concept -->` (right after the title) or `<!-- template: reference -->`: the page must have the template's parts. Only the pages that declare it are checked.
-const CALLOUT = /^>\s+\*\*(Note|Warning|Not built yet):\*\*/;
+const CALLOUT = /^>\s+\*\*(Note|Warning|Not built yet|Good to know):\*\*/;
 for (const f of pages) {
   const page = pageOf(f);
   const decl = page.lines.map((t, i) => ({ i, m: /^<!--\s*template\s*:\s*([a-z-]+)\s*-->\s*$/.exec(t) })).filter((x) => x.m);
@@ -293,15 +293,21 @@ for (const f of pages) {
       need(items >= 2 && items <= 4, `Common mistakes has 2 to 4 items (a ### heading each): ${items}`);
       need(msgs >= items, `each common mistake shows the message the build prints (a \`\`\`ts theme fails block and a \`\`\`txt block): ${msgs} message(s) for ${items} item(s)`);
     }
-    const rel2 = L.findIndex((t) => /^##\s+Related\s*$/.test(t));
-    need(rel2 >= 0, "a concept page has a \"Related\" section (2 or 3 links)");
-    if (rel2 >= 0) {
-      const links = [];
-      for (let i = rel2 + 1; i < L.length && !/^##\s/.test(L[i]); i++) if (/^[-*]\s/.test(L[i])) links.push(L[i]);
-      need(links.length >= 2 && links.length <= 3, `Related lists 2 or 3 links: ${links.length}`);
+    const ns = L.findIndex((t) => /^##\s+Next steps\s*$/.test(t));
+    need(ns >= 0, "a concept page has a \"Next steps\" section (2 to 4 lines: - [Title](path.md): why you would go there)");
+    if (ns >= 0) {
+      const item = /^[-*]\s+\[[^\]]+\]\([^)\s]+\):\s+\S/;
+      const steps = [], refs = [];
+      let inRef = false;
+      for (let i = ns + 1; i < L.length && !/^##\s/.test(L[i]); i++) {
+        if (/^###\s+Reference\s*$/.test(L[i])) inRef = true;
+        else if (/^###\s/.test(L[i])) fail(f, i + 1, "template", "Next steps has one sub-heading, ### Reference");
+        else if (/^[-*]\s/.test(L[i])) (inRef ? refs : steps).push({ line: i + 1, text: L[i] });
+      }
+      need(steps.length >= 2 && steps.length <= 4, `Next steps lists 2 to 4 pages: ${steps.length}`);
+      for (const it of [...steps, ...refs]) if (!item.test(it.text)) fail(f, it.line, "template", "a Next steps or Reference line is - [Title](path.md): one sentence on what the page holds or why you would go there");
     }
-    const next = L.map((t, i) => ({ t, i })).filter((x) => /^\*\*Next:\*\*\s*\[/.test(x.t));
-    need(next.length === 1, `a concept page ends with one Next line, **Next:** [page](path.md): ${next.length}`);
+    L.forEach((t, i) => { if (!inFence(i + 1) && /^\*\*Next:\*\*/.test(t)) fail(f, i + 1, "template", "a template page has no **Next:** line: the site's pager always points at the next page; put the pages to read in Next steps"); });
   } else {
     // reference: one-line purpose, a minimal example, a key table, anchored entries
     const para = L.findIndex((t, i) => i > titleAt && t.trim() !== "" && !/^<!--/.test(t));
@@ -310,7 +316,7 @@ for (const f of pages) {
     need(L.some((t) => /^\|/.test(t)), "a reference page has a key table");
   }
   // three kinds of callout only
-  L.forEach((t, i) => { if (!inFence(i + 1) && /^>\s+\*\*[^*]+:\*\*/.test(t) && !CALLOUT.test(t)) fail(f, i + 1, "template", "callouts are Note, Warning or Not built yet: write > **Note:** …"); });
+  L.forEach((t, i) => { if (!inFence(i + 1) && /^>\s+\*\*[^*]+:\*\*/.test(t) && !CALLOUT.test(t)) fail(f, i + 1, "template", "callouts are Note, Warning, Not built yet or Good to know: write > **Note:** …"); });
 }
 
 /** The internal references a theme page must not carry (the examples page's leak patterns, with word boundaries so plain words pass). `code: false` patterns skip inline code spans. */

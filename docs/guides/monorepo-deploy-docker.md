@@ -14,7 +14,7 @@ each app ([`--theme` and `--app`](../reference/cli.md)):
 refract init --theme packages/ui --app apps/web
 ```
 
-`init` lists every change before it writes it, as it does for [one app](../start/getting-started.md#rule-init-change-list),
+`init` lists every change before it writes it, as it does for [one app](../reference/cli.md#rule-init-change-list),
 and `--dry-run` writes nothing. This is the list for the workspace above (the package manager's `install` line is left
 out; the theme package already has a `tsconfig.json`, and the app is a Vite app):
 

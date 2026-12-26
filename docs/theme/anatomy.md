@@ -104,10 +104,65 @@ The button reads four tokens, and prints them as variables, so a change to the b
 
 `ref()` is typed from the `theme.tokens.d.ts` the build writes, so your editor completes the path. A token may also read another in its own definition (a role over a palette, a gutter over a spacing step); each page shows its own.
 
+## Variable names
+
+<a id="rule-variable-names"></a>
+A variable's name is `--<prefix>-<kind>-<rest>`, where the kind is the one Tailwind v4 uses for the same thing (`color`,
+`font`, `text`, `spacing`, `radius`), not the theme key's name, and the path below it follows in kebab case. A name you
+can't derive from the table is in `npx refract check --list=variables`. For this theme:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#4c6ef5" },
+  typography: { fontFamily: "system-ui, sans-serif", fontSize: { base: 16, sm: 14, lg: 20 } },
+  layout: { spacing: { base: 4, sm: 8, md: 16 } },
+  components: {
+    card: {
+      parts: { root: { css: { padding: "1rem" } }, header: { css: { fontWeight: 600 } } },
+      axes: { tone: { plain: { css: { opacity: 1 } }, muted: { css: { opacity: 0.7 } } } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+the tokens print as:
+
+```css output
+:root {
+  --acme-color-brand: oklch(0.5896 0.2054 268.6184);
+  --acme-font: system-ui, sans-serif;
+  --acme-text: 1rem;
+  --acme-text-sm: 0.875rem;
+  --acme-text-lg: 1.25rem;
+  --acme-spacing: 4px;
+  --acme-spacing-sm: 8px;
+  --acme-spacing-md: 16px;
+}
+```
+
+| In `theme.ts` | Prints | Rule |
+| --- | --- | --- |
+| `colors.brand` | `--acme-color-brand` | `colors` is `color`; a shade adds its label (`--acme-color-brand-700`) |
+| `typography.fontFamily` | `--acme-font` | the family has no step |
+| `typography.fontSize` (the base) | `--acme-text` | `fontSize` is `text` |
+| `typography.fontSize.lg` (a step) | `--acme-text-lg` | the step name follows |
+| `layout.spacing` (the base) | `--acme-spacing` | |
+| `layout.spacing.md` (a step) | `--acme-spacing-md` | |
+| `components.card.parts.header` | class `acme-card-header` | `<prefix>-<component>-<part>`; the `root` part is just `acme-card` |
+| `components.card.axes.tone` | attribute `data-acme-card-tone` | `data-<prefix>-<component>-<axis>`, its values as written |
+
+```html
+<article class="acme-card" data-acme-card-tone="muted">
+  <header class="acme-card-header">Title</header>
+</article>
+```
+
 ## Where to start
 
 Write the smallest theme, build it, and add keys when you need them. [Who is Refract for?](../start/who-is-it-for.md) names the pages and levels that fit you, from a solo developer writing values by hand to a team that publishes a design system.
 
-- New here: [Getting started](../start/getting-started.md) sets the app up in about ten minutes.
+- New here: [Getting started](../start/getting-started.md) sets the app up and styles a button in three steps.
 - Every page is cut into [levels](README.md#levels), so you read down to the one that fits and stop there.
 - The words are in the [glossary](../start/glossary.md).

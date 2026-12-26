@@ -97,6 +97,8 @@ export const Dark = () => <main {...scope({ theme: "dark" })}>Dark here.</main>;
 export const System = () => <main {...scope({ theme: undefined })}>The OS decides.</main>;
 ```
 
+> **Good to know:** `@refract-theme` is an alias `refract init` adds in Next.js and Vite apps; elsewhere import `./refract/theme.css` by its relative path. [Your framework](../start/your-framework.md) has each framework's line.
+
 To keep the choice and avoid a flash of the other colours on first paint, set the attribute from a small script in the `head`, before the page paints (app code, not theme):
 
 ```html

@@ -83,6 +83,8 @@ import "./layers.css";
 import "@refract-theme/theme.css";
 ```
 
+> **Good to know:** `@refract-theme` is an alias `refract init` adds in Next.js and Vite apps; elsewhere import `./refract/theme.css` by its relative path. [Your framework](../../start/your-framework.md) has each framework's line.
+
 Your rules in `@layer app { … }` now sit below every layer of the theme, so the theme wins wherever it sets a property and yours show where it sets none. Imports keep their order, so the line is first. In a stylesheet with no bundler, the same line comes before the `@import` of the theme.
 
 ## Setting a variable

@@ -1,11 +1,25 @@
 # The first hour
+<!-- chapters: folded -->
 
-[Getting started](getting-started.md) left you with `theme.ts`, a build and a styled button. This page grows the
-theme: shades, a dark value, scales, roles, then the config and changing colours at runtime. Everything here is in
-`theme.ts` unless it says otherwise, and every form is opt-in: use it when you need it. Each example is a whole theme
-that builds on its own; to try one, merge its keys into your `theme.ts` (keep the tokens your button reads).
+Start from the `theme.ts` and the button of [Getting started](getting-started.md) and, in about an hour, grow it into a
+real theme: a brand with eleven shades from one colour, a dark value, type and spacing steps, a hover and a disabled
+look, a config, a second brand on one section of a page. Each step is a short edit that builds on its own, so you stop
+where the theme does what you need. Everything is in `theme.ts` unless it says otherwise, and every form is opt-in. To
+try an example, merge its keys into your `theme.ts` (keep the tokens your button reads).
 
-## Foundations
+**The chapters**
+
+1. [Foundations](#1-foundations): a seed, shades, a dark value, steps, a second mode, roles.
+2. [Your first component, a little further](#2-your-first-component-a-little-further): hover, disabled, any brand, a width.
+3. [The config](#3-the-config): the file you only need for a choice.
+4. [Brands and changing colours](#4-brands-and-changing-colours): a section in another colour, and colours at run time.
+5. [With the starter](#5-with-the-starter): a ready system you move by its seeds.
+6. [The output](#6-the-output): what the build writes and publishes.
+7. [The second hour](#7-the-second-hour): focus rings, two axes, a parent's state, widths.
+
+## 1. Foundations
+
+**Goal:** a theme that reads from a few seeds, in light and dark, with steps and roles you can name.
 
 ### Change the brand colour
 
@@ -162,7 +176,11 @@ A brand or a child theme moves the role with one line: `accent: { palette: "blue
 paths are typed and the editor completes them; a typo is a type error. A token you add is typed after the next
 build, which `refract dev` runs on every save.
 
-## Your first component, a little further
+**Result:** the forms for a seed, shades, a dark value, steps, a second mode and roles, each one edit that builds on its own.
+
+## 2. Your first component, a little further
+
+**Goal:** the button with a hover and a disabled look, a hover for any brand colour, and a rule that changes at a width.
 
 The button from getting started, with a hover on both kinds and a disabled look, in `apply`: `hover:` and `disabled:`
 put a word under that state. The disabled look is two light shades of the ladder. The solid hover reads the ladder's
@@ -188,6 +206,12 @@ export default {
     },
   },
 } satisfies RawThemeInput;
+```
+
+```html preview caption="solid, soft and disabled, with the brand shades"
+<button class="acme-button">Solid</button>
+<button class="acme-button" data-acme-button-kind="soft">Soft</button>
+<button class="acme-button" disabled>Disabled</button>
 ```
 
 For a faded look instead, write `disabled:opacity-[0.5]`: square brackets hold a literal the theme has no token for.
@@ -303,7 +327,11 @@ export default {
 <section class="acme-panel">…</section>
 ```
 
-## The config
+**Result:** a button with a hover and a disabled look in any brand, and a panel that changes at a width.
+
+## 3. The config
+
+**Goal:** know what the config holds, and add one when a choice needs it.
 
 <a id="rule-config-optional"></a>
 With one theme printed to CSS, you need no config: every setting has a default. Add `refract.config.ts` when a
@@ -348,7 +376,11 @@ with a warning that says so, and `refract check --strict` makes that warning an 
 An adapter instance that isn't built in 0.2.0 (SCSS, styled-components, React Native, and every class-based instance under
 `strategy: "atomic"`) writes nothing and fails alone with an error naming it; the other instances still print.
 
-## Brands and changing colours
+**Result:** you know when a config is needed, and which keys it takes.
+
+## 4. Brands and changing colours
+
+**Goal:** one section of a page in another brand colour, and colours that change in the browser.
 
 ### A brand on a section
 
@@ -365,7 +397,7 @@ export default {
   brands: { blue: { colors: { brand: "#2563eb" } } },
   components: {
     button: {
-      css: { border: "none", background: ref("colors.brand"), color: ref("colors.surface") },
+      css: { border: "none", padding: "0.5rem 1rem", background: ref("colors.brand"), color: ref("colors.surface") },
       states: { hover: { css: { background: ref("colors.brandHover") } } },
     },
   },
@@ -376,7 +408,7 @@ export default {
 The markup is one attribute, `data-<prefix>-brand`, on the section (or any element): everything inside reads the blue
 variables, and the rest of the page keeps the default brand.
 
-```html
+```html preview caption="the same button, in the default brand and in blue"
 <button class="acme-button">Violet</button>
 <section data-acme-brand="blue">
   <button class="acme-button">Blue</button>
@@ -385,7 +417,7 @@ variables, and the rest of the page keeps the default brand.
 
 <a id="rule-brands-values-only"></a>
 A brand holds values only (seeds and tokens). A brand that changes a rule is a child theme: see `themes` in
-[the config](#the-config).
+[the config](#3-the-config).
 
 ### What each way costs
 
@@ -414,10 +446,12 @@ import { retheme } from "@refract-theme/derivations";
 const remove = retheme.apply(document, { colors: { brand: "#e8590c" } });
 ```
 
+> **Good to know:** `@refract-theme` is an alias `refract init` adds in Next.js and Vite apps; elsewhere import `./refract/theme.css` by its relative path. [Your framework](your-framework.md) has each framework's line.
+
 `retheme(seeds, { selector: ".tenant" })` returns `{ css, vars }` instead: `css` is the complete rule for that selector
 (print it in the page head for server rendering). A published theme package ships the same `./derivations`, so its
 consumers can call `retheme` without Refract installed. On a page with no bundler, import it from `/refract/derivations.js`
-(see [a plain page](getting-started.md#a-plain-page-without-a-bundler)).
+(see [a plain page](../adapters/css/loading-less.md#a-page-without-a-bundler)).
 
 <a id="rule-live-seed"></a>
 **`live: true`** on a seed prints its shades as relative colour over its variable, so setting the variable in CSS moves
@@ -427,7 +461,11 @@ them with no script: `brand: { ladder: "#6d28d9", live: true }`, then `.blue { -
 Without `live`, setting a seed's variable by hand in CSS or devtools changes that variable only: none of its shades
 or derived colours move.
 
-## With the starter
+**Result:** a brand on a section by one attribute, and a way to change a seed at run time, with its cost known.
+
+## 5. With the starter
+
+**Goal:** start from a system that is already built, and move it by its seeds.
 
 `npx @refractkit/core init --starter` is the other way to start: instead of the values-only theme it writes a theme
 that extends the starter, a system you move by its seeds, and five components to edit. This section is what it writes
@@ -467,7 +505,7 @@ The starter's type and spacing are scales: steps made from a base. A step you wr
 <a id="rule-starter-components"></a>
 Five components go into `src/components/` as `button.theme.ts`, `field.theme.ts`, `card.theme.ts`, `dialog.theme.ts` and
 `menu.theme.ts`. They are yours: edit them. The config needs nothing for them, because `themes[].include` already
-reads `src/**/*.theme.ts` and merges each file into the theme ([the config](#the-config)).
+reads `src/**/*.theme.ts` and merges each file into the theme ([the config](#3-the-config)).
 
 ### Read a component file: `apply`, `use`, `element`
 
@@ -494,7 +532,7 @@ export default {
 } satisfies RawThemeInclude;
 ```
 
-It is the button of [getting started](getting-started.md#3-add-a-component), over the starter's tokens:
+It is the button of [getting started](getting-started.md#2-add-a-button), over the starter's tokens:
 
 <a id="rule-starter-apply"></a>
 - **`apply`** is a string of utility words, read against the starter's tokens: `px-md` is the `md` spacing step as
@@ -589,7 +627,11 @@ export default {
 The steps follow the base in each mode: `--acme-spacing-md` is 24px, and 18px under
 `data-acme-density="compact"`.
 
-## The output
+**Result:** a theme extending the starter, with five components to edit and a seed to move.
+
+## 6. The output
+
+**Goal:** know what the build leaves in `./refract/` and how to publish it.
 
 <a id="rule-output-artifact"></a>
 `./refract/` is a build artifact: regenerated on every build, gitignored, never edited. A fresh clone builds it in
@@ -598,9 +640,13 @@ The steps follow the base in each mode: `--acme-spacing-md` is 24px, and 18px un
 warns until you set its version. The check of each change against semver over its public names (classes,
 attributes, variables) comes later, with `refract diff`.
 
-## The second hour
+**Result:** a `./refract/` you never edit, and a package when you want to publish it.
 
-The forms below are the ones a second component, a second mode and a second width need. Each section is one example that builds on its own; merge its keys into your `theme.ts` as before.
+## 7. The second hour
+
+**Goal:** the forms a second component, a second mode and a second width need.
+
+Each section is one example that builds on its own; merge its keys into your `theme.ts` as before.
 
 ### A focus ring
 
@@ -746,3 +792,16 @@ With no declared breakpoints `md:` is that breakpoint, so when a mode has a valu
 
 <a id="rule-media-no-var"></a>
 A media query in a CSS file cannot read a variable: write the width there (`md` is 768px), or put the rule in the theme with `at` or `md:`, which share one value.
+
+**Result:** a theme with a focus ring, two axes read together, a parent's state on a child part and a standard set of widths.
+
+## Next steps
+
+- [CSS › Start](../adapters/css/start.md): Load the build's files in your app, and see what each one is for.
+- [Writing a theme](../theme/README.md): Read every key of the theme file, one page each, level by level.
+- [Helpers and switching themes](../adapters/css/helpers.md): Use the typed helpers, `scope()`, brands and `retheme` in your code.
+
+### Reference
+
+- [CLI](../reference/cli.md): Every command and flag.
+- [Config](../reference/config.md): Every key of `refract.config.ts`.

@@ -292,8 +292,8 @@ variables
 
 <a id="rule-init"></a>
 `refract init` detects the framework (Next.js, Vite, or plain) and the package manager, prints every change it will
-make, then makes it. It never prompts. [Getting started](../start/getting-started.md#rule-init-change-list) lists what it
-changes. This is the list for a Vite app (with `--dry-run`, which writes nothing); the install line, which names the
+make, then makes it. It never prompts. [Getting started](../start/getting-started.md) runs it once; what it changes is
+listed below. This is the list for a Vite app (with `--dry-run`, which writes nothing); the install line, which names the
 packages and their versions, is left out:
 
 ```txt
@@ -331,7 +331,22 @@ dry run: nothing installed or written
 `--json` prints the envelope with `result: { framework, packageManager, prefix, changes, dryRun }`. `changes` is the
 same list: each entry has a `kind` (`install`, `write`, `edit`, `keep`, `run`, `warn`) and its path and lines.
 
-Running `init` again [keeps your theme and finishes what is missing](../start/getting-started.md#rule-init-rerun).
+<a id="rule-init-change-list"></a>
+`init` also:
+
+- installs `@refractkit/core` and the CSS adapter `@refractkit/css` as dev dependencies;
+- writes `theme.ts`, the one file you edit;
+- runs the first build into `./refract/`;
+- adds `refract build` before your app's scripts (`prebuild`, and `prepare` for a fresh clone) and wraps `dev` as
+  `refract dev -- <your dev command>` when that command is a plain one;
+- adds the theme's CSS import to your root layout or entry: `import "@refract-theme/theme.css"` (and
+  `import "@refract-theme/fonts.css"` after it when the theme has font faces);
+- adds `/refract/` and `*.tokens.d.ts` to `.gitignore`;
+- adds the `@refract-theme` alias to the tsconfig that checks your app.
+
+<a id="rule-init-rerun"></a>
+Running `init` again keeps your theme and finishes whatever is missing, so a run that stopped halfway, or a fresh
+clone, is repaired by running it again.
 
 <a id="rule-init-prepare"></a>
 `init` writes `"prepare": "refract build --soft || exit 0"`, `"prebuild": "refract build"`, `"pretypecheck"` where the
@@ -346,7 +361,7 @@ Flags of `init`:
 for `--adapter json` and not for the default.
 
 <a id="rule-init-starter"></a>
-`--starter`: write `extends: starter` and a brand seed instead of the values-only theme, and the starter's five components into `src/components/`. What it writes and how to work with it: [With the starter](../start/first-hour.md#with-the-starter).
+`--starter`: write `extends: starter` and a brand seed instead of the values-only theme, and the starter's five components into `src/components/`. What it writes and how to work with it: [With the starter](../start/first-hour.md#5-with-the-starter).
 
 <a id="rule-init-force"></a>
 `--force`: replace `theme.ts`, after saving the old one as `theme.ts.bak` (`.bak2` and on when it exists). It never

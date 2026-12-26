@@ -9,7 +9,7 @@
 | [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | a CSS file per component, a size budget, a scan of your files, a check in CI |
 | [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | several themes, partials, a shared or published output, and the settings that live in the theme |
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. The config is a TypeScript file next to your theme that Node runs without a build step, so it uses erasable syntax only (no enums, no namespaces). Every key and every adapter option is in the [config reference](../reference/config.md). The command line is in the [CLI reference](../reference/cli.md), and the first hour with a config is in [the config](../start/first-hour.md#the-config).
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. The config is a TypeScript file next to your theme that Node runs without a build step, so it uses erasable syntax only (no enums, no namespaces). Every key and every adapter option is in the [config reference](../reference/config.md). The command line is in the [CLI reference](../reference/cli.md), and the first hour with a config is in [the config](../start/first-hour.md#3-the-config).
 
 <!-- level: start personas=1 -->
 ## Start

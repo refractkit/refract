@@ -8,11 +8,11 @@ The words the docs use, one spelling each.
 
 <a id="rule-glossary-alias"></a>
 **Alias.** The import name of the output folder, `@refract-theme` (`@refract-theme/theme.css`,
-`@refract-theme/components/button`), set in the app's tsconfig by `init`.
+`@refract-theme/components/button`), set in the app's tsconfig by `init` for Next.js and Vite ([Your framework](your-framework.md) has the rest).
 
 <a id="rule-glossary-apply"></a>
 **`apply`.** A string of utility words (`px-md bg-accent hover:bg-accent-hover`) on a component, read against the
-theme's tokens; it builds the same rules as `css`. See [With the starter](first-hour.md#with-the-starter).
+theme's tokens; it builds the same rules as `css`. See [With the starter](first-hour.md#5-with-the-starter).
 
 <a id="rule-glossary-axis"></a>
 **Axis.** A component's own variation (`kind` on a button), set in markup by an attribute

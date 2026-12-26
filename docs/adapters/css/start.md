@@ -18,11 +18,14 @@ A build writes `theme.css`, the stylesheet, with a few files beside it ([the tab
 import "@refract-theme/theme.css";
 ```
 
-`refract init` adds the line (and the alias) for you; [Getting started](../../start/getting-started.md#setup) lists everything it changes. A page with no bundler links the file instead ([Loading less](loading-less.md#a-page-without-a-bundler)).
+`refract init` adds the line (and the alias) for you; [the CLI reference](../../reference/cli.md#rule-init-change-list) lists everything it changes. A page with no bundler links the file instead ([Loading less](loading-less.md#a-page-without-a-bundler)).
+
+<a id="the-refract-theme-alias"></a>
+> **Good to know:** `@refract-theme` is an alias `refract init` adds in Next.js and Vite apps; elsewhere import `./refract/theme.css` by its relative path (helper imports too). [Your framework](../../start/your-framework.md) has each framework's line, and [how to add the alias by hand](../../start/your-framework.md#the-refract-theme-alias-by-hand).
 
 ### 2. Use a class
 
-Every part of a component is one class, and each axis (a variation of the component, such as its `kind`) is an attribute on it. This is the button of [Getting started](../../start/getting-started.md#3-add-a-component): `apply` takes words that read your tokens (`py-sm` is the block padding from `layout.spacing.sm`, [the words](../../start/getting-started.md#rule-apply-words)), and the same rules can be written with `css` and `ref()`, which prints the same stylesheet.
+Every part of a component is one class, and each axis (a variation of the component, such as its `kind`) is an attribute on it. This is the button of [Getting started](../../start/getting-started.md#2-add-a-button): `apply` takes words that read your tokens (`py-sm` is the block padding from `layout.spacing.sm`, [the words](../../theme/utilities.md)), and the same rules can be [written with `css` and `ref()`](../../theme/components.md#rule-css-and-ref), which prints the same stylesheet.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";

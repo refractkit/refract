@@ -1,12 +1,13 @@
 # Refract docs
 
-The short 0.2 pages, in five folders.
+Write one theme file and get CSS variables, a class per component and attributes for their variations, plus JSON and DTCG when you ask. These are the pages for it, in five folders; [Getting started](start/getting-started.md) takes you from nothing to a styled button in three steps.
 
 ## Start
 
-- [Getting started](start/getting-started.md) — from nothing to a built theme.
+- [Getting started](start/getting-started.md) — from nothing to a styled button, in three steps.
+- [Your framework](start/your-framework.md) — what `init` sets up for Next.js, Vite, Astro, Nuxt, SvelteKit, Remix, Angular and plain HTML.
 - [Who is Refract for?](start/who-is-it-for.md) — find the pages and levels that fit you.
-- [First hour](start/first-hour.md) — the first hour with Refract.
+- [First hour](start/first-hour.md) — from the button to shades, dark values, a config and a second brand.
 - [Glossary](start/glossary.md) — the words the docs use.
 
 ## Theme
@@ -71,6 +72,8 @@ Rules a page states are marked `<a id="rule-<words>"></a>` right before their pa
 
 Every page has one shape, like a user guide: a reader who has seen one page knows where things are on the next. Pages are converted one section at a time; a page that declares `<!-- template: concept -->` (or `reference`) right after its title is checked for the parts below by `pnpm docs:check` (`template`). Colors (`theme/colors.md`) is the worked example.
 
+**Long pages in chapters.** A page whose sections are numbered chapters (`## 1. …`) can put `<!-- chapters: folded -->` right after its title: on the site each chapter becomes a section you open and close, chapter 1 open and the rest closed, and "On this page" lists the chapters. A link to anything inside a closed chapter opens it. Without script every chapter shows, and the Markdown is unchanged.
+
 **Voice: specify and sell.** The page is a specification and an invitation. The opening says what the reader gets and why it beats doing it by hand, in plain words, and only then how it works. Every claim is true and was built, never an adjective that promises ("powerful", "seamless").
 
 - Good: "Write one seed colour and get a full palette, shades 50 to 950, with light and dark values beside it, instead of choosing eleven hex values by hand."
@@ -84,10 +87,10 @@ Every page has one shape, like a user guide: a reader who has seen one page know
 4. **Smallest example**, above the fold: the theme block, a rendered preview, then the output tabs (the site adds CSS, JSON and DTCG under a `ts theme` block).
 5. **At a glance**: `## At a glance`, a table of every key or form on the page: `You write`, `You get` (linking its section), `Level`.
 6. **Sections named by task** ("A palette from one colour"), one idea each, with the level markers the Theme pages have. Output blocks over 14 lines start folded on the site.
-7. **Callouts**, three kinds only: `> **Note:** …`, `> **Warning:** …`, `> **Not built yet:** …` (they read as quotes on GitHub).
+7. **Callouts**, four kinds only: `> **Note:** …` (what the reader must not miss), `> **Warning:** …`, `> **Not built yet:** …`, and `> **Good to know:** …` (side information: a setup detail, how a framework differs; lighter than a Note). They read as quotes on GitHub.
 8. **Common mistakes**: `## Common mistakes`, 2 to 4 items, each a `###` heading, a `ts theme fails` block and a `txt` block with the message the build prints. The check builds the theme, requires it to fail, and requires every error's code, path, problem and fix to be in the `txt` block (the theme's name left out).
-9. **Related** (`## Related`, 2 or 3 links) and one `**Next:** [page](path.md)`, the page's primary next step.
-10. The footer (Edit this page, Report a problem) is added by the site.
+9. **Next steps**: `## Next steps`, 2 to 4 lines `- [Title](path.md): one sentence on why you would go there`. The site draws them as a grid of cards. An optional `### Reference` list under it has the same line form (title, then what the page holds); the site draws one line each. A page has no `**Next:**` line: the site's pager (Previous on the left, Next on the right, plain text links) always points at the neighbouring pages of the sidebar.
+10. The footer (Edit this page on GitHub, Report a problem, the version) is added by the site.
 
 A **reference page** (Config, CLI, options, migrate) is: a one-line purpose, a minimal example, a key table with one short line per key, then one anchored entry per key.
 

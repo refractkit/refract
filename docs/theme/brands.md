@@ -311,6 +311,8 @@ export const Page = () => (
 );
 ```
 
+> **Good to know:** `@refract-theme` is an alias `refract init` adds in Next.js and Vite apps; elsewhere import `./refract/theme.css` by its relative path. [Your framework](../start/your-framework.md) has each framework's line.
+
 To avoid a flash of the wrong brand, render the attribute on the `<html>` tag on the server, the way you would write a mode from a cookie. A dialog or menu that renders into `body` leaves the section it was opened from, so a brand set on that section does not reach it: put the brand on `<html>`, or give the portal a host that carries it (`portalHost()`).
 
 <!-- level: advanced personas=5,6 -->

@@ -64,6 +64,31 @@ The part prints as one class:
 <span class="acme-badge">New</span>
 ```
 
+<a id="rule-css-and-ref"></a>
+`css` is the form for a property no utility word covers, and `ref("…")` is how it reads a token. A component can also be written with `apply`, utility words that read your tokens ([Utilities](utilities.md) lists them); the two forms print the same rules. This is the button of [Getting started](../start/getting-started.md#2-add-a-button), written in `css`:
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#4c6ef5", text: "#1f2937", surface: "#ffffff" },
+  typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
+  layout: { spacing: { sm: 8, md: 16 } },
+  components: {
+    button: {
+      css: { paddingBlock: ref("layout.spacing.sm"), paddingInline: ref("layout.spacing.md"), borderStyle: "none" },
+      axes: {
+        kind: {
+          solid: { css: { backgroundColor: ref("colors.brand"), color: ref("colors.surface") } },
+          soft: { css: { backgroundColor: ref("colors.surface"), color: ref("colors.brand") } },
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
 ### Parts
 
 A component of several elements lists them under `parts`; each part may name its `element`. The `root` part is the component's own element, and a component with a `css` group, as above, is a root with nothing else. A part other than the root gets the component's name, a dash and its own: `acme-card-header`.

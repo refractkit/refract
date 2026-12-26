@@ -445,7 +445,7 @@ describe("docs:check page template and previews (step 270)", () => {
       glance: "## At a glance\n\n| You write | You get | Level |\n| --- | --- | --- |\n| `a` | [one](#part) | Start |\n| `b` | [two](#part) | Start |\n\n",
       part: "## Part\n\ntext\n\n",
       mistakes: "## Common mistakes\n\n### One\n\n" + fence("ts theme fails", BAD) + "\n" + fence("txt", 'theme.ts: error[shape.out-of-range] colors.brand: "6d28d9" is a hex colour without its #; write "#6d28d9"') + "\n### Two\n\n" + fence("ts theme fails", BAD) + "\n" + fence("txt", 'theme.ts: error[shape.out-of-range] colors.brand: "6d28d9" is a hex colour without its #; write "#6d28d9"') + "\n",
-      related: "## Related\n\n- [A](a.md)\n- [B](a.md)\n\n**Next:** [A](a.md)\n",
+      related: "## Next steps\n\n- [A](a.md): why go to A.\n- [B](a.md): why go to B.\n\n### Reference\n\n- [C](a.md): what C holds.\n",
       ...over,
     };
     return { "start/page.md": Object.values(parts).join(""), "start/a.md": "# A\n" };
@@ -455,7 +455,7 @@ describe("docs:check page template and previews (step 270)", () => {
     assert.equal(r.code, 0, r.out);
     assert.equal(check({ "start/page.md": "# Page\n\ntext\n" }).code, 0);
   });
-  it("a concept page needs why, an example above the fold, a preview, at a glance, 2 to 4 checked mistakes, related and one Next", () => {
+  it("a concept page needs why, an example above the fold, a preview, at a glance, 2 to 4 checked mistakes and next steps", () => {
     const miss = (over, text) => { const r = check(CONCEPT(over)); assert.equal(r.code, 1, text); assert.ok(r.lines.some((l) => l.includes("  template  ") && l.includes(text)), `${text}\n${r.out}`); };
     miss({ head: "# Page\n<!-- template: concept -->\n\nWhat it is.\n\n" }, "opens with what it is");
     miss({ glance: "" }, "At a glance");
@@ -466,13 +466,18 @@ describe("docs:check page template and previews (step 270)", () => {
     miss({ head: "# Page\n<!-- template: concept -->\n\nWhat it is.\n\n", example: THEMEBLOCK + "\nWhy it matters, after the example.\n\n" + fence("txt preview=swatches", "--acme-color-brand-*") + "\n" }, "opens with what it is");
     miss({ glance: "## At a glance\n\n| You write | You get |\n| --- | --- |\n| `a` | [one](#part) |\n| `b` | [two](#part) |\n\n" }, "Level column");
     miss({ glance: "## At a glance\n\n| You write | You get | Level |\n| --- | --- | --- |\n| `a` | [one](#part) | Expert |\n| `b` | [two](#part) | Start |\n\n" }, "not a level");
-    miss({ related: "## Related\n\n- [A](a.md)\n" }, "Related lists 2 or 3 links");
-    miss({ related: "## Related\n\n- [A](a.md)\n- [B](a.md)\n" }, "one Next line");
+    miss({ related: "## Next steps\n\n- [A](a.md): why.\n" }, "Next steps lists 2 to 4 pages");
+    miss({ related: "## Next steps\n\n- [A](a.md)\n- [B](a.md): why.\n" }, "one sentence");
+    miss({ related: "## Next steps\n\n- [A](a.md): why.\n- [B](a.md): why.\n\n### Reference\n\n- [C](a.md)\n" }, "one sentence");
+    miss({ related: "## Next steps\n\n- [A](a.md): why.\n- [B](a.md): why.\n\n**Next:** [A](a.md)\n" }, "no **Next:** line");
+    miss({ related: "" }, "Next steps");
   });
-  it("a callout is Note, Warning or Not built yet", () => {
+  it("a callout is Note, Warning, Not built yet or Good to know", () => {
     const r = check(CONCEPT({ part: "## Part\n\n> **Tip:** text\n\n" }));
     assert.equal(r.code, 1);
-    assert.ok(r.out.includes("callouts are Note, Warning or Not built yet"), r.out);
+    assert.ok(r.out.includes("callouts are Note, Warning, Not built yet or Good to know"), r.out);
+    const g = check(CONCEPT({ part: "## Part\n\n> **Good to know:** text\n\n" }));
+    assert.ok(!g.out.includes("callouts are"), g.out);
   });
   it("a fails block must fail the build, and its message block must show what the build prints", () => {
     const ok = check(CONCEPT({ mistakes: "## Common mistakes\n\n### One\n\n" + fence("ts theme fails", SIMPLE) + "\n" + fence("txt", "x") + "\n### Two\n\n" + fence("ts theme fails", BAD) + "\n" + fence("txt", "x") + "\n" }));

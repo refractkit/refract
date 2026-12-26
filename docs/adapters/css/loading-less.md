@@ -20,6 +20,8 @@ import "@refract-theme/theme.css";
 import "@refract-theme/components/button.css";
 ```
 
+> **Good to know:** `@refract-theme` is an alias `refract init` adds in Next.js and Vite apps; elsewhere import `./refract/theme.css` by its relative path. [Your framework](../../start/your-framework.md) has each framework's line.
+
 Every file starts with the same layer order, so the order the files load in does not matter between them. When a file per component pays, and the size budget, are in [Build config](../../theme/build-config.md#a-css-file-per-component); an example of the option beside the others is on [Options](options.md#files).
 
 ## Fonts
@@ -49,7 +51,27 @@ A page with no bundler links the files itself, root-relative, and needs a static
 <link rel="stylesheet" href="/site.css">
 ```
 
-Run `npx refract build --watch` in a second terminal while you edit: it rebuilds `./refract/` when the theme or the config changes, and a reload shows it. [Getting started](../../start/getting-started.md#a-plain-page-without-a-bundler) has the whole page, with a script. To put your own CSS under the theme's here, name the layers in a first `<style>` or file ([Your CSS and the theme](your-css.md#your-css-in-a-layer-under-the-theme)).
+`refract init` adds the first link (or, where `index.html` has no `</head>`, tells you to). Your own sheet goes after the theme's and, being unlayered, wins over the theme's layers; it can use the theme's variables. Your own script is a module:
+
+```html
+<link rel="stylesheet" href="/refract/theme.css">
+<link rel="stylesheet" href="/site.css">
+<button class="acme-button" data-acme-button-kind="soft">Save</button>
+<script type="module" src="/site.js"></script>
+```
+
+<a id="rule-css-plain-page-retheme"></a>
+A script that changes colours at runtime imports `retheme` from `/refract/derivations.js`, the file the build writes beside `theme.css` (it exists once the theme derives something, as a ladder does):
+
+```html
+<script type="module">
+  import { retheme } from "/refract/derivations.js";
+  retheme.apply(document, { colors: { brand: "#e8590c" } });
+</script>
+```
+
+<a id="rule-css-plain-page-watch"></a>
+A plain page's scripts have no dev server, so run `npx refract build --watch` in a second terminal while you edit: it rebuilds `./refract/` when the theme or the config changes, and a reload shows it. When the page needs only colours known at build time, [`brands`](../../start/first-hour.md#a-brand-on-a-section) needs no script at all. To put your own CSS under the theme's here, name the layers in a first `<style>` or file ([Your CSS and the theme](your-css.md#your-css-in-a-layer-under-the-theme)).
 
 ## More
 

@@ -72,6 +72,8 @@ import button from "@refract-theme/components/button";
 export const Save = () => <button {...button({ kind: "soft" })}>Save</button>;
 ```
 
+> **Good to know:** `@refract-theme` is an alias `refract init` adds in Next.js and Vite apps; elsewhere import `./refract/theme.css` by its relative path (helper imports too). [Your framework](../../start/your-framework.md) has each framework's line.
+
 ```txt
 {"className":"acme-button","data-acme-button-kind":"soft"}
 ```

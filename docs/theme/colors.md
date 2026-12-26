@@ -594,10 +594,16 @@ export default {
 theme.ts: error[shape.unknown-key] colour: unknown key in the top level; did you mean "colors"?
 ```
 
-## Related
+## Next steps
 
-- [Modes](modes.md)
-- [Brands](brands.md)
-- [DTCG export](../adapters/dtcg/export.md)
+- [Modes](modes.md): Switch colours by the visitor's choice or by the place on the page: light and dark, or a mode of your own such as `tone`.
+- [Brands](brands.md): Repaint a section or a whole app with a second seed; the roles that read the seed follow.
+- [Typography](typography.md): Fonts, sizes and weights, written by hand or generated as a scale.
+- [Components](components.md): Use your colours in a button, a card or a badge, with variations as attributes.
 
-**Next:** [Typography](typography.md)
+### Reference
+
+- [CLI › check](../reference/cli.md#refract-check): `refract check --list=tokens colors` lists every colour with its value and its variable.
+- [Config › CSS](../reference/config.md#css): Which variables a build keeps (`tokens`: `"used"` or `"all"`) and how to keep chosen ones.
+- [Messages](../reference/cli.md#messages-and---json): How a build error reads, and the same messages as `--json`.
+- [Glossary](../start/glossary.md): Ladder, shade, pair, palette, mode and the other words this page uses.
