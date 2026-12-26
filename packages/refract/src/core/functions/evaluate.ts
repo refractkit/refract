@@ -239,8 +239,8 @@ function operand(schema: Extract<ArgumentSpec, { form: "operand" }>, name: strin
     if (value === undefined || (value.kind === "string" && want !== "string")) return bad(`${name} takes ${schema.describe}, ${show(arg)} is not`, schema.fix);
   }
   value = { ...value, kind: baseKind(context.kinds, value.kind) };
-  // a bare number written here is px where a length is wanted (a token of the number kind is not a length)
-  if (literal && value.kind === "number" && want === "length") value = { kind: "length", value: value.value, unit: "px" };
+  // a bare number written where a length is wanted has no unit: the expression would print `calc(10px + 4)`, which CSS rejects (R36), so it is an error with the fix
+  if (literal && value.kind === "number" && want === "length") return bad(`${name} takes a length, and ${show(arg)} is a number with no unit`, `write a length: ${name}(…, "${arg}px")`, "value.function-kind");
   if (value.kind !== want) {
     const lengthWhereNumber = want === "number" && value.kind === "length";
     const fix = lengthWhereNumber && schema.lengthFix ? schema.lengthFix : !literal ? `read a token of the ${want} kind, or write ${schema.describe}` : lengthWhereNumber ? `${name} takes a number: write a plain number` : schema.fix;

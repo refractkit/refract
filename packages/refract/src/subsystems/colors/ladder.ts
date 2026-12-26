@@ -399,6 +399,8 @@ export function ladderAnchorFor(settings: unknown, seedText: string): Record<str
 interface InCell {
   readonly o: { readonly condition: Override["condition"]; readonly value: Expr; readonly source: string };
   readonly u?: { readonly data: unknown; readonly source: string };
+  /** A cell of the token this one's seed reads, not written here: `ladder` when that token is a ladder (it says its own far-seed), `plain` otherwise. */
+  readonly inherited?: "ladder" | "plain";
 }
 
 /**
@@ -498,11 +500,11 @@ export const expandLadder =
         const key = JSON.stringify(o.condition);
         if (seen.has(key)) continue;
         seen.add(key);
-        inCells.push({ o: { condition: o.condition, value: o.value, source: o.source } });
+        inCells.push({ o: { condition: o.condition, value: o.value, source: o.source }, inherited: t.generators?.some((g) => g.key === "ladder") ? "ladder" : "plain" });
       }
       e = t.value;
     }
-    const cells = inCells.map(({ o, u }) => {
+    const cells = inCells.map(({ o, u, inherited }) => {
       const source = u?.source ?? o.source;
       const entry = u ? ladderData(u.data) : {};
       if (u && "curve" in entry && ladderCurve(u.data) !== curve) report(u.source, `a mode entry cannot change the ladder's curve (${curve})`, "write the curve on the token");
@@ -517,7 +519,8 @@ export const expandLadder =
       if (curve === "table") checkAnchor(explicit, d, `${source}.anchor`, false);
       const colour = curve === "table" ? colourAt(o.value, source) : undefined;
       const k = explicit ?? anchor;
-      if (curve === "table" && colour && k !== undefined && !member) farSeed(colour, k, source, "note", "in this mode's entry (modes.<mode>.<value>.ladder)");
+      // said once, at the key written: an inherited cell of a seed that is a ladder is that ladder's to say, one of a plain seed is said at this ladder (not at the seed's own `.base`)
+      if (curve === "table" && colour && k !== undefined && !member && inherited !== "ladder") farSeed(colour, k, inherited === undefined ? source : where, "note", "in this mode's entry (modes.<mode>.<value>.ladder)");
       return { o, d, source, place: placeOf(d, colour, k), skip: curve === "table" && !colour };
     });
     const made: Token[] = [];

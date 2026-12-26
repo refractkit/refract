@@ -411,6 +411,8 @@ export interface WatchEvent {
   messages: readonly Message[];
   /** The notes are listed (the first run's, and again when the set changes) and counted on the line. */
   listNotes: boolean;
+  /** The trimmed-tokens lines (`tokens: 2 of 5 printed …`), when they are new or changed: dim, under the line. */
+  trimmed?: readonly string[];
   multiTheme: boolean;
 }
 export const clock = (d: Date): string => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
@@ -436,7 +438,7 @@ export function renderWatchEvent(s: Style, e: WatchEvent): Chunk[] {
   const parts: Part[] = [...bits, ...tail.map((t, i) => ({ t, glue: i === 0 ? "   " : DOT }))];
   const prefix = `${clock(e.time)} [refract] `;
   const fitted = fit(s, parts, prefix.length + markWidth(s) + 1, 11, s.width);
-  const head = [`${paint(s, "dim", clock(e.time))} ${paint(s, "dim", "[refract]")} ${mark(s, state)} ${fitted[0]}`, ...fitted.slice(1)];
+  const head = [`${paint(s, "dim", clock(e.time))} ${paint(s, "dim", "[refract]")} ${mark(s, state)} ${fitted[0]}`, ...fitted.slice(1), ...(e.trimmed ?? []).map((t) => `${" ".repeat(11)}${paint(s, "dim", t)}`)];
   const blocks = messageBlocks(s, e.messages, { multiTheme: e.multiTheme, noteCap: e.listNotes ? NOTE_CAP : 0, indent: 11, moreCommand: "refract check" });
   const lines: string[] = [];
   const add = (l: string[]): void => void lines.push(...(l.length > 0 && lines.length > 0 ? ["", ...l] : l));

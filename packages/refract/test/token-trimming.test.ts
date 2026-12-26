@@ -272,7 +272,11 @@ describe("4. the CLI: scan, warning, summary line", () => {
     expect(env.messages.filter((m) => m.code === "cli.content-no-match").map((m) => m.problem)).toEqual(['the content glob "nothing/**/*.vue" matches no file']);
     expect(env.result.summary.themes[0]!.trimmed).toMatchObject([{ instance: "css", tokens: ["colors.unused"] }]);
     const text = await run(dir, "build");
-    expect(text.out).toMatch(/css: \d+ of \d+ tokens printed \(content scan: (?:git|walk), \d+ files\); tokens: "all" prints every one/);
+    expect(text.out).toMatch(/^tokens: 1 of 2 printed \(1 unread; content scan: (?:git|walk), \d+ files; tokens: "all" keeps them, tokens: \{ keep \} keeps some; refract check --list=trimmed names them\)$/m);
+    const listed = await run(dir, "check", "--list=trimmed");
+    expect(listed.out).toMatch(/^trimmed\n {2}colors\.unused {2}css$/m);
+    expect((await run(dir, "check", "--list")).out).not.toMatch(/^trimmed$/m);
+    expect(JSON.parse((await run(dir, "check", "--list=trimmed", "--json")).out).result.list.themes[0].trimmed).toEqual([{ instance: "css", path: "colors.unused" }]);
   });
   it("with no content nothing is scanned, left out or reported", async () => {
     const dir = project({ "theme.json": theme, "refract.config.json": JSON.stringify({ prefix: "x" }) });

@@ -27,11 +27,11 @@ interface Answer {
 }
 
 let nonce = 0;
-/** The worker's file: `.ts` when this one is (the tests run the sources), else `.js` beside the bundle. */
+/** The worker's file: `.ts` when this one is (the tests run the sources), else `.cjs` beside the bundle. */
 const workerFile = (): string => {
-  const beside = fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "./load-worker.ts" : "./load-worker.js", import.meta.url));
+  const beside = fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "./load-worker.ts" : "./load-worker.cjs", import.meta.url));
   // the `./node` entry is bundled at the package's `dist/`, the worker is at `dist/cli/`
-  return existsSync(beside) ? beside : fileURLToPath(new URL("./cli/load-worker.js", import.meta.url));
+  return existsSync(beside) ? beside : fileURLToPath(new URL("./cli/load-worker.cjs", import.meta.url));
 };
 
 export function startLoader(root: string): FreshLoader {

@@ -84,7 +84,7 @@ describe("3. next steps name the adapters to install, with one spelling", () => 
         mkdirSync(join(out, "node_modules", pkg), { recursive: true });
         writeFileSync(join(out, "node_modules", pkg, "package.json"), "{}");
       }
-      const r = spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "theme.config.ts", "--out", join(out, "theme.json")], { cwd: input, encoding: "utf8" });
+      const r = spawnSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", "theme.config.ts", "--out", join(out, "theme.json")], { cwd: input, encoding: "utf8" });
       expect(r.status, r.stderr + r.stdout).toBe(0);
       return readFileSync(join(out, "migrate-report.md"), "utf8");
     };

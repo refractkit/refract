@@ -437,7 +437,7 @@ let distChecked = false;
 const ensureDist = () => {
   if (distChecked) return;
   distChecked = true;
-  for (const [folder, entries] of [["refract", ["dist/cli/bin.js", "dist/config.cjs.js"]], ["refract-css", ["dist/index.cjs.js"]]]) {
+  for (const [folder, entries] of [["refract", ["dist/cli/bin.cjs", "dist/config.cjs"]], ["refract-css", ["dist/index.cjs"]]]) {
     let built = Infinity;
     for (const e of entries) {
       const f = join(PKG, folder, e);
@@ -473,7 +473,7 @@ const project = (name) => {
   return dir;
 };
 
-const CLI = join(PKG, "refract", "dist", "cli", "bin.js");
+const CLI = join(PKG, "refract", "dist", "cli", "bin.cjs");
 const run = (cwd, argv) => spawnSync(process.execPath, [CLI, ...argv], { cwd, encoding: "utf8", maxBuffer: 1 << 28 });
 
 /** Builds a project with the CSS adapter and returns its messages, or the reason it could not. */
@@ -744,7 +744,7 @@ for (const f of pages) {
       writeFileSync(file, text + "\n");
       try {
         const mod = await import(pathToFileURL(file).href);
-        const { checkConfig } = createRequire(import.meta.url)(join(PKG, "refract", "dist", "config.cjs.js"));
+        const { checkConfig } = createRequire(import.meta.url)(join(PKG, "refract", "dist", "config.cjs"));
         judge(page, block, checkConfig(mod.default, "refract.config.ts"), info.expect, "config");
       } catch (e) {
         fail(f, block.line, "config", `the config does not load: ${String(e?.message ?? e).split("\n")[0]}`);

@@ -273,6 +273,15 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
     expect(r.outputs).toEqual({ css: { "css-out.txt": "out" } });
   });
 
+  it("the prefix option of an instance is not built yet: a warning (strict: an error)", async () => {
+    const cfg = { adapters: [{ use: "css", prefix: "zzz" }] } as never;
+    const r = await build(theme(), cfg, { adapters: { css: files } });
+    expect(lines(r)).toContain("warning[build.not-yet] config.adapters[0].prefix");
+    expect(r.messages.find((m) => m.path === "config.adapters[0].prefix")!.problem).toContain("the prefix option");
+    const strict = await build(theme(), cfg, { adapters: { css: files }, strict: true });
+    expect(lines(strict)).toContain("error[build.not-yet] config.adapters[0].prefix");
+  });
+
   it("a config that fails its check stops everything and reports the config alone", async () => {
     const r = await build(theme(), { strategy: "nope" } as never);
     expect(r.stages.filter((s) => s.status !== "skipped").map((s) => s.name)).toEqual(["config"]);
@@ -478,7 +487,7 @@ describe("4. a JSON theme and the same theme in TS build equal models", () => {
 });
 
 describe("5. the review's fixes (step 96b)", () => {
-  const built = existsSync(fileURLToPath(new URL("../dist/build.cjs.js", import.meta.url)));
+  const built = existsSync(fileURLToPath(new URL("../dist/build.cjs", import.meta.url)));
 
   it.skipIf(!built)("the built bundle runs in an empty context: no process, require, Buffer, fs or path (the browser claim)", async () => {
     const dist = fileURLToPath(new URL("../dist/", import.meta.url));
@@ -496,7 +505,7 @@ describe("5. the review's fixes (step 96b)", () => {
       }, mod);
       return mod.exports;
     };
-    (ctx as R)["__build"] = load("build.cjs.js")["build"];
+    (ctx as R)["__build"] = load("build.cjs")["build"];
     expect(vm.runInContext("typeof process + typeof require + typeof Buffer + typeof module", ctx)).toBe("undefinedundefinedundefinedundefined");
     // the theme is made inside the context: a plain object of another realm is not a plain object here
     const out = (await vm.runInContext(

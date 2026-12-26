@@ -35,7 +35,7 @@ function project(config?: string, files: Record<string, string> = {}): string {
   for (const name of ["refract", "refract-css", "refract-json", "refract-scss", "refract-styled-components"]) symlinkSync(join(PACKAGES, name), join(dir, "node_modules", "@theme-registry", name), "dir");
   return dir;
 }
-const cli = (dir: string, input: string, env: Record<string, string> = {}) => spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "--json", input], { cwd: dir, encoding: "utf8", env: { ...process.env, ...env } });
+const cli = (dir: string, input: string, env: Record<string, string> = {}) => spawnSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", "--json", input], { cwd: dir, encoding: "utf8", env: { ...process.env, ...env } });
 const read = (dir: string, f: string): string => readFileSync(join(dir, f), "utf8");
 const itemsOf = (stdout: string): ReportItem[] => (JSON.parse(stdout) as { result: { items: ReportItem[] } }).result.items;
 const at = (items: ReportItem[], path: string): ReportItem[] => items.filter((i) => i.path === path);

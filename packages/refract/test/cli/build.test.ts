@@ -483,12 +483,12 @@ describe("6. review fixes (Q768-Q773)", () => {
 });
 
 describe("5. the built bin (a real node process)", () => {
-  const bin = join(PKG, "dist", "cli", "bin.js");
+  const bin = join(PKG, "dist", "cli", "bin.cjs");
   /** The test needs a fresh build: it fails, never skips, when dist is missing or older than src/cli (run `pnpm -r build` first). */
   const newest = (d: string): number => Math.max(...readdirSync(d).map((f) => statSync(join(d, f)).mtimeMs));
-  it("dist/cli/bin.js exists and is newer than src/cli", () => {
+  it("dist/cli/bin.cjs exists and is newer than src/cli", () => {
     expect(existsSync(bin), "run pnpm -r build first").toBe(true);
-    expect(statSync(bin).mtimeMs, "dist/cli/bin.js is older than src/cli: rebuild").toBeGreaterThanOrEqual(newest(join(PKG, "src", "cli")));
+    expect(statSync(bin).mtimeMs, "dist/cli/bin.cjs is older than src/cli: rebuild").toBeGreaterThanOrEqual(newest(join(PKG, "src", "cli")));
   });
 
   it("builds a theme.ts and a refract.config.ts (each importing a .ts file) in a \"type\": \"commonjs\" package, what npm 11's npm init -y writes, and in a typeless one, with no warning", () => {

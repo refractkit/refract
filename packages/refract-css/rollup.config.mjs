@@ -7,7 +7,7 @@ export default {
   input: { index: 'src/index.ts', 'first-paint': 'src/first-paint.ts' },
   external: [/^@refractkit\/core(\/|$)/],
   output: [
-    { dir: 'dist', format: 'cjs', sourcemap: false, exports: 'named', entryFileNames: '[name].cjs.js', chunkFileNames: '_[name]-[hash].cjs.js' },
+    { dir: 'dist', format: 'cjs', sourcemap: false, exports: 'named', entryFileNames: '[name].cjs', chunkFileNames: '_[name]-[hash].cjs' },
     { dir: 'dist', format: 'esm', sourcemap: false, exports: 'named', entryFileNames: '[name].esm.js', chunkFileNames: '_[name]-[hash].esm.js' }
   ],
   plugins: [external(), typescript({ tsconfig: './tsconfig.build.json' }), terser()]

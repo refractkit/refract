@@ -10,8 +10,8 @@ const { join } = require("node:path");
 
 const lib = process.argv[2];
 if (!lib) throw new Error("usage: node generate.cjs <0.1 library>/packages");
-const { createTheme } = require(join(lib, "refract/dist/index.cjs.js"));
-const { createCssAdapter } = require(join(lib, "refract-css/dist/index.cjs.js"));
+const { createTheme } = require(join(lib, "refract/dist/index.cjs"));
+const { createCssAdapter } = require(join(lib, "refract-css/dist/index.cjs"));
 const fixtures = join(__dirname, "..", "fixtures", "0.1");
 
 const blocks = (text) => {

@@ -283,7 +283,7 @@ describe("content default: the whole project", () => {
     const r = await run(dir, "build", "--json");
     expect(JSON.parse(r.out)["messages"].filter((m: R) => m["code"] === "cli.content-partial-name")).toMatchObject([{ level: "note", file: "src/App.tsx" }]);
     const text = await run(dir, "build");
-    expect(text.out).toMatch(/css: 1 of 4 tokens printed \(content scan: (?:git|walk), \d+ files\); tokens: "all" prints every one/);
+    expect(text.out).toMatch(/^tokens: 1 of 4 printed \(3 unread; content scan: (?:git|walk), \d+ files; tokens: "all" keeps them/m);
   });
   it("11: content: [] is no scan; a written tokens: used with no scan keeps its note, pointing at content", async () => {
     const off = project(base({ "src/App.tsx": reads("brand"), "refract.config.json": JSON.stringify({ content: [] }) }));

@@ -27,9 +27,8 @@ describe("0.2 skeleton", () => {
   // Runs after `pnpm -r build` (the gate order); skipped on a fresh clone with no dist.
   it.skipIf(!built)("every declared export target exists in the build", () => {
     const targets: string[] = [pkg.main, pkg.module, pkg.types];
-    for (const entry of Object.values(pkg.exports) as (string | Record<string, string>)[]) {
-      targets.push(...(typeof entry === "string" ? [entry] : Object.values(entry)));
-    }
+    const leaves = (v: unknown): string[] => (typeof v === "string" ? [v] : Object.values(v as Record<string, unknown>).flatMap(leaves));
+    for (const entry of Object.values(pkg.exports)) targets.push(...leaves(entry));
     const missing = targets.filter((t) => !existsSync(`${pkgDir}/${t}`));
     expect(missing).toEqual([]);
   });
