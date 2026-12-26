@@ -1,5 +1,5 @@
 # What every build writes
-<!-- template: reference -->
+<!-- template: guide -->
 
 Whatever adapters a build prints, it also writes the same few files: the manifest, the diagnostics, the token types and a `package.json` (the raw theme too, with `package` or `link`).
 
@@ -14,6 +14,17 @@ The examples are for an app named `acme-web` (prefix `acme`) whose theme has a b
 | `diagnostics.json` | never by the page: the build report | [below](#rule-file-diagnostics) |
 | `.refract-files` | never: the ledger of the last build | [below](#rule-file-ledger) |
 | `theme.tokens.d.ts` | by TypeScript, for `ref("…")` | [below](#rule-file-tokens-types) |
+
+## Quick start
+
+Run a build and read the manifest, the contract of the output as data:
+
+```sh
+refract build
+cat refract/manifest.json
+```
+
+The sections below list the files and read the manifest key by key.
 
 ## The files
 

@@ -1,7 +1,9 @@
 # JSON
-<!-- template: reference -->
+<!-- template: guide -->
 
-The JSON adapter prints the built theme as data, `refract/theme.json`, for a script, a design-token pipeline or any tool that wants your values without parsing CSS. It is **experimental** through 0.2.x: the shape can change in a 0.2.x release, with a changelog note, and the page's CSS and the markup contract do not depend on it.
+The JSON adapter prints the built theme as data, `refract/theme.json`.
+
+Use it from a script, a design-token pipeline or any tool that wants your values without parsing CSS. It is **experimental** through 0.2.x: the shape can change in a 0.2.x release, with a changelog note, and the page's CSS and the markup contract do not depend on it.
 
 ## Quick start
 

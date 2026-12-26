@@ -1,5 +1,5 @@
 # CSS: Options
-<!-- template: reference -->
+<!-- template: guide -->
 
 The CSS adapter works with no options; these are the ones it has, with a small example of each: what to write, and what changes in the output.
 
@@ -184,7 +184,15 @@ What the CSS adapter says is on [Messages](../../reference/messages.md): [`css.n
 
 ### An option the adapter does not have
 
-The config is `adapters: [{ use: "css", forcedcolors: true }]`; a misspelt key is an error that lists the keys the adapter takes.
+A misspelt key is an error that lists the keys the adapter takes.
+
+```ts config fails config.adapter-option
+import type { RefractConfig } from "@refractkit/core/config";
+
+export default {
+  adapters: [{ use: "css", forcedcolors: true }],
+} satisfies RefractConfig;
+```
 
 ```txt
 refract.config.ts: error[config.adapter-option] adapters[0].forcedcolors: css takes no option "forcedcolors"; its options are name, theme, out, skip, minify, banner, files, values, sourceMap, forcedColors, readable, shadow, prefix, derivations, tokens
@@ -192,7 +200,13 @@ refract.config.ts: error[config.adapter-option] adapters[0].forcedcolors: css ta
 
 ### A value the option does not take
 
-The config is `adapters: [{ use: "css", tokens: "some" }]`.
+```ts config fails shape.wrong-form
+import type { RefractConfig } from "@refractkit/core/config";
+
+export default {
+  adapters: [{ use: "css", tokens: "some" }],
+} satisfies RefractConfig;
+```
 
 ```txt
 refract.config.ts: error[shape.wrong-form] adapters[0].tokens: tokens takes "used", "all" or { keep: [...] }; write tokens: "used" to print only the tokens something reads, tokens: "all", or tokens: { keep: ["colors.brand.**"] }

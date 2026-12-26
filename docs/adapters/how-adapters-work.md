@@ -1,4 +1,5 @@
 # How adapters work
+<!-- template: guide -->
 
 A build prints your theme in the formats you ask for, and each format is an adapter: CSS for an app, JSON and DTCG as data, or one you [write yourself](custom/write-an-adapter.md).
 

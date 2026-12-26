@@ -1,6 +1,9 @@
 # CSS: Loading less
+<!-- template: guide -->
 
-By default the adapter prints the theme into `theme.css` and your app loads that one file. This page loads less of it: a file per component, the font faces on their own, and a plain page with no bundler. Use it when the stylesheet is bigger than a page needs, or when your app has no bundler to import it. Three more ways: [print fewer tokens](#print-fewer-tokens) (below), and on [Options](options.md) [`minify`](options.md#print-the-theme-twice) (3.0 kB to 2.6 kB for the button theme of Start) and [`derivations: false`](options.md#derivations) (about 20 kB of JavaScript, if you never call `retheme`).
+Load less of what the CSS adapter prints: a file per component, the font faces on their own, and a plain page with no bundler.
+
+By default the adapter prints the theme into `theme.css` and your app loads that one file. Use this page when the stylesheet is bigger than a page needs, or when your app has no bundler to import it. Three more ways: [print fewer tokens](#print-fewer-tokens) (below), and on [Options](options.md) [`minify`](options.md#print-the-theme-twice) (3.0 kB to 2.6 kB for the button theme of Start) and [`derivations: false`](options.md#derivations) (about 20 kB of JavaScript, if you never call `retheme`).
 
 ## Quick start
 
@@ -152,7 +155,13 @@ A plain page's scripts have no dev server, so run `npx refract build --watch` in
 
 ### A value `files` does not take
 
-The config is `adapters: ["css", { use: "css", files: "everything" }]`.
+```ts config fails shape.wrong-form
+import type { RefractConfig } from "@refractkit/core/config";
+
+export default {
+  adapters: ["css", { use: "css", files: "everything" }],
+} satisfies RefractConfig;
+```
 
 ```txt
 refract.config.ts: error[shape.wrong-form] adapters[1].files: files takes "components"; write files: "components" for a file per component, or remove it

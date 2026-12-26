@@ -1,4 +1,5 @@
 # DTCG import
+<!-- template: guide -->
 
 `refract import` reads a design tool's DTCG 2025.10 file and writes the raw theme it returns.
 

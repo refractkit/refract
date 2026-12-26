@@ -1,4 +1,5 @@
 # CSS: Helpers and switching themes
+<!-- template: guide -->
 
 The CSS adapter writes small typed modules beside the stylesheet: helpers that return a part's class and attributes, and `scope()` to set a mode or a brand on any element.
 

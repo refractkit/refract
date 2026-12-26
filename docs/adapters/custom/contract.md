@@ -1,5 +1,5 @@
 # The adapter contract
-<!-- template: reference -->
+<!-- template: guide -->
 
 The reference for writing an adapter: the one entry of core an adapter imports, the spec `defineAdapter` checks, what `print` receives, and how to read the model.
 
@@ -7,6 +7,25 @@ Look a key up here instead of reading the source of the adapters Refract ships; 
 
 <a id="rule-contract-freeze"></a>
 At the freeze the fields that are stable are named: additions are allowed after, and a removal is a major change.
+
+## Quick start
+
+The smallest adapter names itself, says which kinds of value it prints and returns the files to write:
+
+```ts
+// Experimental until the 0.2 contract freeze: this contract may change in a 0.2.x patch, with a changelog note.
+import { defineAdapter } from "@refractkit/core/adapter";
+
+export default defineAdapter({
+  name: "paths",
+  capabilities: { kinds: ["color", "length", "number", "string"], cascade: "tokens" },
+  print(model, core) {
+    return [{ path: "paths.txt", contents: `${core.values(model).map((t) => t.path).join("\n")}\n` }];
+  },
+});
+```
+
+The sections below say what each part of that is: [the entry](#rule-contract-entry), [the spec](#rule-spec-required) and [the call](#rule-call-print).
 
 ## The entry
 

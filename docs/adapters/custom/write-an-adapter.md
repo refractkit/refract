@@ -1,4 +1,5 @@
 # Write an adapter
+<!-- template: guide -->
 
 An adapter prints the finished theme in a format of your own: a text list, a platform's token file, a style sheet for another toolkit.
 

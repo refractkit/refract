@@ -1,4 +1,5 @@
 # DTCG export
+<!-- template: guide -->
 
 The DTCG adapter writes your tokens as a DTCG 2025.10 file set for a design tool.
 

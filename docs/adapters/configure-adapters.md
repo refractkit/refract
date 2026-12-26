@@ -1,4 +1,5 @@
 # Configure adapters
+<!-- template: guide -->
 
 `adapters` in `refract.config.ts` lists what the build prints: add a second format, give an adapter an option, print one theme two ways or use an adapter of your own.
 
@@ -114,7 +115,13 @@ The `adapters` list gives the `adapter.*` messages (an instance that cannot load
 
 ### Two instances with one name
 
-The config is `adapters: ["css", { use: "css" }]`.
+```ts config fails name.clash
+import type { RefractConfig } from "@refractkit/core/config";
+
+export default {
+  adapters: ["css", { use: "css" }],
+} satisfies RefractConfig;
+```
 
 ```txt
 error[name.clash] adapters[1]: the adapter instance name "css" is used twice; give the second instance a `name` (also: adapters[0])
@@ -122,7 +129,13 @@ error[name.clash] adapters[1]: the adapter instance name "css" is used twice; gi
 
 ### A name the output already has
 
-The config is `adapters: ["css", { use: "css", name: "components" }]`.
+```ts config fails name.reserved
+import type { RefractConfig } from "@refractkit/core/config";
+
+export default {
+  adapters: ["css", { use: "css", name: "components" }],
+} satisfies RefractConfig;
+```
 
 ```txt
 error[name.reserved] adapters[1].name: "components" is reserved: it is a subpath of the output already; give the adapter instance another name

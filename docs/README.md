@@ -85,6 +85,7 @@ Rules a page states are marked `<a id="rule-<words>"></a>` right before their pa
 | --- | --- |
 | `ts theme`, `json theme` | type-check, then build with the CSS adapter as the app `acme-web` (the prefix is `acme`); add `expect=<code>,<code>` to allow listed warnings. A JSON theme needs `"format": 2` |
 | `ts config` | type-check, then `checkConfig`; `expect=` as above |
+| `ts config fails <code>` | a config the check must reject with that code (not type-checked); the next `txt` block must show the message it prints (code, path, problem and fix). Covers the messages `checkConfig` prints from the config alone (`name.clash`, `name.reserved`, `config.adapter-option`, `shape.wrong-form`, `shape.pattern`); the ones that need a build or a command (`adapter.not-yet`, `adapter.not-installed`, `adapter.capability`, `adapter.failed`, `cli.usage`, `project.*`) stay `txt` blocks checked by hand |
 | `ts`, `tsx` | type-check, with `@refract-theme/…` read from the build of the nearest `ts theme` or `json theme` block before it on the page, else from the worked example's build (prefix `df`); a failure says which. `ts continues` joins the previous `ts` block of the page. JSX is checked for Refract's imports and calls only, not for element or prop names |
 | `html` | every `acme-…` class and `data-acme-…` attribute (and its value, where the manifest lists values) must be in the manifest of that same build (failure `markup`). With no theme block before it, the worked example's manifest answers under its own prefix `df`, so `acme-…` names are not checked |
 | `ts theme fails` | a theme the build must reject (not type-checked); the next `txt` block must show the message the build prints |
@@ -95,7 +96,7 @@ Rules a page states are marked `<a id="rule-<words>"></a>` right before their pa
 
 ## The page template
 
-Every page has one shape, like a user guide: a reader who has seen one page knows where things are on the next. A page is organised by feature, not by reader level: a reader looks for "light and dark" or "a palette from a seed", not for "Generated". Pages are converted one at a time; a page that declares `<!-- template: concept -->` (or `reference`) right after its title is checked for the parts below by `pnpm docs:check` (`template`). Colors (`theme/colors.md`) is the worked example.
+Every page has one shape, like a user guide: a reader who has seen one page knows where things are on the next. A page is organised by feature, not by reader level: a reader looks for "light and dark" or "a palette from a seed", not for "Generated". Pages are converted one at a time; a page that declares `<!-- template: concept -->` (or `guide`, `reference`) right after its title is checked for the parts below by `pnpm docs:check` (`template`). Colors (`theme/colors.md`) is the worked example. Which template a page declares: a Theme page is `concept`; every Adapters page and every Guide is `guide`; the Reference pages are `reference`. The Start pages declare none yet.
 
 **Long pages in chapters.** A page whose sections are numbered chapters (`## 1. …`) can put `<!-- chapters: folded -->` right after its title: on the site each chapter becomes a section you open and close, chapter 1 open and the rest closed, and "On this page" lists the chapters. A link to anything inside a closed chapter opens it. Without script every chapter shows, and the Markdown is unchanged.
 
@@ -122,6 +123,12 @@ Every page has one shape, like a user guide: a reader who has seen one page know
 
 What the check requires of a concept page: the two opening paragraphs; `## Quick start` first with a `ts theme` block and a preview before the second `##`; `## At a glance` with a Level column; at least one feature `##`, each with a level comment and each linked from an At a glance row (its own anchor or one of its `###` tasks); with more than six features, at least one with `###` tasks; none of `## Start`, `## Generated`, `## Team`, `## Advanced` or `## More` (move what a "More" section holds into the feature it belongs to); Common mistakes; Next steps. Every `##` except Quick start, At a glance, Common mistakes and Next steps is a feature. A page that declares the template does not need a Start-level section.
 
+### Guide page (Adapters, Guides)
+
+A guide is a concept page without the feature machinery: it shows how to do one thing with the tool, or how a part of the output works. Declare `<!-- template: guide -->` right after the title. It has the concept page's opening, example, Common mistakes and Next steps, and none of its preview, At a glance table or level badges.
+
+What the check requires of a guide: two to four paragraphs before the first heading or code block (what it is, one line, then why it matters; a line of what to read first may sit among them); a code block before its second `##` (a command, a config or a file; no theme block is needed), and when the page has a `## Quick start` it is the first `##`; no `## Start`, `## Generated`, `## Team`, `## Advanced` or `## More`; `## Next steps` in the concept form; the same callouts. `## Common mistakes` is optional (a page with nothing to get wrong has none); when it is there it has 1 to 4 items, each a `###` heading with its message in a `txt` block, and where the message comes from the config alone the item shows the config in a `ts config fails <code>` block before it. A feature `##` needs no level comment, and no feature has to be in a table. The opening has no length cap.
+
 ### Reference page (CLI, Config, Functions, `refract migrate`)
 
 A reference page is a lookup: a reader comes with a name and wants its form, what it does and its default. Declare `<!-- template: reference -->` right after the title to have it checked. No narrative: the pages that teach are the concept pages, and a reference page links to them.
@@ -134,7 +141,7 @@ A reference page is a lookup: a reader comes with a name and wants its form, wha
 6. **Stable anchors**: each rule or entry a link may need has an `<a id="rule-…"></a>` before it; a `rule-*` anchor keeps its name when the entry moves.
 7. **Next steps**: `## Next steps`, 2 to 4 lines `- [Title](path.md): one sentence on why you would go there`.
 
-What the check requires of a reference page: a one-line purpose first, a code block, a key table outside the task table, `## Find it by task` whose every row links an entry of the page, and Next steps in the form above. Functions is the worked example. A page that declares `reference` but ends in Common mistakes (the adapters' options, contract, every-build and JSON pages today) is not asked for the task table yet; give it one, or declare it `concept`.
+What the check requires of a reference page: a one-line purpose first, a code block, a key table outside the task table, `## Find it by task` whose every row links an entry of the page, and Next steps in the form above. Functions is the worked example. A page that teaches by doing and ends in Common mistakes is a guide, not a reference page.
 
 ### Rendered previews
 

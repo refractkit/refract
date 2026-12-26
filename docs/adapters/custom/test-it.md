@@ -1,4 +1,5 @@
 # Test it
+<!-- template: guide -->
 
 Two ways to check an adapter: a quick build of a theme in a script, and the conformance suite, which compares everything your adapter prints with what the model holds.
 
@@ -136,6 +137,14 @@ An adapter with `cascade: "layers"` has a second form, `layersConformance`, whic
 ### An adapter name with no hyphen
 
 The `{ adapters }` map takes names a package could have, so a bare `plain` is read as a built-in adapter.
+
+```ts config fails shape.pattern
+import type { RefractConfig } from "@refractkit/core/config";
+
+export default {
+  adapters: ["plain"],
+} satisfies RefractConfig;
+```
 
 ```txt
 error[shape.pattern] adapters[0]: "plain" is not an adapter; the built-in adapters are css, scss, styled-components, json, dtcg, react-native, swift, kotlin; a package is written @scope/name, or a name with a dash

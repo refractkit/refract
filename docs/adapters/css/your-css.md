@@ -1,4 +1,5 @@
 # CSS: Your CSS and the theme
+<!-- template: guide -->
 
 Your CSS and the theme's meet in the browser, and when both set one property of one element, one of them wins. This page says which, and how to choose.
 

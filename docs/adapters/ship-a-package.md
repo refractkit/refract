@@ -1,4 +1,5 @@
 # Ship the output as a package
+<!-- template: guide -->
 
 Build the theme into a package that several apps import by one name, or that you publish.
 

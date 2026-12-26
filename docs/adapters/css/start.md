@@ -1,4 +1,5 @@
 # CSS: Add it to your app
+<!-- template: guide -->
 
 The CSS adapter prints your theme as a stylesheet: variables for your tokens, a reset and one class per part of every component. It is the stable adapter and the one most apps load.
 

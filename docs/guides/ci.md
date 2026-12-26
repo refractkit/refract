@@ -1,4 +1,5 @@
 # CI
+<!-- template: guide -->
 
 Run Refract in a pipeline: which command to run, in what order, what each exit code means and how to read the result as data.
 

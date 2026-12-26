@@ -560,6 +560,56 @@ describe("docs:check page template and previews (step 270)", () => {
     miss({ next: "" }, "ends with");
     miss({ next: "## Next steps\n\n- [A](../start/a.md): why.\n" }, "2 to 4 pages");
   });
+  it("a reference page that ends in Common mistakes still needs its task table (no exemption)", () => {
+    const r = check({ "reference/r.md": "# R\n<!-- template: reference -->\n\nWhat it holds.\n\n" + fence("txt", "r --x") + "\n| Key | What |\n| --- | --- |\n| `x` | [x](#x) |\n\n## x\n\ntext\n\n## Common mistakes\n\n### One\n\n## Next steps\n\n- [A](../start/a.md): why.\n- [B](../start/a.md): why.\n", "start/a.md": "# A\n" });
+    assert.equal(r.code, 1);
+    assert.ok(r.out.includes("Find it by task"), r.out);
+  });
+  const CFG = (adapters) => fence("ts config fails", `export default { adapters: ${adapters} };`);
+  it("a guide has an opening, a code block above the fold, optional checked Common mistakes and Next steps; it needs no preview, At a glance or level", () => {
+    const GUIDE = (over = {}) => ({
+      "adapters/g.md": Object.values({
+        head: "# G\n<!-- template: guide -->\n\nWhat it is, in one line.\n\nWhy it matters. A second sentence. A third one.\n\n",
+        example: "## Quick start\n\n" + fence("sh", "refract build") + "\n",
+        part: "## A part\n\ntext\n\n",
+        mistakes: "## Common mistakes\n\n### One\n\n" + fence("txt", "error[x.y] a: b; c") + "\n",
+        next: "## Next steps\n\n- [A](../start/a.md): why go to A.\n- [B](../start/a.md): why go to B.\n",
+        ...over,
+      }).join(""),
+      "start/a.md": "# A\n",
+    });
+    const ok = check(GUIDE());
+    assert.equal(ok.code, 0, ok.out);
+    assert.equal(check(GUIDE({ mistakes: "" })).code, 0, "Common mistakes is optional in a guide");
+    assert.equal(check(GUIDE({ part: "", example: fence("sh", "refract build") + "\n" })).code, 0, "a guide with no ## but Next steps passes");
+    const miss = (over, text) => { const r = check(GUIDE(over)); assert.equal(r.code, 1, text); assert.ok(r.lines.some((l) => l.includes("  template  ") && l.includes(text)), `${text}\n${r.out}`); };
+    miss({ head: "# G\n<!-- template: guide -->\n\nWhat it is.\n\n" }, "opens with what it is");
+    miss({ example: "## Quick start\n\ntext only\n\n" }, "smallest example");
+    miss({ example: "## A part\n\ntext\n\n## Quick start\n\n" + fence("sh", "x") + "\n" }, "Quick start is its first");
+    miss({ mistakes: "## Common mistakes\n\n### One\n\nno message here\n\n### Two\n\n" + fence("txt", "m") + "\n" }, "shows its message in a ```txt block");
+    miss({ next: "## Next steps\n\n- [A](../start/a.md): why.\n" }, "Next steps lists 2 to 4 pages");
+    miss({ head: "# G\n<!-- template: nope -->\n\nx\n" }, "is not a template");
+  });
+  it("ts config fails <code>: the check must reject the config with that code, and the txt block must show the message", () => {
+    const page = (cfg, msg) => ({ "start/c.md": "# C\n\n" + cfg + "\n" + (msg === undefined ? "" : fence("txt", msg)) });
+    const clash = 'error[name.clash] adapters[1]: the adapter instance name "css" is used twice; give the second instance a `name` (also: adapters[0])';
+    const good = check(page(fence("ts config fails name.clash", 'export default { adapters: ["css", { use: "css" }] };'), clash));
+    assert.equal(good.code, 0, good.out);
+    const accepted = check(page(fence("ts config fails name.clash", 'export default { adapters: ["css"] };'), clash));
+    assert.equal(accepted.code, 1);
+    assert.ok(accepted.out.includes("marked `fails` but the check accepts it"), accepted.out);
+    const other = check(page(fence("ts config fails name.reserved", 'export default { adapters: ["css", { use: "css" }] };'), clash));
+    assert.ok(other.out.includes("the check prints name.clash"), other.out);
+    const wrongText = check(page(fence("ts config fails name.clash", 'export default { adapters: ["css", { use: "css" }] };'), "error[name.clash] something else"));
+    assert.ok(wrongText.out.includes("does not show what the build prints"), wrongText.out);
+    const noMessage = check(page(fence("ts config fails name.clash", 'export default { adapters: ["css", { use: "css" }] };')));
+    assert.equal(noMessage.code, 0, "a missing message block at the end of a page is not read as a message");
+    const noCode = check(page(fence("ts config fails", 'export default { adapters: [] };'), "x"));
+    assert.ok(noCode.out.includes("names the code the check prints"), noCode.out);
+    const plain = check(page(fence("ts config", 'export default { adapters: ["css", { use: "css" }] };')));
+    assert.equal(plain.code, 1, "a ts config block must pass the check");
+    assert.ok(plain.out.includes("name.clash"), plain.out);
+  });
   it("a callout is Note, Warning, Not built yet or Good to know", () => {
     const r = check(CONCEPT({ part: "<!-- level: start personas=1 -->\n## Part\n\n> **Tip:** text\n\n" }));
     assert.equal(r.code, 1);
