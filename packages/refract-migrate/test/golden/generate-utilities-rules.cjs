@@ -5,9 +5,9 @@ const { writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 const lib = process.argv[2];
 if (lib === undefined) throw new Error("usage: node generate-utilities-rules.cjs <library/packages>");
-const { createTheme } = require(join(lib, "refract/dist/index.cjs.js"));
-const { shortNames } = require(join(lib, "refract/dist/naming.cjs.js"));
-const { createCssAdapter } = require(join(lib, "refract-css/dist/index.cjs.js"));
+const { createTheme } = require(join(lib, "refract/dist/index.cjs"));
+const { shortNames } = require(join(lib, "refract/dist/naming.cjs"));
+const { createCssAdapter } = require(join(lib, "refract-css/dist/index.cjs"));
 const baseTheme = {
   breakpoints: { md: 768 },
   containers: { card: { sizes: { sm: 320 } } },

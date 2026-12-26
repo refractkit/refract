@@ -92,6 +92,7 @@ import { CONDITION_KINDS, createCore, gapsOf, ruleSkipped } from "./adapter-core
 import { FIRST_PARTY_KINDS } from "../output/adapter.js";
 import { nearest } from "../schema/nearest.js";
 import { tablesOf } from "../functions/tables.js";
+import { baseKind } from "../functions/evaluate.js";
 import type { Subsystem } from "../subsystem.js";
 import { ENV } from "../grammar/conditions.js";
 import { orderByPosition, placeMessage, writerLayer } from "./json-positions.js";
@@ -374,6 +375,14 @@ function prepareAdapters(s: State): { written: RefractConfig | undefined; none: 
   return { written: { ...(w as RefractConfig), adapters: entries } as RefractConfig, none: false };
 }
 
+/** The kinds that are numbers, by model name and by kind name: a derivation's amount may read a token of any of them (an opacity, a line height). */
+function numberKindsOf(subsystems: readonly Subsystem[]): ReadonlySet<string> {
+  const { kinds } = tablesOf([...subsystems, CORE_SUBSYSTEM]);
+  const out = new Set(["number"]);
+  for (const [k, spec] of Object.entries(kinds)) if (baseKind(kinds, k) === "number") out.add(k).add(spec.model ?? k);
+  return out;
+}
+
 /** The config keys accepted and skipped until their build exists: a warning each (`build.not-yet`), an error under `strict`. */
 function configNotYet(c: ResolvedConfig): Message[] {
   const out: Message[] = [];
@@ -384,6 +393,7 @@ function configNotYet(c: ResolvedConfig): Message[] {
   if (isPlain(c.budget) && (c.budget as Dict)["classAtoms"] !== undefined) key(NOT_YET_KEYS["classAtoms"]!, "config.budget.classAtoms");
   c.adapters.forEach((a, i) => {
     if (a.options["shadow"] !== undefined) key(NOT_YET_KEYS["shadow"]!, formatPath(["config", "adapters", i, "shadow"]));
+    if (a.options["prefix"] !== undefined) key(NOT_YET_KEYS["prefix"]!, formatPath(["config", "adapters", i, "prefix"]));
     if (a.options["sourceMap"] !== undefined && a.options["sourceMap"] !== false) key(NOT_YET_KEYS["sourceMap"]!, formatPath(["config", "adapters", i, "sourceMap"]));
   });
   return out;
@@ -690,8 +700,9 @@ const applyStage: StageFn = (s) => {
 };
 
 const referencesStage: StageFn = (s) => {
-  emit(s, validateReferences(s.merged as RawThemeInput, { context: s.context!, tokens: s.tokens! }, { grammar: s.grammar, catalogue: catalogueOf(s.grammars.subsystems) }));
-  for (const b of s.brands) emit(s, brandFound(s, b, validateReferences(b.theme as RawThemeInput, { context: b.context!, tokens: b.tokens! }, { grammar: s.grammar, catalogue: catalogueOf(s.grammars.subsystems) })));
+  const options = { grammar: s.grammar, catalogue: catalogueOf(s.grammars.subsystems), numberKinds: numberKindsOf(s.grammars.subsystems) };
+  emit(s, validateReferences(s.merged as RawThemeInput, { context: s.context!, tokens: s.tokens! }, options));
+  for (const b of s.brands) emit(s, brandFound(s, b, validateReferences(b.theme as RawThemeInput, { context: b.context!, tokens: b.tokens! }, options)));
   return "ran";
 };
 

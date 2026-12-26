@@ -237,8 +237,8 @@ the old Windows console) get `ok`, `x`, `!`, `i` and `->`. Every line wraps at t
 
 <a id="rule-build-trimmed"></a>
 When the build leaves tokens out of the CSS (the app reads some variables and not others), the summary says so in
-one line, `css: 412 of 640 tokens printed, 228 left out`, and `refract build --json` lists the left-out paths in
-`result.summary.themes[].trimmed`. `tokens: { keep: ["colors.text"] }` or `tokens: "all"`, as an option of the CSS adapter instance, keeps them.
+one line, `tokens: 412 of 640 printed (228 unread; …)`, and `refract check --list=trimmed` lists the left-out paths (`refract build --json` has them in
+`result.summary.themes[].trimmed`). A `build --watch` or `dev` prints the line on its first run and again when the set changes. `tokens: { keep: ["colors.text"] }` or `tokens: "all"`, as an option of the CSS adapter instance, keeps them.
 
 Flags of `build`:
 
@@ -321,7 +321,7 @@ printed as a change to paste. `--fix` with `--watch` or `--check` is a usage err
 <a id="rule-check-list"></a>
 `--list[=<sections>] [path]`: after the check, list what the theme defines. The sections are `modes`, `seeds`, `tokens`
 (every token with its value per mode), `mapped` (the colours mapped into sRGB, each with its source) and `variables`
-(every variable the build prints, with its kind). `--list=tokens,mapped` picks some; a path limits `tokens` and
+(every variable the build prints, with its kind). `trimmed` (the tokens a `tokens: "used"` build left out of the CSS) is listed only by name, `--list=trimmed`. `--list=tokens,mapped` picks some; a path limits `tokens` and
 `mapped` to that path and below. `--list` on `build` or `dev` is a usage error.
 
 ```txt
@@ -550,7 +550,7 @@ These flags are in each command's `--help` text and have no longer explanation y
 | `--check` | `build`, `export` | off: `build` writes |
 | `--soft` | `build` | off: a missing theme or an error exits 1 or 2 |
 | `--fix`, `--dry-run` | `check` | off: `check` edits nothing |
-| `--list[=<sections>] [path]` | `check` | off; a bare `--list` lists every section |
+| `--list[=<sections>] [path]` | `check` | off; a bare `--list` lists every section but `trimmed` |
 | `--adapter <name>` | `init` | `css` |
 | `--starter`, `--force`, `--dry-run` | `init` | off |
 | `--theme <folder>`, `--app <folder>` | `init` | off; a bare `--theme` is `packages/ui` |

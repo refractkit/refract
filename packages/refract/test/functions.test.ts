@@ -105,16 +105,22 @@ describe("1. core's four, registered by the core pseudo-subsystem", () => {
   });
 
   describe("add: one operand of the source's kind; different length units only as an expression", () => {
-    it("evaluates numbers and lengths of one unit; a bare number is px", () => {
+    it("evaluates numbers and lengths of one unit; a bare number on a length is an error (R36)", () => {
       expect(val(num(1), [{ add: 2 }]).value).toEqual(num(3));
-      expect(val(len(8), [{ add: 4 }]).value).toEqual(len(12));
+      const bare = err(len(8), [{ add: 4 }]);
+      expect(bare.code).toBe("value.function-kind");
+      expect(bare.path).toBe("t.x.modifiers[0].add");
+      expect(bare.problem).toBe("add takes a length, and 4 is a number with no unit");
+      expect(bare.fix).toBe('write a length: add(…, "4px")');
+      expect(err(len(8), [{ add: -2 }]).fix).toBe('write a length: add(…, "-2px")');
+      expect(val(len(8), [{ multiply: 2 }, { round: 4 }]).value).toEqual(len(16)); // multiply and round keep a plain number: a factor, a px step
       expect(val(len(8), [{ add: "4px" }]).value).toEqual(len(12));
       expect(val(len(1, "rem"), [{ add: "0.5rem" }]).value).toEqual(len(1.5, "rem"));
       expect(val(len(8), [{ add: "{space.base}" }]).value).toEqual(len(16));
     });
     it("px and rem resolve through rootSize (Q653), whichever side the operand is on", () => {
       expect(val(len(8), [{ add: "1rem" }]).value).toEqual(len(24));
-      expect(val(len(1, "rem"), [{ add: 8 }]).value).toEqual(len(1.5, "rem"));
+      expect(val(len(1, "rem"), [{ add: "8px" }]).value).toEqual(len(1.5, "rem"));
       expect(val(len(1, "rem"), [{ add: "8px" }], { rootSize: 10 }).value).toEqual(len(1.8, "rem"));
       expect(val(len(8), [{ add: "1rem" }], { rootSize: 10 }).value).toEqual(len(18));
     });

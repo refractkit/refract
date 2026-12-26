@@ -24,14 +24,15 @@
   },
   "homepage": "https://refract.style",
   "license": "MIT",
-  "main": "./dist/index.cjs.js",
+  "type": "module",
+  "main": "./dist/index.cjs",
   "module": "./dist/index.esm.js",
   "types": "./dist/index.d.ts",
   "refract": {
     "commands": [
       "migrate"
     ],
-    "bin": "./dist/bin.js"
+    "bin": "./dist/bin.cjs"
   },
   "files": [
     "/dist"
@@ -42,17 +43,22 @@
   "sideEffects": false,
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.esm.js",
-      "require": "./dist/index.cjs.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.esm.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./package.json": "./package.json"
   },
   "bin": {
-    "refract-migrate": "./dist/npx.js"
+    "refract-migrate": "./dist/npx.cjs"
   },
   "scripts": {
-    "build": "rimraf dist && rollup -c",
+    "build": "rimraf dist && rollup -c && node ../../scripts/gen-dcts.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "clean": "rimraf dist",
     "test": "vitest run"

@@ -5,16 +5,16 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { explain, nearest } from "../src/explain";
+import { explain, nearest } from "../src/explain.js";
 
 const TOOLS = join(__dirname, "..");
 const CORE = join(TOOLS, "..", "refract");
 const CSS = join(TOOLS, "..", "refract-css");
-const BIN = join(CORE, "dist", "cli", "bin.js");
+const BIN = join(CORE, "dist", "cli", "bin.cjs");
 const made: string[] = [];
 beforeAll(() => {
-  expect(existsSync(BIN), "run pnpm -r build first (core's dist/cli/bin.js)").toBe(true);
-  expect(existsSync(join(TOOLS, "dist", "bin.js")), "run pnpm -r build first (tools' dist/bin.js)").toBe(true);
+  expect(existsSync(BIN), "run pnpm -r build first (core's dist/cli/bin.cjs)").toBe(true);
+  expect(existsSync(join(TOOLS, "dist", "bin.cjs")), "run pnpm -r build first (tools' dist/bin.cjs)").toBe(true);
 });
 afterAll(() => {
   for (const d of made) rmSync(d, { recursive: true, force: true });

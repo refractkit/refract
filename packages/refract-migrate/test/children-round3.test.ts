@@ -30,7 +30,7 @@ function project(files: Record<string, string>): string {
   cpSync(join(PKG, "node_modules", "@refractkit", "core"), join(dir, "node_modules", "@theme-registry", "refract"), { recursive: true, dereference: false, verbatimSymlinks: true });
   return dir;
 }
-const run = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "--json", ...args], { cwd, encoding: "utf8" });
+const run = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", "--json", ...args], { cwd, encoding: "utf8" });
 const read = (dir: string, f: string): string => readFileSync(join(dir, f), "utf8");
 const json = (dir: string, f: string): Dict => JSON.parse(read(dir, f)) as Dict;
 const itemsOf = (stdout: string): ReportItem[] => (JSON.parse(stdout) as { result: { items: ReportItem[] } }).result.items;

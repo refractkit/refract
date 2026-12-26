@@ -50,6 +50,14 @@ describe("the form is picked by the terminal", () => {
     expect(forcedOff.out).toBe(piped.out.replace(/^token types: .*\n/m, "token types: theme.tokens.d.ts\n"));
     expect((await run(dir, ["build", "--json"], { isTTY: true, env: {} })).out).toMatch(/^\{"refract":/);
   });
+  it("a trimmed build shows the tokens line under the CSS row (R13)", async () => {
+    const dir = project({ ...base(JSON.stringify({ format: 2, colors: { ink: "#111111", unused: "#222222" }, components: { box: { css: { color: { ref: "colors.ink" } } } } })), "index.html": '<p style="color: var(--x-color-ink)"></p>' });
+    const r = await run(dir, ["build"], tty);
+    const rows = r.out.split("\n").map((l) => l.trim());
+    const at = rows.findIndex((l) => /^✓ CSS\b/.test(l));
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(rows.slice(at + 1, at + 5).join(" ").replace(/\s+/g, " ")).toMatch(/Tokens 1 of 2 printed \(1 unread; tokens: "all" keeps them, tokens: \{ keep \} keeps some; refract check --list=trimmed names them\)/);
+  });
   it("a TTY, NO_COLOR: the pretty form without escape codes", async () => {
     const dir = project(base(GOOD));
     const r = await run(dir, ["build"], tty);
@@ -164,5 +172,16 @@ describe("watch, on a terminal", () => {
     ac.abort();
     expect(await done).toBe(0);
     expect(norm(both, dir).replace(/ ·? ?(css|types|core) (size )?[-+]?[\d.]+ ?(kB|B)/g, "")).toMatchSnapshot();
+  });
+
+  it("says which tokens a used-tokens build left out under the first line (R13)", async () => {
+    const dir = project({ ...base(JSON.stringify({ format: 2, colors: { ink: "#111111", unused: "#222222" }, components: { box: { css: { color: { ref: "colors.ink" } } } } })), "index.html": '<p style="color: var(--x-color-ink)"></p>' });
+    const ac = new AbortController();
+    let both = "";
+    const done = main(["build", "--watch"], { cwd: dir, stdout: { write: (t) => void (both += t) }, stderr: { write: (t) => void (both += t) }, signal: ac.signal, ...tty });
+    for (let i = 0; i < 160 && !/built in \d+ ms/.test(both); i++) await new Promise((r) => setTimeout(r, 50));
+    ac.abort();
+    expect(await done).toBe(0);
+    expect(both.replace(/\s+/g, " ")).toMatch(/built in \d+ ms.*tokens: 1 of 2 printed \(1 unread; content scan: .*refract check --list=trimmed names them\)/);
   });
 });

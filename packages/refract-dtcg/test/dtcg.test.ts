@@ -276,7 +276,7 @@ describe("a build through the CLI", () => {
   const read = (dir: string): Record<string, string> => Object.fromEntries(readdirSync(join(dir, "refract", "dtcg")).sort().map((f) => [f, readFileSync(join(dir, "refract", "dtcg", f), "utf8")]));
 
   it("{ use: 'dtcg' } writes the resolver and the token files under <out>/dtcg/, lists ./dtcg/* in the manifest, exits 0, and two builds are byte-equal", () => {
-    const bin = join(CORE, "dist", "cli", "bin.js");
+    const bin = join(CORE, "dist", "cli", "bin.cjs");
     const a = project();
     const b = project();
     for (const dir of [a, b]) {

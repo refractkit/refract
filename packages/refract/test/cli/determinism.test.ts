@@ -13,7 +13,7 @@ import { main } from "../../src/cli/index";
 
 const PKG = fileURLToPath(new URL("../..", import.meta.url));
 const CSS_PKG = join(PKG, "..", "refract-css");
-const BIN = join(PKG, "dist", "cli", "bin.js");
+const BIN = join(PKG, "dist", "cli", "bin.cjs");
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "determinism");
 const made: string[] = [];
 afterAll(() => {

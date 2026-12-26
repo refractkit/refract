@@ -422,15 +422,15 @@ describe("the built package loads the slots table (ESM and CJS, Node 24)", () =>
   const show = "console.log(JSON.stringify(r.raw.layout.spacing.md.base))";
   const newest = (d: string): number => Math.max(0, ...readdirSync(d).map((f) => statSync(`${d}/${f}`).mtimeMs));
   it("dist exists and is newer than src (run `pnpm -r build` first)", () => {
-    for (const f of ["index.esm.js", "index.cjs.js"]) expect(existsSync(`${root}dist/${f}`), `dist/${f} is missing: run \`pnpm -r build\``).toBe(true);
+    for (const f of ["index.esm.js", "index.cjs"]) expect(existsSync(`${root}dist/${f}`), `dist/${f} is missing: run \`pnpm -r build\``).toBe(true);
     expect(statSync(`${root}dist/index.esm.js`).mtimeMs, "dist is older than src: run `pnpm -r build`").toBeGreaterThanOrEqual(newest(`${root}src`));
   });
   it("import of dist/index.esm.js", () => {
     const code = `const { fromDTCG } = await import("./dist/index.esm.js"); const r = await fromDTCG({ files: { "tokens.json": ${tokens} } }); ${show}`;
     expect(execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd: root, encoding: "utf8" }).trim()).toBe("16");
   });
-  it("require of dist/index.cjs.js", () => {
-    const code = `const { fromDTCG } = require("./dist/index.cjs.js"); (async () => { const r = await fromDTCG({ files: { "tokens.json": ${tokens} } }); ${show} })();`;
+  it("require of dist/index.cjs", () => {
+    const code = `const { fromDTCG } = require("./dist/index.cjs"); (async () => { const r = await fromDTCG({ files: { "tokens.json": ${tokens} } }); ${show} })();`;
     expect(execFileSync(process.execPath, ["-e", code], { cwd: root, encoding: "utf8" }).trim()).toBe("16");
   });
 });

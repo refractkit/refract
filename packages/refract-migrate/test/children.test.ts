@@ -30,7 +30,7 @@ function project(files: readonly string[], extra: Record<string, string> = {}): 
   cpSync(join(PKG, "node_modules", "@refractkit", "core"), join(dir, "node_modules", "@theme-registry", "refract"), { recursive: true, dereference: false, verbatimSymlinks: true });
   return dir;
 }
-const run = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "--json", ...args], { cwd, encoding: "utf8" });
+const run = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", "--json", ...args], { cwd, encoding: "utf8" });
 const read = (dir: string, f: string): string => readFileSync(join(dir, f), "utf8");
 const json = (dir: string, f: string): Dict => JSON.parse(read(dir, f)) as Dict;
 const itemsOf = (stdout: string): ReportItem[] => (JSON.parse(stdout) as { result: { items: ReportItem[] } }).result.items;
@@ -118,7 +118,7 @@ describe("1. extendTheme is a child with extends, the parent found by identity (
 
   it("a theme that cannot be checked (the parent is a 0.2 object no import names, and no --parent) exits 1, and the first line says so", () => {
     const dir = project([], { "c.ts": `import { extendTheme } from "@theme-registry/refract";\nconst parent = { format: 2, colors: { ink: "#111111" } };\nexport default extendTheme(parent, { colors: { ink: "#222222" } });\n` });
-    const r = spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "c.ts"], { cwd: dir, encoding: "utf8" });
+    const r = spawnSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", "c.ts"], { cwd: dir, encoding: "utf8" });
     expect(r.status, r.stderr + r.stdout).toBe(1);
     expect(r.stdout.split("\n")[0]).toMatch(/^the written theme was not checked: its parent/);
   });

@@ -16,7 +16,7 @@ const lib = {
     node: 'src/node.ts'
   },
   output: [
-    { dir: 'dist', format: 'cjs', sourcemap: false, exports: 'named', entryFileNames: '[name].cjs.js', chunkFileNames: '_[name]-[hash].cjs.js' },
+    { dir: 'dist', format: 'cjs', sourcemap: false, exports: 'named', entryFileNames: '[name].cjs', chunkFileNames: '_[name]-[hash].cjs' },
     { dir: 'dist', format: 'esm', sourcemap: false, exports: 'named', entryFileNames: '[name].esm.js', chunkFileNames: '_[name]-[hash].esm.js', manualChunks: (id) => (id.endsWith('/messages/codes.ts') ? 'codes' : undefined) }
   ],
   // the codes table is its own chunk and has no side effect: an entry that raises no core code (the adapter entry) does not carry it
@@ -24,20 +24,20 @@ const lib = {
   plugins: [external(), typescript({ tsconfig: './tsconfig.json' }), terser()]
 };
 
-// The bin: one CommonJS file with a shebang (`dist/cli/bin.js`; the package has no "type"), its own bundle so no entry above changes. Node built-ins and the project's own modules stay
+// The bin: one CommonJS file with a shebang (`dist/cli/bin.cjs`; the package is `"type": "module"`, so the CommonJS builds are named `.cjs`), its own bundle so no entry above changes. Node built-ins and the project's own modules stay
 // external; `import()` stays a real dynamic import in the output (rollup's `dynamicImportInCjs`), which is how a config or a theme loads with Node's type stripping.
 const bin = {
   input: { 'cli/bin': 'src/cli/bin.ts' },
   external: [/^node:/, 'child_process', 'module', 'fs', 'os', 'path', 'url', 'typescript'],
-  output: { dir: 'dist', format: 'cjs', sourcemap: false, entryFileNames: '[name].js', chunkFileNames: '_[name]-[hash].js', banner: '#!/usr/bin/env node', dynamicImportInCjs: true },
+  output: { dir: 'dist', format: 'cjs', sourcemap: false, entryFileNames: '[name].cjs', chunkFileNames: '_[name]-[hash].cjs', banner: '#!/usr/bin/env node', dynamicImportInCjs: true },
   plugins: [typescript({ tsconfig: './tsconfig.json', declaration: false, declarationDir: undefined }), terser()]
 };
 
-// The worker a watch rebuild loads the theme in (`src/cli/fresh-loader.ts` starts `dist/cli/load-worker.js`): its own file, no import of the rest, so it stays a plain module.
+// The worker a watch rebuild loads the theme in (`src/cli/fresh-loader.ts` starts `dist/cli/load-worker.cjs`): its own file, no import of the rest, so it stays a plain module.
 const loadWorker = {
   input: { 'cli/load-worker': 'src/cli/load-worker.ts' },
   external: [/^node:/],
-  output: { dir: 'dist', format: 'cjs', sourcemap: false, entryFileNames: '[name].js', dynamicImportInCjs: true },
+  output: { dir: 'dist', format: 'cjs', sourcemap: false, entryFileNames: '[name].cjs', dynamicImportInCjs: true },
   plugins: [typescript({ tsconfig: './tsconfig.json', declaration: false, declarationDir: undefined }), terser()]
 };
 

@@ -50,6 +50,8 @@ export interface ValidateRefsOptions {
   grammar: AnyNode;
   /** The published catalogue (`catalogueOf`): when given, a `css` value is read against its property's kind. */
   catalogue?: Catalogue;
+  /** The kinds that are numbers (`number` and its sub-kinds: opacity, line height …): a derivation's amount may read any of them. `number` alone when absent. */
+  numberKinds?: ReadonlySet<string>;
 }
 /** What the earlier passes built: `buildRegistry`'s context and `buildTokens`' tokens. */
 export interface RefsBuilt {
@@ -125,7 +127,8 @@ export function near(name: string, candidates: readonly string[]): string[] {
 }
 
 /** The kinds a token's value may read: its own, or (inside a derivation) a number, which is a factor, a step or an offset. */
-const compatible = (slot: string, target: string, derived: boolean): boolean => slot === target || (derived && target === "number");
+const compatible = (slot: string, target: string, derived: boolean, numbers: ReadonlySet<string> = NUMBER): boolean => slot === target || (derived && numbers.has(target));
+const NUMBER: ReadonlySet<string> = new Set(["number"]);
 
 /** Top-level keys of the grammar that are token domains: an object whose values are token slots. */
 function domainsOf(grammar: AnyNode): string[] {
@@ -406,7 +409,8 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
     seen.add(key);
     out.push(msg("value.kind-mismatch", at, `${source} is a ${slot} token and reads ${target}, a ${targetKind} token`, `read a ${slot} token here, or move this value to a ${targetKind} slot`));
   };
-  const walk = (e: Expr, t: Token, source: string, derived: boolean, fields: boolean): void => {
+  // an operand of a function (its amount) is judged by the function (`value.function-kind`, with its own fix), so a wrong kind is not told twice
+  const walk = (e: Expr, t: Token, source: string, derived: boolean, fields: boolean, operand = false): void => {
     if (e.kind === "ref") {
       const at = written.get(`${t.source ?? t.path}|${e.path}`);
       const target = kindOf.get(e.path);
@@ -416,8 +420,8 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
           seen.add(`unknown|${source}|${e.path}`);
           unknownToken(e.path, source);
         }
-      } else if (!fields && !compatible(t.kind, target, derived)) mismatch(t.source ?? t.path, t.kind, e.path, target, at ?? source);
-    } else if (e.kind === "derive") for (const a of e.args) walk(a, t, source, true, fields);
+      } else if (!fields && !operand && !compatible(t.kind, target, derived, options.numberKinds)) mismatch(t.source ?? t.path, t.kind, e.path, target, at ?? source);
+    } else if (e.kind === "derive") e.args.forEach((a, i) => walk(a, t, source, true, fields, i > 0));
     else if (e.kind === "var" && e.fallback) walk(e.fallback, t, source, derived, fields);
     else if (e.kind === "struct") for (const layer of e.layers) for (const f of Object.values(layer)) walk(f, t, source, false, true);
   };
@@ -455,7 +459,7 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
         const target = kindOf.get(v["ref"]);
         // a structured token's fields are not kind-checked (M1.T3.S2)
         const slot = owner && byPath.get(owner)?.value.kind !== "struct" ? kindOf.get(owner) : undefined;
-        if (slot !== undefined && target !== undefined && !compatible(slot, target, derived)) mismatch(`${formatPath(path.slice(0, 3))}`, slot, v["ref"], target, formatPath([...path, "ref"]));
+        if (slot !== undefined && target !== undefined && !compatible(slot, target, derived, options.numberKinds)) mismatch(`${formatPath(path.slice(0, 3))}`, slot, v["ref"], target, formatPath([...path, "ref"]));
       }
       for (const [k, x] of Object.entries(v)) scan(x, [...path, k], path.length < 2 || k === "ref" ? rel : [...rel, k], derived || typeof v["ref"] === "string", brand);
     };

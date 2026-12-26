@@ -5,17 +5,17 @@ import { existsSync, mkdirSync, readFileSync, mkdtempSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { isLarge } from "../src/audit";
-import { envelope } from "../src/envelope";
+import { isLarge } from "../src/audit.js";
+import { envelope } from "../src/envelope.js";
 
 const TOOLS = join(__dirname, "..");
 const CORE = join(TOOLS, "..", "refract");
 const CSS = join(TOOLS, "..", "refract-css");
-const BIN = join(CORE, "dist", "cli", "bin.js");
+const BIN = join(CORE, "dist", "cli", "bin.cjs");
 const made: string[] = [];
 beforeAll(() => {
-  expect(existsSync(BIN), "run pnpm -r build first (core's dist/cli/bin.js)").toBe(true);
-  expect(existsSync(join(TOOLS, "dist", "bin.js")), "run pnpm -r build first (tools' dist/bin.js)").toBe(true);
+  expect(existsSync(BIN), "run pnpm -r build first (core's dist/cli/bin.cjs)").toBe(true);
+  expect(existsSync(join(TOOLS, "dist", "bin.cjs")), "run pnpm -r build first (tools' dist/bin.cjs)").toBe(true);
 });
 afterAll(() => {
   for (const d of made) rmSync(d, { recursive: true, force: true });
@@ -250,7 +250,7 @@ describe("refract audit", () => {
     // a preload that makes the first stdout write of `audit` throw, to reach the bin's catch
     const boom = join(dir, "boom.cjs");
     writeFileSync(boom, `const w = process.stdout.write.bind(process.stdout); let n = 0;\nprocess.stdout.write = (s, ...a) => { if (process.argv[2] === "audit" && n++ === 0) throw new Error("boom"); return w(s, ...a); };\n`);
-    const r = spawnSync(process.execPath, ["--require", boom, join(TOOLS, "dist", "bin.js"), "audit", "--json"], { cwd: dir, encoding: "utf8" });
+    const r = spawnSync(process.execPath, ["--require", boom, join(TOOLS, "dist", "bin.cjs"), "audit", "--json"], { cwd: dir, encoding: "utf8" });
     expect(r.status).toBe(70);
     const env = JSON.parse(r.stdout) as Env;
     expect(Object.keys(env)).toEqual(["refract", "command", "ok", "counts", "messages", "findings"]);
@@ -327,7 +327,7 @@ describe("refract audit", () => {
 describe("refract audit: islands (Q1094)", () => {
   it("each island is audited on its own model, named under its parent, in the text and in --json", () => {
     const golden = join(TOOLS, "..", "theme-fixtures", "golden");
-    const bin = join(TOOLS, "dist", "bin.js");
+    const bin = join(TOOLS, "dist", "bin.cjs");
     const text = spawnSync(process.execPath, [bin, "audit"], { cwd: golden, encoding: "utf8", maxBuffer: 1 << 28 }).stdout;
     const j = JSON.parse(spawnSync(process.execPath, [bin, "audit", "--json"], { cwd: golden, encoding: "utf8", maxBuffer: 1 << 28 }).stdout).result as J;
     expect(j.themes.map((t) => [t["theme"], t["island"]?.parent])).toEqual([["diffract", undefined], ["blue", "diffract"]]);

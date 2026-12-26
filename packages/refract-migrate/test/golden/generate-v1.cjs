@@ -10,7 +10,7 @@ const { join } = require("node:path");
 
 const lib = process.argv[2];
 if (!lib) throw new Error("usage: node generate-v1.cjs <0.1 library>/packages");
-const { toDTCG, importDTCGProfile } = require(join(lib, "refract/dist/dtcg.cjs.js"));
+const { toDTCG, importDTCGProfile } = require(join(lib, "refract/dist/dtcg.cjs"));
 const KEY = "com.theme-registry.refract.profile";
 const out = join(__dirname, "..", "fixtures", "0.1", "v1");
 const write = (file, data) => {

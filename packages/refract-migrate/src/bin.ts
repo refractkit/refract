@@ -1,4 +1,4 @@
-// The one script core's `refract` bin runs for this package's commands (ADR 0011 decision 8): `node dist/bin.js <command> <args>`; the command is the first argument.
+// The one script core's `refract` bin runs for this package's commands (ADR 0011 decision 8): `node dist/bin.cjs <command> <args>`; the command is the first argument.
 import { runMigrate } from "./cli.js";
 
 const [command, ...args] = process.argv.slice(2);
