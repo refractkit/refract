@@ -81,6 +81,22 @@ The JSON adapter writes `theme.json` ([JSON](json.md)); the DTCG adapter writes 
 
 The files every build has are in [What every build writes](every-build.md); the CSS adapter's, and which of them an app loads, are in [CSS › Start](css/start.md#the-files-it-writes); the JSON and DTCG adapters' on their pages.
 
+## The packages
+
+Everything is published under `@refractkit/*`, and each package has its own version. `init` installs the first two; add the others when you need them.
+
+| Package | What it is | Status | Read |
+| --- | --- | --- | --- |
+| `@refractkit/core` | the core and the `refract` command | stable | [CLI](../reference/cli.md) |
+| `@refractkit/css` | the CSS adapter | stable | [CSS](css/start.md) |
+| `@refractkit/json` | the JSON adapter | experimental | [JSON](json.md) |
+| `@refractkit/dtcg` | the DTCG adapter | experimental | [DTCG export](dtcg/export.md) |
+| `@refractkit/dtcg-import` | reads DTCG files into a raw theme | experimental | [DTCG import](dtcg/import.md) |
+| `@refractkit/migrate` | `refract migrate`, 0.1 to 0.2 | experimental | [Migrate from 0.1](../guides/migrate-from-0.1.md) |
+| `@refractkit/starter` | a starter theme you extend by its seeds | experimental | [The first hour](../start/first-hour.md) |
+| `@refractkit/tools` | `refract audit` and `refract explain` | experimental | [CLI](../reference/cli.md) |
+| `@refractkit/manifest` | a stub package that the build's linked output replaces; it fails loudly if installed alone | internal | [What every build writes](every-build.md) |
+
 ## The build step in an app
 
 <a id="rule-css-build-step"></a>
