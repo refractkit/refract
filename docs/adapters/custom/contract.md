@@ -1,6 +1,12 @@
 # The adapter contract
+<!-- template: reference -->
 
-The reference for writing an adapter: the one entry of core an adapter imports, the spec `defineAdapter` checks, what `print` receives, and how to read the model. [Write an adapter](write-an-adapter.md) builds one from nothing; this page is for looking things up. The contract is **experimental until the 0.2 contract freeze**: a change can ship in a 0.2.x patch with a changelog note.
+The reference for writing an adapter: the one entry of core an adapter imports, the spec `defineAdapter` checks, what `print` receives, and how to read the model.
+
+Look a key up here instead of reading the source of the adapters Refract ships; [Write an adapter](write-an-adapter.md) builds one from nothing. The contract is **experimental until the 0.2 contract freeze**: a change can ship in a 0.2.x patch with a changelog note.
+
+<a id="rule-contract-freeze"></a>
+At the freeze the fields that are stable are named: additions are allowed after, and a removal is a major change.
 
 ## The entry
 
@@ -168,14 +174,27 @@ The naming helpers (`variableName`, `className`, `attributeName`, `identifier`, 
 printer asks them for a name instead of building one. Two tokens that spell to one name in the adapter's format are a
 clash the adapter reports.
 
-## Where this is going
+## Common mistakes
 
-<a id="rule-contract-freeze"></a>
-Until the freeze a change to the contract ships in a 0.2.x patch with a changelog note. At the freeze the fields that are
-stable are named: additions are allowed after, and a removal is a major change.
+### A token adapter that sets rules
 
-## More
+Thrown by `defineAdapter`:
+
+```txt
+defineAdapter: x is a token adapter (cascade "tokens") and sets capabilities.rules; remove it: a token adapter prints no rules
+```
+
+### A path returned twice, or one outside the folder
+
+The adapter is the walkthrough's `plain`.
+
+```txt
+error[adapter.failed] adapters[1]: the instance plain printed t.txt twice; give each file its own path: a brand's files go under their own name
+error[adapter.failed] adapters[1]: the instance plain printed a file with no usable path ("../t.txt"); give each file a relative path of `/`-separated names, with no `..`, `.`, `\` or drive letter
+```
+
+## Next steps
 
 - [Write an adapter](write-an-adapter.md): a walkthrough from a small working adapter.
 - [Test it](test-it.md): check an adapter against the model.
-- [Configure adapters](../configure-adapters.md#several-instances): instances, `name`, `theme` and `out`.
+- [Configure adapters](../configure-adapters.md#print-one-theme-two-ways): instances, `name`, `theme` and `out`.

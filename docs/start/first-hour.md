@@ -451,7 +451,7 @@ const remove = retheme.apply(document, { colors: { brand: "#e8590c" } });
 `retheme(seeds, { selector: ".tenant" })` returns `{ css, vars }` instead: `css` is the complete rule for that selector
 (print it in the page head for server rendering). A published theme package ships the same `./derivations`, so its
 consumers can call `retheme` without Refract installed. On a page with no bundler, import it from `/refract/derivations.js`
-(see [a plain page](../adapters/css/loading-less.md#a-page-without-a-bundler)).
+(see [a plain page](../adapters/css/loading-less.md#use-a-page-with-no-bundler)).
 
 <a id="rule-live-seed"></a>
 **`live: true`** on a seed prints its shades as relative colour over its variable, so setting the variable in CSS moves

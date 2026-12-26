@@ -1,10 +1,15 @@
 # What every build writes
+<!-- template: reference -->
 
-Whatever adapters a build prints, it also writes the same few files: the manifest, the raw theme, the diagnostics and the token types. They belong to the build, not to an adapter, and they exist even when the only adapter is JSON or DTCG. This page lists them and then reads `manifest.json` key by key. The files of one adapter are on its own pages; [How adapters work](how-adapters-work.md) shows the whole folder.
+Whatever adapters a build prints, it also writes the same few files: the manifest, the raw theme, the diagnostics and the token types.
+
+They belong to the build, not to an adapter, so they exist even when the only adapter is JSON or DTCG, and a tool reads one contract whatever was printed. This page lists them and then reads `manifest.json` key by key; the files of one adapter are on its own pages, and [How adapters work](how-adapters-work.md) shows the whole folder.
+
+The examples are for an app named `acme-web` (prefix `acme`) whose theme has a brand ladder, a text colour, a light and dark surface, a 16 px font, a spacing of 4 and one `button` component with a `kind` axis of `solid` and `soft`.
 
 | File | Load it | More |
 | --- | --- | --- |
-| `manifest.json` | by tools, or by `createHelpers` on a page with no bundler | [below](#the-manifest), [Helpers](css/helpers.md#createhelpers) |
+| `manifest.json` | by tools, or by `createHelpers` on a page with no bundler | [below](#the-manifest), [Helpers](css/helpers.md#use-the-helpers-in-a-script-tag) |
 | `raw.js`, `raw.d.ts` | in a theme that `extends` this one | [below](#rule-file-raw) |
 | `diagnostics.json` | never by the page: the build report | [below](#rule-file-diagnostics) |
 | `.refract-files` | never: the ledger of the last build | [below](#rule-file-ledger) |
@@ -39,32 +44,7 @@ values and utilities that have none (`noRules`). It holds no selectors. It is fo
 <a id="rule-file-empty-adapters"></a>
 With `adapters: []` the build prints no CSS and no JavaScript: it checks the theme and writes the token types and the type declarations of the import alias (`index.d.ts`, `components/*.d.ts`), for a monorepo's theme package.
 
-
 ## The manifest
-
-The examples are for an app named `acme-web` (prefix `acme`) with this theme:
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: { brand: { ladder: "#4c6ef5" }, text: "#1f2937", surface: ["#ffffff", "#0e1117"] },
-  typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
-  layout: { spacing: 4 },
-  components: {
-    button: {
-      css: { paddingBlock: ref("layout.spacing"), paddingInline: ref("layout.spacing"), border: "none" },
-      axes: {
-        kind: {
-          solid: { css: { background: ref("colors.brand"), color: ref("colors.surface") } },
-          soft: { css: { background: ref("colors.surface"), color: ref("colors.brand") } },
-        },
-      },
-    },
-  },
-} satisfies RawThemeInput;
-```
 
 <a id="rule-manifest-contract"></a>
 `manifest.json` is the markup contract for class-based outputs, and the same data tools read: it lists every component,
@@ -78,11 +58,13 @@ Every top-level key is always there; an empty one prints `{}` or `[]` (`fonts: [
 <a id="rule-manifest-version"></a>
 `manifest`: the format version, `1`.
 
+### Read the theme's settings
+
 <a id="rule-manifest-theme"></a>
 `theme`: the theme's `name`, the `prefix` (one setting for classes, attributes and variables), the `strategy` (how the
 classes are printed; `composed`, one class per part, is the default), the `root`
 (`:root` or `:host`) and the `layers`, the theme's cascade layer names in order, so your own CSS can be ordered against
-them.
+them ([the layer list](css/your-css.md#the-layer-list-at-the-top) says what each is).
 
 <a id="rule-manifest-fonts"></a>
 `fonts`: each face with `preload: true` as `{ href, type, family, crossorigin }`, for the framework's
@@ -100,6 +82,8 @@ on/off mode prints `values: [false, true]` and `default: false`.
 <a id="rule-manifest-containers"></a>
 `containers`: each named container, name to `{ anchor, type, sizes }`: the class that establishes it, its containment,
 and its sizes in px.
+
+### Find a component's class and attributes
 
 <a id="rule-manifest-components"></a>
 `components.<name>`: `parts`, `axes`, `modes`, `sets` and `containers`, in the next four rules.
@@ -142,6 +126,8 @@ stylesheet your page loads when it uses it.
 and container; each is an owner of rules, as a part is), in the same
 shape as a part: `anchor`, `className`, `attributes`, `axes`.
 
+### Find a token's variable
+
 <a id="rule-manifest-tokens"></a>
 `tokens`: each token path to its CSS variable name and its `kind`: `"colors.brand": { "variable": "--acme-color-brand",
 "kind": "color" }`. A token that prints no variable has `"variable": null`. The variable name is the same in every build,
@@ -150,6 +136,8 @@ whatever adapters are configured.
 <a id="rule-manifest-variables"></a>
 `variables`: every variable the build prints that is not a token (a generated part variable, a component's own variable, a
 private padding variable), each as `{ name, kind, owner }`.
+
+### See what was printed
 
 <a id="rule-manifest-peers"></a>
 `peers`: every package the generated modules import, with the version range they need. It is `{}` when no output imports
@@ -164,7 +152,9 @@ wrote) and, for an adapter with its own markup contract, that `contract`.
 Every entry carries its `$description` and its source as `$extensions["com.refractkit.profile"]`
 (`{ source: "<raw path>" }`), so docs and design tools read them from here.
 
-A trimmed `manifest.json` of the build above:
+### Read a whole manifest
+
+A trimmed `manifest.json` of that app:
 
 ```json
 {
@@ -218,7 +208,25 @@ Under the default strategy a part's class string is its anchor alone, so markup 
 <button class="acme-button" data-acme-button-kind="soft">Save</button>
 ```
 
-## More
+## Common mistakes
+
+### Installing the manifest package on its own
+
+`@refractkit/manifest` is a stub that your theme's own linked manifest replaces; imported alone it throws.
+
+```txt
+link your theme's manifest: run `refract init`
+```
+
+### Building with an empty `adapters` list
+
+`adapters: []` prints no CSS, only the token types and the declarations of the alias, and the build says so.
+
+```txt
+note[config.adapters-empty] adapters: adapters is empty: nothing is printed but the token types and the declarations of @refract-theme: the theme is checked (files in the folder that no build wrote are left as they are); write the adapters to print with, or remove the key for the default (css); an empty list is for a monorepo's theme package
+```
+
+## Next steps
 
 - [How adapters work](how-adapters-work.md): the output folder and the alias.
 - [CSS › Helpers](css/helpers.md): the typed helpers that read this contract.

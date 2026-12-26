@@ -24,7 +24,7 @@ What a build prints, by adapter, and how you use it. [CSS › Start](adapters/cs
   - [Configure adapters](adapters/configure-adapters.md) — `use`, `name`, `theme`, `out` and several instances of one adapter.
   - [What every build writes](adapters/every-build.md) — the manifest, the raw theme, the diagnostics and the token types.
 - CSS (stable)
-  - [Start](adapters/css/start.md) — what you get, the one import, three steps.
+  - [Start](adapters/css/start.md) — what you get, the one import, a class, one variable.
   - [Your CSS and the theme](adapters/css/your-css.md) — cascade layers from zero, and your rules over or under the theme's.
   - [Loading less](adapters/css/loading-less.md) — a file per component, fonts, a page with no bundler.
   - [Helpers and switching themes](adapters/css/helpers.md) — the typed helpers, `scope()`, brands and `retheme`.

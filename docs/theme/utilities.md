@@ -171,7 +171,7 @@ The width and the disabled word print where those conditions print. The hover ru
 
 ### A word in dark
 
-The value of a [mode](modes.md), here `dark:`, holds the word only in that mode. The build prints the two values as a variable that the mode switches (`--acme-theme-light` and `--acme-theme-dark` are switches Refract uses; you never write them), and the property reads it. The build notes that the declaration varies by mode.
+The value of a [mode](modes.md), here `dark:`, holds the word only in that mode. The build prints the two values as a variable that the mode switches (`--acme-theme-light` and `--acme-theme-dark` are [mode switches](../adapters/css/your-css.md#the-mode-switches)), and the property reads it. The build notes that the declaration varies by mode.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";

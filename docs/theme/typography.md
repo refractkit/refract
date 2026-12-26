@@ -348,7 +348,7 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-The rule for the compact values. The `--acme-density-…` lines are switches Refract uses and `--acme-_pad-density-1` is padding it adds for the mode; you never write them. `xs` is not in the rule because it is 10 px in both densities, and a mode's rule holds only what differs.
+The rule for the compact values. The `--acme-density-…` lines are [mode switches](../adapters/css/your-css.md#the-mode-switches) and `--acme-_pad-density-1` is [mode padding](../adapters/css/your-css.md#mode-padding) that Refract adds, and you never write it. `xs` is not in the rule because it is 10 px in both densities, and a mode's rule holds only what differs.
 
 ```css output
 [data-acme-density="compact"] {

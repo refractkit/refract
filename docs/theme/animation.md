@@ -393,7 +393,7 @@ export default {
 
 ### Durations that follow the OS
 
-A [mode](../start/glossary.md#rule-glossary-mode) of your own can be bound to the reduced-motion setting, and a duration then holds a value for each of its values. Here every animation that reads `animation.duration` or `slow` gets shorter while the OS asks for less motion, and markup can still choose with an attribute. This is the route for values theme-wide; the floor is for everything, and an `env` entry is for one part. The output repeats the values for the OS rule and for each attribute. The `--acme-motion-full` and `--acme-motion-reduced` lines and the `--acme-_pad-…` line are switches and padding that Refract uses; you never write them.
+A [mode](../start/glossary.md#rule-glossary-mode) of your own can be bound to the reduced-motion setting, and a duration then holds a value for each of its values. Here every animation that reads `animation.duration` or `slow` gets shorter while the OS asks for less motion, and markup can still choose with an attribute. This is the route for values theme-wide; the floor is for everything, and an `env` entry is for one part. The output repeats the values for the OS rule and for each attribute. The `--acme-motion-full` and `--acme-motion-reduced` lines and the `--acme-_pad-…` line are [mode switches](../adapters/css/your-css.md#the-mode-switches) and [mode padding](../adapters/css/your-css.md#mode-padding) that Refract adds; you never write them.
 
 ```ts theme
 import { ref } from "@refractkit/core";

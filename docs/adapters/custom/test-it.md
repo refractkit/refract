@@ -1,8 +1,12 @@
 # Test it
 
-Two ways to check an adapter, both from the Refract repository today: a quick build of a theme in a script, and the conformance suite, which compares everything your adapter prints with what the model holds. You need this page once an adapter prints something you do not want to check by eye. The conformance suite is private to the repository in 0.2.0 and is published with the contract freeze, so the second way means working in a checkout of the repository until then.
+Two ways to check an adapter: a quick build of a theme in a script, and the conformance suite, which compares everything your adapter prints with what the model holds.
 
-## A quick check with `build()`
+Use them once an adapter prints something you do not want to check by eye: a wrong value in one mode, or a token that goes missing, shows up as a failing line. The conformance suite is private to the repository in 0.2.0 and is published with the contract freeze, so the second way means working in a checkout of the repository until then.
+
+## Quick start
+
+A quick check with `build()`:
 
 <a id="rule-contract-test"></a>
 Test an adapter without installing it: the programmatic `build()` takes a third argument, `{ adapters }`, that maps the names in the config to adapter objects (a name needs a hyphen, as a package name has), and returns each instance's files as text in `outputs`. This script builds a two-colour theme with a tiny adapter of its own and prints the file:
@@ -47,7 +51,9 @@ The programmatic `build()` of `@refractkit/core/build` takes `{ adapters: { name
 
 This shows that an adapter prints and what it prints. It does not show that the values are right in every mode, which is what the suite is for.
 
-## The conformance suite
+## Compare the adapter with the model
+
+### Get the conformance suite
 
 <a id="rule-conformance-private"></a>
 The conformance suite is not public in 0.2.0: it is a private package of the Refract repository, `@theme-registry/adapter-conformance` (`packages/adapter-conformance`), and is published with the contract freeze. The repository's smallest adapter, `packages/toy-adapter`, is tested with it, so its tests are a worked example.
@@ -61,7 +67,7 @@ winners; `"resolve"` compares the adapter's printed styles per context.
 <a id="rule-conformance-status"></a>
 The `"tokens"` and `"layers"` forms are built. The `"resolve"` form is not built yet.
 
-## Run the token form on your adapter
+### Run the token form on your adapter
 
 The token form builds its fixtures with your adapter, beside a probe that reads the model. The fixtures are the worked example, a two-mode theme, a theme with every kind of value, a theme with values only the app knows (an external value) and a theme with a name clash. You write one function, `read`, that turns your files back into values. Put the adapter and a test file in the suite's `test` folder; for the `plain` adapter of [Write an adapter](write-an-adapter.md), whose file has a line `<path> = <value>` and `<path> [<mode>=<value>] = <value>` for a value that changes in a mode:
 
@@ -105,14 +111,9 @@ cd packages/adapter-conformance
 pnpm exec vitest run test/plain.test.ts
 ```
 
-A passing run reports the test as passed. A wrong adapter fails with one line for each difference, naming the fixture, the token and who is at fault (the adapter, or core). With the length in `plain` printed one too large:
+A passing run reports the test as passed. A wrong adapter fails with one line for each difference, naming the fixture, the token and who is at fault (the adapter, or core); [Common mistakes](#common-mistakes) shows two.
 
-```txt
-[default] worked-example typography.fontSize (adapter): at the defaults: 1rem vs 2rem
-[default] worked-example typography.fontSize.xs (adapter): at the defaults: 0.625rem vs 1.625rem
-```
-
-## What it checks
+### See what it checks
 
 - Every token the model holds is in your files, with the right value at the defaults and in every combination of modes, and no file holds a token the model does not have (a ghost).
 - Printed names are unique, and two builds print equal bytes.
@@ -126,11 +127,30 @@ The suite's README lists every rule, the value shapes `read` may return (`color`
 
 Not checked yet: values that change at a breakpoint (`when`). The suite's report says what it skipped and why.
 
-## For an adapter that prints CSS
+### Check an adapter that prints CSS
 
 An adapter with `cascade: "layers"` has a second form, `layersConformance`, which asks a browser. It builds each fixture with your adapter, makes pages from the manifest's class and attribute names, and compares the computed style of every part, in every state, mode and scope, with what the model says should win. Its runner drives Chromium, Firefox and WebKit through `playwright-core`, which is an optional peer; the repository's `packages/browser-tests` runs it for the CSS adapter (`pnpm browser:install` once, then `pnpm browser:check`). Use it when your adapter prints rules; a token adapter does not need it.
 
-## More
+## Common mistakes
+
+### An adapter name with no hyphen
+
+The `{ adapters }` map takes names a package could have, so a bare `plain` is read as a built-in adapter.
+
+```txt
+error[shape.pattern] adapters[0]: "plain" is not an adapter; the built-in adapters are css, scss, styled-components, json, dtcg, react-native, swift, kotlin; a package is written @scope/name, or a name with a dash
+```
+
+### A value that differs from the model
+
+The conformance suite names the fixture, the token and who is at fault. With the length in `plain` printed one too large:
+
+```txt
+[default] worked-example typography.fontSize (adapter): at the defaults: 1rem vs 2rem
+[default] worked-example typography.fontSize.xs (adapter): at the defaults: 0.625rem vs 1.625rem
+```
+
+## Next steps
 
 - [Write an adapter](write-an-adapter.md): the adapter used on this page.
 - [The contract](contract.md): what an adapter is checked against.

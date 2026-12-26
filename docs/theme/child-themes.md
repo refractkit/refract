@@ -424,7 +424,7 @@ export default {
 } satisfies RawThemePartialInput;
 ```
 
-The `--acme-theme-…` lines are switches Refract uses for light and dark; you never write them. The light value, the 12px gutter and `danger-hover` are the child's (the dark value and the 20px entry from `md` up are the child's too, in the rules that follow in the build):
+The `--acme-theme-…` lines are [mode switches](../adapters/css/your-css.md#the-mode-switches) for light and dark. The light value, the 12px gutter and `danger-hover` are the child's (the dark value and the 20px entry from `md` up are the child's too, in the rules that follow in the build):
 
 ```css output
 :root {

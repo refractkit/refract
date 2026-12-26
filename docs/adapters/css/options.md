@@ -1,6 +1,9 @@
 # CSS: Options
+<!-- template: reference -->
 
-The CSS adapter works with no options. These are the ones it has, with a small example of each: what to write, and what changes in the output. You need this page when the defaults are not what your app wants: a smaller file, a file per component, a stylesheet a human reads. Every example is a build of a small theme with the option set.
+The CSS adapter works with no options; these are the ones it has, with a small example of each: what to write, and what changes in the output.
+
+Reach for one when the defaults are not what your app wants: a smaller file, a file per component, a stylesheet a human reads. Every example is a build of a small theme with the option set.
 
 <a id="rule-css-install"></a>
 The adapter is the package `@refractkit/css`, and the one a build prints when the config names none. Name it in `adapters` to give it options: `{ use: "css", files: "components" }`.
@@ -59,7 +62,7 @@ export default {
 } satisfies RefractConfig;
 ```
 
-The build writes `refract/components/button.css` and keeps the tokens, the reset and the page rules in `refract/theme.css`. How an app loads them is in [Loading less](loading-less.md#a-file-per-component).
+The build writes `refract/components/button.css` and keeps the tokens, the reset and the page rules in `refract/theme.css`. How an app loads them is in [Loading less](loading-less.md#load-a-file-per-component).
 
 ### `forcedColors`
 
@@ -150,11 +153,7 @@ The file count in that line is your project's own. With no `tokens` set it print
 
 `prefix` is accepted and, in 0.2.0, changes nothing: it is meant for the sheet of a shadow root, which is not built yet. A second instance with `prefix: "lite"` printed the same `--acme-…` names as the first. Leave it out.
 
-### Not built yet
-
-`values` (`"baked"`), `sourceMap` and `shadow` are in the table because the config knows them. `values: "baked"` is an `adapter.not-yet` error that writes nothing; `sourceMap` and `shadow` are skipped with a warning, an error with `--strict`. They arrive in a later 0.2 release.
-
-## Two instances
+## Print the theme twice
 
 <a id="rule-css-options-example"></a>
 A second instance with its own `name` prints the same theme again beside the first, for a shorter file to ship or a copy for another tool. This config also prints a file per component and every token, not only the ones a file reads:
@@ -173,8 +172,30 @@ export default {
 <a id="rule-css-lite-folder"></a>
 The first instance writes at the top of the folder (`refract/theme.css`, `refract/components/button.css`); `lite` writes `refract/lite/theme.css` and `refract/lite/css-data.json`, and the helpers stay with the first instance. `minify: true` also drops the comment of a `readable` build, which is on in `refract dev` and `refract build --watch` and off in a plain `refract build`.
 
-## More
+## Common mistakes
+
+### An option the adapter does not have
+
+The config is `adapters: [{ use: "css", forcedcolors: true }]`; a misspelt key is an error that lists the keys the adapter takes.
+
+```txt
+refract.config.ts: error[config.adapter-option] adapters[0].forcedcolors: css takes no option "forcedcolors"; its options are name, theme, out, skip, minify, banner, files, values, sourceMap, forcedColors, readable, shadow, prefix, derivations, tokens
+```
+
+### A value the option does not take
+
+The config is `adapters: [{ use: "css", tokens: "some" }]`.
+
+```txt
+refract.config.ts: error[shape.wrong-form] adapters[0].tokens: tokens takes "used", "all" or { keep: [...] }; write tokens: "used" to print only the tokens something reads, tokens: "all", or tokens: { keep: ["colors.brand.**"] }
+```
+
+## Next steps
+
+- [Start](start.md): the three things most apps need, with no option set.
+- [Configure adapters](../configure-adapters.md): `name`, `theme`, `out` and several instances.
+- [Loading less](loading-less.md): a file per component, fonts, a page with no bundler.
+
+### Reference
 
 - [Config](../../reference/config.md#css): every option, with the keys every adapter takes.
-- [Configure adapters](../configure-adapters.md): `name`, `theme`, `out` and several instances.
-- [Start](start.md): the three steps most apps need.

@@ -8,7 +8,7 @@ there.
 
 You need Node 22.18 or later and an app: Next.js, Vite, a plain HTML page, or a workspace monorepo
 ([monorepo setup](../guides/monorepo-deploy-docker.md)). A plain page needs a `package.json` first (`npm init -y`) and has no dev server, so
-its step 3 is [a page without a bundler](../adapters/css/loading-less.md#a-page-without-a-bundler). The examples are for an app named `acme-web`.
+its step 3 is [a page without a bundler](../adapters/css/loading-less.md#use-a-page-with-no-bundler). The examples are for an app named `acme-web`.
 
 ## 1. Run `init`
 
@@ -159,7 +159,7 @@ The `soft` kind is one more rule, under its attribute:
 The default value, `solid`, also applies when the attribute is absent (the `:where(:not([data-acme-button-kind]), …)` in its selector). Change `sm` and `md` in `layout.spacing` and the padding follows. `npx refract check --list=variables`
 lists every variable the build printed and the token it comes from (`--list=tokens` adds the values), and the [files in `./refract/`](../adapters/how-adapters-work.md)
 are described under Adapters. A page with no bundler links them itself:
-[a page without a bundler](../adapters/css/loading-less.md#a-page-without-a-bundler).
+[a page without a bundler](../adapters/css/loading-less.md#use-a-page-with-no-bundler).
 
 ## Next steps
 

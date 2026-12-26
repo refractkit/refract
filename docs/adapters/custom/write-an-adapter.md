@@ -1,11 +1,13 @@
 # Write an adapter
 
-An adapter prints the finished theme in a format of your own: a text list, a platform's token file, a style sheet for another toolkit. It is a file or a package with the same contract the CSS, JSON and DTCG adapters are written against. This page builds a small one, a few lines at a time, and runs it in a real build. The [contract](contract.md) is the reference for everything the walkthrough only touches, and [Test it](test-it.md) checks an adapter against the model.
+An adapter prints the finished theme in a format of your own: a text list, a platform's token file, a style sheet for another toolkit.
+
+It is a file or a package with the same contract the CSS, JSON and DTCG adapters are written against, so a format you need is a few lines and a config entry, not a fork. This page builds a small one, a few lines at a time, and runs it in a real build. The [contract](contract.md) is the reference for everything the walkthrough only touches, and [Test it](test-it.md) checks an adapter against the model.
 
 <a id="rule-contract-status"></a>
 The contract is **experimental until the 0.2 contract freeze**: it is public from 0.2.0, but a change can ship in a 0.2.x patch with a changelog note, and an adapter states a peer range on `@refractkit/core`. The [glossary](../../start/glossary.md#rule-glossary-adapter) says what an adapter and an adapter instance are.
 
-## The theme it prints
+## Quick start
 
 The walkthrough prints this theme, for an app named `acme-web`:
 
@@ -18,7 +20,7 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-## 1. One line for each token
+### 1. One line for each token
 
 Create `adapters/plain.ts` in the project. Everything an adapter needs comes from one entry of core, `@refractkit/core/adapter` ([the contract](contract.md#rule-contract-entry)). An adapter is the value `defineAdapter` returns. It needs a `name`, what it can print (`capabilities`) and a `print` function that receives the finished theme and returns the files to write:
 
@@ -49,7 +51,7 @@ export default plain;
 <a id="rule-contract-minimal"></a>
 `core.values(model)` lists every token with its path and its value at the defaults. A value is typed: a colour is its numbers, which `core.spell(value, "hex")` writes as text, and a length is a number with a unit. `kinds` says which kinds the adapter prints, and `cascade: "tokens"` says that the target has no cascade, so the adapter prints tokens and no rules. Both are checked before `print` runs.
 
-## 2. Name it in the config and build
+### 2. Name it in the config and build
 
 Name the file in `adapters`, with a `name` of its own. The first instance of an adapter writes at the top of the output folder:
 
@@ -75,7 +77,7 @@ The build prints two notes that it cannot check the options of an adapter of you
 
 A theme with a kind the adapter does not list, such as a shadow, fails that instance and writes nothing of it, with the fix in the message: `effects.shadow.card is a shadow token, and the adapter prints color, length, number, string (the instance plain); list shadow in the instance's skip to leave these tokens out, or use an adapter that prints shadow`. `{ use: "./adapters/plain.ts", name: "plain", skip: ["shadow"] }` leaves them out and the build says so in a note; the other instances still print either way.
 
-## 3. A token that changes in a mode
+## Print a token that changes in a mode
 
 `surface` has a dark value, and the file above shows only its light one. The other combinations are in `t.modes`; print them after the token's own line:
 
@@ -107,7 +109,7 @@ layout.spacing.sm = 8px
 layout.spacing.md = 16px
 ```
 
-## 4. Say what is wrong
+## Say what is wrong
 
 An adapter reports through `ctx`, the third argument of `print`. A theme with no tokens prints an empty file, which is probably a mistake, so the adapter says so:
 
@@ -128,9 +130,9 @@ codes are `<adapter name>.<code>`, so `plain.empty`; a code outside that namespa
 theme.ts: note[plain.empty] colors: the theme has no tokens; add a token
 ```
 
-## 5. Brands
+## Print brands
 
-A theme with [brands](../../theme/brands.md) reaches the adapter in one of two ways. By default a brand is a mode: its values are entries in `t.modes`, and step 3 already prints them (`colors.brand [brand=ocean] = #0369a1`), in the one file. With `brands: "island"` in the config ([Build config](../../theme/build-config.md#brands-and-scoped-themes)) each brand is a call of `print` of its own, before the theme's, and `ctx.brand` holds its name; an adapter names its files from it, or the brands would overwrite one another. Here is the whole file, with that path:
+A theme with [brands](../../theme/brands.md) reaches the adapter in one of two ways. By default a brand is a mode: its values are entries in `t.modes`, and [Print a token that changes in a mode](#print-a-token-that-changes-in-a-mode) already prints them (`colors.brand [brand=ocean] = #0369a1`), in the one file. With `brands: "island"` in the config ([Build config](../../theme/build-config.md#brands-and-scoped-themes)) each brand is a call of `print` of its own, before the theme's, and `ctx.brand` holds its name; an adapter names its files from it, or the brands would overwrite one another. Here is the whole file, with that path:
 
 ```ts
 // Experimental until the 0.2 contract freeze: this contract may change in a 0.2.x patch, with a changelog note.
@@ -163,13 +165,29 @@ export const plain = defineAdapter({
 export default plain;
 ```
 
-## 6. Publish it
+## Publish it
 
 <a id="rule-install-package"></a>
 A published adapter is an ordinary package whose default export is the value `defineAdapter` returned. Give it
 `@refractkit/core` as a peer dependency with the range it was written against, and name it so people find it. Its users name the package in `use` ([Configure adapters](../configure-adapters.md#rule-install-use)).
 
-## Next
+## Common mistakes
+
+### A kind the adapter does not list
+
+```txt
+error[adapter.capability] effects.shadow.card: effects.shadow.card is a shadow token, and the adapter prints color, length, number, string (the instance plain); list shadow in the instance's skip to leave these tokens out, or use an adapter that prints shadow
+```
+
+### A message code outside the adapter's namespace
+
+The config is the walkthrough's, `adapters: ["css", { use: "./adapters/plain.ts", name: "plain" }]`, and the adapter reports `ctx.report({ code: "other.thing", … })`. `ctx.report` takes `plain.<name>` for an adapter named `plain`; another code fails the instance.
+
+```txt
+error[adapter.failed] adapters[1]: the instance plain failed: ctx.report was given the code "other.thing": use a registered code or one in the adapter's namespace (plain.<name>); check the instance's options, or report it to the adapter's author
+```
+
+## Next steps
 
 - [The contract](contract.md): every key of the spec, the call and the model.
 - [Test it](test-it.md): check that the adapter prints what the model holds.

@@ -223,7 +223,7 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-The `--acme-brand-…` and `--acme-theme-…` lines, and `var(--_,)`, are switches Refract uses to pick the right value for the brand and the mode; you never write them. The brand's block holds both of its values:
+The `--acme-brand-…` and `--acme-theme-…` lines, and `var(--_,)`, are [mode switches](../adapters/css/your-css.md#the-mode-switches) that pick the right value for the brand and the mode. The brand's block holds both of its values:
 
 ```css output
 [data-acme-brand="ocean"] {

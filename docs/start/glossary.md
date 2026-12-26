@@ -56,12 +56,20 @@ variable in CSS moves it with no build.
 **Mode.** A theme-wide switch (`theme` light or dark, `density`) that swaps variables, set by an attribute
 (`data-acme-theme="dark"`) or bound to the OS. A token's `modes` table gives its values per mode.
 
+<a id="rule-glossary-mode-switch"></a>
+**Mode switch.** The line `--acme-theme-dark: initial` (the active value) or `var(--_,)` (every other value) that the CSS prints for each
+value of a mode, so one declaration can hold a value per mode; you never write them ([The mode switches](../adapters/css/your-css.md#the-mode-switches)).
+
 <a id="rule-glossary-output"></a>
 **Output.** The folder the build writes, `./refract/` by default: a build artifact, regenerated and, unless your team chooses otherwise, not committed (a team that commits it checks it with `refract build --check`).
 
 <a id="rule-glossary-layer"></a>
 **Layer.** The theme's CSS cascade layers (`@layer refract.…`). An app rule outside any layer beats them; put such
 rules in a layer ordered before the theme's (`@layer app, refract;`).
+
+<a id="rule-glossary-layer-list"></a>
+**Layer list.** The one `@layer` statement at the top of every CSS file, naming every layer of the theme in order, in every
+build, so a second Refract build on the page cannot reorder the cascade ([The layer list at the top](../adapters/css/your-css.md#the-layer-list-at-the-top)).
 
 <a id="rule-glossary-pair"></a>
 **Pair.** A token's two values for a two-value mode, in its order: `[light, dark]` for the `theme` mode.

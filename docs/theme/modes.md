@@ -34,7 +34,7 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-The variables follow the OS (the rule inside `@media`). The `--acme-theme-light` and `--acme-theme-dark` lines, and `var(--_,)`, are switches Refract uses; you never write them.
+The variables follow the OS (the rule inside `@media`). The `--acme-theme-light` and `--acme-theme-dark` lines, and `var(--_,)`, are [mode switches](../adapters/css/your-css.md#the-mode-switches).
 
 ```css output
 :root {
@@ -140,7 +140,7 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-The `--acme-density-…` lines are switches Refract uses and `--acme-_pad-density-1` is padding it adds for the mode; you never write them. The rule for `compact` holds what changes:
+The `--acme-density-…` lines are [mode switches](../adapters/css/your-css.md#the-mode-switches) and `--acme-_pad-density-1` is [mode padding](../adapters/css/your-css.md#mode-padding) that Refract adds, and you never write it. The rule for `compact` holds what changes:
 
 ```css output
 [data-acme-density="compact"] {
@@ -346,7 +346,7 @@ The bare attribute is on, and `data-acme-dense="false"` turns it off again insid
 }
 ```
 
-The `--acme-dense-…` lines are switches Refract uses and `--acme-_pad-dense-1` is padding it adds for the mode; you never write them.
+The `--acme-dense-…` lines are [mode switches](../adapters/css/your-css.md#the-mode-switches) and `--acme-_pad-dense-1` is [mode padding](../adapters/css/your-css.md#mode-padding) that Refract adds, and you never write it.
 
 ```html
 <div data-acme-dense>

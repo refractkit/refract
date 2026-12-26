@@ -164,7 +164,7 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-Dark values are in the rule for the dark attribute; the media query and the other rules repeat them for the OS. The `--acme-theme-light` and `--acme-theme-dark` lines, and `var(--_,)`, are switches Refract uses; you never write them.
+Dark values are in the rule for the dark attribute; the media query and the other rules repeat them for the OS. The `--acme-theme-light` and `--acme-theme-dark` lines, and `var(--_,)`, are [mode switches](../adapters/css/your-css.md#the-mode-switches).
 
 ```css output
 [data-acme-theme="dark"] {

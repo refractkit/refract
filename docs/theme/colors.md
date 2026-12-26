@@ -145,7 +145,7 @@ export default {
 }
 ```
 
-> **Note:** The `--acme-theme-light` and `--acme-theme-dark` lines, and `var(--_,)`, are switches Refract uses; you never write them.
+> **Note:** The `--acme-theme-light` and `--acme-theme-dark` lines, and `var(--_,)`, are [mode switches](../adapters/css/your-css.md#the-mode-switches).
 
 Set `data-acme-theme` to `light` or `dark` on any element to choose for that part of the page:
 

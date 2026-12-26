@@ -1,51 +1,19 @@
 # DTCG export
 
-What the DTCG adapter writes: your tokens as a DTCG 2025.10 file set for a design tool. It is **experimental** through 0.2.x: the shape can change in a 0.2.x release, with a changelog note. Reading a design tool's file back is [Import](import.md). For the other commands see the [CLI](../../reference/cli.md); `refract migrate`, for a 0.1 theme, is [its own page](../../reference/migrate.md). The examples are for an app named `acme-web` (prefix `acme`) with this theme:
+The DTCG adapter writes your tokens as a DTCG 2025.10 file set for a design tool.
 
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: { brand: { ladder: "#4c6ef5" }, text: "#1f2937", surface: ["#ffffff", "#0e1117"] },
-  typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
-  layout: { spacing: 4 },
-  components: {
-    button: {
-      css: { paddingBlock: ref("layout.spacing"), paddingInline: ref("layout.spacing"), border: "none" },
-      axes: {
-        kind: {
-          solid: { css: { background: ref("colors.brand"), color: ref("colors.surface") } },
-          soft: { css: { background: ref("colors.surface"), color: ref("colors.brand") } },
-        },
-      },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-## What it prints
-
-<a id="rule-dtcg-prints"></a>
-The export is a folder, `refract/dtcg/`: a base token file, one file for each mode value that changes a token, and a resolver that ties them together ([the files](#rule-dtcg-files)). It writes no CSS and no helpers; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([What every build writes](../every-build.md)). The import goes the other way, from a design tool's file to a raw theme, and is its own command ([Import](import.md)).
-
-## Use it
-
-### The packages
-
-<a id="rule-dtcg-packages"></a>
-DTCG lives in two packages and none of it in core: the adapter `@refractkit/dtcg` writes it and the importer
-`@refractkit/dtcg-import` reads it. `@refractkit/migrate` is a third package, for 0.1 themes ([`refract migrate`](../../reference/migrate.md)). Install the ones you need;
-no theme needs any of them to build.
+Your design tool reads the same names and values as your code. It is **experimental** through 0.2.x: the shape can change in a 0.2.x release, with a changelog note. Reading a design tool's file back is [Import](import.md).
 
 <a id="rule-dtcg-roundtrip"></a>
 The goal is a round trip: a theme exported by the adapter imports back to the raw theme it was written from, so a design
 tool sees its names, descriptions and source ids and the theme loses none of them.
 
-### The export
+## Quick start
+
+The examples are for an app named `acme-web` (prefix `acme`) with a theme of a brand ladder, a text colour, a `surface` of `["#ffffff", "#0e1117"]`, a 16 px font, a spacing of 4 and one `button` component with a `kind` axis.
 
 <a id="rule-dtcg-adapter"></a>
-Add `"dtcg"` to the config's `adapters` and `refract build` writes the DTCG output into `./refract/dtcg/`, beside the
+Install the adapter (`npm install -D @refractkit/dtcg`), add `"dtcg"` to the config's `adapters` and `refract build` writes the DTCG output into `./refract/dtcg/`, beside the
 other outputs. `refract export dtcg` builds the DTCG instances alone, as `refract build --only <them>`: it is the same
 adapter, not a second path.
 
@@ -57,19 +25,33 @@ export default {
 } satisfies RefractConfig;
 ```
 
-<a id="rule-dtcg-export-flags"></a>
-`refract export dtcg` takes `--json`, `--strict` and `--check`, with the meaning they have on
-[`build`](../../reference/cli.md#rule-build-json). It takes no `--only` and no `--watch`, because the command names the instances
-itself. A config with no DTCG instance is a usage error (exit 2) that shows the line to add.
+<a id="rule-dtcg-prints"></a>
+The export is a folder, `refract/dtcg/`: a base token file, one file for each mode value that changes a token, and a resolver that ties them together ([the files](#rule-dtcg-files)). It writes no CSS and no helpers; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([What every build writes](../every-build.md)). The import goes the other way, from a design tool's file to a raw theme, and is its own command ([Import](import.md)).
 
 <a id="rule-dtcg-files"></a>
-The files of the theme above, in the instance's folder:
+The files of that theme, in the instance's folder:
 
 ```txt
 refract/dtcg/resolver.json
 refract/dtcg/theme.dark.json
 refract/dtcg/tokens.json
 ```
+
+## Choose the packages
+
+<a id="rule-dtcg-packages"></a>
+DTCG lives in two packages and none of it in core: the adapter `@refractkit/dtcg` writes it and the importer
+`@refractkit/dtcg-import` reads it. `@refractkit/migrate` is a third package, for 0.1 themes ([`refract migrate`](../../reference/migrate.md)). Install the ones you need;
+no theme needs any of them to build.
+
+## Export a theme
+
+<a id="rule-dtcg-export-flags"></a>
+`refract export dtcg` takes `--json`, `--strict` and `--check`, with the meaning they have on
+[`build`](../../reference/cli.md#rule-build-json). It takes no `--only` and no `--watch`, because the command names the instances
+itself. A config with no DTCG instance is a usage error (exit 2) that shows the line to add.
+
+### Read the resolver
 
 <a id="rule-dtcg-resolver"></a>
 `resolver.json` is a DTCG 2025.10 resolver document. `tokens.json` is its base set: every token at its default values.
@@ -79,7 +61,7 @@ There is one more file for each registry mode value that changes a token, named 
 <a id="rule-dtcg-modifiers"></a>
 Each registry mode (a theme-wide switch such as `theme`, declared in the theme's registry) is a resolver modifier, in registry order after the base set. Its values are the contexts, its
 `default` is the modifier's `default`, and `$extensions` names the mode, its `contexts` (so import notices a context another tool added or renamed) and its OS binding (`theme` is bound to
-`prefers-color-scheme`) when the profile is on. The profile (below) is Refract's own `$extensions` key, where everything DTCG cannot say is kept; it is off by default. The resolver of the theme above, with `profile: true` and the root's profile left out:
+`prefers-color-scheme`) when the profile is on. The profile (below) is Refract's own `$extensions` key, where everything DTCG cannot say is kept; it is off by default. The resolver of that theme, with `profile: true` and the root's profile left out:
 
 ```json
 {
@@ -96,6 +78,8 @@ Each registry mode (a theme-wide switch such as `theme`, declared in the theme's
 }
 ```
 
+### Keep the files plain
+
 <a id="rule-dtcg-plain"></a>
 By default the files are plain DTCG 2025.10: no `com.refractkit.profile` key on any token, group or the resolver. What the
 theme wrote in `$extensions` on a token or a group stays, and so does a Figma id (`com.refractkit.figma`). A group holds the
@@ -104,21 +88,13 @@ leaves it out (DTCG's default). The size is near 0.1's standard export. `{ use: 
 (below); the profile is set in the config (`adapters: [{ use: "dtcg", profile: true }]`), also for `refract export dtcg`,
 which builds the project's dtcg instance.
 
-<a id="rule-dtcg-single-mode"></a>
-A token's single-mode values go in that modifier's contexts: `colors.surface` with `["#ffffff", "#0e1117"]` writes
-`#ffffff` in `tokens.json` and `#0e1117` in `theme.dark.json`.
-
-<a id="rule-dtcg-brand"></a>
-Brands that switch like a mode (a `route: "mode"` child) are the contexts of one more modifier, `brand`, after the
-registry's, so a DTCG reader switches brands as it switches modes. An island (a part of the page that has its own token
-values and its own stylesheet, a `route: "island"` child) exports as a set of its own, not as a context. A scoped child is a `themes` entry with
-either route. The profile records each child's route and `selector`, so import restores the `themes` entries.
+### Check what a token exports as
 
 <a id="rule-dtcg-real-values"></a>
 Every token has a real `$value`. A generated step, a derived colour and a precomputed value export as plain values:
 lengths as dimensions, colours as DTCG 2025.10 colour objects (`colorSpace`, `components`, `alpha`, `hex`), mapped into
 sRGB the way every value output prints them (without `alpha` when it is 1). A tool that reads no Refract sees a complete theme. A token that is a plain
-reference stays an alias (`{colors.brand.600}`). `theme.dark.json` holds, for the theme above:
+reference stays an alias (`{colors.brand.600}`). `theme.dark.json` holds, for that theme:
 
 ```json
 {
@@ -132,12 +108,6 @@ reference stays an alias (`{colors.brand.600}`). `theme.dark.json` holds, for th
 ```
 
 With `profile: true` a plain token like this one carries no profile at all: its `source` is its own path and import reads its `$value`.
-
-<a id="rule-dtcg-left-out"></a>
-A token the build cannot compute is left out of the token files whole, together with every token that reads it: a value
-over `{ external }` or `{ var }` in any cell (base, a mode, a combination). Exporting the rest would show a reader the
-base in the wrong mode. It is written in the root profile only, and each one is listed in a `dtcg.left-out` note. A live
-seed's tree has values and exports them.
 
 <a id="rule-dtcg-kinds"></a>
 Each kind maps to a DTCG `$type`. A kind with none (`string`, `animation`, `keyframes`, `ratio`, `textTransform`, `integer`) and a value DTCG cannot state (a
@@ -157,12 +127,43 @@ Each kind maps to a DTCG `$type`. A kind with none (`string`, `animation`, `keyf
 A foundation mixin (a named bundle of declarations in a token domain, such as `typography.mixins.body`) that is exactly a `typography` or `border` composite also exports as that composite token at the
 mixin's path, so a DTCG tool sees the text style. The profile marks it, so import does not create it twice.
 
+<a id="rule-dtcg-left-out"></a>
+A token the build cannot compute is left out of the token files whole, together with every token that reads it: a value
+over `{ external }` or `{ var }` in any cell (base, a mode, a combination). Exporting the rest would show a reader the
+base in the wrong mode. It is written in the root profile only, and each one is listed in a `dtcg.left-out` note. A live
+seed's tree has values and exports them.
+
+### Read the adapter's messages
+
+<a id="rule-dtcg-messages"></a>
+The adapter's messages are notes with the code `dtcg.<code>`: `dtcg.left-out` and `dtcg.left-out-count` (what was left
+out, and why), `dtcg.combination` (a token two modes change together), `dtcg.near-composite`, and the `dtcg.partial-…`
+codes.
+
+## Export modes and brands
+
+<a id="rule-dtcg-single-mode"></a>
+A token's single-mode values go in that modifier's contexts: `colors.surface` with `["#ffffff", "#0e1117"]` writes
+`#ffffff` in `tokens.json` and `#0e1117` in `theme.dark.json`.
+
+### Export a brand
+
+<a id="rule-dtcg-brand"></a>
+Brands that switch like a mode (a `route: "mode"` child) are the contexts of one more modifier, `brand`, after the
+registry's, so a DTCG reader switches brands as it switches modes. An island (a part of the page that has its own token
+values and its own stylesheet, a `route: "island"` child) exports as a set of its own, not as a context. A scoped child is a `themes` entry with
+either route. The profile records each child's route and `selector`, so import restores the `themes` entries.
+
+## Export a child theme
+
 <a id="rule-dtcg-child"></a>
 A child theme (`extends`) exports merged, so any tool reads it whole. The profile records `extends` (the parent's path,
 or a package such as `"@diffract/theme/raw"`) and the child's own layer verbatim in `own`: what the child wrote before
 the merge, with its `null`s, `remove: true` entries and `$replace` and `$new` markers. Each token also says
 `from: "parent"` or `from: "child"`, for a reader that does not read `own`. A scoped `themes` child rides in its
 parent's export the same way, with its stub (`route`, `selector`, `extends`) and its `own` layer.
+
+### Write only what the child sets
 
 <a id="rule-dtcg-partial"></a>
 `partial: true` on the instance writes only the child's own tokens and the tokens derived from them, for a tool that
@@ -175,11 +176,6 @@ export default {
   adapters: ["css", { use: "dtcg", partial: true }],
 } satisfies RefractConfig;
 ```
-
-<a id="rule-dtcg-messages"></a>
-The adapter's messages are notes with the code `dtcg.<code>`: `dtcg.left-out` and `dtcg.left-out-count` (what was left
-out, and why), `dtcg.combination` (a token two modes change together), `dtcg.near-composite`, and the `dtcg.partial-…`
-codes.
 
 ## Options
 
@@ -225,10 +221,25 @@ A reader that ignores the profile sees each token's value at the default of ever
 context's value. A combination of two modes and a breakpoint value are invisible to it, never wrong: DTCG has no value
 for a pair of modes.
 
-## More
+## Common mistakes
+
+### Exporting with no `dtcg` instance in the config
+
+The config is `adapters: ["css"]` and the command is `refract export dtcg`.
+
+```txt
+error[cli.usage] (root): the config has no dtcg adapter instance, so there is nothing to export with; add "dtcg" to adapters in refract.config.ts: adapters: ["css", "dtcg"] (and install @refractkit/dtcg)
+```
+
+The command exits 2.
+
+## Next steps
 
 - [Import](import.md): a design tool's file back into a raw theme.
-- [What every build writes](../every-build.md): the files of a build.
-- [Config](../../reference/config.md#dtcg): every option.
-- [JSON](../json.md): the theme as Refract's own data.
+- [JSON](../json.md): the theme as Refract's own data, with the registry and the rules.
+- [What every build writes](../every-build.md): the files of a build, whatever the adapters.
+
+### Reference
+
 - [CLI](../../reference/cli.md): `refract export` and `refract import`.
+- [Migrate](../../reference/migrate.md): `refract migrate`, for a 0.1 theme.

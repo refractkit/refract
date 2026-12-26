@@ -1,13 +1,9 @@
 # JSON
+<!-- template: reference -->
 
-The JSON adapter prints the built theme as data: `refract/theme.json`, for a script, a design-token pipeline or any tool that wants your values without parsing CSS. It is **experimental** through 0.2.x: the shape can change in a 0.2.x release, with a changelog note. The page's CSS and the markup contract do not depend on it.
+The JSON adapter prints the built theme as data, `refract/theme.json`, for a script, a design-token pipeline or any tool that wants your values without parsing CSS. It is **experimental** through 0.2.x: the shape can change in a 0.2.x release, with a changelog note, and the page's CSS and the markup contract do not depend on it.
 
-## What it prints
-
-<a id="rule-json-prints"></a>
-One file, `theme.json`, in the folder of the build (`refract/`; a second JSON instance goes in the folder its `out` names). It writes no CSS, no helpers and no class names; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([What every build writes](every-build.md)).
-
-## Use it
+## Quick start
 
 <a id="rule-json-install"></a>
 It is its own package. Install it and add `"json"` to the adapters of `refract.config.ts`, beside `"css"`:
@@ -25,6 +21,9 @@ export default {
 ```
 
 `refract build` now also writes `theme.json` into `./refract/`. The Theme pages show it too: the JSON tab under each theme example is this file's token part.
+
+<a id="rule-json-prints"></a>
+It prints one file, `theme.json`, in the folder of the build (`refract/`; a second JSON instance goes in the folder its `out` names). It writes no CSS, no helpers and no class names; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([What every build writes](every-build.md)).
 
 ## What is in it
 
@@ -84,9 +83,19 @@ With `modes: true`, a surface written `["#ffffff", "#0e1117"]` prints its light 
 <a id="rule-json-vs-dtcg"></a>
 `theme.json` is Refract's own data: it keeps the registry and the rules, and nothing in it is meant for a design tool. To hand your tokens to Figma or another tool that reads the DTCG standard, use [DTCG](dtcg/export.md). To read a design tool's file back, [DTCG import](dtcg/import.md) has `refract import`.
 
-## More
+## Common mistakes
 
-- [What every build writes](every-build.md): the files of a build.
-- [Config](../reference/config.md#json): every option.
+### Adding `json` without installing it
+
+The config is `adapters: ["css", "json"]` with `@refractkit/json` missing. The other instances still print and the build exits 1.
+
+```txt
+error[adapter.not-installed] adapters[1]: the adapter "json" is not installed (the package is @refractkit/json): the instance json writes nothing; install it: npm install -D @refractkit/json; or remove the instance
+```
+
+## Next steps
+
 - [DTCG export](dtcg/export.md): the same tokens in the standard design tools read.
+- [What every build writes](every-build.md): the files of a build.
 - [Write an adapter](custom/write-an-adapter.md): a format of your own.
+- [Config](../reference/config.md#json): every option.
