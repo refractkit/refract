@@ -5,6 +5,8 @@ A theme is one file, `theme.ts`, of plain data: a default export of keys such as
 
 Write each value once and Refract prints it as a CSS [variable](../start/glossary.md#rule-glossary-token), a class or an attribute for your markup, and JSON or DTCG if you ask. Change it, and everything that reads it follows at the next build.
 
+## Quick start
+
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
 
@@ -43,9 +45,7 @@ This is the file `npx @refractkit/core init` writes, in the examples' app `acme-
 | `rootSize`, `queryUnit`, `extends`, `external`, `format` | [settings that change how the file is read](#settings) | Advanced |
 
 <!-- level: start personas=1 -->
-## Start
-
-### The key for the job
+## The key for the job
 
 A key is either a part of the design (what the values are) or a setting (how they are read). Six keys hold the tokens: `colors`, `typography`, `layout`, `borders`, `effects` and `animation`, one page each under Foundations in the sidebar. The others work across them: they change the tokens by width, mode or state, build components from them, or print them for many themes. A key you leave out prints nothing.
 
@@ -71,7 +71,8 @@ A key is either a part of the design (what the values are) or a setting (how the
 
 How the theme is printed (prefix, folder, outputs) is in the [build config](build-config.md), not the theme file.
 
-### One value reads another
+<!-- level: start personas=1 -->
+## One value reads another
 
 A plain string or number is a literal. To read a token, write `ref("<path>")`, where the path is the token's place in the file: `colors.brand`, or `colors.brand.600` for a shade of a palette. A step is a value Refract makes (`brand.600` comes from a [ladder](../start/glossary.md#rule-glossary-ladder)), and a role or a part reads it like any other token. The build checks every path: a typo is an error that names the closest token.
 
@@ -108,7 +109,8 @@ The button reads four tokens, and prints them as variables, so a change to the b
 
 `ref()` is typed from the `theme.tokens.d.ts` the build writes, so your editor completes the path. A token may also read another in its own definition; each page shows its own.
 
-### Variable names
+<!-- level: start personas=1 -->
+## Variable names
 
 <a id="rule-variable-names"></a>
 A variable's name is `--<prefix>-<kind>-<rest>`, where the kind is the one Tailwind v4 uses for the same thing (`color`, `font`, `text`, `spacing`, `radius`), not the theme key's name, and the path below it follows in kebab case. A name you can't derive from the table is in `npx refract check --list=variables` (it lists every variable the build printed, with the token it comes from). For example:
@@ -126,9 +128,7 @@ A variable's name is `--<prefix>-<kind>-<rest>`, where the kind is the one Tailw
 
 
 <!-- level: advanced personas=5,6 -->
-## Advanced
-
-### Settings
+## Settings
 
 Settings are keys that say how the file is read, not what the design is. `extends` and `external` are taught on [Child themes](child-themes.md); the rest are in this table:
 

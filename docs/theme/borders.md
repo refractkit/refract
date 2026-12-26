@@ -7,6 +7,8 @@ Write one seed and get a whole radius scale, and change the seed to make the cor
 
 **Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
 
+## Quick start
+
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
 
@@ -37,23 +39,23 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | --- | --- | --- |
 | `radius: { sm: 4, md: 8 }` | [corner radii you write](#radii) | Start |
 | `width`, `style`, `offset` | [line widths, a style and an outline offset](#widths-a-style-and-an-offset) | Start |
-| `radius: { base, scale }` | [a radius scale and widths from one seed](#a-radius-scale-and-widths-from-a-seed) | Generated |
-| `tokens` | [a radius worked out from other values](#a-radius-from-other-values) | Generated |
-| a role: `card: ref(...)` | [radii named for their use](#radii-named-for-their-use) | Team |
-| `mixins` | [border bundles a card and a button share, with a focus ring](#mixins-a-card-and-a-button-share) | Team |
-| `globals.elements` | [the same bundle on a plain element](#a-mixin-on-a-plain-element) | Team |
-| `modes` | [a radius per mode](#a-radius-per-mode) | Advanced |
-| `at` | [a radius from a width up](#a-radius-from-a-width-up) | Advanced |
-| `brands` | [a brand that re-seeds the scale](#brands-that-re-seed-the-scale) | Advanced |
+| `radius: { base, scale }` | [a radius scale and widths from one seed](#generate-a-radius-scale-and-widths) | Generated |
+| `tokens` | [a radius worked out from other values](#work-a-radius-out-from-other-values) | Generated |
+| a role: `card: ref(...)` | [radii named for their use](#roles) | Team |
+| `mixins` | [border bundles a card and a button share, with a focus ring](#share-a-border-between-a-card-and-a-button) | Team |
+| `globals.elements` | [the same bundle on a plain element](#put-a-mixin-on-a-plain-element) | Team |
+| `modes` | [a radius per mode](#change-a-radius-per-mode) | Advanced |
+| `at` | [a radius from a width up](#change-a-radius-from-a-width-up) | Advanced |
+| `brands` | [a brand that re-seeds the scale](#re-seed-the-scale-in-a-brand) | Advanced |
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before.
+Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
-## Start
+## Radii
 
-You write every value. Nothing is generated.
+One scale of corners: write the steps, generate them from a seed, or work one out from others, and say when a radius changes.
 
-### Radii
+### Write radii
 
 Write the corner radii you use under `radius`. A number is px, and a string prints as written.
 
@@ -77,42 +79,7 @@ export default {
 }
 ```
 
-### Widths, a style and an offset
-
-There are four kinds of value: `width`, `style`, `offset` and `radius` (above). `base` is the plain step of a kind (`--acme-border-width`), and a name beside it is another step. `offset` is the space between an element and its outline, and prints as `--acme-outline-offset`.
-
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  borders: {
-    width: { base: 1, thick: 2, heavy: 4 },
-    style: "solid",
-    offset: { base: 2, lg: 4 },
-    radius: { full: 9999, circle: "50%" },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-border-width: 1px;
-  --acme-border-width-thick: 2px;
-  --acme-border-width-heavy: 4px;
-  --acme-border-style: solid;
-  --acme-outline-offset: 2px;
-  --acme-outline-offset-lg: 4px;
-  --acme-radius-full: 9999px;
-  --acme-radius-circle: 50%;
-}
-```
-
-<!-- level: generated personas=2 -->
-## Generated
-
-You give a seed. Refract makes the rest.
-
-### A radius scale and widths from a seed
+### Generate a radius scale and widths
 
 Give `radius` a `base` and a `scale` of factors, and each step is the base times its factor. Steps of your own (`none`, `full`) sit beside the scale. Change `base` to 6 and every step follows at the next build.
 
@@ -143,7 +110,7 @@ export default {
 }
 ```
 
-### A radius from other values
+### Work a radius out from other values
 
 A value written with the `tokens` tag may hold several tokens and a calculation. The radius of what sits inside a card is the card's radius less its border, so it follows both.
 
@@ -173,12 +140,129 @@ export default {
 }
 ```
 
+### Change a radius per mode
+
+A `modes` table on a token gives it another value in a [mode](modes.md). Here the card is less round under `compact`. The table declares the `density` mode if nothing else has.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  borders: {
+    radius: {
+      base: 4,
+      scale: { sm: 1, md: 2, lg: 4 },
+      card: {
+        base: ref("borders.radius.lg"),
+        // under compact, the card takes the md radius
+        modes: { density: { compact: ref("borders.radius.md") } },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+The `--acme-density-…` lines are switches Refract uses and `--acme-_pad-density-1` is padding it adds for the mode; you never write them. The rule for `compact` holds only what differs:
+
+```css output
+[data-acme-density="compact"] {
+  --acme-radius-card: var(--acme-radius-md);
+  --acme-density-default: var(--_,);
+  --acme-density-compact: initial;
+  --acme-_pad-density-1: 0;
+}
+```
+
+Also:
+
+- A radius that changes in a mode on a whole group, `modes: { density: { compact: { base: 3, card: ref("borders.radius.sm") } } }`: one entry re-seeds the scale and sets a role.
+- A mode that you name in the `modes` key to give it a default and a list of values ([Modes](modes.md)).
+
+### Change a radius from a width up
+
+A token's `at` gives it another value from a [breakpoint](breakpoints.md) up. The base is the value below every width, and each `at` entry is the value from its width. The build prints a media block after the token's default.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768, lg: 1024 },
+  borders: {
+    radius: {
+      md: 8,
+      lg: 16,
+      xl: 24,
+      // md on small screens, lg from md up, xl from lg up
+      card: { base: ref("borders.radius.md"), at: { md: ref("borders.radius.lg"), lg: ref("borders.radius.xl") } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-radius-md: 8px;
+  --acme-radius-lg: 16px;
+  --acme-radius-xl: 24px;
+  --acme-radius-card: var(--acme-radius-md);
+}
+
+@media (width >= 768px) {
+  :root {
+    --acme-radius-card: var(--acme-radius-lg);
+  }
+}
+
+@media (width >= 1024px) {
+  :root {
+    --acme-radius-card: var(--acme-radius-xl);
+  }
+}
+```
+
+Also:
+
+- A radius for a width range, on a part: `when: [{ if: { at: { max: "md" } }, css: { borderRadius: ref("borders.radius.sm") } }]`, or `{ only: "md" }` or `{ min: "md", max: "lg" }` ([Breakpoints](breakpoints.md)).
+
+<!-- level: start personas=1 -->
+## Widths, a style and an offset
+
+There are four kinds of value: `width`, `style`, `offset` and `radius` (above). `base` is the plain step of a kind (`--acme-border-width`), and a name beside it is another step. `offset` is the space between an element and its outline, and prints as `--acme-outline-offset`.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  borders: {
+    width: { base: 1, thick: 2, heavy: 4 },
+    style: "solid",
+    offset: { base: 2, lg: 4 },
+    radius: { full: 9999, circle: "50%" },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-border-width: 1px;
+  --acme-border-width-thick: 2px;
+  --acme-border-width-heavy: 4px;
+  --acme-border-style: solid;
+  --acme-outline-offset: 2px;
+  --acme-outline-offset-lg: 4px;
+  --acme-radius-full: 9999px;
+  --acme-radius-circle: 50%;
+}
+```
+
+Also:
+
+- A focus ring that turns to the system colour in forced-colours mode: `if: { state: "focusVisible", env: "forced-colors" }`.
+
 <!-- level: team personas=3,4 -->
-## Team
-
-The theme names what a value is for, so a new person reads the use, not the number.
-
-### Radii named for their use
+## Roles
 
 A [role](../start/glossary.md#rule-glossary-role) is a name that points at a step with `ref()`. A control and a card each have a radius, and to round all cards more you change one line, not every place that uses it.
 
@@ -214,7 +298,12 @@ export default {
 }
 ```
 
-### Mixins a card and a button share
+<!-- level: team personas=3,4 -->
+## Mixins
+
+A mixin bundles border declarations, so a part states them once.
+
+### Share a border between a card and a button
 
 A [mixin](../start/glossary.md#rule-glossary-mixin) under `borders.mixins` is a bundle of declarations. A part pulls it in with `use`, on the part or under one of its [states](states.md), so the card, the button and anything else share one definition (`<article class="acme-card">`, `<button class="acme-button">`). A mixin that sits in a group is reached by its whole path, here `borders.mixins.focus.ring`. The line colour is a pair of a light and a dark value from [Colors](colors.md), so every border follows the theme mode with no line here for it.
 
@@ -283,7 +372,13 @@ The ring prints under the button's `focus-visible`:
 }
 ```
 
-### A mixin on a plain element
+Also:
+
+- A whole border as one value: `mixins: { box: { css: { border: tokens`${ref("borders.width")} ${ref("borders.style")} ${ref("colors.line")}` } } }` (import `ref` and `tokens` from `@refractkit/core`) prints `border: var(--acme-border-width) var(--acme-border-style) var(--acme-color-line)`.
+- A thicker line for high contrast: a mixin holds a condition, `panel: { use: ["borders.mixins.hairline"], when: [{ if: { env: "more-contrast" }, css: { borderWidth: ref("borders.width.thick") } }] }`. `env: "more-contrast"` is true when the visitor asks the OS for more contrast, and prints inside `@media (prefers-contrast: more)`; a part that uses the mixin gets the thicker line only then.
+- One-sided borders and corner radii in a mixin (`borderBlockEndWidth`, `borderStartStartRadius`).
+
+### Put a mixin on a plain element
 
 `globals.elements` styles an element by its tag, with no class, and takes `use` too. The mixin that frames a card frames every `<button>` on the page:
 
@@ -313,88 +408,9 @@ button {
 ```
 
 <!-- level: advanced personas=5,6 -->
-## Advanced
+## Brands
 
-A radius can change by mode and by width, and a brand can re-seed the scale.
-
-### A radius per mode
-
-A `modes` table on a token gives it another value in a [mode](modes.md). Here the card is less round under `compact`. The table declares the `density` mode if nothing else has.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  borders: {
-    radius: {
-      base: 4,
-      scale: { sm: 1, md: 2, lg: 4 },
-      card: {
-        base: ref("borders.radius.lg"),
-        // under compact, the card takes the md radius
-        modes: { density: { compact: ref("borders.radius.md") } },
-      },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-The `--acme-density-…` lines are switches Refract uses and `--acme-_pad-density-1` is padding it adds for the mode; you never write them. The rule for `compact` holds only what differs:
-
-```css output
-[data-acme-density="compact"] {
-  --acme-radius-card: var(--acme-radius-md);
-  --acme-density-default: var(--_,);
-  --acme-density-compact: initial;
-  --acme-_pad-density-1: 0;
-}
-```
-
-### A radius from a width up
-
-A token's `at` gives it another value from a [breakpoint](breakpoints.md) up. The base is the value below every width, and each `at` entry is the value from its width. The build prints a media block after the token's default.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  breakpoints: { md: 768, lg: 1024 },
-  borders: {
-    radius: {
-      md: 8,
-      lg: 16,
-      xl: 24,
-      // md on small screens, lg from md up, xl from lg up
-      card: { base: ref("borders.radius.md"), at: { md: ref("borders.radius.lg"), lg: ref("borders.radius.xl") } },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-radius-md: 8px;
-  --acme-radius-lg: 16px;
-  --acme-radius-xl: 24px;
-  --acme-radius-card: var(--acme-radius-md);
-}
-
-@media (width >= 768px) {
-  :root {
-    --acme-radius-card: var(--acme-radius-lg);
-  }
-}
-
-@media (width >= 1024px) {
-  :root {
-    --acme-radius-card: var(--acme-radius-xl);
-  }
-}
-```
-
-### Brands that re-seed the scale
+### Re-seed the scale in a brand
 
 A [brand](brands.md) states a few values on top of the theme. A brand that moves the `base` seed moves every step made from it, so one number gives a square brand and a soft one. A role that points at a step follows its step.
 
@@ -434,18 +450,6 @@ export default {
 Set `data-acme-brand="soft"` on any element to use the brand there.
 
 Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes these tokens. A [child theme](child-themes.md) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
-
-## More
-
-What this page leaves out:
-
-- A whole border as one value: `mixins: { box: { css: { border: tokens`${ref("borders.width")} ${ref("borders.style")} ${ref("colors.line")}` } } }` (import `ref` and `tokens` from `@refractkit/core`) prints `border: var(--acme-border-width) var(--acme-border-style) var(--acme-color-line)`.
-- A thicker line for high contrast: a mixin holds a condition, `panel: { use: ["borders.mixins.hairline"], when: [{ if: { env: "more-contrast" }, css: { borderWidth: ref("borders.width.thick") } }] }`. `env: "more-contrast"` is true when the visitor asks the OS for more contrast, and prints inside `@media (prefers-contrast: more)`; a part that uses the mixin gets the thicker line only then.
-- A radius that changes in a mode on a whole group, `modes: { density: { compact: { base: 3, card: ref("borders.radius.sm") } } }`: one entry re-seeds the scale and sets a role.
-- A mode that you name in the `modes` key to give it a default and a list of values ([Modes](modes.md)).
-- A radius for a width range, on a part: `when: [{ if: { at: { max: "md" } }, css: { borderRadius: ref("borders.radius.sm") } }]`, or `{ only: "md" }` or `{ min: "md", max: "lg" }` ([Breakpoints](breakpoints.md)).
-- One-sided borders and corner radii in a mixin (`borderBlockEndWidth`, `borderStartStartRadius`).
-- A focus ring that turns to the system colour in forced-colours mode: `if: { state: "focusVisible", env: "forced-colors" }`.
 
 ## Common mistakes
 

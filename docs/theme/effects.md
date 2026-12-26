@@ -7,6 +7,8 @@ Write a shadow as its parts, in the colour of your ink, and every shadow stays a
 
 **Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
 
+## Quick start
+
 ```ts theme
 import { alpha } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
@@ -44,21 +46,17 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `opacity`, `zIndex` | [opacity and stacking numbers](#opacity-and-stacking-order) | Start |
 | `shadow` | [one shadow, a scale of shadows and inset shadows](#shadows) | Start |
 | `base` and `scale`, `blur` | [scales of opacity, stacking and blur from a seed](#scales-from-a-seed) | Generated |
-| `alpha` | [shadow colours made from the ink](#shadow-colours-made-from-the-ink) | Generated |
-| a role: `card: ref(...)`, a pair | [shadows and layers named for their use, a darker shadow in dark](#roles-and-a-darker-shadow-in-dark) | Team |
-| `mixins` | [a mixin that lifts a card on hover](#a-mixin-that-lifts) | Team |
+| `alpha` | [shadow colours made from the ink](#tint-shadows-from-the-ink) | Generated |
+| a role: `card: ref(...)`, a pair | [shadows and layers named for their use, a darker shadow in dark](#name-a-shadow-for-its-use-and-darken-it-in-dark) | Team |
+| `mixins` | [a mixin that lifts a card on hover](#lift-a-card-on-hover) | Team |
 | `gradient` | [linear and radial gradients](#gradients) | Team |
 | `brands` | [a flat or tinted brand](#a-flat-brand) | Advanced |
-| `modes: { theme: { dark } }` | [a different shadow shape in dark](#a-different-shape-in-dark) | Advanced |
+| `modes: { theme: { dark } }` | [a different shadow shape in dark](#change-the-shape-of-a-shadow-in-dark) | Advanced |
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before.
+Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
-## Start
-
-You write every value. Nothing is generated.
-
-### Opacity and stacking order
+## Opacity and stacking order
 
 Opacity is a number between 0 and 1. `zIndex` is the stacking order, a whole number; it prints as `--acme-z-…`.
 
@@ -84,51 +82,20 @@ export default {
 
 Read one in your CSS: `z-index: var(--acme-z-modal)`.
 
-### Shadows
+<!-- level: start personas=1 -->
+## Shadows
 
-A shadow is written as its parts, not as a CSS string: an offset, a blur, and a colour. The colour is the ink at some opacity, so the shadow stays a tint of your ink; `alpha` makes it. The example at the top is a scale: name the steps, give a list for several layers (a softer shadow), and `inset: true` turns a shadow inward: `inner: { offsetY: 1, blur: 2, inset: true, color: alpha("colors.ink", 0.1) }` prints `inset 0 1px 2px …`. One shadow with no step is `shadow: { offsetY: 2, blur: 4, color: alpha("colors.ink", 0.1) }`, printed as `--acme-shadow: 0 2px 4px oklch(0.1773 0.0133 264.1497 / 0.1)`.
+A shadow is written as its parts, in the colour of your ink, so a change of the ink reaches every shadow.
 
-<!-- level: generated personas=2 -->
-## Generated
+### Write a shadow
 
-You give a seed. Refract makes the rest.
+A shadow is written as its parts, not as a CSS string: an offset, a blur, and a colour. The colour is the ink at some opacity, so the shadow stays a tint of your ink; `alpha` ([Functions](../reference/functions.md#alpha)) makes it. The example at the top is a scale: name the steps, give a list for several layers (a softer shadow), and `inset: true` turns a shadow inward: `inner: { offsetY: 1, blur: 2, inset: true, color: alpha("colors.ink", 0.1) }` prints `inset 0 1px 2px …`. One shadow with no step is `shadow: { offsetY: 2, blur: 4, color: alpha("colors.ink", 0.1) }`, printed as `--acme-shadow: 0 2px 4px oklch(0.1773 0.0133 264.1497 / 0.1)`.
 
-### Scales from a seed
+Also:
 
-Opacity, `zIndex` and `blur` take a `base` and a `scale` of factors, as spacing does. Steps of your own (`below`, `none`) sit beside the scale.
+- A shadow with a spread, `{ offsetY: 4, blur: 6, spread: -8, color: … }`.
 
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  effects: {
-    opacity: { base: 0.8, scale: { strong: 1, muted: 0.75, faint: 0.5 } },
-    zIndex: { base: 10, scale: { raised: 1, overlay: 10, top: 100 }, below: -1 },
-    blur: { base: 4, scale: { sm: 1, md: 2, lg: 4 }, none: 0 },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-opacity: 0.8;
-  --acme-opacity-strong: 0.8;
-  --acme-opacity-muted: 0.6;
-  --acme-opacity-faint: 0.4;
-  --acme-z: 10;
-  --acme-z-raised: 10;
-  --acme-z-overlay: 100;
-  --acme-z-top: 1000;
-  --acme-z-below: -1;
-  --acme-blur: 4px;
-  --acme-blur-sm: 4px;
-  --acme-blur-md: 8px;
-  --acme-blur-lg: 16px;
-  --acme-blur-none: 0px;
-}
-```
-
-### Shadow colours made from the ink
+### Tint shadows from the ink
 
 When several shadows use one colour, give it a token. Here the ink is made at three strengths with `alpha`, and each layer of each shadow reads one. A change of the ink reaches every shadow at the next build.
 
@@ -170,12 +137,7 @@ export default {
 }
 ```
 
-<!-- level: team personas=3,4 -->
-## Team
-
-The theme names what a shadow or a layer is for, a shadow follows the theme mode, and a mixin bundles effects for a part.
-
-### Roles, and a darker shadow in dark
+### Name a shadow for its use, and darken it in dark
 
 A role is a name that points at a step with `ref()`: `card` is `sm` today, and a change of mind is one line. `modal` sits at the `overlay` layer. A shadow colour may be a pair of a light and a dark value, because a shadow on a dark page needs more black to show. Every shadow that reads it follows. A pair works on opacity too.
 
@@ -235,7 +197,97 @@ The light values and the roles are in `:root`:
 }
 ```
 
-### A mixin that lifts
+### Change the shape of a shadow in dark
+
+A pair changes a colour. When dark needs another geometry, or a different number of layers, the shadow has a `modes` table. Here dark has one tight layer where light has two.
+
+```ts theme
+import { ref, alpha } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    ink: "#0e1117",
+    black: "#000000",
+    shadow: {
+      soft: [alpha("colors.ink", 0.08), alpha("colors.black", 0.24)],
+      medium: [alpha("colors.ink", 0.16), alpha("colors.black", 0.32)],
+    },
+  },
+  effects: {
+    shadow: {
+      md: {
+        base: [
+          { offsetY: 2, blur: 4, color: ref("colors.shadow.soft") },
+          { offsetY: 4, blur: 12, color: ref("colors.shadow.medium") },
+        ],
+        // in dark: one tighter layer, not two
+        modes: { theme: { dark: { offsetY: 1, blur: 3, color: ref("colors.shadow.medium") } } },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+The dark rule prints the same line with its own value (the light rule holds the two layers):
+
+```css output
+[data-acme-theme="dark"] {
+  --acme-color-shadow-soft: oklch(0 0 0 / 0.24);
+  --acme-color-shadow-medium: oklch(0 0 0 / 0.32);
+  --acme-shadow-md: 0 1px 3px var(--acme-color-shadow-medium);
+  --acme-theme-light: var(--_,);
+  --acme-theme-dark: initial;
+  color-scheme: dark;
+}
+```
+
+Also:
+
+- A mode beyond the theme re-valuing a shadow, `modes: { contrast: { more: … } }` ([Modes](modes.md)).
+
+<!-- level: generated personas=2 -->
+## Scales from a seed
+
+Opacity, `zIndex` and `blur` take a `base` and a `scale` of factors, as spacing does. Steps of your own (`below`, `none`) sit beside the scale.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  effects: {
+    opacity: { base: 0.8, scale: { strong: 1, muted: 0.75, faint: 0.5 } },
+    zIndex: { base: 10, scale: { raised: 1, overlay: 10, top: 100 }, below: -1 },
+    blur: { base: 4, scale: { sm: 1, md: 2, lg: 4 }, none: 0 },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-opacity: 0.8;
+  --acme-opacity-strong: 0.8;
+  --acme-opacity-muted: 0.6;
+  --acme-opacity-faint: 0.4;
+  --acme-z: 10;
+  --acme-z-raised: 10;
+  --acme-z-overlay: 100;
+  --acme-z-top: 1000;
+  --acme-z-below: -1;
+  --acme-blur: 4px;
+  --acme-blur-sm: 4px;
+  --acme-blur-md: 8px;
+  --acme-blur-lg: 16px;
+  --acme-blur-none: 0px;
+}
+```
+
+<!-- level: team personas=3,4 -->
+## Mixins
+
+A mixin bundles declarations, so a part states them once.
+
+### Lift a card on hover
 
 A mixin under `effects.mixins` bundles declarations, and may use another mixin, a transition from `animation`, and states. `lift` is `elevated` plus a transition, and a deeper shadow on hover. A part pulls it in with `use` (`<div class="acme-card">`).
 
@@ -285,7 +337,15 @@ The hover rule prints where the interactive states do:
 }
 ```
 
-### Gradients
+Also:
+
+- A shadow on text or in a filter: a mixin with `textShadow: ref("effects.shadow.edge")`, or ``filter: tokens`drop-shadow(${ref("effects.shadow.edge")})` ``. A shadow with a spread cannot be read this way, and the build says so.
+- A backdrop blur mixin, ``backdropFilter: tokens`blur(${ref("effects.blur.md")})` ``, and a mixin with a z-index and a shadow for a modal.
+- `globals: { reducedMotion: true }` to stop the transitions for visitors who ask for less motion.
+- A mixin on a state, `states: { disabled: { css: { opacity: ref("effects.opacity.disabled") } } }`, and a part that uses it ([Components](components.md)).
+
+<!-- level: team personas=3,4 -->
+## Gradients
 
 A gradient is written as its parts: an angle (or `type: "radial"` and a shape) and stops that read colours. A list of them layers several. `alpha` makes a colour of the same hue more or less transparent, so a glow can fade to nothing.
 
@@ -321,54 +381,7 @@ export default {
 ```
 
 <!-- level: advanced personas=5,6 -->
-## Advanced
-
-A shadow can change shape by mode, and a brand can take shadows away.
-
-### A different shape in dark
-
-A pair changes a colour. When dark needs another geometry, or a different number of layers, the shadow has a `modes` table. Here dark has one tight layer where light has two.
-
-```ts theme
-import { ref, alpha } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: {
-    ink: "#0e1117",
-    black: "#000000",
-    shadow: {
-      soft: [alpha("colors.ink", 0.08), alpha("colors.black", 0.24)],
-      medium: [alpha("colors.ink", 0.16), alpha("colors.black", 0.32)],
-    },
-  },
-  effects: {
-    shadow: {
-      md: {
-        base: [
-          { offsetY: 2, blur: 4, color: ref("colors.shadow.soft") },
-          { offsetY: 4, blur: 12, color: ref("colors.shadow.medium") },
-        ],
-        // in dark: one tighter layer, not two
-        modes: { theme: { dark: { offsetY: 1, blur: 3, color: ref("colors.shadow.medium") } } },
-      },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-The dark rule prints the same line with its own value (the light rule holds the two layers):
-
-```css output
-[data-acme-theme="dark"] {
-  --acme-color-shadow-soft: oklch(0 0 0 / 0.24);
-  --acme-color-shadow-medium: oklch(0 0 0 / 0.32);
-  --acme-shadow-md: 0 1px 3px var(--acme-color-shadow-medium);
-  --acme-theme-light: var(--_,);
-  --acme-theme-dark: initial;
-  color-scheme: dark;
-}
-```
+## Brands
 
 ### A flat brand
 
@@ -418,17 +431,6 @@ export default {
 Set `data-acme-brand="flat"` on any element to use the brand there.
 
 Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes these tokens. A [child theme](child-themes.md) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
-
-## More
-
-What this page leaves out:
-
-- A shadow with a spread, `{ offsetY: 4, blur: 6, spread: -8, color: … }`.
-- A shadow on text or in a filter: a mixin with `textShadow: ref("effects.shadow.edge")`, or ``filter: tokens`drop-shadow(${ref("effects.shadow.edge")})` ``. A shadow with a spread cannot be read this way, and the build says so.
-- A mode beyond the theme re-valuing a shadow, `modes: { contrast: { more: … } }` ([Modes](modes.md)).
-- A backdrop blur mixin, ``backdropFilter: tokens`blur(${ref("effects.blur.md")})` ``, and a mixin with a z-index and a shadow for a modal.
-- `globals: { reducedMotion: true }` to stop the transitions for visitors who ask for less motion.
-- A mixin on a state, `states: { disabled: { css: { opacity: ref("effects.opacity.disabled") } } }`, and a part that uses it ([Components](components.md)).
 
 ## Common mistakes
 

@@ -383,7 +383,7 @@ The bound rule applies while no `data-acme-contrast` is set, so "follow the OS" 
 }
 ```
 
-A bound mode changes the tokens of the whole theme, wherever the OS asks. To change one part only, use a condition on that part instead, such as the [thicker line for high contrast](borders.md#more).
+A bound mode changes the tokens of the whole theme, wherever the OS asks. To change one part only, use a condition on that part instead, such as the [thicker line for high contrast](borders.md#share-a-border-between-a-card-and-a-button).
 
 ### A part that fixes a mode
 

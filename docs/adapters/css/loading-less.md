@@ -34,7 +34,7 @@ import "@refract-theme/theme.css";
 import "@refract-theme/fonts.css";
 ```
 
-`refract init` adds the second line once the theme has faces (run it again after you add them). The build copies no font files: your app serves them, at the URLs the faces name. [Typography](../../theme/typography.md#start) says what the faces and the files hold.
+`refract init` adds the second line once the theme has faces (run it again after you add them). The build copies no font files: your app serves them, at the URLs the faces name. [Typography](../../theme/typography.md#fonts-you-host) says what the faces and the files hold.
 
 <a id="rule-css-preload"></a>
 A face with `preload: true` is listed under `fonts` in the [manifest](../every-build.md#rule-manifest-fonts), as `{ href, type, family, crossorigin }`, for the framework's `<link rel="preload">`.
@@ -76,6 +76,6 @@ A plain page's scripts have no dev server, so run `npx refract build --watch` in
 ## More
 
 - [Build config](../../theme/build-config.md#a-css-file-per-component): when a file per component pays.
-- [Typography](../../theme/typography.md#start): font faces.
+- [Typography](../../theme/typography.md#fonts-you-host): font faces.
 - [Monorepo, deploy and Docker](../../guides/monorepo-deploy-docker.md): building the folder in CI and in Docker.
 - [Options](options.md): the other options of the adapter.

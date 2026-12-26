@@ -2,7 +2,7 @@
 
 A container is a part that other parts size themselves against, in place of the screen. A card in a narrow sidebar and the same card in a wide column can then look right in both, whatever the window is. You declare each container once under `containers`, with the widths that matter, and a part names it. Each container prints a CSS `container` rule, and each rule that reads it prints an `@container` query. You need this page when a part should change with the room it has, not with the page. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
 
-Containers are not the page container of [Layout](layout.md#team), which centres your content at a maximum width. They are also not [breakpoints](breakpoints.md), which read the window; a part may read both.
+Containers are not the page container of [Layout](layout.md#the-page-container), which centres your content at a maximum width. They are also not [breakpoints](breakpoints.md), which read the window; a part may read both.
 
 | Level | For | You get |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Read down to the level that fits and stop there; [Which level is mine?](../start
 <!-- level: start personas=1 -->
 ## Start
 
-You write the widths. The spacing steps in the examples come from a seed ([Layout](layout.md#generated)); written by hand they work the same.
+You write the widths. The spacing steps in the examples come from a seed ([Layout](layout.md#generate-a-scale-from-one-seed)); written by hand they work the same.
 
 ### One container
 

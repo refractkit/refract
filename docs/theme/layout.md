@@ -7,6 +7,8 @@ Write one seed and a list of factors and get a whole spacing scale, or one numbe
 
 **Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
 
+## Quick start
+
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
 
@@ -30,26 +32,26 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 
 | You write | You get | Level |
 | --- | --- | --- |
-| `spacing: { sm: 8, md: 16 }` | [spacing steps you write](#spacing-steps) | Start |
+| `spacing: { sm: 8, md: 16 }` | [spacing steps you write](#write-spacing-steps) | Start |
 | `gutters`, `sizes`, `aspectRatio` | [gutters, widths and aspect ratios](#gutters-widths-and-aspect-ratios) | Start |
-| `spacing: { base, scale }` | [a spacing scale from one seed](#a-spacing-scale-from-one-seed) | Generated |
+| `spacing: { base, scale }` | [a spacing scale from one seed](#generate-a-scale-from-one-seed) | Generated |
 | `columns: 12` | [a column grid from a count](#columns-from-a-count) | Generated |
 | a role: `control-x: ref(...)` | [spacing named for its use](#roles) | Team |
 | `container` | [a page container](#the-page-container) | Team |
-| `stacks`, `grids` | [named stacks and grids](#stacks-and-grids) | Team |
+| `stacks`, `grids` | [named stacks and grids](#build-stacks-and-grids) | Team |
 | `scale: { at }` | [a pinned step](#pin-one-step) | Advanced |
 | `unit`, `rootSize` | [other units](#units) | Advanced |
 | `modes: { density }` | [a density mode](#a-density-mode) | Advanced |
 | `brands` | [a brand with its own rhythm](#brands-with-their-own-rhythm) | Advanced |
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before.
+Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
-## Start
+## Spacing
 
-You write every length. Nothing is generated.
+Write the steps by hand, or generate the whole scale from one seed.
 
-### Spacing steps
+### Write spacing steps
 
 Write the steps you use under `spacing`. A number is px, and a layout length prints in px.
 
@@ -71,7 +73,72 @@ export default {
 }
 ```
 
-### Gutters, widths and aspect ratios
+Also:
+
+- A length at a width: put the width on the part that reads it (`at: { md: { css: { paddingBlock: ref("layout.spacing.lg") } } }`). A token's own `at` prints a media block for its variable too: `gutters: { base: 16, at: { md: 24 } }`.
+
+### Generate a scale from one seed
+
+Give `spacing` a `base` and a `scale` of factors, and each step is the base times its factor. Change `base` to 5 and every step follows at the next build.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  layout: {
+    // the seed is 4px; md is 4 x 4 = 16px
+    spacing: { base: 4, scale: { xs: 1, sm: 2, md: 4, lg: 6, xl: 8, "2xl": 12 } },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-spacing: 4px;
+  --acme-spacing-xs: 4px;
+  --acme-spacing-sm: 8px;
+  --acme-spacing-md: 16px;
+  --acme-spacing-lg: 24px;
+  --acme-spacing-xl: 32px;
+  --acme-spacing-2xl: 48px;
+}
+```
+
+Also:
+
+- A live scale: `spacing: { base: 4, scale: { … }, live: true }` prints every step as `calc(var(--acme-spacing) * 4)`, so setting `--acme-spacing` in CSS moves every step with no build (see [live](../start/glossary.md#rule-glossary-live)). A live scale may not have a `modes` table on a mode a visitor can flip.
+- Steps of your own beside a scale: `touch: 44`, `none: 0` or `pull: -4` are steps the scale does not make.
+
+> **Not built yet:** fluid steps, `fluid: { to: "xl", base: 5 }` beside `base` and `scale`, are not built in this release: the build warns and skips the key.
+
+### Pin one step
+
+The long form of `scale` is `{ curve: "multiples", factors: { … } }`, and `at` lives in it: `at` sets one step by hand and the rest stay generated. A pin is a value, not a factor, so a change of `base` does not move it.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  layout: {
+    spacing: {
+      base: 4,
+      scale: { curve: "multiples", factors: { sm: 2, md: 4, lg: 6 }, at: { md: 14 } }, // md is pinned at 14px
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-spacing: 4px;
+  --acme-spacing-sm: 8px;
+  --acme-spacing-md: 14px;
+  --acme-spacing-lg: 24px;
+}
+```
+
+<!-- level: start personas=1 -->
+## Gutters, widths and aspect ratios
 
 A number is px and a string prints as written. An aspect ratio is a string with no unit. The variable names are `--acme-gutter-…`, `--acme-sizes-…` and `--acme-aspect-…`.
 
@@ -99,39 +166,12 @@ export default {
 }
 ```
 
+Also:
+
+- A scale for widths: `sizes: { base: 240, scale: { curve: "modular", ratio: "perfect-fifth", steps: ["xs", "sm", "md", "lg", "xl"], anchor: "md" } }`.
+
 <!-- level: generated personas=2 -->
-## Generated
-
-You give a seed. Refract makes the rest.
-
-### A spacing scale from one seed
-
-Give `spacing` a `base` and a `scale` of factors, and each step is the base times its factor. Change `base` to 5 and every step follows at the next build.
-
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  layout: {
-    // the seed is 4px; md is 4 x 4 = 16px
-    spacing: { base: 4, scale: { xs: 1, sm: 2, md: 4, lg: 6, xl: 8, "2xl": 12 } },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-spacing: 4px;
-  --acme-spacing-xs: 4px;
-  --acme-spacing-sm: 8px;
-  --acme-spacing-md: 16px;
-  --acme-spacing-lg: 24px;
-  --acme-spacing-xl: 32px;
-  --acme-spacing-2xl: 48px;
-}
-```
-
-### Columns from a count
+## Columns from a count
 
 `columns` makes a grid of that many columns. Markup sets how many columns a column spans, as an attribute: `<div class="acme-row"><div class="acme-col" data-acme-col-span="4">`.
 
@@ -165,12 +205,12 @@ The first rules of the grid:
 
 Spans that change at a width, such as `data-acme-col-span-md`, are on the [Breakpoints](breakpoints.md#column-spans-from-a-width) page. The build also makes an `acme-container` class, a centred full-width box, which the Team level shapes.
 
+Also:
+
+- Columns with a gap: `columns: { size: 12, gap: ref("layout.gutters.md") }`.
+
 <!-- level: team personas=3,4 -->
-## Team
-
-The theme says what a length is for, so a new person reads the use, not the step.
-
-### Roles
+## Roles
 
 A role names a use and points at a step, so a change of mind moves one line. A gutter may read a spacing step too, to keep the two on one scale.
 
@@ -215,7 +255,8 @@ export default {
 
 To give controls more room, change `control-x` to `ref("layout.spacing.lg")`; every use of `--acme-spacing-control-x` follows.
 
-### The page container
+<!-- level: team personas=3,4 -->
+## The page container
 
 `container` makes the `acme-container` class: full width, centred, with an inset at the sides and a widest width. Each child is a variant that changes only what it writes, set by an attribute: `<article class="acme-container" data-acme-container-variant="prose">`.
 
@@ -257,7 +298,12 @@ export default {
 }
 ```
 
-### Stacks and grids
+Also:
+
+- More container forms: `base: "fixed"` steps through the breakpoint widths, `maxWidth: "none"` lifts a cap, and `direction`, `align` and `justify` make a flex bar.
+
+<!-- level: team personas=3,4 -->
+## Build stacks and grids
 
 A stack is a flex row or column with a gap; a grid is a CSS grid. Each one you name gets its own class, `acme-stack-<name>` or `acme-grid-<name>`, and the gap is a `ref()` to a step. Use them as `<div class="acme-stack-column">`.
 
@@ -306,36 +352,14 @@ export default {
 }
 ```
 
+Also:
+
+- A stack or grid that changes at a width: its `when: [{ if: { at: "md" }, direction: "row" }]` entry (see [Breakpoints](breakpoints.md)).
+
 <!-- level: advanced personas=5,6 -->
-## Advanced
+## Units, modes and brands
 
-One theme serves several densities and brands, and you control the generated steps.
-
-### Pin one step
-
-The long form of `scale` is `{ curve: "multiples", factors: { … } }`, and `at` lives in it: `at` sets one step by hand and the rest stay generated. A pin is a value, not a factor, so a change of `base` does not move it.
-
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  layout: {
-    spacing: {
-      base: 4,
-      scale: { curve: "multiples", factors: { sm: 2, md: 4, lg: 6 }, at: { md: 14 } }, // md is pinned at 14px
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-spacing: 4px;
-  --acme-spacing-sm: 8px;
-  --acme-spacing-md: 14px;
-  --acme-spacing-lg: 24px;
-}
-```
+Change the unit the lengths print in, re-value them under a mode, or give a brand its own rhythm.
 
 ### Units
 
@@ -433,19 +457,6 @@ The rule for the brand:
 Set `data-acme-brand="roomy"` on any element to use the brand there.
 
 Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes these tokens. A [child theme](child-themes.md) states only the lengths it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
-
-## More
-
-What this page leaves out:
-
-- A live scale: `spacing: { base: 4, scale: { … }, live: true }` prints every step as `calc(var(--acme-spacing) * 4)`, so setting `--acme-spacing` in CSS moves every step with no build (see [live](../start/glossary.md#rule-glossary-live)). A live scale may not have a `modes` table on a mode a visitor can flip.
-- Steps of your own beside a scale: `touch: 44`, `none: 0` or `pull: -4` are steps the scale does not make.
-- A scale for widths: `sizes: { base: 240, scale: { curve: "modular", ratio: "perfect-fifth", steps: ["xs", "sm", "md", "lg", "xl"], anchor: "md" } }`.
-- More container forms: `base: "fixed"` steps through the breakpoint widths, `maxWidth: "none"` lifts a cap, and `direction`, `align` and `justify` make a flex bar.
-- Columns with a gap: `columns: { size: 12, gap: ref("layout.gutters.md") }`.
-- A stack or grid that changes at a width: its `when: [{ if: { at: "md" }, direction: "row" }]` entry (see [Breakpoints](breakpoints.md)).
-- A length at a width: put the width on the part that reads it (`at: { md: { css: { paddingBlock: ref("layout.spacing.lg") } } }`). A token's own `at` prints a media block for its variable too: `gutters: { base: 16, at: { md: 24 } }`.
-- Fluid steps, `fluid: { to: "xl", base: 5 }` beside `base` and `scale`, are not built in this release: the build warns and skips the key.
 
 ## Common mistakes
 

@@ -42,6 +42,7 @@ What a build prints, by adapter, and how you use it. [CSS › Start](adapters/cs
 
 - [CLI](reference/cli.md) — the commands and their flags.
 - [Config](reference/config.md) — every key of `refract.config.ts` and every adapter's options.
+- [Functions](reference/functions.md) — `ref`, `alpha`, `shift`, `adjust`, `contrast`, `multiply`, `add`, `pow` and `round`: what each takes, its ranges, an example and its JSON form.
 - [`refract migrate`](reference/migrate.md) — the command that converts a 0.1 theme.
 - Formats: the [manifest format](adapters/every-build.md#the-manifest).
 
@@ -70,7 +71,7 @@ Rules a page states are marked `<a id="rule-<words>"></a>` right before their pa
 
 ## The page template
 
-Every page has one shape, like a user guide: a reader who has seen one page knows where things are on the next. Pages are converted one section at a time; a page that declares `<!-- template: concept -->` (or `reference`) right after its title is checked for the parts below by `pnpm docs:check` (`template`). Colors (`theme/colors.md`) is the worked example.
+Every page has one shape, like a user guide: a reader who has seen one page knows where things are on the next. A page is organised by feature, not by reader level: a reader looks for "light and dark" or "a palette from a seed", not for "Generated". Pages are converted one at a time; a page that declares `<!-- template: concept -->` (or `reference`) right after its title is checked for the parts below by `pnpm docs:check` (`template`). Colors (`theme/colors.md`) is the worked example.
 
 **Long pages in chapters.** A page whose sections are numbered chapters (`## 1. …`) can put `<!-- chapters: folded -->` right after its title: on the site each chapter becomes a section you open and close, chapter 1 open and the rest closed, and "On this page" lists the chapters. A link to anything inside a closed chapter opens it. Without script every chapter shows, and the Markdown is unchanged.
 
@@ -84,15 +85,18 @@ Every page has one shape, like a user guide: a reader who has seen one page know
 1. **Title and one line**: `# Title`, then one short line saying what it is.
 2. **Why it matters**: one or two sentences, the benefit and not the mechanism.
 3. **Read first**: `**Read first:** [page](path.md) …`, the pages needed before this one; leave it out when there are none.
-4. **Smallest example**, above the fold: the theme block, a rendered preview, then the output tabs (the site adds CSS, JSON and DTCG under a `ts theme` block).
-5. **At a glance**: `## At a glance`, a table of every key or form on the page: `You write`, `You get` (linking its section), `Level`.
-6. **Sections named by task** ("A palette from one colour"), one idea each, with the level markers the Theme pages have. Output blocks over 14 lines start folded on the site.
-7. **Callouts**, four kinds only: `> **Note:** …` (what the reader must not miss), `> **Warning:** …`, `> **Not built yet:** …`, and `> **Good to know:** …` (side information: a setup detail, how a framework differs; lighter than a Note). They read as quotes on GitHub.
-8. **Common mistakes**: `## Common mistakes`, 2 to 4 items, each a `###` heading, a `ts theme fails` block and a `txt` block with the message the build prints. The check builds the theme, requires it to fail, and requires every error's code, path, problem and fix to be in the `txt` block (the theme's name left out).
-9. **Next steps**: `## Next steps`, 2 to 4 lines `- [Title](path.md): one sentence on why you would go there`. The site draws them as a grid of cards. An optional `### Reference` list under it has the same line form (title, then what the page holds); the site draws one line each. A page has no `**Next:**` line: the site's pager (Previous on the left, Next on the right, plain text links) always points at the neighbouring pages of the sidebar.
-10. The footer (Edit this page on GitHub, Report a problem, the version) is added by the site.
+4. **Quick start**: `## Quick start`, the first `##`: the smallest example, above the fold. The theme block, a rendered preview, then the output tabs (the site adds CSS, JSON and DTCG under a `ts theme` block). The site adds TS, JS and JSON tabs to the theme block itself.
+5. **At a glance**: `## At a glance`, a table with one row per feature or form on the page: `You write`, `You get` (linking its section), `Level`.
+6. **One `##` per feature**, in the order a reader meets them. Each feature heading is the feature's name ("Light and dark", "A palette from a seed") with a level comment on the line before it, `<!-- level: start personas=1 -->`; the site draws it as a small badge beside the heading, with the level's own word (start, generated, team, advanced), never as a heading of its own. The level is a hint (Start, Generated, Team, Advanced), the same level can mark several features, and the sections are not grouped or ordered by it. There are no `## Start`, `## Generated`, `## Team` or `## Advanced` headings.
+7. **Sub-sections, `###`, named as a task** the reader would search for: "Generate complementary colours", not "Harmony". Everything about a feature sits in its section; link to another section only where two features combine ("Colours from colours" links to Functions).
+8. **Callouts**, four kinds only: `> **Note:** …` (what the reader must not miss), `> **Warning:** …`, `> **Not built yet:** …`, and `> **Good to know:** …` (side information: a setup detail, how a framework differs; lighter than a Note). They read as quotes on GitHub.
+9. **Common mistakes**: `## Common mistakes`, 2 to 4 items, each a `###` heading, a `ts theme fails` block and a `txt` block with the message the build prints. The check builds the theme, requires it to fail, and requires every error's code, path, problem and fix to be in the `txt` block (the theme's name left out).
+10. **Next steps**: `## Next steps`, 2 to 4 lines `- [Title](path.md): one sentence on why you would go there`. The site draws them as a grid of cards. An optional `### Reference` list under it has the same line form (title, then what the page holds); the site draws one line each. A page has no `**Next:**` line: the site's pager (Previous on the left, Next on the right, plain text links) always points at the neighbouring pages of the sidebar.
+11. The footer (Edit this page on GitHub, Report a problem, the version) is added by the site.
 
-A **reference page** (Config, CLI, options, migrate) is: a one-line purpose, a minimal example, a key table with one short line per key, then one anchored entry per key.
+What the check requires of a concept page: the two opening paragraphs; `## Quick start` first with a `ts theme` block and a preview before the second `##`; `## At a glance` with a Level column; at least one feature `##`, each with a level comment and each linked from an At a glance row (its own anchor or one of its `###` tasks); with more than six features, at least one with `###` tasks; none of `## Start`, `## Generated`, `## Team`, `## Advanced` or `## More` (move what a "More" section holds into the feature it belongs to); Common mistakes; Next steps. Every `##` except Quick start, At a glance, Common mistakes and Next steps is a feature. A page that declares the template does not need a Start-level section.
+
+A **reference page** (Config, CLI, Functions, options, migrate; declare `<!-- template: reference -->` right after the title to have it checked) is: a one-line purpose, a minimal example, a key table with one short line per key, then one anchored entry per key.
 
 ### Rendered previews
 

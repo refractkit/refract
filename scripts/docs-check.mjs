@@ -8,7 +8,7 @@
 //   level      `<!-- level: <start|generated|team|advanced> personas=<n>[,<n>…] -->` on the line before a `##` heading (the theme pages' levels): a known level, personas 1 to 6, the heading right after it, a level once per page; on a theme page (not the README) also: no look-alike comment, every Start/Generated/Team/Advanced heading marked, a `start` level, canonical order, and the levels table's `#anchor` rows equal to the marked levels (`theme/anatomy.md` is exempt from these)
 //   comment-var a comment in a `ts theme` block names a printed variable (`--<prefix>-…`); the build's content scan reads it as a use of the variable
 //   config     the tables between `<!-- config-docs: <name> -->` markers (reference/config.md and the adapter pages) must equal what `scripts/config-docs.mjs` writes from the config's source (`pnpm docs:config` rewrites them)
-//   template   a page that declares `<!-- template: concept -->` (or `reference`) must have the template's parts (see docs/README.md, "The page template"); the declaration is required on no page yet
+//   template   a page that declares `<!-- template: concept -->` (or `reference`) must have the template's parts (see docs/README.md, "The page template"); the declaration is required on no page yet; a concept page is Quick start · At a glance · one `##` per feature with a level comment · Common mistakes · Next steps
 //   public     a page under `docs/theme/` must not carry internal references (decision and question ids, review and record words, model names, step ids): the leak patterns of the examples page
 //
 // Fence info: `<lang> [theme|config] [continues] [expect=<code>[,<code>…]]`
@@ -77,7 +77,7 @@ const ANCHOR_TAG = /<a\s+(?:id|name)\s*=\s*"([^"]+)"[^>]*>/g;
 /** One pass over a page: its headings' slugs, anchors, links, rule anchors and code blocks. Lines are 1-based. */
 const parsePage = (file) => {
   const lines = readFileSync(file, "utf8").split(/\r?\n/);
-  const page = { file, anchors: new Set(), links: [], rules: [], blocks: [], skips: [], levels: [], lines };
+  const page = { file, anchors: new Set(), links: [], rules: [], blocks: [], skips: [], levels: [], headings: [], lines };
   const seen = new Map();
   let open = null;
   for (let i = 0; i < lines.length; i++) {
@@ -116,6 +116,7 @@ const parsePage = (file) => {
       const count = seen.get(base) ?? 0;
       seen.set(base, count + 1);
       page.anchors.add(count === 0 ? base : `${base}-${count}`);
+      page.headings.push({ depth: /^ {0,3}(#+)/.exec(text)[1].length, line: n, slug: count === 0 ? base : `${base}-${count}` });
     }
     const bare = text.replace(/`[^`]*`/g, (c) => " ".repeat(c.length));
     for (const a of bare.matchAll(ANCHOR_TAG)) {
@@ -193,6 +194,8 @@ const LEVELS = ["start", "generated", "team", "advanced"];
 for (const f of pages) {
   const page = pageOf(f);
   const seenLevels = new Set();
+  // a template page is organised by feature: the level is a hint on a feature, so several features can have the same one
+  const isTemplate = page.lines.some((t) => /^<!--\s*template\s*:/.test(t));
   for (const m of page.levels) {
     const level = /^\s*([a-z-]+)\s+personas=(\S*)\s*$/.exec(m.body);
     if (!level) {
@@ -200,7 +203,7 @@ for (const f of pages) {
       continue;
     }
     if (!LEVELS.includes(level[1])) fail(f, m.line, "level", `"${level[1]}" is not a level: use ${LEVELS.join(", ")}`);
-    else if (seenLevels.has(level[1])) fail(f, m.line, "level", `the level "${level[1]}" is already marked on this page`);
+    else if (seenLevels.has(level[1]) && !isTemplate) fail(f, m.line, "level", `the level "${level[1]}" is already marked on this page`);
     else seenLevels.add(level[1]);
     const personas = level[2].split(",");
     if (!personas.every((x) => /^[1-6]$/.test(x))) fail(f, m.line, "level", `personas "${level[2]}" must be numbers from 1 to 6, comma-separated`);
@@ -219,12 +222,12 @@ for (const f of pages) {
     if (inFence(n)) return;
     if (/<!--[^>]*level\s*:/i.test(text) && !page.levels.some((m) => m.line === n)) fail(f, n, "level", "a comment that looks like a level marker but is not one: write <!-- level: <level> personas=<n>[,<n>…] --> on a line of its own");
     const h = /^ {0,3}##[ \t]+(Start|Generated|Team|Advanced)[ \t]*$/i.exec(text);
-    if (h && !page.levels.some((m) => m.line === n - 1)) fail(f, n, "level", `the "${h[1]}" heading has no level marker before it`);
+    if (h && !isTemplate && !page.levels.some((m) => m.line === n - 1)) fail(f, n, "level", `the "${h[1]}" heading has no level marker before it`);
   });
-  if (!marked.includes("start")) fail(f, 1, "level", "a theme page needs a start level");
+  if (!isTemplate && !marked.includes("start")) fail(f, 1, "level", "a theme page needs a start level");
   const sorted = [...marked].sort((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b));
-  if (marked.join() !== sorted.join()) fail(f, 1, "level", `the levels are marked in the order ${marked.join(", ")}; write them as ${sorted.join(", ")}`);
-  if (page.lines.some((t) => /^<!--\s*template\s*:/.test(t))) continue; // a template page has no levels table: its At a glance table has a Level column (checked with the template)
+  if (!isTemplate && marked.join() !== sorted.join()) fail(f, 1, "level", `the levels are marked in the order ${marked.join(", ")}; write them as ${sorted.join(", ")}`);
+  if (isTemplate) continue; // a template page has no levels table: its At a glance table has a Level column (checked with the template)
   const table = page.lines.map((text, i) => ({ i, m: /^\|\s*\[[^\]]+\]\(#([a-z-]+)\)\s*\|/.exec(text) })).filter((x) => x.m);
   const rows = table.map((x) => x.m[1]);
   if (rows.join() !== marked.join()) fail(f, table.length ? table[0].i + 1 : 1, "level", `the levels table lists [${rows.join(", ")}] but the page marks [${marked.join(", ")}]: they must be the same, in the same order`);
@@ -263,11 +266,41 @@ for (const f of pages) {
     need(prose.length >= 2 && prose.length <= 3, `a concept page opens with what it is (one line) and why it matters (one or two sentences): ${prose.length} paragraph(s) before the first heading, need 2 (or 3 with a line of what you need first)`);
     if (prose[0] && prose[0].text.length > 260) fail(f, prose[0].line, "template", "the first line says what the page is in one short line (260 characters at most)");
     if (prose[1] && (prose[1].text.match(/[.!?](?:\s|$)/g) ?? []).length > 2) fail(f, prose[1].line, "template", "why it matters is one or two sentences");
-    // the smallest example: a theme block (with the CSS) before the second heading
+    // Quick start: the first ## heading, with the smallest example (a theme block) before the second ## heading
     const h2 = L.map((t, i) => (/^ {0,3}##\s/.test(t) && !inFence(i + 1) ? i + 1 : 0)).filter(Boolean);
     const firstTheme = page.blocks.find((b) => /^(?:ts|json) theme\b/.test(b.info));
     need(!!firstTheme, "a concept page shows a smallest example: a `ts theme` block");
-    if (firstTheme && h2.length > 1 && firstTheme.line > h2[1]) fail(f, firstTheme.line, "template", "the smallest example comes above the fold: put the first theme block before the second ## heading");
+    need(h2.length > 0 && /^ {0,3}##\s+Quick start\s*$/.test(L[h2[0] - 1]), "a concept page's first ## heading is \"Quick start\": the smallest example, above the fold");
+    if (firstTheme && h2.length > 1 && firstTheme.line > h2[1]) fail(f, firstTheme.line, "template", "the smallest example comes above the fold: put the first theme block in Quick start, before the second ## heading");
+    // features: one ## each, with a level comment right before it; no heading grouped by reader level
+    const RESERVED = /^(Quick start|At a glance|Common mistakes|Next steps)$/;
+    let features = 0;
+    for (const n of h2) {
+      const title = L[n - 1].replace(/^ {0,3}##\s+/, "").trim();
+      const lvl = /^(Start|Generated|Team|Advanced)$/i.test(title);
+      if (/^More$/i.test(title)) { fail(f, n, "template", `"## More" is a heap of what the page leaves out: move each item into the feature it belongs to`); continue; }
+      if (lvl) fail(f, n, "template", `"## ${title}" groups a page by reader level; a page is organised by feature: name the feature (## Light and dark) and put <!-- level: ${title.toLowerCase()} personas=… --> before it`);
+      if (RESERVED.test(title) || lvl) continue;
+      features++;
+      if (!page.levels.some((m) => m.line === n - 1)) fail(f, n, "template", `the feature section "${title}" has no level badge: write <!-- level: <start|generated|team|advanced> personas=<n>[,<n>…] --> on the line before it`);
+    }
+    need(features >= 1, "a concept page has at least one feature section (a ## heading named for the feature, with a level comment before it)");
+    // by feature, not by level: with more than six features at least one has ### tasks, and every feature is in an At a glance row
+    const hs = page.headings;
+    const feats = hs.filter((x) => x.depth === 2 && h2.includes(x.line) && !RESERVED.test(L[x.line - 1].replace(/^ {0,3}##\s+/, "").trim()));
+    const endOf = (x) => h2.find((n) => n > x.line) ?? Infinity; // a feature ends at the next ## of any kind
+    const hasTasks = feats.some((x) => hs.some((y) => y.depth === 3 && y.line > x.line && y.line < endOf(x)));
+    if (feats.length > 6 && !hasTasks) fail(f, feats[0].line, "template", `${feats.length} feature sections and none has ### tasks: group what belongs to one feature under one ## and name the parts as tasks (see Colors)`);
+    const gl = L.findIndex((t) => /^#{2,3}\s+At a glance\s*$/.test(t));
+    if (gl >= 0) {
+      const linked = new Set();
+      for (let i = gl + 1; i < L.length && !/^#{1,3}\s/.test(L[i]); i++) for (const m of L[i].matchAll(/\]\(#([^)\s]+)\)/g)) linked.add(m[1]);
+      feats.forEach((x) => {
+        const end = endOf(x);
+        const mine = [x, ...hs.filter((y) => y.depth === 3 && y.line > x.line && y.line < end)];
+        if (!mine.some((y) => linked.has(y.slug))) fail(f, x.line, "template", `the feature "${L[x.line - 1].replace(/^ {0,3}##\s+/, "").trim()}" is in no At a glance row: link its section, or one of its ### tasks, from the table`);
+      });
+    }
     need(page.blocks.some((b) => /\bpreview\b/.test(b.info)), "a concept page shows a rendered preview: a `html preview` block or a `txt preview=…` block");
     // at a glance
     const glance = L.findIndex((t) => /^#{2,3}\s+At a glance\s*$/.test(t));

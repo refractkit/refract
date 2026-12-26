@@ -114,7 +114,7 @@ A child writes a seed, and the parent's grammar makes the rest.
 
 ### A new seed makes a new palette
 
-A bare colour on a [ladder](../start/glossary.md#rule-glossary-ladder) is a new seed. The parent's ladder settings stay, the whole ladder is made again around the seed, and `brand.on`, the readable text colour, is picked again. The button reads the steps and the pick, so it follows.
+A bare colour on a [ladder](../start/glossary.md#rule-glossary-ladder) is a new seed. The parent's ladder settings stay, the whole ladder is made again around the seed, and `brand.on`, the readable text colour, is picked again. The button reads the steps and the pick, so it follows. `contrast` is one of the [colour functions](../reference/functions.md#contrast).
 
 ```ts theme
 import { ref, contrast } from "@refractkit/core";

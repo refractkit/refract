@@ -480,9 +480,9 @@ describe("docs:check page template and previews (step 270)", () => {
   const CONCEPT = (over = {}) => {
     const parts = {
       head: "# Page\n<!-- template: concept -->\n\nWhat it is, in one line.\n\nWhy it matters, in one sentence.\n\n",
-      example: THEMEBLOCK + "\n" + fence("txt preview=swatches", "--acme-color-brand-*") + "\n",
+      example: "## Quick start\n\n" + THEMEBLOCK + "\n" + fence("txt preview=swatches", "--acme-color-brand-*") + "\n",
       glance: "## At a glance\n\n| You write | You get | Level |\n| --- | --- | --- |\n| `a` | [one](#part) | Start |\n| `b` | [two](#part) | Start |\n\n",
-      part: "## Part\n\ntext\n\n",
+      part: "<!-- level: start personas=1 -->\n## Part\n\ntext\n\n",
       mistakes: "## Common mistakes\n\n### One\n\n" + fence("ts theme fails", BAD) + "\n" + fence("txt", 'theme.ts: error[shape.out-of-range] colors.brand: "6d28d9" is a hex colour without its #; write "#6d28d9"') + "\n### Two\n\n" + fence("ts theme fails", BAD) + "\n" + fence("txt", 'theme.ts: error[shape.out-of-range] colors.brand: "6d28d9" is a hex colour without its #; write "#6d28d9"') + "\n",
       related: "## Next steps\n\n- [A](a.md): why go to A.\n- [B](a.md): why go to B.\n\n### Reference\n\n- [C](a.md): what C holds.\n",
       ...over,
@@ -499,10 +499,10 @@ describe("docs:check page template and previews (step 270)", () => {
     miss({ head: "# Page\n<!-- template: concept -->\n\nWhat it is.\n\n" }, "opens with what it is");
     miss({ glance: "" }, "At a glance");
     miss({ glance: "## At a glance\n\n| You write | You get | Level |\n| --- | --- | --- |\n| `a` | [one](#nowhere) | Start |\n| `b` | [two](#nowhere) | Start |\n\n" }, "#nowhere");
-    miss({ example: THEMEBLOCK + "\n" }, "rendered preview");
+    miss({ example: "## Quick start\n\n" + THEMEBLOCK + "\n" }, "rendered preview");
     miss({ mistakes: "" }, "Common mistakes");
     // the intro ends at the first code block: a why paragraph after it does not count
-    miss({ head: "# Page\n<!-- template: concept -->\n\nWhat it is.\n\n", example: THEMEBLOCK + "\nWhy it matters, after the example.\n\n" + fence("txt preview=swatches", "--acme-color-brand-*") + "\n" }, "opens with what it is");
+    miss({ head: "# Page\n<!-- template: concept -->\n\nWhat it is.\n\n", example: "## Quick start\n\n" + THEMEBLOCK + "\nWhy it matters, after the example.\n\n" + fence("txt preview=swatches", "--acme-color-brand-*") + "\n" }, "opens with what it is");
     miss({ glance: "## At a glance\n\n| You write | You get |\n| --- | --- |\n| `a` | [one](#part) |\n| `b` | [two](#part) |\n\n" }, "Level column");
     miss({ glance: "## At a glance\n\n| You write | You get | Level |\n| --- | --- | --- |\n| `a` | [one](#part) | Expert |\n| `b` | [two](#part) | Start |\n\n" }, "not a level");
     miss({ related: "## Next steps\n\n- [A](a.md): why.\n" }, "Next steps lists 2 to 4 pages");
@@ -511,11 +511,32 @@ describe("docs:check page template and previews (step 270)", () => {
     miss({ related: "## Next steps\n\n- [A](a.md): why.\n- [B](a.md): why.\n\n**Next:** [A](a.md)\n" }, "no **Next:** line");
     miss({ related: "" }, "Next steps");
   });
+  it("a concept page is by feature: Quick start first, a level badge on each feature, no heading per reader level", () => {
+    const miss = (over, text) => { const r = check(CONCEPT(over)); assert.equal(r.code, 1, text); assert.ok(r.lines.some((l) => l.includes("  template  ") && l.includes(text)), `${text}\n${r.out}`); };
+    const ex = "## Quick start\n\n" + THEMEBLOCK + "\n" + fence("txt preview=swatches", "--acme-color-brand-*") + "\n";
+    miss({ example: ex.replace("## Quick start", "## Smallest example") }, "first ## heading is \"Quick start\"");
+    miss({ part: "## Part\n\ntext\n\n" }, 'the feature section "Part" has no level badge');
+    miss({ part: "" }, "at least one feature section");
+    miss({ part: "<!-- level: start personas=1 -->\n## Start\n\ntext\n\n" }, "groups a page by reader level");
+    miss({ part: "<!-- level: start personas=1 -->\n## Part\n\ntext\n\n<!-- level: start personas=1 -->\n## Unlisted\n\ntext\n\n" }, 'the feature "Unlisted" is in no At a glance row');
+    miss({ part: "<!-- level: start personas=1 -->\n## More\n\ntext\n\n" }, "move each item into the feature it belongs to");
+    // a task heading counts as the link to its feature; more than six features with no ### tasks is a page grouped by level
+    const six = Array.from({ length: 7 }, (_, i) => `<!-- level: start personas=1 -->\n## F${i}\n\ntext\n\n`).join("");
+    const sixGlance = "## At a glance\n\n| You write | You get | Level |\n| --- | --- | --- |\n" + Array.from({ length: 7 }, (_, i) => `| \`a${i}\` | [one](#f${i}) | Start |`).join("\n") + "\n\n";
+    miss({ part: six, glance: sixGlance }, "none has ### tasks");
+    const tasks = check(CONCEPT({ part: six.replace("## F0\n\ntext", "## F0\n\n### A task\n\ntext"), glance: sixGlance }));
+    assert.equal(tasks.code, 0, tasks.out);
+    const viaTask = check(CONCEPT({ part: "<!-- level: start personas=1 -->\n## Part\n\n### Do a thing\n\ntext\n\n", glance: "## At a glance\n\n| You write | You get | Level |\n| --- | --- | --- |\n| `a` | [one](#do-a-thing) | Start |\n| `b` | [two](#do-a-thing) | Start |\n\n" }));
+    assert.equal(viaTask.code, 0, viaTask.out);
+    // the same level may mark several features
+    const many = check(CONCEPT({ part: "<!-- level: start personas=1 -->\n## Part\n\ntext\n\n<!-- level: start personas=1 -->\n## Two\n\ntext\n\n", glance: "## At a glance\n\n| You write | You get | Level |\n| --- | --- | --- |\n| `a` | [one](#part) | Start |\n| `b` | [two](#two) | Start |\n\n" }));
+    assert.equal(many.code, 0, many.out);
+  });
   it("a callout is Note, Warning, Not built yet or Good to know", () => {
-    const r = check(CONCEPT({ part: "## Part\n\n> **Tip:** text\n\n" }));
+    const r = check(CONCEPT({ part: "<!-- level: start personas=1 -->\n## Part\n\n> **Tip:** text\n\n" }));
     assert.equal(r.code, 1);
     assert.ok(r.out.includes("callouts are Note, Warning, Not built yet or Good to know"), r.out);
-    const g = check(CONCEPT({ part: "## Part\n\n> **Good to know:** text\n\n" }));
+    const g = check(CONCEPT({ part: "<!-- level: start personas=1 -->\n## Part\n\n> **Good to know:** text\n\n" }));
     assert.ok(!g.out.includes("callouts are"), g.out);
   });
   it("a fails block must fail the build, and its message block must show what the build prints", () => {

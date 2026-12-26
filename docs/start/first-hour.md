@@ -263,7 +263,7 @@ Each axis value holds its own paint, its states included.
 
 ### A hover for any brand colour
 
-The solid hover above reads a fixed ladder step. A `shift` makes it follow the seed instead, and `apply` reads it as a
+The solid hover above reads a fixed ladder step. A `shift` makes it follow the seed instead, and `apply` reads it as a `shift` is one of the [functions](../reference/functions.md#shift).
 word:
 
 ```ts theme

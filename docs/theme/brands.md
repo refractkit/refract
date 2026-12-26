@@ -115,7 +115,7 @@ Write a seed, and the brand makes the rest.
 
 ### A new seed makes a whole palette
 
-When the theme's colour is a [ladder](../start/glossary.md#rule-glossary-ladder), a brand writes just a new seed and the whole ladder, `brand-50` to `brand-950`, is made again around it. The text colour on the brand, `brand.on`, is picked again between white and ink, so it stays readable. The button reads steps and the pick, never a hex, so it follows.
+When the theme's colour is a [ladder](../start/glossary.md#rule-glossary-ladder), a brand writes just a new seed and the whole ladder, `brand-50` to `brand-950`, is made again around it. The text colour on the brand, `brand.on`, is picked again between white and ink, so it stays readable. The button reads steps and the pick, never a hex, so it follows. `contrast` is one of the [colour functions](../reference/functions.md#contrast).
 
 ```ts theme
 import { ref, contrast } from "@refractkit/core";

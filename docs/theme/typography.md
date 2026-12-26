@@ -7,6 +7,8 @@ Write one base size and a ratio and get a whole scale of sizes, instead of choos
 
 **Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
 
+## Quick start
+
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
 
@@ -41,20 +43,16 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `fontSize: { base, scale }` | [steps `xs` to `2xl` from one base](#a-scale-from-one-base) | Generated |
 | `scale: 1.2` | [a ratio of your own](#a-scale-from-one-base) | Generated |
 | a role: `title: ref(...)` | [sizes and fonts named for their use](#roles) | Team |
-| `mixins` | [text styles a component pulls in](#text-styles) | Team |
+| `mixins` | [text styles a component pulls in](#text-styles-you-reuse) | Team |
 | `scale: { steps, anchor }` | [your own steps and anchor](#control-the-scale) | Advanced |
 | `rootSize`, `unit` | [other units](#units) | Advanced |
 | `modes: { density }` | [a size that changes by mode](#a-density-mode) | Advanced |
 | `brands` | [a brand with its own type](#brands-with-their-own-type) | Advanced |
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before.
+Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
-## Start
-
-You write every value. Nothing is generated.
-
-### A font, sizes and weights
+## A font, sizes and weights
 
 Write a family and the sizes you use. A number is px, and a size prints in `rem`, so 16 px is `1rem` and a visitor's larger browser font still scales it. `base` is the size with no name: it prints as `--acme-text`. Weights and line heights are plain numbers and print as written. Letter spacing is a number of `em`, and `textTransform` is a CSS word. Read them in your CSS: `font-family: var(--acme-font)`, `font-size: var(--acme-text-sm)`.
 
@@ -115,12 +113,12 @@ The faces are not in `theme.css`. The build writes them to `refract/fonts.css`, 
 
 To load it, import the file once, beside the theme's CSS: `import "@refract-theme/fonts.css";` (`refract init` adds the line for you once the theme has faces: run it again after you add them). The build copies no font files. A font from a loader (next/font, Fontsource) or a provider (Google Fonts) needs no face here: write `fontFamily: { sans: { var: "--font-inter" } }` to read the variable it sets.
 
+Also:
+
+- Faces in full: `fontFaces: { Inter: { faces: [{ src, weight: "100 900", style: "italic", preload: true }], fallback: { local: "Arial", sizeAdjust: "107%" } } }` writes a variable font, an italic, a preload entry for the manifest and a fallback face that keeps the page from jumping while the font loads.
+
 <!-- level: generated personas=2 -->
-## Generated
-
-You give a base. Refract makes the sizes.
-
-### A scale from one base
+## A scale from one base
 
 Give `fontSize` a `base` and a `scale`, and Refract makes the steps `xs` to `2xl` around it. `base` stays the size with no name, and `md` is the same size. The ratio is how much bigger each step is than the one below: `major-third` is 1.25. You can also write `minor-second`, `major-second`, `minor-third`, `perfect-fourth`, `augmented-fourth`, `perfect-fifth` or `golden`. Sizes are rounded to whole px. A number works as well as a name: `scale: 1.2` is your own ratio, and every step follows at the next build (`lg` is `1.1875rem`).
 
@@ -147,12 +145,51 @@ export default {
 }
 ```
 
+Also:
+
+- A live scale: `fontSize: { base: 16, scale: "major-third", live: true }` prints every step as an expression over `--acme-text-ratio` and `--acme-text-px`, so setting them in CSS resizes the steps with no build (see [live](../start/glossary.md#rule-glossary-live)). A live scale may not have a `modes` table on a mode a visitor can flip.
+
+> **Not built yet:** fluid sizes, `fluid: { to: "xl", base: 20 }` beside `base` and `scale`, are not built in this release: the build warns and skips the key.
+
+### Control the scale
+
+The full form of `scale` names the steps, says which one equals `base` (`anchor`) and how to round. A size you write beside the scale (`hero`) is a step of its own.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  typography: {
+    fontSize: {
+      base: 16,
+      scale: {
+        curve: "modular",
+        ratio: 1.2,
+        steps: ["2xs", "xs", "sm", "md", "lg", "xl"], // your own step names
+        anchor: "md", // the step that equals base
+        precision: 0, // round to whole px
+      },
+      hero: 72, // a step the scale does not make
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-text: 1rem;
+  --acme-text-2xs: 0.5625rem;
+  --acme-text-xs: 0.6875rem;
+  --acme-text-sm: 0.8125rem;
+  --acme-text-md: 1rem;
+  --acme-text-lg: 1.1875rem;
+  --acme-text-xl: 1.4375rem;
+  --acme-text-hero: 4.5rem;
+}
+```
+
 <!-- level: team personas=3,4 -->
-## Team
-
-The theme says what a size or a font is for, so a new person reads the use, not the step.
-
-### Roles
+## Roles
 
 A role is a name for a use that points at a step or a family. A change of mind then moves one line, not every component.
 
@@ -202,7 +239,12 @@ export default {
 
 To make titles bigger, change `title` to `ref("typography.fontSize.2xl")`; every use of `--acme-text-title` follows.
 
-### Text styles
+Also:
+
+- A size at a width: put the width on the part that reads the size (`at: { md: { css: { fontSize: ref("typography.fontSize.xl") } } }`, see [Breakpoints](breakpoints.md)). A token's own `at` prints a media block for its variable too: `display: { base: ref("typography.fontSize.xl"), at: { md: ref("typography.fontSize.2xl") } }`.
+
+<!-- level: team personas=3,4 -->
+## Text styles you reuse
 
 A text style, a [mixin](../start/glossary.md#rule-glossary-mixin), is a named bundle of type settings. A [component](../start/glossary.md#rule-glossary-component) pulls it in with `use`, and a style may use another; its own settings win.
 
@@ -243,47 +285,14 @@ The two components print the styles they use:
 
 The markup is `<h1 class="acme-headline">` and `<p class="acme-intro">`. The mixins print nothing of their own; only the components that use them do. `intro` took the family from `body` and the larger size from `lead`.
 
+Also:
+
+- A text style that changes at a width: a mixin takes `when: [{ if: { at: "md" }, css: { … } }]`.
+
 <!-- level: advanced personas=5,6 -->
-## Advanced
+## Units, modes and brands
 
-One theme serves several densities and brands, and you control the generated sizes.
-
-### Control the scale
-
-The full form of `scale` names the steps, says which one equals `base` (`anchor`) and how to round. A size you write beside the scale (`hero`) is a step of its own.
-
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  typography: {
-    fontSize: {
-      base: 16,
-      scale: {
-        curve: "modular",
-        ratio: 1.2,
-        steps: ["2xs", "xs", "sm", "md", "lg", "xl"], // your own step names
-        anchor: "md", // the step that equals base
-        precision: 0, // round to whole px
-      },
-      hero: 72, // a step the scale does not make
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-text: 1rem;
-  --acme-text-2xs: 0.5625rem;
-  --acme-text-xs: 0.6875rem;
-  --acme-text-sm: 0.8125rem;
-  --acme-text-md: 1rem;
-  --acme-text-lg: 1.1875rem;
-  --acme-text-xl: 1.4375rem;
-  --acme-text-hero: 4.5rem;
-}
-```
+Change the unit the sizes print in, re-value them under a mode, or give a brand its own type.
 
 ### Units
 
@@ -358,6 +367,10 @@ The rule for the compact values. The `--acme-density-…` lines are switches Ref
 
 Set `data-acme-density="compact"` on any element to use the compact values there.
 
+Also:
+
+- A single size on a mode of its own: `control: { base: ref("typography.fontSize.md"), modes: { size: { sm: ref("typography.fontSize.sm"), lg: ref("typography.fontSize.lg") } } }` (the mode `size` is registered in `modes`, with `default: "md"`).
+
 ### Brands with their own type
 
 A brand changes values only. A new ratio makes every step again, and every role that reads a step follows.
@@ -401,17 +414,6 @@ The rule for the brand:
 Set `data-acme-brand="editorial"` on any element to use the brand there.
 
 Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes these tokens. A [child theme](child-themes.md) states only the type it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
-
-## More
-
-What this page leaves out:
-
-- A live scale: `fontSize: { base: 16, scale: "major-third", live: true }` prints every step as an expression over `--acme-text-ratio` and `--acme-text-px`, so setting them in CSS resizes the steps with no build (see [live](../start/glossary.md#rule-glossary-live)). A live scale may not have a `modes` table on a mode a visitor can flip.
-- Faces in full: `fontFaces: { Inter: { faces: [{ src, weight: "100 900", style: "italic", preload: true }], fallback: { local: "Arial", sizeAdjust: "107%" } } }` writes a variable font, an italic, a preload entry for the manifest and a fallback face that keeps the page from jumping while the font loads.
-- A text style that changes at a width: a mixin takes `when: [{ if: { at: "md" }, css: { … } }]`.
-- A size at a width: put the width on the part that reads the size (`at: { md: { css: { fontSize: ref("typography.fontSize.xl") } } }`, see [Breakpoints](breakpoints.md)). A token's own `at` prints a media block for its variable too: `display: { base: ref("typography.fontSize.xl"), at: { md: ref("typography.fontSize.2xl") } }`.
-- Fluid sizes, `fluid: { to: "xl", base: 20 }` beside `base` and `scale`, are not built in this release: the build warns and skips the key.
-- A single size on a mode of its own: `control: { base: ref("typography.fontSize.md"), modes: { size: { sm: ref("typography.fontSize.sm"), lg: ref("typography.fontSize.lg") } } }` (the mode `size` is registered in `modes`, with `default: "md"`).
 
 ## Common mistakes
 

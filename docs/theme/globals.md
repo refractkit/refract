@@ -200,7 +200,7 @@ a:where(:focus-visible) {
 
 ### Text styles on headings
 
-An element takes a [mixin](../start/glossary.md#rule-glossary-mixin) with `use`, so headings and body text read the text styles you named in [Typography](typography.md#team). The element's `use` wins over the reset's size for the same property, and the element's own `css` wins over its mixins: `h2` asks for the regular weight where the heading style is semibold. A property the mixin does not set keeps the reset's value, as `h3` would keep its size.
+An element takes a [mixin](../start/glossary.md#rule-glossary-mixin) with `use`, so headings and body text read the text styles you named in [Typography](typography.md#text-styles-you-reuse). The element's `use` wins over the reset's size for the same property, and the element's own `css` wins over its mixins: `h2` asks for the regular weight where the heading style is semibold. A property the mixin does not set keeps the reset's value, as `h3` would keep its size.
 
 ```ts theme
 import { ref } from "@refractkit/core";

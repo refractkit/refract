@@ -17,7 +17,7 @@ Every page of [Writing a theme](../theme/README.md) is cut into four levels ([th
 
 You work alone, on small projects, and want them to look consistent without much effort: one small file, nothing else to learn.
 
-- **Read:** the **Start** level of six pages, in this order: [Anatomy](../theme/anatomy.md), [Colors](../theme/colors.md#start), [Typography](../theme/typography.md#start), [Layout](../theme/layout.md#start), [Modes](../theme/modes.md#start) (light and dark) and [Components](../theme/components.md#start). That is a theme. When you need more, take the other pages in the [page list](../theme/README.md#the-pages) at their Start level. [Utilities](../theme/utilities.md#start) and [Presets](../theme/presets.md#start) describe what is not built in this release.
+- **Read:** the sections with the Start badge of six pages, in this order: [Anatomy](../theme/anatomy.md), [Colors](../theme/colors.md), [Typography](../theme/typography.md), [Layout](../theme/layout.md), [Modes](../theme/modes.md#start) (light and dark) and [Components](../theme/components.md#start). Each page's At a glance table shows the level of every section. That is a theme. When you need more, take the other pages in the [page list](../theme/README.md#the-pages) at their Start sections. [Utilities](../theme/utilities.md#start) and [Presets](../theme/presets.md#start) describe what is not built in this release.
 - **You end with:** a `theme.ts` of plain values that prints CSS variables.
 - **Commands:**
 
@@ -32,7 +32,7 @@ npx refract build
 
 You want a bigger system than you have time to write, and a few seeds to start from.
 
-- **Read:** **Start** and **Generated** of each page that has a Generated level, beginning with [Colors](../theme/colors.md#generated) (a palette from one seed), [Typography](../theme/typography.md#generated) (a scale of sizes) and [Layout](../theme/layout.md#generated) (a spacing scale, columns). The [page list](../theme/README.md#the-pages) has the rest.
+- **Read:** The Start and Generated sections of each page, beginning with [Colors](../theme/colors.md#a-palette-from-a-seed) (a palette from one seed), [Typography](../theme/typography.md#a-scale-from-one-base) (a scale of sizes) and [Layout](../theme/layout.md#spacing) (a spacing scale, columns). The [page list](../theme/README.md#the-pages) has the rest.
 - **You end with:** a theme of a dozen seeds that prints whole palettes, scales and a grid, and changes everywhere when a seed does.
 - **Commands:**
 
@@ -46,7 +46,7 @@ npx @refractkit/core init --starter
 
 You ship fast and want the knowledge in the theme, not in people: values named for what they are for.
 
-- **Read:** **Team** on [Colors](../theme/colors.md#team) (roles, readable text, dark values), [Typography](../theme/typography.md#team), [Layout](../theme/layout.md#team), [Modes](../theme/modes.md#team), [Components](../theme/components.md#team) (choices as attributes) and [Build config](../theme/build-config.md#team) (a file per component, a size budget, a check in CI). Read the levels before each too: Team uses what they show. The other pages follow in the [page list](../theme/README.md#the-pages).
+- **Read:** The Team sections of [Colors](../theme/colors.md#roles) (roles, readable text, dark values), [Typography](../theme/typography.md#roles), [Layout](../theme/layout.md#roles), [Modes](../theme/modes.md#team), [Components](../theme/components.md#team) (choices as attributes) and [Build config](../theme/build-config.md#team) (a file per component, a size budget, a check in CI). Read the Start and Generated sections of each page too: Team uses what they show. The other pages follow in the [page list](../theme/README.md#the-pages).
 - **You end with:** a theme where every colour, size and gap has a name that says its use, so a new person changes one line and the rest follows.
 - **Commands:**
 
@@ -76,7 +76,7 @@ npx refract export dtcg
 
 Your source of truth is outside the code, in Figma or another design tool, and it feeds several products and platforms. Its tokens come in, are checked, and the theme goes out to many formats.
 
-- **Read:** [DTCG import and export](../adapters/dtcg/export.md) first: [DTCG](../adapters/dtcg/export.md) is the design-tokens file format, and it is how your design tool's tokens reach Refract. Then **Advanced** on the pages your tokens touch, after the levels before them: [Colors](../theme/colors.md#advanced), [Typography](../theme/typography.md#advanced), [Layout](../theme/layout.md#advanced), [Modes](../theme/modes.md#advanced), [Components](../theme/components.md#advanced), [Brands](../theme/brands.md#advanced) (the three ways to print a brand, brands at run time) and [Build config](../theme/build-config.md#advanced) (several themes, a shared or published output). The rest of the [page list](../theme/README.md#the-pages) follows, as you need it.
+- **Read:** [DTCG import and export](../adapters/dtcg/export.md) first: [DTCG](../adapters/dtcg/export.md) is the design-tokens file format, and it is how your design tool's tokens reach Refract. Then the Advanced sections of the pages your tokens touch, after the sections before them: [Colors](../theme/colors.md#modes-and-brands), [Typography](../theme/typography.md#units-modes-and-brands), [Layout](../theme/layout.md#units-modes-and-brands), [Modes](../theme/modes.md#advanced), [Components](../theme/components.md#advanced), [Brands](../theme/brands.md#advanced) (the three ways to print a brand, brands at run time) and [Build config](../theme/build-config.md#advanced) (several themes, a shared or published output). The rest of the [page list](../theme/README.md#the-pages) follows, as you need it.
 - **You end with:** a [raw theme](../adapters/every-build.md#rule-file-raw) (the theme as plain data) imported from your design tool's tokens, checked, and exported to every format your products use. The levels tell you what an import gives you and what you still map by hand: your design tool's names against the theme's keys, and its modes against `modes` and `brands`.
 - **Commands:**
 

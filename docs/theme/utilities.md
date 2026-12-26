@@ -80,7 +80,7 @@ The `hover:` word became a rule of its own, in the layer of the interactive stat
 
 ### Words with no token
 
-Some words need no token: a keyword (`flex`, `w-full`), a name from a size you declared (`max-w-page` reads `layout.sizes.page`), and a value of your own in square brackets (`px-[10px]`). A minus in front makes a negative margin, `-mt-xs`. The words that read a token start with the property: `p`, `m` and `gap` for spacing, `bg` and `text` for colours, `text` and `font` for type, `rounded` for radii and `shadow` for shadows.
+Some words need no token: a keyword (`flex`, `w-full`), a name from a size you declared (`max-w-page` reads `layout.sizes.page`), and a value of your own in square brackets (`px-[10px]`). A minus in front makes a negative margin, `-mt-xs`. The words that read a token start with the property: `p`, `m` and `gap` for spacing, `bg` and `text` for colours, `text` and `font` for type, `rounded` for radii and `shadow` for shadows. The `alpha` in the example below is one of the [functions](../reference/functions.md#alpha).
 
 ```ts theme
 import { alpha } from "@refractkit/core";

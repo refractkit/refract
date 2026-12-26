@@ -83,7 +83,8 @@ const refStrings = (v) => {
   if (v && typeof v === "object") {
     const k = Object.keys(v);
     if (k.length === 1 && k[0] === "ref" && typeof v.ref === "string") return `{${v.ref}}`;
-    return Object.fromEntries(k.map((x) => [x, refStrings(v[x])]));
+    // the backgrounds in a contrast's `over` are `{ ref }` entries in JSON (the library has no string form there)
+    return Object.fromEntries(k.map((x) => [x, x === "over" && Array.isArray(v[x]) ? v[x] : refStrings(v[x])]));
   }
   return v;
 };

@@ -3,9 +3,11 @@
 
 The colours of your theme, as CSS [variables](../start/glossary.md#rule-glossary-token) your whole app reads.
 
-Write one seed colour and get a full palette, shades 50 to 950, instead of choosing eleven hex values by hand. Give any colour a light and a dark value as a pair, and change the seed later: every shade and role that reads it follows at the next build.
+Give one brand colour and get a full palette, light and dark values and readable text colours, worked out at build time. Change the seed and every shade and role that reads it follows: no hex values copied by hand, no dark-mode overrides to keep in sync.
 
 **Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
+
+## Quick start
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -14,6 +16,8 @@ export default {
   colors: {
     // one seed makes brand.50 to brand.950
     brand: { ladder: "#6d28d9" },
+
+    text: "#111827",
 
     // [light, dark]
     surface: ["#ffffff", "#111827"],
@@ -24,6 +28,7 @@ export default {
 ```txt preview=swatches caption="the brand ladder from one seed, and a light and dark pair"
 --acme-color-brand
 --acme-color-brand-*
+--acme-color-text
 --acme-color-surface
 ```
 
@@ -35,46 +40,26 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 
 | You write | You get | Level |
 | --- | --- | --- |
-| `brand: "#6d28d9"` | [one variable](#one-colour) | Start |
-| `sand: { 50: …, 500: … }` | [a palette you write out yourself](#more-colours-and-a-palette-of-your-own) | Start |
-| `surface: [light, dark]` | [a light and a dark value](#light-and-dark) | Start |
-| `ladder` | [shades 50 to 950 from one seed](#a-palette-from-one-seed) | Generated |
+| `text: "#111827"` | [one colour variable](#one-colour) | Start |
+| `sand: { 50: …, 500: … }` | [a palette you write out shade by shade](#a-palette-written-shade-by-shade) | Start |
+| `surface: [light, dark]` | [a colour per mode](#light-and-dark) | Start |
+| `brand: { ladder: seed }` | [a palette, shades 50 to 950](#a-palette-from-a-seed) | Generated |
 | `harmony` | [a second palette with the hue turned](#related-hues) | Generated |
-| `alpha`, `shift`, `adjust` | [a colour made from another](#colours-made-from-colours) | Generated |
-| `palette` and roles | [colours named for their use, with a readable text colour](#roles) | Team |
-| `ladder: { labels, anchor }` | [only the shades you want, a fixed anchor](#control-the-ladder) | Advanced |
-| `modes` on a group | [all of a group's dark values in one place](#a-groups-values-per-mode) | Advanced |
-| `modes: { tone }` | [a mode of your own](#a-mode-of-your-own) | Advanced |
-| `brands` | [a few values switched by one attribute](#brands-on-one-page) | Advanced |
+| `alpha`, `shift`, `adjust` | [a colour made from another](#colours-from-colours) | Generated |
+| `palette` and roles | [colours named for their use](#roles) | Team |
+| `modes`, `brands` | [a mode of your own, a few values switched by one attribute](#modes-and-brands) | Advanced |
+| `labels`, `anchor`, `at`, `curve`, `live: true` | [control over the generated steps](#control-the-steps) | Advanced |
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before.
+Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
-## Start
+## One colour
 
-You write the colours. Nothing is generated.
+Write a colour under `colors`; it prints as one variable, as `oklch()` whatever you wrote.
 
-### One colour
+### A palette written shade by shade
 
-Write a colour under `colors`; it prints as one variable. The build prints every colour as `oklch()`.
-
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: { brand: "#6d28d9" },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-color-brand: oklch(0.4907 0.2412 292.5809);
-}
-```
-
-### More colours and a palette of your own
-
-Add more colours. A group of numbered shades is a palette you write out yourself, and each shade is its own variable (`--acme-color-sand-500`).
+A group of numbered shades is a palette you write out yourself, and each shade is its own variable (`--acme-color-sand-500`). A colour can be written with a plain name too.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -97,10 +82,10 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-
 ```txt preview=swatches caption="plain colours and a palette written out"
 --acme-color-*
 ```
+
 ```css output
 :root {
   --acme-color-brand: oklch(0.4907 0.2412 292.5809);
@@ -116,7 +101,8 @@ export default {
 }
 ```
 
-### Light and dark
+<!-- level: start personas=1 -->
+## Light and dark
 
 A [pair](../start/glossary.md#rule-glossary-pair) gives a colour one value for light and one for dark, and the page follows the visitor's system setting.
 
@@ -172,20 +158,101 @@ Set `data-acme-theme` to `light` or `dark` on any element to choose for that par
 </section>
 ```
 
+### A group's dark values in one place
+
+A `modes` table gives a group other values for a [mode](../start/glossary.md#rule-glossary-mode); `theme` has `dark`, and one table keeps all of a group's dark values together. It prints the same dark block as a pair.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    // a group's dark values, all in one place
+    muted: {
+      base: "#f3f4f6",
+      text: "#4b5563",
+      modes: { theme: { dark: { base: "#1f2937", text: "#9ca3af" } } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
 <!-- level: generated personas=2 -->
-## Generated
+## A palette from a seed
 
-You give a seed. Refract makes the rest.
+Give `ladder` a seed and Refract makes the [ladder](../start/glossary.md#rule-glossary-ladder): the [shades](../start/glossary.md#rule-glossary-shade) `brand.50` to `brand.950`, instead of eleven hex values chosen by hand.
 
-### A palette from one seed
+### Generate a palette
 
-Give `ladder` a seed and Refract makes the [ladder](../start/glossary.md#rule-glossary-ladder): the [shades](../start/glossary.md#rule-glossary-shade) `brand.50` to `brand.950`. The example at the top of this page is one: `brand: { ladder: "#6d28d9" }`, with the seed as the shade nearest its own lightness. The seed can be hex, `rgb()`, `hsl()` or `oklch()`.
+`brand: { ladder: "#6d28d9" }` makes `brand.50` to `brand.950`, with the seed as the shade nearest its own lightness. The seed can be hex, `rgb()`, `hsl()` or `oklch()`.
 
 > **Note:** The build may print a note that some of the lightest and darkest shades were fitted to what screens can show. That is expected.
 
-### Related hues
+> **Warning:** A seed is written once: `ladder` and `base` together are an error. Write `ladder: <seed>` alone, or `base: <seed>` with `ladder: true`; a ladder that takes options, such as `ladder: { labels: [...] }`, keeps its seed in `base`.
 
-`harmony` adds palettes with the hue turned. `complement` makes one, turned 180 degrees; the other four schemes make two or three. When the source is a ladder, each new palette is a full ladder of shades, named after its source.
+### A different seed in dark
+
+Give the seed a light and a dark value as a pair, `ladder: [light, dark]`, and the palette is made again for dark. The general form puts the seed for one value of a [mode](../start/glossary.md#rule-glossary-mode) under `modes.<mode>.<value>`, as `accent` does.
+
+A dark seed is usually much lighter than the light one, so the build notes `value.far-seed` for a pair: the dark seed takes the step nearest its lightness (here 400), and roles that read the lighter steps are squeezed. That is expected. To keep the roles on their steps, write the dark entry with an `anchor`, as `accent` does; [A seed far from the middle](brands.md#a-seed-far-from-the-middle) shows the same fix on a brand.
+
+```ts theme
+import { adjust } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    // [light seed, dark seed]
+    primary: { ladder: ["#6d28d9", "#a78bfa"] },
+
+    // a palette from another colour (below): it follows primary's light and dark
+    secondary: { ladder: adjust("colors.primary", { c: 0.3 }) },
+
+    // the general form: a seed for one value of a mode, kept on its step
+    accent: {
+      ladder: "#16a34a",
+      modes: { theme: { dark: { base: "#4ade80", ladder: { anchor: 400 } } } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+### A palette from another colour
+
+The seed can be another colour: `ref("colors.primary")`, `"{colors.primary}"` in JSON, or a function, as `secondary` does above (a palette with less chroma). The palette follows that colour's light and dark values by itself, so it is made again for dark with no entry of its own. A shade is a token too, so `ref("colors.primary.200")` reads one ([Colours from colours](#colours-from-colours)).
+
+### Control the steps
+
+`labels` makes only the shades you list, and `anchor` says which shade the seed is. The base variable, `--acme-color-brand`, is still printed.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    // fewer shades: only these five are made
+    brand: { base: "#6d28d9", ladder: { labels: [100, 300, 500, 700, 900] } },
+
+    // a fixed anchor: the seed is blue.500, whatever its lightness
+    blue: { base: "#2563eb", ladder: { anchor: 500 } },
+  },
+} satisfies RawThemeInput;
+```
+
+Three more controls, without an example each:
+
+- `ladder: { at: { 50: "#f0fdfa", 100: { l: 95 } } }` pins single shades: a colour fixes one, `{ l: 95 }` adjusts it.
+- `ladder: { curve: "linear", labels: [100, 500, 900] }` makes the older, evenly stepped ladder.
+- `brand: { ladder: "#0d9488", live: true }`, with `live` beside `ladder`, prints shades that follow a variable you set in CSS (see [live](../start/glossary.md#rule-glossary-live)).
+
+<!-- level: generated personas=2 -->
+## Related hues
+
+`harmony` adds palettes with the hue turned, so a second brand colour is worked out and not picked by eye.
+
+### Generate complementary colours
+
+`complement` makes one palette, turned 180 degrees. When the source is a ladder, each new palette is a full ladder of shades, named after its source.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -231,7 +298,9 @@ export default {
 }
 ```
 
-All five schemes, with the names they give and how far each turns the hue:
+### All five schemes
+
+Five schemes in all, each with the names it gives and how far it turns the hue:
 
 | Scheme | Palettes it adds | Names | Hue turn |
 |---|---|---|---|
@@ -247,9 +316,14 @@ colors.brand complement analogous split-complement triadic tetradic
 
 To name the palettes yourself, write the scheme as a key and list one name per palette: `harmony: { triadic: ["violet", "amber"] }` makes `brand-violet` and `brand-amber`. The list is as long as the scheme.
 
-### Colours made from colours
+<!-- level: generated personas=2 -->
+## Colours from colours
 
-`alpha`, `shift` and `adjust` make a colour from another, so a change of the brand colour reaches them at the next build.
+A colour can be made from another, so a change of the brand colour reaches it at the next build. [Functions](../reference/functions.md) lists every one, with its options and ranges.
+
+### Lighter, darker, see-through
+
+`alpha` sets the opacity, `shift` moves the lightness by points and `adjust` changes the lightness, chroma or hue.
 
 ```ts theme
 import { alpha, shift, adjust } from "@refractkit/core";
@@ -281,14 +355,69 @@ export default {
 }
 ```
 
+### Pick from a shade, and the mode follows
+
+A path can name a shade: `ref("colors.primary.700")` reads it, and `adjust("colors.primary.200", { c: 0.5 })` changes it. A reference follows the modes by itself: `shift("colors.surface", -10)` has a light value and a dark value because `surface` does. There is no way to name one mode's value ("surface as it is in dark"); write the dark value you want as its own colour.
+
+```ts theme
+import { ref, adjust, shift } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    primary: { 200: "#ddd6fe", 700: "#6d28d9" },
+    surface: ["#ffffff", "#111827"],
+
+    link: ref("colors.primary.700"), // a shade
+    "primary-soft": adjust("colors.primary.200", { c: 0.5 }), // a shade, changed
+    "surface-raised": shift("colors.surface", -10), // follows the modes by itself
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-color-primary-200: oklch(0.8943 0.0549 293.2829);
+  --acme-color-primary-700: oklch(0.4907 0.2412 292.5809);
+  --acme-color-surface: oklch(1 0 0);
+  --acme-color-link: var(--acme-color-primary-700);
+  --acme-color-primary-soft: oklch(0.8943 0.0274 293.2829);
+  --acme-color-surface-raised: oklch(0.9 0 0);
+  --acme-theme-light: initial;
+  --acme-theme-dark: var(--_,);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:where([data-acme-theme])) {
+    --acme-color-surface: oklch(0.2101 0.0318 264.6645);
+    --acme-color-surface-raised: oklch(0.1101 0.0318 264.6645);
+    --acme-theme-light: var(--_,);
+    --acme-theme-dark: initial;
+    color-scheme: dark;
+  }
+}
+```
+
+Every function, with its options and ranges: [Functions](../reference/functions.md).
+
 <!-- level: team personas=3,4 -->
-## Team
+## Roles
 
-The theme says what a colour is for, so a new person reads the use, not the shade.
+A role names a colour by its use, so a new person reads `accent.hover`, not a shade. It names its [palette](../start/glossary.md#rule-glossary-palette) once, and each key is a shade of it.
 
-### Roles
+### Anatomy of a role
 
-A role names a colour by its use, so a new person reads `accent.hover`, not a shade. It names its [palette](../start/glossary.md#rule-glossary-palette) once, each number is a shade, a pair gives a dark value, and `contrast` picks the more readable text colour over the role.
+Only `palette` and `base` are special; every other key is a name you pick, and `hover`, `subtle` and `on` are conventions, not keywords.
+
+| Part | What it gives | Example |
+| --- | --- | --- |
+| `palette` | the palette the numbers come from (special) | `palette: "violet"` |
+| `base` | the role's own variable, `--acme-color-accent` (special) | `base: 600` |
+| any other name | `--acme-color-accent-<name>`; `hover`, `subtle`, `text` and `on` are the usual ones | `banana: 200` |
+
+A value is a shade number, a `[light, dark]` pair of shade numbers or colours, a colour, a `ref()` or a function ([Functions](../reference/functions.md)).
+
 
 ```ts theme
 import { ref, contrast } from "@refractkit/core";
@@ -297,30 +426,27 @@ import type { RawThemeInput } from "@refractkit/core";
 export default {
   colors: {
     // a palette written out (a seed with `ladder` works the same)
-    violet: { 100: "#ede9fe", 300: "#c4b5fd", 600: "#7c3aed", 700: "#6d28d9" },
+    violet: { 100: "#ede9fe", 200: "#ddd6fe", 300: "#c4b5fd", 600: "#7c3aed", 700: "#6d28d9" },
     white: "#ffffff",
     ink: "#0a0a0a",
 
-    // a role names its palette once; a number is that palette's shade
     accent: {
-      palette: "violet",
-      base: 600,
-      hover: 700,
+      palette: "violet", // special: the palette the numbers come from
+      base: 600, // special: the role's own variable
+      hover: 700, // a name you pick, a shade of the palette
       subtle: 100,
+      banana: 200, // any name works
       text: [700, 300], // a pair: light, dark
-      on: contrast("colors.accent", [ref("colors.white"), ref("colors.ink")]), // the more readable text colour over it
+      on: contrast("colors.accent", [ref("colors.white"), ref("colors.ink")]), // a function
     },
   },
 } satisfies RawThemeInput;
 ```
 
-```txt preview=swatches caption="the role and its shades"
---acme-color-accent*
-```
-
 ```css output
 :root {
   --acme-color-violet-100: oklch(0.9433 0.0284 294.5878);
+  --acme-color-violet-200: oklch(0.8943 0.0549 293.2829);
   --acme-color-violet-300: oklch(0.8112 0.1013 293.5712);
   --acme-color-violet-600: oklch(0.5413 0.2466 293.009);
   --acme-color-violet-700: oklch(0.4907 0.2412 292.5809);
@@ -329,6 +455,7 @@ export default {
   --acme-color-accent: var(--acme-color-violet-600);
   --acme-color-accent-hover: var(--acme-color-violet-700);
   --acme-color-accent-subtle: var(--acme-color-violet-100);
+  --acme-color-accent-banana: var(--acme-color-violet-200);
   --acme-color-accent-text: var(--acme-color-violet-700);
   --acme-color-accent-on: oklch(1 0 0);
   --acme-theme-light: initial;
@@ -346,98 +473,24 @@ export default {
 }
 ```
 
-> **Note:** The `--acme-theme-…` lines are the same switches as before.
-
 To move the role to another palette, add `blue: { ladder: "#2563eb" }` to `colors` and change `palette: "violet"` to `palette: "blue"`; every line of the role follows. A [brand](brands.md) or a [child theme](child-themes.md) can do the same.
 
+### Readable text on a role
+
+```txt
+on: contrast("colors.accent", [ref("colors.white"), ref("colors.ink")])
+```
+
+`contrast` picks the more readable of two or more colours over the role, in each mode, so `on` is chosen by the build and not by eye: in the role above it gave white on `violet-600`. It is a convention for the text colour over the role; the example's `on` is the one to copy. [Functions › contrast](../reference/functions.md#contrast) has the options: a list of backgrounds, the APCA method, and what the build says when no candidate reads well.
+
 <!-- level: advanced personas=5,6 -->
-## Advanced
+## Modes and brands
 
-One theme serves several modes and brands, and you control the generated parts.
-
-### Control the ladder
-
-`labels` makes only the shades you list, and `anchor` says which shade the seed is.
-
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: {
-    // fewer shades: only these five are made
-    brand: { base: "#6d28d9", ladder: { labels: [100, 300, 500, 700, 900] } },
-
-    // a fixed anchor: the seed is blue.500, whatever its lightness
-    blue: { base: "#2563eb", ladder: { anchor: 500 } },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-color-brand: oklch(0.4907 0.2412 292.5809);
-  --acme-color-brand-100: oklch(0.9462 0.028 292.5809);
-  --acme-color-brand-300: oklch(0.8263 0.095 292.5809);
-  --acme-color-brand-500: oklch(0.6537 0.2034 292.5809);
-  --acme-color-brand-700: oklch(0.4907 0.2412 292.5809);
-  --acme-color-brand-900: oklch(0.3169 0.1765 292.5809);
-  --acme-color-blue: oklch(0.5461 0.2152 262.8809);
-  --acme-color-blue-50: oklch(0.975 0.0117 262.8809);
-  --acme-color-blue-100: oklch(0.9366 0.0302 262.8809);
-  --acme-color-blue-200: oklch(0.8662 0.0654 262.8809);
-  --acme-color-blue-300: oklch(0.7766 0.1132 262.8809);
-  --acme-color-blue-400: oklch(0.6614 0.1795 262.8809);
-  --acme-color-blue-500: oklch(0.5461 0.2152 262.8809);
-  --acme-color-blue-600: oklch(0.4768 0.2152 262.8809);
-  --acme-color-blue-700: oklch(0.4151 0.2067 262.8809);
-  --acme-color-blue-800: oklch(0.3534 0.176 262.8809);
-  --acme-color-blue-900: oklch(0.2917 0.1453 262.8809);
-  --acme-color-blue-950: oklch(0.23 0.1146 262.8809);
-}
-```
-
-### A group's values per mode
-
-A `modes` table gives a group other values for a [mode](../start/glossary.md#rule-glossary-mode); `theme` has `dark`, and one table keeps all of a group's dark values in one place.
-
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: {
-    // a group's dark values, all in one place
-    muted: {
-      base: "#f3f4f6",
-      text: "#4b5563",
-      modes: { theme: { dark: { base: "#1f2937", text: "#9ca3af" } } },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-color-muted: oklch(0.967 0.0029 264.5419);
-  --acme-color-muted-text: oklch(0.4461 0.0263 256.8018);
-  --acme-theme-light: initial;
-  --acme-theme-dark: var(--_,);
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not(:where([data-acme-theme])) {
-    --acme-color-muted: oklch(0.2781 0.0296 256.848);
-    --acme-color-muted-text: oklch(0.7137 0.0192 261.3246);
-    --acme-theme-light: var(--_,);
-    --acme-theme-dark: initial;
-    color-scheme: dark;
-  }
-}
-```
+One theme serves several modes and brands: a mode switches values by an attribute on any element, and a brand changes the seeds.
 
 ### A mode of your own
 
-Name a mode of your own, here `tone`, and give a colour its values for each; the base values are the default.
+Name a mode of your own, here `tone`, and give a colour its values for each; the base values are the default. A third `theme` value (such as `dim`) also needs the mode declared, with a `scheme` that says whether it is light or dark; see [Modes](modes.md#a-third-theme-value).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -475,21 +528,11 @@ export default {
 }
 ```
 
-Set the mode on any element:
-
-```html preview caption="the default fill and the danger tone"
-<button
-  style="background: var(--acme-color-fill);
-         color: var(--acme-color-fill-on); padding: 8px 16px">Save</button>
-<button
-  data-acme-tone="danger"
-  style="background: var(--acme-color-fill);
-         color: var(--acme-color-fill-on); padding: 8px 16px">Delete</button>
-```
+Set the mode on any element: `data-acme-tone="danger"`.
 
 ### Brands on one page
 
-A brand changes values only. A new seed makes its whole ladder again, and every role that reads the seed follows.
+A brand changes values only. A new seed makes its whole ladder again, and every role that reads the seed follows. A brand whose seed is far from the middle keeps the roles that read shades readable with an `anchor` ([A seed far from the middle](brands.md#a-seed-far-from-the-middle)).
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -529,32 +572,13 @@ export default {
 }
 ```
 
-Set the brand on any element:
-
-```html preview caption="an element in the ocean brand"
-<section
-  data-acme-brand="ocean"
-  style="background: var(--acme-color-accent);
-         color: #ffffff; padding: 12px 16px">
-  <p>Ocean blue here.</p>
-</section>
-```
+Set the brand on any element: `data-acme-brand="ocean"`.
 
 Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
-## More
-
-What this page leaves out:
-
-- Live seeds: `live: true` on a ladder prints shades that follow a variable you set in CSS (see [live](../start/glossary.md#rule-glossary-live)).
-- Pins: `ladder: { at: { 50: "#f0fdfa", 100: { l: 95 } } }` fixes or adjusts single shades.
-- The `linear` curve: `ladder: { curve: "linear", labels: [100, 500, 900] }` makes the older, evenly stepped ladder.
-- A third `theme` value (such as `dim`) with its own `modes` entry.
-- Re-anchored brands: a brand that moves a far seed's `anchor`, so the roles that read shades stay readable.
-
 ## Common mistakes
 
-The build stops with a message that names the key and says what to write instead. These are the four people meet first; your editor may flag some of them before the build does. Each line shows the message the build prints, without the theme's name.
+The build stops with a message that names the key and says what to write instead. Your editor may flag some of them before the build does. Each line shows the message the build prints, without the theme's name.
 
 ### A hex colour without its `#`
 
@@ -595,18 +619,16 @@ export default {
 theme.ts: error[shape.wrong-form] colors.surface: a light/dark pair has two values, got 3; write both ([light, dark]), or put the values in a modes table (modes: { theme: { dark: … } })
 ```
 
-### The spelling `colour`
-
-The key is `colors`; the build says so.
+### A seed and a base together
 
 ```ts theme fails
 export default {
-  colour: { brand: "#6d28d9" },
+  colors: { brand: { base: "#6d28d9", ladder: ["#6d28d9", "#a78bfa"] } },
 };
 ```
 
 ```txt
-theme.ts: error[shape.unknown-key] colour: unknown key in the top level; did you mean "colors"?
+theme.ts: error[build.generator-invalid] colors.brand.ladder: ladder and base both give the value; write ladder: <seed> alone, or base: <seed> with ladder: true
 ```
 
 ## Next steps
