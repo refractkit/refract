@@ -147,7 +147,7 @@ derivations: derivations.js, 20696 bytes (7596 gzip)
 css: 2.9 kB, 0.7 kB gzip, 0.6 kB brotli, 7 rules
 floor (Refract's output): Chrome 111, Safari 15.4, Firefox 113
 token types: theme.tokens.d.ts
-wrote 14 files to ./refract (153 ms)
+wrote 13 files to ./refract (153 ms)
 variable names: npx refract check --list=variables (or "tokens" in ./refract/manifest.json)
 0 errors, 3 notes
 ```
@@ -179,7 +179,7 @@ refract 0.2.0 build  theme.ts → ./refract  (no config file: defaults)
       colors.brand.200 and 4 more); expected for a ladder's lightest and darkest steps
       (`refract check --list=mapped` to show)
 
-  Done  wrote 14 files in 157 ms · 0 errors · 2 notes
+  Done  wrote 13 files in 157 ms · 0 errors · 2 notes
         variable names → npx refract check --list=variables (or "tokens" in ./refract/manifest.json)
 ```
 
@@ -246,7 +246,7 @@ In the line form a watch prints one line per event, on stdout; the messages of a
 The first line is the first build, the second says what is watched (the theme and how many files in all), and each change prints the file that changed and what was written (`no changes` when the output is the same). When a run leaves tokens out of the CSS the `tokens: 3 of 17 printed …` line follows the first run and again when the set changes. An invalid edit prints the error line and its messages, and the folder keeps the last good output. The terminal form is [below](#rule-output-forms).
 
 <a id="rule-watch-redirect"></a>
-Do not send a watch's output into a file of the project (`refract build --watch > watch.log`): each write of the log is a changed file the scan reads, and the watch rebuilds again. Write the log outside the project, or into a folder the scan leaves out. <!-- PENDING-289: the watch will ignore the file its own output is redirected to -->
+A log you redirect into the project (`refract build --watch > watch.log`) does not loop: the watch ignores the file its own output goes to, and a run that only a text file of the content scan started and that changes nothing prints nothing, so a log piped through `tee` into the project is quiet too.
 
 <a id="rule-build-check"></a>
 `--check`: write nothing, and exit 1 when the files on disk differ from what a build would write. It is for a team that
@@ -312,7 +312,7 @@ app.css:1:14: warning[check.unknown-variable] --acme-colour-brand: app.css reads
 derivations: derivations.js, 20696 bytes (7596 gzip)
 css: 2.9 kB, 0.7 kB gzip, 0.6 kB brotli, 7 rules
 floor (Refract's output): Chrome 111, Safari 15.4, Firefox 113
-checked 14 files for refract/ (nothing written)
+checked 13 files for refract/ (nothing written)
 scanned 0 .scss/.sass files
 content: default, no variable read in 2 files, every token printed (walk)
 0 errors, 3 notes
@@ -507,7 +507,7 @@ refract import <file> [--with <kind>] [--out <path>]
 `--format <f>`: `json` or `ts` ([Values](values.md#values-cli-import-format)). `--format ts` writes the raw theme as TypeScript instead of JSON.
 
 <a id="rule-import-out"></a>
-`--out <path>`: the file to write; its extension (`.json` or `.ts`) is the format and must agree with `--format`. The default is `theme.json`, or `theme.ts` with `--format ts`, the names `build` reads. In a project that already has a `theme.ts`, the default makes a second theme file and the next build fails with `config.two-files`: give `--out` a file of its own (`--out imported.theme.json`) and name it in `themes`. <!-- PENDING-289: `import` will refuse the default beside an existing theme file -->
+`--out <path>`: the file to write; its extension (`.json` or `.ts`) is the format and must agree with `--format`. The default is `theme.json`, or `theme.ts` with `--format ts`, the names `build` reads; it is refused when a theme file is already there (two would fail the build with `config.two-files`), so write `--out` another file (`--out imported.theme.json`) and name it in `themes`.
 
 <a id="rule-import-patterns"></a>
 Without `--with`, the importer is chosen by the file's name: `@refractkit/dtcg-import` takes `*.tokens.json`, `*.resolver.json` and `resolver.json`.

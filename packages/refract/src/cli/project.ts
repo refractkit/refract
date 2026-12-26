@@ -592,7 +592,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
           const placed = packageFiles(shadow, css.rc, entry, { ...(existing !== undefined && { existing }) }).files;
           const kept: Record<string, string | Uint8Array> = Object.fromEntries(Object.entries(placed).filter(([f]) => f.endsWith(".d.ts")));
           const pj = placed["package.json"];
-          if (typeof pj === "string") {
+          if (typeof pj === "string" && entry.packageDir !== undefined) {
             const json = JSON.parse(pj) as { exports?: Record<string, unknown>; files?: string[] };
             json.exports = Object.fromEntries(Object.entries(json.exports ?? {}).flatMap(([k, v]) => (typeof v === "object" && v !== null && "types" in v ? [[k, { types: (v as { types: string }).types }]] : [])));
             if (json.files !== undefined) json.files = [...new Set(Object.keys(kept).map((f) => f.split("/")[0]!))].sort();

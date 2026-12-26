@@ -1,7 +1,7 @@
 # What every build writes
 <!-- template: reference -->
 
-Whatever adapters a build prints, it also writes the same few files: the manifest, the raw theme, the diagnostics and the token types.
+Whatever adapters a build prints, it also writes the same few files: the manifest, the diagnostics, the token types and a `package.json` (the raw theme too, with `package` or `link`).
 
 They belong to the build, not to an adapter, so they exist even when the only adapter is JSON or DTCG, and a tool reads one contract whatever was printed. This page lists them and then reads `manifest.json` key by key; the files of one adapter are on its own pages, and [How adapters work](how-adapters-work.md) shows the whole folder.
 
@@ -10,7 +10,7 @@ The examples are for an app named `acme-web` (prefix `acme`) whose theme has a b
 | File | Load it | More |
 | --- | --- | --- |
 | `manifest.json` | by tools, or by `createHelpers` on a page with no bundler | [below](#the-manifest), [Helpers](css/helpers.md#use-the-helpers-in-a-script-tag) |
-| `raw.js`, `raw.d.ts` | in a theme that `extends` this one | [below](#rule-file-raw) |
+| `raw.js`, `raw.d.ts` | only with `package` or `link` (or `raw: true`): in a theme that `extends` this one | [below](#rule-file-raw) |
 | `diagnostics.json` | never by the page: the build report | [below](#rule-file-diagnostics) |
 | `.refract-files` | never: the ledger of the last build | [below](#rule-file-ledger) |
 | `theme.tokens.d.ts` | by TypeScript, for `ref("…")` | [below](#rule-file-tokens-types) |
@@ -24,7 +24,11 @@ One file is written outside the folder: `theme.tokens.d.ts`, the types of the th
 `manifest.json`: the contract as data, described [below](#the-manifest). Every build with at least one adapter writes it, so a build with only the JSON or the DTCG adapter has it too.
 
 <a id="rule-file-raw"></a>
-`raw.js` and `raw.d.ts`: the raw theme the folder was built from, so an app can `extends` it.
+`raw.js` and `raw.d.ts`: the raw theme the folder was built from, so an app can `extends` it. They are written with `package` or `link`; an app build leaves them out unless the config says `raw: true`, and `raw: false` leaves them out of a package.
+
+<a id="rule-file-package"></a>
+<a id="rule-file-package-json"></a>
+`package.json`: written whenever the build writes `.js` files. It is `{ "type": "module" }`, so Node reads them as modules and prints no `MODULE_TYPELESS_PACKAGE_JSON` warning. With `link` or `package` set in the config the package is written to a folder of its own, `<out>/manifest/`, with a whole package.json; the task is [Ship the output as a package](ship-a-package.md). A `package.json` that is already there and is not in `.refract-files` is yours: the build leaves it and prints a note when it lacks `"type": "module"`.
 
 <a id="rule-file-diagnostics"></a>
 `diagnostics.json`: what the contract leaves out. It is for tools and is not an export; its schema is in [the schemas](#rule-file-schemas). Four keys:
@@ -38,9 +42,6 @@ One file is written outside the folder: `theme.tokens.d.ts`, the types of the th
 
 <a id="rule-file-ledger"></a>
 `.refract-files`: the list of the files the last build wrote, one path a line.
-
-<a id="rule-file-package"></a>
-`package.json`: only when `link` or `package` is set in the config, and then in a folder of its own, `<out>/manifest/`, not in `./refract/`. The task is [Ship the output as a package](ship-a-package.md).
 
 <a id="rule-file-schemas"></a>
 `@refractkit/core` exports the JSON Schemas of `manifest.json` and `diagnostics.json`, versioned and unversioned:

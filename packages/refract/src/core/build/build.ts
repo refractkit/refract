@@ -1040,7 +1040,8 @@ const rulesStage: StageFn = (s) => {
 const CLASS_BASED = ["css", "scss", "styled-components"];
 
 /** The package an adapter name stands for: `css` is `@refractkit/css`; a package name is itself. */
-const packageOf = (use: string): string => (use.startsWith("@") || use.includes("/") ? use : `@refractkit/${use}`);
+/** The package of an adapter name: the short names are `@refractkit/<name>`; anything else is the name that was written. */
+const packageOf = (use: string): string => (["css", "scss", "styled-components", "json", "dtcg", "react-native", "swift", "kotlin"].includes(use) ? `@refractkit/${use}` : use);
 
 /**
  * Copies a finished model deeply (sharing kept: what was one object stays one object across the models given the same `seen`) and freezes the copy (Q761, Q765). The model never holds the

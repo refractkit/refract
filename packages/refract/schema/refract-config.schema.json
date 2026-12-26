@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://refractkit.dev/schema/config.json",
+  "$id": "https://refractkit.com/schema/config.json",
   "$ref": "#/$defs/RefractConfig",
   "$defs": {
     "RefractConfig": {
@@ -65,6 +65,10 @@
             }
           },
           "description": "Write the output as a linked package: true for @refractkit/manifest, or the package's name. No continuity checks. Not with package."
+        },
+        "raw": {
+          "type": "boolean",
+          "description": "Write raw.js and raw.d.ts (the raw theme, for an app that extends it). Default: true with package or link, false in an app build."
         },
         "package": {
           "type": "string",
@@ -179,10 +183,6 @@
         "strictTokens": {
           "type": "boolean",
           "description": "Type ref() as the generated token paths only, so an unknown path is a TypeScript error. Default: true."
-        },
-        "raw": {
-          "not": {},
-          "description": "raw was a key of 0.1's config and is not a key of this one; list the theme file in themes: themes: [\"./theme.ts\"]; the theme is that file's default export"
         },
         "parent": {
           "not": {},

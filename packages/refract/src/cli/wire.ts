@@ -829,7 +829,8 @@ function wireEntry(i: WireInput, aliasRead: boolean, files: Map<string, string>,
   }
   const candidates = entries(framework, router);
   if (candidates === undefined) {
-    items.push({ kind: "not-yet", what: `${NAMES[framework] ?? framework}: add the import yourself: import "${CSS}" (or "./refract/theme.css", relative to that file) in your app's entry, map ${ALIAS} to ./refract/index and ${ALIAS}/* to ./refract/* in its config, and add ${TOKENS} to your tsconfig include` });
+    const sheet = framework === "angular" ? 'add `"refract/theme.css"` to the `styles` list of `angular.json`' : framework === "nuxt" ? `add \`./refract/theme.css\` to the \`css\` list of \`${["nuxt.config.ts", "nuxt.config.js", "nuxt.config.mjs"].find((f) => existsSync(join(cwd, f))) ?? "nuxt.config.ts"}\`` : `add the import yourself: import "${CSS}" (or "./refract/theme.css", relative to that file) in your app's entry`;
+    items.push({ kind: "not-yet", what: `${NAMES[framework] ?? framework}: ${sheet}, map ${ALIAS} to ./refract/index and ${ALIAS}/* to ./refract/* in its config, and add ${TOKENS} to your tsconfig include` });
     return;
   }
   const file = firstFile(cwd, candidates);

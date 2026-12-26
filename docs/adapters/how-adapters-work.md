@@ -91,8 +91,7 @@ refract/diagnostics.json
 refract/index.d.ts
 refract/index.js
 refract/manifest.json
-refract/raw.d.ts
-refract/raw.js
+refract/package.json
 refract/theme.css
 ```
 

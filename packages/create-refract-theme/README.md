@@ -40,7 +40,7 @@ From a single colour it derives a whole palette, then writes it down:
 
 - **No recipes.** You get tokens; turning them into classes is your design work.
 - **No app.** This creates a theme package. To add a theme to an app you already have, use
-  [`refract create`](https://github.com/theme-registry/refract) instead.
+  [`refract create`](https://github.com/refractkit/refract) instead.
 
 ## Literals, not magic
 

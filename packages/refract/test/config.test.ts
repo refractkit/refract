@@ -24,7 +24,7 @@ const TYPES_HEADER = `// Generated from the config schema by test/config.test.ts
 `;
 const generatedTypes = (): string => TYPES_HEADER + emitTs([RefractConfigSchema]);
 // `$id` is a placeholder URL until the site exists.
-const SCHEMA_ID = "https://refractkit.dev/schema/config.json";
+const SCHEMA_ID = "https://refractkit.com/schema/config.json";
 const generatedSchema = (): string => JSON.stringify(describeConfigSchema(emitJsonSchema(RefractConfigSchema, { id: SCHEMA_ID })), null, 2) + "\n";
 if (process.env["UPDATE_CONFIG"]) {
   writeFileSync(TYPES, generatedTypes());
@@ -301,6 +301,10 @@ describe("5. messages (Q499)", () => {
     // an unknown code in a known area warns, with the nearest registered code
     const m = checkConfig({ messages: { "shape.near-kye": "off" } });
     expect(m).toMatchObject([{ code: "config.message-unknown", level: "warning", fix: 'did you mean "shape.near-key"?' }]);
+  });
+  it("R50: a code an installed package prints is a note that it cannot be set yet, not a spelling warning", () => {
+    for (const k of ["css.something", "dtcg.something", "migrate.something", "import.summary"]) expect(checkConfig({ messages: { [k]: "off" } }), k).toMatchObject([{ code: "config.message-package", level: "note" }]);
+    expect(codes(checkConfig({ messages: { "import.failed": "error" } }))).toEqual([]); // registered in core
   });
   it("a code registered as an error can't be lowered", () => {
     const m = checkConfig({ messages: { "ref.unknown-token": "warning" } });

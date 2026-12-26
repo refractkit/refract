@@ -25,6 +25,7 @@ import { colourHex, dependents, entries, parts as partsOf, resolve, tokenCells, 
 import type { Condition, Expr, PartContext, PartEntry, ThemeModel } from "@refractkit/core/query";
 import { CORE_STATE_MEMBERS, kebab, toggleName } from "@refractkit/core/adapter";
 import type { Rule, StateMember } from "@refractkit/core/adapter";
+import { problemLine } from "./audit.js";
 import type { Message } from "./audit.js";
 import { envelope } from "./envelope.js";
 
@@ -669,8 +670,6 @@ Explains a printed name from the model, never from the printed files.
   --theme <name>      limit the run to one theme or island; --json prints the same data as an object
 What is not understood in a selector is listed as "ignored", never guessed. Exit 0 when answered (a class list answers the classes it can); 1 when a theme or the project has an error; 2 for a usage error or a name that matches nothing at all.
 `;
-
-const problemLine = (m: Message): string => `${m.file !== undefined ? `${m.file}${m.line !== undefined ? `:${m.line}` : ""}: ` : ""}${m.level} ${m.code}${m.path !== "" ? ` at ${m.path}` : ""}: ${m.problem}${m.fix !== undefined && m.fix !== "" ? ` (${m.fix})` : ""}`;
 
 // ---------------------------------------------------------------------------------------------------- answers
 /** `--mode` pairs the theme has, as raw values; the rest are listed as ignored. */

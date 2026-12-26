@@ -68,11 +68,16 @@ export function packageFiles(result: BuildResult, config: ResolvedConfig, theme:
     for (const [path, contents] of Object.entries(printed)) put(root.has(path) ? path : join(instance.subpath, path), contents, `the instance ${instance.name}`, `adapters[${i}]`);
   });
   for (const [path, contents] of Object.entries(result.files)) put(path, contents, "core", "manifest.json");
-  if (result.raw !== undefined) {
+  // `raw.js` is for a package an app extends: written with `package` or `link`, or when the config says `raw: true`; `raw: false` leaves it out of a package (R18)
+  if (result.raw !== undefined && (config.raw ?? theme.packageDir !== undefined)) {
     put("raw.js", `${RAW_HEADER}export default ${JSON.stringify(result.raw, null, 2)};\n`, "core", "raw.js");
     put("raw.d.ts", RAW_TYPES, "core", "raw.d.ts");
   }
-  if (theme.packageDir === undefined) return { files, messages };
+  // no package folder: the output folder still says its `.js` files are modules, so Node prints no MODULE_TYPELESS_PACKAGE_JSON (R37)
+  if (theme.packageDir === undefined) {
+    if (Object.keys(files).some((f) => f.endsWith(".js"))) put("package.json", `${JSON.stringify({ type: "module" }, null, 2)}\n`, "core", "package.json");
+    return { files, messages };
+  }
 
   // package.json: `exports` only for what was written (and what an earlier build wrote and this one left alone)
   const present = (p: string): boolean => p in files || options.keep?.has(p) === true;

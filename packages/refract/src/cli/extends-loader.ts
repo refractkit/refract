@@ -59,7 +59,15 @@ export function makeLoad(cwd: string): (target: { kind: string; path?: string; n
   let n = 0;
   return async (target) => {
     const file = target.kind === "package" ? resolvePackage(cwd, target.name ?? "") : target.path === undefined ? undefined : resolve(cwd, target.path);
-    if (file === undefined) throw new Error(target.kind === "package" ? `the package ${target.name ?? ""} (or that subpath of it) is not installed in ${cwd}` : "no file");
+    if (file === undefined && target.kind === "package") {
+      // the package is there and its `./raw` is not: it was built without raw.js
+      const name = target.name ?? "";
+      const parts = name.split("/");
+      const pkg = name.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]!;
+      if (name !== pkg && parts[parts.length - 1] === "raw" && packageDir(cwd, pkg) !== undefined) throw new Error(`${pkg} has no raw theme (no ./raw export): build it with package or link and without raw: false, or with raw: true`);
+      throw new Error(`the package ${name} (or that subpath of it) is not installed in ${cwd}`);
+    }
+    if (file === undefined) throw new Error("no file");
     if (!existsSync(file)) throw new Error(`${target.spec ?? file} does not exist`);
     if (file.endsWith(".json")) return { theme: JSON.parse(readFileSync(file, "utf8")) as unknown, format: "json" };
     const r = await importConfigModule(file, ++n);

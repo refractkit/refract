@@ -4,7 +4,7 @@
 
 The CSS adapter: prints a theme as `theme.css` (the layer statement, the token variables, the classes). It replaces `@theme-registry/refract-css`.
 
-Coming from 0.1: [MIGRATING.md](https://github.com/theme-registry/refract/blob/main/MIGRATING.md).
+Coming from 0.1: [MIGRATING.md](https://github.com/refractkit/refract/blob/main/MIGRATING.md).
 
 ## 0.1.66
 

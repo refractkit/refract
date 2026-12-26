@@ -145,8 +145,9 @@ describe("1. freshness", () => {
     const dir = project(base());
     await run(dir, "build");
     writeFileSync(join(dir, "theme.json"), theme("#444444"));
-    const all = files(join(dir, "refract"));
-    for (const f of all) writeFileSync(join(dir, "refract", f), "x");
+    const everything = files(join(dir, "refract"));
+    for (const f of everything) writeFileSync(join(dir, "refract", f), "x"); // the ledger too: package.json is then no file the build can call its own, and is left out of the comparison
+    const all = everything.filter((f) => f !== "package.json");
     const r = await run(dir, "build", "--check");
     expect(r.code).toBe(1);
     expect(r.err).toContain(`, and ${all.length - 10} more`);

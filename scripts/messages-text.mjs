@@ -96,6 +96,18 @@ const P = {
 
 // code: [when it appears, the fix, page]
 export const TEXT = {
+  "cli.fonts-import-kept": ["a font import the theme already has was kept", "nothing to do", "fonts"],
+  "cli.init-different-drives": ["`refract init` cannot write a relative path between two drives", "put the theme and the app on one drive", "cliinit"],
+  "cli.init-no-theme-package": ["`refract init --app` names no theme package", "name the package that holds the theme", "cliinit"],
+  "cli.init-not-in-workspace": ["`refract init` was pointed at a folder that is not a package of the workspace", "name a package of the workspace", "cliinit"],
+  "import.bad-result": ["an importer returned something other than `{ raw, messages }`", "update the importer, or report it to its authors", "imprun"],
+  "import.failed": ["an importer threw on a file, or the raw theme it returned fails the check", "check the file, or run another importer with `--with`", "imprun"],
+  "import.outside-project": ["`refract import --out` writes outside the project folder", "nothing to do, or write inside the project", "imprun"],
+  "import.ref-refused": ["a token file's `$ref` is refused (it reaches outside the file's folder)", "keep the referenced files beside the token file", "imprun"],
+  "import.too-big": ["a token file is larger than 50 MB", "split the tokens into smaller files", "imprun"],
+  "build.package-json-kept": ["the out folder already holds a `package.json` the build did not write, without `\"type\": \"module\"`; the build leaves it", "add `\"type\": \"module\"` to it, or pick another `out`", "everybuild"],
+  "config.out-project-root": ["`out` is the project folder itself (`\".\"`)", "write a folder inside the project, such as `\"refract\"`", "config"],
+  "config.message-package": ["`messages` names a code of an installed package (css, dtcg, import, migrate); the config cannot set those yet", "remove the line; package codes become configurable in 0.2.x", "checks"],
   // ---- shape: the form of a key or a value
   "shape.wrong-form": ["a value has the wrong form for its place: a string where an object goes, a literal colour in a structured field, a list where one value goes", "write the form the message names", "anatomy"],
   "shape.missing-key": ["a required key is missing, such as `format: 2` in a JSON theme", "add the key (`--fix` writes `format`)", "json"],
@@ -252,7 +264,7 @@ export const TEXT = {
   "build.not-yet": ["a key is accepted but not built (`utilities`, `presets`, `fluid`, shadow roots)", "remove it; the page of the key says what to use today", "anatomy"],
   "build.name-kind-revalued": ["keyframes or another kind that cannot change by mode or brand is written in a mode, a brand or `at`", "have a step read a token, and change the token", "keyframes"],
   "build.unit-small": ["a base under 4 in a rem slot prints a size below what a page can read", "write the base in px or a larger number", "typography"],
-  "build.structure-max-width": ["a fixed container's `maxWidth` is a token, or a name that is both a breakpoint and a size", "write a breakpoint name or a px width, or make the container fluid", "container"],
+  "build.structure-max-width": ["a fixed container's `maxWidth` is a token, or a name that is both a breakpoint and a size; or a fluid container's `maxWidth` word is no breakpoint, length or keyword", "write a breakpoint name or a px width, or make the container fluid", "container"],
   "build.hook-failed": ["a build hook threw", "fix the hook; the message names it", "buildconfig"],
   "build.gzip-size-failed": ["the build could not measure the gzip size", "run again, or remove the budget", "buildconfig"],
   "build.floor-failed": ["the build could not work out the browser floor", "run again; report it if it repeats", "clibuild"],
@@ -423,17 +435,7 @@ export const CORE_ALSO_LEVELS = {
 
 // Codes the core prints that are not in the registry (a library fault: step 289, item 8). The generator finds every such literal under packages/refract/src and fails on one that is in neither this table nor NOT_CODES.
 // code: [level, when, fix, page]
-export const CORE_EXTRA = {
-  "cli.fonts-import-kept": ["note", "a font import the theme already has was kept", "nothing to do", "fonts"],
-  "cli.init-different-drives": ["error", "`refract init` cannot write a relative path between two drives", "put the theme and the app on one drive", "cliinit"],
-  "cli.init-no-theme-package": ["error", "`refract init --app` names no theme package", "name the package that holds the theme", "cliinit"],
-  "cli.init-not-in-workspace": ["error", "`refract init` was pointed at a folder that is not a package of the workspace", "name a package of the workspace", "cliinit"],
-  "import.bad-result": ["error", "an importer returned something other than `{ raw, messages }`", "update the importer, or report it to its authors", "imprun"],
-  "import.failed": ["error", "an importer threw on a file, or the raw theme it returned fails the check", "check the file, or run another importer with `--with`", "imprun"],
-  "import.outside-project": ["note", "`refract import --out` writes outside the project folder", "nothing to do, or write inside the project", "imprun"],
-  "import.ref-refused": ["error", "a token file's `$ref` is refused (it reaches outside the file's folder)", "keep the referenced files beside the token file", "imprun"],
-  "import.too-big": ["error", "a token file is larger than 50 MB", "split the tokens into smaller files", "imprun"],
-};
+export const CORE_EXTRA = {};
 
 // Literals under packages/refract/src that look like a code and are not one.
 export const NOT_CODES = ["check.ts", "config.content", "config.root"];

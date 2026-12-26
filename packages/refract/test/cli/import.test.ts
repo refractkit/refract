@@ -75,10 +75,10 @@ describe("1. refract import writes the raw theme", () => {
     const dir = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "dtcg", profile: true }], themes: [{ name: "main", theme: "./theme.ts" }] }), "theme.ts": `export { default } from ${JSON.stringify(worked)};\n` });
     const b = await run(dir, "export", "dtcg");
     expect(b.code, b.err).toBe(0);
-    const r = await run(dir, "import", "refract/dtcg/resolver.json");
+    const r = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "imported/theme.json");
     expect(r.code, r.err).toBe(0);
     const original = (await import(worked)).default as object;
-    const raw = JSON.parse(read(dir, "theme.json")) as Record<string, unknown>;
+    const raw = JSON.parse(read(dir, "imported/theme.json")) as Record<string, unknown>;
     expect(JSON.stringify(raw)).toBe(JSON.stringify(JSON.parse(JSON.stringify(original))));
     expect(await modelOf(raw)).toEqual(await modelOf(original));
   });
@@ -477,7 +477,12 @@ describe("8. output, messages and ease of use", () => {
     await run(dir, "export", "dtcg");
     const r = await run(dir, "import", "refract/dtcg/resolver.json", "--format", "ts");
     expect(r.out).toContain("wrote theme.ts");
-    expect(r.out).toContain("next: refract build reads it as it is");
+    // the config names `themes`, so the build would not read theme.ts by itself: the line says to add it
+    expect(r.out).toContain('next: add it to refract.config.ts: themes: [{ name: "main", theme: "./theme.ts" }]');
+    const plain = project({});
+    const raw = JSON.stringify({ colors: { $type: "color", a: { $value: { colorSpace: "srgb", components: [0.1, 0.1, 0.1] } } } });
+    writeFileSync(join(plain, "in.tokens.json"), raw);
+    expect((await run(plain, "import", "in.tokens.json")).out).toContain("next: refract build reads it as it is");
     const o = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "mine/t.json");
     expect(o.out).toContain('next: add it to refract.config.ts: themes: [{ name: "main", theme: "./mine/t.json" }]');
   });
@@ -505,6 +510,41 @@ describe("8. output, messages and ease of use", () => {
     expect(matchesPattern(`${"*a".repeat(25)}*b`, "a".repeat(60))).toBe(false);
     expect(matchesPattern("*a*a*b", "xaxaxb")).toBe(true);
     expect(performance.now() - t0).toBeLessThan(200);
+  });
+
+  it("step 289: with no --out beside a theme.ts it refuses (the next build would fail config.two-files); --out elsewhere works", async () => {
+    const tokens = JSON.stringify({ colors: { $type: "color", a: { $value: { colorSpace: "srgb", components: [0.1, 0.1, 0.1] } } } });
+    const dir = project({ "theme.ts": "export default {};\n", "in.tokens.json": tokens });
+    const r = await run(dir, "import", "in.tokens.json");
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("theme.ts is already here");
+    expect(r.err).toContain("config.two-files");
+    expect(existsSync(join(dir, "theme.json"))).toBe(false);
+    expect((await run(dir, "import", "in.tokens.json", "--out", "imp/theme.json")).code).toBe(0);
+    expect(existsSync(join(dir, "imp", "theme.json"))).toBe(true);
+  });
+
+  it("review of step 289 (M3): an explicit --out theme.json beside theme.ts is refused too", async () => {
+    const tokens = JSON.stringify({ colors: { $type: "color", a: { $value: { colorSpace: "srgb", components: [0.1, 0.1, 0.1] } } } });
+    const dir = project({ "theme.ts": "export default {};\n", "in.tokens.json": tokens });
+    const r = await run(dir, "import", "in.tokens.json", "--out", "theme.json");
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("config.two-files");
+    expect(existsSync(join(dir, "theme.json"))).toBe(false);
+  });
+
+  it("review of step 289 (M2): the config's messages levels apply to import's codes", async () => {
+    const tokens = JSON.stringify({ colors: { $type: "color", a: { $value: { colorSpace: "srgb", components: [0.1, 0.1, 0.1] } } } });
+    const off = project({ "refract.config.json": JSON.stringify({ messages: { "import.outside-project": "off" } }), "in.tokens.json": tokens });
+    const on = project({ "in.tokens.json": tokens });
+    const stamp = Date.now();
+    const outside = join(tmpdir(), `refract-out-${stamp}`, "theme.json");
+    const outside2 = join(tmpdir(), `refract-out-${stamp}-b`, "theme.json");
+    made.push(dirname(outside), dirname(outside2));
+    expect((await run(on, "import", "in.tokens.json", "--out", outside)).err).toContain("import.outside-project");
+    const o = await run(off, "import", "in.tokens.json", "--out", outside2);
+    expect(o.code, o.err).toBe(0);
+    expect(o.err).not.toContain("import.outside-project");
   });
 
   it("import --help prints the verb's help; run from a subfolder it finds the project", async () => {

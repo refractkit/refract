@@ -4,7 +4,7 @@
 
 The core and the `refract` command: compiles a theme into a model, runs the adapters, writes the `./refract/` folder and its manifest, and sets a project up with `refract init`. Its output interface (`@refractkit/core/adapter`) is experimental through 0.2.x. It replaces `@theme-registry/refract`.
 
-Coming from 0.1: [MIGRATING.md](https://github.com/theme-registry/refract/blob/main/MIGRATING.md).
+Coming from 0.1: [MIGRATING.md](https://github.com/refractkit/refract/blob/main/MIGRATING.md).
 
 ## 0.1.66
 

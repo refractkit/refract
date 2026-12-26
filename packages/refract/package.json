@@ -20,13 +20,13 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/theme-registry/refract.git",
+    "url": "git+https://github.com/refractkit/refract.git",
     "directory": "packages/refract"
   },
   "bugs": {
-    "url": "https://github.com/theme-registry/refract/issues"
+    "url": "https://github.com/refractkit/refract/issues"
   },
-  "homepage": "https://refract.style",
+  "homepage": "https://refractkit.com",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -108,6 +108,7 @@
     "./manifest.v1.schema.json": "./schema/manifest.v1.schema.json",
     "./diagnostics.schema.json": "./schema/diagnostics.v1.schema.json",
     "./diagnostics.v1.schema.json": "./schema/diagnostics.v1.schema.json",
+    "./config.schema.json": "./schema/refract-config.schema.json",
     "./theme.schema.json": "./schema/theme.schema.json",
     "./slots.json": "./schema/slots.v1.json",
     "./slots.v1.json": "./schema/slots.v1.json",

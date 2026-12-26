@@ -143,6 +143,46 @@ options for build and check:
 run it in the project folder: the one with refract.config.* (optional) and theme.ts or theme.json
 `;
 
+const OPT_JSON = "  --json       one JSON envelope on stdout\n";
+/** `refract <command> --help`: the command's own flags (import and export have theirs beside their code). */
+const COMMAND_HELP: Readonly<Record<string, string>> = {
+  build: `usage: refract build [options]
+
+Builds every theme with the adapters of refract.config.* and writes ./refract/ (or the config's out).
+${OPT_JSON}  --only <n>   build only the named themes or adapter instances (comma separated)
+  --watch      rebuild on every change of the theme
+  --check      write nothing; exit 1 when the output on disk differs from what a build would write
+  --soft       a missing theme or a build with errors prints its messages as warnings and exits 0; for the prepare script
+  --strict     warnings about unbuilt features become errors
+`,
+  check: `usage: refract check [options]
+
+Builds every theme in memory, prints the messages and the project findings, and writes nothing.
+${OPT_JSON}  --only <n>   check only the named themes or adapter instances (comma separated)
+  --strict     warnings about unbuilt features become errors
+  --fix        apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
+  --dry-run    (with --fix) print the changes and write nothing
+  --list       after the check, list what the theme defines: --list=tokens,mapped,variables,breakpoints,containers,trimmed pick sections; a path prefix limits the tokens: refract check --list colors.accent
+`,
+  dev: `usage: refract dev [options] [-- <command>]
+
+Rebuilds on every change of the theme and runs the command after the --: refract dev -- vite
+${OPT_JSON}  --only <n>   build only the named themes or adapter instances (comma separated)
+  --strict     warnings about unbuilt features become errors
+`,
+  init: `usage: refract init [options]
+
+Detects the project, installs the core and the CSS adapter, writes theme.ts, wires the app and runs the first build.
+  --dry-run        print the changes and write nothing
+  --starter        start from the starter theme package
+  --force          repair or replace what init wrote before
+  --adapter <name> the adapter to wire: css (default) or json
+  --theme [folder] monorepo: wire the theme package (default packages/ui)
+  --app <folder>   monorepo: wire an app (repeatable)
+  --json           one JSON envelope on stdout
+`,
+};
+
 const msg = (code: "cli.usage" | "cli.internal" | "cli.not-yet", problem: string, fix: string, level: Message["level"] = "error"): Message => ({ code, level, path: "", problem, fix });
 const counts = (ms: readonly Message[]): { error: number; warning: number; note: number } => ({
   error: ms.filter((m) => m.level === "error").length,
@@ -162,6 +202,8 @@ interface WatchRun {
   byOutput: Record<string, number>;
   /** The themes with an error, and how many errors each has. */
   errors: Record<string, number>;
+  /** Only files the content scan read changed (see `RunInfo.scanOnly`). */
+  scanOnly?: boolean;
 }
 interface Run {
   json: boolean;
@@ -245,6 +287,8 @@ function finish(r: Run, code: number, messages: Message[], result?: unknown, sum
   }
   const c = counts(messages);
   const w = r.watch;
+  // a run that only a scanned text file (a log, a note) started, and that changes nothing, says nothing: what it would print is written to that file again
+  if (w?.scanOnly === true && code === 0 && Object.keys(w.byOutput).length === 0 && messages.every((m) => m.level === "note")) return code;
   if (r.json) {
     const envelope = { refract: VERSION, command: r.command, ...(w !== undefined && { seq: w.seq, trigger: w.trigger }), ok: code === 0, counts: c, messages: messages.filter((m) => !m.code.startsWith("project.")), findings: messages.filter((m) => m.code.startsWith("project.")), ...(result !== undefined && code <= 1 && { result }) };
     r.out.stdout.write(`${JSON.stringify(envelope)}\n`);
@@ -407,6 +451,20 @@ const removeTypes = (dir: string, rel: string): void => {
   }
   removeFile(dir, rel);
 };
+/** The `package.json` the build adds beside its `.js` files is the build's own only when the ledger lists it: one that is already there and is not listed is the project's, and is left as it is (R37). */
+function keepOwnPackageJson(cwd: string, dir: string, theme: ResolvedTheme, files: Record<string, string | Uint8Array>, ledger: ReadonlySet<string>, messages: Message[]): void {
+  if (theme.packageDir !== undefined || files["package.json"] === undefined || ledger.has("package.json")) return;
+  const file = join(dir, "package.json");
+  if (!existsSync(file)) return;
+  delete files["package.json"];
+  let typed = false;
+  try {
+    typed = (JSON.parse(readFileSync(file, "utf8")) as { type?: unknown }).type === "module";
+  } catch {
+    // not JSON: left as it is too
+  }
+  if (!typed) messages.push({ code: "build.package-json-kept", level: "note", path: "", problem: `${relative(cwd, file).split(sep).join("/") || "package.json"} is yours and says no "type": "module", so Node may warn when it loads the .js files here`, fix: 'add "type": "module" to it, or write out: a folder of its own' });
+}
 const readLedger = (dir: string): Set<string> => {
   try {
     // only paths inside the folder: a ledger someone edited never reaches a file outside it
@@ -642,7 +700,7 @@ function watchDeps(r: Run, flags: BuildFlags): WatchDeps {
       // each run loads the config and the themes in a fresh worker, and the project files it loaded are sources
       const loader = startLoader(cwd);
       sources.load = loader.load;
-      r.watch = { seq: info.seq, trigger: info.trigger.map((t) => (isAbsolute(t) ? relative(cwd, t).split(sep).join("/") : t)), t0: performance.now(), byOutput: {}, errors: {} };
+      r.watch = { seq: info.seq, trigger: info.trigger.map((t) => (isAbsolute(t) ? relative(cwd, t).split(sep).join("/") : t)), t0: performance.now(), byOutput: {}, errors: {}, ...(info.scanOnly === true && { scanOnly: true }) };
       try {
         const code = await buildOnce(r, flags, { readable: true, keepOnError: info.seq > 1, sources, sweep: info.seq === 1 });
         for (const [f, h] of loader.loaded) {
@@ -753,6 +811,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
         const placed = packageFiles(result, rc, t, { ...(partial && { instances: only.instances, keep: before }), ...(existing !== undefined && { existing }) });
         messages.push(...placed.messages);
         files = placed.files;
+        keepOwnPackageJson(cwd, dir, t, files, before, messages);
       }
       placedBy.set(t.name, Object.keys(files));
       const manifest = files["manifest.json"];
@@ -829,6 +888,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     const existing = theme.package === undefined || theme.linked ? undefined : readJson(join(dir, "package.json"));
     const placed = declared !== undefined ? { files: declared, messages: [] } : packageFiles(result, rc, theme, { ...(partial && { instances: only.instances, keep: before }), ...(existing !== undefined && { existing }) });
     messages.push(...placed.messages);
+    keepOwnPackageJson(cwd, dir, theme, placed.files, before, messages);
     placedBy.set(theme.name, Object.keys(placed.files));
     if (ctx.check === true) {
       const c = checkFolder({ cwd, dir, files: placed.files, ledger: before, partial, strict: flags.strict, hasErrors: (errorsBy[theme.name] ?? 0) > 0 });
@@ -1018,6 +1078,10 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
     if (style !== undefined) r.style = style;
   }
   try {
+    if (command === "help" && rest[0] !== undefined && (CORE_COMMANDS.includes(rest[0]))) {
+      o.stdout.write(rest[0] === "import" ? IMPORT_HELP : rest[0] === "export" ? EXPORT_HELP : COMMAND_HELP[rest[0]] ?? HELP);
+      return 0;
+    }
     if (command === undefined || command === "--help" || command === "-h" || command === "help") {
       o.stdout.write(HELP);
       return 0;
@@ -1028,7 +1092,7 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
     }
     if (command.startsWith("-")) return finish(r, 2, [msg("cli.usage", `unknown option ${command}`, "run refract --help")]);
     if (CORE_COMMANDS.includes(command) && (rest.includes("--help") || rest.includes("-h"))) {
-      o.stdout.write(command === "import" ? IMPORT_HELP : command === "export" ? EXPORT_HELP : HELP);
+      o.stdout.write(command === "import" ? IMPORT_HELP : command === "export" ? EXPORT_HELP : COMMAND_HELP[command] ?? HELP);
       return 0;
     }
     if (command === "build") {
@@ -1071,7 +1135,7 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
     return await dispatch(p.bin, command, rest, o);
   } catch (e) {
     const text = e instanceof Error ? (e.stack ?? e.message) : String(e);
-    o.stderr.write(`${text}\nrefract hit an internal error: please report it at https://github.com/theme-registry/refract/issues\n`);
+    o.stderr.write(`${text}\nrefract hit an internal error: please report it at https://github.com/refractkit/refract/issues\n`);
     if (r.json) return finish(r, 70, [msg("cli.internal", e instanceof Error ? e.message : String(e), "please report it")]);
     return 70;
   }

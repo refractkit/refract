@@ -47,13 +47,51 @@ const asTs = (t: unknown): string => `export default ${JSON.stringify(t)};\n`;
 const MODULES = ["_runtime.js", "_runtime.d.ts", "index.js", "index.d.ts", "manifest.json", "diagnostics.json", "raw.js", "raw.d.ts"];
 
 describe("the folder and the package", () => {
-  it("the default folder: no package.json; the modules, the manifest and raw.js at the root; the css files beside them", async () => {
+  it("the default folder: a package.json that says type module, no raw.js; the modules and the manifest at the root; the css files beside them", async () => {
     const dir = project({ "refract.config.json": JSON.stringify({ adapters: ["css"] }), "theme.json": JSON.stringify(THEME), "package.json": '{"name":"@acme/app"}' });
     const r = await run(dir, "build");
     expect(r.code).toBe(0);
     const files = tree(dir, "refract");
-    expect(files).not.toContain("package.json");
-    for (const f of ["theme.css", "derivations.js", ...MODULES]) expect(files, f).toContain(f);
+    expect(files).toContain("package.json");
+    expect(JSON.parse(readFileSync(join(dir, "refract", "package.json"), "utf8"))).toEqual({ type: "module" });
+    expect(files).not.toContain("raw.js");
+    expect(files).not.toContain("raw.d.ts");
+    for (const f of ["theme.css", "derivations.js", ...MODULES.filter((m) => !m.startsWith("raw."))]) expect(files, f).toContain(f);
+  });
+  it("R15: the .js files an app build and a package build write import nothing from @refractkit/* at run time", async () => {
+    const files = (dir: string, ...at: string[]): string[] => tree(dir, ...at).filter((f) => f.endsWith(".js"));
+    const imports = (text: string): string[] => [...text.matchAll(/(?:from\s*|import\s*\(?\s*|require\s*\(\s*|import\s+)["'](@refractkit\/[^"']*)["']/g)].map((m) => m[1]!);
+    expect(imports('import { a } from "@refractkit/core";\nawait import("@refractkit/css");\nrequire("@refractkit/x")')).toEqual(["@refractkit/core", "@refractkit/css", "@refractkit/x"]);
+    const app = project({ "refract.config.json": JSON.stringify({ adapters: ["css"], raw: true }), "theme.json": JSON.stringify(THEME), "package.json": '{"name":"@acme/app"}' });
+    const pkg = project({ "refract.config.json": JSON.stringify({ adapters: ["css"], package: "@acme/kit" }), "theme.json": JSON.stringify(THEME), "package.json": '{"name":"@acme/app"}' });
+    for (const [dir, at] of [[app, ["refract"]], [pkg, ["theme", "out", "manifest"]]] as const) {
+      expect((await run(dir, "build")).code).toBe(0);
+      const js = files(dir, ...at);
+      expect(js.length, at.join("/")).toBeGreaterThan(3);
+      for (const f of js) expect(imports(readFileSync(join(dir, ...at, f), "utf8")), `${at.join("/")}/${f}`).toEqual([]);
+    }
+  });
+  it("M5: extends <package>/raw on an installed package built without raw.js says it has no raw theme", async () => {
+    const dir = project({ "package.json": '{"name":"@acme/app"}' });
+    mkdirSync(join(dir, "node_modules", "@acme", "kit"), { recursive: true });
+    writeFileSync(join(dir, "node_modules", "@acme", "kit", "package.json"), JSON.stringify({ name: "@acme/kit", exports: { ".": "./index.js" } }));
+    const { makeLoad } = await import("../../src/cli/extends-loader");
+    await expect(makeLoad(dir)({ kind: "package", name: "@acme/kit/raw" })).rejects.toThrow(/@acme\/kit has no raw theme.*raw: true/);
+    await expect(makeLoad(dir)({ kind: "package", name: "@acme/nothere/raw" })).rejects.toThrow(/is not installed/);
+  });
+  it("raw: true writes raw.js in an app build; raw: false leaves it out of a package; a child theme extending ./theme.ts is unaffected", async () => {
+    const app = project({ "refract.config.json": JSON.stringify({ adapters: ["css"], raw: true }), "theme.json": JSON.stringify(THEME), "package.json": '{"name":"@acme/app"}' });
+    expect((await run(app, "build")).code).toBe(0);
+    expect(tree(app, "refract")).toEqual(expect.arrayContaining(["raw.js", "raw.d.ts", "package.json"]));
+    const pkg = project({ "refract.config.json": JSON.stringify({ adapters: ["css"], package: "@acme/kit", raw: false }), "theme.json": JSON.stringify(THEME), "package.json": '{"name":"@acme/app"}' });
+    expect((await run(pkg, "build")).code).toBe(0);
+    const files = tree(pkg, "theme", "out", "manifest");
+    expect(files).not.toContain("raw.js");
+    expect(files).toContain("package.json");
+    const child = project({ "refract.config.json": JSON.stringify({ adapters: ["css"], themes: ["./theme.json", "./child.json"] }), "theme.json": JSON.stringify(THEME), "child.json": JSON.stringify({ format: 2, extends: "./theme.json", colors: { ink: "#222222" } }), "package.json": '{"name":"@acme/app"}' });
+    const c = await run(child, "build", "--json");
+    expect(JSON.parse(c.out).messages.filter((x: { level: string }) => x.level === "error"), c.out).toEqual([]);
+    expect(tree(child, "refract")).not.toContain("raw.js");
   });
 
   it("link: true writes the package at theme/out/manifest, named @refractkit/manifest, type module, no dependencies, exports only what was written", async () => {
@@ -253,7 +291,7 @@ suite("the build-config examples", () => {
   it("06 several unscoped themes: main in ./refract, admin in ./refract-admin, kit a package, docs in ./site-theme", async () => {
     const m = await load("build-config/06-several-unscoped-themes.ts");
     const dir = project({
-      "refract.config.json": JSON.stringify({ ...m["config"], adapters: ["css"] }),
+      "refract.config.json": JSON.stringify({ ...m["config"], adapters: ["css"], raw: true }),
       "theme.ts": asTs(m["default"]),
       "admin.ts": asTs(m["admin"]),
       "kit.ts": asTs(m["kit"]),
@@ -269,10 +307,8 @@ suite("the build-config examples", () => {
       const files = tree(dir, ...f.split("/"));
       for (const x of ["theme.css", ...MODULES]) expect(files, `${f}/${x}`).toContain(x);
     }
-    // only the kit is a package; the others are folders
-    expect(existsSync(join(dir, "refract", "package.json"))).toBe(false);
-    expect(existsSync(join(dir, "refract-admin", "package.json"))).toBe(false);
-    expect(existsSync(join(dir, "site-theme", "package.json"))).toBe(false);
+    // only the kit is a package; the others are folders whose package.json says only type module
+    for (const f of ["refract", "refract-admin", "site-theme"]) expect(pkgOf(dir, f), f).toEqual({ type: "module" });
     expect(pkgOf(dir, "refract-kit", "manifest")).toMatchObject({ name: "@acme/kit", version: "0.0.0", type: "module" });
     // each theme's own values: its raw theme and its sheet (colours are printed as computed values, so the sheets are compared, not searched for the hex)
     for (const [f, hex] of [["refract", "#6d28d9"], ["refract-admin", "#1d4ed8"], ["site-theme", "#166534"]] as const) expect(read(dir, f, "raw.js")).toContain(hex);

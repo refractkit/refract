@@ -3,7 +3,7 @@
 import type { Level } from "./message.js";
 
 /** C6's closed list; a new area is a spec edit. */
-export const AREAS = ["shape", "ref", "name", "condition", "cascade", "value", "merge", "build", "adapter", "config", "project", "check", "lint", "cli"] as const;
+export const AREAS = ["shape", "ref", "name", "condition", "cascade", "value", "merge", "build", "adapter", "config", "project", "check", "lint", "cli", "import"] as const;
 export type Area = (typeof AREAS)[number];
 
 export interface CodeInfo {
@@ -147,6 +147,7 @@ export const CODES = {
   "build.token-mode-adds": code("error", "build", "token-mode-adds"),
   "build.token-pair": code("error", "build", "token-pair"),
   "build.token-width-tie": code("error", "build", "token-width-tie"),
+  "build.package-json-kept": code("note", "build", "package-json-kept"),
   "build.not-yet": code("warning", "build", "not-yet"),
   "config.tokens-used-without-scan": code("note", "config", "tokens-used-without-scan"),
   "config.tokens-keep-unmatched": code("warning", "config", "tokens-keep-unmatched"),
@@ -202,6 +203,7 @@ export const CODES = {
   "config.unknown-theme": code("error", "config", "unknown-theme"),
   "config.message-code": code("error", "config", "message-code"),
   "config.message-level": code("error", "config", "message-level"),
+  "config.message-package": code("note", "config", "message-package"),
   "config.message-unknown": code("warning", "config", "message-unknown"),
   "config.prefix-fallback": code("note", "config", "prefix-fallback"),
   "config.prefix-needed": code("error", "config", "prefix-needed"),
@@ -212,6 +214,7 @@ export const CODES = {
   "config.alias-with-link": code("warning", "config", "alias-with-link"),
   "config.unknown-only": code("error", "config", "unknown-only"),
   "config.legacy-option": code("error", "config", "legacy-option"),
+  "config.out-project-root": code("error", "config", "out-project-root"),
   "config.include-shape": code("error", "config", "include-shape"),
   "config.include-duplicate": code("error", "config", "include-duplicate"),
   "config.include-no-match": code("note", "config", "include-no-match"),
@@ -228,6 +231,15 @@ export const CODES = {
   "cli.init-workspace-root": code("error", "cli", "init-workspace-root"),
   "cli.init-write-failed": code("error", "cli", "init-write-failed"),
   "cli.init-starter-missing": code("error", "cli", "init-starter-missing"),
+  "cli.fonts-import-kept": code("note", "cli", "fonts-import-kept"),
+  "cli.init-different-drives": code("error", "cli", "init-different-drives"),
+  "cli.init-no-theme-package": code("error", "cli", "init-no-theme-package"),
+  "cli.init-not-in-workspace": code("error", "cli", "init-not-in-workspace"),
+  "import.bad-result": code("error", "import", "bad-result"),
+  "import.failed": code("error", "import", "failed"),
+  "import.outside-project": code("note", "import", "outside-project"),
+  "import.ref-refused": code("error", "import", "ref-refused"),
+  "import.too-big": code("error", "import", "too-big"),
   "project.stale": code("error", "project", "stale"),
   "project.folder-missing": code("error", "project", "folder-missing"),
   "project.folder-ignored": code("error", "project", "folder-ignored"),

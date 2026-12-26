@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 297 codes: 217 of the core, 4 more the command line prints, and 76 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 300 codes: 229 of the core, 0 more the command line prints, and 71 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and only of those: an error stays an error, and the codes marked † and the codes of the packages (`css`, `dtcg`, `import`, `migrate`) are refused there today.
 
@@ -49,15 +49,15 @@ The page is written from the library's registry and from the sources of the tool
 | [cascade](#cascade-which-rule-wins) | Which rule wins | 13 |
 | [value](#value-values-and-functions) | Values and functions | 29 |
 | [merge](#merge-child-themes) | Child themes | 17 |
-| [build](#build-the-build-of-a-whole-theme) | The build of a whole theme | 47 |
+| [build](#build-the-build-of-a-whole-theme) | The build of a whole theme | 48 |
 | [adapter](#adapter-adapters) | Adapters | 8 |
-| [config](#config-the-config-file-and-the-theme-list) | The config file and the theme list | 27 |
+| [config](#config-the-config-file-and-the-theme-list) | The config file and the theme list | 29 |
 | [project](#project-the-committed-output) | The committed output | 7 |
 | [check](#check-the-check-command) | The check command | 3 |
 | [cli](#cli-the-command-line) | The command line | 21 |
 | [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 4 |
 | [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 7 |
-| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 44 |
+| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 39 |
 | [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 21 |
 
 ## shape: The form of a key or a value
@@ -244,10 +244,11 @@ The page is written from the library's registry and from the sources of the tool
 | <a id="build.token-mode-adds"></a>`build.token-mode-adds` | error | a mode writes a child the token does not have | add the child to the token itself first | [modes](../theme/modes.md#a-value-for-a-child-the-token-does-not-have) |
 | <a id="build.token-pair"></a>`build.token-pair` | error | a `[light, dark]` pair has a number of values other than two | write exactly two | [colors](../theme/colors.md) |
 | <a id="build.token-width-tie"></a>`build.token-width-tie` | error | two width entries of a token overlap with neither inside the other | make the ranges exclusive | [breakpoints](../theme/breakpoints.md#change-a-token-at-a-width) |
+| <a id="build.package-json-kept"></a>`build.package-json-kept` | note | the out folder already holds a `package.json` the build did not write, without `"type": "module"`; the build leaves it | add `"type": "module"` to it, or pick another `out` | [every build](../adapters/every-build.md) |
 | <a id="build.not-yet"></a>`build.not-yet` | warning | a key is accepted but not built (`utilities`, `presets`, `fluid`, shadow roots) | remove it; the page of the key says what to use today | [anatomy](../theme/anatomy.md) |
 | <a id="build.name-kind-revalued"></a>`build.name-kind-revalued` | error | keyframes or another kind that cannot change by mode or brand is written in a mode, a brand or `at` | have a step read a token, and change the token | [animation](../theme/animation.md#write-keyframes-and-an-animation) |
 | <a id="build.unit-small"></a>`build.unit-small` | warning | a base under 4 in a rem slot prints a size below what a page can read | write the base in px or a larger number | [typography](../theme/typography.md) |
-| <a id="build.structure-max-width"></a>`build.structure-max-width` | error | a fixed container's `maxWidth` is a token, or a name that is both a breakpoint and a size | write a breakpoint name or a px width, or make the container fluid | [layout](../theme/layout.md#the-page-container) |
+| <a id="build.structure-max-width"></a>`build.structure-max-width` | error | a fixed container's `maxWidth` is a token, or a name that is both a breakpoint and a size; or a fluid container's `maxWidth` word is no breakpoint, length or keyword | write a breakpoint name or a px width, or make the container fluid | [layout](../theme/layout.md#the-page-container) |
 | <a id="build.hook-failed"></a>`build.hook-failed` | error | a build hook threw | fix the hook; the message names it | [build config](../theme/build-config.md) |
 | <a id="build.gzip-size-failed"></a>`build.gzip-size-failed` | warning | the build could not measure the gzip size | run again, or remove the budget | [build config](../theme/build-config.md) |
 | <a id="build.floor-failed"></a>`build.floor-failed` | warning | the build could not work out the browser floor | run again; report it if it repeats | [cli](../reference/cli.md#refract-build) |
@@ -286,6 +287,7 @@ The page is written from the library's registry and from the sources of the tool
 | <a id="config.unknown-theme"></a>`config.unknown-theme` | error | an instance names a theme the config does not list | write a name from `themes` | [build config](../theme/build-config.md) |
 | <a id="config.message-code"></a>`config.message-code` | error | the part before the dot in `messages` is not a message area | write a code of an area: shape, ref, name, condition, cascade, value, merge, build, adapter, config, project, check, lint, cli | [build config](../theme/build-config.md#checks-in-ci) |
 | <a id="config.message-level"></a>`config.message-level` | error | `messages` lowers a code that is registered as an error | remove the entry, or write error | [build config](../theme/build-config.md#checks-in-ci) |
+| <a id="config.message-package"></a>`config.message-package` | note | `messages` names a code of an installed package (css, dtcg, import, migrate); the config cannot set those yet | remove the line; package codes become configurable in 0.2.x | [build config](../theme/build-config.md#checks-in-ci) |
 | <a id="config.message-unknown"></a>`config.message-unknown` | warning | `messages` names a code of a known area that this version does not have | write the code the message suggests; only the codes of the core areas can be set | [build config](../theme/build-config.md#checks-in-ci) |
 | <a id="config.prefix-fallback"></a>`config.prefix-fallback` | note | no prefix is set, so the build takes the package name | set `prefix` in the config | [build config](../theme/build-config.md) |
 | <a id="config.prefix-needed"></a>`config.prefix-needed` | error | the package name is not a usable prefix | write `prefix` in the config | [build config](../theme/build-config.md) |
@@ -296,6 +298,7 @@ The page is written from the library's registry and from the sources of the tool
 | <a id="config.alias-with-link"></a>`config.alias-with-link` | warning | `alias` is set with `link` | remove `alias`: the import name is the linked package's | [build config](../theme/build-config.md) |
 | <a id="config.unknown-only"></a>`config.unknown-only` | error | `--only` names no instance or theme | write a name the message lists | [cli](../reference/cli.md) |
 | <a id="config.legacy-option"></a>`config.legacy-option` | error | a config key from 0.1 is used | write the 0.2 key the message gives | [migrate](../reference/migrate.md) |
+| <a id="config.out-project-root"></a>`config.out-project-root` | error | `out` is the project folder itself (`"."`) | write a folder inside the project, such as `"refract"` | [config](../reference/config.md) |
 | <a id="config.include-shape"></a>`config.include-shape` | error | an included partial has a key that is not a name | rename the key | [build config](../theme/build-config.md) |
 | <a id="config.include-duplicate"></a>`config.include-duplicate` | error | two partials write one key | keep it in one file | [build config](../theme/build-config.md) |
 | <a id="config.include-no-match"></a>`config.include-no-match` | note | an `include` entry matches no file | check the glob | [build config](../theme/build-config.md) |
@@ -341,10 +344,10 @@ The page is written from the library's registry and from the sources of the tool
 | <a id="cli.init-workspace-root"></a>`cli.init-workspace-root` | error | `init` was pointed at a workspace root | name a package of the workspace | [cli](../reference/cli.md#refract-init) |
 | <a id="cli.init-write-failed"></a>`cli.init-write-failed` | error | `init` could not write a file | check the folder | [cli](../reference/cli.md#refract-init) |
 | <a id="cli.init-starter-missing"></a>`cli.init-starter-missing` | error | `init --starter` cannot find the starter package | install it, then run again | [cli](../reference/cli.md#refract-init) |
-| <a id="cli.fonts-import-kept"></a>`cli.fonts-import-kept` | note † | a font import the theme already has was kept | nothing to do | [typography](../theme/typography.md#fonts-you-host) |
-| <a id="cli.init-different-drives"></a>`cli.init-different-drives` | error † | `refract init` cannot write a relative path between two drives | put the theme and the app on one drive | [cli](../reference/cli.md#refract-init) |
-| <a id="cli.init-no-theme-package"></a>`cli.init-no-theme-package` | error † | `refract init --app` names no theme package | name the package that holds the theme | [cli](../reference/cli.md#refract-init) |
-| <a id="cli.init-not-in-workspace"></a>`cli.init-not-in-workspace` | error † | `refract init` was pointed at a folder that is not a package of the workspace | name a package of the workspace | [cli](../reference/cli.md#refract-init) |
+| <a id="cli.fonts-import-kept"></a>`cli.fonts-import-kept` | note | a font import the theme already has was kept | nothing to do | [typography](../theme/typography.md#fonts-you-host) |
+| <a id="cli.init-different-drives"></a>`cli.init-different-drives` | error | `refract init` cannot write a relative path between two drives | put the theme and the app on one drive | [cli](../reference/cli.md#refract-init) |
+| <a id="cli.init-no-theme-package"></a>`cli.init-no-theme-package` | error | `refract init --app` names no theme package | name the package that holds the theme | [cli](../reference/cli.md#refract-init) |
+| <a id="cli.init-not-in-workspace"></a>`cli.init-not-in-workspace` | error | `refract init` was pointed at a folder that is not a package of the workspace | name a package of the workspace | [cli](../reference/cli.md#refract-init) |
 
 ## css: The CSS adapter
 
@@ -383,7 +386,6 @@ Printed by `@refractkit/dtcg-import` and by the command `refract import`. `messa
 | <a id="import.bad-file"></a>`import.bad-file` | error | a file is not a JSON object | pass a DTCG document: an object of groups and tokens | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.bad-json"></a>`import.bad-json` | error | a token file is not valid JSON | fix the JSON syntax at the place the message names | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.bad-path"></a>`import.bad-path` | error | a file or the profile names a path through `__proto__`, `constructor` or `prototype` | remove the key; the file was not written by Refract's exporter, or was edited | [import](../adapters/dtcg/import.md#run-refract-import) |
-| <a id="import.bad-result"></a>`import.bad-result` | error † | an importer returned something other than `{ raw, messages }` | update the importer, or report it to its authors | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.colour-lifted"></a>`import.colour-lifted` | note | a colour inside a shadow or gradient is written as a colour token | name the colour as its own token in the source to choose where it goes | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.composite-modes"></a>`import.composite-modes` | warning | a composite has a different value in a mode, which a mixin cannot hold | write the mixin's fields as tokens that have modes | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.context-only"></a>`import.context-only` | note | a token exists only in a context that is not the default, so it is the base | add it to the default context or a set | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
@@ -392,7 +394,6 @@ Printed by `@refractkit/dtcg-import` and by the command `refract import`. `messa
 | <a id="import.edited"></a>`import.edited` | note or warning | a value in the files differs from the profile (a design-tool edit); a warning when the edit is not applied | change the raw theme where the message says | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.edits"></a>`import.edits` | note | the count of edits found, applied and not applied | change the raw theme for each edit not applied | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.extends-imported"></a>`import.extends-imported` | warning | a theme extended an object, not a named theme or package, so there is no `extends` to write | add `extends` naming the parent's file or package | [import](../adapters/dtcg/import.md#run-refract-import) |
-| <a id="import.failed"></a>`import.failed` | error † | an importer threw on a file, or the raw theme it returned fails the check | check the file, or run another importer with `--with` | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.group-mapping"></a>`import.group-mapping` | warning | `groupMapping` names a slot the slots table does not have; the entry is ignored | use a slot the message lists | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.legacy-format"></a>`import.legacy-format` | warning | tokens written `{ value, type }` (an older format) are not read | write `$value` and `$type`, then import again | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.legacy-values"></a>`import.legacy-values` | note | values written as older DTCG drafts do (hex strings, `"16px"`) were read as 2025.10 values | write colours and dimensions as 2025.10 objects when you can | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
@@ -404,19 +405,16 @@ Printed by `@refractkit/dtcg-import` and by the command `refract import`. `messa
 | <a id="import.no-tokens"></a>`import.no-tokens` | error | no token with a `$value` was found in the files | pass the DTCG token files (and the resolver that names them) | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.opacity-percent"></a>`import.opacity-percent` | note | opacities above 1 are read as percentages | write opacities as 0 to 1 | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.order-ignored"></a>`import.order-ignored` | note | the profile's `order` is neither a map nor a list, so keys keep the files' order | nothing to do unless the order matters | [import](../adapters/dtcg/import.md#run-refract-import) |
-| <a id="import.outside-project"></a>`import.outside-project` | note † | `refract import --out` writes outside the project folder | nothing to do, or write inside the project | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.pinned"></a>`import.pinned` | note or warning | an edit was kept in the raw theme (a warning when it replaced what was there) | the message gives the sentence that undoes it | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.prefix-dropped"></a>`import.prefix-dropped` | note | a prefix before the path hint was dropped | add a `groupMapping` entry to place the group under another name | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.prefix-kept"></a>`import.prefix-kept` | note | a prefix stays in the name because dropping it would clash with another token | add a `groupMapping` entry to choose the names | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.profile-version"></a>`import.profile-version` | error | the file carries a profile version this importer does not read | run `refract migrate <file>` on a version 1 file | [import](../adapters/dtcg/import.md#run-refract-import) |
-| <a id="import.ref-refused"></a>`import.ref-refused` | error † | a token file's `$ref` is refused (it reaches outside the file's folder) | keep the referenced files beside the token file | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.renamed"></a>`import.renamed` | note | names were written as the name rule needs them | rename in the source, or add a `groupMapping` entry | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.resolver-skipped"></a>`import.resolver-skipped` | warning | a part of the resolver is not read | the message names it; write it as a set or a modifier | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.scheme-guessed"></a>`import.scheme-guessed` | note | the theme mode needs a colour scheme for each value and the importer guessed it from the name | write `modes.theme.scheme.<value>` in the raw theme | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.summary"></a>`import.summary` | note | the counts: placed, unplaced, renamed | nothing to do unless a count is not what you expected | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.tokens-studio"></a>`import.tokens-studio` | warning | tokens use Tokens Studio's own `$type`s, kept under `unplaced` | convert the file with `@tokens-studio/sd-transforms`, or write DTCG types | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.tokens-studio-sets"></a>`import.tokens-studio-sets` | warning | a Tokens Studio single-file export holds its sets as top-level keys, so aliases that name no set cannot resolve | export one file per set and name them in a resolver | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
-| <a id="import.too-big"></a>`import.too-big` | error † | a token file is larger than 50 MB | split the tokens into smaller files | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.unbuildable"></a>`import.unbuildable` | warning | the value of a token in the files does not build | write a value the build takes in the token file or the raw theme | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.unit-changed"></a>`import.unit-changed` | note | a length is written in rem for px, or px for rem | nothing to do | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.unplaced"></a>`import.unplaced` | warning | tokens are not placed in a slot and are kept under `unplaced` | add a `groupMapping` entry placing the prefix in a slot | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |

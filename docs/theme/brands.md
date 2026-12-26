@@ -113,7 +113,7 @@ The card reads the same three variables in every brand, so it needs no rule of i
 <!-- level: start personas=1 -->
 ## Switch a brand
 
-The brand is one attribute, on any element: everything inside it reads the brand's values, and the rest of the page keeps the theme's. A brand inside a brand wins, whichever way round. To go back to the theme's own values inside a brand, set the brand `default`: `data-acme-brand="default"` (write the attribute by hand: `scope()` below does not take `default`). Nothing is recomputed in a script: switching a brand is setting an attribute, as for a [mode](modes.md).
+The brand is one attribute, on any element: everything inside it reads the brand's values, and the rest of the page keeps the theme's. A brand inside a brand wins, whichever way round. To go back to the theme's own values inside a brand, set the brand `default`: `data-acme-brand="default"` (`scope("default")` writes it). Nothing is recomputed in a script: switching a brand is setting an attribute, as for a [mode](modes.md).
 
 The Quick start markup shows it: the first button is violet, and the one inside `data-acme-brand="ocean"` is blue.
 

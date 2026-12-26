@@ -16,13 +16,13 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/theme-registry/refract.git",
+    "url": "git+https://github.com/refractkit/refract.git",
     "directory": "packages/refract-starter"
   },
   "bugs": {
-    "url": "https://github.com/theme-registry/refract/issues"
+    "url": "https://github.com/refractkit/refract/issues"
   },
-  "homepage": "https://refract.style",
+  "homepage": "https://refractkit.com",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",

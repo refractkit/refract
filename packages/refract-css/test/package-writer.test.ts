@@ -66,10 +66,11 @@ describe("raw.js and raw.d.ts", () => {
 });
 
 describe("the folder", () => {
-  it("the default folder has no package.json; modules, runtime, manifest and raw sit at the root", async () => {
+  it("the default folder has only a package.json of type module and no raw.js; modules, runtime and manifest sit at the root", async () => {
     const { packaged } = await worked({ use: "css", forcedColors: true }, {});
-    expect(Object.keys(packaged.files)).not.toContain("package.json");
-    for (const f of ["theme.css", "scopes/blue.css", "_runtime.js", "_runtime.d.ts", "index.js", "index.d.ts", "components/button.js", "components/button.d.ts", "manifest.json", "diagnostics.json", "raw.js", "raw.d.ts", "derivations.js"]) expect(Object.keys(packaged.files), f).toContain(f);
+    expect(JSON.parse(packaged.files["package.json"] as string)).toEqual({ type: "module" });
+    expect(Object.keys(packaged.files)).not.toContain("raw.js");
+    for (const f of ["theme.css", "scopes/blue.css", "_runtime.js", "_runtime.d.ts", "index.js", "index.d.ts", "components/button.js", "components/button.d.ts", "manifest.json", "diagnostics.json", "derivations.js"]) expect(Object.keys(packaged.files), f).toContain(f);
   });
   it("an instance with out: web keeps its own files in web/; core's modules stay at the root", async () => {
     const { packaged } = await worked({ use: "css", forcedColors: true, out: "web" });

@@ -124,6 +124,8 @@ export interface ResolvedConfig {
   link?: string;
   package?: string;
   fontsBase?: string;
+  /** `raw` as written: whether `raw.js` and `raw.d.ts` are written; absent: they are with `package` or `link` only. */
+  raw?: boolean;
   /** The globs written in `content`; none when it is not written (the default scans the whole project, `contentDefault`) or is `[]` (no scan). */
   content: readonly string[];
   /** `content` is not written: the CLI scans every text file of the project, and treats a project with none as no scan. */
@@ -266,6 +268,7 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
       const packaged = link !== undefined || pkg !== undefined;
       // `out` written at the top wins; with a package (or a link) and none written the default is `theme/out`, the package at `<out>/manifest`.
       const out = normalizeFolder((r["out"] as string | undefined) ?? (w["out"] as string | undefined) ?? (packaged ? "theme/out" : D.out!));
+      if (!packaged && out === ".") add("config.out-project-root", r["out"] !== undefined ? ["themes", i, "out"] : ["out"], "out is the project folder: the build would write its files, and a package.json, over yours", 'write a folder of its own: out: "refract"');
       return {
         ...base,
         out,
@@ -279,6 +282,7 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
     // The alias is never taken from `package`: the package is the name it is published under, the alias the name this project imports the folder by.
     const pkg = r["package"] as string | undefined;
     const out = normalizeFolder((r["out"] as string | undefined) ?? `./refract-${name}`);
+    if (!pkg && out === ".") add("config.out-project-root", ["themes", i, "out"], "out is the project folder: the build would write its files, and a package.json, over yours", `write a folder of its own: out: "refract-${name}"`);
     return {
       ...base,
       out,
@@ -408,6 +412,7 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
       alias: topAlias,
       ...(link !== undefined && { link }),
       ...(topPackage !== undefined && { package: topPackage }),
+      ...(typeof w["raw"] === "boolean" && { raw: w["raw"] }),
       ...(typeof w["fontsBase"] === "string" && { fontsBase: w["fontsBase"] }),
       content,
       contentDefault,

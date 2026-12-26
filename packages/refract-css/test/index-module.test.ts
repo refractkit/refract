@@ -114,14 +114,15 @@ describe("run 1: scope, elements, portal helpers and createHelpers", () => {
     const theme = (await importFile(examplesDir!, "brands/05-which-route.ts"))["default"] as R;
     const { files, manifest } = await run(theme, "df");
     expect(manifest["modes"]).toEqual({});
-    expect(Object.keys(manifest["scopes"]).sort()).toEqual(["lake", "ocean"]);
+    expect(Object.keys(manifest["scopes"]).sort()).toEqual(["default", "lake", "ocean"]); // `default` is a value of the brand attribute too (R5)
     expect(check(files, `import { scope, portalHost } from "./index.js";
 const a = scope({ brand: "ocean" });
 const b = scope("lake");
+const b2 = scope("default");
 const c = scope({ brand: undefined });
 const d = portalHost({ scope: "ocean", modes: {} });
 const e = portalHost({ scope: undefined, modes: undefined });
-void [a, b, c, d, e];
+void [a, b, b2, c, d, e];
 // @ts-expect-error an unknown brand
 scope({ brand: "river" });
 // @ts-expect-error there is no mode
@@ -131,6 +132,7 @@ portalHost({ modes: { theme: "dark" } });
 `)).toEqual([]);
     const index = await importIndex(files);
     expect(index["scope"]({ brand: "ocean" })).toEqual({ "data-df-brand": "ocean" });
+    expect(index["scope"]("default")).toEqual({ "data-df-brand": "default" });
   });
   it("M2 and Q985: index re-exports toAttrs, toHtml and apply, which take a scope() or elements.x() result", async () => {
     const theme: R = { format: 2, modes: { theme: ["light", "dark"] }, colors: { ink: "#111111" }, globals: { elements: { a: { name: "nav-link", axes: { kind: { default: {}, subtle: { css: { textDecoration: "none" } } } }, css: { textDecoration: "underline" } } } } };

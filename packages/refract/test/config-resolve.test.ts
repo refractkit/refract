@@ -247,7 +247,7 @@ describe("95a. defaults, no config, the prefix rule, strictTokens", () => {
       expect(e1).toMatchObject([{ code: "config.shared-output", path: "themes[1].out" }]);
       expect(e1[0]!.problem).toContain("is inside");
       expect(bad({ themes: [{ name: "a", theme: "./a.ts", out: "./site/admin" }, { name: "b", theme: "./b.ts", out: "./site" }] })).toMatchObject([{ code: "config.shared-output" }]);
-      expect(bad({ out: ".", themes: [{ name: "a", theme: "./a.ts" }, { name: "b", theme: "./b.ts" }] })).toMatchObject([{ code: "config.shared-output" }]);
+      expect(bad({ out: ".", themes: [{ name: "a", theme: "./a.ts" }, { name: "b", theme: "./b.ts" }] }).map((m) => m.code)).toEqual(expect.arrayContaining(["config.shared-output", "config.out-project-root"]));
       ok({ themes: [{ name: "a", theme: "./a.ts", out: "./site" }, { name: "b", theme: "./b.ts", out: "./site-admin" }, { name: "c", theme: "./c.ts", out: "./other/site" }] });
     });
     it("a theme with no folder is in no overlap", () => {
@@ -377,7 +377,14 @@ describe("95c. every 0.1 option is kept, or an error that names its replacement"
   });
 
   describe("a key of 0.1's config, at the top level", () => {
-    for (const x of LEGACY_OPTIONS.filter((y) => y.place === "config")) {
+    // `raw` is a key of this config again (step 289: whether raw.js is written), so it is a type error, not a legacy one
+    it("raw: true and false are keys; an object (0.1's raw) is a type error", () => {
+      clean({ raw: true });
+      clean({ raw: false });
+      expect(checkConfig({ raw: {} } as unknown as RefractConfig)).toMatchObject([{ path: "raw", code: "config.legacy-option", level: "error" }]);
+      expect(checkConfig({ raw: { colors: {} } } as unknown as RefractConfig)[0]!.fix).toContain("themes");
+    });
+    for (const x of LEGACY_OPTIONS.filter((y) => y.place === "config" && y.name !== "raw")) {
       it(x.name, () => {
         for (const m of [checkConfig({ [x.name]: x.name === "media" ? { unit: "rem" } : {} } as RefractConfig), resolveConfig({ [x.name]: 1 } as RefractConfig, acme).messages]) {
           expect(m).toHaveLength(1);

@@ -61,6 +61,7 @@ Every key is optional. With no `themes`, the build uses the first of `theme.ts`,
 | `out` | `string` | `"refract"` | The first unscoped theme's output folder. Under package or link the folder is theme/out and the package is written to &lt;out&gt;/manifest. |
 | `alias` | `string` | `"@refract-theme"` | The import alias of the first unscoped theme's output. |
 | `link` | `true`, `string` | not set | Write the output as a linked package: true for @refractkit/manifest, or the package's name. Not with package. |
+| `raw` | `boolean` | `true` with package or link, false in an app build | Write raw.js and raw.d.ts (the raw theme, for an app that extends it). |
 | `package` | `string` | not set | Write the output as a published, versioned package under this name. Not with link. |
 | `fontsBase` | `string` | not set | The deploy root put before every root-absolute font URL. |
 | `content` | `string[]` | not set | Files the build scans for var(--&lt;prefix&gt;-…) (a CSS build prints only the tokens something reads). Not written: every text file of the project (git-ignored files, node\_modules, dot-folders outside git, the output folders and binaries left out). Written globs ADD to that and may point into node\_modules or a sibling package ("../ui/src/\*\*"); a "!glob" entry leaves files out; [] turns the scan off. |
@@ -105,7 +106,7 @@ export default {
 | `theme` | `string`, `object` | required | The path of the theme file, the name of a package that exports one (@acme/base), or the raw theme itself. |
 | `route` | `"island"`, `"mode"` | not set | Makes the entry a scoped child: island (a file of its own) or mode (inside the main sheet). |
 | `selector` | `string` | not set | One class or attribute selector that also applies a mode-routed brand. Only with route: mode. |
-| `include` | `string[]` | ["src/\*\*/\*.theme.ts"] on the first unscoped theme | Paths and globs of include files (components and domain mixins), merged into the theme before the build. A `!` entry leaves files out; node\_modules, dist, build, .next, out and the output folders are never searched by a glob. Order: the entries as written, the files of one entry in path order (codepoint); that is the CSS order of their components. refract build --json lists the files read in summary.themes[].includes. Default: ["src/\*\*/\*.theme.ts"] on the first unscoped theme; none on the others. |
+| `include` | `string[]` | ["src/\*\*/\*.theme.ts"] on the first unscoped theme | Paths and globs of include files (components and domain mixins), merged into the theme before the build. A `!` entry leaves files out; node\_modules, dist, build, .next, out and the output folders are never searched by a glob. Order: the entries as written, the files of one entry in path order (codepoint); that is the CSS order of their components. refract build --json lists the files read in summary.themes[].includes. |
 | `out` | `string` | not set | This theme's output folder (a further unscoped theme). |
 | `alias` | `string` | not set | This theme's import alias (a further unscoped theme). |
 | `package` | `string` | not set | Publish this theme's output as a package under this name. |
@@ -198,14 +199,14 @@ export default {
 | Key | Values | Default | What it does |
 | --- | --- | --- | --- |
 | `files` | `"components"` | not set | `components`: also print a file per component. |
-| `values` | `"baked"`, `{ baked: { <mode>: string } }` | not set | `baked`: not built yet (the instance fails with adapter.not-yet); it will print literal values resolved at the defaults, or { baked: { &lt;mode&gt;: &lt;value&gt; } } for one combination. **Not built yet:** `"baked"` and its object form (arrives in a later 0.2 release); the instance prints nothing (`adapter.not-yet`). |
+| `values` | `"baked"`, `{ baked: { <mode>: string } }` | not set | `baked`: print literal values resolved at the defaults, or { baked: { &lt;mode&gt;: &lt;value&gt; } } for one combination. **Not built yet:** `"baked"` and its object form (arrives in a later 0.2 release); the instance prints nothing (`adapter.not-yet`). |
 | `sourceMap` | `boolean` | `false` | Write a source map back to the raw theme's paths. **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `forcedColors` | `boolean` | `false` | Print the forced-colors fix derived from each part's rules. |
 | `readable` | `boolean` | `false` (on in `refract dev` and `refract build --watch`, for a css or scss instance that does not set it) | Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Never printed with minify. |
 | `shadow` | `"inherit"`, `"isolated"` | not set | Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host). **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `prefix` | `string` | not set | A prefix for this instance's output (a shadow: isolated sheet needs its own). **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `derivations` | `boolean` | `true` | Print derivations.js (the theme's derivation data and functions, for retheme) from the first css instance. Default: true; false turns it off. |
-| `tokens` | `"used"`, `"all"`, `{ keep: string[] }` | `used` | `used` prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (\* one segment, \*\* any depth). Default: used; all when a theme it builds is a package or link, or no file is scanned (content: []). |
+| `tokens` | `"used"`, `"all"`, `{ keep: string[] }` | `used` | `used` prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (\* one segment, \*\* any depth). Under package or link, or with no scan (content: []), every token is printed. |
 <!-- /config-docs -->
 
 ### JSON
