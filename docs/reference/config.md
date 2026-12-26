@@ -73,6 +73,15 @@ Every key is optional. With no `themes`, the build uses the first of `theme.ts`,
 | `strictTokens` | `boolean` | `true` | Type ref() as the generated token paths only, so an unknown path is a TypeScript error. |
 <!-- /config-docs -->
 
+<a id="rule-config-top-notes"></a>
+Some of those rows say less than the build does:
+
+- `out`: with `link` or `package` set, the default is `theme/out` and the package is written under `<out>/manifest/` ([Ship the output as a package](../adapters/every-build.md#ship-the-output-as-a-package)).
+- `link` and `package`: 0.2.0 has no continuity checks; they arrive with `refract diff`, in a later release.
+- `fontsBase`: the deploy root, not the fonts folder; an example is in [Loading less](../adapters/css/loading-less.md#rule-css-fonts-base).
+- `content`: not writing it scans the whole project, and a CSS build prints only the tokens that scan finds read; only `content: []` turns the scan off ([Print fewer tokens](../adapters/css/loading-less.md#print-fewer-tokens)).
+- `$schema`: the schema's `$id` is `https://refractkit.dev/schema/config.json`. The file ships in `@refractkit/core` as `schema/refract-config.schema.json` but is not one of its `exports`, so point an editor at `./node_modules/@refractkit/core/schema/refract-config.schema.json` when the URL does not serve it.
+
 ### Change a message's level
 
 <a id="rule-config-messages"></a>
@@ -167,6 +176,9 @@ These keys are valid on any instance. `minify` and `banner` act on the text adap
 | `minify` | `boolean` | `false` | Minify the printed output. |
 | `banner` | `string` | not set | A comment put at the top of every printed file. |
 <!-- /config-docs -->
+
+<a id="rule-config-instance-theme"></a>
+`theme`: an instance with none prints every theme of the config, each into its own folder (the table's "the first" is not what 0.2.0 does); with a name it prints that theme only ([Configure adapters](../adapters/configure-adapters.md#rule-instances-theme)). `out` of a DTCG instance moves its `dtcg/` folder with it ([the trees](../adapters/configure-adapters.md#rule-adapters-where)).
 
 <a id="rule-config-skip"></a>
 `skip` lists what an instance accepts not printing, by name: a token kind (`color`, `length`, `number`, `string`, `shadow`, `transition`, `gradient`, `animation`, `keyframes`, `strokeStyle`, `ratio`, `fontFamily`, `fontWeight`, `lineHeight`, `textTransform`, `integer`, `opacity`, `time`, `easing`), a condition kind (`state`, `aria`, `axis`, `mode`, `at`, `container`, `data`, `env`, `has`, `within`) or a feature (`rules`, `utilities`, `pseudoElements`, `instanceParts`); what each leaves out is in [Values](values.md#values-adapters-skip). A name outside those is an error (`adapter.skip-unknown`) that lists the names. Skipping something the adapter prints is a warning (`adapter.skip-supported`), because anything that references it then dangles; skipping what it cannot print is a note (`adapter.skipped`) saying what is left out. This JSON instance leaves the rules out and keeps the tokens:

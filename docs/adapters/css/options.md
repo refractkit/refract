@@ -136,7 +136,7 @@ The build then writes no `derivations.js` or `derivations.d.ts`, and `@refract-t
 
 ### `tokens`
 
-The build trims the tokens: with a `content` list in the config, the CSS prints only the tokens a rule, an alias or one of those files reads, and says how many it left out. `tokens: "all"` prints every token, and `tokens: { keep: […] }` keeps the paths or globs you name on top of the used ones (`*` is one segment, `**` any depth). A stylesheet that reads only `--acme-color-brand`, with the button above:
+A default build trims the tokens. It scans every text file of the project (not `node_modules`, `dist` or the folders `refract` writes), and the CSS prints only the tokens a rule, an alias or one of those files reads, with what they read, and says how many it left out. `tokens: "all"` prints every token, and `tokens: { keep: […] }` keeps the paths or globs you name on top of the used ones (`*` is one segment, `**` any depth). Only `content: []` turns the scan off, and then every token prints. A stylesheet that reads only `--acme-color-brand`, with the button above:
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -151,7 +151,7 @@ export default {
 tokens: 5 of 7 printed (2 unread; content scan: walk, 3 files; tokens: "all" keeps them, tokens: { keep } keeps some; refract check --list=trimmed names them)
 ```
 
-The file count in that line is your project's own, and `refract check --list=trimmed` names the 2 left out. With no `tokens` set it prints 4 of the 7 (the button reads the brand, the surface and the two spacings, and your stylesheet the brand); `tokens: "all"` prints all 7. The build reads no files when `content` is `[]` or missing, so every token prints. The same trim is in [Build config](../../theme/build-config.md#set-a-size-budget).
+The file count in that line is your project's own, and `refract check --list=trimmed` names the 2 left out. With no `tokens` set it prints 4 of the 7 (the button reads the brand, the surface and the two spacings, and your stylesheet the brand); `tokens: "all"` prints all 7. With no `content` at all the build scans the whole project, as it does here; `content: []` is the one setting that reads no file, and every token prints. The default in the table above reads "used in an app build with content": in 0.2.0 that is every build with the scan on, and `all` is the default of a build with `package` or `link`, with `content: []`, or when the scan read no file. The same trim is in [Build config](../../theme/build-config.md#set-a-size-budget), and [Loading less](loading-less.md#print-fewer-tokens) says what the scan cannot see.
 
 ### `prefix`
 
@@ -174,7 +174,36 @@ export default {
 ```
 
 <a id="rule-css-lite-folder"></a>
-The first instance writes at the top of the folder (`refract/theme.css`, `refract/components/button.css`); `lite` writes `refract/lite/theme.css` and `refract/lite/css-data.json`, and the helpers stay with the first instance. `minify: true` also drops the comment of a `readable` build, which is on in `refract dev` and `refract build --watch` and off in a plain `refract build`.
+The first instance writes at the top of the folder (`refract/theme.css`, `refract/components/button.css`); `lite` writes `refract/lite/theme.css` and `refract/lite/css-data.json`, and the helpers stay with the first instance. `minify: true` also drops the comment of a `readable` build, which is on in `refract dev` and `refract build --watch` and off in a plain `refract build`. Each instance writes its own `fonts.css`, so a second instance's folder is complete.
+
+<a id="rule-css-out-tree"></a>
+`out` puts an instance's stylesheet under another folder of the output. With `{ use: "css", name: "web", out: "web" }` beside the first instance the output is:
+
+```txt
+refract/theme.css          the first instance
+refract/css-data.json
+refract/fonts.css
+refract/index.js           the helpers stay at the top, with the first instance
+refract/web/theme.css      the instance with out: "web"
+refract/web/css-data.json
+refract/web/fonts.css
+```
+
+## Messages
+
+<a id="rule-css-messages"></a>
+The messages a CSS instance gives, with what to do. Every code links its entry in [Messages](../../reference/messages.md).
+
+| Code | Level | When | What to do |
+| --- | --- | --- | --- |
+| [`css.not-yet`](../../reference/messages.md#css-not-yet) | warning | a rule or a token the adapter cannot write yet (a state or a structured value it has no form for) is left out, or a brand has no island file to print; the message says which | give it a value the adapter can write, or remove it to silence the message |
+| [`css.no-form`](../../reference/messages.md#css-no-form) | warning | a token uses a function or expression the CSS printer has no form for, so it is left out of `theme.css` | give it a value the adapter can write, or remove the token |
+| [`css.brand-selector`](../../reference/messages.md#css-brand-selector) | note | a brand with its own `selector` also prints as that rule, repeating its block (the message gives the bytes) | nothing to do; remove the `selector` to apply the brand by `data-<prefix>-brand` only |
+| [`css.fonts-base-doubled`](../../reference/messages.md#css-fonts-base-doubled) | warning | `fontsBase` repeats a folder the face's `src` has | drop the folder from `fontsBase` or from the `src` ([Loading less](loading-less.md#rule-css-fonts-base)) |
+| [`config.tokens-used-without-scan`](../../reference/messages.md#config-tokens-used-without-scan) | note | `tokens: "used"` with `content: []`, so there is no scan to read | write the files that read variables in `content`, or remove `tokens` |
+| [`config.tokens-keep-unmatched`](../../reference/messages.md#config-tokens-keep-unmatched) | warning | a `keep` entry matches no token | fix the path or the glob, or remove the entry |
+| [`adapter.not-yet`](../../reference/messages.md#adapter-not-yet) | error | `values: "baked"` ([Values](../../reference/values.md#values-adapters-values)) is set: the instance prints nothing and the build exits 1 | remove `values` for now |
+| [`build.not-yet`](../../reference/messages.md#build-not-yet) | warning | `sourceMap`, `shadow` or `prefix` is set (an error with `--strict`) | remove it; it changes nothing in 0.2.0 |
 
 ## Common mistakes
 

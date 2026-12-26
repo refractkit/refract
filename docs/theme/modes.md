@@ -146,21 +146,14 @@ export const System = () => <main {...scope({ theme: undefined })}>The OS decide
 
 ### Remember the choice without a flash
 
-To keep the choice and avoid a flash of the other colours on first paint, set the attribute from a small script in the `head`, before the page paints (app code, not theme):
-
-```html
-<script>
-  const saved = localStorage.getItem("theme"); // "light", "dark", or nothing for the system
-  if (saved === "light" || saved === "dark") document.documentElement.setAttribute("data-acme-theme", saved);
-</script>
-```
+To keep the choice and avoid a flash of the other colours on first paint, the attribute has to be on the element before the page paints. `firstPaint` from `@refractkit/css/first-paint` writes the small script for the `head`, and the attribute for a server that knows the choice, for your theme's prefix and values, with a CSP nonce when you need one ([the call, its options and its output](../adapters/css/helpers.md#rule-switch-first-paint)). It reads the choice from `localStorage` under the key `acme-theme` (`<prefix>-<mode>`), so the switch writes that key.
 
 Your switch saves the choice and sets the attribute in the same way:
 
 ```html
 <script>
   function choose(choice) { // "light", "dark" or "system"
-    localStorage.setItem("theme", choice);
+    localStorage.setItem("acme-theme", choice); // the key firstPaint reads
     if (choice === "system") document.documentElement.removeAttribute("data-acme-theme");
     else document.documentElement.setAttribute("data-acme-theme", choice);
   }

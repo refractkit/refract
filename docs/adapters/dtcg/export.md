@@ -39,6 +39,9 @@ refract/dtcg/theme.dark.json
 refract/dtcg/tokens.json
 ```
 
+<a id="rule-dtcg-out"></a>
+`out` and `name` move the folder: `{ use: "dtcg", out: "tok" }` writes `refract/tok/dtcg/`, `{ use: "dtcg", name: "figma" }` writes `refract/figma/` and both write `refract/tok/figma/`.
+
 ## Choose the packages
 
 <a id="rule-dtcg-packages"></a>
@@ -138,9 +141,22 @@ seed's tree has values and exports them.
 ### Read the adapter's messages
 
 <a id="rule-dtcg-messages"></a>
-The adapter's messages are notes with the code `dtcg.<code>`: `dtcg.left-out` and `dtcg.left-out-count` (what was left
-out, and why), `dtcg.combination` (a token two modes change together), `dtcg.near-composite`, and the `dtcg.partial-…`
-codes.
+The adapter's messages are notes with the code `dtcg.<code>`, each linked to [Messages](../../reference/messages.md):
+
+| Code | When | What to do |
+| --- | --- | --- |
+| [`dtcg.left-out`](../../reference/messages.md#dtcg-left-out) | a token is left out of the token files (a kind DTCG has no type for, a value DTCG cannot state, or a value over `{ external }` or `{ var }`) | nothing, or give it a value DTCG can state; the root profile keeps it |
+| [`dtcg.left-out-count`](../../reference/messages.md#dtcg-left-out-count) | the total of the above | nothing |
+| [`dtcg.combination`](../../reference/messages.md#dtcg-combination) | a token has a value for two modes together, which a resolver reader does not see | with the profile a Refract reader restores it; other tools read the later modifier |
+| [`dtcg.near-composite`](../../reference/messages.md#dtcg-near-composite) | a mixin sets part of a typography or border composite and lacks fields | set the fields it names to export it as a composite |
+| [`dtcg.partial-no-parent`](../../reference/messages.md#dtcg-partial-no-parent) | `partial: true` on a theme that extends nothing, so every token is written | remove `partial`, or use it on a child theme |
+| [`dtcg.partial-registry`](../../reference/messages.md#dtcg-partial-registry) | the child's layer sets registry entries that move values the token files do not show, so every token is written | read the root's registry and `own` for what changed |
+| [`dtcg.partial-removed`](../../reference/messages.md#dtcg-partial-removed) | the child's layer removes tokens, which a token file cannot say | read the removals from the root's `own` (a `null` entry) |
+
+The others of the `adapters` list are in [Configure adapters](../configure-adapters.md#rule-adapters-messages).
+
+<a id="rule-dtcg-exports"></a>
+`@refractkit/dtcg` also exports the converters it writes with: `dtcgShape`, `dtcgValue`, `fromDTCGValue`, `dtcgConvert` and `DTCG_TYPES` (the JSON adapter uses them for its values, and the importer for reading). They are internal until the 0.2 contract freeze: a change can ship in a 0.2.x patch with a changelog note, so a tool of yours should read the files, not call them.
 
 ## Export modes and brands
 
@@ -154,7 +170,7 @@ A token's single-mode values go in that modifier's contexts: `colors.surface` wi
 Brands that switch like a mode (a `route: "mode"` child) are the contexts of one more modifier, `brand`, after the
 registry's, so a DTCG reader switches brands as it switches modes. An island (a part of the page that has its own token
 values and its own stylesheet, a `route: "island"` child) exports as a set of its own, not as a context. A scoped child is a `themes` entry with
-either route. The profile records each child's route and `selector`, so import restores the `themes` entries. ([Values](../../reference/values.md#values-themes-route)) ([Values](../../reference/values.md#values-brands-route))
+either route. The files carry the names: a mode-routed brand `ocean` writes `brand.ocean.json` and is the context `ocean` of the `brand` modifier in `resolver.json` (with the default context `default`), and an island `ocean` writes `island.ocean.tokens.json`, which `resolver.json` lists as the set `island.ocean`, next to `base`. The island set is not in `resolutionOrder`: a reader loads it when it wants that island, on top of the base. The island file holds the island's whole token set, not only the tokens it changes. The profile records each child's route and `selector`, so import restores the `themes` entries. ([Values](../../reference/values.md#values-themes-route)) ([Values](../../reference/values.md#values-brands-route))
 
 ## Export a child theme
 

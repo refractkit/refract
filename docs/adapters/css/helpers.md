@@ -200,11 +200,64 @@ export const Dark = () => <main {...scope({ theme: "dark" })}>…</main>;
 brand-mode child.
 
 <a id="rule-helper-elements"></a>
-`elements.<name>(…)` writes the attributes of a global element that has some of its own, and `portalHost({ scope?, modes? })`
+`elements.<name>(…)` writes the attributes of a global element that has some of its own (`elements` is `{}` when the theme has none), and `portalHost({ scope?, modes? })`
 and `portalProps(trigger)` give portalled content the scope and modes of its trigger.
 
+### Keep a mode in a portal
+
+<a id="rule-helper-portal"></a>
+A dialog, menu or tooltip that a library renders into `document.body` sits outside the element that set the mode or brand, so it would show the page's default colours. `portalProps(trigger)` reads the nearest scope and mode attributes above the element that opened it and returns them; spread them on the portalled root:
+
+```tsx
+import { portalProps } from "@refract-theme";
+
+export const Menu = ({ trigger }: { trigger: HTMLElement | null }) => (
+  <div role="menu" {...portalProps(trigger)}>
+    …
+  </div>
+);
+```
+
+For a trigger inside `<main data-acme-theme="dark">` it returns the one attribute, and for a trigger with no scope above it, or `null`, an empty object:
+
+```txt
+{"data-acme-theme":"dark"}
+{}
+```
+
+`portalHost({ scope, modes })` writes the same attributes from values instead of from a trigger, for a portal root you create yourself: `portalHost({ modes: { theme: "dark" } })` is `{"data-acme-theme":"dark"}`. `theme`, the other export of `index.js`, is the data the build knew: `name`, `prefix`, `strategy`, `root` and the `layers` in order, for a script that must name a layer or build a selector.
+
+### Set the mode before the first paint
+
 <a id="rule-switch-first-paint"></a>
-**First paint.** A saved choice has to be on the element before the page paints, or the page flashes the other colours. The small script for that, and the three-way switch (light, dark, system), are in [Modes: a switch in your app](../../theme/modes.md#a-switch-in-your-app). A brand set at build time, with no script, is in [Brands](../../theme/brands.md#set-a-brand-from-your-app). What the attribute does in the CSS is in [the mode switches](your-css.md#the-mode-switches).
+A saved choice has to be on the element before the page paints, or the page flashes the other colours. With no attribute the sheet already follows the OS, so a script or a server is only for a visitor's own choice. `firstPaint` from `@refractkit/css/first-paint` writes both forms for your theme, so you copy no script by hand. It is a plain function: it prints nothing into `theme.css`.
+
+<!-- docs-check: skip the docs check resolves no @refractkit/css subpath import -->
+```ts
+import { firstPaint } from "@refractkit/css/first-paint";
+
+const paint = firstPaint({ prefix: "acme", values: ["light", "dark"], nonce: "abc123" });
+
+export const head = paint.scriptTag;
+export const html = paint.serverAttribute("dark");
+```
+
+`head` is the tag for the `<head>`, before the stylesheet, and `html` the attribute for the root element when the server knows the choice (a cookie):
+
+```txt
+<script nonce="abc123">(function(){try{var v=localStorage.getItem("acme-theme");if(["light","dark"].indexOf(v)>-1)document.documentElement.setAttribute("data-acme-theme",v)}catch(e){}})()</script>
+data-acme-theme="dark"
+```
+
+| `firstPaint` takes | |
+| --- | --- |
+| `values` | the values the mode has, as the manifest lists them; a stored value outside the list is ignored, and `serverAttribute` throws on one |
+| `prefix` | the theme's prefix; `""` writes `data-theme` |
+| `mode` | the mode the visitor chooses, `theme` by default |
+| `storageKey` | the `localStorage` key, `<prefix>-<mode>` by default (`acme-theme`) |
+| `nonce` | a CSP nonce, written into `scriptTag`; leave it out without a CSP |
+
+It returns `attribute`, `script` (the source with no tags, for a file or a hash-based CSP), `scriptTag` and `serverAttribute(value)`, which gives an empty string for `undefined` (the system choice). Your switch must write the same storage key; the three-way switch (light, dark, system) is in [Modes: a switch in your app](../../theme/modes.md#a-switch-in-your-app). A brand set at build time, with no script, is in [Brands](../../theme/brands.md#set-a-brand-from-your-app). What the attribute does in the CSS is in [the mode switches](your-css.md#the-mode-switches).
 
 ## Change a seed at run time: `retheme`
 
@@ -246,6 +299,18 @@ remove();
 
 <a id="rule-retheme-server"></a>
 For server rendering, print `retheme(seeds).css` in the page head.
+
+<a id="rule-retheme-vars"></a>
+`vars` holds a seed marked `live: true`: its value as a variable you can set inline, with no stylesheet. For a theme whose `colors.brand` ladder is live, `retheme({ colors: { brand: "#e8590c" } }).vars` is:
+
+```txt
+{ "--acme-color-brand": "oklch(0.6442 0.1916 41.6866)" }
+```
+
+Spread it into an element's `style` and its subtree takes the colour, the shades following. A theme with no live seed has `vars: {}`.
+
+<a id="rule-derivations-exports"></a>
+`derivations.js` also exports `data`, the derivation data as a plain object (`prefix`, `layer`, `rootSize`, `modes`, `scopes`, `seeds`, `tokens`, `resolved`, `ladders`, `scales`: the seeds `retheme` accepts, each token's variable and what it reads), and `normalize(colour, seed?)`, the function that maps an `{ l, c, h, alpha }` colour into sRGB the way the build does. Both are for a tool or a colour picker that must agree with the build, and are typed in `derivations.d.ts`.
 
 ## Find the files
 

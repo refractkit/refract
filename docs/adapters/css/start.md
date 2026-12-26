@@ -80,6 +80,9 @@ Every token is a variable, so a line of your own CSS changes it everywhere it is
 
 Put it in your own stylesheet, after the import. A rule of yours outside any layer beats the theme's, so it wins whatever its place in the file; [Your CSS and the theme](your-css.md) says why and how to order it when you want it to lose.
 
+<a id="rule-css-default-trim"></a>
+> **Good to know:** a default build prints only the variables something reads. It scans every text file of the project (not the folders `refract` writes, `node_modules` or `dist`) and keeps the tokens that a rule of the theme, an alias or one of those files reads; the build summary says how many it left out (`tokens: 4 of 18 printed (14 unread; …)`). A variable that only a string built at run time, a CMS or another package reads is left out of `theme.css` too. `content: []` in the config turns the scan off and prints every token; [Print fewer tokens](loading-less.md#print-fewer-tokens) has the rest, and [`tokens`](options.md#tokens) the three ways to set it.
+
 ## The files it writes
 
 <a id="rule-files-load"></a>
@@ -101,7 +104,35 @@ an island. `fonts.css` and `components/<name>.css` are in [Loading less](loading
 
 <a id="rule-file-css-data"></a>
 `css-data.json`: VS Code's CSS custom data, one entry per variable with its resolved value, so a variable completes and
-hovers where app CSS uses it.
+hovers where app CSS uses it. `refract init` does not wire it: add the file to the workspace settings once, in `.vscode/settings.json`:
+
+```jsonc
+{
+  "css.customData": ["./refract/css-data.json"]
+}
+```
+
+Reload the window, and `var(--acme-` in a `.css` file lists the theme's variables with their values. It lists the variables the build printed, so a variable the [default trim](#rule-css-default-trim) left out is not offered.
+
+## Browser support
+
+<a id="rule-css-floor"></a>
+The stylesheet is modern CSS: custom properties, `@layer`, `:where()` and `oklch()` are in every sheet, so the base is **Chrome and Edge 111, Safari 15.4 and Firefox 113**. A feature of your theme can raise that line, and only when the theme uses it. The build summary prints the result and names the feature that sets each browser (`floor (Refract's output): Chrome 111, Safari 16.4 (range media), Firefox 113`; [the summary](../../reference/cli.md#read-the-build-summary)). The numbers come from the adapter's table (`FLOOR_FEATURES` in `@refractkit/css`) and the browsers' release notes, and the table here is checked against it.
+
+| What the theme uses | Printed as | Chrome, Edge | Safari | Firefox |
+| --- | --- | --- | --- | --- |
+| a breakpoint a part changes at (`at`) | `@media (width >= 768px)` (range media) | base | 16.4 | base |
+| the CSS adapter's `forcedColors` option, or the `forced-colors` env condition | `@media (forced-colors: active)` | base | 16.4 | base |
+| `has` | `:has()` | base | base | 121 |
+| a container (`containers`, `container: true`) | `@container`, `container-type` | base | 16 | base |
+| the `dir` env condition | `:dir(rtl)` | 120 | 16.4 | base |
+| the `userInvalid` state | `:user-invalid` | 119 | 16.5 | base |
+| the `open` state | `:popover-open` beside `[open]` | 114 | 17 | 125 |
+| a `live` scale with a `precision`, or a `live` modular scale | `round()` | 125 | base | 118 |
+| a `live` modular scale | `pow()` (with `round()`, so the line is the `round()` one) | 120 | base | 118 |
+| a `live` ladder: shades that follow a live seed | `oklch(from var(--…) …)` (relative colour) | 131 | 18 | 133 |
+
+"base" is the base line above. The env conditions are in [Values](../../reference/values.md#values-colors-mixins-when-if-env). A breakpoint that no part uses, and a `live` seed with no ladder, raise nothing. Below the line Refract promises nothing: a browser drops a rule it cannot parse, and the page loads without it. The table lists what Refract prints for tokens, rules and the reset: the text of a `css` field of yours is not scanned, so a `css` value that needs a newer browser is yours to check. SCSS and styled-components print the same CSS and read the same table.
 
 ## Common mistakes
 

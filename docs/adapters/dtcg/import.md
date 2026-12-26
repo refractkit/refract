@@ -84,8 +84,18 @@ The importer's messages have the code `import.<code>`. These are errors; each st
 | `import.bad-result` | the importer returned something that is not `{ raw, messages }` |
 | `import.failed` | the importer threw, or the raw theme it returned fails core's check |
 
-Any other `import.<code>` is a warning or a note about what the importer could not read or had to place by a guess. The CLI
-adds `cli.write-failed` (exit 1) when the output cannot be written.
+Every other `import.<code>` is a warning or a note about what the importer could not read or had to place by a guess; none stops the run (each is linked to [Messages](../../reference/messages.md)). The CLI adds `cli.write-failed` (exit 1) when the output cannot be written. The ones you meet most:
+
+| Code | Level | When | What to do |
+| --- | --- | --- | --- |
+| [`import.summary`](../../reference/messages.md#import-summary) | note | always: `placed 3, unplaced 0, renamed 0 of 3 tokens` | nothing, unless a count is not what you expected |
+| [`import.unplaced`](../../reference/messages.md#import-unplaced) | warning | no slot takes a token; it is kept under the profile with the reason | add a `groupMapping` entry for its prefix |
+| [`import.renamed`](../../reference/messages.md#import-renamed), [`import.prefix-dropped`](../../reference/messages.md#import-prefix-dropped), [`import.prefix-kept`](../../reference/messages.md#import-prefix-kept) | note | a name was rewritten for the raw theme's name rule, or a group's prefix was dropped before the path hint (or kept to avoid a clash) | add a `groupMapping` entry to choose the name |
+| [`import.value-unread`](../../reference/messages.md#import-value-unread) | warning | a value could not be read as 2025.10; the token or cell is kept under `unplaced` | write the value by hand |
+| [`import.legacy-values`](../../reference/messages.md#import-legacy-values) | note | values written as older drafts were read as 2025.10 | write 2025.10 objects when you can |
+| [`import.legacy-format`](../../reference/messages.md#import-legacy-format), [`import.no-tokens`](../../reference/messages.md#import-no-tokens) | warning | `{ value, type }` tokens were not read, so no token was found | [preprocess the file](#rule-import-tools) |
+| [`import.edits`](../../reference/messages.md#import-edits), [`import.edited`](../../reference/messages.md#import-edited), [`import.pinned`](../../reference/messages.md#import-pinned) | note, warning | a generated value was edited in the tool; it is pinned and each line says how to undo it | [see the pin rules](#rule-import-pin) |
+| [`import.group-mapping`](../../reference/messages.md#import-group-mapping) | warning | a `groupMapping` entry names a slot the slots table does not have | use a slot from the message |
 
 ## Import a file from a design tool
 
@@ -121,7 +131,7 @@ A token's name is written as the raw theme's name rule needs it: kebab-cased, an
 trailing `_`. Each change is an `import.renamed` note.
 
 <a id="rule-figma-not-yet"></a>
-> **Not built yet:** Figma. A theme from a design tool in 0.2.0 comes through DTCG, as above.
+> **Not built yet:** a Figma plugin for 0.2. A theme from a design tool in 0.2.0 comes through DTCG files, as above; [the next section](#take-a-file-from-a-design-tool) says what each producer's file gives.
 
 <a id="rule-import-edit"></a>
 An edit made to a generated value is pinned, and reported. A cell counts as edited when its `$value` differs from the
@@ -134,6 +144,42 @@ When a designer moves a derived value, the import keeps the edit: a ladder step 
 inside that mode's entry, an edit in every cell becomes the base's `ladder.at`, and any other derived value becomes a
 literal in that cell of the token's `modes` table. Each pin prints a line with its path, mode, old and new value and how
 to unpin it (delete the `ladder.at` entry or the literal). A pinned shade stops following the seed.
+
+## Take a file from a design tool
+
+<a id="rule-import-tools"></a>
+Refract writes DTCG 2025.10 and reads it back; a design tool is in the loop when it can read and write a 2025.10 file set (a resolver and token files, as [Export](export.md#read-the-resolver) writes). No tool has been tested end to end for 0.2.0, so the path that is proven is Refract to Refract: export, edit the files or let a tool edit them, import. For a tool that exports its own variables (Figma variables through a plugin, Tokens Studio, Style Dictionary), what comes in depends on the file it writes:
+
+| The file | What `refract import` does | The messages |
+| --- | --- | --- |
+| DTCG 2025.10 with the profile (Refract's own export) | the raw theme it was exported from, edits pinned | `import.edited`, `import.pinned` |
+| DTCG 2025.10 from any producer | tokens only, placed by path hints; modifiers become modes | `import.summary` (`placed 3, unplaced 0`), `import.renamed` |
+| An older DTCG draft: colours as `"#4c6ef5"`, dimensions as `"8px"` | read as 2025.10 values | note `import.legacy-values`, listing the tokens |
+| `{ value, type }` tokens (Tokens Studio, Style Dictionary 3) | not read | warnings `import.legacy-format` and `import.no-tokens`: preprocess with `@tokens-studio/sd-transforms`, or let Style Dictionary 4 write `$value` and `$type`, then import again |
+
+<a id="rule-import-file-names"></a>
+The command picks the importer by the file's name: `*.tokens.json`, `*.resolver.json` and `resolver.json` are the DTCG importer's. A file with another name (`tokens.json` from a plugin, `variables.json`) is refused with `cli.usage` until you rename it or write `--with dtcg`, which runs the importer on any file:
+
+```sh
+refract import figma-variables.json --with dtcg --out imported/theme.json
+```
+
+<a id="rule-import-legacy-today"></a>
+> **Note:** in 0.2.0 a refused `{ value, type }` file still writes an empty raw theme (18 bytes) and exits 0, with the two warnings above; read the warnings, not the exit code (pending: the command is to write nothing and fail). The older-draft case is only a note and writes the theme.
+
+<a id="rule-import-group-mapping"></a>
+For a file without the profile you place a group by hand with `groupMapping`, a map from a DTCG path prefix (one or more whole segments) to the slot every token under it goes to, in `fromDTCG` (there is no flag for it). For the `figma.tokens.json` above, `{ misc: "layout.sizes" }` puts `misc.radius` at `layout.sizes.radius` instead of `borders.radius.misc-radius`:
+
+<!-- docs-check: skip plain JavaScript run by node, outside the project's theme files -->
+```js
+import { fromDTCG } from "@refractkit/dtcg-import";
+import { readFileSync } from "node:fs";
+
+const resolver = readFileSync("figma.tokens.json", "utf8");
+const { raw, messages } = await fromDTCG({ resolver, files: {} }, { groupMapping: { misc: "layout.sizes" } });
+```
+
+An entry for a slot the table does not have is ignored with `import.group-mapping`.
 
 ## Write an importer
 
@@ -149,6 +195,40 @@ required to build.
     "importers": [{ "kind": "dtcg", "patterns": ["*.tokens.json", "*.resolver.json", "resolver.json"] }]
   }
 }
+```
+
+<a id="rule-importer-call"></a>
+The call is the whole contract. The package's default export is the function (the CommonJS build is read first), core calls it as `(input, options)` and the package must be a direct dependency of the project. `input` is `{ resolver, files }`: the text of the file you ran `import` on, and the text of every file its `$ref`s name, by the name the `$ref` uses. `options` is `{ load, file }`: the loader of `extends` that `build` uses, and the file the raw theme will be written to. The result may also carry `themes` (scoped children) and `pins`. A complete importer for a `*.colors.json` file of names and hex strings:
+
+<!-- docs-check: skip plain JavaScript run by node, outside the project's theme files -->
+```js
+// node_modules/acme-colors-import/index.js
+export default function fromColors(input, options) {
+  const doc = JSON.parse(input.resolver); // { "brand": "#4c6ef5", "text": "#1f2937" }
+  const messages = [];
+  const colors = {};
+  for (const [name, value] of Object.entries(doc)) {
+    if (typeof value === "string") colors[name] = value;
+    else messages.push({ code: "acme-colors.skipped", level: "warning", path: name, problem: `${name} is not a colour string`, fix: "write a hex string" });
+  }
+  return { raw: { colors }, messages };
+}
+```
+
+```json
+{
+  "name": "acme-colors-import",
+  "type": "module",
+  "main": "./index.js",
+  "refract": { "importers": [{ "kind": "acme-colors", "patterns": ["*.colors.json"] }] }
+}
+```
+
+With the package in the project's `devDependencies`, `refract import brand.colors.json` writes `theme.json` (the bin adds `format: 2`) and prints the importer's messages:
+
+```txt
+warning[acme-colors.skipped] size: size is not a colour string; write a hex string
+wrote theme.json (83 bytes) from brand.colors.json with acme-colors-import; the raw theme is yours from here on
 ```
 
 <a id="rule-import-programmatic"></a>

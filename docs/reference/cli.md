@@ -138,6 +138,9 @@ module and its size; then the CSS size per instance, the browser floor, the toke
 pointer to the variable names, and the counts. This is the line form, what a pipe or a CI log gets; a terminal gets
 [the form below](#rule-output-forms), with the same facts.
 
+<a id="rule-build-floor"></a>
+The `floor` line is the lowest browser the printed CSS needs: the base (Chrome and Edge 111, Safari 15.4, Firefox 113), raised by what the theme uses, with the feature named after the browser it sets (`Safari 16.4 (range media)`). The table of features is in [CSS: Browser support](../adapters/css/start.md#browser-support).
+
 ```txt
 derivations: derivations.js, 20696 bytes (7596 gzip)
 css: 2.9 kB, 0.7 kB gzip, 0.6 kB brotli, 7 rules

@@ -22,7 +22,7 @@ What a build prints, by adapter, and how you use it. [CSS › Start](adapters/cs
 - Setup
   - [How adapters work](adapters/how-adapters-work.md) — themes in, files out: the adapters that are built, the output folder, the alias and the build step.
   - [Configure adapters](adapters/configure-adapters.md) — `use`, `name`, `theme`, `out` and several instances of one adapter.
-  - [What every build writes](adapters/every-build.md) — the manifest, the raw theme, the diagnostics and the token types.
+  - [What every build writes](adapters/every-build.md) — the manifest, the raw theme, the diagnostics and the token types, and how to ship the output as a package.
 - CSS (stable)
   - [Start](adapters/css/start.md) — what you get, the one import, a class, one variable.
   - [Your CSS and the theme](adapters/css/your-css.md) — cascade layers from zero, and your rules over or under the theme's.
