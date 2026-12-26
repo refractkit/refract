@@ -182,7 +182,7 @@ describe("derivations.js", () => {
   });
   it("Q846: the minified table is current: the generator, run with --check, finds nothing to write (run `node scripts/gen-printed-min.mjs` to write it)", () => {
     // it builds probe themes with core's built output, so it needs core's `dist` (the root `pnpm build` makes it)
-    expect(() => execFileSync(process.execPath, ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "scripts/gen-printed-min.mjs", "--check"], { cwd: join(__dirname, ".."), stdio: "pipe" })).not.toThrow();
+    expect(() => execFileSync(process.execPath, ["scripts/gen-printed-min.mjs", "--check"], { cwd: join(__dirname, ".."), stdio: "pipe" })).not.toThrow();
   }, 60_000);
 });
 

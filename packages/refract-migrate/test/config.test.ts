@@ -38,8 +38,8 @@ function project(config: string, extra: Record<string, string> = {}, pkg: unknow
   return dir;
 }
 const BASE = { "node_modules/@acme/base/package.json": JSON.stringify({ name: "@acme/base", main: "theme.json" }), "node_modules/@acme/base/theme.json": JSON.stringify({ format: 2, colors: { ink: "#111111" } }) };
-const migrate = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "--json", ...args], { cwd, encoding: "utf8" });
-const buildIn = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PACKAGES, "refract/dist/cli/bin.js"), "build", ...args], { cwd, encoding: "utf8" });
+const migrate = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", "--json", ...args], { cwd, encoding: "utf8" });
+const buildIn = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PACKAGES, "refract/dist/cli/bin.cjs"), "build", ...args], { cwd, encoding: "utf8" });
 const read = (dir: string, f: string): string => readFileSync(join(dir, f), "utf8");
 const itemsOf = (stdout: string): ReportItem[] => (JSON.parse(stdout) as { result: { items: ReportItem[] } }).result.items;
 const ok = (r: { status: number | null; stderr: string; stdout: string }, code = 0): void => expect(r.status, r.stderr + r.stdout).toBe(code);

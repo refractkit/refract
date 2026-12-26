@@ -21,6 +21,7 @@ export const NOT_YET_KEYS: Readonly<Record<string, NotYet>> = {
   fluid: { feature: "fluid scales", milestone: "M2.6" },
   rootHost: { feature: 'root: ":host" (shadow roots)', milestone: "M2.4" },
   shadow: { feature: "the shadow option (shadow roots)", milestone: "M2.4" },
+  prefix: { feature: "the prefix option (an isolated sheet's own names)", milestone: "M2.4" },
   classAtoms: { feature: "budget.classAtoms (atomic output)", milestone: "M4.1" },
   sourceMap: { feature: "source maps", milestone: "M4.4" },
   // ADR 0010 decision 8 (line 529): changed rules come with the island rule carrier (M2.4); ADR 0001 decision 9

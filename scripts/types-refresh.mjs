@@ -9,7 +9,7 @@
 //                                                            # the cleanup proof: a save whose expected set the CLI never writes; exit 1 after the cap, watcher and temp folder gone
 //
 // Method: per size, a temp project holds the theme as `theme.ts` (markers stripped, as completion.mjs writes it) with a node_modules link to
-// the package. The built CLI (`dist/cli/bin.js build --watch`) is spawned; the run waits for its first `[refract] built` line. Then N saves
+// the package. The built CLI (`dist/cli/bin.cjs build --watch`) is spawned; the run waits for its first `[refract] built` line. Then N saves
 // cycle add / rename / remove of one token path (each a real `writeFileSync` of the theme file). Each save waits for two things, with a 10 s cap
 // and no polling: an `fs.watch` event on the theme's folder that shows the types file holding the expected path set (the CLI writes it by
 // rename, so the folder is watched, not the file), and the CLI's next `[refract] ... changed` line (so the next save never lands in a build in
@@ -29,7 +29,7 @@ import { generate } from "./completion-theme.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PKG = join(ROOT, "packages/refract");
-const BIN = join(PKG, "dist/cli/bin.js");
+const BIN = join(PKG, "dist/cli/bin.cjs");
 const arg = (name, dflt) => {
   const i = process.argv.indexOf(`--${name}`);
   return i < 0 ? dflt : process.argv[i + 1];
@@ -44,7 +44,7 @@ const SIZES = String(arg("sizes", "1,4")).split(",").map(Number);
 const EXAMPLE = !process.argv.includes("--no-example");
 
 if (!existsSync(BIN)) {
-  console.error("types:refresh: packages/refract/dist/cli/bin.js is missing; run `pnpm -r build` first");
+  console.error("types:refresh: packages/refract/dist/cli/bin.cjs is missing; run `pnpm -r build` first");
   process.exit(2);
 }
 {

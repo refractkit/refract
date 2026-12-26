@@ -129,7 +129,7 @@ export default {
 
 With `strict: true` a budget that is over fails the build instead, and nothing is written. The message names the costliest parts, for example: `css prints 3,068 B of CSS in theme.css and the component files, 2,068 B over 1kB; the costliest are component button (1,140 B), component card (903 B)`. Every build also reports bytes per layer and per component, in `refract/diagnostics.json`.
 
-The build reads the files of your project for the variable names they use. Once your code reads one variable, a token nothing reads is left out of `theme.css`, and the summary says how many (`css: 1 of 3 tokens printed`). `content` says which files to read, and `content: []` turns the scan off, so every token prints.
+The build reads the files of your project for the variable names they use. Once your code reads one variable, a token nothing reads is left out of `theme.css`, and the summary says how many (`tokens: 1 of 3 printed`). `content` says which files to read, and `content: []` turns the scan off, so every token prints.
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";

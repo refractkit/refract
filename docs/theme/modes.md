@@ -1,22 +1,13 @@
 # Modes
+<!-- template: concept -->
 
-A [mode](../start/glossary.md#rule-glossary-mode) is a switch that swaps values. The best known is `theme` (light and dark), and you can add your own, such as `density` or `tone`. A token lists its values for each mode, and a mode is switched by an attribute on any element, such as `data-acme-theme="dark"`, so the whole subtree below it changes with no script. You need this page when a value must change by the user's choice or by the place on the page. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+Switches that swap values: light and dark, a density, a tone of your own, each set by an attribute on any element.
 
-| Level | For | You get |
-| --- | --- | --- |
-| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | light and dark from a pair, and the attribute that forces one |
-| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | a mode that changes a seed, so a whole scale follows |
-| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | a third theme value, and a part that changes in a mode |
-| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | combinations of modes, on and off modes, a binding to the OS, and a part that fixes a mode |
+A token lists its values for each [mode](../start/glossary.md#rule-glossary-mode), and `data-acme-theme="dark"` on any element changes the whole subtree below it, with no script and no second stylesheet. A pair gives you light and dark; the page follows the visitor's system until you say otherwise.
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+**Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
 
-<!-- level: start personas=1 -->
-## Start
-
-You write a light value and a dark value. Nothing else.
-
-### A dark value
+## Quick start
 
 A pair is `[light, dark]`. The first pair turns the `theme` mode on, so you write no line for the mode. `themeSurface` paints the page itself, so the page turns dark and not only the parts that read a colour.
 
@@ -34,7 +25,11 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-The variables follow the OS (the rule inside `@media`). The `--acme-theme-light` and `--acme-theme-dark` lines, and `var(--_,)`, are [mode switches](../adapters/css/your-css.md#the-mode-switches).
+```txt preview=swatches caption="a light and a dark value for each colour"
+--acme-color-*
+```
+
+The variables follow the OS (the rule inside `@media`). The `--acme-theme-light` and `--acme-theme-dark` lines, and `var(--_,)`, are [mode switches](../adapters/css/your-css.md#the-mode-switches); you never write them.
 
 ```css output
 :root {
@@ -56,11 +51,28 @@ The variables follow the OS (the rule inside `@media`). The `--acme-theme-light`
 }
 ```
 
-The build notes once that the `theme` mode is implied by the pair. That is expected; write a `modes.theme` entry only to change its values (see [a third theme value](#a-third-theme-value)).
+The build notes once that the `theme` mode is implied by the pair. That is expected; write a `modes.theme` entry only to change its values (see [A third theme value](#a-third-theme-value)).
 
-### Force one
+> **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it.
 
-With no attribute, the page follows the OS. An attribute on any element forces a value for that element and everything inside it, and it always beats the OS.
+## At a glance
+
+| You write | You get | Level |
+| --- | --- | --- |
+| `[light, dark]` | [light and dark that follow the OS, an attribute that forces one, a third value](#light-and-dark) | Start |
+| `scope({ theme: "dark" })` | [a switch in your app that remembers the choice](#a-switch-in-your-app) | Start |
+| `modes` on a seed, `true`, two modes | [a mode of your own: a seed that changes, on and off, combinations](#modes-of-your-own) | Generated |
+| `when` with `if: { mode }`, `sets` | [a part that changes in a mode, or fixes one for what is inside it](#parts-in-a-mode) | Team |
+| `bind`, `default` | [a mode that follows the OS, or a default of your choice; your own CSS and other tools](#follow-the-os-or-choose-a-default) | Advanced |
+
+Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+
+<!-- level: start personas=1 -->
+## Light and dark
+
+### Force light or dark
+
+With no attribute, the page follows the OS. An attribute on any element forces a value for that element and everything inside it, and it always beats the OS: `<html data-acme-theme="dark">` is dark whatever the OS prefers.
 
 ```css output
 [data-acme-theme="light"] {
@@ -80,13 +92,46 @@ With no attribute, the page follows the OS. An attribute on any element forces a
 }
 ```
 
-```html
-<html data-acme-theme="dark">
-  <body>Dark, whatever the OS prefers.</body>
-</html>
+### A third theme value
+
+Write the `theme` entry to list its values. `scheme` says whether each value is light or dark, so the browser paints its own controls to match; `dim` is neither, so the entry names it. A token with more than two values uses a `modes` entry in place of a pair.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  modes: {
+    theme: {
+      values: ["light", "dark", "dim"],
+      scheme: { light: "light", dark: "dark", dim: "dark" },
+    },
+  },
+  colors: {
+    surface: { base: "#ffffff", modes: { theme: { dark: "#0e1117", dim: "#1c2230" } } },
+    ink: { base: "#0e1117", modes: { theme: { dark: "#f4f4f5", dim: "#e4e4e7" } } },
+  },
+  globals: { themeSurface: { color: ref("colors.ink"), background: ref("colors.surface") } },
+} satisfies RawThemeInput;
 ```
 
-### A switch in your app
+The OS still decides between light and dark when no attribute is set. `dim` is reached by its attribute only (`<section data-acme-theme="dim">`).
+
+```css output
+[data-acme-theme="dim"] {
+  --acme-color-surface: oklch(0.2527 0.0281 266.4476);
+  --acme-color-ink: oklch(0.9197 0.004 286.3202);
+  --acme-theme-light: var(--_,);
+  --acme-theme-dark: var(--_,);
+  --acme-theme-dim: initial;
+  color-scheme: dark;
+}
+```
+
+<!-- level: start personas=1 -->
+## A switch in your app
+
+### Set the mode from your code
 
 Switching a mode is setting an attribute; nothing is recomputed. "System" is the missing attribute, so a three-way switch writes `light`, `dark` or removes it. In an app, the `scope` helper writes the attribute and is typed by your modes:
 
@@ -98,6 +143,8 @@ export const System = () => <main {...scope({ theme: undefined })}>The OS decide
 ```
 
 > **Good to know:** `@refract-theme` is an alias `refract init` adds in Next.js and Vite apps; elsewhere import `./refract/theme.css` by its relative path. [Your framework](../start/your-framework.md) has each framework's line.
+
+### Remember the choice without a flash
 
 To keep the choice and avoid a flash of the other colours on first paint, set the attribute from a small script in the `head`, before the page paints (app code, not theme):
 
@@ -121,13 +168,13 @@ Your switch saves the choice and sets the attribute in the same way:
 ```
 
 <!-- level: generated personas=2 -->
-## Generated
+## Modes of your own
 
-A mode can change a seed, and every step made from it follows.
+Add a mode such as `density` or `tone`. A mode is declared by the first `modes` entry that names it; to list the values yourself, write a short list: `modes: { tone: ["neutral", "danger", "warning"] }`. The first value is the default, and a table value the list does not name is an error that names the entry.
 
-### Density from a seed
+### Change a seed in a mode
 
-A `modes` entry on a seed gives the seed another value in a mode. Here `density` is a mode of your own, declared by that entry. Under `compact` the base is 3, so each step, a multiple of the base, is smaller.
+A `modes` entry on a seed gives the seed another value in a mode, and every step made from it follows. Here `density` is a mode of your own, declared by that entry. Under `compact` the base is 3, so each step, a multiple of the base, is smaller.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -154,58 +201,102 @@ The `--acme-density-…` lines are [mode switches](../adapters/css/your-css.md#t
 }
 ```
 
-Set the mode on any element; `default` returns a part of the page to the normal values:
+Set the mode on any element (`<section data-acme-density="compact">`); `default` returns a part of the page to the normal values.
 
-```html
-<section data-acme-density="compact">Tighter here.</section>
-```
+### Make a mode that is on or off
 
-<!-- level: team personas=3,4 -->
-## Team
-
-The theme names what changes, and a part says how it reacts.
-
-### A third theme value
-
-Write the `theme` entry to list its values. `scheme` says whether each value is light or dark, so the browser paints its own controls to match; `dim` is neither, so the entry names it. A token with more than two values uses a `modes` entry in place of a pair.
+A table keyed by `true` is a mode that is either on or off. You write no line under `modes` for it. A part reads it with `if: { mode: { dense: true } }`.
 
 ```ts theme
 import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  modes: {
-    theme: {
-      values: ["light", "dark", "dim"],
-      scheme: { light: "light", dark: "dark", dim: "dark" },
+  layout: {
+    // off by default; on, the gutter is 8
+    gutters: { base: 16, modes: { dense: { true: 8 } } },
+    spacing: { base: 4, scale: { sm: 2, md: 4 } },
+  },
+  components: {
+    card: {
+      css: { padding: ref("layout.spacing.md") },
+      when: [{ if: { mode: { dense: true } }, css: { padding: ref("layout.spacing.sm") } }],
     },
   },
-  colors: {
-    surface: { base: "#ffffff", modes: { theme: { dark: "#0e1117", dim: "#1c2230" } } },
-    ink: { base: "#0e1117", modes: { theme: { dark: "#f4f4f5", dim: "#e4e4e7" } } },
-  },
-  globals: { themeSurface: { color: ref("colors.ink"), background: ref("colors.surface") } },
 } satisfies RawThemeInput;
 ```
 
-The OS still decides between light and dark when no attribute is set. `dim` is reached by its attribute only.
+The bare attribute is on (`<div data-acme-dense>`), and `data-acme-dense="false"` turns it off again inside an element that turned it on:
 
 ```css output
-[data-acme-theme="dim"] {
-  --acme-color-surface: oklch(0.2527 0.0281 266.4476);
-  --acme-color-ink: oklch(0.9197 0.004 286.3202);
-  --acme-theme-light: var(--_,);
-  --acme-theme-dark: var(--_,);
-  --acme-theme-dim: initial;
-  color-scheme: dark;
+[data-acme-dense="false"] {
+  --acme-gutter: 16px;
+  --acme-dense-on: var(--_,);
+  --acme-dense-off: initial;
+}
+
+[data-acme-dense]:not(:where([data-acme-dense="false"])) {
+  --acme-gutter: 8px;
+  --acme-dense-on: initial;
+  --acme-dense-off: var(--_,);
+  --acme-_pad-dense-1: 0;
 }
 ```
 
-```html
-<section data-acme-theme="dim">A dim section.</section>
+The `--acme-dense-…` lines are [mode switches](../adapters/css/your-css.md#the-mode-switches) and `--acme-_pad-dense-1` is [mode padding](../adapters/css/your-css.md#mode-padding) that Refract adds, and you never write it.
+
+### Combine two modes
+
+A token may have `modes` entries on two modes. Then both can hold on one element, and no mode outranks the other, so Refract asks for the value of each combination (here dark with danger) once. A missing one is an error that names the pair. A pair also works for one value of a table (`more: ["#000000", "#ffffff"]`), as a light and dark combination.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    accent: "#2563eb",
+    accentSoft: "#60a5fa",
+    danger: "#dc2626",
+    dangerSoft: "#f87171",
+    fill: {
+      base: ref("colors.accent"),
+      modes: {
+        // `tone` is a mode of your own, `theme` the built-in one
+        tone: { danger: ref("colors.danger") },
+        theme: {
+          dark: {
+            base: ref("colors.accentSoft"),
+            // dark with danger
+            modes: { tone: { danger: ref("colors.dangerSoft") } },
+          },
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
 ```
 
-### A part in a mode
+Each mode's rule holds a variable with one value per mode value, chosen by the switch variables. The modes may nest in any order, on one element or many (`<div data-acme-theme="dark"><div data-acme-tone="danger">`), and the nearest attribute of each mode wins:
+
+```css output
+[data-acme-tone="default"] {
+  --acme-color-fill: var(--acme-theme-light, var(--acme-color-accent)) var(--acme-theme-dark, var(--acme-color-accent-soft));
+  --acme-tone-default: initial;
+  --acme-tone-danger: var(--_,);
+}
+
+[data-acme-tone="danger"] {
+  --acme-color-fill: var(--acme-theme-light, var(--acme-color-danger)) var(--acme-theme-dark, var(--acme-color-danger-soft));
+  --acme-tone-default: var(--_,);
+  --acme-tone-danger: initial;
+}
+```
+
+<!-- level: team personas=3,4 -->
+## Parts in a mode
+
+### Change a part in a mode
 
 A part changes with a mode through `when` and `if: { mode }`. In CSS the declaration becomes a variable that holds one term for each value of the mode, and the part reads it. Write the base on the part itself: it is the value for every mode you do not list.
 
@@ -239,22 +330,11 @@ export default {
 }
 ```
 
-```html
-<section data-acme-density="compact">
-  <button class="acme-button">Save</button>
-</section>
-```
+A mode reaches every part inside the element that carries it. A value that belongs to one component only, and must not leak into a nested one of the same kind, is that component's own axis, not a mode ([Components](components.md)). A condition may name several modes, `if: { mode: { theme: "dark", tone: "danger" } }`: every one must hold. It may add a state or a width, `if: { mode: { density: "compact" }, state: "hover" }`: one more variable per property and state.
 
-A mode reaches every part inside the element that carries it. A value that belongs to one component only, and must not leak into a nested one of the same kind, is that component's own axis, not a mode ([Components](components.md)).
+### Fix a mode inside a part
 
-<!-- level: advanced personas=5,6 -->
-## Advanced
-
-Several modes can hold at once, a mode can follow the OS, and a part can fix a mode for what is inside it.
-
-### Combinations
-
-A token may have `modes` entries on two modes. Then both can hold on one element, and no mode outranks the other, so Refract asks for the value of each combination (here dark with danger) once. A missing one is an error that names the pair.
+`sets` makes a part fix a mode for what is inside it, as if its element carried the attribute. Here the footer is dark inside a light page, and a pair token flips for everything inside it. `themeSurface` paints the footer too. An attribute on the same element wins over the part's `sets`.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -262,99 +342,32 @@ import type { RawThemeInput } from "@refractkit/core";
 
 export default {
   colors: {
-    accent: "#2563eb",
-    accentSoft: "#60a5fa",
-    danger: "#dc2626",
-    dangerSoft: "#f87171",
-    fill: {
-      base: ref("colors.accent"),
-      modes: {
-        // `tone` is a mode of your own, `theme` the built-in one
-        tone: { danger: ref("colors.danger") },
-        theme: {
-          dark: {
-            base: ref("colors.accentSoft"),
-            // dark with danger
-            modes: { tone: { danger: ref("colors.dangerSoft") } },
-          },
-        },
-      },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-Each mode's rule holds a variable with one value per mode value, chosen by the switch variables. The modes may nest in any order, on one element or many, and the nearest attribute of each mode wins:
-
-```css output
-[data-acme-tone="default"] {
-  --acme-color-fill: var(--acme-theme-light, var(--acme-color-accent)) var(--acme-theme-dark, var(--acme-color-accent-soft));
-  --acme-tone-default: initial;
-  --acme-tone-danger: var(--_,);
-}
-
-[data-acme-tone="danger"] {
-  --acme-color-fill: var(--acme-theme-light, var(--acme-color-danger)) var(--acme-theme-dark, var(--acme-color-danger-soft));
-  --acme-tone-default: var(--_,);
-  --acme-tone-danger: initial;
-}
-```
-
-```html
-<div data-acme-theme="dark">
-  <div data-acme-tone="danger">Dark and danger.</div>
-</div>
-```
-
-### On and off modes
-
-A table keyed by `true` is a mode that is either on or off. You write no line under `modes` for it. A part reads it with `if: { mode: { dense: true } }`.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  layout: {
-    // off by default; on, the gutter is 8
-    gutters: { base: 16, modes: { dense: { true: 8 } } },
-    spacing: { base: 4, scale: { sm: 2, md: 4 } },
+    surface: ["#ffffff", "#0e1117"],
+    ink: ["#0e1117", "#f4f4f5"],
   },
   components: {
-    card: {
-      css: { padding: ref("layout.spacing.md") },
-      when: [{ if: { mode: { dense: true } }, css: { padding: ref("layout.spacing.sm") } }],
-    },
+    footer: { sets: { theme: "dark" }, css: { background: ref("colors.surface"), color: ref("colors.ink") } },
   },
+  globals: { themeSurface: { color: ref("colors.ink"), background: ref("colors.surface") } },
 } satisfies RawThemeInput;
 ```
 
-The bare attribute is on, and `data-acme-dense="false"` turns it off again inside an element that turned it on:
-
 ```css output
-[data-acme-dense="false"] {
-  --acme-gutter: 16px;
-  --acme-dense-on: var(--_,);
-  --acme-dense-off: initial;
-}
-
-[data-acme-dense]:not(:where([data-acme-dense="false"])) {
-  --acme-gutter: 8px;
-  --acme-dense-on: initial;
-  --acme-dense-off: var(--_,);
-  --acme-_pad-dense-1: 0;
+.acme-footer {
+  --acme-color-surface: oklch(0.1773 0.0133 264.1497);
+  --acme-color-ink: oklch(0.9674 0.0013 286.3752);
+  --acme-theme-light: var(--_,);
+  --acme-theme-dark: initial;
+  color-scheme: dark;
 }
 ```
 
-The `--acme-dense-…` lines are [mode switches](../adapters/css/your-css.md#the-mode-switches) and `--acme-_pad-dense-1` is [mode padding](../adapters/css/your-css.md#mode-padding) that Refract adds, and you never write it.
+A `sets` may sit inside an axis value, `axes: { look: { urgent: { sets: { tone: "danger" } } } }`: the part fixes the mode only while that value is set.
 
-```html
-<div data-acme-dense>
-  <div class="acme-card">Dense.</div>
-</div>
-```
+<!-- level: advanced personas=5,6 -->
+## Follow the OS or choose a default
 
-### Follow the OS
+### Bind a mode to a media query
 
 `bind` ties a value to a media query, and an attribute always beats it. Any mode may be bound, not only `theme`. The features are a fixed list: `prefers-color-scheme`, `prefers-contrast`, `prefers-reduced-motion`, `prefers-reduced-transparency` and `forced-colors`. Another query is an error that names them.
 
@@ -385,51 +398,73 @@ The bound rule applies while no `data-acme-contrast` is set, so "follow the OS" 
 
 A bound mode changes the tokens of the whole theme, wherever the OS asks. To change one part only, use a condition on that part instead, such as the [thicker line for high contrast](borders.md#share-a-border-between-a-card-and-a-button).
 
-### A part that fixes a mode
+### Choose a default and stop following the OS
 
-`sets` makes a part fix a mode for what is inside it, as if its element carried the attribute. Here the footer is dark inside a light page, and a pair token flips for everything inside it. `themeSurface` paints the footer too.
+`default: "dark"` on the `theme` entry, `modes: { theme: { values: ["light", "dark"], default: "dark", bind: false } }`, makes the page dark until an attribute says otherwise (with `default` alone, a system set to light still gets light), and `bind: false` stops it following the OS: the `:root` rule then holds the dark values and there is no `@media (prefers-color-scheme: dark)` rule.
 
-```ts theme
+Your app's CSS can override the token variables shown here (`--acme-color-…`, `--acme-spacing-…`). A value a mode changes is set again inside that mode's rule, so a value on `:root` does not reach an element that carries the mode's attribute: set it on a selector as specific as the mode's rule. The `--acme-theme-…`, `--acme-density-…` and `--acme-_pad-…` lines are Refract's own switches and padding; leave them alone. A [child theme](child-themes.md) states only the values it changes. [DTCG import and export](../adapters/dtcg/export.md) reads and writes the mode values. Changing a colour or a ratio at run time is not a mode; it goes through [`retheme`](../start/glossary.md#rule-glossary-retheme).
+
+> **Not built yet:** Mode prefixes on utilities, `utilities: { colors: { modes: ["dark"] } }`: `utilities` is not built in this release; the build warns and skips the key.
+
+## Common mistakes
+
+The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
+
+### A third theme value with no scheme
+
+```ts theme fails
+export default {
+  colors: { surface: { base: "#ffffff", modes: { theme: { dark: "#0e1117", dim: "#1c2230" } } } },
+};
+```
+
+```txt
+theme.ts: error[build.mode-scheme-value] modes.theme: the theme mode needs scheme: "dim" has none (only light and dark are known by name); the mode is implied by a token table; write modes.theme.scheme: { dim: "light" | "dark" }
+```
+
+### Two modes with no value for both together
+
+```ts theme fails
 import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
 
 export default {
   colors: {
-    surface: ["#ffffff", "#0e1117"],
-    ink: ["#0e1117", "#f4f4f5"],
+    accent: "#2563eb",
+    accentSoft: "#60a5fa",
+    danger: "#dc2626",
+    fill: {
+      base: ref("colors.accent"),
+      modes: { tone: { danger: ref("colors.danger") }, theme: { dark: ref("colors.accentSoft") } },
+    },
   },
-  components: {
-    footer: { sets: { theme: "dark" }, css: { background: ref("colors.surface"), color: ref("colors.ink") } },
-  },
-  globals: { themeSurface: { color: ref("colors.ink"), background: ref("colors.surface") } },
-} satisfies RawThemeInput;
+};
 ```
 
-```css output
-.acme-footer {
-  --acme-color-surface: oklch(0.1773 0.0133 264.1497);
-  --acme-color-ink: oklch(0.9674 0.0013 286.3752);
-  --acme-theme-light: var(--_,);
-  --acme-theme-dark: initial;
-  color-scheme: dark;
-}
+```txt
+theme.ts: error[build.token-combination] colors.fill: colors.fill has a value for tone danger and one for theme dark, and none for both together (tone danger and theme dark), which can hold on one element; write the combination once, nested under either entry: modes.theme.dark.modes.tone.danger, or the same with the modes in another order (also: colors.fill.modes.tone.danger, colors.fill.modes.theme.dark)
 ```
 
-```html
-<footer class="acme-footer">Dark, in a light page.</footer>
+### A bind that is not a supported query
+
+```ts theme fails
+export default {
+  modes: { motion: { values: ["full", "reduced"], bind: { reduced: "(max-width: 600px)" } } },
+  colors: { ink: { base: "#111111", modes: { motion: { reduced: "#000000" } } } },
+};
 ```
 
-An attribute on the same element wins over the part's `sets`. Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes the mode values. A [child theme](child-themes.md) states only the values it changes. Your app's CSS can override the token variables shown here (`--acme-color-…`, `--acme-spacing-…`). A value a mode changes is set again inside that mode's rule, so a value on `:root` does not reach an element that carries the mode's attribute: set it on a selector as specific as the mode's rule. The `--acme-theme-…`, `--acme-density-…` and `--acme-_pad-…` lines are Refract's own switches and padding; leave them alone.
+```txt
+theme.ts: error[shape.pattern] modes.motion.bind.reduced: "(max-width: 600px)" is not a supported bind query; write one feature in parentheses: (prefers-color-scheme: light | dark), (prefers-contrast: more | less), (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)
+```
 
-## More
+## Next steps
 
-What this page leaves out:
+- [Colors](colors.md): Give a palette its own dark seed, so a whole ladder follows the mode.
+- [Components](components.md): Change a part by its own axis when a mode would leak into a nested one.
+- [Brands](brands.md): Switch a few values by one attribute, for a client or a product line.
+- [Animation](animation.md): Shorten durations while the OS asks for less motion.
 
-- A written mode as a short list, `modes: { tone: ["neutral", "danger", "warning"] }`: the first value is the default, and a table value the list does not name is an error that names the entry.
-- `default` on a theme entry (`default: "dark"` for a dark page by default), and `bind: false` to stop following the OS.
-- A condition that names several modes, `if: { mode: { theme: "dark", tone: "danger" } }`: every one must hold.
-- A condition on a mode with a state or a width, `if: { mode: { density: "compact" }, state: "hover" }`: one more variable per property and state.
-- A conditioned `sets` inside an axis value (`axes: { look: { urgent: { sets: { tone: "danger" } } } }`): the part fixes the mode only while that value is set.
-- A pair for one value of a table (`more: ["#000000", "#ffffff"]`) as a light and dark combination.
-- Mode prefixes on utilities, `utilities: { colors: { modes: ["dark"] } }`: `utilities` is not built in this release; the build warns and skips the key.
-- Changing a colour or a ratio at run time is not a mode; it goes through [`retheme`](../start/glossary.md#rule-glossary-retheme).
+### Reference
+
+- [CLI › check](../reference/cli.md#refract-check): `refract check --list` lists the modes and every token with its value per mode.
+- [Glossary](../start/glossary.md): Mode, pair and the other words this page uses.

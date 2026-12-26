@@ -9,8 +9,8 @@ const { join } = require("node:path");
 
 const lib = process.argv[2];
 if (!lib) throw new Error("usage: node generate-children.cjs <0.1 library>/packages");
-const { createTheme, extendTheme } = require(join(lib, "refract/dist/index.cjs.js"));
-const { createCssAdapter } = require(join(lib, "refract-css/dist/index.cjs.js"));
+const { createTheme, extendTheme } = require(join(lib, "refract/dist/index.cjs"));
+const { createCssAdapter } = require(join(lib, "refract-css/dist/index.cjs"));
 const fixtures = join(__dirname, "..", "fixtures", "0.1");
 const spec = JSON.parse(readFileSync(join(fixtures, "children-cases.json"), "utf8"));
 const STATE = { hover: ":hover", disabled: ":is(:disabled, [disabled])" };

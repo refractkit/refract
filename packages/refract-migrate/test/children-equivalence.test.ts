@@ -42,7 +42,7 @@ function setup(files: Record<string, string>): string {
   cpSync(join(PKG, "node_modules", "@refractkit", "core"), join(dir, "node_modules", "@theme-registry", "refract"), { recursive: true, dereference: false, verbatimSymlinks: true });
   return dir;
 }
-const cli = (dir: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "--json", "--axes", "axes.json", "--force", ...args], { cwd: dir, encoding: "utf8" });
+const cli = (dir: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", "--json", "--axes", "axes.json", "--force", ...args], { cwd: dir, encoding: "utf8" });
 const jsonOf = (dir: string, f: string): Dict => JSON.parse(readFileSync(join(dir, f), "utf8")) as Dict;
 
 /** Builds a theme over its parents (`load` answers each `extends` by the stem of its file name); a build error fails the test. */

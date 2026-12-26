@@ -12,7 +12,7 @@ import type { LoopDeps, Sources, Watcher } from "../../src/cli/watch";
 
 const PKG = fileURLToPath(new URL("../..", import.meta.url));
 const CSS_PKG = join(PKG, "..", "refract-css");
-const BIN = join(PKG, "dist", "cli", "bin.js");
+const BIN = join(PKG, "dist", "cli", "bin.cjs");
 const made: string[] = [];
 const project = (files: Record<string, string>): string => {
   const dir = mkdtempSync(join(tmpdir(), "refract-watch-"));
@@ -120,6 +120,27 @@ describe("1. build --watch rebuilds on a change", () => {
       writeFileSync(join(dir, "src", "menu", "menu.theme.json"), JSON.stringify({ components: { menu: { css: { margin: 0 } } } }));
       await w.runs(5);
       expect(css(dir)).toMatch(/\.x-menu\b/);
+      expect(await w.stop()).toBe(0);
+    } finally {
+      await w.stop();
+    }
+  });
+
+  it("a watch says which tokens a used-tokens build left out (R13): on the first run, and again only when they change", async () => {
+    const dir = project(base({ "index.html": '<p style="color: var(--x-color-ink)"></p>' }));
+    const w = watching(dir);
+    try {
+      await w.runs(1);
+      const line = /^\[refract\] tokens: \d+ of \d+ printed \(\d+ unread; content scan: [^;]+; tokens: "all" keeps them, tokens: \{ keep \} keeps some; refract check --list=trimmed names them\)$/gm;
+      expect(w.out.match(line)).toHaveLength(1);
+      writeFileSync(join(dir, "theme.json"), theme("#222222"));
+      await w.runs(2);
+      await settle();
+      expect(w.out.match(line)).toHaveLength(1); // the same tokens are left out: nothing new to say
+      writeFileSync(join(dir, "index.html"), '<p style="color: var(--x-color-ink); margin: var(--x-spacing-md)"></p>');
+      await w.runs(3);
+      await settle();
+      expect(w.out.match(line)).toHaveLength(2);
       expect(await w.stop()).toBe(0);
     } finally {
       await w.stop();

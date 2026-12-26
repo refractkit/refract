@@ -1,7 +1,7 @@
 // report: what a build or check run tells the pretty printer (`pretty.ts`): the rows per theme from the summaries the line form prints too (`index.ts`). No new facts: a row is
 // a line of the line form with a label in front. The labels are the instance's (`CSS`, `JSON`) or the file's own name (`Derivations`), never one without a source.
 import { basename } from "node:path";
-import type { BuildSummary, CssSummary } from "../build.js";
+import type { BuildSummary, CssSummary, TrimReport } from "../build.js";
 import type { ResolvedConfig, ResolvedTheme } from "../config.js";
 import { kB, plural } from "./pretty.js";
 import type { Group, Row } from "./pretty.js";
@@ -15,8 +15,8 @@ export interface ThemeFacts {
   byLabel: Record<string, string[]>;
   /** The token types files of the theme (their names). */
   types: string[];
-  /** The text lines of the line form for this theme (padded modes, live trees, brands, islands, trimmed tokens), as `index.ts` makes them. */
-  extra: { padded: string[]; live: string[]; brand: string[]; scope: string[]; trim: string[] };
+  /** The text lines of the line form for this theme (padded modes, live trees, brands, islands), as `index.ts` makes them. */
+  extra: { padded: string[]; live: string[]; brand: string[]; scope: string[] };
 }
 
 const LABELS: Record<string, string> = { css: "CSS", json: "JSON", dtcg: "DTCG", scss: "SCSS", manifest: "Manifest" };
@@ -50,6 +50,8 @@ export function themeRows(rc: ResolvedConfig, f: ThemeFacts): Row[] {
       rows.push({ label: "Browsers", text: floorText(s.floor), dim: true });
       floored = true;
     }
+    const cut = s?.trimmed?.find((x) => x.instance === a.name && x.tokens.length > 0);
+    if (cut !== undefined) rows.push({ label: "Tokens", text: trimText(cut).replace(/^(?:\S+ )?tokens: /, ""), dim: true });
   }
   if (f.types.length > 0) rows.push({ mark: "ok", label: "Types", text: f.types.join(", ") });
   const d = s?.derivations;
@@ -59,7 +61,6 @@ export function themeRows(rc: ResolvedConfig, f: ThemeFacts): Row[] {
   add("Live", f.extra.live);
   add("Brand", f.extra.brand);
   add("Island", f.extra.scope);
-  add("Tokens", f.extra.trim);
   return rows;
 }
 
@@ -76,3 +77,7 @@ export function groupsOf(rc: ResolvedConfig, facts: ThemeFacts[], arrow: string)
   const groups = facts.map((f) => ({ ...(multiTheme && { title: f.theme.name, where: whereOf(f.theme, arrow) }), rows: themeRows(rc, f) }));
   return { headline: multiTheme ? `${facts.length} themes` : facts[0] === undefined ? "" : whereOf(facts[0].theme, arrow), groups, multiTheme };
 }
+
+/** The one line for an instance that left tokens out: `tokens: 2 of 5 printed (3 unread; content scan: walk, 3 files; tokens: "all" keeps them, tokens: { keep } keeps some; refract check --list=trimmed names them)`. The instance is named when it is not `css`; `scan` is where the scan read from, when the caller has it. */
+export const trimText = (t: TrimReport, scan = ""): string =>
+  `${t.instance === "css" ? "" : `${t.instance} `}tokens: ${t.kept} of ${t.total} printed (${t.tokens.length} unread; ${scan === "" ? "" : `${scan}; `}tokens: "all" keeps them, tokens: { keep } keeps some; refract check --list=trimmed names them)`;

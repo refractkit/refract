@@ -39,7 +39,7 @@ const VARIANTS = String(arg("variant", "satisfies-input")).split(",");
 const ONLY = arg("probes", "") ? String(arg("probes")).split(",") : null;
 
 const require = createRequire(join(ROOT, "package.json"));
-const { build: buildTheme } = require(join(PKG, "dist/build.cjs.js"));
+const { build: buildTheme } = require(join(PKG, "dist/build.cjs"));
 const TS = dirname(require.resolve("typescript/package.json"));
 const ts = require("typescript");
 const uptime = () => execSync("uptime").toString().replace(/.*load averages?: /, "").trim();
@@ -67,7 +67,7 @@ if (!existsSync(join(PKG, "dist/index.d.ts"))) {
     }
   };
   walkSrc(join(PKG, "src"));
-  const built = Math.min(statSync(join(PKG, "dist/build.cjs.js")).mtimeMs, statSync(join(PKG, "dist/index.d.ts")).mtimeMs);
+  const built = Math.min(statSync(join(PKG, "dist/build.cjs")).mtimeMs, statSync(join(PKG, "dist/index.d.ts")).mtimeMs);
   if (newest.t > built) {
     console.error(`completion: ${newest.f} is newer than packages/refract/dist; run \`pnpm -r build\` first`);
     process.exit(2);

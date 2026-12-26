@@ -20,7 +20,7 @@ const migrateJson = (theme: unknown, axes?: unknown): { status: number | null; i
   dirs.push(dir);
   writeFileSync(join(dir, "t.json"), JSON.stringify(theme));
   if (axes !== undefined) writeFileSync(join(dir, "axes.json"), JSON.stringify(axes));
-  const r = spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "--json", "t.json", "--out", "t.ts", ...(axes === undefined ? [] : ["--axes", "axes.json"])], { cwd: dir, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", "--json", "t.json", "--out", "t.ts", ...(axes === undefined ? [] : ["--axes", "axes.json"])], { cwd: dir, encoding: "utf8" });
   return { status: r.status, items: (JSON.parse(r.stdout) as { result: { items: ReportItem[] } }).result.items };
 };
 

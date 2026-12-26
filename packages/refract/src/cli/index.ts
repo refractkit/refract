@@ -51,7 +51,7 @@ import { checkFolder, checkProject, gitIgnored, manifestPeers, partsOf, peerCopi
 import type { PartInfo, Stale } from "./check.js";
 import { startLoader } from "./fresh-loader.js";
 import { overlaySources, runFix } from "./fix.js";
-import { listLines, listTheme, SECTIONS } from "./list.js";
+import { DEFAULT_SECTIONS, listLines, listTheme, SECTIONS } from "./list.js";
 import type { Section, ThemeList } from "./list.js";
 import type { FixResult, Planned } from "./fix.js";
 import { keyOf, loadThemes, themeFile } from "./project.js";
@@ -65,7 +65,7 @@ import type { LoadedConfig } from "./config.js";
 import type { InitHooks } from "./init.js";
 import { countMessages, kB, NOTE_CAP, detectStyle, plural, renderMessages, renderReport, renderWatchEvent, renderWatching, renderWatchStart } from "./pretty.js";
 import type { Chunk, Report, Style, WatchEvent } from "./pretty.js";
-import { groupsOf } from "./report.js";
+import { groupsOf, trimText } from "./report.js";
 import type { ThemeFacts } from "./report.js";
 import { runWatch } from "./watch.js";
 import type { Sources, WatchDeps } from "./watch.js";
@@ -136,7 +136,7 @@ options for build and check:
   --soft       (build only) a missing theme or a build with errors prints its messages as warnings and exits 0; for the prepare script
   --fix        (check only) apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
   --dry-run    (with --fix) print the changes and write nothing
-  --list       (check only) after the check, list what the theme defines: modes, seeds, every token with its value per mode, the colours mapped into sRGB, the variable names an app may read (variables); --list=tokens,mapped picks sections; an optional path prefix limits the tokens: refract check --list colors.accent
+  --list       (check only) after the check, list what the theme defines: modes, seeds, every token with its value per mode, the colours mapped into sRGB, the variable names an app may read (variables); --list=trimmed names the tokens a "used" build left out; --list=tokens,mapped picks sections; an optional path prefix limits the tokens: refract check --list colors.accent
   --help       this text
   --version    the version
 
@@ -171,7 +171,9 @@ interface Run {
   style?: Style;
   watch?: WatchRun;
   /** A watch's memory across runs: whether the last run failed, the notes last listed, the last CSS size per instance, and the first run's header. */
-  seen?: { failed: boolean; notes: string; css: Record<string, number> };
+  seen?: { failed: boolean; notes: string; css: Record<string, number>; trim?: string };
+  /** The trimmed-tokens lines of the run being finished (a watch prints them when they change). */
+  trim?: string[];
   /** `build --soft`: a run that would exit 1 prints its errors as warnings and exits 0 (the `prepare` script's form, Q1098). */
   soft?: boolean;
 }
@@ -228,9 +230,9 @@ function cssLines(summary: BuildSummary, prefix = ""): string[] {
   return (summary.css ?? []).map((c) => `${prefix}${cssLine(c)}`);
 }
 
-/** The text form of the trimmed tokens: `css: 412 of 640 tokens printed (content scan: git, 83 files); tokens: "all" prints every one (…)`, one line per instance that left some out. */
+/** The text form of the trimmed tokens: `tokens: 11 of 17 printed (6 unread; content scan: git, 83 files; …)`, one line per instance that left some out (the instance is named when it is not `css`). */
 function trimLines(summary: BuildSummary, prefix = "", scanNote = ""): string[] {
-  return (summary.trimmed ?? []).filter((t) => t.tokens.length > 0).map((t) => `${prefix}${t.instance}: ${t.kept} of ${t.total} tokens printed${scanNote === "" ? "" : ` (${scanNote})`}; tokens: "all" prints every one (refract build --json lists the ${t.tokens.length} left out; tokens: { keep } keeps some)`);
+  return (summary.trimmed ?? []).filter((t) => t.tokens.length > 0).map((t) => `${prefix}${trimText(t, scanNote)}`);
 }
 
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
@@ -286,6 +288,9 @@ function watchPretty(r: Run, s: Style, w: WatchRun, code: number, shown: Message
   }
   const notes = shown.filter((m) => m.level === "note").map((m) => `${m.code}|${m.path}|${m.file ?? ""}|${m.theme ?? ""}`).join("\n");
   // the note set is kept from runs that built: a failed run has no notes, and the run that fixes it must not list them again
+  const trim = failed ? seen.trim ?? "" : (r.trim ?? []).join("\n");
+  const trimmed = trim !== "" && same(trim) !== seen.trim ? trim.split("\n") : [];
+  seen.trim = same(trim);
   const listNotes = !failed && counts.note > 0 && notes !== seen.notes;
   if (!failed) seen.notes = notes;
   const event: WatchEvent = {
@@ -301,6 +306,7 @@ function watchPretty(r: Run, s: Style, w: WatchRun, code: number, shown: Message
     counts,
     messages: shown,
     listNotes,
+    trimmed,
     multiTheme: view?.multiTheme === true,
   };
   seen.failed = failed;
@@ -311,6 +317,8 @@ function watchPretty(r: Run, s: Style, w: WatchRun, code: number, shown: Message
   return code;
 }
 
+/** A trimmed-tokens line without the scan's file count (it moves with the output folder): what a watch compares to say it again only when the tokens change. */
+const same = (trim: string): string => trim.replace(/content scan: [^;]*; /g, "");
 const fileCount = (n: number): string => `${n} file${n === 1 ? "" : "s"}`;
 /** The text of a watch run (Q1072): one `[refract]` line with the trigger, the files written per output and the time; then, for a theme with errors, its count and the messages. */
 function watchLines(r: Run, w: WatchRun, code: number, messages: Message[]): number {
@@ -320,6 +328,11 @@ function watchLines(r: Run, w: WatchRun, code: number, messages: Message[]): num
   const outputs = Object.entries(w.byOutput).map(([name, n]) => `${name}: ${fileCount(n)}`);
   const result = code > 1 ? "not built, kept the last output" : outputs.length > 0 ? outputs.join(", ") : "no changes";
   r.out.stdout.write(`[refract] ${what} → ${result} (${ms} ms)\n`);
+  // the tokens a `tokens: "used"` build left out: said on the first run and again when they change
+  const seen = (r.seen ??= { failed: false, notes: "", css: {} });
+  const trim = code > 1 ? seen.trim ?? "" : (r.trim ?? []).join("\n");
+  if (trim !== "" && same(trim) !== seen.trim) for (const l of trim.split("\n")) r.out.stdout.write(`[refract] ${l}\n`);
+  seen.trim = same(trim);
   for (const [theme, n] of Object.entries(w.errors)) r.out.stderr.write(`[refract] ${n} error(s) in ${theme}${w.seq > 1 ? ", kept the last output" : ""}\n`);
   for (const m of messages) if (m.code !== "config.no-config") r.out.stderr.write(`${formatMessage(m)}\n`);
   return code;
@@ -342,7 +355,7 @@ interface BuildFlags {
 }
 /** The flags of `build`; the first one it does not know is a usage error. */
 function buildFlags(args: readonly string[]): BuildFlags | string {
-  const f: BuildFlags = { json: false, strict: false, only: [], watch: false, check: false, soft: false, fix: false, dryRun: false, list: false, sections: [...SECTIONS] };
+  const f: BuildFlags = { json: false, strict: false, only: [], watch: false, check: false, soft: false, fix: false, dryRun: false, list: false, sections: [...DEFAULT_SECTIONS] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     if (a === "--json") f.json = true;
@@ -902,7 +915,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
       ...(x !== undefined && { summary: x }),
       byLabel,
       types: typed.filter((t) => t.entry === theme.name).map((t) => basename(t.file)),
-      extra: x === undefined ? { padded: [], live: [], brand: [], scope: [], trim: [] } : { padded: paddingLines(x), live: liveLines(x), brand: brandLines(x), scope: scopeLines(x), trim: trimLines(x, "", scanNote) },
+      extra: x === undefined ? { padded: [], live: [], brand: [], scope: [], } : { padded: paddingLines(x), live: liveLines(x), brand: brandLines(x), scope: scopeLines(x) },
     };
   });
   const shape = r.style === undefined ? undefined : groupsOf(rc, facts, arrow);
@@ -914,6 +927,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   const outs = wroteTo;
   const out = outs[0] ?? rc.out;
   const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...floorLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "", scanNote)]);
+  r.trim = summaries.flatMap((x) => trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "", scanNote));
   if (ctx.project === true) {
     const would = checked.map((c) => (c.files === undefined ? `checked ${c.out}/ (the build stopped: folder findings only; nothing written)` : `checked ${plural(c.files, "file")} for ${c.out}/ (nothing written)`));
     // `--list` (step 193c, `list.ts`): what the models define, after the messages and the summary

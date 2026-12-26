@@ -207,7 +207,7 @@ function project(config: string, extra: Record<string, string> = {}): string {
   for (const n of ["refract", "refract-css", "refract-json", "refract-scss", "refract-styled-components"]) symlinkSync(join(PACKAGES, n), join(dir, "node_modules", "@theme-registry", n), "dir");
   return dir;
 }
-const bin = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "--json", ...args], { cwd, encoding: "utf8" });
+const bin = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", "--json", ...args], { cwd, encoding: "utf8" });
 
 describe("2. the rename items of 0.1's files (ADR 0006 decision 3)", () => {
   it("a css target with a split emit: its two files become theme.css in the folder 0.2 writes, with the folder the config's out names", () => {
@@ -332,7 +332,7 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
     for (const n of ["refract", "refract-css", "refract-json", "refract-scss", "refract-styled-components"]) symlinkSync(join(PACKAGES, n), join(dir, "node_modules", "@theme-registry", n), "dir");
     return dir;
   }
-  const migrateApp = (dir: string, config: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", config, "--json", ...args], { cwd: dir, encoding: "utf8" });
+  const migrateApp = (dir: string, config: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", config, "--json", ...args], { cwd: dir, encoding: "utf8" });
   const SCANS = ["--scan", "src/**/*", "--scan", "*.json", "--scan", "generated/css/*.css"];
   const classesOf = (dir: string): { classes: Record<string, string | null>; variables: Record<string, string | null> } => JSON.parse(read(dir, "migrate-classes.json"));
 
@@ -549,7 +549,7 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
   it("the rename rows print targets relative to the project, not to --out", () => {
     const dir = app();
     const out = tmp();
-    const r = spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "theme.config.ts", "--json", "--out", join(out, "theme.json")], { cwd: dir, encoding: "utf8" });
+    const r = spawnSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", "theme.config.ts", "--json", "--out", join(out, "theme.json")], { cwd: dir, encoding: "utf8" });
     const files = itemsOf(r.stdout).filter((i) => i.path.endsWith(".files")).flatMap((i) => i.entries);
     expect(files.length).toBeGreaterThan(0);
     for (const e of files) expect(e, e).not.toMatch(/\.\.\//);

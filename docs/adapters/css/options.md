@@ -20,7 +20,7 @@ Write the adapter as an object to set an option. The keys every adapter takes (`
 | `forcedColors` | `boolean` | `false` | Print the forced-colors fix derived from each part's rules. |
 | `readable` | `boolean` | `false` (on in `refract dev` and `refract build --watch`, for a css or scss instance that does not set it) | Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Never printed with minify. |
 | `shadow` | `"inherit"`, `"isolated"` | not set | Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host). **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
-| `prefix` | `string` | not set | A prefix for this instance's output (a shadow: isolated sheet needs its own). |
+| `prefix` | `string` | not set | A prefix for this instance's output (a shadow: isolated sheet needs its own). **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `derivations` | `boolean` | `true` | Print derivations.js (the theme's derivation data and functions, for retheme) from the first css instance. Default: true; false turns it off. |
 | `tokens` | `"used"`, `"all"`, `{ keep: string[] }` | used in an app build with content, all with package or link, or with no content | `used` prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (\* one segment, \*\* any depth). |
 <!-- /config-docs -->
@@ -144,14 +144,14 @@ export default {
 ```
 
 ```txt
-css: 5 of 7 tokens printed (content scan: walk, 3 files); tokens: "all" prints every one (refract build --json lists the 2 left out; tokens: { keep } keeps some)
+tokens: 5 of 7 printed (2 unread; content scan: walk, 3 files; tokens: "all" keeps them, tokens: { keep } keeps some; refract check --list=trimmed names them)
 ```
 
-The file count in that line is your project's own. With no `tokens` set it prints 4 of the 7 (the button reads the brand, the surface and the two spacings, and your stylesheet the brand); `tokens: "all"` prints all 7. The build reads no files when `content` is `[]` or missing, so every token prints. The same trim is in [Build config](../../theme/build-config.md#a-size-budget).
+The file count in that line is your project's own, and `refract check --list=trimmed` names the 2 left out. With no `tokens` set it prints 4 of the 7 (the button reads the brand, the surface and the two spacings, and your stylesheet the brand); `tokens: "all"` prints all 7. The build reads no files when `content` is `[]` or missing, so every token prints. The same trim is in [Build config](../../theme/build-config.md#a-size-budget).
 
 ### `prefix`
 
-`prefix` is accepted and, in 0.2.0, changes nothing: it is meant for the sheet of a shadow root, which is not built yet. A second instance with `prefix: "lite"` printed the same `--acme-…` names as the first. Leave it out.
+`prefix` is not built yet: in 0.2.0 it is skipped with a `build.not-yet` warning (an error with `--strict`) and changes nothing. It is meant for the sheet of a shadow root. A second instance with `prefix: "lite"` prints the same `--acme-…` names as the first. Leave it out.
 
 ## Print the theme twice
 

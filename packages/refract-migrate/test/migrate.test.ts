@@ -240,14 +240,14 @@ describe("4. core's bin dispatches to the package", () => {
     mkdirSync(join(dir, "node_modules/@refractkit"), { recursive: true });
     symlinkSync(PKG, join(dir, "node_modules/@refractkit/migrate"), "dir");
     symlinkSync(join(PACKAGES, "refract"), join(dir, "node_modules/@refractkit/core"), "dir");
-    const bin = join(PACKAGES, "refract/dist/cli/bin.js");
+    const bin = join(PACKAGES, "refract/dist/cli/bin.cjs");
     const r = spawnSync(process.execPath, [bin, "migrate", "old.json", "--json"], { cwd: dir, encoding: "utf8" });
     expect(r.status, r.stderr).toBe(0);
     const env = JSON.parse(r.stdout) as { command: string; ok: boolean; result: { out: string } };
     expect(env).toMatchObject({ command: "migrate", ok: true, result: { out: "theme.json" } });
     expect(JSON.parse(read(dir, "theme.json"))).toEqual({ format: 2, ...JSON.parse(fixture("tokens-only")), layout: { ...JSON.parse(fixture("tokens-only")).layout, container: { base: "fixed" } } });
     // the package's own bin runs the same
-    execFileSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", "old.json", "--force"], { cwd: dir });
+    execFileSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", "old.json", "--force"], { cwd: dir });
     // without the package: core says which one to install
     const bare = temp({ "package.json": JSON.stringify({ name: "x" }) });
     const none = spawnSync(process.execPath, [bin, "migrate", "old.json"], { cwd: bare, encoding: "utf8" });
@@ -426,7 +426,7 @@ describe("6. the review's fixes", () => {
     const src = `import { defineTheme, ref } from "@theme-registry/refract";\nexport const raw = defineTheme({ colors: { brand: "#6d28d9" }, globals: { elements: { a: { color: ref("colors.brand") } } } });\n`;
     const dir = temp({ "theme.raw.ts": src });
     // the module hook needs Node's own loader, which the test runner replaces: the bin runs in a process of its own
-    const bin = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.js"), "migrate", ...args], { cwd, encoding: "utf8" });
+    const bin = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", ...args], { cwd, encoding: "utf8" });
     const r = bin(dir, "theme.raw.ts", "--json");
     expect(r.status, r.stderr).toBe(1); // the check: `globals` is still 0.1's, copied as it is
     expect((JSON.parse(read(dir, "theme.json")) as { globals: { elements: { a: { color: unknown } } } }).globals.elements.a.color).toEqual({ ref: "colors.brand" });

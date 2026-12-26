@@ -86,15 +86,15 @@ describe("loadProject (./node)", () => {
 
   it("the built dist: the model of ./node is read by ./query in the same module format (CJS and ESM), and refused in the other", async () => {
     const dist = join(PKG, "dist");
-    expect(existsSync(join(dist, "node.cjs.js")), "run pnpm -r build first").toBe(true);
+    expect(existsSync(join(dist, "node.cjs")), "run pnpm -r build first").toBe(true);
     const dir = project({ "refract.config.json": CONFIG, "theme.ts": mod(THEME), "src/Button.theme.ts": mod(BUTTON), "package.json": PKGJSON });
     const req = createRequire(__filename);
-    const cjs = await req(join(dist, "node.cjs.js")).loadProject({ cwd: dir });
-    expect(req(join(dist, "query.cjs.js")).parts(cjs.themes[0].model)).toContain("button.root");
+    const cjs = await req(join(dist, "node.cjs")).loadProject({ cwd: dir });
+    expect(req(join(dist, "query.cjs")).parts(cjs.themes[0].model)).toContain("button.root");
     const esm = await ((await import(pathToFileURL(join(dist, "node.esm.js")).href)) as typeof import("../src/node")).loadProject({ cwd: dir });
     const q = (await import(pathToFileURL(join(dist, "query.esm.js")).href)) as typeof import("../src/query");
     expect(q.parts(esm.themes[0]!.model!)).toContain("button.root");
-    expect(() => req(join(dist, "query.cjs.js")).parts(esm.themes[0]!.model)).toThrow(/this copy/);
+    expect(() => req(join(dist, "query.cjs")).parts(esm.themes[0]!.model)).toThrow(/this copy/);
   });
 
   it("a theme with an error is listed with its messages and no model", async () => {
@@ -164,7 +164,7 @@ describe("loadProject({ manifest: true }) (step 196)", () => {
 
   it("the token variable names of the manifest are the ones a real build prints in theme.css", async () => {
     const dir = project({ "refract.config.json": JSON.stringify({ prefix: "px", adapters: [{ use: "css" }] }), "theme.ts": mod(THEME), "src/Button.theme.ts": mod(BUTTON), "package.json": PKGJSON });
-    const bin = join(PKG, "dist", "cli", "bin.js");
+    const bin = join(PKG, "dist", "cli", "bin.cjs");
     expect(existsSync(bin), "run pnpm -r build first").toBe(true);
     const built = spawnSync(process.execPath, [bin, "build"], { cwd: dir, encoding: "utf8" });
     expect(built.status, built.stdout + built.stderr).toBe(0);

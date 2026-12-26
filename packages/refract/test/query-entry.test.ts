@@ -25,8 +25,8 @@ describe.skipIf(!built)("./query (dist)", () => {
   it("CJS: the same through require", async () => {
     const req = createRequire(__filename);
     const dist = join(__dirname, "../dist");
-    const { build: distBuild } = req(join(dist, "build.cjs.js"));
-    const query = req(join(dist, "query.cjs.js"));
+    const { build: distBuild } = req(join(dist, "build.cjs"));
+    const query = req(join(dist, "query.cjs"));
     const r = await distBuild(structuredClone(theme), { adapters: [] });
     expect(query.parts(r.model)).toEqual(["card.root"]);
     expect(query.checks(r.model)[0].wcag2).toBe(21);
@@ -36,7 +36,7 @@ describe.skipIf(!built)("./query (dist)", () => {
     const req = createRequire(__filename);
     const dist = join(__dirname, "../dist");
     const { build: esmBuild } = (await import(pathToFileURL(join(dist, "build.esm.js")).href)) as typeof import("../src/build");
-    const cjsQuery = req(join(dist, "query.cjs.js"));
+    const cjsQuery = req(join(dist, "query.cjs"));
     const r = await esmBuild(structuredClone(theme) as never, { adapters: [] } as never);
     expect(() => cjsQuery.parts(r.model)).toThrow(/same module format/);
   });

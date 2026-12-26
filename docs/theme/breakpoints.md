@@ -1,31 +1,20 @@
 # Breakpoints
+<!-- template: concept -->
 
-A [breakpoint](../start/glossary.md#rule-glossary-breakpoint) is a name for a width, such as `md` for 768 px. You declare the names under `breakpoints`; a part, a column or a stack then changes from a width up, written by name, and the build prints the media query. You need this page when something in your theme should look different on a small and a large screen. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+Names for the widths where your design changes, so a part says `md` and the build prints the media query.
 
-| Level | For | You get |
-| --- | --- | --- |
-| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | the standard widths, your own widths, a part that changes from a width up |
-| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | a container and column spans that follow the widths you declared |
-| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | a part below a width, a component axis that markup sets per width |
-| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | one width band, widths as length strings, the query unit, the widths in a script |
+Declare the widths once and write every rule by name: no `768px` is repeated in your CSS, a change of width is one edit, and containers, column spans and a script all read the same list.
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+**Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses). A [breakpoint](../start/glossary.md#rule-glossary-breakpoint) is a minimum width.
 
-<!-- level: start personas=1 -->
-## Start
-
-You name the widths and say what changes at each.
-
-### A part at md
-
-A breakpoint is a minimum width. `breakpoints: true` declares the standard set: `sm` 640, `md` 768, `lg` 1024, `xl` 1280 and `2xl` 1536 (px). A part's `at` map gives it other rules from a width up: this hero pads the `md` step, and the `lg` step from `md` up.
+## Quick start
 
 ```ts theme
 import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  breakpoints: true, // sm 640, md 768, lg 1024, xl 1280, 2xl 1536
+  breakpoints: true, // sm 640, md 768, lg 1024, xl 1280, 2xl 1536 (px)
   layout: { spacing: { md: 16, lg: 24 } },
   components: {
     hero: {
@@ -34,6 +23,16 @@ export default {
     },
   },
 } satisfies RawThemeInput;
+```
+
+```html preview caption="the standard widths, drawn to scale"
+<div style="padding:12px; background:#f3f4f6; color:#374151; font:12px system-ui">
+  <div style="width:41.7%; background:#6d28d9; color:#ffffff; padding:2px 8px; margin:3px 0; border-radius:4px; white-space:nowrap">sm 640</div>
+  <div style="width:50.0%; background:#6d28d9; color:#ffffff; padding:2px 8px; margin:3px 0; border-radius:4px; white-space:nowrap">md 768</div>
+  <div style="width:66.7%; background:#6d28d9; color:#ffffff; padding:2px 8px; margin:3px 0; border-radius:4px; white-space:nowrap">lg 1024</div>
+  <div style="width:83.3%; background:#6d28d9; color:#ffffff; padding:2px 8px; margin:3px 0; border-radius:4px; white-space:nowrap">xl 1280</div>
+  <div style="width:100.0%; background:#6d28d9; color:#ffffff; padding:2px 8px; margin:3px 0; border-radius:4px; white-space:nowrap">2xl 1536</div>
+</div>
 ```
 
 ```css output
@@ -48,30 +47,52 @@ export default {
 }
 ```
 
-```html
-<section class="acme-hero">Padded more from 768px up.</section>
-```
+Put each example in your `theme.ts`; the CSS under it is what the build prints. A part's `at` map gives it other rules from a width up: this hero pads `lg` of space from `md` (768 px) up.
 
-A theme that writes no `breakpoints` and names one in `at` gets the same set, and the build says so in a note. Writing `true` makes a reader see it.
+> **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it.
 
-### Your own widths
+## At a glance
 
-Write a name and a width in px for each. A name is letters, digits, `-` and `_`. Refract orders them by width, not by the order you wrote them, and a name that something else in the theme already uses, such as the state `hover`, is an error.
+| You write | You get | Level |
+| --- | --- | --- |
+| `breakpoints: true`, `{ sm: 600, md: 768 }`, `"36rem"`, `queryUnit` | [the standard widths, widths of your own, length strings and queries in em](#the-widths) | Start |
+| `at: { md: … }`, `at: { "700px": … }`, `{ max: "md" }`, `{ only }`, `{ min, max }`, `$responsive: true` | [a part that changes from a width up, below one, in a band, and an axis set per width](#a-part-at-a-width) | Start |
+| `container`, `columns`, `at` on a token | [a container, column spans and tokens that follow the widths](#layout-and-tokens-at-a-width) | Generated |
+| the manifest | [the widths in a script](#the-widths-in-a-script-and-other-tools) | Advanced |
+
+Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+
+<!-- level: start personas=1 -->
+## The widths
+
+A breakpoint is a minimum width, and it is a name you pick.
+
+### Use the standard widths
+
+`breakpoints: true` declares `sm` 640, `md` 768, `lg` 1024, `xl` 1280 and `2xl` 1536 (px), as in the [Quick start](#quick-start). A theme that writes no `breakpoints` and names one in `at` gets the same set, and the build says so in a note; writing `true` makes a reader see it.
+
+### Declare your own widths
+
+Write a name and a width in px for each. A name is letters, digits, `-` and `_`. Refract orders them by width, not by the order you wrote them, and a name that something else in the theme already uses, such as the state `hover`, is an error. Declaring `breakpoints` replaces the standard set, so a name outside your list is an error too.
+
+Each entry prints a `@media (width >= …px)` rule like the one in the Quick start, in the order of the widths. For `breakpoints: { sm: 600, md: 768, lg: 1024 }` a part with `at: { md: … , lg: … }` prints one rule at 768px and one at 1024px.
+
+### Write a width as a length and print the query in em
+
+A width may be a px number or a length string: `"36rem"` and `"48em"` convert at 16 px per unit, whatever `rootSize` says, because a media query reads the browser's own size. `queryUnit` says what the thresholds print in: `"px"` (the default), `"em"` or `"rem"`.
 
 ```ts theme
 import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  breakpoints: { sm: 600, md: 768, lg: 1024 },
-  layout: { spacing: { sm: 8, md: 16, lg: 24 } },
+  breakpoints: { sm: "36rem", md: "48em", lg: "1024px" }, // 576, 768 and 1024 px
+  queryUnit: "em", // print the queries in em
+  layout: { spacing: { sm: 8, md: 16 } },
   components: {
     hero: {
       css: { paddingBlock: ref("layout.spacing.sm") },
-      at: {
-        md: { css: { paddingBlock: ref("layout.spacing.md") } },
-        lg: { css: { paddingBlock: ref("layout.spacing.lg") } },
-      },
+      at: { md: { css: { paddingBlock: ref("layout.spacing.md") } } },
     },
   },
 } satisfies RawThemeInput;
@@ -82,107 +103,19 @@ export default {
   padding-block: var(--acme-spacing-sm);
 }
 
-@media (width >= 768px) {
+@media (width >= 48em) {
   .acme-hero {
     padding-block: var(--acme-spacing-md);
   }
 }
-
-@media (width >= 1024px) {
-  .acme-hero {
-    padding-block: var(--acme-spacing-lg);
-  }
-}
 ```
 
-Declaring `breakpoints` replaces the standard set, so a name outside the list is an error.
+<!-- level: start personas=1 -->
+## A part at a width
 
-<!-- level: generated personas=2 -->
-## Generated
+`at: { md: … }` is the short form of `when: [{ if: { at: "md" }, css: … }]`; they are one entry. A width with no name works too, for a rule that needs one odd width: `at: { "700px": { css: { … } } }` prints `@media (width >= 700px)`.
 
-Things Refract generates read the widths you declared.
-
-### A container that steps with the widths
-
-A container of `base: "fixed"` is as wide as each breakpoint from there up, capped by `maxWidth`, a breakpoint name or a px number.
-
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  breakpoints: { sm: 576, md: 768, lg: 1024 },
-  layout: {
-    container: { base: "fixed", maxWidth: "lg" }, // never wider than the lg breakpoint
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-.acme-container {
-  box-sizing: border-box;
-  inline-size: 100%;
-  margin-inline: auto;
-}
-
-@media (width >= 576px) {
-  .acme-container {
-    max-inline-size: 576px;
-  }
-}
-
-@media (width >= 768px) {
-  .acme-container {
-    max-inline-size: 768px;
-  }
-}
-
-@media (width >= 1024px) {
-  .acme-container {
-    max-inline-size: 1024px;
-  }
-}
-```
-
-### Column spans from a width
-
-A column grid makes a span attribute for each breakpoint. `data-acme-col-span` holds at every width, and `data-acme-col-span-md` from `md` up. An offset of 0 resets a smaller breakpoint's offset.
-
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  breakpoints: { md: 768 },
-  layout: { columns: 4 },
-} satisfies RawThemeInput;
-```
-
-The rules from `md` up, the first two:
-
-```css output
-@media (width >= 768px) {
-  .acme-col:where([data-acme-col-span-md="1"]) {
-    grid-column-end: span 1;
-  }
-
-  .acme-col:where([data-acme-col-span-md="2"]) {
-    grid-column-end: span 2;
-  }
-}
-```
-
-```html
-<div class="acme-row">
-  <div class="acme-col" data-acme-col-span="4" data-acme-col-span-md="2">Half from md up</div>
-  <div class="acme-col" data-acme-col-span="4" data-acme-col-span-md="2">Half from md up</div>
-</div>
-```
-
-<!-- level: team personas=3,4 -->
-## Team
-
-The theme says what changes at a width, so a new person reads the rule, not the media query.
-
-### Below a width
+### Change a rule below a width
 
 A name is a minimum, so a rule for small screens is written `{ max }`: below that width. `{ max: "md" }` is below 768 px and `"md"` begins at 768 px, so no width matches both and they never overlap.
 
@@ -217,11 +150,46 @@ export default {
 }
 ```
 
-`at: { md: … }`, as on the Start level, is the short form of `when: [{ if: { at: "md" }, css: … }]`; they are one entry.
+### Limit a rule to one band or a range
 
-### An axis that changes by width
+`{ only: "sm" }` is `sm` up to the next breakpoint. `{ min: "md", max: "lg" }` is a range from one breakpoint up to but not including another. A narrower range wins over a wider one it sits inside. Two ranges that cross (a name, which is a minimum, against a `max`) and set the same property are an error, and the message names the entry to add (see [Common mistakes](#common-mistakes)).
 
-An [axis](../start/glossary.md#rule-glossary-axis) is a component's own variation. Write `$responsive: true` on it and markup can set it per breakpoint, with the attribute and a width suffix.
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { sm: 640, md: 768, lg: 1024 },
+  layout: { spacing: { sm: 8, md: 16 } },
+  components: {
+    banner: {
+      css: { paddingBlock: ref("layout.spacing.sm"), gap: ref("layout.spacing.sm") },
+      when: [
+        { if: { at: { only: "sm" } }, css: { paddingBlock: ref("layout.spacing.md") } },
+        { if: { at: { min: "md", max: "lg" } }, css: { gap: ref("layout.spacing.md") } },
+      ],
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+@media (768px <= width < 1024px) {
+  .acme-banner {
+    gap: var(--acme-spacing-md);
+  }
+}
+
+@media (640px <= width < 768px) {
+  .acme-banner {
+    padding-block: var(--acme-spacing-md);
+  }
+}
+```
+
+### Change an axis by width
+
+An [axis](../start/glossary.md#rule-glossary-axis) is a component's own variation. Write `$responsive: true` on it and markup can set it per breakpoint, with the attribute and a width suffix: `data-acme-actions-direction="column"` at every width and `data-acme-actions-direction-md="row"` from `md` up. Without `$responsive` the axis has one attribute.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -245,20 +213,9 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+The attribute rules, from `md` up:
+
 ```css output
-.acme-actions {
-  display: flex;
-  gap: var(--acme-spacing-md);
-}
-
-.acme-actions:where(:not([data-acme-actions-direction]), [data-acme-actions-direction="column"]) {
-  flex-direction: column;
-}
-
-.acme-actions:where([data-acme-actions-direction="row"]) {
-  flex-direction: row;
-}
-
 @media (width >= 768px) {
   .acme-actions:where([data-acme-actions-direction-md="column"]) {
     flex-direction: column;
@@ -270,96 +227,81 @@ export default {
 }
 ```
 
-```html
-<div class="acme-actions" data-acme-actions-direction="column" data-acme-actions-direction-md="row">
-  <button>Save</button>
-  <button>Cancel</button>
-</div>
+<!-- level: generated personas=2 -->
+## Layout and tokens at a width
+
+What Refract generates reads the widths you declared.
+
+### A container that steps with the widths
+
+A container of `base: "fixed"` is as wide as each breakpoint from there up, capped by `maxWidth`, a breakpoint name or a px number.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { sm: 576, md: 768, lg: 1024 },
+  layout: {
+    container: { base: "fixed", maxWidth: "lg" }, // never wider than the lg breakpoint
+  },
+} satisfies RawThemeInput;
 ```
 
-This is a column at every width and a row from `md` up. Without `$responsive` the axis has one attribute.
+```css output
+.acme-container {
+  box-sizing: border-box;
+  inline-size: 100%;
+  margin-inline: auto;
+}
+
+@media (width >= 576px) {
+  .acme-container {
+    max-inline-size: 576px;
+  }
+}
+```
+
+The next widths (`768px`, `1024px`) print the same rule with their own `max-inline-size`.
+
+### Column spans from a width
+
+A column grid makes a span attribute for each breakpoint. `data-acme-col-span` holds at every width, and `data-acme-col-span-md` from `md` up; an offset of 0 resets a smaller breakpoint's offset. A column written `data-acme-col-span="4" data-acme-col-span-md="2"` is full width on small screens and half from `md` up. Stacks and grids that change at a width take the same names: `when: [{ if: { at: "md" }, direction: "row" }]` (see [Layout](layout.md)).
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  layout: { columns: 4 },
+} satisfies RawThemeInput;
+```
+
+The rules from `md` up, the first two:
+
+```css output
+@media (width >= 768px) {
+  .acme-col:where([data-acme-col-span-md="1"]) {
+    grid-column-end: span 1;
+  }
+
+  .acme-col:where([data-acme-col-span-md="2"]) {
+    grid-column-end: span 2;
+  }
+}
+```
+
+### A token at a width
+
+A token takes an `at` map too. `gutters: { base: 16, at: { md: 24 } }` prints a `@media (width >= 768px)` block after the token's default, so `--acme-gutter` is 24px from `md` up (`when: [{ if: { at: "md" }, value: 24 }]` is the long form): `breakpoints: { md: 768 }, layout: { gutters: { base: 16, at: { md: 24 } } }` prints `--acme-gutter: 16px` on `:root` and `24px` inside `@media (width >= 768px)`.
+
+A mode's own value holds at every width; a mode value that changes by width writes its own `at`. Combinations follow the same rule: a token that depends on two modes (or on a brand and a mode) has the value of each combination at each width, so `compact` with `dark` gets the combination's own cell if it writes one, else the single-mode cell, whatever the attributes' elements (both on one element or split across `html` and a `div`).
+
+> **Not built yet:** Utilities across widths, `utilities: { spacing: { at: ["md", "lg"] } }` (classes such as `md:p-lg`): the `utilities` key is not built in this release, so the build warns and skips it. The `md:` prefix of [`apply`](../start/first-hour.md#widths-the-standard-set-and-md) works today.
 
 <!-- level: advanced personas=5,6 -->
-## Advanced
+## The widths in a script and other tools
 
-You control the edges of each band and how widths are written.
-
-### One band and ranges
-
-`{ only: "sm" }` is `sm` up to the next breakpoint. `{ min: "md", max: "lg" }` is a range from one breakpoint up to but not including another. A narrower range wins over a wider one it sits inside. Two ranges that cross (a name, which is a minimum, against a `max`) and set the same property are an error, and the message names the entry to add.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  breakpoints: { sm: 640, md: 768, lg: 1024 },
-  layout: { spacing: { sm: 8, md: 16 } },
-  components: {
-    banner: {
-      css: { paddingBlock: ref("layout.spacing.sm"), gap: ref("layout.spacing.sm") },
-      when: [
-        { if: { at: { only: "sm" } }, css: { paddingBlock: ref("layout.spacing.md") } },
-        { if: { at: { min: "md", max: "lg" } }, css: { gap: ref("layout.spacing.md") } },
-      ],
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-.acme-banner {
-  padding-block: var(--acme-spacing-sm);
-  gap: var(--acme-spacing-sm);
-}
-
-@media (768px <= width < 1024px) {
-  .acme-banner {
-    gap: var(--acme-spacing-md);
-  }
-}
-
-@media (640px <= width < 768px) {
-  .acme-banner {
-    padding-block: var(--acme-spacing-md);
-  }
-}
-```
-
-### Widths as length strings, and the query unit
-
-A width may be a px number or a length string: `"36rem"` and `"48em"` convert at 16 px per unit, whatever `rootSize` says, because a media query reads the browser's own size. `queryUnit` says what the thresholds print in: `"px"` (the default), `"em"` or `"rem"`.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  breakpoints: { sm: "36rem", md: "48em", lg: "1024px" }, // 576, 768 and 1024 px
-  queryUnit: "em", // print the queries in em
-  layout: { spacing: { sm: 8, md: 16 } },
-  components: {
-    hero: {
-      css: { paddingBlock: ref("layout.spacing.sm") },
-      at: { md: { css: { paddingBlock: ref("layout.spacing.md") } } },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-.acme-hero {
-  padding-block: var(--acme-spacing-sm);
-}
-
-@media (width >= 48em) {
-  .acme-hero {
-    padding-block: var(--acme-spacing-md);
-  }
-}
-```
-
-### The widths in a script
+### Read the widths in a script
 
 The manifest lists every breakpoint with its px width and a query string ready for `matchMedia`, so a script reads the widths the theme declared and none is written twice.
 
@@ -383,14 +325,69 @@ The `breakpoints` entry of `refract/manifest.json` for this theme:
 }
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes your tokens. A [child theme](child-themes.md) states only what it changes. Every variable the build prints is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+> **Not built yet:** Media helpers for styled-components (`media.up("md")`) arrive with that adapter; the manifest above works today.
 
-## More
+[DTCG import and export](../adapters/dtcg/export.md) reads and writes your tokens. A [child theme](child-themes.md) states only what it changes, and every variable the build prints is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
-What this page leaves out:
+## Common mistakes
 
-- A token at a width: `gutters: { base: 16, at: { md: 24 } }` prints a `@media (width >= 768px)` block after the token's default, so `--acme-gutter` is 24px from md up (`when: [{ if: { at: "md" }, value: 24 }]` is the long form). A mode's own value holds at every width; a mode value that changes by width writes its own `at`. Combinations follow the same rule: a token that depends on two modes (or on a brand and a mode) has the value of each combination at each width, so `compact` with `dark` gets the combination's own cell if it writes one, else the single-mode cell, whatever the attributes' elements (both on one element or split across `html` and a `div`).
-- Utilities across widths, `utilities: { spacing: { at: ["md", "lg"] } }` (classes such as `md:p-lg`): the `utilities` key is not built in this release, so the build warns and skips it. The `md:` prefix of [`apply`](../start/first-hour.md#widths-the-standard-set-and-md) works today.
-- Stacks and grids that change at a width: their `when: [{ if: { at: "md" }, direction: "row" }]` entry takes the same names (see [Layout](layout.md)).
-- Media helpers for styled-components (`media.up("md")`) arrive with that adapter; the manifest above works today.
-- A width with no name: `at: { "700px": { css: { … } } }` or `when: [{ if: { at: "700px" }, css: { … } }]` also works, for a rule that needs one odd width.
+The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
+
+### A width name a state already uses
+
+```ts theme fails
+export default {
+  breakpoints: { sm: 600, hover: 900 },
+};
+```
+
+```txt
+theme.ts: error[name.clash] breakpoints.hover: the breakpoint "hover" is also the core state "hover": a prefix such as hover: would read two things (breakpoint, container, alias, state, env and mode-value names share one namespace); rename the breakpoint
+```
+
+### A rule at a width that is not declared
+
+```ts theme fails
+export default {
+  breakpoints: { sm: 600, md: 768 },
+  components: {
+    hero: { css: { display: "block" }, at: { tablet: { css: { display: "grid" } } } },
+  },
+};
+```
+
+```txt
+theme.ts: error[build.breakpoint-unknown] components.hero.at.tablet: the breakpoint "tablet" is not one of the theme's breakpoints (sm, md); use a breakpoint (sm, md) or a width ("700px"), or add it: breakpoints: { tablet: <min width in px>, … } (also: breakpoints)
+```
+
+### Two rules for one property that cross
+
+```ts theme fails
+export default {
+  breakpoints: { sm: 640, md: 768, lg: 1024 },
+  components: {
+    banner: {
+      css: { gap: "4px" },
+      when: [
+        { if: { at: "md" }, css: { gap: "8px" } },
+        { if: { at: { max: "lg" } }, css: { gap: "12px" } },
+      ],
+    },
+  },
+};
+```
+
+```txt
+theme.ts: error[cascade.overlap] components.banner.when[0]: md and max-lg (components.banner.when[1]) both set gap on banner.root to different values, and neither sorts after the other; add the entry only-md setting gap, or set gap in only one of them (also: components.banner.when[1])
+```
+
+## Next steps
+
+- [Containers](containers.md): Size a part by the room it has, not by the window.
+- [Layout](layout.md): Make columns, stacks and a container that follow these widths.
+- [Components](components.md): Put a part, an axis and a state under each width.
+- [Modes](modes.md): Change a token's value by a mode, and by width inside it.
+
+### Reference
+
+- [Glossary](../start/glossary.md): Breakpoint, axis and the other words this page uses.

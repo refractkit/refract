@@ -354,7 +354,7 @@ describe("docs:check", () => {
     const missing = check(page, { DOCS_CHECK_PACKAGES: fake });
     assert.equal(missing.code, 2, missing.out);
     assert.match(missing.out, /run `pnpm -r build` first/);
-    for (const f of ["refract/dist/cli/bin.js", "refract/dist/config.cjs.js", "refract-css/dist/index.cjs.js"]) put(f);
+    for (const f of ["refract/dist/cli/bin.cjs", "refract/dist/config.cjs", "refract-css/dist/index.cjs"]) put(f);
     for (const f of ["refract/src/a.ts", "refract-css/src/a.ts"]) {
       put(f);
       utimesSync(join(fake, f), new Date(Date.now() - 60000), new Date(Date.now() - 60000));
