@@ -142,7 +142,7 @@ theme.ts: error[ref.unknown-token] components.button.css.background.ref: unknown
 
 ## Next steps
 
-- [Your CSS and the theme](your-css.md): your rules beside the theme's, which one wins, and the layer list at the top of `theme.css`.
-- [Loading less](loading-less.md): a file per component, fonts, a page with no bundler.
-- [Helpers and switching themes](helpers.md): the typed helpers, a mode or a brand on any element.
-- [Options](options.md): every option of the adapter.
+- [Your CSS and the theme](your-css.md): Your rules beside the theme's, which one wins, and the layer list at the top of `theme.css`.
+- [Loading less](loading-less.md): A file per component, fonts, a page with no bundler.
+- [Helpers and switching themes](helpers.md): The typed helpers, a mode or a brand on any element.
+- [Options](options.md): Every option of the adapter.

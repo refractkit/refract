@@ -46,11 +46,11 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | a new seed in a brand | [a whole palette or scale made again](#brands-from-a-seed) | Generated |
 | a pair, a table cell | [dark values, and a mode's cells, in a brand](#dark-values-and-modes-in-a-brand) | Team |
 | the forms a brand accepts | [what a brand may hold](#what-a-brand-may-hold) | Advanced |
-| `route: "island"` | [a brand in a file of its own](#brands-that-take-their-own-file) | Advanced |
-| a child theme | [a look that needs a rule of its own](#a-brand-that-needs-a-rule-of-its-own) | Advanced |
+| `route: "island"` | [a brand in a file of its own](#print-a-brand-in-its-own-file) | Advanced |
+| a child theme | [a look that needs a rule of its own](#write-a-rule-for-one-brand) | Advanced |
 | `retheme` | [a brand no build knows](#brands-at-run-time) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## Write a brand
@@ -142,7 +142,7 @@ To avoid a flash of the wrong brand, render the attribute on the `<html>` tag on
 
 Write a seed, and the brand makes the rest.
 
-### A new seed makes a whole palette
+### Give a brand a new seed
 
 When the theme's colour is a [ladder](../start/glossary.md#rule-glossary-ladder), a brand writes just a new seed and the whole ladder, `brand-50` to `brand-950`, is made again around it. The text colour on the brand, `brand.on`, is picked again between white and ink, so it stays readable. The button reads steps and the pick, never a hex, so it follows. `contrast` is one of the [colour functions](../reference/functions.md#contrast).
 
@@ -188,7 +188,7 @@ The brand prints the whole ladder around its seed, and `brand-on`, the text colo
 }
 ```
 
-### A new seed for spacing or the type scale
+### Give a brand a new spacing or type seed
 
 A seed of spacing or of the type scale works the same way (a `scale` is a named ratio, a number or a map of factors: [Values](../reference/values.md#values-typography-fontSize-scale)): the brand writes the seed and every step is worked out again. `roomy` makes the spacing base 5, so `md` (four times the base) is 20px, and the type ratio larger.
 
@@ -416,7 +416,7 @@ Moving from a design tool? [DTCG import and export](../adapters/dtcg/export.md#r
 
 There are three ways to print a brand: in `theme.css` (the default), as an island with a file of its own, and as a child theme with no `route` that builds a sheet of its own.
 
-### Brands that take their own file
+### Print a brand in its own file
 
 Brands in `theme.css` are cheap to write and cheap to nest, but the main sheet holds every brand, so a new brand rebuilds it, and the build warns above four. Add `route: "island"` to a brand ([Values](../reference/values.md#values-route)) and it becomes an island: it prints into a file of its own, `scopes/<name>.css`, that you load only on the pages that use it. The markup is the same attribute. An island's depth is one plus the islands in its `extends` chain; a deeper one prints in a later layer so it wins, and the build reports the deepest depth.
 
@@ -457,7 +457,7 @@ The island's file holds `lake`:
 
 To print every brand as an island, set `brands: "island"` (the other value is `"mode"`, the default) in [the config](build-config.md#brands-and-scoped-themes) ([Values](../reference/values.md#values-brands)) instead of writing `route` on each one. An island prints its values only; a brand never holds a rule.
 
-### A brand that needs a rule of its own
+### Write a rule for one brand
 
 A brand holds values and never a rule. A look that needs a different rule is a child theme in a file of its own, listed under `themes` in the config with a `route`. `"island"` is the file as above, and `"mode"` prints into `theme.css` and takes a `selector`, so existing markup with `class="partner"` needs no change.
 
@@ -485,9 +485,9 @@ export default {
 
 What `route` takes: [Values](../reference/values.md#values-themes-route).
 
-In this release the build prints such a child's token values only. A rule the child changes (a component's declaration or a global) is accepted but printed nowhere yet: the build gives a `warning[build.not-yet]` that names the paths, `refract check --strict` fails on it, and the parent's rule applies inside the child. A child that adds a token, a component, a part, an axis, a mode or a state is refused with `merge.scoped-structure`, and so is one that writes `breakpoints`, `rootSize` or `queryUnit`. A child that must do any of these is a [theme of its own](#a-theme-of-its-own-per-client) instead, with no `route`.
+In this release the build prints such a child's token values only. A rule the child changes (a component's declaration or a global) is accepted but printed nowhere yet: the build gives a `warning[build.not-yet]` that names the paths, `refract check --strict` fails on it, and the parent's rule applies inside the child. A child that adds a token, a component, a part, an axis, a mode or a state is refused with `merge.scoped-structure`, and so is one that writes `breakpoints`, `rootSize` or `queryUnit`. A child that must do any of these is a [theme of its own](#build-a-theme-of-its-own-per-client) instead, with no `route`.
 
-### A theme of its own per client
+### Build a theme of its own per client
 
 When each client gets its own build (a white-label theme), the brand is a child theme with no `route`. It builds as a second theme with its own folder (`./refract-client/`) and its own import name (`@refract-client`), can change anything, and is one brand per page, so nothing is shared with the main sheet. [Child themes](child-themes.md) shows what a child may change, and that a child inherits the `brands` of its parent, derived again from its own values.
 

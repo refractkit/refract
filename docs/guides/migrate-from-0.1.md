@@ -184,7 +184,7 @@ input is a 0.1 build config, so it writes one) and `migrate-report.md`. This is 
 ```
 
 The `utilities` block is the one warning above: the theme is written and checked, and 0.2.0 skips it when it builds. The
-config is the written file, with the two adapter instances 0.2.0 doesn't build yet commented out:
+config is the written file, with the two adapter instances 0.2.0 does not build yet commented out:
 
 ```txt
 // Written by refract migrate from theme-ok.config.ts (a 0.1 build config). Each 0.1 key it could not rewrite is a line of migrate-report.md.
@@ -236,7 +236,7 @@ kinds are [listed in the reference](../reference/migrate.md#rule-migrate-items))
 | Done, nothing to do | something `migrate` settled for you, said once | Read it; nothing to change |
 | Renames | a name that moved: a CSS variable, a mode attribute, an output file, a class | Change your markup, CSS and scripts to the new name |
 | Call sites to update by hand | code that calls 0.1's output (`getClass`, `theme.classes`, `theme.media`, a utility class in markup) | Replace each with what the item names; `--scan` lists them with file and line |
-| Not built yet | what `migrate` copied as it was or could only partly read, because its rewrite isn't built: every `unmigrated` item (a key `carry` copied, a structured token's variants, containers, a partly read colour, states) and the `scoped-rules` items | Rewrite it by hand in the 0.2 grammar; see [below](#keys-migrate-does-not-rewrite-yet) |
+| Not built yet | what `migrate` copied as it was or could only partly read, because its rewrite is not built yet: every `unmigrated` item (a key `carry` copied, a structured token's variants, containers, a partly read colour, states) and the `scoped-rules` items | Rewrite it by hand in the 0.2 grammar; see [below](#keys-migrate-does-not-rewrite-yet) |
 | Dropped | 0.1 named tones nothing in the theme reads: 0.2 generates nothing unless asked | Write them again with `--keep-tones`, or by hand, if anything outside the theme reads their variable |
 | Mechanical rewrites | the count of what was rewritten without asking | Nothing; the [rewrites](../reference/migrate.md#rule-migrate-mechanical) are listed in the reference |
 | Next steps | what to delete and uninstall once the move is done, and the `npm install -D @refractkit/<adapter>` for each adapter the written config names that is not installed | Do them last |
@@ -347,7 +347,7 @@ theme.json:88:16: warning[build.not-yet] utilities in theme: utilities is not su
 ```
 
 <a id="rule-migrate-guide-not-yet-adapters"></a>
-An adapter instance 0.2.0 doesn't build ([SCSS, styled-components](../start/first-hour.md#rule-not-yet-adapters),
+An adapter instance 0.2.0 does not build ([SCSS, styled-components](../start/first-hour.md#rule-not-yet-adapters),
 `react-native`, a baked instance (`values: "baked"`, what 0.1's `inline` targets become) and the class-based instances
 under `strategy: "atomic"`, see [Values](../reference/values.md#values-strategy)) fails alone with an error naming it; `strict` does not raise it. `migrate` therefore writes each one
 commented out in `refract.config.ts` and lists it under "Decisions to make" and in the coverage row "adapter instances", so
@@ -408,8 +408,8 @@ export default {
 };
 ```
 
-(Shortened by one entry: the file also has `disabled: { css: { opacity: null } }` under `states`.) The child's report says what it can't compare: its
-recipes are patches over the parent's, so 0.1's cascade of the merged recipe isn't read, and the states of the merged
+(Shortened by one entry: the file also has `disabled: { css: { opacity: null } }` under `states`.) The child's report says what it cannot compare: its
+recipes are patches over the parent's, so 0.1's cascade of the merged recipe is not read, and the states of the merged
 component are checked by hand, or by migrating the parent and the child together.
 
 ## Install the adapters the config names
@@ -460,10 +460,15 @@ Then work down the list:
 2. Change the names the "Renames" section lists in your CSS, markup and scripts, and the call sites it lists.
 3. Delete the 0.1 config and uninstall the 0.1 adapter packages ("Next steps"); delete `migrate-report.md` when its
    boxes are ticked.
-4. Run `npx refract check --strict` once the keys 0.2.0 doesn't build are out of the theme. With `utilities` still in it,
+4. Run `npx refract check --strict` once the keys 0.2.0 does not build are out of the theme. With `utilities` still in it,
    it exits 1 (`error[build.not-yet]`), as it should.
 5. Compare the built CSS with 0.1's before you ship it (the report says so for each adapter instance): the theme's CSS
    is always in `@layer refract` now, and colours print as `oklch()`.
 
-From here the theme is yours: `migrate` is a one-time conversion, not a link to 0.1. [Getting started](../start/getting-started.md)
-covers everything after the move.
+From here the theme is yours: `migrate` is a one-time conversion, not a link to 0.1.
+
+## Next steps
+
+- [Getting started](../start/getting-started.md): Everything after the move, from the first build to a styled button.
+- [`refract migrate`](../reference/migrate.md): Look up a flag, an exit code or a report section.
+- [Anatomy of a theme](../theme/anatomy.md): Read the 0.2 shape your migrated theme is now in.

@@ -65,7 +65,7 @@ export default {
 | `if: { state: [...] }`, `at`, `has`, `within` | [states together, from a width up, inside and above](#combining-states) | Team |
 | `as`, a core name | [a state that ranks like a core one, a core state with more ways](#rank-and-extend-core-states) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## Core states

@@ -65,7 +65,7 @@ export default {
 | `states`, `if: { mode }`, `at`, `has`, `within` | [a part that reacts to a state, a mode, a width or a part near it](#a-part-that-reacts) | Start |
 | `instance` | [another component used as a part](#make-a-part-out-of-another-component) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## Parts
@@ -650,7 +650,7 @@ The same entries are in [Values](../reference/values.md#values-colors-mixins-whe
 
 `has` reads a state of a part inside and `within` a part above ([States](states.md#react-to-a-state-inside-or-above)); `nests: true` lets a component hold itself, as a menu holds a submenu. Conditions can also be written with the helpers `state`, `mode`, `at`, `axis`, `env`, `aria`, `has`, `within` and `and`, imported from `@refractkit/core`: `if: state("hover")` and `if: and(state("hover"), at("md"))` give the same data.
 
-A brand that restyles a component does it through the tokens the component reads ([Colors](colors.md#brands-on-one-page)). A [child theme](child-themes.md) states only the tokens it changes, and the components that read them follow. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it. [DTCG import and export](../adapters/dtcg/export.md) reads and writes the tokens a component reads.
+A brand that restyles a component does it through the tokens the component reads ([Colors](colors.md#put-brands-on-one-page)). A [child theme](child-themes.md) states only the tokens it changes, and the components that read them follow. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it. [DTCG import and export](../adapters/dtcg/export.md) reads and writes the tokens a component reads.
 
 ## Common mistakes
 

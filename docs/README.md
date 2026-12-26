@@ -6,13 +6,13 @@ Write one theme file and get CSS variables, a class per component and attributes
 
 - [Getting started](start/getting-started.md) — from nothing to a styled button, in three steps.
 - [Your framework](start/your-framework.md) — what `init` sets up for Next.js, Vite, Astro, Nuxt, SvelteKit, Remix, Angular and plain HTML.
-- [Who is Refract for?](start/who-is-it-for.md) — find the pages and levels that fit you.
-- [First hour](start/first-hour.md) — from the button to shades, dark values, a config and a second brand.
+- [Who is Refract for?](start/who-is-it-for.md) — find the pages and sections that fit you.
+- [The first hour](start/first-hour.md) — from the button to shades, dark values, a config and a second brand.
 - [Glossary](start/glossary.md) — the words the docs use.
 
 ## Theme
 
-- [Writing a theme](theme/README.md) — every part of the theme file, from the smallest form to the most complete.
+- [Writing a theme](theme/README.md) — every part of the theme file, one page each, from colours to the build config.
   - [Colors](theme/colors.md) — colours, palettes, light and dark, roles, modes and brands.
 
 ## Adapters
@@ -44,6 +44,7 @@ What a build prints, by adapter, and how you use it. [CSS › Start](adapters/cs
 - [Config](reference/config.md) — every key of `refract.config.ts` and every adapter's options.
 - [Functions](reference/functions.md) — `ref`, `alpha`, `shift`, `adjust`, `contrast`, `multiply`, `add`, `pow` and `round`: what each takes, its ranges, an example and its JSON form.
 - [`refract migrate`](reference/migrate.md) — the command that converts a 0.1 theme.
+- [Values](reference/values.md) — every key that takes a fixed set of values, with what each value does.
 - Formats: the [manifest format](adapters/every-build.md#the-manifest).
 
 ## Guides

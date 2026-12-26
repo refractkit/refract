@@ -51,7 +51,7 @@ The variables follow the OS (the rule inside `@media`). The `--acme-theme-light`
 }
 ```
 
-The build notes once that the `theme` mode is implied by the pair. That is expected; write a `modes.theme` entry only to change its values (see [A third theme value](#a-third-theme-value)).
+The build notes once that the `theme` mode is implied by the pair. That is expected; write a `modes.theme` entry only to change its values (see [A third theme value](#add-a-third-theme-value)).
 
 > **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it.
 
@@ -65,7 +65,7 @@ The build notes once that the `theme` mode is implied by the pair. That is expec
 | `when` with `if: { mode }`, `sets` | [a part that changes in a mode, or fixes one for what is inside it](#parts-in-a-mode) | Team |
 | `bind`, `default` | [a mode that follows the OS, or a default of your choice; your own CSS and other tools](#follow-the-os-or-choose-a-default) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## Light and dark
@@ -92,7 +92,7 @@ With no attribute, the page follows the OS. An attribute on any element forces a
 }
 ```
 
-### A third theme value
+### Add a third theme value
 
 Write the `theme` entry to list its values. `scheme` says whether each value is `"light"` or `"dark"`, so the browser paints its own controls to match ([Values](../reference/values.md#values-modes-scheme)); `dim` is neither, so the entry names it. A token with more than two values uses a `modes` entry in place of a pair.
 
@@ -414,7 +414,7 @@ A bound mode changes the tokens of the whole theme, wherever the OS asks. To cha
 
 Your app's CSS can override the token variables shown here (`--acme-color-…`, `--acme-spacing-…`). A value a mode changes is set again inside that mode's rule, so a value on `:root` does not reach an element that carries the mode's attribute: set it on a selector as specific as the mode's rule. The `--acme-theme-…`, `--acme-density-…` and `--acme-_pad-…` lines are Refract's own switches and padding; leave them alone. A [child theme](child-themes.md) states only the values it changes. [DTCG import and export](../adapters/dtcg/export.md) reads and writes the mode values. Changing a colour or a ratio at run time is not a mode; it goes through [`retheme`](../start/glossary.md#rule-glossary-retheme).
 
-> **Not built yet:** Mode prefixes on utilities, `utilities: { colors: { modes: ["dark"] } }`: `utilities` is not built in this release; the build warns and skips the key.
+> **Not built yet:** Mode prefixes on utilities, `utilities: { colors: { modes: ["dark"] } }`: the build warns and skips the `utilities` key.
 
 ## Common mistakes
 

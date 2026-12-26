@@ -225,10 +225,10 @@ export default {
 ### SCSS, styled-components and React Native
 
 <a id="rule-config-notbuilt"></a>
-`scss`, `styled-components` and `react-native` are not built in 0.2.0 (`swift` and `kotlin` are further out). Their option lists are fixed already, so a config written for them checks today (the table under [Adapters](#adapters) lists them); an instance does not print until its adapter is built.
+`scss`, `styled-components` and `react-native` are not built yet (`swift` and `kotlin` are further out). Their option lists are fixed already, so a config written for them checks today (the table under [Adapters](#adapters) lists them); an instance does not print until its adapter is built.
 
 ## Next steps
 
-- [Build config](../theme/build-config.md): when each setting is worth making.
-- [Adapters](../adapters/how-adapters-work.md): what each adapter prints and how you use it.
-- [CLI](cli.md): the commands, and the flags that override the config.
+- [Build config](../theme/build-config.md): When each setting is worth making.
+- [Adapters](../adapters/how-adapters-work.md): What each adapter prints and how you use it.
+- [CLI](cli.md): The commands, and the flags that override the config.

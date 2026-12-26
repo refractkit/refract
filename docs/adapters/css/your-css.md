@@ -218,5 +218,5 @@ no message: the build and the browser print nothing; the brand colour stays as t
 
 ## Next steps
 
-- [Loading less](loading-less.md): the files the layers are in, and a page with no bundler.
-- [Theme › States](../../theme/states.md): why the bands are in this order.
+- [Loading less](loading-less.md): The files the layers are in, and a page with no bundler.
+- [Theme › States](../../theme/states.md): Why the bands are in this order.

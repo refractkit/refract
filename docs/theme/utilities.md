@@ -1,9 +1,11 @@
 # Utilities
 <!-- template: concept -->
 
-Utility classes are small classes that do one thing, such as `p-md` for padding or `bg-brand-600` for a background, each named by a token.
+Write short words such as `p-md` for padding or `bg-brand-600` for a background, each named by a token, and the build checks every word against your tokens.
 
-**The `utilities` key is not built in this release.** What builds today is the same utility words written on a part with `apply`: a line of words gives the rules `css` would, and a word that names nothing is an error, so a typo is found at the build.
+Utility classes are small classes that do one thing, one per such word. What builds today is the same words written on a part with `apply`: a line of words gives the rules `css` would, and a word that names nothing is an error, so a typo is found at the build.
+
+> **Not built yet:** the `utilities` key, a class per token for your markup.
 
 **Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
 
@@ -43,12 +45,12 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | --- | --- | --- |
 | `apply: "px-md bg-brand-600"` | [the rules `css` would print, from words](#utility-words-on-a-part) | Start |
 | `flex`, `px-[10px]` | [words that need no token](#words-with-no-token) | Start |
-| `hover:`, `md:`, `disabled:` | [a word that holds under a state or a width](#a-word-under-a-state-or-a-width) | Team |
-| `dark:` | [a word that holds in one mode](#a-word-in-dark) | Team |
+| `hover:`, `md:`, `disabled:` | [a word that holds under a state or a width](#write-a-word-under-a-state-or-a-width) | Team |
+| `dark:` | [a word that holds in one mode](#write-a-word-for-dark) | Team |
 | `apply` beside `css`, in an axis | [words next to the rest of a part](#words-beside-css-and-in-a-choice) | Advanced |
 | `utilities: { … }` | [a class per token, not built yet](#the-utilities-key) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## Utility words on a part
@@ -103,7 +105,7 @@ export default {
 
 A word can hold only under a condition, and a theme names the conditions once.
 
-### A word under a state or a width
+### Write a word under a state or a width
 
 A prefix with a colon makes the word hold under a condition: a state (`hover:`, `disabled:`) or a [breakpoint](breakpoints.md) (`md:`, from that width up). Prefixes may be written in any order.
 
@@ -140,7 +142,7 @@ The width and the disabled word print where those conditions print. The hover ru
 }
 ```
 
-### A word in dark
+### Write a word for dark
 
 The value of a [mode](modes.md), here `dark:`, holds the word only in that mode. The build prints the two values as a variable that the mode switches (`--acme-theme-light` and `--acme-theme-dark` are [mode switches](../adapters/css/your-css.md#the-mode-switches)), and the property reads it. The build notes that the declaration varies by mode.
 

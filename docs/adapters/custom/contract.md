@@ -195,6 +195,6 @@ error[adapter.failed] adapters[1]: the instance plain printed a file with no usa
 
 ## Next steps
 
-- [Write an adapter](write-an-adapter.md): a walkthrough from a small working adapter.
-- [Test it](test-it.md): check an adapter against the model.
-- [Configure adapters](../configure-adapters.md#print-one-theme-two-ways): instances, `name`, `theme` and `out`.
+- [Write an adapter](write-an-adapter.md): A walkthrough from a small working adapter.
+- [Test it](test-it.md): Check an adapter against the model.
+- [Configure adapters](../configure-adapters.md#print-one-theme-two-ways): Instances, `name`, `theme` and `out`.

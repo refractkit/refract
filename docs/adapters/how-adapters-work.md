@@ -121,4 +121,4 @@ error[adapter.not-yet] adapters[1]: the scss adapter is not supported yet (arriv
 ## Next steps
 
 - [Configure adapters](configure-adapters.md): `use`, `name`, `theme`, `out`, and several instances of one adapter.
-- [What every build writes](every-build.md): the manifest, the raw theme, the diagnostics and the token types.
+- [What every build writes](every-build.md): The manifest, the raw theme, the diagnostics and the token types.

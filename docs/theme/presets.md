@@ -1,9 +1,11 @@
 # Presets
 <!-- template: concept -->
 
-A preset is a ready-made description of a headless UI library, such as Radix or React Aria: the attributes the library puts on its elements (`data-state="open"`, `data-disabled`), told to your theme as states.
+Style the elements of a headless UI library, such as Radix or React Aria, by the attributes it puts on them (`data-state="open"`, `data-disabled`).
 
-**The `presets` key is not built in this release.** What builds today is the same thing written by hand under `states`: a part styles `open`, and it works on that library's elements and on plain ones.
+A preset is a ready-made description of one such library, told to your theme as states. What builds today is the same thing written by hand under `states`: a part styles `open`, and it works on that library's elements and on plain ones.
+
+> **Not built yet:** the `presets` key, a library in one line.
 
 **Read first:** [States](states.md) (a state is a name with the selectors that mean it) and [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
 
@@ -62,7 +64,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints.
 | `element: { import, … }` | [a part tied to a library component](#a-part-tied-to-a-library-component) | Team |
 | `presets: { … }` | [a library in one line, not built yet](#the-presets-key) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## A library's attributes in a state

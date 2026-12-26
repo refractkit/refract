@@ -50,10 +50,10 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | a role: `card: ref(...)`, a pair | [shadows and layers named for their use, a darker shadow in dark](#name-a-shadow-for-its-use-and-darken-it-in-dark) | Team |
 | `mixins` | [a mixin that lifts a card on hover](#lift-a-card-on-hover) | Team |
 | `gradient` | [linear and radial gradients](#gradients) | Team |
-| `brands` | [a flat or tinted brand](#a-flat-brand) | Advanced |
+| `brands` | [a flat or tinted brand](#flatten-a-brand) | Advanced |
 | `modes: { theme: { dark } }` | [a different shadow shape in dark](#change-the-shape-of-a-shadow-in-dark) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## Opacity and stacking order
@@ -393,7 +393,7 @@ What `shape` takes: [Values](../reference/values.md#values-effects-gradient-shap
 <!-- level: advanced personas=5,6 -->
 ## Brands
 
-### A flat brand
+### Flatten a brand
 
 A [brand](brands.md) sets values only. `flat` sets a shadow step to `none`, and a role that points at the step follows. `tinted` changes the ink, so every shadow made from it follows.
 

@@ -97,7 +97,7 @@ error[adapter.not-installed] adapters[1]: the adapter "json" is not installed (t
 
 ## Next steps
 
-- [DTCG export](dtcg/export.md): the same tokens in the standard design tools read.
-- [What every build writes](every-build.md): the files of a build.
-- [Write an adapter](custom/write-an-adapter.md): a format of your own.
-- [Config](../reference/config.md#json): every option.
+- [DTCG export](dtcg/export.md): The same tokens in the standard design tools read.
+- [What every build writes](every-build.md): The files of a build.
+- [Write an adapter](custom/write-an-adapter.md): A format of your own.
+- [Config](../reference/config.md#json): Every option.

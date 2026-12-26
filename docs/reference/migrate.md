@@ -214,6 +214,6 @@ author who wants a runtime switch makes it a `brand` mode by hand.
 
 ## Next steps
 
-- [Migrate from 0.1](../guides/migrate-from-0.1.md): the walkthrough of a real move, from the report to a clean build.
-- [CLI](cli.md): the other commands and the `--json` envelope `migrate --json` prints.
-- [Anatomy of a theme](../theme/anatomy.md): the 0.2 shape the converted theme is in.
+- [Migrate from 0.1](../guides/migrate-from-0.1.md): The walkthrough of a real move, from the report to a clean build.
+- [CLI](cli.md): The other commands and the `--json` envelope `migrate --json` prints.
+- [Anatomy of a theme](../theme/anatomy.md): The 0.2 shape the converted theme is in.

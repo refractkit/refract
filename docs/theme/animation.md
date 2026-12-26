@@ -55,7 +55,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `reducedMotion`, `env`, `modes` | [less motion for visitors who ask, for all of the page, one part or a duration](#reduced-motion) | Team |
 | `brands` | [a faster brand, and values a child theme or your CSS can change](#brands-and-overrides) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## Durations and delays
@@ -482,7 +482,7 @@ The OS rule holds the reduced values:
 <!-- level: advanced personas=5,6 -->
 ## Brands and overrides
 
-### A faster brand
+### Make a brand faster
 
 A [brand](brands.md) sets values only. `snappy` shortens the durations, and every animation that reads them follows. An animation is a whole value that a brand replaces, so `fade-in-slow` is written out again with its own duration. A keyframes token cannot be set in a brand. Set `data-acme-brand="snappy"` on any element to use the brand there.
 

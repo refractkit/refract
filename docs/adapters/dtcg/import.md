@@ -167,5 +167,5 @@ error[cli.usage] (root): no installed importer reads resolver.json (none is inst
 
 ## Next steps
 
-- [Export](export.md): the files the adapter writes, and the profile an import reads.
+- [Export](export.md): The files the adapter writes, and the profile an import reads.
 - [CLI](../../reference/cli.md): `refract export` and `refract import`.

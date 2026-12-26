@@ -228,6 +228,6 @@ note[config.adapters-empty] adapters: adapters is empty: nothing is printed but 
 
 ## Next steps
 
-- [How adapters work](how-adapters-work.md): the output folder and the alias.
-- [CSS › Helpers](css/helpers.md): the typed helpers that read this contract.
-- [Config](../reference/config.md): the keys that decide what a build writes.
+- [How adapters work](how-adapters-work.md): The output folder and the alias.
+- [CSS › Helpers](css/helpers.md): The typed helpers that read this contract.
+- [Config](../reference/config.md): The keys that decide what a build writes.

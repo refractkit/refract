@@ -57,7 +57,7 @@ export default {
 
 <a id="rule-dark-pair"></a>
 A `[light, dark]` pair gives a token a dark value. The first pair turns the `theme` mode on, bound to the OS's
-colour scheme; you don't declare it.
+colour scheme; you do not declare it.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -129,7 +129,7 @@ export default {
 Here `typography.fontSize.md` is 16px (printed as `1rem`) and `lg` 20px; `layout.spacing.md` is 16px. The steps print as
 `--acme-text-lg` and `--acme-spacing-md`, the same names as the plain steps.
 
-### A second mode: density
+### Add a second mode: density
 
 <a id="rule-mode-table"></a>
 A token's `modes` table gives its values per mode, and declares the mode the first time it is used. This example
@@ -187,7 +187,7 @@ The button from getting started, with a hover on both kinds and a disabled look,
 put a word under that state. The disabled look is two light shades of the ladder. The solid hover reads the ladder's
 `800`; the seed lands on the shade nearest its own lightness, often `700`, so `800` is darker than a mid brand. With a
 very dark brand `800` can be the seed itself and the hover would not show: then read `900`, or follow the seed with
-[a shift](#a-hover-for-any-brand-colour).
+[a shift](#add-a-hover-for-any-brand-colour).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -220,7 +220,7 @@ Add `effects: { opacity: { disabled: 0.5 } }` to the theme and write `disabled:o
 
 For rounded corners, add `borders: { radius: { md: 8 } }` to the theme and `rounded-md` to the button's `apply`.
 
-### The same in `css`
+### Write the same in `css`
 
 The long form writes each rule in `css` and `states`, and reads tokens with `ref()`:
 
@@ -262,7 +262,7 @@ export default {
 <a id="rule-paint-per-value"></a>
 Each axis value holds its own paint, its states included.
 
-### A hover for any brand colour
+### Add a hover for any brand colour
 
 The solid hover above reads a fixed ladder step. A `shift` makes it follow the seed instead, and `apply` reads it as a `shift` is one of the [functions](../reference/functions.md#shift).
 word:
@@ -292,7 +292,7 @@ The solid hover reads `brandHover`, the brand `shift`ed 8 lightness points darke
 fixed ladder step. The word is the token's name in kebab case: `brandHover` is `bg-brand-hover`. The seed lands on
 whichever shade is nearest its own lightness, so with another seed the fixed step `brand.700` can be the seed itself,
 and the hover would look the same as the rest. A `shift` is relative to the seed, so the hover differs for any brand
-colour, and in every [brand](#a-brand-on-a-section) it re-derives with the seed. A derivation is a token of its own:
+colour, and in every [brand](#put-a-brand-on-a-section) it re-derives with the seed. A derivation is a token of its own:
 write it under `colors` and read it with a word, or with `ref("colors.brandHover")` in `css`, not inside a declaration.
 
 <a id="rule-parts-later"></a>
@@ -364,7 +364,7 @@ The keys a first project meets (every one has a default; [Config](../reference/c
 | `themes[].include` | `["src/**/*.theme.ts"]` on the first theme | partial files merged into that theme, so a component's theme file can sit beside it |
 | `content` | the whole project (git's list of files) | the files the build scans for variable names; tokens nothing reads are left out once the app reads one; `content: []` turns the scan off |
 | `forcedColors` (on a CSS adapter instance: `adapters: [{ use: "css", forcedColors: true }]`) | `false` | print the forced-colors fix derived from each part's rules |
-| `messages` | none | change a message's level (`{ "<code>": "off" }`); an error can't be lowered |
+| `messages` | none | change a message's level (`{ "<code>": "off" }`); an error cannot be lowered |
 
 <a id="rule-theme-file-probe"></a>
 With no config, the theme is the first of `theme.ts`, `theme.js`, `theme.json` in the project folder (two present is an
@@ -372,11 +372,11 @@ error naming both). The config is TypeScript that Node runs without a build step
 enums, no namespaces; relative imports keep their `.ts`).
 
 <a id="rule-not-yet-keys"></a>
-Some theme keys are accepted but not built in 0.2.0 (`utilities`, `presets`, `fluid`, shadow roots): each is skipped
+Some theme keys are accepted but not built yet (`utilities`, `presets`, `fluid`, shadow roots): each is skipped
 with a warning that says so, and `refract check --strict` makes that warning an error.
 
 <a id="rule-not-yet-adapters"></a>
-An adapter instance that isn't built in 0.2.0 (SCSS, styled-components, React Native, and every class-based instance under
+An adapter instance that is not built yet (SCSS, styled-components, React Native, and every class-based instance under
 `strategy: "atomic"`, one of the two [strategies](../reference/values.md#values-strategy)) writes nothing and fails alone with an error naming it; the other instances still print.
 
 **Result:** you know when a config is needed, and which keys it takes.
@@ -385,7 +385,7 @@ An adapter instance that isn't built in 0.2.0 (SCSS, styled-components, React Na
 
 **Goal:** one section of a page in another brand colour, and colours that change in the browser.
 
-### A brand on a section
+### Put a brand on a section
 
 <a id="rule-brands-key"></a>
 A section of the page in another brand colour is one `brands` entry: a name and the seeds it changes. Everything that
@@ -651,7 +651,7 @@ attributes, variables) comes later, with `refract diff`.
 
 Each section is one example that builds on its own; merge its keys into your `theme.ts` as before.
 
-### A focus ring
+### Add a focus ring
 
 <a id="rule-focus-ring"></a>
 `outline-<n>` is a width in px, `outline-offset-<n>` an offset in px, and `outline-solid`, `outline-dashed`, `outline-dotted`, `outline-double` and `outline-none` are the styles. A width word also sets `outline-style: solid`, so the ring is three words under `focus-visible:`:
@@ -702,7 +702,7 @@ export default {
 
 What `as` takes: [Values](../reference/values.md#values-states-as).
 
-### A parent's state on a child part
+### Style a part by its parent's state
 
 <a id="rule-within"></a>
 A part reads the state of another part of the same component with `within`: `part` names the other part and `state` its state. The card's title turns brand coloured while the card has the pointer over it or focus inside it:
@@ -772,7 +772,7 @@ export default {
 It is the same as a `modes` table on each step. A cell written in both places is an error (`build.token-cell-twice`). A group table entry holds a value for each step and nothing else: `at`, `when` and nested `modes` go in the step's own table. Flat colours at the root of `colors` cannot use a group table.
 
 <a id="rule-scale-shorter"></a>
-When the steps are one base and a ratio, the [base and scale](#a-second-mode-density) is the shorter way: one `base` in the mode, and the steps follow. Use the group table when the steps are your own numbers.
+When the steps are one base and a ratio, the [base and scale](#add-a-second-mode-density) is the shorter way: one `base` in the mode, and the steps follow. Use the group table when the steps are your own numbers.
 
 ### Widths: the standard set and `md:`
 
@@ -803,7 +803,7 @@ A media query in a CSS file cannot read a variable: write the width there (`md` 
 ## Next steps
 
 - [CSS › Start](../adapters/css/start.md): Load the build's files in your app, and see what each one is for.
-- [Writing a theme](../theme/README.md): Read every key of the theme file, one page each, level by level.
+- [Writing a theme](../theme/README.md): Read every key of the theme file, one page each, with a badge on every section.
 - [Helpers and switching themes](../adapters/css/helpers.md): Use the typed helpers, `scope()`, brands and `retheme` in your code.
 
 ### Reference

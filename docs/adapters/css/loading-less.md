@@ -28,7 +28,7 @@ import "@refract-theme/components/button.css";
 <a id="rule-css-components-files"></a>
 By default everything is in `theme.css`. With `files: "components"` each component also gets `components/<name>.css`, and `theme.css` keeps the tokens, the reset and the page rules. An app imports the components it uses after `theme.css`.
 
-Every file starts with the same layer order ([the layer list](your-css.md#the-layer-list-at-the-top)), so the order the files load in does not matter between them. When a file per component pays, and the size budget, are in [Build config](../../theme/build-config.md#a-css-file-per-component); an example of the option beside the others is on [Options](options.md#files).
+Every file starts with the same layer order ([the layer list](your-css.md#the-layer-list-at-the-top)), so the order the files load in does not matter between them. When a file per component pays, and the size budget, are in [Build config](../../theme/build-config.md#print-a-css-file-per-component); an example of the option beside the others is on [Options](options.md#files).
 
 ## Load the fonts
 
@@ -78,7 +78,7 @@ A script that changes colours at runtime imports `retheme` from `/refract/deriva
 </script>
 ```
 
-When the page needs only colours known at build time, [`brands`](../../start/first-hour.md#a-brand-on-a-section) needs no script at all.
+When the page needs only colours known at build time, [`brands`](../../start/first-hour.md#put-a-brand-on-a-section) needs no script at all.
 
 <a id="rule-css-plain-page-watch"></a>
 A plain page's scripts have no dev server, so run `npx refract build --watch` in a second terminal while you edit: it rebuilds `./refract/` when the theme or the config changes, and a reload shows it.
@@ -95,5 +95,5 @@ refract.config.ts: error[shape.wrong-form] adapters[1].files: files takes "compo
 
 ## Next steps
 
-- [Build config](../../theme/build-config.md#a-css-file-per-component): when a file per component pays, and the size budget.
-- [Monorepo, deploy and Docker](../../guides/monorepo-deploy-docker.md): building the folder in CI and in Docker.
+- [Build config](../../theme/build-config.md#print-a-css-file-per-component): When a file per component pays, and the size budget.
+- [Monorepo, deploy and Docker](../../guides/monorepo-deploy-docker.md): Building the folder in CI and in Docker.

@@ -55,7 +55,7 @@ recomputed ([Child themes](../theme/child-themes.md)).
 
 <a id="rule-glossary-island"></a>
 **Island.** A brand or a scoped child with `route: "island"`: it prints into a file of its own, `scopes/<name>.css`,
-that you load only on the pages that use it ([Brands](../theme/brands.md#brands-that-take-their-own-file)). ([Values](../reference/values.md#values-brands-route))
+that you load only on the pages that use it ([Brands](../theme/brands.md#print-a-brand-in-its-own-file)). ([Values](../reference/values.md#values-brands-route))
 
 <a id="rule-glossary-ladder"></a>
 **Ladder.** The eleven shades of a colour, `50` to `950`, generated from its seed by `ladder` ([Colors](../theme/colors.md)).
@@ -93,7 +93,7 @@ build, so a second Refract build on the page cannot reorder the cascade ([The la
 **Pair.** A token's two values for a two-value mode, in its order: `[light, dark]` for the `theme` mode ([Modes](../theme/modes.md)).
 
 <a id="rule-glossary-pair-seed"></a>
-**Pair seed.** A palette's seed written as a pair, `ladder: [light, dark]`: the palette is made again for dark from the second value ([Colors](../theme/colors.md#a-different-seed-in-dark)).
+**Pair seed.** A palette's seed written as a pair, `ladder: [light, dark]`: the palette is made again for dark from the second value ([Colors](../theme/colors.md#use-a-different-seed-in-dark)).
 
 <a id="rule-glossary-palette"></a>
 **Palette.** A colour with a ladder (`violet`), read by roles through `palette` ([Colors](../theme/colors.md)).

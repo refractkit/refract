@@ -509,6 +509,6 @@ theme.ts: error[shape.out-of-range] colors.pale.modifiers[0].adjust.l: 120 is ou
 
 ## Next steps
 
-- [Colors](../theme/colors.md#colours-from-colours): where the colour functions are used, with the roles that read them.
-- [Anatomy of a theme](../theme/anatomy.md): how one value reads another.
-- [CLI › check](cli.md#refract-check): list every value a build made, and the notes about contrast.
+- [Colors](../theme/colors.md#colours-from-colours): Where the colour functions are used, with the roles that read them.
+- [Anatomy of a theme](../theme/anatomy.md): How one value reads another.
+- [CLI › check](cli.md#refract-check): List every value a build made, and the notes about contrast.

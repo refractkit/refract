@@ -46,10 +46,10 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `mixins` | [text styles a component pulls in](#text-styles-you-reuse) | Team |
 | `scale: { steps, anchor }` | [your own steps and anchor](#control-the-scale) | Advanced |
 | `rootSize`, `unit` | [other units](#units) | Advanced |
-| `modes: { density }` | [a size that changes by mode](#a-density-mode) | Advanced |
-| `brands` | [a brand with its own type](#brands-with-their-own-type) | Advanced |
+| `modes: { density }` | [a size that changes by mode](#add-a-density-mode) | Advanced |
+| `brands` | [a brand with its own type](#give-brands-their-own-type) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## A font, sizes and weights
@@ -162,7 +162,7 @@ Also:
 
 - A live scale: `fontSize: { base: 16, scale: "major-third", live: true }` prints every step as an expression over `--acme-text-ratio` and `--acme-text-px`, so setting them in CSS resizes the steps with no build (see [live](../start/glossary.md#rule-glossary-live)). A live scale may not have a `modes` table on a mode a visitor can flip.
 
-> **Not built yet:** fluid sizes, `fluid: { to: "xl", base: 20 }` beside `base` and `scale`, are not built in this release: the build warns and skips the key.
+> **Not built yet:** fluid sizes, `fluid: { to: "xl", base: 20 }` beside `base` and `scale`: the build warns and skips the key.
 
 ### Control the scale
 
@@ -346,7 +346,7 @@ What `unit` takes: [Values](../reference/values.md#values-typography-letterSpaci
 }
 ```
 
-### A density mode
+### Add a density mode
 
 A `modes` table re-values a token under a [mode](../start/glossary.md#rule-glossary-mode) of your own. Under `density: compact` the scale re-derives from base 14, and a ratio written as a name sets only the ratio, so the steps stay. The build notes that it implied the mode `density` with the values `default` and `compact`; declare it in `modes` to change that.
 
@@ -388,7 +388,7 @@ Also:
 
 - A single size on a mode of its own: `control: { base: ref("typography.fontSize.md"), modes: { size: { sm: ref("typography.fontSize.sm"), lg: ref("typography.fontSize.lg") } } }` (the mode `size` is registered in `modes`, with `default: "md"`).
 
-### Brands with their own type
+### Give brands their own type
 
 A brand changes values only. A new ratio makes every step again, and every role that reads a step follows.
 

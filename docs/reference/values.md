@@ -1008,6 +1008,6 @@ The kind is the name of an installed importer package; the command names the ins
 
 ## Next steps
 
-- [Typography](../theme/typography.md): see a scale used, with the steps it makes.
-- [Config](config.md): the keys of `refract.config.ts` that take these values.
-- [CLI](cli.md): the commands whose flags take values.
+- [Typography](../theme/typography.md): See a scale used, with the steps it makes.
+- [Config](config.md): The keys of `refract.config.ts` that take these values.
+- [CLI](cli.md): The commands whose flags take values.

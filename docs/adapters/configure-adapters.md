@@ -87,5 +87,5 @@ error[name.reserved] adapters[1].name: "components" is reserved: it is a subpath
 
 ## Next steps
 
-- [How adapters work](how-adapters-work.md): the output folder and the build step.
-- [Write an adapter](custom/write-an-adapter.md): an adapter of your own.
+- [How adapters work](how-adapters-work.md): The output folder and the build step.
+- [Write an adapter](custom/write-an-adapter.md): An adapter of your own.

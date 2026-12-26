@@ -1,7 +1,7 @@
 # Anatomy of a theme
 <!-- template: concept -->
 
-A theme is one file, `theme.ts`, of plain data: a default export of keys such as `colors`, `typography` and `layout`.
+One file, `theme.ts`, holds your whole look as plain data: a default export of keys such as `colors`, `typography` and `layout`.
 
 Write each value once and Refract prints it as a CSS [variable](../start/glossary.md#rule-glossary-token), a class or an attribute for your markup, and JSON or DTCG if you ask. Change it, and everything that reads it follows at the next build.
 
@@ -64,10 +64,10 @@ A key is either a part of the design (what the values are) or a setting (how the
 | `components` | the classes and attributes your markup uses, built from the tokens above | [Components](components.md) |
 | `globals` | the reset and other rules on plain elements | [Globals](globals.md) |
 | `brands` | a few values on top of the theme, set on any element | [Brands](brands.md) |
-| `utilities` | utility classes (not built in this release) | [Utilities](utilities.md) |
-| `presets` | a headless library's states (not built in this release) | [Presets](presets.md) |
+| `utilities` | utility classes (not built yet) | [Utilities](utilities.md) |
+| `presets` | a headless library's states (not built yet) | [Presets](presets.md) |
 
-> **Not built yet:** `utilities` and `presets` are not built in this release: the build warns and skips them; their pages say what to use today.
+> **Not built yet:** `utilities` and `presets`: the build warns and skips them; their pages say what to use today.
 
 How the theme is printed (prefix, folder, outputs) is in the [build config](build-config.md), not the theme file.
 
@@ -113,7 +113,7 @@ The button reads four tokens, and prints them as variables, so a change to the b
 ## Variable names
 
 <a id="rule-variable-names"></a>
-A variable's name is `--<prefix>-<kind>-<rest>`, where the kind is the one Tailwind v4 uses for the same thing (`color`, `font`, `text`, `spacing`, `radius`), not the theme key's name, and the path below it follows in kebab case. A name you can't derive from the table is in `npx refract check --list=variables` (it lists every variable the build printed, with the token it comes from). For example:
+A variable's name is `--<prefix>-<kind>-<rest>`, where the kind is the one Tailwind v4 uses for the same thing (`color`, `font`, `text`, `spacing`, `radius`), not the theme key's name, and the path below it follows in kebab case. A name you cannot derive from the table is in `npx refract check --list=variables` (it lists every variable the build printed, with the token it comes from). For example:
 
 | In `theme.ts` | Prints | Rule |
 | --- | --- | --- |
@@ -176,7 +176,7 @@ theme.ts: error[ref.unknown-token] components.button.css.color.ref: unknown toke
 ## Next steps
 
 - [Getting started](../start/getting-started.md): Set the app up and style a button in three steps.
-- [Who is Refract for?](../start/who-is-it-for.md): Which pages and levels fit you, from writing values by hand to publishing a design system.
+- [Who is Refract for?](../start/who-is-it-for.md): Which pages and sections fit you, from writing values by hand to publishing a design system.
 - [Colors](colors.md): The first design key: one seed colour for a palette, and light and dark values.
 - [Build config](build-config.md): How the theme is printed: the prefix, the output folder, which outputs.
 

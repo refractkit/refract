@@ -151,7 +151,7 @@ export default {
 tokens: 5 of 7 printed (2 unread; content scan: walk, 3 files; tokens: "all" keeps them, tokens: { keep } keeps some; refract check --list=trimmed names them)
 ```
 
-The file count in that line is your project's own, and `refract check --list=trimmed` names the 2 left out. With no `tokens` set it prints 4 of the 7 (the button reads the brand, the surface and the two spacings, and your stylesheet the brand); `tokens: "all"` prints all 7. The build reads no files when `content` is `[]` or missing, so every token prints. The same trim is in [Build config](../../theme/build-config.md#a-size-budget).
+The file count in that line is your project's own, and `refract check --list=trimmed` names the 2 left out. With no `tokens` set it prints 4 of the 7 (the button reads the brand, the surface and the two spacings, and your stylesheet the brand); `tokens: "all"` prints all 7. The build reads no files when `content` is `[]` or missing, so every token prints. The same trim is in [Build config](../../theme/build-config.md#set-a-size-budget).
 
 ### `prefix`
 
@@ -196,10 +196,10 @@ refract.config.ts: error[shape.wrong-form] adapters[0].tokens: tokens takes "use
 
 ## Next steps
 
-- [Start](start.md): the three things most apps need, with no option set.
+- [Start](start.md): The three things most apps need, with no option set.
 - [Configure adapters](../configure-adapters.md): `name`, `theme`, `out` and several instances.
-- [Loading less](loading-less.md): a file per component, fonts, a page with no bundler.
+- [Loading less](loading-less.md): A file per component, fonts, a page with no bundler.
 
 ### Reference
 
-- [Config](../../reference/config.md#css): every option, with the keys every adapter takes.
+- [Config](../../reference/config.md#css): Every option, with the keys every adapter takes.

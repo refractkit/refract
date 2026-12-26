@@ -83,7 +83,7 @@ export default {
 <a id="rule-apply-words"></a>
 `apply` is utility words that read your theme's tokens: `py-sm` is the block padding from `layout.spacing.sm`,
 `bg-brand` is the background from `colors.brand`, `text-surface` is the text colour from `colors.surface`. A word the
-theme doesn't have is an error that suggests the nearest word ([all the words](../theme/utilities.md)).
+theme does not have is an error that suggests the nearest word ([all the words](../theme/utilities.md)).
 
 <a id="rule-axes-value-map"></a>
 `axes` lists the component's own variations; the first value, `solid`, is the default. The same button can be written
@@ -113,7 +113,7 @@ export function Save() {
 > **Good to know:** `@refract-theme` is an alias `refract init` adds in Next.js and Vite apps; elsewhere import `./refract/theme.css` by its relative path, and the helper from `./refract/components/button` the same way. [Your framework](your-framework.md) has each framework's line.
 
 <a id="rule-build-artifact"></a>
-`npm run dev` (the script `init` wrapped) rebuilds the theme on every save; where `init` didn't wrap it, run
+`npm run dev` (the script `init` wrapped) rebuilds the theme on every save; where `init` did not wrap it, run
 `npx refract dev -- <your dev command>`. `npm run build` runs `refract build` first. The output goes to `./refract/`,
 regenerated on every build and never committed:
 
@@ -164,6 +164,6 @@ are described under Adapters. A page with no bundler links them itself:
 ## Next steps
 
 - [The first hour](first-hour.md): Grow the theme with shades, a dark value, type and spacing steps, and a config.
-- [Who is Refract for?](who-is-it-for.md): Find the pages and levels that fit you, from a solo developer to a design-system team.
+- [Who is Refract for?](who-is-it-for.md): Find the pages and sections that fit you, from a solo developer to a design-system team.
 - [Anatomy of a theme](../theme/anatomy.md): See the keys of the file, and how the variable names are made.
 - [CSS › Start](../adapters/css/start.md): Load the build's files in your app, and add the alias by hand where `init` did not.

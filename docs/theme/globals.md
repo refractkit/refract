@@ -50,13 +50,13 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `"*"`, `"article p"` | [rules on any selector](#match-any-selector) | Start |
 | `a: { states }` | [hover and focus on a link](#style-a-link-with-its-states) | Team |
 | `h1: { use }` | [text styles on headings](#use-text-styles-on-headings) | Team |
-| `themeSurface` and a pair | [a dark page, and a dark panel inside a light one](#a-dark-page-and-a-dark-panel) | Team |
+| `themeSurface` and a pair | [a dark page, and a dark panel inside a light one](#make-a-dark-page-and-a-dark-panel) | Team |
 | `a: { axes }` | [an element with choices](#give-an-element-choices) | Advanced |
 | `when` on an element | [a rule from a width up, or for print](#change-an-element-from-a-width-or-for-print) | Advanced |
 | `"::selection"`, `pseudo` | [a pseudo-element](#style-a-pseudo-element) | Advanced |
 | `themeSurface` and a brand | [a brand that repaints the page](#repaint-the-page-in-a-brand) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## The reset
@@ -126,7 +126,7 @@ h3 {
 
 `themeSurface` paints the page: the text colour and the background, from two colour tokens, as in the Quick start. It is opt-in, so a theme that does not want a page colour sets none. The rule prints on `:root`.
 
-### A dark page and a dark panel
+### Make a dark page and a dark panel
 
 Give the two colours a light value and a dark one, as a [pair](../start/glossary.md#rule-glossary-pair), and the page follows the visitor's theme. The surface rule prints on the root, on every element that carries the theme attribute, and on every part that fixes the theme with `sets`, so a dark panel inside a light page paints itself dark.
 

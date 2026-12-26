@@ -290,7 +290,7 @@ retheme: "layout.nope" is not a seed of this theme: only a literal token or a sc
 
 ## Next steps
 
-- [Modes](../../theme/modes.md): declaring a mode, and a switch for it in your app.
-- [Brands](../../theme/brands.md): declaring a brand and setting it.
-- [What every build writes](../every-build.md#the-manifest): the manifest the helpers read.
-- [Start](start.md): the stylesheet, without a helper.
+- [Modes](../../theme/modes.md): Declaring a mode, and a switch for it in your app.
+- [Brands](../../theme/brands.md): Declaring a brand and setting it.
+- [What every build writes](../every-build.md#the-manifest): The manifest the helpers read.
+- [Start](start.md): The stylesheet, without a helper.

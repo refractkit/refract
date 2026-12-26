@@ -237,9 +237,9 @@ The command exits 2.
 
 ## Next steps
 
-- [Import](import.md): a design tool's file back into a raw theme.
-- [JSON](../json.md): the theme as Refract's own data, with the registry and the rules.
-- [What every build writes](../every-build.md): the files of a build, whatever the adapters.
+- [Import](import.md): A design tool's file back into a raw theme.
+- [JSON](../json.md): The theme as Refract's own data, with the registry and the rules.
+- [What every build writes](../every-build.md): The files of a build, whatever the adapters.
 
 ### Reference
 

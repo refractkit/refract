@@ -50,7 +50,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints.
 | a `route` in the config | [what a scoped child may change](#what-a-scoped-child-may-change) | Advanced |
 | `external` | [another system's variables](#read-another-systems-variables) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## Change a value of another theme
@@ -249,7 +249,7 @@ export default {
 
 A child writes a seed, and the parent's grammar makes the rest.
 
-### A new seed makes a new palette
+### Give a child a new seed
 
 A bare colour on a [ladder](../start/glossary.md#rule-glossary-ladder) is a new seed. The parent's ladder settings stay, the whole ladder is made again around the seed, and `brand.on`, the readable text colour, is picked again. The button reads the steps and the pick, so it follows. `contrast` is one of the [colour functions](../reference/functions.md#contrast).
 
@@ -297,7 +297,7 @@ export default {
 }
 ```
 
-### A new spacing base
+### Change the spacing base in a child
 
 A spacing base works the same way. The child writes the base, 5, and every step is the base times its factor, so `md` is 20px.
 
@@ -522,7 +522,7 @@ The CSS tab shows the rose `--acme-color-brand-700` and `--acme-spacing-md: 20px
 <!-- level: advanced personas=5,6 -->
 ## What a scoped child may change
 
-A child in the config with a `route` (`"island"` or `"mode"`: [Values](../reference/values.md#values-themes-route); an island or a `mode` child, see [Brands](brands.md#a-brand-that-needs-a-rule-of-its-own)) is scoped: it changes values and nothing structural, because the markup and the manifest must be the same inside every scope. The build refuses what is structural, each at its own path. A child with no `route` is a theme of its own and may change anything. A child over a theme with [brands](brands.md) inherits them, derived again from its own values.
+A child in the config with a `route` (`"island"` or `"mode"`: [Values](../reference/values.md#values-themes-route); an island or a `mode` child, see [Brands](brands.md#write-a-rule-for-one-brand)) is scoped: it changes values and nothing structural, because the markup and the manifest must be the same inside every scope. The build refuses what is structural, each at its own path. A child with no `route` is a theme of its own and may change anything. A child over a theme with [brands](brands.md) inherits them, derived again from its own values.
 
 | A child writes | Scoped (`route`) | A theme of its own |
 | --- | --- | --- |

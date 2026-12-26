@@ -152,6 +152,6 @@ The conformance suite names the fixture, the token and who is at fault. With the
 
 ## Next steps
 
-- [Write an adapter](write-an-adapter.md): the adapter used on this page.
-- [The contract](contract.md): what an adapter is checked against.
-- [Configure adapters](../configure-adapters.md): the adapter in a project's config.
+- [Write an adapter](write-an-adapter.md): The adapter used on this page.
+- [The contract](contract.md): What an adapter is checked against.
+- [Configure adapters](../configure-adapters.md): The adapter in a project's config.

@@ -191,6 +191,6 @@ error[adapter.failed] adapters[1]: the instance plain failed: ctx.report was giv
 
 ## Next steps
 
-- [The contract](contract.md): every key of the spec, the call and the model.
-- [Test it](test-it.md): check that the adapter prints what the model holds.
-- [Configure adapters](../configure-adapters.md): several instances, `theme` and `out`.
+- [The contract](contract.md): Every key of the spec, the call and the model.
+- [Test it](test-it.md): Check that the adapter prints what the model holds.
+- [Configure adapters](../configure-adapters.md): Several instances, `theme` and `out`.

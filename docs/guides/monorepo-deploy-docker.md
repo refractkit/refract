@@ -148,13 +148,13 @@ run `bun install` again after a build that changes the manifest.
 With the default setup (no `link: true`), an app has an ordinary workspace dependency on the theme package and its own
 gitignored output, so a filtered install, `turbo prune` and `pnpm deploy` need nothing from Refract. The output is not
 deployed: build the app, then deploy what it built. A build inside the deployed folder cannot reach a theme by its
-workspace path, and Node won't load a `.ts` file from `node_modules`, so a theme package the app reads from there needs a built `.js` or
+workspace path, and Node will not load a `.ts` file from `node_modules`, so a theme package the app reads from there needs a built `.js` or
 `.json` entry. `pnpm deploy` copies the files the app would publish, and `refract/` is
 gitignored: if the app reads it at run time instead of bundling it, list it in the app's `files`.
 
 <a id="rule-deploy-link"></a>
 With `link: true`, older pnpm fails `pnpm deploy` on the linked manifest with `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`;
-Refract won't change how it links to fix this. Measured on a workspace: pnpm 12.16.1 fails with that error, pnpm 12.30.1
+Refract will not change how it links to fix this. Measured on a workspace: pnpm 12.16.1 fails with that error, pnpm 12.30.1
 deploys it, and `pnpm deploy --legacy` deploys it on both, with the manifest's components importing in the deployed folder.
 If your pnpm fails, use `--legacy` or deploy from the output of `turbo prune` (not run yet). [`refract check`](../reference/cli.md#rule-check)
 does not look for the error.
@@ -240,7 +240,7 @@ stage, since the link is relative.
 ## CI freshness
 
 <a id="rule-ci-gitignored"></a>
-With the output gitignored (the default), every build regenerates it, so it can't be stale and CI needs no extra step: the
+With the output gitignored (the default), every build regenerates it, so it cannot be stale and CI needs no extra step: the
 app's build runs `refract build`.
 
 <a id="rule-ci-check"></a>
@@ -266,3 +266,9 @@ output is not committed, so it has nothing to check.
 The output is meant to be the same on macOS, Linux and Windows, so a check in a Linux container should agree with the one
 on your machine. Measured on a run of the release checks (GitHub Actions, run 4): the worked example's 28 output files were
 byte-equal on Linux, macOS and Windows with a checkout that keeps LF. A theme source with CRLF line endings was not measured.
+
+## Next steps
+
+- [CLI](../reference/cli.md): Look up `init --theme`, `--app` and `build --check`, which this page uses.
+- [Build config](../theme/build-config.md): Choose the prefix, the output folder and several themes for an app.
+- [Loading less](../adapters/css/loading-less.md): Load a file per component to keep an app's stylesheet small.

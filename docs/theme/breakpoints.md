@@ -60,7 +60,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `container`, `columns`, `at` on a token | [a container, column spans and tokens that follow the widths](#layout-and-tokens-at-a-width) | Generated |
 | the manifest | [the widths in a script](#the-widths-in-a-script-and-other-tools) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## The widths
@@ -232,7 +232,7 @@ The attribute rules, from `md` up:
 
 What Refract generates reads the widths you declared.
 
-### A container that steps with the widths
+### Step a container with the widths
 
 A container of `base: "fixed"` is as wide as each breakpoint from there up, capped by `maxWidth`, a breakpoint name or a px number; `base: "fluid"` is the full width up to `maxWidth` ([Values](../reference/values.md#values-layout-container-base)).
 
@@ -290,13 +290,13 @@ The rules from `md` up, the first two:
 }
 ```
 
-### A token at a width
+### Change a token at a width
 
 A token takes an `at` map too. `gutters: { base: 16, at: { md: 24 } }` prints a `@media (width >= 768px)` block after the token's default, so `--acme-gutter` is 24px from `md` up (`when: [{ if: { at: "md" }, value: 24 }]` is the long form): `breakpoints: { md: 768 }, layout: { gutters: { base: 16, at: { md: 24 } } }` prints `--acme-gutter: 16px` on `:root` and `24px` inside `@media (width >= 768px)`.
 
 A mode's own value holds at every width; a mode value that changes by width writes its own `at`. Combinations follow the same rule: a token that depends on two modes (or on a brand and a mode) has the value of each combination at each width, so `compact` with `dark` gets the combination's own cell if it writes one, else the single-mode cell, whatever the attributes' elements (both on one element or split across `html` and a `div`).
 
-> **Not built yet:** Utilities across widths, `utilities: { spacing: { at: ["md", "lg"] } }` (classes such as `md:p-lg`): the `utilities` key is not built in this release, so the build warns and skips it. The `md:` prefix of [`apply`](../start/first-hour.md#widths-the-standard-set-and-md) works today.
+> **Not built yet:** Utilities across widths, `utilities: { spacing: { at: ["md", "lg"] } }` (classes such as `md:p-lg`): the build warns and skips the `utilities` key. The `md:` prefix of [`apply`](../start/first-hour.md#widths-the-standard-set-and-md) works today.
 
 <!-- level: advanced personas=5,6 -->
 ## The widths in a script and other tools

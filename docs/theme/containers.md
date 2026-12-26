@@ -76,7 +76,7 @@ The `.acme-cq-card` rule is the container's anchor class, for markup the theme d
 | `container: "page"`, `when` with `container` | [a part that reads another component's container, below a size, in a range, or beside a breakpoint](#reading-a-container) | Team |
 | `type: "size"`, the `cq-` class | [a container that contains height, and hand-written markup that becomes one](#making-an-element-a-container) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## Container sizes
@@ -340,7 +340,7 @@ export default {
 }
 ```
 
-> **Not built yet:** A container condition on a stack or a grid: the `when` of a structure reads breakpoints only ([Layout](layout.md)). Container prefixes on generated utility classes (`utilities`) are not built in this release; the `@card/md:` prefix in a part's `apply` works today ([Utilities](utilities.md)).
+> **Not built yet:** A container condition on a stack or a grid: the `when` of a structure reads breakpoints only ([Layout](layout.md)). Container prefixes on generated utility classes (`utilities`) are not built; the `@card/md:` prefix in a part's `apply` works today ([Utilities](utilities.md)).
 
 <!-- level: advanced personas=5,6 -->
 ## Making an element a container

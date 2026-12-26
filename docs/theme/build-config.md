@@ -54,7 +54,7 @@ Other settings: `readable` on the CSS adapter instance adds a comment with the r
 | theme or config? | [settings that live in the theme](#settings-that-live-in-the-theme) | Advanced |
 | `sourceMap`, `classAtoms` | [settings not built yet](#settings-not-built-yet) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## Names and folders
@@ -107,7 +107,7 @@ What `use` takes: [Values](../reference/values.md#values-adapters-use).
 
 The JSON adapter is its own package: `npm install -D @refractkit/json`. The build then also writes `theme.json` into the folder ([JSON](../adapters/json.md)). The DTCG output is `"dtcg"`, from `@refractkit/dtcg` ([DTCG](../adapters/dtcg/export.md)).
 
-### A CSS file per component
+### Print a CSS file per component
 
 By default the CSS is one file, `theme.css`. With `files: "components"` on the CSS adapter, each component also gets its own file, `components/<name>.css`, and `theme.css` keeps the tokens, the reset and the page rules. An app loads only the components it uses.
 
@@ -126,7 +126,7 @@ An adapter written as `{ use, … }` is an instance with options. For a theme wi
 <!-- level: team personas=3,4 -->
 ## Size
 
-### A size budget
+### Set a size budget
 
 `budget.css` is the number of bytes the CSS may print, over `theme.css` and every component file. Over it, the build warns.
 
@@ -195,7 +195,7 @@ Here `admin` and `docs` are [child themes](child-themes.md) of `main`. The build
 
 ### Brands and scoped themes
 
-A child with a `route` is a scoped theme: it prints its token values into the output of the theme that builds it (a rule it changes is not printed yet, and a structural change is refused: [Child themes](child-themes.md#what-a-scoped-child-may-change)). `route: "island"` writes a file of its own, `scopes/<name>.css`; `route: "mode"` prints into `theme.css`, with a `selector` of one class or attribute ([Values](../reference/values.md#values-themes-route)). `brands` on a theme says how that theme's own `brands` print: `"island"` makes each an island, so outgrowing the default is one line. [Brands](brands.md#brands-that-take-their-own-file) shows each form. ([Values](../reference/values.md#values-brands-route))
+A child with a `route` is a scoped theme: it prints its token values into the output of the theme that builds it (a rule it changes is not printed yet, and a structural change is refused: [Child themes](child-themes.md#what-a-scoped-child-may-change)). `route: "island"` writes a file of its own, `scopes/<name>.css`; `route: "mode"` prints into `theme.css`, with a `selector` of one class or attribute ([Values](../reference/values.md#values-themes-route)). `brands` on a theme says how that theme's own `brands` print: `"island"` makes each an island, so outgrowing the default is one line. [Brands](brands.md#print-a-brand-in-its-own-file) shows each form. ([Values](../reference/values.md#values-brands-route))
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";

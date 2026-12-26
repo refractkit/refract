@@ -650,7 +650,7 @@ A message's level can be changed in the config with `messages: { "<code>": "off"
 
 ## Next steps
 
-- [Getting started](../start/getting-started.md): run `refract init` and the first build.
-- [Config](config.md): the keys that change what a build prints.
-- [`refract migrate`](migrate.md): the 0.1 to 0.2 conversion, flag by flag.
-- [Monorepo, deploy and Docker](../guides/monorepo-deploy-docker.md): where `build --check` and the output folder meet a monorepo and a container build.
+- [Getting started](../start/getting-started.md): Run `refract init` and the first build.
+- [Config](config.md): The keys that change what a build prints.
+- [`refract migrate`](migrate.md): The 0.1 to 0.2 conversion, flag by flag.
+- [Monorepo, deploy and Docker](../guides/monorepo-deploy-docker.md): Where `build --check` and the output folder meet a monorepo and a container build.

@@ -41,10 +41,10 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `stacks`, `grids` | [named stacks and grids](#build-stacks-and-grids) | Team |
 | `scale: { at }` | [a pinned step](#pin-one-step) | Advanced |
 | `unit`, `rootSize` | [other units](#units) | Advanced |
-| `modes: { density }` | [a density mode](#a-density-mode) | Advanced |
-| `brands` | [a brand with its own rhythm](#brands-with-their-own-rhythm) | Advanced |
+| `modes: { density }` | [a density mode](#add-a-density-mode) | Advanced |
+| `brands` | [a brand with its own rhythm](#give-brands-their-own-rhythm) | Advanced |
 
-Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## Spacing
@@ -109,7 +109,7 @@ Also:
 - A live scale: `spacing: { base: 4, scale: { … }, live: true }` prints every step as `calc(var(--acme-spacing) * 4)`, so setting `--acme-spacing` in CSS moves every step with no build (see [live](../start/glossary.md#rule-glossary-live)). A live scale may not have a `modes` table on a mode a visitor can flip.
 - Steps of your own beside a scale: `touch: 44`, `none: 0` or `pull: -4` are steps the scale does not make.
 
-> **Not built yet:** fluid steps, `fluid: { to: "xl", base: 5 }` beside `base` and `scale`, are not built in this release: the build warns and skips the key.
+> **Not built yet:** fluid steps, `fluid: { to: "xl", base: 5 }` beside `base` and `scale`: the build warns and skips the key.
 
 ### Pin one step
 
@@ -390,7 +390,7 @@ export default {
 }
 ```
 
-### A density mode
+### Add a density mode
 
 A `modes` table re-values a token under a [mode](../start/glossary.md#rule-glossary-mode) of your own. Under `density: compact` the whole scale re-bases from 3, because the entry sets the seed only and the factors stay. The build notes that it implied the mode `density` with the values `default` and `compact`; declare it in `modes` to change that.
 
@@ -424,7 +424,7 @@ The rule for the compact values. The `--acme-density-…` lines are [mode switch
 
 Set `data-acme-density="compact"` on any element to use the compact values there.
 
-### Brands with their own rhythm
+### Give brands their own rhythm
 
 A brand changes values only. A new seed makes every step again, and every role and structure that reads a step follows.
 
