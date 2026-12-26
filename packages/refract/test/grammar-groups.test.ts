@@ -117,7 +117,8 @@ describe("2. rejected", () => {
   it("a pseudo key: colons and camelCase name the listed one, any other lists the names", () => {
     expect(rejected(part({ pseudo: { "::after": css } }))).toContain('write "after"');
     // S55 item 5: a range's thumb and track have no one standard selector, so the names are refused (they printed `::range-thumb`)
-    expect(rejected(part({ pseudo: { "range-thumb": css } }))).toContain("is not a pseudo-element Refract styles");
+    expect(rejected(part({ pseudo: { "range-thumb": css } }))).toContain("needs one selector per browser");
+    expect(rejected(part({ pseudo: { "range-track": css } }))).toContain("globals.elements");
     expect(rejected(part({ pseudo: { ":before": css } }))).toContain('write "before"');
     expect(rejected(part({ pseudo: { "::placeholder": css } }))).toContain('write "placeholder"');
     expect(rejected(part({ pseudo: { firstLine: css } }))).toContain('write "first-line"');

@@ -40,7 +40,7 @@ export function literalText(v: TypedValue, n?: Names): string {
     if (n !== undefined && typeof x.value === "object") return n.core.spell(v as never, "oklch");
     if (typeof x.value === "string") return x.value;
   }
-  if (x.kind === "length") return n?.unit === "rem" && x.unit === "px" ? `${rounded((x.value as number) / n.rootSize)}rem` : `${digits(x.value as number)}${x.unit ?? "px"}`;
+  if (x.kind === "length") return n?.unit === "rem" && x.unit === "px" && (x as { from?: string }).from !== "literal" ? `${rounded((x.value as number) / n.rootSize)}rem` : `${digits(x.value as number)}${x.unit ?? "px"}`;
   if (x.kind === "number") return digits(x.value as number);
   if (typeof x.value === "string") return x.value;
   throw new NoForm(`a ${x.kind} literal has no CSS text here`);

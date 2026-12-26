@@ -161,12 +161,12 @@ function isValue(slot: Slot, v: unknown): boolean {
 const css = (text: string): Expr => ({ kind: "literal", value: { kind: "css", text } });
 const literal = (value: TypedValue): Expr => ({ kind: "literal", value });
 /** A string value of a kind: a colour is a colour, a length with a unit is a length, text with a function in it is opaque CSS, the rest is a string. */
-function typedString(tk: Tk, v: string): Expr {
+function typedString(tk: Tk, v: string, asWritten = false): Expr {
   if (tk.kind === "color") return literal({ kind: "color", value: v });
   if (tk.kind === "length") {
     const m = /^([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))([A-Za-z%]*)$/.exec(v.trim());
     if (m && (m[2] === "" ? Number(m[1]) === 0 : LENGTH_UNITS.has(m[2]!)))
-      return literal({ kind: "length", value: Number(m[1]), unit: (m[2] === "" ? "px" : m[2]) as LengthUnit, from: "string" as const });
+      return literal({ kind: "length", value: Number(m[1]), unit: (m[2] === "" ? "px" : m[2]) as LengthUnit, from: asWritten ? ("literal" as const) : ("string" as const) });
   }
   return v.includes("(") ? css(v) : literal({ kind: "string", value: v });
 }
@@ -287,7 +287,7 @@ function expr(v: unknown, tk: Tk): Expr {
   if ("ref" in v) return derivation(v, tk);
   if ("external" in v) return { kind: "external", name: String(v["external"]) };
   if ("var" in v) return { kind: "var", name: String(v["var"]), ...(!isNone(v["fallback"]) && { fallback: expr(v["fallback"], tk) }) };
-  if ("literal" in v) return tk.kind === "length" ? css(String(v["literal"])) : typedString(tk, String(v["literal"]));
+  if ("literal" in v) return typedString(tk, String(v["literal"]), true);
   if ("join" in v) return { kind: "derive", fn: "join", args: joinParts(v["join"], tk) };
   if ("local" in v) throw new ValueError("a component variable is not a token value", "write the value, or ref() a token", "value.local-place");
   if ("step" in v) {

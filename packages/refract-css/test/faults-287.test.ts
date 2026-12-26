@@ -41,7 +41,14 @@ describe("item 2: a list in a declaration prints, comma-joined", () => {
   });
 });
 
-describe("item 4: { literal } prints as written", () => {
+describe("item 4: { literal } prints as written and stays a typed length", () => {
+  it("a derivation over a literal still builds; a non-length literal is still refused", async () => {
+    const { file } = await sheet({ layout: { spacing: { a: { literal: "12px" }, b: { ref: "layout.spacing.a", modifiers: [{ multiply: 2 }] } } } });
+    expect(file).toContain("--df-spacing-a: 12px;");
+    expect(file).toContain("--df-spacing-b: calc(var(--df-spacing-a) * 2);");
+    const bad = await build({ format: 2, typography: { fontSize: { base: 16, bad: { literal: "red" } } } } as never, { prefix: "df", adapters: [{ use: "css" }] } as never, { adapters: { css } });
+    expect(bad.messages.filter((m) => m.level === "error").map((m) => m.code)).toEqual(["shape.out-of-range"]);
+  });
   it("a px literal in a rem slot stays px; a px string converts", async () => {
     const { file } = await sheet({ typography: { fontSize: { base: 16, small: "12px", lit: { literal: "12px" } } } });
     expect(file).toContain("--df-text-lit: 12px;");

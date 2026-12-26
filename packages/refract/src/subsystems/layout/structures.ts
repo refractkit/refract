@@ -110,8 +110,9 @@ export const structures: StructuresHook = (slice, ctx) => {
     const sizes = s["sizes"] ?? {};
     /** A cap as one value: `none`, a breakpoint's width, or the value written. */
     const one = (m: unknown, at: string): Expr => {
-      // a bare name that is no breakpoint would print as `max-inline-size: lg`
-      if (typeof m === "string" && px(m) === undefined && /^[a-z]+$/i.test(m) && m !== "none") err(at, `maxWidth ${JSON.stringify(m)} is no breakpoint`, "declare it under breakpoints, or write a length");
+      // a bare name that is no breakpoint (and no keyword) would print as `max-inline-size: 2xl`
+      if (typeof m === "string" && px(m) === undefined && /^(-?[a-z][\w-]*|\d+x[sl])$/i.test(m) && !/^(none|inherit|initial|unset|revert(-layer)?|(max|min|fit)-content|stretch)$/.test(m))
+        err(at, `maxWidth ${JSON.stringify(m)} is not a breakpoint (declared: ${bps.map((b) => b.name).join(", ") || "none"})`, "write a breakpoint, a length or none");
       return m === "none" ? txt("none") : typeof m === "string" && px(m) !== undefined ? lit(bps.find((b) => b.name === m)!.min) : val(m);
     };
     /** The `max-inline-size` of an owner that is `fixed` (a step from each breakpoint up, at the cap) or `fluid` (the cap itself, or `none` over a fixed parent). */

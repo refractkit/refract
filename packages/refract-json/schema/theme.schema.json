@@ -257,20 +257,36 @@
           "items": {
             "type": "object",
             "required": [
-              "condition",
-              "value"
+              "condition"
             ],
             "additionalProperties": false,
             "properties": {
               "condition": {
                 "$ref": "#/$defs/condition"
               },
-              "value": {
-                "$ref": "#/$defs/expr"
+              "value": true,
+              "unknown": {
+                "enum": [
+                  "keyword",
+                  "external",
+                  "var"
+                ]
               }
-            }
+            },
+            "oneOf": [
+              {
+                "required": [
+                  "value"
+                ]
+              },
+              {
+                "required": [
+                  "unknown"
+                ]
+              }
+            ]
           },
-          "description": "The token's width or container entries (`at`, `container`), in order: the condition and the written value.",
+          "description": "The token's breakpoint entries (`at`), in order: the condition and the value resolved as the default is (a colour as its numbers, a rem slot in rem).",
           "minItems": 1
         },
         "values": {

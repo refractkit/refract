@@ -134,8 +134,9 @@ export async function loadAdapters(cwd: string, uses: readonly string[], message
       found[use] = d !== null && d !== undefined && typeof d === "object" && d.default !== undefined ? d.default : (d ?? named);
       if (found[use] === undefined) {
         const camel = use.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+        const names = use.startsWith(".") || isAbsolute(use) || use.startsWith("@") ? "" : `, then an export named ${[...new Set([use, camel])].map((n) => JSON.stringify(n)).join(" or ")}`;
         failed.add(use);
-        messages.push({ code: "adapter.failed", level: "error", path: "adapters", problem: `${JSON.stringify(use)} loaded, but it exports no adapter: looked for the default export, then an export named ${[...new Set([use, camel])].map((n) => JSON.stringify(n)).join(" or ")}`, fix: "export the adapter as the default export (export default defineAdapter({ … }))" });
+        messages.push({ code: "adapter.failed", level: "error", path: "adapters", problem: `${JSON.stringify(use)} loaded, but it exports no adapter: looked for the default export${names}`, fix: "export the adapter as the default export (export default defineAdapter({ … }))" });
       }
     } catch (e) {
       failed.add(use);

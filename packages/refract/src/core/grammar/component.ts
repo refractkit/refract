@@ -150,6 +150,7 @@ const pseudoKey = str({
       if (v !== bare) return { problem: `${w} is a selector; a pseudo block is named without colons`, fix: `write ${JSON.stringify(hit)}` };
       return { problem: `pseudo names are written as the CSS prints them: ${w}`, fix: `write ${JSON.stringify(hit)}` };
     }
+    if (/^range-(thumb|track)$/.test(bare)) return { problem: `${w} needs one selector per browser, which cannot share a rule`, fix: "use globals.elements keys: ::-webkit-slider-thumb and ::-moz-range-thumb (the track has a pair too)" };
     return { problem: `${w} is not a pseudo-element Refract styles`, fix: `write one of ${PSEUDOS.join(", ")}` };
   },
 });

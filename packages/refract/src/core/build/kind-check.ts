@@ -54,7 +54,7 @@ export function checkKinds(subsystems: readonly Subsystem[], merged: Readonly<Re
     const written = isPlain(merged[domain]) && isPlain((merged[domain] as Record<string, unknown>)[key!]) ? ((merged[domain] as Record<string, Record<string, unknown>>)[key!]!["unit"] as unknown) : undefined;
     const unit = typeof written === "string" ? written : slot?.unit;
     const v = t.value.kind === "literal" ? t.value.value : undefined;
-    if (t.path === `${domain}.${key}` && unit === "rem" && v && v.kind === "length" && typeof v.value === "number" && "unit" in v && v.unit === "px" && !("from" in v && v.from === "string") && v.value > 0 && v.value < 4)
+    if (t.path === `${domain}.${key}` && unit === "rem" && v && v.kind === "length" && typeof v.value === "number" && "unit" in v && v.unit === "px" && !("from" in v && v.from) && v.value > 0 && v.value < 4)
       out.push(
         msg(
           "build.unit-small",
