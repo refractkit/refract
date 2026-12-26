@@ -63,7 +63,7 @@ Rules a page states are marked `<a id="rule-<words>"></a>` right before their pa
 | `ts`, `tsx` | type-check, with `@refract-theme/…` read from the build of the nearest `ts theme` or `json theme` block before it on the page, else from the worked example's build (prefix `df`); a failure says which. `ts continues` joins the previous `ts` block of the page. JSX is checked for Refract's imports and calls only, not for element or prop names |
 | `html` | every `acme-…` class and `data-acme-…` attribute (and its value, where the manifest lists values) must be in the manifest of that same build (failure `markup`). With no theme block before it, the worked example's manifest answers under its own prefix `df`, so `acme-…` names are not checked |
 | `ts theme fails` | a theme the build must reject (not type-checked); the next `txt` block must show the message the build prints |
-| `html preview`, `txt preview=swatches`, `txt preview=specimen`, `txt preview=bars` | see "Rendered previews" below |
+| `html preview`, `txt preview=swatches`, `txt preview=specimen`, `txt preview=bars`, `txt preview=wheel` | see "Rendered previews" below |
 | `css output` | must be a contiguous run of rules of that build's `theme.css`: same selectors and declarations, same order, whitespace ignored (failure `output`, naming the first rule that differs) |
 | `css`, `sh`, `bash`, `txt`, `dockerfile`, `jsonc`, `json`, none, other languages | not compiled |
 | `typescript`, `js`, `jsx`, `javascript`, `mjs` | fail: write `ts` or `tsx` |
@@ -104,6 +104,7 @@ A fenced block after a `ts theme` block draws the example. The site builds the s
 | `txt preview=swatches` | colour variables: a row of steps (`brand-50` … `brand-950`) and chips for single colours, light and dark when the theme has both. The lines of the block are globs on variable names (`--acme-color-brand-*`); none means every colour |
 | `txt preview=specimen` | font families and sizes |
 | `txt preview=bars` | spacing and sizes as bars |
+| `txt preview=wheel` | one small colour wheel per harmony scheme, drawn at build time from the theme (no script): the dots sit at the hues the build printed. The block names the source token and optionally schemes: `colors.brand triadic tetradic` (none: the scheme the theme writes). `harmony` is the only thing it draws |
 
 `docs:check` requires a theme block before a preview and, for `preview=…`, a glob that matches a printed variable.
 

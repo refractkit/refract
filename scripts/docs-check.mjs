@@ -22,6 +22,7 @@
 //   ```css output     must hold a contiguous run of rules of that build's `refract/theme.css`, rule by rule, same selector and declarations, same order (kind `output`)
 //   ```ts theme fails  a theme the build must reject; the next block, ```txt, shows the message the build prints (each error's code, path, problem and fix appear in it, the theme's name left out)
 //   ```html preview  as html, and the site renders it with the CSS of the theme block before it (a theme block must come first)
+//   ```txt preview=wheel                  one static colour wheel per harmony scheme; the lines: the source token (colors.brand) and optionally schemes (none: the one the theme writes)
 //   ```txt preview=swatches|specimen|bars  the site draws the colours, type or sizes of the built variables; the block's lines are globs on variable names (--acme-color-brand-*), none = all; each glob must match a printed variable
 //   ```ts continues  (ts/tsx only) concatenated after the previous plain ts/tsx block of the page, so it may use that block's names
 //   css (without output) sh bash txt dockerfile jsonc json and no info, and every other language: not compiled
@@ -366,9 +367,9 @@ const parseInfo = (info) => {
     else if (t === "fails") out.fails = true;
     else if (/^caption="[^"]*"$/.test(t)) out.caption = t.slice(9, -1);
     else if (t === "preview") out.preview = "markup";
-    else if (/^preview=(?:swatches|specimen|bars)$/.test(t)) out.preview = t.slice(8);
+    else if (/^preview=(?:swatches|specimen|bars|wheel)$/.test(t)) out.preview = t.slice(8);
     else if (t.startsWith("expect=") && t.length > 7) out.expect.push(...t.slice(7).split(",").filter(Boolean));
-    else return { error: `"${t}" is not part of the fence grammar: <lang> [theme|config] [continues] [output] [fails] [preview|preview=swatches|specimen|bars] [caption="…"] [expect=code,code]` };
+    else return { error: `"${t}" is not part of the fence grammar: <lang> [theme|config] [continues] [output] [fails] [preview|preview=swatches|specimen|bars|wheel] [caption="…"] [expect=code,code]` };
   }
   const code = out.lang === "ts" || out.lang === "tsx";
   if (out.kind === "theme" && !(out.lang === "ts" || out.lang === "json")) return { error: "theme blocks are ts or json" };
@@ -379,7 +380,7 @@ const parseInfo = (info) => {
   if (out.fails && !(out.kind === "theme" && out.lang === "ts")) return { error: "fails goes on a ts theme block: ```ts theme fails" };
   if (out.fails && out.expect.length) return { error: "a fails block has no expect=" };
   if (out.preview === "markup" && !(out.lang === "html" && out.kind === "plain")) return { error: "preview goes on an html block: ```html preview" };
-  if (out.preview && out.preview !== "markup" && !(out.lang === "txt" && out.kind === "plain")) return { error: "preview=swatches|specimen|bars goes on a txt block: ```txt preview=swatches" };
+  if (out.preview && out.preview !== "markup" && !(out.lang === "txt" && out.kind === "plain")) return { error: "preview=swatches|specimen|bars|wheel goes on a txt block: ```txt preview=swatches" };
   if (out.expect.length && out.kind === "plain") return { error: "expect= goes on a theme or config block" };
   return out;
 };
@@ -695,6 +696,15 @@ for (const f of pages) {
       }
       compiled++;
       const names = [...readFileSync(join(lastTheme.dir, "refract", "theme.css"), "utf8").matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]);
+      if (info.preview === "wheel") {
+        // the lines name the source token (colors.brand) and optionally schemes; the site draws one wheel per scheme
+        const words = text.split(/\s+/).filter(Boolean), src = words.find((w) => /^colors\./.test(w));
+        const SCHEMES = ["complement", "analogous", "split-complement", "triadic", "tetradic"];
+        if (!src) fail(f, block.line, "preview", "preview=wheel needs the source token on a line, e.g. colors.brand");
+        else if (!names.some((n) => new RegExp("^--[a-z0-9]+-color-" + src.slice(7).replace(/\./g, "-") + "$").test(n))) fail(f, block.line, "preview", `"${src}" has no variable in the built theme.css (${lastTheme.label})`);
+        for (const w of words) if (w !== src && !SCHEMES.includes(w)) fail(f, block.line, "preview", `"${w}" is not a harmony scheme (${SCHEMES.join(", ")})`);
+        continue;
+      }
       for (const g of text.split("\n").map((l) => l.trim()).filter(Boolean)) {
         const re = new RegExp("^" + g.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$");
         if (!names.some((n) => re.test(n))) fail(f, block.line, "preview", `"${g}" matches no variable of the built theme.css (${lastTheme.label})`);

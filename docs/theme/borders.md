@@ -1,15 +1,52 @@
 # Borders
+<!-- template: concept -->
 
-Borders are the edges of your theme: the rounding of corners, the width and style of lines, and the gap around a focus outline. Each value you write under `borders` prints as a CSS [variable](../start/glossary.md#rule-glossary-token) such as `--acme-radius-md` or `--acme-border-width`. A mixin bundles border declarations, so a card and a button share one definition. You need this page when your theme has rounded corners, lines or focus rings. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+The edges of your theme, as CSS [variables](../start/glossary.md#rule-glossary-token): corner radii, line widths and styles, and the gap around a focus outline.
 
-| Level | For | You get |
+Write one seed and get a whole radius scale, and change the seed to make the corners square or soft in one line. A mixin bundles border declarations, so a card and a button share one definition.
+
+**Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  borders: {
+    // one seed makes sm to xl: the seed times each factor
+    radius: { base: 4, scale: { sm: 1, md: 2, lg: 4, xl: 6 } },
+  },
+} satisfies RawThemeInput;
+```
+
+```html preview caption="the radii sm, md, lg and xl"
+<div style="display:flex; gap:16px; padding:16px; background:#f3f4f6">
+  <div style="width:64px; height:40px; background:#6d28d9; border-radius:var(--acme-radius-sm)"></div>
+  <div style="width:64px; height:40px; background:#6d28d9; border-radius:var(--acme-radius-md)"></div>
+  <div style="width:64px; height:40px; background:#6d28d9; border-radius:var(--acme-radius-lg)"></div>
+  <div style="width:64px; height:40px; background:#6d28d9; border-radius:var(--acme-radius-xl)"></div>
+</div>
+```
+
+Put each example in your `theme.ts`; the CSS under it is what the build prints. Read a radius in your own CSS by its variable: `border-radius: var(--acme-radius-md)`.
+
+> **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it.
+
+## At a glance
+
+| You write | You get | Level |
 | --- | --- | --- |
-| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | radii, line widths, a style and an outline offset you write yourself |
-| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | a radius scale and widths from one seed each, a radius worked out from other values |
-| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | radii named for their use, border mixins a card, a button and a plain element share, with a focus ring |
-| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | a radius per mode and per width, brands, a thicker line for high contrast |
+| `radius: { sm: 4, md: 8 }` | [corner radii you write](#radii) | Start |
+| `width`, `style`, `offset` | [line widths, a style and an outline offset](#widths-a-style-and-an-offset) | Start |
+| `radius: { base, scale }` | [a radius scale and widths from one seed](#a-radius-scale-and-widths-from-a-seed) | Generated |
+| `tokens` | [a radius worked out from other values](#a-radius-from-other-values) | Generated |
+| a role: `card: ref(...)` | [radii named for their use](#radii-named-for-their-use) | Team |
+| `mixins` | [border bundles a card and a button share, with a focus ring](#mixins-a-card-and-a-button-share) | Team |
+| `globals.elements` | [the same bundle on a plain element](#a-mixin-on-a-plain-element) | Team |
+| `modes` | [a radius per mode](#a-radius-per-mode) | Advanced |
+| `at` | [a radius from a width up](#a-radius-from-a-width-up) | Advanced |
+| `brands` | [a brand that re-seeds the scale](#brands-that-re-seed-the-scale) | Advanced |
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before.
 
 <!-- level: start personas=1 -->
 ## Start
@@ -40,17 +77,9 @@ export default {
 }
 ```
 
-Use them in your CSS:
-
-```css
-.card {
-  border-radius: var(--acme-radius-md);
-}
-```
-
 ### Widths, a style and an offset
 
-There are four kinds of value: `width`, `style`, `offset` and `radius`. `base` is the plain step of a kind (`--acme-border-width`), and a name beside it is another step. `offset` is the space between an element and its outline, and prints as `--acme-outline-offset`.
+There are four kinds of value: `width`, `style`, `offset` and `radius` (above). `base` is the plain step of a kind (`--acme-border-width`), and a name beside it is another step. `offset` is the space between an element and its outline, and prints as `--acme-outline-offset`.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -60,7 +89,7 @@ export default {
     width: { base: 1, thick: 2, heavy: 4 },
     style: "solid",
     offset: { base: 2, lg: 4 },
-    radius: { none: 0, sm: 4, md: 8, full: 9999, circle: "50%" },
+    radius: { full: 9999, circle: "50%" },
   },
 } satisfies RawThemeInput;
 ```
@@ -73,9 +102,6 @@ export default {
   --acme-border-style: solid;
   --acme-outline-offset: 2px;
   --acme-outline-offset-lg: 4px;
-  --acme-radius-none: 0px;
-  --acme-radius-sm: 4px;
-  --acme-radius-md: 8px;
   --acme-radius-full: 9999px;
   --acme-radius-circle: 50%;
 }
@@ -190,7 +216,7 @@ export default {
 
 ### Mixins a card and a button share
 
-A [mixin](../start/glossary.md#rule-glossary-mixin) under `borders.mixins` is a bundle of declarations. A part pulls it in with `use`, on the part or under one of its [states](states.md), so the card, the button and anything else share one definition. A mixin that sits in a group is reached by its whole path, here `borders.mixins.focus.ring`. The line colour is a pair of a light and a dark value from [Colors](colors.md), so every border follows the theme mode with no line here for it.
+A [mixin](../start/glossary.md#rule-glossary-mixin) under `borders.mixins` is a bundle of declarations. A part pulls it in with `use`, on the part or under one of its [states](states.md), so the card, the button and anything else share one definition (`<article class="acme-card">`, `<button class="acme-button">`). A mixin that sits in a group is reached by its whole path, here `borders.mixins.focus.ring`. The line colour is a pair of a light and a dark value from [Colors](colors.md), so every border follows the theme mode with no line here for it.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -198,7 +224,6 @@ import type { RawThemeInput } from "@refractkit/core";
 
 export default {
   colors: { line: ["#cbd5e1", "#334155"], focus: "#6d28d9" },
-  layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } } },
   borders: {
     width: { base: 1, scale: { thick: 2 } },
     style: "solid",
@@ -217,12 +242,12 @@ export default {
   components: {
     card: {
       use: ["borders.mixins.hairline"],
-      css: { borderRadius: ref("borders.radius.card"), padding: ref("layout.spacing.md") },
+      css: { borderRadius: ref("borders.radius.card") },
     },
     button: {
       element: "button",
       use: ["borders.mixins.hairline"],
-      css: { borderRadius: ref("borders.radius.md"), padding: ref("layout.spacing.sm") },
+      css: { borderRadius: ref("borders.radius.md") },
       states: { focusVisible: { use: ["borders.mixins.focus.ring"] } },
     },
   },
@@ -237,7 +262,6 @@ The mixin's declarations print in each part that uses it:
   border-width: var(--acme-border-width);
   border-style: var(--acme-border-style);
   border-radius: var(--acme-radius-card);
-  padding: var(--acme-spacing-md);
 }
 
 .acme-button {
@@ -245,7 +269,6 @@ The mixin's declarations print in each part that uses it:
   border-width: var(--acme-border-width);
   border-style: var(--acme-border-style);
   border-radius: var(--acme-radius-md);
-  padding: var(--acme-spacing-sm);
 }
 ```
 
@@ -260,34 +283,32 @@ The ring prints under the button's `focus-visible`:
 }
 ```
 
-```html
-<article class="acme-card">A card.</article>
-<button class="acme-button">Save</button>
-```
-
 ### A mixin on a plain element
 
-`globals.elements` styles an element by its tag, with no class. It takes `use` too, so the same mixin that frames a card frames every `<button>` on the page.
+`globals.elements` styles an element by its tag, with no class, and takes `use` too. The mixin that frames a card frames every `<button>` on the page:
 
 ```ts theme
-import { ref, tokens } from "@refractkit/core";
+import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { line: "#cbd5e1" },
+  colors: { line: ["#cbd5e1", "#334155"] },
   borders: {
     width: { base: 1 },
     style: "solid",
-    // a whole border as one value
-    mixins: { box: { css: { border: tokens`${ref("borders.width")} ${ref("borders.style")} ${ref("colors.line")}` } } },
+    mixins: {
+      hairline: { css: { borderColor: ref("colors.line"), borderWidth: ref("borders.width"), borderStyle: ref("borders.style") } },
+    },
   },
-  globals: { elements: { button: { use: ["borders.mixins.box"] } } },
+  globals: { elements: { button: { use: ["borders.mixins.hairline"] } } },
 } satisfies RawThemeInput;
 ```
 
 ```css output
 button {
-  border: var(--acme-border-width) var(--acme-border-style) var(--acme-color-line);
+  border-color: var(--acme-color-line);
+  border-width: var(--acme-border-width);
+  border-style: var(--acme-border-style);
 }
 ```
 
@@ -410,47 +431,7 @@ export default {
 }
 ```
 
-Set the brand on any element:
-
-```html
-<section data-acme-brand="soft">Rounder here.</section>
-```
-
-### A thicker line for high contrast
-
-A mixin may hold a condition. `env: "more-contrast"` is true when the visitor asks the OS for more contrast, and prints inside the media query for it. A part that uses the mixin gets the thicker line only then.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: { line: "#cbd5e1" },
-  borders: {
-    width: { base: 1, scale: { thick: 2 } },
-    style: "solid",
-    mixins: {
-      hairline: { css: { borderColor: ref("colors.line"), borderWidth: ref("borders.width"), borderStyle: ref("borders.style") } },
-      panel: { use: ["borders.mixins.hairline"], when: [{ if: { env: "more-contrast" }, css: { borderWidth: ref("borders.width.thick") } }] },
-    },
-  },
-  components: { panel: { use: ["borders.mixins.panel"] } },
-} satisfies RawThemeInput;
-```
-
-```css output
-.acme-panel {
-  border-color: var(--acme-color-line);
-  border-width: var(--acme-border-width);
-  border-style: var(--acme-border-style);
-}
-
-@media (prefers-contrast: more) {
-  .acme-panel {
-    border-width: var(--acme-border-width-thick);
-  }
-}
-```
+Set `data-acme-brand="soft"` on any element to use the brand there.
 
 Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes these tokens. A [child theme](child-themes.md) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
@@ -458,8 +439,50 @@ Moving from a design tool or another system? [DTCG import and export](../adapter
 
 What this page leaves out:
 
+- A whole border as one value: `mixins: { box: { css: { border: tokens`${ref("borders.width")} ${ref("borders.style")} ${ref("colors.line")}` } } }` (import `ref` and `tokens` from `@refractkit/core`) prints `border: var(--acme-border-width) var(--acme-border-style) var(--acme-color-line)`.
+- A thicker line for high contrast: a mixin holds a condition, `panel: { use: ["borders.mixins.hairline"], when: [{ if: { env: "more-contrast" }, css: { borderWidth: ref("borders.width.thick") } }] }`. `env: "more-contrast"` is true when the visitor asks the OS for more contrast, and prints inside `@media (prefers-contrast: more)`; a part that uses the mixin gets the thicker line only then.
 - A radius that changes in a mode on a whole group, `modes: { density: { compact: { base: 3, card: ref("borders.radius.sm") } } }`: one entry re-seeds the scale and sets a role.
 - A mode that you name in the `modes` key to give it a default and a list of values ([Modes](modes.md)).
 - A radius for a width range, on a part: `when: [{ if: { at: { max: "md" } }, css: { borderRadius: ref("borders.radius.sm") } }]`, or `{ only: "md" }` or `{ min: "md", max: "lg" }` ([Breakpoints](breakpoints.md)).
 - One-sided borders and corner radii in a mixin (`borderBlockEndWidth`, `borderStartStartRadius`).
 - A focus ring that turns to the system colour in forced-colours mode: `if: { state: "focusVisible", env: "forced-colors" }`.
+
+## Common mistakes
+
+The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
+
+### The key `radii`
+
+```ts theme fails
+export default {
+  borders: { radii: { md: 8 } },
+};
+```
+
+```txt
+theme.ts: error[shape.unknown-key] borders.radii: unknown key in borders (keys: mixins, width, radius, offset, style); did you mean "radius"?
+```
+
+### A line style that is not a style
+
+```ts theme fails
+export default {
+  borders: { style: "soild" },
+};
+```
+
+```txt
+theme.ts: error[shape.pattern] borders.style: "soild" is not a border style keyword; did you mean "solid"? (allowed: none, hidden, dotted, dashed, solid, double, groove, ridge, inset, outset)
+```
+
+## Next steps
+
+- [Colors](colors.md): Give lines a light and a dark colour, so every border follows the mode.
+- [States](states.md): Put a focus ring on a part's `focus-visible` state.
+- [Brands](brands.md): Re-seed the radius scale for a square or a soft brand.
+- [Effects](effects.md): Add the shadows that go with your edges.
+
+### Reference
+
+- [CLI › check](../reference/cli.md#refract-check): `refract check --list=tokens borders` lists every border value with its variable.
+- [Glossary](../start/glossary.md): Mixin, role, brand and the other words this page uses.

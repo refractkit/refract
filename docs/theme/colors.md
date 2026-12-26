@@ -29,6 +29,8 @@ export default {
 
 Put each example in your `theme.ts`; the CSS under it is what the build prints. Read a colour in your own CSS by its variable: `background: var(--acme-color-brand)`.
 
+> **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it.
+
 ## At a glance
 
 | You write | You get | Level |
@@ -183,7 +185,7 @@ Give `ladder` a seed and Refract makes the [ladder](../start/glossary.md#rule-gl
 
 ### Related hues
 
-`harmony` adds a palette with the hue turned: `complement` turns it 180 degrees, and `analogous` and `triadic` make two more.
+`harmony` adds palettes with the hue turned. `complement` makes one, turned 180 degrees; the other four schemes make two or three. When the source is a ladder, each new palette is a full ladder of shades, named after its source.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -196,8 +198,8 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-```txt preview=swatches caption="the complement palette"
---acme-color-brand-complement-*
+```txt preview=swatches caption="the brand ladder and the complement ladder from it"
+--acme-color-brand-*
 ```
 
 ```css output
@@ -229,7 +231,21 @@ export default {
 }
 ```
 
-The new palette is named after its source: `complement` makes `brand-complement`, and `analogous` makes `brand-analogous1` and `brand-analogous2`.
+All five schemes, with the names they give and how far each turns the hue:
+
+| Scheme | Palettes it adds | Names | Hue turn |
+|---|---|---|---|
+| `complement` | 1 | `brand-complement` | +180° |
+| `analogous` | 2 | `brand-analogous1`, `brand-analogous2` | -30°, +30° |
+| `split-complement` | 2 | `brand-split1`, `brand-split2` | +150°, +210° |
+| `triadic` | 2 | `brand-triadic1`, `brand-triadic2` | +120°, +240° |
+| `tetradic` | 3 | `brand-tetradic1`, `brand-complement`, `brand-tetradic2` | +90°, +180°, +270° |
+
+```txt preview=wheel caption="one wheel per scheme, from the same brand colour"
+colors.brand complement analogous split-complement triadic tetradic
+```
+
+To name the palettes yourself, write the scheme as a key and list one name per palette: `harmony: { triadic: ["violet", "amber"] }` makes `brand-violet` and `brand-amber`. The list is as long as the scheme.
 
 ### Colours made from colours
 
@@ -533,7 +549,6 @@ What this page leaves out:
 - Live seeds: `live: true` on a ladder prints shades that follow a variable you set in CSS (see [live](../start/glossary.md#rule-glossary-live)).
 - Pins: `ladder: { at: { 50: "#f0fdfa", 100: { l: 95 } } }` fixes or adjusts single shades.
 - The `linear` curve: `ladder: { curve: "linear", labels: [100, 500, 900] }` makes the older, evenly stepped ladder.
-- Named harmony members: `harmony: { triadic: ["mint", "coral"] }` names the new palettes yourself.
 - A third `theme` value (such as `dim`) with its own `modes` entry.
 - Re-anchored brands: a brand that moves a far seed's `anchor`, so the roles that read shades stay readable.
 

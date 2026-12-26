@@ -1,15 +1,48 @@
 # Layout
+<!-- template: concept -->
 
-Layout is the space of your theme: the steps of spacing between things, gutters, widths, aspect ratios, and the page structures built from them: a container, a column grid, stacks and grids. Each length you write under `layout` prints as a CSS [variable](../start/glossary.md#rule-glossary-token) such as `--acme-spacing-md`, and a structure prints a class such as `acme-container`. You need this page when you write your own theme file. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+The space of your theme, as CSS [variables](../start/glossary.md#rule-glossary-token): spacing steps, gutters, widths and aspect ratios, and the container, columns, stacks and grids built from them.
 
-| Level | For | You get |
+Write one seed and a list of factors and get a whole spacing scale, or one number and get a twelve-column grid, instead of writing every length and grid rule by hand.
+
+**Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  layout: {
+    // one seed: each step is the seed times its factor
+    spacing: { base: 4, scale: { xs: 1, sm: 2, md: 4, lg: 6 } },
+  },
+} satisfies RawThemeInput;
+```
+
+```txt preview=bars caption="four spacing steps from one seed"
+--acme-spacing-*
+```
+
+Put each example in your `theme.ts`; the CSS under it is what the build prints. Read a step in your own CSS by its variable: `padding: var(--acme-spacing-md)`.
+
+> **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it.
+
+## At a glance
+
+| You write | You get | Level |
 | --- | --- | --- |
-| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | spacing steps, gutters, widths and aspect ratios you write yourself |
-| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | a whole spacing scale from one seed, a column grid from a count |
-| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | spacing named for its use, a page container, named stacks and grids |
-| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | a pinned step, units, a density mode, brands with their own rhythm |
+| `spacing: { sm: 8, md: 16 }` | [spacing steps you write](#spacing-steps) | Start |
+| `gutters`, `sizes`, `aspectRatio` | [gutters, widths and aspect ratios](#gutters-widths-and-aspect-ratios) | Start |
+| `spacing: { base, scale }` | [a spacing scale from one seed](#a-spacing-scale-from-one-seed) | Generated |
+| `columns: 12` | [a column grid from a count](#columns-from-a-count) | Generated |
+| a role: `control-x: ref(...)` | [spacing named for its use](#roles) | Team |
+| `container` | [a page container](#the-page-container) | Team |
+| `stacks`, `grids` | [named stacks and grids](#stacks-and-grids) | Team |
+| `scale: { at }` | [a pinned step](#pin-one-step) | Advanced |
+| `unit`, `rootSize` | [other units](#units) | Advanced |
+| `modes: { density }` | [a density mode](#a-density-mode) | Advanced |
+| `brands` | [a brand with its own rhythm](#brands-with-their-own-rhythm) | Advanced |
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before.
 
 <!-- level: start personas=1 -->
 ## Start
@@ -35,15 +68,6 @@ export default {
   --acme-spacing-xs: 4px;
   --acme-spacing-sm: 8px;
   --acme-spacing-md: 16px;
-}
-```
-
-Use them in your CSS:
-
-```css
-.card {
-  padding: var(--acme-spacing-md);
-  gap: var(--acme-spacing-sm);
 }
 ```
 
@@ -109,7 +133,7 @@ export default {
 
 ### Columns from a count
 
-`columns` makes a grid of that many columns. Markup sets how many columns a column spans, as an attribute.
+`columns` makes a grid of that many columns. Markup sets how many columns a column spans, as an attribute: `<div class="acme-row"><div class="acme-col" data-acme-col-span="4">`.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -137,13 +161,6 @@ The first rules of the grid:
 .acme-col:where([data-acme-col-span="1"]) {
   grid-column-end: span 1;
 }
-```
-
-```html
-<div class="acme-row">
-  <div class="acme-col" data-acme-col-span="4">A third</div>
-  <div class="acme-col" data-acme-col-span="8">Two thirds</div>
-</div>
 ```
 
 Spans that change at a width, such as `data-acme-col-span-md`, are on the [Breakpoints](breakpoints.md#column-spans-from-a-width) page. The build also makes an `acme-container` class, a centred full-width box, which the Team level shapes.
@@ -200,7 +217,7 @@ To give controls more room, change `control-x` to `ref("layout.spacing.lg")`; ev
 
 ### The page container
 
-`container` makes the `acme-container` class: full width, centred, with an inset at the sides and a widest width. Each child is a variant that changes only what it writes, set by an attribute.
+`container` makes the `acme-container` class: full width, centred, with an inset at the sides and a widest width. Each child is a variant that changes only what it writes, set by an attribute: `<article class="acme-container" data-acme-container-variant="prose">`.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -240,15 +257,9 @@ export default {
 }
 ```
 
-```html
-<main class="acme-container">
-  <article class="acme-container" data-acme-container-variant="prose">A narrower column.</article>
-</main>
-```
-
 ### Stacks and grids
 
-A stack is a flex row or column with a gap; a grid is a CSS grid. Each one you name gets its own class, `acme-stack-<name>` or `acme-grid-<name>`, and the gap is a `ref()` to a step.
+A stack is a flex row or column with a gap; a grid is a CSS grid. Each one you name gets its own class, `acme-stack-<name>` or `acme-grid-<name>`, and the gap is a `ref()` to a step. Use them as `<div class="acme-stack-column">`.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -295,13 +306,6 @@ export default {
 }
 ```
 
-```html
-<div class="acme-stack-column">
-  <div class="acme-stack-toolbar">Title and actions</div>
-  <div class="acme-grid-cards">Cards</div>
-</div>
-```
-
 <!-- level: advanced personas=5,6 -->
 ## Advanced
 
@@ -309,7 +313,7 @@ One theme serves several densities and brands, and you control the generated ste
 
 ### Pin one step
 
-`scale.at` sets one step by hand and the rest stay generated. A pin is a value, not a factor, so a change of `base` does not move it.
+The long form of `scale` is `{ curve: "multiples", factors: { … } }`, and `at` lives in it: `at` sets one step by hand and the rest stay generated. A pin is a value, not a factor, so a change of `base` does not move it.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -318,7 +322,7 @@ export default {
   layout: {
     spacing: {
       base: 4,
-      scale: { curve: "multiples", factors: { xs: 1, sm: 2, md: 4, lg: 6, xl: 8 }, at: { md: 14 } },
+      scale: { curve: "multiples", factors: { sm: 2, md: 4, lg: 6 }, at: { md: 14 } }, // md is pinned at 14px
     },
   },
 } satisfies RawThemeInput;
@@ -327,17 +331,15 @@ export default {
 ```css output
 :root {
   --acme-spacing: 4px;
-  --acme-spacing-xs: 4px;
   --acme-spacing-sm: 8px;
   --acme-spacing-md: 14px;
   --acme-spacing-lg: 24px;
-  --acme-spacing-xl: 32px;
 }
 ```
 
 ### Units
 
-A layout length prints in px. A slot with `unit: "rem"` prints rem, divided by `rootSize`, which says what `1rem` is on your page: a page whose `html` is 62.5% has `rootSize: 10`, and 16 prints as `1.6rem`.
+A layout length prints in px. A slot with `unit: "rem"` prints rem, divided by `rootSize`, which says what `1rem` is on your page: a page whose `html` is 62.5% has `rootSize: 10`, and 16 prints as `1.6rem`. A slot with no unit stays px.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -394,13 +396,7 @@ The rule for the compact values. The `--acme-density-…` lines are switches Ref
 }
 ```
 
-Set the mode on any element:
-
-```html
-<section data-acme-density="compact">
-  <p>Tighter spacing here.</p>
-</section>
-```
+Set `data-acme-density="compact"` on any element to use the compact values there.
 
 ### Brands with their own rhythm
 
@@ -434,13 +430,7 @@ The rule for the brand:
 }
 ```
 
-Set the brand on any element:
-
-```html
-<section data-acme-brand="roomy">
-  <div class="acme-stack-column">Looser here.</div>
-</section>
-```
+Set `data-acme-brand="roomy"` on any element to use the brand there.
 
 Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes these tokens. A [child theme](child-themes.md) states only the lengths it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
@@ -456,3 +446,43 @@ What this page leaves out:
 - A stack or grid that changes at a width: its `when: [{ if: { at: "md" }, direction: "row" }]` entry (see [Breakpoints](breakpoints.md)).
 - A length at a width: put the width on the part that reads it (`at: { md: { css: { paddingBlock: ref("layout.spacing.lg") } } }`). A token's own `at` prints a media block for its variable too: `gutters: { base: 16, at: { md: 24 } }`.
 - Fluid steps, `fluid: { to: "xl", base: 5 }` beside `base` and `scale`, are not built in this release: the build warns and skips the key.
+
+## Common mistakes
+
+The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
+
+### A step that is not a length
+
+```ts theme fails
+export default {
+  layout: { spacing: { md: "wide" } },
+};
+```
+
+```txt
+theme.ts: error[shape.pattern] layout.spacing.md: "wide" is not a length; write a number with a unit (px rem em % vw vh vi …), 0, a function (calc(), clamp(), min(), max(), var(), env(), any name(…)), a keyword (auto, none, normal, stretch, …) or write { literal: "wide" } to print it as written
+```
+
+### A column count that is not a number
+
+```ts theme fails
+export default {
+  layout: { columns: "twelve" },
+};
+```
+
+```txt
+theme.ts: error[shape.no-branch] layout.columns: expected a column count (12) or { size, gap? }, got "twelve"; write a column count (12) or { size, gap? }
+```
+
+## Next steps
+
+- [Breakpoints](breakpoints.md): Change a span, a stack or a step at a width.
+- [Containers](containers.md): Let a part read the size of its own box.
+- [Components](components.md): Use your spacing in a button, a card or a page.
+- [Modes](modes.md): Tighten every step with a density mode of your own.
+
+### Reference
+
+- [CLI › check](../reference/cli.md#refract-check): `refract check --list=tokens layout` lists every length with its value and its variable.
+- [Glossary](../start/glossary.md): Mode, brand, prefix and the other words this page uses.

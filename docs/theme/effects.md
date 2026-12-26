@@ -1,15 +1,57 @@
 # Effects
+<!-- template: concept -->
 
-Effects are the depth and layering of your theme: shadows, opacity, z-index, blur and gradients. Each value you write under `effects` prints as a CSS [variable](../start/glossary.md#rule-glossary-token) such as `--acme-shadow-md`, and a mixin bundles them for a part, such as a card that lifts on hover. You need this page when your theme has shadows, a stack order or gradients. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+The depth and layering of your theme, as CSS [variables](../start/glossary.md#rule-glossary-token): shadows, opacity, stacking order, blur and gradients.
 
-| Level | For | You get |
+Write a shadow as its parts, in the colour of your ink, and every shadow stays a tint of it: change the ink once and each shadow follows, and a darker shadow in dark mode is one more value. A mixin bundles effects for a part, such as a card that lifts on hover.
+
+**Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
+
+```ts theme
+import { alpha } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { ink: "#0e1117" },
+  effects: {
+    shadow: {
+      sm: { offsetY: 1, blur: 2, color: alpha("colors.ink", 0.1) },
+      // a list is several layers
+      md: [
+        { offsetY: 2, blur: 4, color: alpha("colors.ink", 0.1) },
+        { offsetY: 4, blur: 12, color: alpha("colors.ink", 0.1) },
+      ],
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```html preview caption="the sm and md shadows"
+<div style="display:flex; gap:24px; padding:16px; background:#f3f4f6">
+  <div style="width:96px; height:56px; border-radius:8px; background:#ffffff; color:#374151; font:12px system-ui; padding:6px; box-sizing:border-box; box-shadow:var(--acme-shadow-sm)">sm</div>
+  <div style="width:96px; height:56px; border-radius:8px; background:#ffffff; color:#374151; font:12px system-ui; padding:6px; box-sizing:border-box; box-shadow:var(--acme-shadow-md)">md</div>
+</div>
+```
+
+Put each example in your `theme.ts`; the CSS under it is what the build prints. Read a shadow in your own CSS by its variable: `box-shadow: var(--acme-shadow-md)`.
+
+> **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it.
+
+## At a glance
+
+| You write | You get | Level |
 | --- | --- | --- |
-| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | opacity and stacking numbers, one shadow, and a scale of shadows |
-| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | scales of opacity, stacking and blur from a seed, and shadow colours made from the ink |
-| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | shadows and stacking named for their use, a darker shadow in dark, a lift mixin, gradients |
-| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | a different shadow shape per mode, a flat brand |
+| `opacity`, `zIndex` | [opacity and stacking numbers](#opacity-and-stacking-order) | Start |
+| `shadow` | [one shadow, a scale of shadows and inset shadows](#shadows) | Start |
+| `base` and `scale`, `blur` | [scales of opacity, stacking and blur from a seed](#scales-from-a-seed) | Generated |
+| `alpha` | [shadow colours made from the ink](#shadow-colours-made-from-the-ink) | Generated |
+| a role: `card: ref(...)`, a pair | [shadows and layers named for their use, a darker shadow in dark](#roles-and-a-darker-shadow-in-dark) | Team |
+| `mixins` | [a mixin that lifts a card on hover](#a-mixin-that-lifts) | Team |
+| `gradient` | [linear and radial gradients](#gradients) | Team |
+| `brands` | [a flat or tinted brand](#a-flat-brand) | Advanced |
+| `modes: { theme: { dark } }` | [a different shadow shape in dark](#a-different-shape-in-dark) | Advanced |
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before.
 
 <!-- level: start personas=1 -->
 ## Start
@@ -40,70 +82,11 @@ export default {
 }
 ```
 
-Use them in your CSS:
+Read one in your CSS: `z-index: var(--acme-z-modal)`.
 
-```css
-.modal {
-  z-index: var(--acme-z-modal);
-}
-```
+### Shadows
 
-### One shadow
-
-A shadow is written as its parts, not as a CSS string: an offset, a blur, and a colour. The colour is the ink at some opacity, so the shadow stays a tint of your ink. `alpha` makes it.
-
-```ts theme
-import { alpha } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: { ink: "#0e1117" },
-  effects: {
-    // y offset 2, blur 4, the ink at 10 % opacity
-    shadow: { offsetY: 2, blur: 4, color: alpha("colors.ink", 0.1) },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-color-ink: oklch(0.1773 0.0133 264.1497);
-  --acme-shadow: 0 2px 4px oklch(0.1773 0.0133 264.1497 / 0.1);
-}
-```
-
-### A scale of shadows
-
-Name the steps. A list is several layers, which makes a softer shadow, and `inset: true` turns a shadow inward.
-
-```ts theme
-import { alpha } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: { ink: "#0e1117" },
-  effects: {
-    shadow: {
-      sm: { offsetY: 1, blur: 2, color: alpha("colors.ink", 0.1) },
-      // a list is several layers
-      md: [
-        { offsetY: 2, blur: 4, color: alpha("colors.ink", 0.1) },
-        { offsetY: 4, blur: 12, color: alpha("colors.ink", 0.1) },
-      ],
-      inner: { offsetY: 1, blur: 2, inset: true, color: alpha("colors.ink", 0.1) },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-color-ink: oklch(0.1773 0.0133 264.1497);
-  --acme-shadow-sm: 0 1px 2px oklch(0.1773 0.0133 264.1497 / 0.1);
-  --acme-shadow-md: 0 2px 4px oklch(0.1773 0.0133 264.1497 / 0.1), 0 4px 12px oklch(0.1773 0.0133 264.1497 / 0.1);
-  --acme-shadow-inner: inset 0 1px 2px oklch(0.1773 0.0133 264.1497 / 0.1);
-}
-```
+A shadow is written as its parts, not as a CSS string: an offset, a blur, and a colour. The colour is the ink at some opacity, so the shadow stays a tint of your ink; `alpha` makes it. The example at the top is a scale: name the steps, give a list for several layers (a softer shadow), and `inset: true` turns a shadow inward: `inner: { offsetY: 1, blur: 2, inset: true, color: alpha("colors.ink", 0.1) }` prints `inset 0 1px 2px …`. One shadow with no step is `shadow: { offsetY: 2, blur: 4, color: alpha("colors.ink", 0.1) }`, printed as `--acme-shadow: 0 2px 4px oklch(0.1773 0.0133 264.1497 / 0.1)`.
 
 <!-- level: generated personas=2 -->
 ## Generated
@@ -254,7 +237,7 @@ The light values and the roles are in `:root`:
 
 ### A mixin that lifts
 
-A mixin under `effects.mixins` bundles declarations, and may use another mixin, a transition from `animation`, and states. `lift` is `elevated` plus a transition, and a deeper shadow on hover. A part pulls it in with `use`.
+A mixin under `effects.mixins` bundles declarations, and may use another mixin, a transition from `animation`, and states. `lift` is `elevated` plus a transition, and a deeper shadow on hover. A part pulls it in with `use` (`<div class="acme-card">`).
 
 ```ts theme
 import { ref, alpha } from "@refractkit/core";
@@ -300,10 +283,6 @@ The hover rule prints where the interactive states do:
     box-shadow: var(--acme-shadow-lg);
   }
 }
-```
-
-```html
-<div class="acme-card">Lifts on hover.</div>
 ```
 
 ### Gradients
@@ -378,18 +357,9 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-The two modes print the same line with their own value:
+The dark rule prints the same line with its own value (the light rule holds the two layers):
 
 ```css output
-[data-acme-theme="light"] {
-  --acme-color-shadow-soft: oklch(0.1773 0.0133 264.1497 / 0.08);
-  --acme-color-shadow-medium: oklch(0.1773 0.0133 264.1497 / 0.16);
-  --acme-shadow-md: 0 2px 4px var(--acme-color-shadow-soft), 0 4px 12px var(--acme-color-shadow-medium);
-  --acme-theme-light: initial;
-  --acme-theme-dark: var(--_,);
-  color-scheme: light;
-}
-
 [data-acme-theme="dark"] {
   --acme-color-shadow-soft: oklch(0 0 0 / 0.24);
   --acme-color-shadow-medium: oklch(0 0 0 / 0.32);
@@ -445,9 +415,7 @@ export default {
 }
 ```
 
-```html
-<section data-acme-brand="flat">No shadows here.</section>
-```
+Set `data-acme-brand="flat"` on any element to use the brand there.
 
 Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes these tokens. A [child theme](child-themes.md) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
@@ -461,3 +429,43 @@ What this page leaves out:
 - A backdrop blur mixin, ``backdropFilter: tokens`blur(${ref("effects.blur.md")})` ``, and a mixin with a z-index and a shadow for a modal.
 - `globals: { reducedMotion: true }` to stop the transitions for visitors who ask for less motion.
 - A mixin on a state, `states: { disabled: { css: { opacity: ref("effects.opacity.disabled") } } }`, and a part that uses it ([Components](components.md)).
+
+## Common mistakes
+
+The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
+
+### A shadow written as a CSS string
+
+```ts theme fails
+export default {
+  effects: { shadow: { md: "0 2px 4px rgba(0, 0, 0, 0.1)" } },
+};
+```
+
+```txt
+theme.ts: error[shape.old-spelling] effects.shadow.md: a CSS string is not a shadow: "0 2px 4px rgba(0, 0, 0, 0.1)"; write the layer object ({ offsetY: 1, blur: 2, color: ref("colors.ink") }), or "none"
+```
+
+### A stacking order that is not a whole number
+
+```ts theme fails
+export default {
+  effects: { zIndex: { modal: "top" } },
+};
+```
+
+```txt
+theme.ts: error[shape.pattern] effects.zIndex.modal: "top" is a string: this slot takes a whole number; write a whole number (10)
+```
+
+## Next steps
+
+- [Animation](animation.md): Add the transition that makes a lift smooth.
+- [Modes](modes.md): Give a shadow another value in dark, or in a mode of your own.
+- [Brands](brands.md): Take shadows away, or tint them, for one brand.
+- [Colors](colors.md): Make the ink and the shadow colours that every shadow reads.
+
+### Reference
+
+- [CLI › check](../reference/cli.md#refract-check): `refract check --list=tokens effects` lists every effect with its value and its variable.
+- [Glossary](../start/glossary.md): Mixin, mode, pair and the other words this page uses.

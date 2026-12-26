@@ -1,24 +1,62 @@
 # Typography
+<!-- template: concept -->
 
-Typography is the text of your theme: font families, sizes, weights, line heights and letter spacing. Each one you write under `typography` prints as a CSS [variable](../start/glossary.md#rule-glossary-token) such as `--acme-text-lg` or `--acme-font`, and Refract can make a whole [scale](../start/glossary.md#rule-glossary-scale) of sizes from one base. You need this page when you write your own theme file. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+The text of your theme, as CSS [variables](../start/glossary.md#rule-glossary-token): font families, sizes, weights, line heights and letter spacing.
 
-| Level | For | You get |
+Write one base size and a ratio and get a whole scale of sizes, instead of choosing seven by hand. Name a size for its use (`title`, `caption`) and a change of mind moves one line, not every component.
+
+**Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  typography: {
+    fontFamily: "system-ui, sans-serif",
+
+    // one base and a ratio make xs to 2xl
+    fontSize: { base: 16, scale: "major-third" },
+  },
+} satisfies RawThemeInput;
+```
+
+```txt preview=specimen caption="the font and the scale of sizes"
+--acme-font
+--acme-text-sm
+--acme-text-lg
+--acme-text-2xl
+```
+
+Put each example in your `theme.ts`; the CSS under it is what the build prints. Read a size in your own CSS by its variable: `font-size: var(--acme-text-lg)`.
+
+> **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it.
+
+## At a glance
+
+| You write | You get | Level |
 | --- | --- | --- |
-| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | a font, sizes you write, weights, line heights, letter spacing, fonts you host |
-| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | a whole scale of sizes from one base and a ratio |
-| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | sizes and fonts named for their use, and text styles a component pulls in |
-| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | control over the scale, units, a density mode, brands with their own type |
+| `fontFamily`, `fontSize: { sm: 14, base: 16 }` | [a font and sizes you write](#a-font-sizes-and-weights) | Start |
+| `fontWeight`, `lineHeight`, `letterSpacing` | [weights, line heights and letter spacing](#a-font-sizes-and-weights) | Start |
+| `fontFaces` | [the `@font-face` rules for fonts you host](#fonts-you-host) | Start |
+| `fontSize: { base, scale }` | [steps `xs` to `2xl` from one base](#a-scale-from-one-base) | Generated |
+| `scale: 1.2` | [a ratio of your own](#a-scale-from-one-base) | Generated |
+| a role: `title: ref(...)` | [sizes and fonts named for their use](#roles) | Team |
+| `mixins` | [text styles a component pulls in](#text-styles) | Team |
+| `scale: { steps, anchor }` | [your own steps and anchor](#control-the-scale) | Advanced |
+| `rootSize`, `unit` | [other units](#units) | Advanced |
+| `modes: { density }` | [a size that changes by mode](#a-density-mode) | Advanced |
+| `brands` | [a brand with its own type](#brands-with-their-own-type) | Advanced |
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before.
 
 <!-- level: start personas=1 -->
 ## Start
 
 You write every value. Nothing is generated.
 
-### A font and sizes
+### A font, sizes and weights
 
-Write a family and the sizes you use. A number is px, and a size prints in `rem`, so 16 px is `1rem` and a visitor's larger browser font still scales it. `base` is the size with no name: it prints as `--acme-text`.
+Write a family and the sizes you use. A number is px, and a size prints in `rem`, so 16 px is `1rem` and a visitor's larger browser font still scales it. `base` is the size with no name: it prints as `--acme-text`. Weights and line heights are plain numbers and print as written. Letter spacing is a number of `em`, and `textTransform` is a CSS word. Read them in your CSS: `font-family: var(--acme-font)`, `font-size: var(--acme-text-sm)`.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -27,40 +65,6 @@ export default {
   typography: {
     fontFamily: "system-ui, sans-serif",
     fontSize: { sm: 14, base: 16, lg: 20 },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-font: system-ui, sans-serif;
-  --acme-text: 1rem;
-  --acme-text-sm: 0.875rem;
-  --acme-text-lg: 1.25rem;
-}
-```
-
-Use them in your CSS:
-
-```css
-body {
-  font-family: var(--acme-font);
-  font-size: var(--acme-text);
-}
-small {
-  font-size: var(--acme-text-sm);
-}
-```
-
-### Weights, line heights and letter spacing
-
-Weights and line heights are plain numbers and print as written. Letter spacing is a number of `em`, and `textTransform` is a CSS word.
-
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  typography: {
     fontWeight: { base: 400, bold: 700 },
     lineHeight: { base: 1.5, tight: 1.2 },
     letterSpacing: { tight: -0.02, wide: 0.05 }, // -0.02em, 0.05em
@@ -71,6 +75,10 @@ export default {
 
 ```css output
 :root {
+  --acme-font: system-ui, sans-serif;
+  --acme-text: 1rem;
+  --acme-text-sm: 0.875rem;
+  --acme-text-lg: 1.25rem;
   --acme-font-weight: 400;
   --acme-font-weight-bold: 700;
   --acme-leading: 1.5;
@@ -103,16 +111,7 @@ export default {
 }
 ```
 
-The faces are not in `theme.css`. The build writes them to `refract/fonts.css`, beside it. It holds:
-
-```css
-@font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter-var.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-```
+The faces are not in `theme.css`. The build writes them to `refract/fonts.css`, beside it: one `@font-face` rule with `font-family: "Inter"`, `src: url("/fonts/inter-var.woff2") format("woff2")`, `font-weight: 400` and `font-display: swap`.
 
 To load it, import the file once, beside the theme's CSS: `import "@refract-theme/fonts.css";` (`refract init` adds the line for you once the theme has faces: run it again after you add them). The build copies no font files. A font from a loader (next/font, Fontsource) or a provider (Google Fonts) needs no face here: write `fontFamily: { sans: { var: "--font-inter" } }` to read the variable it sets.
 
@@ -123,7 +122,7 @@ You give a base. Refract makes the sizes.
 
 ### A scale from one base
 
-Give `fontSize` a `base` and a `scale`, and Refract makes the steps `xs` to `2xl` around it. `base` stays the size with no name, and `md` is the same size. The ratio is how much bigger each step is than the one below: `major-third` is 1.25. You can also write `minor-second`, `major-second`, `minor-third`, `perfect-fourth`, `augmented-fourth`, `perfect-fifth` or `golden`. Sizes are rounded to whole px.
+Give `fontSize` a `base` and a `scale`, and Refract makes the steps `xs` to `2xl` around it. `base` stays the size with no name, and `md` is the same size. The ratio is how much bigger each step is than the one below: `major-third` is 1.25. You can also write `minor-second`, `major-second`, `minor-third`, `perfect-fourth`, `augmented-fourth`, `perfect-fifth` or `golden`. Sizes are rounded to whole px. A number works as well as a name: `scale: 1.2` is your own ratio, and every step follows at the next build (`lg` is `1.1875rem`).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -145,32 +144,6 @@ export default {
   --acme-text-lg: 1.25rem;
   --acme-text-xl: 1.5625rem;
   --acme-text-2xl: 1.9375rem;
-}
-```
-
-### Your own ratio
-
-A number works as well as a name. Change it and every step follows at the next build.
-
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  typography: {
-    fontSize: { base: 16, scale: 1.2 }, // the ratio 1.2
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-text: 1rem;
-  --acme-text-xs: 0.6875rem;
-  --acme-text-sm: 0.8125rem;
-  --acme-text-md: 1rem;
-  --acme-text-lg: 1.1875rem;
-  --acme-text-xl: 1.4375rem;
-  --acme-text-2xl: 1.75rem;
 }
 ```
 
@@ -268,12 +241,7 @@ The two components print the styles they use:
 }
 ```
 
-```html
-<h1 class="acme-headline">Hello</h1>
-<p class="acme-intro">A lead paragraph.</p>
-```
-
-The mixins print nothing of their own; only the components that use them do. `intro` took the family from `body` and the larger size from `lead`.
+The markup is `<h1 class="acme-headline">` and `<p class="acme-intro">`. The mixins print nothing of their own; only the components that use them do. `intro` took the family from `body` and the larger size from `lead`.
 
 <!-- level: advanced personas=5,6 -->
 ## Advanced
@@ -388,13 +356,7 @@ The rule for the compact values. The `--acme-density-…` lines are switches Ref
 }
 ```
 
-Set the mode on any element:
-
-```html
-<main data-acme-density="compact">
-  <p>Compact type here.</p>
-</main>
-```
+Set `data-acme-density="compact"` on any element to use the compact values there.
 
 ### Brands with their own type
 
@@ -436,13 +398,7 @@ The rule for the brand:
 }
 ```
 
-Set the brand on any element:
-
-```html
-<section data-acme-brand="editorial">
-  <h2>Editorial type here.</h2>
-</section>
-```
+Set `data-acme-brand="editorial"` on any element to use the brand there.
 
 Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes these tokens. A [child theme](child-themes.md) states only the type it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
@@ -456,3 +412,49 @@ What this page leaves out:
 - A size at a width: put the width on the part that reads the size (`at: { md: { css: { fontSize: ref("typography.fontSize.xl") } } }`, see [Breakpoints](breakpoints.md)). A token's own `at` prints a media block for its variable too: `display: { base: ref("typography.fontSize.xl"), at: { md: ref("typography.fontSize.2xl") } }`.
 - Fluid sizes, `fluid: { to: "xl", base: 20 }` beside `base` and `scale`, are not built in this release: the build warns and skips the key.
 - A single size on a mode of its own: `control: { base: ref("typography.fontSize.md"), modes: { size: { sm: ref("typography.fontSize.sm"), lg: ref("typography.fontSize.lg") } } }` (the mode `size` is registered in `modes`, with `default: "md"`).
+
+## Common mistakes
+
+The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
+
+### A ratio that is not a name
+
+```ts theme fails
+export default {
+  typography: { fontSize: { base: 16, scale: "major-thrid" } },
+};
+```
+
+```txt
+theme.ts: error[shape.wrong-form] typography.fontSize.scale: "major-thrid" is not a named ratio; did you mean "major-third"?
+```
+
+### A role that names a size the scale does not make
+
+```ts theme fails
+import { ref } from "@refractkit/core";
+
+export default {
+  typography: {
+    fontSize: { base: 16, scale: "major-third", title: ref("typography.fontSize.3xl") },
+  },
+};
+```
+
+```txt
+theme.ts: error[ref.unknown-token] typography.fontSize.title.ref: unknown token "typography.fontSize.3xl"; did you mean one of "typography.fontSize.xl", "typography.fontSize.2xl"?
+```
+
+## Next steps
+
+- [Colors](colors.md): One seed colour for a whole palette, and light and dark values.
+- [Layout](layout.md): Spacing, widths and a container from one base, on the same scale idea.
+- [Components](components.md): Use your sizes and text styles in a button, a card or a heading.
+- [Modes](modes.md): Change a size by density or by any mode of your own.
+
+### Reference
+
+- [CLI › check](../reference/cli.md#refract-check): `refract check --list=tokens typography` lists every type value with its variable.
+- [Config › CSS](../reference/config.md#css): Which variables a build keeps and how to keep chosen ones.
+- [DTCG import and export](../adapters/dtcg/export.md): Read and write these tokens from a design tool.
+- [Glossary](../start/glossary.md): Scale, mixin, mode and the other words this page uses.
