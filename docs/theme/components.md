@@ -98,22 +98,17 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-### The values of a declaration
+### Write the value of a declaration
 
-A value in `css` is one of these forms (the same forms every token takes, [Anatomy](anatomy.md#the-forms-of-a-value)):
+A value in `css` takes every form a token value takes ([Anatomy](anatomy.md#the-forms-of-a-value)): `ref()`, `tokens`, `{ var }`, `{ external }`. Three are specific to a declaration:
 
 | You write | It prints |
 | --- | --- |
 | `padding: 4` | `padding: 4px`: a number is px |
-| `padding: "1rem"` | the string as written |
-| `padding: ref("layout.spacing.sm")` | `var(--acme-spacing-sm)` |
 | `gap: local("gap")` | `var(--acme-card-gap)`: a variable of the component, set in `vars` |
-| ``margin: tokens`calc(-1 * ${ref("layout.spacing.sm")})` `` | `calc(-1 * var(--acme-spacing-sm))` |
-| `color: { var: "--os-accent", fallback: "#00f" }` | `var(--os-accent, #00f)` |
-| `background: { external: "colors.surface" }` | `var(--ds-color-surface)`, a variable another system prints |
 | `content: { literal: '"x"' }` | the text as written |
 
-A property takes one string, except `boxShadow`, `textShadow`, `backgroundImage`, `transition` and `animation`, which take a list. The key is camelCase (`paddingTop`, and `WebkitLineClamp` for a vendor prefix), and `"padding-top"` is an error that says so (`name.kebab-property`). A custom property is not a `css` key: declare it under the part's `vars` and read it with `local()` (`name.custom-property`). A variable that holds a bare number and is read by a length needs its unit, `gap: "4px"` (`value.unitless-var`).
+A property takes one string, or a list for the properties that repeat (`boxShadow`, `textShadow`, `backgroundImage`, `transition`, `animation`): `transition: ["color 1s", "opacity 2s"]` prints `transition: color 1s, opacity 2s`. The key is camelCase (`paddingTop`, and `WebkitLineClamp` for a vendor prefix), and `"padding-top"` is an error that says so (`name.kebab-property`). A custom property is not a `css` key: declare it under the part's `vars` and read it with `local()` (`name.custom-property`). A variable that holds a bare number and is read by a length needs its unit, `gap: "4px"` (`value.unitless-var`).
 
 ### Write a component of several parts
 
@@ -412,7 +407,7 @@ export default {
 }
 ```
 
-### The forms of an axis
+### Choose the form of an axis
 
 An axis is written in the form that fits what it does:
 
@@ -510,7 +505,7 @@ The base rules come first. Each width then prints the same pair of rules for its
 
 ### Style several parts from one choice
 
-Under an axis value, `parts` styles each part from one value. The root carries the attribute and the other parts read it from the root, unless the axis names another carrier with `$part` ([the forms of an axis](#the-forms-of-an-axis)).
+Under an axis value, `parts` styles each part from one value. The root carries the attribute and the other parts read it from the root, unless the axis names another carrier with `$part` ([the forms of an axis](#choose-the-form-of-an-axis)).
 
 ```ts theme
 import { ref } from "@refractkit/core";

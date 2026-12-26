@@ -222,6 +222,15 @@ describe("3. what is not written", () => {
     expect(existsSync(join(dir, "theme.json"))).toBe(false);
   });
 
+  it("S55 item 8: a { value, type } file (Style Dictionary, Tokens Studio) is refused: exit 1, nothing written", async () => {
+    const dir = project({ "legacy.tokens.json": JSON.stringify({ color: { red: { value: "#ff0000", type: "color" } } }) });
+    const r = await run(dir, "import", "legacy.tokens.json");
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("warning[import.legacy-format]");
+    expect(r.err).toContain("error[import.no-tokens]");
+    expect(existsSync(join(dir, "theme.json"))).toBe(false);
+  });
+
   it("a profile version 1 file fails with import.profile-version, saying refract migrate", async () => {
     const v1 = JSON.stringify({ $extensions: { "com.theme-registry.refract.profile": { version: 1 } }, color: { ink: { $type: "color", $value: "#111111" } } });
     const dir = project({ "old.tokens.json": v1 });

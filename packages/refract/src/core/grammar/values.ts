@@ -10,6 +10,7 @@ import type { PathSegment } from "../schema/path.js";
 import { CORE_FUNCTIONS } from "../core-registry.js";
 import type { ArgumentSpec, FunctionSpec, RangeSpec } from "../subsystem.js";
 import { name } from "./names.js";
+import { hasOwn } from "../is-obj.js";
 
 /** Where a theme comes from: only JSON reads `"{path}"` as a reference (Q248). */
 export type Source = "ts" | "json";
@@ -40,7 +41,7 @@ export function useFunctions(table: Readonly<Record<string, FunctionSpec>>): voi
 
 /** How a function's argument becomes the model's `derive`: `operand` is one value (`args: [base, operand]`), `params` an object of numbers, `candidates` a list or `{ candidates, method? }`. A function with no schema reads as `operand`. */
 export function deriveShape(fn: string): "operand" | "params" | "candidates" {
-  const form = Object.prototype.hasOwnProperty.call(KNOWN, fn) ? KNOWN[fn]!.argument?.form : undefined;
+  const form = hasOwn(KNOWN, fn) ? KNOWN[fn]!.argument?.form : undefined;
   return form === "keys" ? "params" : form === "candidates" ? "candidates" : "operand";
 }
 
@@ -133,7 +134,7 @@ const JOINERS: Readonly<Record<string, string>> = {
   transitionProperty: ", ", fontFamily: ", ", willChange: ", ",
 };
 const listFix = (v: readonly unknown[], property: PathSegment | undefined): string => {
-  const joiner = typeof property === "string" && Object.prototype.hasOwnProperty.call(JOINERS, property) ? JOINERS[property] : undefined;
+  const joiner = typeof property === "string" && hasOwn(JOINERS, property) ? JOINERS[property] : undefined;
   if (joiner === undefined) return `${typeof property === "string" ? `${property} takes` : "this property takes"} one string, not a list: write one string`;
   const joined = v.every((x) => typeof x === "string" || typeof x === "number") ? ` (${JSON.stringify(v.join(joiner))})` : "";
   return `write one string with the items joined by ${JSON.stringify(joiner)}${joined}; only boxShadow, textShadow, backgroundImage, transition and animation take a list`;

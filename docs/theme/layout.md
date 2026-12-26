@@ -303,7 +303,7 @@ export default {
 Also:
 
 - More container forms: `base` is `"fixed"` (steps through the breakpoint widths) or `"fluid"` (full width up to `maxWidth`) ([Values](../reference/values.md#values-layout-container-base)), `maxWidth: "none"` lifts a cap, and `direction` (`"row"` or `"column"`), `align` and `justify` make a flex bar.
-- <a id="rule-container-max-width"></a>A fluid container's `maxWidth` is a token or any length. A `fixed` container's is a breakpoint name or a px number (`maxWidth: "xl"`, `1200`), never a token: `maxWidth: ref("layout.sizes.page")` on a fixed container is an error (`build.structure-max-width`). A name that is both a breakpoint and a `sizes` step is refused for the same reason.
+- <a id="rule-container-max-width"></a>A fluid container's `maxWidth` is a token, any length, `none` or a breakpoint name; any other word is an error that names the declared breakpoints (`build.structure-max-width`). A `fixed` container's is a breakpoint name or a px number (`maxWidth: "xl"`, `1200`), never a token: `maxWidth: ref("layout.sizes.page")` on a fixed container is an error (`build.structure-max-width`). A name that is both a breakpoint and a `sizes` step is refused for the same reason.
 - A container that changes at a width: `when: [{ if: { at: "md" }, inset: 32 }]` prints a media rule that sets the inset from `md` up. A `when` entry cannot change a fixed container's `maxWidth`.
 
 <!-- level: team personas=3,4 -->

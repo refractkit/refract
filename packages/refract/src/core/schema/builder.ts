@@ -6,6 +6,7 @@ import type { Code } from "../messages/index.js";
 import type { PathSegment } from "./path.js";
 import { kebab } from "../names/index.js";
 import { nearest } from "./nearest.js";
+import { hasOwn } from "../is-obj.js";
 
 // Static types (63c): every node carries the TypeScript type of the data it accepts in a phantom field `__type`
 // (never set at runtime); `Infer<node>` reads it. The runtime `partial()` is the source of truth for a child theme;
@@ -178,7 +179,7 @@ export const isPlain = (v: unknown): v is Record<string, unknown> => {
   const proto: unknown = Object.getPrototypeOf(v);
   return proto === null || Object.getPrototypeOf(proto) === null;
 };
-const has = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
+const has = (o: object, k: string): boolean => hasOwn(o, k);
 export const show = (v: unknown): string => {
   if (typeof v === "string") return JSON.stringify(v);
   if (Array.isArray(v)) return "an array";

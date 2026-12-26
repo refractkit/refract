@@ -58,7 +58,7 @@ const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFin
 /** `{ literal: "text" }`: the escape every kind takes (Q574); the text prints as written. */
 export const escaped = (v: unknown): v is { literal: string } => isObj(v) && typeof v["literal"] === "string" && Object.keys(v).length === 1;
 /** The model's literal (`{ kind, value, unit?, from? }`). */
-type Typed = { kind: string; value?: unknown; unit?: string; text?: string; from?: "string" };
+type Typed = { kind: string; value?: unknown; unit?: string; text?: string; from?: "string" | "literal" };
 const typed = (v: unknown): Typed | undefined => (isObj(v) && typeof v["kind"] === "string" ? (v as unknown as Typed) : undefined);
 const passes = (node: { check: (v: unknown, p: never[], e: never[]) => void }, v: unknown): boolean => {
   const issues: never[] = [];
@@ -112,7 +112,7 @@ function lengthProblem(v: unknown, d: SubKindData | undefined, min?: number): Ki
   if (p.length) {
     const t = p.length;
     if (!isNum(t.value) || typeof t.unit !== "string" || !LENGTH_UNIT_SET.has(t.unit)) return { problem: `${q(t.value)}${t.unit ?? ""} is not a length`, fix: "write a number with a CSS length unit" };
-    return t.from !== "string" && min !== undefined && t.value < min ? MIN_ZERO(label, t.value) : undefined;
+    return t.from === undefined && min !== undefined && t.value < min ? MIN_ZERO(label, t.value) : undefined;
   }
   if (p.n !== undefined) return !isNum(p.n) ? { problem: `${q(p.n)} is not ${label}`, fix: "write a finite number" } : min !== undefined && p.n < min ? MIN_ZERO(label, p.n) : undefined;
   if (p.s !== undefined) {
@@ -175,7 +175,7 @@ export function printLength(v: unknown, s: PrintSettings = {}): string {
   if (typeof v === "string") return v;
   if (isNum(v)) return lengthText(v, s.unit === "em" ? "em" : "px", s);
   const t = typed(v);
-  if (t?.kind === "length" && isNum(t.value)) return t.from === "string" ? `${digits(t.value)}${t.unit ?? "px"}` : lengthText(t.value, t.unit ?? "px", s);
+  if (t?.kind === "length" && isNum(t.value)) return t.from !== undefined ? `${digits(t.value)}${t.unit ?? "px"}` : lengthText(t.value, t.unit ?? "px", s);
   if (t?.kind === "css" && typeof t.text === "string") return t.text;
   if (t?.kind === "string" && typeof t.value === "string") return t.value;
   throw new Error(`printLength: ${q(v)} is not a length`);

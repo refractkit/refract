@@ -117,6 +117,18 @@ describe("value-only token part (step 250)", () => {
     expect((await run(t, { modes: true })).doc.tokens["colors.c"].values).toBeUndefined();
   });
 
+  it("a breakpoint entry prints as `responsive`, its value resolved as the default is (S55 item 7)", async () => {
+    const t = { format: 2, breakpoints: { md: 768 }, layout: { spacing: { md: { base: 16, at: { md: 24 } } } }, colors: { ink: { base: "#111111", at: { md: "#222222" } } }, typography: { fontSize: { base: 16, big: { base: 16, at: { md: 18 } }, lit: { literal: "12px" } } } };
+    const { doc } = await run(t);
+    expect(doc.tokens["layout.spacing.md"]).toEqual({ value: { value: 16, unit: "px" }, responsive: [{ condition: { at: { min: "md" } }, value: { value: 24, unit: "px" } }] });
+    expect(doc.tokens["colors.ink"].responsive[0].value).toMatchObject({ colorSpace: "srgb", hex: "#222222" });
+    const big = doc.tokens["typography.fontSize.big"];
+    expect(big.responsive[0].value.unit).toBe(big.value.unit); // a rem slot answers in rem, both ways
+    expect(doc.tokens["typography.fontSize.lit"]).toEqual({ value: { value: 12, unit: "px" } });
+    const schema = JSON.parse(readFileSync("schema/theme.schema.json", "utf8")) as R;
+    expect(validateSchema(schema, doc)).toEqual([]);
+  });
+
   it("the schema refuses what the adapter never prints", async () => {
     const schema = JSON.parse(readFileSync("schema/theme.schema.json", "utf8")) as R;
     const good = (await run(theme(), { modes: true })).doc;

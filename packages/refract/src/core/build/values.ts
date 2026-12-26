@@ -67,11 +67,11 @@ const fnsOf = (e: Expr): string[] => {
   return fns;
 };
 
-/** A value as the model holds a computed one: a colour as its numeric value, a length without how it was written. */
+/** A value as the model holds a computed one: a colour as its numeric value, a length without how it was written (but `{ literal }`, which prints as written). */
 function computedOf(v: V | undefined): Computed | undefined {
   if (v === undefined) return undefined;
   if (v.kind === "colour" || v.kind === "color") return isColourValue(v.value) ? { kind: "color", value: v.value } : undefined;
-  return v.kind === "length" ? { kind: "length", value: v.value as number, unit: v.unit as never } : (v as Computed);
+  return v.kind === "length" ? { kind: "length", value: v.value as number, unit: v.unit as never, ...((v as { from?: string }).from === "literal" && { from: "literal" as const }) } : (v as Computed);
 }
 
 /** The modes of the combinations: the product of each mode's values, the last mode varying fastest. */

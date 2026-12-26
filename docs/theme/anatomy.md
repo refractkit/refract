@@ -116,37 +116,21 @@ The button reads four tokens, and prints them as variables, so a change to the b
 ## Variable names
 
 <a id="rule-variable-names"></a>
-A variable's name is `--<prefix>-<kind>-<rest>`, where the kind is the one Tailwind v4 uses for the same thing (`color`, `font`, `text`, `spacing`, `radius`), not the theme key's name, and the path below it follows in kebab case. Every key that prints a variable is in the table; `npx refract check --list=variables` lists the names a build printed, with the token each comes from.
+A variable's name is `--<prefix>-<kind>-<rest>`, where the kind is the one Tailwind v4 uses for the same thing (`color`, `font`, `text`, `spacing`, `radius`), not the theme key's name, and the path below it follows in kebab case. The table has the keys a beginner meets.
 
 | In `theme.ts` | Prints | Rule |
 | --- | --- | --- |
 | `colors.brand` | `--acme-color-brand` | `colors` is `color`; a shade adds its label (`--acme-color-brand-700`) |
 | `typography.fontFamily` | `--acme-font` | the family has no step |
 | `typography.fontSize` (the base) | `--acme-text` | `fontSize` is `text`; a step follows (`--acme-text-lg`) |
-| `typography.fontWeight.bold` | `--acme-font-weight-bold` | |
-| `typography.lineHeight.tight` | `--acme-leading-tight` | `lineHeight` is `leading` |
-| `typography.letterSpacing.wide` | `--acme-tracking-wide` | `letterSpacing` is `tracking` |
-| `typography.textTransform.caps` | `--acme-text-transform-caps` | |
+| `typography.lineHeight.tight` | `--acme-leading-tight` | `lineHeight` is `leading`, `letterSpacing` is `tracking` |
 | `layout.spacing` (the base) | `--acme-spacing` | a step follows (`--acme-spacing-md`) |
-| `layout.gutters.a` | `--acme-gutter-a` | `gutters` is `gutter` |
-| `layout.sizes.card` | `--acme-sizes-card` | |
-| `layout.aspectRatio.wide` | `--acme-aspect-wide` | `aspectRatio` is `aspect` |
-| `borders.radius.sm` | `--acme-radius-sm` | |
-| `borders.width.thin` | `--acme-border-width-thin` | |
-| `borders.style.solid` | `--acme-border-style-solid` | |
-| `borders.offset.a` | `--acme-outline-offset-a` | `offset` is `outline-offset` |
-| `effects.shadow.md` | `--acme-shadow-md` | |
-| `effects.opacity.dim` | `--acme-opacity-dim` | |
-| `effects.zIndex.top` | `--acme-z-top` | `zIndex` is `z` |
-| `effects.blur.soft` | `--acme-blur-soft` | |
-| `effects.gradient.g` | `--acme-gradient-g` | |
-| `animation.duration.fast` | `--acme-duration-fast` | |
-| `animation.delay.short` | `--acme-delay-short` | |
-| `animation.easing.out` | `--acme-ease-out` | `easing` is `ease` |
-| `animation.animations.f` | `--acme-animate-f` | `animations` is `animate` |
-| `animation.transitions.t` | `--acme-transition-t` | |
+| `borders.radius.sm` | `--acme-radius-sm` | `borders.offset` is `outline-offset`, `effects.zIndex` is `z` |
+| `animation.easing.out` | `--acme-ease-out` | `easing` is `ease`, `animations` is `animate` |
 | `components.card.parts.header` | class `acme-card-header` | `<prefix>-<component>-<part>`; the `root` part is just `acme-card` |
 | `components.card.axes.tone` | attribute `data-acme-card-tone` | `data-<prefix>-<component>-<axis>`, its values as written: `<article class="acme-card" data-acme-card-tone="muted">` |
+
+The other keys follow the same pattern, a kind and the path in kebab case. `npx refract check --list=variables` lists every name a build printed, with the token each comes from.
 
 <!-- level: start personas=1 -->
 ## Names
@@ -156,23 +140,21 @@ A name you choose (a colour, a step, a component, an axis, a mode) is letters, d
 ### Keep two names apart
 
 <a id="rule-names-clash"></a>
-Two names that print the same are a clash: `colors.brandHover` and the child `colors.brand.hover` both print `--acme-color-brand-hover`, and the build stops on the second. A name that looks like a width (`"700px"`) or holds a dot is refused (`name.invalid`).
+Two names that print the same are a clash: `colors.brandHover` and the child `colors.brand.hover` both print `--acme-color-brand-hover`, and the build stops on the second. A name with a dot is refused (`name.invalid`), and so is a breakpoint named like a width (`"700px"`).
 
 ### Avoid the reserved words
 
 <a id="rule-names-reserved"></a>
 Some words are keys of the grammar, so they cannot be names where a key could be read as one:
 
-| Where | Reserved |
+| Where | Examples |
 | --- | --- |
-| a token or a child in any domain | `base`, `default`, `modes`, `when`, `at`, `ladder`, `scale`, `live`, `unit`, `mixins`, and the value keys `ref`, `modifiers`, `join`, `external`, `var`, `local`, `literal` |
+| a token or a child in any domain | `base`, `default`, `modes`, `when`, `at`, `scale`, and the value keys `ref`, `join`, `var`, `local`, `literal` |
 | a colour token | `palette`, `step`, `harmony`; a child named `on` is the text colour |
-| a scale's own children | `ratio`, `px`, and `fluid` on a length |
-| an axis of a component | `theme`, `as`, `className`, `style`, `children`, `ref`, `key`, `overrides`, `instance` (they are props of a component's helper) |
-| a mode | `brand`, `theme` is the one you declare for light and dark; `brand` is the generated brand mode |
-| a mode's values list | `default` (the first value is the default) |
+| an axis of a component | `theme`, `as`, `className`, `style`, `children`, `ref`, `key` (props of a component's helper) |
+| a mode | `brand` (the generated brand mode) |
 
-`name.reserved` says which word and what to write instead (`colors.text`, `layout.spacing.md`).
+`name.reserved` lists every word the place keeps and says what to write instead (`colors.text`, `layout.spacing.md`).
 
 <!-- level: start personas=1 -->
 ## The forms of a value
@@ -200,7 +182,7 @@ A theme may be `theme.json`. It holds the same keys with four differences:
 
 | In TypeScript | In JSON |
 | --- | --- |
-| `format` may be left out | `"format": 2` is required, and written first |
+| `format` may be left out | `"format": 2` is required |
 | `ref("colors.brand")` | the string `"{colors.brand}"`; the same string in TypeScript is an error (`ref.alias-in-ts`) |
 | `alpha(…)`, ``tokens`…` ``, `local(…)`, the condition helpers | their data: `{ "ref": "colors.brand", "modifiers": [{ "alpha": 0.1 }] }`, `{ "join": [ … ] }`, `{ "local": "gap" }`, `{ "state": "hover" }` |
 | `extends: parent` (an import) | `"extends": "./parent.json"`, a path or a package ([Child themes](child-themes.md#name-the-parent-by-path-or-package)) |
@@ -230,7 +212,7 @@ A theme may be `theme.json`. It holds the same keys with four differences:
 }
 ```
 
-Without `format` the build stops with `shape.missing-key` and `--fix` adds it. The site shows every example in TS, JS and JSON tabs, and [Functions](../reference/functions.md) gives each function's JSON form. A JSON theme is checked as you type once the editor knows its `$schema` (next section).
+Without `format` the build stops with `shape.missing-key` and `--fix` adds it. The site shows every example in TS, JS and JSON tabs, and [Functions](../reference/functions.md) gives each function's JSON form. A JSON theme is checked as you type through its `$schema` (see [Settings](#settings)).
 
 <!-- level: advanced personas=5,6 -->
 ## Settings
@@ -244,7 +226,7 @@ Settings are keys that say how the file is read, not what the design is. `extend
 | `extends` | the parent of a [child theme](child-themes.md), which states only what it changes |
 | `format` | `2`, for a JSON theme |
 | `external` | the prefix of variables another system prints outside this theme, for a value that reads one (`{ external: "colors.surface" }`) |
-| `$schema` | in a JSON theme, `"$schema": "@refractkit/core/theme.schema.json"`: the file your editor checks the theme against, completing keys and flagging a wrong one before the build does |
+| `$schema` | in a JSON theme, the path of the schema your editor checks the theme against, `"$schema": "./node_modules/@refractkit/core/schema/theme.schema.json"`, completing keys and flagging a wrong one before the build does. |
 | `$description`, `$extensions` | notes on the theme, kept in the build's files (below); neither changes the CSS |
 
 ### Add a note to a token
@@ -263,6 +245,12 @@ export default {
 :root {
   --acme-color-brand: oklch(0.4479 0.1083 151.3277);
 }
+```
+
+The note is not in `theme.css`. It is in `css-data.json`, as the hover text of `--acme-color-brand`:
+
+```json
+{ "name": "--acme-color-brand", "description": { "kind": "markdown", "value": "the brand colour\n\n`colors.brand`\n\ndefault: `oklch(0.4479 0.1083 151.3277)`" } }
 ```
 
 ## Common mistakes

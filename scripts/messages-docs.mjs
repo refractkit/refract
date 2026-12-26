@@ -54,7 +54,7 @@ async function loadCodes() {
 /** The page text, or { problems }. */
 export async function buildPage(root = REPO) {
   const CODES = await loadCodes();
-  const { TEXT, PAGES, PACKAGE_AREAS, PACKAGE_TEXT } = await import(pathToFileURL(join(REPO, "scripts/messages-text.mjs")).href);
+  const { TEXT, PAGES, PACKAGE_AREAS, PACKAGE_TEXT, CORE_EXTRA, CORE_ALSO_LEVELS, NOT_CODES, TEMPLATES } = await import(pathToFileURL(join(REPO, "scripts/messages-text.mjs")).href);
   const problems = [];
   const cache = new Map();
   const anchors = (file) => {
@@ -78,37 +78,86 @@ export async function buildPage(root = REPO) {
     const a = anchors(file);
     if (a === null) problems.push(`the page of ${c} (docs/${file}) does not exist`);
     else if (hash && !a.has(hash)) problems.push(`the page of ${c} names #${hash}, which docs/${file} does not have`);
-    (rows[info.area] ??= []).push({ code: c, level: info.level, fixable: info.fixable, when, fix, link: `[${file.replace(/\.md$/, "").split("/").pop().replace(/-/g, " ")}](../${target})` });
+    (rows[info.area] ??= []).push({ code: c, level: [info.level, ...(CORE_ALSO_LEVELS[c] ?? [])].join(" or "), fixable: info.fixable, when, fix, link: `[${file.replace(/\.md$/, "").split("/").pop().replace(/-/g, " ")}](../${target})` });
   }
-  // the adapter packages' own codes: read from each package's source
-  const pkgRows = {};
+  // the codes the tools print: read from the sources
   const walk = (d, acc = []) => {
+    if (!existsSync(d)) return acc;
     for (const f of readdirSync(d)) {
       const p = join(d, f);
       if (statSync(p).isDirectory()) walk(p, acc);
-      else if (p.endsWith(".ts") && !p.endsWith(".d.ts")) acc.push(p);
+      else if (p.endsWith(".ts") && !p.endsWith(".d.ts") && !p.endsWith("codes.ts")) acc.push(p);
     }
     return acc;
   };
+  const textsOf = (dirs) => dirs.flatMap((d) => walk(join(REPO, d))).map((f) => [f, readFileSync(f, "utf8")]);
+  const LEVEL = { warn: "warning", note: "note", bad: "error" };
+  /** The levels a source gives a code: a `level:` of the object it is in, or the helper it is passed to (warn, note, bad). Empty when the source states none. */
+  const levelsIn = (texts, code) => {
+    const out = new Set();
+    const lit = new RegExp(`["'\\x60]${code.replace(/\./g, "\\.")}["'\\x60]`, "g");
+    for (const [, t] of texts)
+      for (const m of t.matchAll(lit)) {
+        const i = m.index;
+        const h = t.slice(Math.max(0, i - 14), i).match(/\b(warn|note|bad)\(\s*$/);
+        if (h) { out.add(LEVEL[h[1]]); continue; }
+        const l = t.slice(i, i + 700).match(/level\s*:\s*([^,}]*?(?:\?[^,}]*)?)\s*[,}]/);
+        if (l) for (const w of l[1].matchAll(/"(error|warning|note)"/g)) out.add(w[1]);
+      }
+    return out;
+  };
+  const same = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
+  const coreTexts = textsOf(["packages/refract/src"]);
+  const AREA_RE = [...Object.keys(AREA_TEXT), "import"].join("|");
+  // codes in the core sources that are not in the registry
+  const known = (c) => CODES[c] || PACKAGE_TEXT[c] || CORE_EXTRA[c] || NOT_CODES.includes(c);
+  const stray = new Set();
+  const coreFound = new Set();
+  for (const [, t] of coreTexts) for (const m of t.matchAll(new RegExp(`["'\\x60]((?:${AREA_RE})\\.[a-z0-9]+(?:-[a-z0-9]+)*)["'\\x60]`, "g"))) { coreFound.add(m[1]); if (!known(m[1])) stray.add(m[1]); }
+  for (const c of [...stray].sort()) problems.push(`the core prints ${c}, which is neither in the registry nor in CORE_EXTRA of scripts/messages-text.mjs (add a row; a code outside the registry is a library fault)`);
+  const checkRow = (c, t, texts, extra) => {
+    const [level, when, fix, key] = t;
+    if (!level || !when || !fix) problems.push(`the row of ${c} has no text`);
+    const want = new Set(level.split(" or "));
+    for (const w of want) if (!["error", "warning", "note"].includes(w)) problems.push(`the row of ${c} has the level "${w}"`);
+    const read = levelsIn(texts, c);
+    if (read.size > 0 && !same(read, want)) problems.push(`the row of ${c} says ${[...want].join(" or ")}, and the source says ${[...read].join(" or ")}`);
+    const target = PAGES[key];
+    if (!target) { problems.push(`the row of ${c} names the page key "${key}", which is not in PAGES`); return undefined; }
+    const [file, hash] = target.split("#");
+    const a = anchors(file);
+    if (a === null) problems.push(`the page of ${c} (docs/${file}) does not exist`);
+    else if (hash && !a.has(hash)) problems.push(`the page of ${c} names #${hash}, which docs/${file} does not have`);
+    return { code: c, level, when, fix, outside: extra, link: `[${file.replace(/\.md$/, "").split("/").pop().replace(/-/g, " ")}](../${target})` };
+  };
+  const pkgRows = {};
   for (const [prefix, area] of Object.entries(PACKAGE_AREAS)) {
-    const dir = join(REPO, area.dir);
+    const texts = textsOf([area.dir, ...(area.also ?? [])]);
     const found = new Set();
-    for (const f of walk(dir)) for (const m of readFileSync(f, "utf8").matchAll(new RegExp(`["'\\x60](${prefix}\\.[a-z0-9]+(?:-[a-z0-9]+)*)["'\\x60]`, "g"))) found.add(m[1]);
+    for (const [, t] of texts) for (const m of t.matchAll(new RegExp(`["'\\x60](${prefix}\\.[a-z0-9]+(?:-[a-z0-9]+)*)["'\\x60]`, "g"))) found.add(m[1]);
     for (const c of area.internal ?? []) found.delete(c);
-    for (const c of [...found].sort()) if (!PACKAGE_TEXT[c]) problems.push(`the code ${c} of ${area.package} has no row in scripts/messages-text.mjs`);
-    for (const c of Object.keys(PACKAGE_TEXT)) if (c.startsWith(prefix + ".") && !found.has(c)) problems.push(`scripts/messages-text.mjs has a row for ${c}, which ${area.dir} does not emit`);
-    for (const c of [...found].sort()) {
-      const t = PACKAGE_TEXT[c];
-      if (!t) continue;
-      const [level, when, fix, key] = t;
-      if (!level || !when || !fix) problems.push(`the row of ${c} has no text`);
-      const target = PAGES[key];
-      if (!target) { problems.push(`the row of ${c} names the page key "${key}", which is not in PAGES`); continue; }
-      const [file, hash] = target.split("#");
-      const a = anchors(file);
-      if (a === null) problems.push(`the page of ${c} (docs/${file}) does not exist`);
-      else if (hash && !a.has(hash)) problems.push(`the page of ${c} names #${hash}, which docs/${file} does not have`);
-      (pkgRows[prefix] ??= []).push({ code: c, level, when, fix, link: `[${file.replace(/\.md$/, "").split("/").pop().replace(/-/g, " ")}](../${target})` });
+    const templated = (c) => Object.keys(TEMPLATES).some((p) => c.startsWith(p));
+    for (const c of [...found].sort()) if (!PACKAGE_TEXT[c] && !CORE_EXTRA[c]) problems.push(`the code ${c} of ${area.package} has no row in scripts/messages-text.mjs`);
+    for (const c of Object.keys(PACKAGE_TEXT)) if (c.startsWith(prefix + ".") && !found.has(c) && !templated(c)) problems.push(`scripts/messages-text.mjs has a row for ${c}, which ${area.dir} does not emit`);
+    for (const c of [...new Set([...Object.keys(PACKAGE_TEXT).filter((x) => x.startsWith(prefix + ".")), ...Object.keys(CORE_EXTRA).filter((x) => x.startsWith(prefix + "."))])].sort()) {
+      const r = checkRow(c, PACKAGE_TEXT[c] ?? CORE_EXTRA[c], [...texts, ...(CORE_EXTRA[c] ? coreTexts : [])], Boolean(CORE_EXTRA[c]));
+      if (r) (pkgRows[prefix] ??= []).push(r);
+    }
+  }
+  // a package that builds codes from a template: each row has a call, each call has a row
+  for (const [prefix, tp] of Object.entries(TEMPLATES)) {
+    const src = readFileSync(join(REPO, tp.file), "utf8");
+    if (!src.includes(tp.needle)) problems.push(`${tp.file} no longer builds codes with ${tp.needle}…: update TEMPLATES in scripts/messages-text.mjs`);
+    const calls = new Set([...src.matchAll(tp.call)].map((m) => prefix + m[1]));
+    for (const c of calls) if (!PACKAGE_TEXT[c]) problems.push(`${tp.file} emits ${c}, which has no row in scripts/messages-text.mjs`);
+    for (const c of Object.keys(PACKAGE_TEXT)) if (c.startsWith(prefix) && !calls.has(c)) problems.push(`scripts/messages-text.mjs has a row for ${c}, which ${tp.file} does not emit`);
+  }
+  // the core's codes outside the registry: the cli ones go to the cli section
+  for (const c of Object.keys(CORE_EXTRA)) {
+    if (!coreFound.has(c)) problems.push(`scripts/messages-text.mjs has a row for ${c} in CORE_EXTRA, which packages/refract/src does not emit`);
+    if (c.startsWith("cli.")) {
+      const r = checkRow(c, CORE_EXTRA[c], coreTexts, true);
+      if (r) (rows.cli ??= []).push(r);
     }
   }
   if (problems.length) return { problems };
@@ -117,15 +166,19 @@ export async function buildPage(root = REPO) {
   const out = [];
   out.push("# Messages", "<!-- template: reference -->", "<!-- docs-check: values-ok the fix texts name values of keys that their own pages list -->", "");
   out.push("Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.", "");
-  out.push(`A message prints as \`theme.ts: error[shape.unknown-key] components.card: …\`: the file, the level, the code in brackets, the place, the problem, and a fix on the same line after a semicolon. This page lists all ${count + Object.values(PACKAGE_TEXT).length} codes: the ${count} of the core and the ${Object.values(PACKAGE_TEXT).length} the adapter packages print. A code is stable: you can write it in \`messages\` of the config to change its level, in a \`theme fails\` test, or in a search.`, "");
-  out.push("```ts theme", 'import type { RawThemeInput } from "@refractkit/core";', "", "export default {", '  colors: { brand: "#6d28d9" },', "} satisfies RawThemeInput;", "```", "");
-  out.push("The page is written from the library's registry, so a code that exists is on it. `--fix` marks the codes whose fix the command can write itself.", "");
+  const pkgTotal = Object.values(pkgRows).flat().length;
+  const cliOutside = (rows.cli ?? []).filter((r) => r.outside).length;
+  out.push(`A message prints as \`theme.ts: error[shape.unknown-key] colour: …\`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all ${count + cliOutside + pkgTotal} codes: ${count} of the core, ${cliOutside} more the command line prints, and ${pkgTotal} of the adapter and importer packages.`, "");
+  out.push("A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and only of those: an error stays an error, and the codes marked † and the codes of the packages (`css`, `dtcg`, `import`, `migrate`) are refused there today.", "");
+  out.push("```ts theme fails", "export default {", '  colour: { brand: "#6d28d9" },', "};", "```", "");
+  out.push("```txt", 'theme.ts: error[shape.unknown-key] colour: unknown key in the top level; did you mean "colors"?', "```", "");
+  out.push("The page is written from the library's registry and from the sources of the tools, so a code the tools print is on it. A `+fix` mark means the command can write the fix itself.", "");
   out.push("## Find it by task", "", "| You want to | Go to |", "| --- | --- |");
   out.push("| Find the code of a message you saw | [The areas](#the-areas) and the code in brackets |");
   out.push("| Change how serious a code is | [Key](#key), then [Config](config.md#change-a-messages-level) |");
   out.push("| Have the command fix it | [the `+fix` mark in the Level column](#key) |");
   out.push("");
-  out.push("## Key", "", "| Column | Meaning |", "| --- | --- |", "| Code | the area, a dot and the name; the area says which part of the build found it |", "| Level | `error` stops the build, `warning` and `note` do not; a `+fix` mark means `refract check --fix` writes the fix |", "| When it appears | the case that prints it |", "| The fix | what to write instead |", "| Learn it | the page that teaches the feature |", "");
+  out.push("## Key", "", "| Column | Meaning |", "| --- | --- |", "| Code | the area, a dot and the name; the area says which part of the build found it |", "| Level | `error` stops the build, `warning` and `note` do not; a `+fix` mark means `refract check --fix` writes the fix; two levels (`warning or note`) mean the code is printed at both, by the case the next column names; † means the core prints the code but its registry does not list it, so `messages` cannot set it |", "| When it appears | the case that prints it |", "| The fix | what to write instead |", "| Learn it | the page that teaches the feature |", "");
   out.push("## The areas", "");
   out.push("| Area | What it covers | Codes |", "| --- | --- | --- |");
   for (const area of Object.keys(AREA_TEXT)) if (rows[area]) out.push(`| [${area}](#${area}-${slug(AREA_TEXT[area])}) | ${AREA_TEXT[area]} | ${rows[area].length} |`);
@@ -134,12 +187,12 @@ export async function buildPage(root = REPO) {
   for (const area of Object.keys(AREA_TEXT)) {
     if (!rows[area]) continue;
     out.push(`## ${area}: ${AREA_TEXT[area]}`, "", "| Code | Level | When it appears | The fix | Learn it |", "| --- | --- | --- | --- | --- |");
-    for (const r of rows[area]) out.push(`| <a id="${r.code}"></a>\`${r.code}\` | ${r.level}${r.fixable ? " +fix" : ""} | ${esc(r.when)} | ${esc(r.fix)} | ${r.link} |`);
+    for (const r of rows[area]) out.push(`| <a id="${r.code}"></a>\`${r.code}\` | ${r.level}${r.fixable ? " +fix" : ""}${r.outside ? " †" : ""} | ${esc(r.when)} | ${esc(r.fix)} | ${r.link} |`);
     out.push("");
   }
   for (const [prefix, area] of Object.entries(PACKAGE_AREAS)) {
-    out.push(`## ${prefix}: ${area.title}`, "", `Printed by \`${area.package}\`.`, "", "| Code | Level | When it appears | The fix | Learn it |", "| --- | --- | --- | --- | --- |");
-    for (const r of pkgRows[prefix]) out.push(`| <a id="${r.code}"></a>\`${r.code}\` | ${r.level} | ${esc(r.when)} | ${esc(r.fix)} | ${r.link} |`);
+    out.push(`## ${prefix}: ${area.title}`, "", `Printed by \`${area.package}\`${prefix === "import" ? " and by the command `refract import`" : ""}. \`messages\` in the config cannot set these codes today.`, "", "| Code | Level | When it appears | The fix | Learn it |", "| --- | --- | --- | --- | --- |");
+    for (const r of pkgRows[prefix]) out.push(`| <a id="${r.code}"></a>\`${r.code}\` | ${r.level}${r.outside ? " †" : ""} | ${esc(r.when)} | ${esc(r.fix)} | ${r.link} |`);
     out.push("");
   }
   out.push("## Next steps", "", "- [Config](config.md): Change the level of a code in `messages`.", "- [Command line](cli.md): Read the messages as lines or as JSON.", "- [Anatomy](../theme/anatomy.md): The shape every theme has.", "");

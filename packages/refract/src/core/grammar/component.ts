@@ -137,8 +137,8 @@ const element = def("Element", () =>
   ),
 );
 
-/** The pseudo-elements a `pseudo` block may name (Q400): a closed list. */
-export const PSEUDOS = ["before", "after", "placeholder", "selection", "marker", "backdrop", "file-selector-button", "first-line", "first-letter", "range-thumb", "range-track"] as const;
+/** The pseudo-elements a `pseudo` block may name (Q400): a closed list. A range's thumb and track are not: each browser names them differently (`::-webkit-slider-thumb`, `::-moz-range-thumb`), so one rule cannot hold both; write them as `globals.elements` keys. */
+export const PSEUDOS = ["before", "after", "placeholder", "selection", "marker", "backdrop", "file-selector-button", "first-line", "first-letter"] as const;
 const pseudoKey = str({
   what: "a pseudo-element name",
   pattern: new RegExp(`^(?:${PSEUDOS.join("|")})$`),
@@ -150,11 +150,12 @@ const pseudoKey = str({
       if (v !== bare) return { problem: `${w} is a selector; a pseudo block is named without colons`, fix: `write ${JSON.stringify(hit)}` };
       return { problem: `pseudo names are written as the CSS prints them: ${w}`, fix: `write ${JSON.stringify(hit)}` };
     }
+    if (/^range-(thumb|track)$/.test(bare)) return { problem: `${w} needs one selector per browser, which cannot share a rule`, fix: "use globals.elements keys: ::-webkit-slider-thumb and ::-moz-range-thumb (the track has a pair too)" };
     return { problem: `${w} is not a pseudo-element Refract styles`, fix: `write one of ${PSEUDOS.join(", ")}` };
   },
 });
 
-/** Pseudo blocks: in a component (a part, a component mixin) their `when` takes `axis`; in a foundation mixin it doesn't (Q403). The 11 names are keys (they complete); any other key gets the near-miss text. */
+/** Pseudo blocks: in a component (a part, a component mixin) their `when` takes `axis`; in a foundation mixin it doesn't (Q403). The names are keys (they complete); any other key gets the near-miss text. */
 const pseudoOf = (place: ConditionPlace) =>
   memo((s) =>
     def(`Pseudo${place.global ? "Global" : ""}${place.component ? "" : "NoAxis"}`, () => {

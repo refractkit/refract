@@ -20,7 +20,7 @@ import type { Message } from "./messages/index.js";
 import type { Code } from "./messages/codes.js";
 import { bool, choice, nearest, nil, obj, oneOf, opt } from "./schema/builder.js";
 import type { AnyNode, Case, DefNode, IssueText, Path, Prop } from "./schema/builder.js";
-import { isObj } from "./is-obj.js";
+import { hasOwn, isObj } from "./is-obj.js";
 
 /** A problem with a value, in the words of a message: what is wrong and what to write. */
 export interface KindProblem {
@@ -596,8 +596,8 @@ export function defineSubsystem<const K extends string, const S extends Schema>(
 
 /** The entry of a kind: the subsystem's own, then core's base kinds. An unknown kind is a programming error, found when the grammar is composed. */
 export function kindOf(sub: Subsystem, kind: string, where: string): KindSpec {
-  const own = sub.kinds && Object.prototype.hasOwnProperty.call(sub.kinds, kind) ? sub.kinds[kind] : undefined;
-  const found = own ?? (Object.prototype.hasOwnProperty.call(BASE_KINDS, kind) ? BASE_KINDS[kind as keyof typeof BASE_KINDS] : undefined);
+  const own = sub.kinds && hasOwn(sub.kinds, kind) ? sub.kinds[kind] : undefined;
+  const found = own ?? (hasOwn(BASE_KINDS, kind) ? BASE_KINDS[kind as keyof typeof BASE_KINDS] : undefined);
   if (found) return found;
   const near = nearest(kind, [...Object.keys(sub.kinds ?? {}), ...Object.keys(BASE_KINDS)]);
   throw new Error(`${where}: unknown kind ${JSON.stringify(kind)}${near ? ` (did you mean ${JSON.stringify(near)}?)` : ""}; declare it in the subsystem's kinds, or use one of core's: ${Object.keys(BASE_KINDS).join(", ")}`);

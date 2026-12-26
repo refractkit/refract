@@ -103,6 +103,15 @@ describe("2. the read set, on a small theme", () => {
     // the model the build returns never holds the set
     expect(r.model!.context.tokens).toBeUndefined();
   });
+  it("the manifest follows the trim: a token left out says trimmed (its variable is not in the sheet) (S55 item 6)", async () => {
+    const { r } = await run({ files: 1, vars: [] });
+    const t = JSON.parse(r.files["manifest.json"] as string).tokens as Record<string, { variable: string | null; trimmed?: true }>;
+    expect(t["colors.ink"]).toEqual({ variable: varOf("colors.ink"), kind: "color" });
+    expect(t["colors.unused"]).toEqual({ variable: varOf("colors.unused"), kind: "color", trimmed: true });
+    // a build that trims nothing marks nothing
+    const all = await run(undefined);
+    expect(Object.values(JSON.parse(all.r.files["manifest.json"] as string).tokens as Record<string, object>).some((x) => "trimmed" in x)).toBe(false);
+  });
   it("a scanned name keeps its token", async () => {
     const { r, seen } = await run({ files: 1, vars: [varOf("colors.scanned")] });
     expect(seen[seen.length - 1]!.has("colors.scanned")).toBe(true);

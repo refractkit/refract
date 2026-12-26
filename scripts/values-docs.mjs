@@ -444,8 +444,6 @@ const PSEUDO_TEXT = {
   "file-selector-button": "the button of a file input",
   "first-line": "the first line of a block of text",
   "first-letter": "the first letter of a block of text",
-  "range-thumb": "the handle of a range input",
-  "range-track": "the track of a range input",
 };
 
 /** The pseudo-element names of the `pseudo` key, from the library's closed list. */

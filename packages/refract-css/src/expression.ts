@@ -40,7 +40,7 @@ export function literalText(v: TypedValue, n?: Names): string {
     if (n !== undefined && typeof x.value === "object") return n.core.spell(v as never, "oklch");
     if (typeof x.value === "string") return x.value;
   }
-  if (x.kind === "length") return n?.unit === "rem" && x.unit === "px" ? `${rounded((x.value as number) / n.rootSize)}rem` : `${digits(x.value as number)}${x.unit ?? "px"}`;
+  if (x.kind === "length") return n?.unit === "rem" && x.unit === "px" && (x as { from?: string }).from !== "literal" ? `${rounded((x.value as number) / n.rootSize)}rem` : `${digits(x.value as number)}${x.unit ?? "px"}`;
   if (x.kind === "number") return digits(x.value as number);
   if (typeof x.value === "string") return x.value;
   throw new NoForm(`a ${x.kind} literal has no CSS text here`);
@@ -124,8 +124,12 @@ export function exprText(e: Expr, n: Names): string {
           throw new NoForm(`the derivation ${e.fn}() has no CSS expression form here yet`);
       }
     }
-    case "struct":
-      throw new NoForm(`a ${e.valueKind} value is printed by its kind, not as an expression`);
+    case "struct": {
+      // a list in a declaration (`transition: ["color 1s", "opacity 2s"]`, `backgroundImage: [ref(…), "url(x.png)"]`): its layers, comma-joined
+      const flat = e.layers.map((l) => l["value"]);
+      if (flat.length > 0 && e.layers.every((l, i) => Object.keys(l).length === 1 && flat[i] !== undefined)) return flat.map((x) => go(x!)).join(", ");
+      throw new NoForm(`a list of objects (a ${e.valueKind} value) has no CSS text in a declaration; write each layer as text or a reference`);
+    }
     default:
       throw new NoForm(`a ${(e as { kind: string }).kind} expression has no CSS text here`);
   }

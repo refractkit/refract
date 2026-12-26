@@ -23,7 +23,7 @@ export type LengthUnit =
 /** A value with its kind (ADR 0008 decision 3; ADR 0010 decision 10). The last member is a subsystem kind registered through the `kinds` hook. */
 export type TypedValue =
   /** `from: "string"`: the length was written as a string (`"9999px"`, `"1.5rem"`): it prints as written, where only a bare number converts to the slot's unit (ADR 0002 d6, Q361, Q632). A scale step derived from it keeps the flag. */
-  | { readonly kind: "length"; readonly value: number; readonly unit: LengthUnit; readonly from?: "string" }
+  | { readonly kind: "length"; readonly value: number; readonly unit: LengthUnit; readonly from?: "string" | "literal" }
   | { readonly kind: "number"; readonly value: number }
   /** `"#rrggbb"` or `"rgb(r g b / a)"`, resolved and mapped by the build. */
   | { readonly kind: "color"; readonly value: string }
