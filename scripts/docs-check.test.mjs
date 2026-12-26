@@ -532,6 +532,27 @@ describe("docs:check page template and previews (step 270)", () => {
     const many = check(CONCEPT({ part: "<!-- level: start personas=1 -->\n## Part\n\ntext\n\n<!-- level: start personas=1 -->\n## Two\n\ntext\n\n", glance: "## At a glance\n\n| You write | You get | Level |\n| --- | --- | --- |\n| `a` | [one](#part) | Start |\n| `b` | [two](#two) | Start |\n\n" }));
     assert.equal(many.code, 0, many.out);
   });
+  it("a reference page needs a purpose line, a key table, a task table that links its entries and Next steps", () => {
+    const REF = (over = {}) => ({
+      "reference/r.md": Object.values({
+        head: "# R\n<!-- template: reference -->\n\nWhat it holds.\n\n" + fence("txt", "r --x") + "\n",
+        table: "| Key | What |\n| --- | --- |\n| `x` | [x](#x) |\n\n",
+        task: "## Find it by task\n\n| You want to | Entry |\n| --- | --- |\n| do x | [x](#x) |\n| do y | [y](#x) |\n\n",
+        entry: "## x\n\ntext\n\n",
+        next: "## Next steps\n\n- [A](../start/a.md): why go to A.\n- [B](../start/a.md): why go to B.\n",
+        ...over,
+      }).join(""),
+      "start/a.md": "# A\n",
+    });
+    assert.equal(check(REF()).code, 0, check(REF()).out);
+    const miss = (over, text) => { const r = check(REF(over)); assert.equal(r.code, 1, text); assert.ok(r.out.includes(text), `${text}\n${r.out}`); };
+    miss({ task: "" }, "Find it by task");
+    miss({ task: "## Find it by task\n\n| You want to | Entry |\n| --- | --- |\n| do x | nowhere |\n\n" }, "links each task");
+    miss({ table: "" }, "key table");
+    miss({ task: "## Find it by task\n\n| You want to | Entry |\n| --- | --- |\n| do x | [x](#x) |\n| do y | [y](#x) |\n| do z | nowhere |\n\n" }, "this row has no #anchor link");
+    miss({ next: "" }, "ends with");
+    miss({ next: "## Next steps\n\n- [A](../start/a.md): why.\n" }, "2 to 4 pages");
+  });
   it("a callout is Note, Warning, Not built yet or Good to know", () => {
     const r = check(CONCEPT({ part: "<!-- level: start personas=1 -->\n## Part\n\n> **Tip:** text\n\n" }));
     assert.equal(r.code, 1);

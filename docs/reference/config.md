@@ -1,14 +1,7 @@
 # Config
+<!-- template: reference -->
 
 Every key of `refract.config.ts`: what it takes, its default, what it does, and the options of each adapter. The tables below are written from the config's own source, so they cannot say anything the build does not. For when a setting is worth making and which level of a project it belongs to, read [Build config](../theme/build-config.md); this page is the lookup.
-
-## Writing the file
-
-<a id="rule-config-when"></a>
-You need no config for one theme printed to CSS: every key has a default, and `refract init` writes a config only when a choice needs one (a prefix your package name cannot give, another adapter). Add the file when you want to change a key below.
-
-<a id="rule-config-file"></a>
-The file sits next to `package.json`, as `refract.config.ts`, `refract.config.js` or `refract.config.json`. It is plain data: the default export is an object. In TypeScript, write `satisfies RefractConfig` so the editor completes the keys and a wrong one is an error before you build. Node runs the file without a build step, so it uses erasable syntax only (no enums, no namespaces). A JSON config can name the published schema in `$schema` for the same hover text in the editor.
 
 The JSON and DTCG adapters are their own packages, so this example needs `npm install -D @refractkit/json @refractkit/dtcg` (the `css` adapter is `@refractkit/css`; the table under [Adapters](#adapters) names each package).
 
@@ -23,6 +16,32 @@ export default {
   messages: { "value.mapped-count": "off" },
 } satisfies RefractConfig;
 ```
+
+## Find a key by task
+
+| You want to | Key | Entry |
+| --- | --- | --- |
+| change the prefix of every class and variable | `prefix` | [Top-level keys](#rule-config-top) |
+| print into another folder, or under another import alias | `out`, `alias` | [Top-level keys](#rule-config-top) |
+| build more than one theme, or a child of a base | `themes` | [Theme entries](#rule-config-entry) |
+| add a theme's include files | `include` on a theme entry | [Theme entries](#rule-config-entry) |
+| print JSON, DTCG or another adapter beside the CSS | `adapters` | [Adapters](#rule-config-adapters) |
+| print the CSS twice, two ways | `adapters` with a `name` each | [Keys of every adapter](#rule-config-shared) |
+| print a CSS file per component | `files: "components"` on the `css` instance | [CSS](#rule-config-css) |
+| keep every token in the CSS, or only the ones the app reads | `tokens` on the `css` instance, `content` | [CSS](#rule-config-css) |
+| accept that an adapter does not print something | `skip` | [Keys of every adapter](#rule-config-skip) |
+| fail the build when the CSS is too big | `budget` | [Set a size budget](#rule-config-budget) |
+| silence or raise one message | `messages` | [Change a message's level](#rule-config-messages) |
+| ship the output as a package | `link`, `package` | [Top-level keys](#rule-config-top) |
+| write a DTCG file Refract can read back | `profile` on the `dtcg` instance | [DTCG](#rule-config-dtcg) |
+
+## Writing the file
+
+<a id="rule-config-when"></a>
+You need no config for one theme printed to CSS: every key has a default, and `refract init` writes a config only when a choice needs one (a prefix your package name cannot give, another adapter). Add the file when you want to change a key below.
+
+<a id="rule-config-file"></a>
+The file sits next to `package.json`, as `refract.config.ts`, `refract.config.js` or `refract.config.json`. It is plain data: the default export is an object. In TypeScript, write `satisfies RefractConfig` so the editor completes the keys and a wrong one is an error before you build. Node runs the file without a build step, so it uses erasable syntax only (no enums, no namespaces). A JSON config can name the published schema in `$schema` for the same hover text in the editor.
 
 <a id="rule-config-checked"></a>
 `refract build` reads the config first. A key outside the tables is an error that names the nearest key; a value of the wrong shape says what it expects. The build collects every problem of the file in one pass.
@@ -54,6 +73,19 @@ Every key is optional. With no `themes`, the build uses the first of `theme.ts`,
 | `strictTokens` | `boolean` | `true` | Type ref() as the generated token paths only, so an unknown path is a TypeScript error. |
 <!-- /config-docs -->
 
+### Change a message's level
+
+<a id="rule-config-messages"></a>
+`messages` maps a message code to `off`, `note`, `warning` or `error`; a code that is an error cannot be lowered. With `messages: { "value.mapped-count": "off" }` the note about colours mapped into sRGB is no longer printed, and the count at the end of `refract check` has one note fewer than without the key. A theme entry's `messages` wins over the top-level one.
+
+```ts config
+import type { RefractConfig } from "@refractkit/core/config";
+
+export default {
+  messages: { "value.mapped-count": "off" },
+} satisfies RefractConfig;
+```
+
 ## Theme entries
 
 <a id="rule-config-entry"></a>
@@ -79,6 +111,16 @@ Every key is optional. With no `themes`, the build uses the first of `theme.ts`,
 
 <a id="rule-config-budget"></a>
 `budget` sets size limits for the output. A budget over its limit is a warning; with `strict: true` it fails the build.
+
+```ts config
+import type { RefractConfig } from "@refractkit/core/config";
+
+export default {
+  budget: { css: "1kB" },
+} satisfies RefractConfig;
+```
+
+For the 2.9 kB theme of the [CLI](cli.md) page this prints `theme.ts: warning[build.budget] config.budget.css in theme: css prints 2,943 B of CSS in theme.css and the component files, 1,943 B over 1kB; the costliest are layer refract.tokens (1,611 B), …`; with `strict: true` the same message is an error and the run exits 1.
 
 <!-- config-docs: budget -->
 | Key | Values | Default | What it does |
@@ -185,7 +227,7 @@ export default {
 <a id="rule-config-notbuilt"></a>
 `scss`, `styled-components` and `react-native` are not built in 0.2.0 (`swift` and `kotlin` are further out). Their option lists are fixed already, so a config written for them checks today (the table under [Adapters](#adapters) lists them); an instance does not print until its adapter is built.
 
-## Next
+## Next steps
 
 - [Build config](../theme/build-config.md): when each setting is worth making.
 - [Adapters](../adapters/how-adapters-work.md): what each adapter prints and how you use it.
