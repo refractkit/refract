@@ -376,6 +376,31 @@ describe("6. review fixes (Q768-Q773)", () => {
     }
   });
 
+  it("review of step 289: `refract help <command>` prints that command's help", async () => {
+    const dir = project({ "theme.json": THEME });
+    expect((await run(dir, "help", "build")).out).toContain("usage: refract build");
+    expect((await run(dir, "help", "init")).out).toContain("usage: refract init");
+  });
+
+  it("H1: a package.json the build did not write is left alone, with a note when it lacks type module; out: . is refused", async () => {
+    const dir = project({ "refract.config.json": JSON.stringify({ adapters: ["css"], out: "gen" }), "theme.json": THEME, "package.json": '{"name":"app"}', "gen/package.json": '{"name":"mine","main":"x.js"}' });
+    const r = await run(dir, "build", "--json");
+    expect(r.code).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, "gen", "package.json"), "utf8"))).toEqual({ name: "mine", main: "x.js" });
+    expect(envelope(r.out)["messages"].some((m: { code: string; fix: string }) => m.code === "build.package-json-kept" && m.fix.includes('"type": "module"'))).toBe(true);
+    // the build's own package.json is rewritten without a note, and one that already says type module needs none
+    const own = project({ "refract.config.json": JSON.stringify({ adapters: ["css"] }), "theme.json": THEME, "package.json": '{"name":"app"}' });
+    expect((await run(own, "build")).code).toBe(0);
+    expect(JSON.parse(readFileSync(join(own, "refract", "package.json"), "utf8"))).toEqual({ type: "module" });
+    const second = envelope((await run(own, "build", "--json")).out);
+    expect(second["messages"].some((m: { code: string }) => m.code === "build.package-json-kept")).toBe(false);
+    const root = project({ "refract.config.json": JSON.stringify({ adapters: ["css"], out: "." }), "theme.json": THEME, "package.json": '{"name":"app","dependencies":{"a":"1"}}' });
+    const x = await run(root, "build", "--json");
+    expect(x.code).toBeGreaterThan(0);
+    expect(envelope(x.out)["messages"].some((m: { code: string }) => m.code === "config.out-project-root")).toBe(true);
+    expect(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).dependencies).toEqual({ a: "1" });
+  });
+
   it("Q772: the summary names every theme's folder", async () => {
     const config = JSON.stringify({ themes: [{ name: "a", theme: "./a.json" }, { name: "b", theme: "./b.json" }], adapters: ["css"] });
     const dir = project({ "refract.config.json": config, "a.json": THEME, "b.json": THEME, "package.json": '{"name":"app"}' });

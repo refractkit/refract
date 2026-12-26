@@ -605,6 +605,30 @@ describe("1g3. a watch whose output is redirected into the project (step 289)", 
   });
 });
 
+describe("1g4. a watch piped through tee into the project (review of step 289, M1)", () => {
+  it("build --watch 2>&1 | tee watch.log does not rebuild on its own log; a real edit still does", async () => {
+    const dir = project(base());
+    const log = join(dir, "watch.log");
+    const p = spawn("sh", ["-c", `exec 2>&1; "${process.execPath}" "${BIN}" build --watch | tee watch.log`], { cwd: dir, stdio: "ignore", detached: true });
+    const lines = (): string[] => (existsSync(log) ? readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("[refract]")) : []);
+    try {
+      await until(() => lines().length >= 2, 8000);
+      await new Promise((r) => setTimeout(r, 1500));
+      expect(lines().filter((l) => /changed/.test(l))).toEqual([]);
+      writeFileSync(join(dir, "theme.json"), theme("#222222"));
+      await until(() => lines().some((l) => l.includes("theme.json changed")), 8000);
+      await new Promise((r) => setTimeout(r, 1500));
+      expect(lines().filter((l) => /changed/.test(l))).toHaveLength(1);
+    } finally {
+      try {
+        process.kill(-p.pid!, "SIGKILL");
+      } catch {
+        // gone
+      }
+    }
+  });
+});
+
 describe("1f. the writes", () => {
   it("a file keeps its mode, and a rebuild leaves no temporary file behind", async () => {
     const dir = project(base());

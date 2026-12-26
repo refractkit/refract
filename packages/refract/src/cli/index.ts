@@ -179,7 +179,8 @@ Detects the project, installs the core and the CSS adapter, writes theme.ts, wir
   --adapter <name> the adapter to wire: css (default) or json
   --theme [folder] monorepo: wire the theme package (default packages/ui)
   --app <folder>   monorepo: wire an app (repeatable)
-${OPT_JSON}`,
+  --json           one JSON envelope on stdout
+`,
 };
 
 const msg = (code: "cli.usage" | "cli.internal" | "cli.not-yet", problem: string, fix: string, level: Message["level"] = "error"): Message => ({ code, level, path: "", problem, fix });
@@ -201,6 +202,8 @@ interface WatchRun {
   byOutput: Record<string, number>;
   /** The themes with an error, and how many errors each has. */
   errors: Record<string, number>;
+  /** Only files the content scan read changed (see `RunInfo.scanOnly`). */
+  scanOnly?: boolean;
 }
 interface Run {
   json: boolean;
@@ -284,6 +287,8 @@ function finish(r: Run, code: number, messages: Message[], result?: unknown, sum
   }
   const c = counts(messages);
   const w = r.watch;
+  // a run that only a scanned text file (a log, a note) started, and that changes nothing, says nothing: what it would print is written to that file again
+  if (w?.scanOnly === true && code === 0 && Object.keys(w.byOutput).length === 0 && messages.every((m) => m.level === "note")) return code;
   if (r.json) {
     const envelope = { refract: VERSION, command: r.command, ...(w !== undefined && { seq: w.seq, trigger: w.trigger }), ok: code === 0, counts: c, messages: messages.filter((m) => !m.code.startsWith("project.")), findings: messages.filter((m) => m.code.startsWith("project.")), ...(result !== undefined && code <= 1 && { result }) };
     r.out.stdout.write(`${JSON.stringify(envelope)}\n`);
@@ -446,6 +451,20 @@ const removeTypes = (dir: string, rel: string): void => {
   }
   removeFile(dir, rel);
 };
+/** The `package.json` the build adds beside its `.js` files is the build's own only when the ledger lists it: one that is already there and is not listed is the project's, and is left as it is (R37). */
+function keepOwnPackageJson(cwd: string, dir: string, theme: ResolvedTheme, files: Record<string, string | Uint8Array>, ledger: ReadonlySet<string>, messages: Message[]): void {
+  if (theme.packageDir !== undefined || files["package.json"] === undefined || ledger.has("package.json")) return;
+  const file = join(dir, "package.json");
+  if (!existsSync(file)) return;
+  delete files["package.json"];
+  let typed = false;
+  try {
+    typed = (JSON.parse(readFileSync(file, "utf8")) as { type?: unknown }).type === "module";
+  } catch {
+    // not JSON: left as it is too
+  }
+  if (!typed) messages.push({ code: "build.package-json-kept", level: "note", path: "", problem: `${relative(cwd, file).split(sep).join("/") || "package.json"} is yours and says no "type": "module", so Node may warn when it loads the .js files here`, fix: 'add "type": "module" to it, or write out: a folder of its own' });
+}
 const readLedger = (dir: string): Set<string> => {
   try {
     // only paths inside the folder: a ledger someone edited never reaches a file outside it
@@ -681,7 +700,7 @@ function watchDeps(r: Run, flags: BuildFlags): WatchDeps {
       // each run loads the config and the themes in a fresh worker, and the project files it loaded are sources
       const loader = startLoader(cwd);
       sources.load = loader.load;
-      r.watch = { seq: info.seq, trigger: info.trigger.map((t) => (isAbsolute(t) ? relative(cwd, t).split(sep).join("/") : t)), t0: performance.now(), byOutput: {}, errors: {} };
+      r.watch = { seq: info.seq, trigger: info.trigger.map((t) => (isAbsolute(t) ? relative(cwd, t).split(sep).join("/") : t)), t0: performance.now(), byOutput: {}, errors: {}, ...(info.scanOnly === true && { scanOnly: true }) };
       try {
         const code = await buildOnce(r, flags, { readable: true, keepOnError: info.seq > 1, sources, sweep: info.seq === 1 });
         for (const [f, h] of loader.loaded) {
@@ -792,6 +811,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
         const placed = packageFiles(result, rc, t, { ...(partial && { instances: only.instances, keep: before }), ...(existing !== undefined && { existing }) });
         messages.push(...placed.messages);
         files = placed.files;
+        keepOwnPackageJson(cwd, dir, t, files, before, messages);
       }
       placedBy.set(t.name, Object.keys(files));
       const manifest = files["manifest.json"];
@@ -868,6 +888,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     const existing = theme.package === undefined || theme.linked ? undefined : readJson(join(dir, "package.json"));
     const placed = declared !== undefined ? { files: declared, messages: [] } : packageFiles(result, rc, theme, { ...(partial && { instances: only.instances, keep: before }), ...(existing !== undefined && { existing }) });
     messages.push(...placed.messages);
+    keepOwnPackageJson(cwd, dir, theme, placed.files, before, messages);
     placedBy.set(theme.name, Object.keys(placed.files));
     if (ctx.check === true) {
       const c = checkFolder({ cwd, dir, files: placed.files, ledger: before, partial, strict: flags.strict, hasErrors: (errorsBy[theme.name] ?? 0) > 0 });
@@ -1057,6 +1078,10 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
     if (style !== undefined) r.style = style;
   }
   try {
+    if (command === "help" && rest[0] !== undefined && (CORE_COMMANDS.includes(rest[0]))) {
+      o.stdout.write(rest[0] === "import" ? IMPORT_HELP : rest[0] === "export" ? EXPORT_HELP : COMMAND_HELP[rest[0]] ?? HELP);
+      return 0;
+    }
     if (command === undefined || command === "--help" || command === "-h" || command === "help") {
       o.stdout.write(HELP);
       return 0;

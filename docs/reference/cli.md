@@ -223,7 +223,7 @@ theme that builds it, since a scoped child has no output of its own.
 
 <a id="rule-build-watch"></a>
 `--watch`: rebuild when the theme, the config, a file they read or an include changes. An invalid theme logs its
-messages and keeps the last output; the next valid change shows. A rewrite of the same content writes nothing, and so does a log you redirect into the project (`refract build --watch > watch.log`): the watch never rebuilds on its own output.
+messages and keeps the last output; the next valid change shows. A rewrite of the same content writes nothing, and so does a log you redirect into the project (`refract build --watch > watch.log`): the watch ignores the file its own output goes to. A run that only a text file of the content scan started, and that changes nothing, prints nothing, so a log piped through `tee` into the project does not loop either.
 `--watch` with `--check` is a usage error.
 
 <a id="rule-build-check"></a>

@@ -5,7 +5,7 @@
 The **SCSS adapter** for [refract](https://www.npmjs.com/package/@theme-registry/refract) — emits Sass
 `$variables` + classes.
 
-**Docs, live playground & API:** <https://refractkit.com>
+**Docs, live playground & API:** <https://refractkit.com/0.1/>
 
 ```bash
 npm install @theme-registry/refract @theme-registry/refract-scss
@@ -20,6 +20,6 @@ theme.scss;   // $variables + classes
 ```
 
 Options: `inline`, `indent`, `prefix`, cascade `@layer`. Peer-depends on `@theme-registry/refract`.
-See the [SCSS adapter docs](https://refractkit.com/adapters/scss.html).
+See the [SCSS adapter docs](https://refractkit.com/0.1/adapters/scss.html).
 
 MIT © Petyo Stoyanov

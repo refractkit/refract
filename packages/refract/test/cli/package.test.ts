@@ -71,6 +71,14 @@ describe("the folder and the package", () => {
       for (const f of js) expect(imports(readFileSync(join(dir, ...at, f), "utf8")), `${at.join("/")}/${f}`).toEqual([]);
     }
   });
+  it("M5: extends <package>/raw on an installed package built without raw.js says it has no raw theme", async () => {
+    const dir = project({ "package.json": '{"name":"@acme/app"}' });
+    mkdirSync(join(dir, "node_modules", "@acme", "kit"), { recursive: true });
+    writeFileSync(join(dir, "node_modules", "@acme", "kit", "package.json"), JSON.stringify({ name: "@acme/kit", exports: { ".": "./index.js" } }));
+    const { makeLoad } = await import("../../src/cli/extends-loader");
+    await expect(makeLoad(dir)({ kind: "package", name: "@acme/kit/raw" })).rejects.toThrow(/@acme\/kit has no raw theme.*raw: true/);
+    await expect(makeLoad(dir)({ kind: "package", name: "@acme/nothere/raw" })).rejects.toThrow(/is not installed/);
+  });
   it("raw: true writes raw.js in an app build; raw: false leaves it out of a package; a child theme extending ./theme.ts is unaffected", async () => {
     const app = project({ "refract.config.json": JSON.stringify({ adapters: ["css"], raw: true }), "theme.json": JSON.stringify(THEME), "package.json": '{"name":"@acme/app"}' });
     expect((await run(app, "build")).code).toBe(0);

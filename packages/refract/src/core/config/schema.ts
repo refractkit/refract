@@ -16,6 +16,8 @@ const list = (xs: readonly string[]): string => xs.join(", ");
 
 // ---- messages (Q499): `{ <code>: "off" | "note" | "warning" | "error" }`
 
+/** The areas of the codes that packages print, not core: their messages can not be set from `messages` yet. */
+const PACKAGE_AREAS: readonly string[] = ["css", "dtcg", "migrate", "import"];
 const LEVEL_RANK = { off: 0, note: 1, warning: 2, error: 3 } as const;
 const MESSAGE_LEVELS = ["off", "note", "warning", "error"] as const;
 
@@ -24,6 +26,11 @@ const messageRules = (v: Record<string, unknown>): RefineIssue[] => {
   const out: RefineIssue[] = [];
   for (const [k, level] of Object.entries(v)) {
     const area = k.slice(0, k.indexOf("."));
+    // the codes an installed package prints (css, dtcg, migrate, the importers' import.*) are not in core's registry: they cannot be set yet (R50: configurable in 0.2.x)
+    if (PACKAGE_AREAS.includes(area) && !hasOwn(CODES, k)) {
+      out.push({ path: [k], text: { problem: `${k} is a message of an installed package, and the config cannot set the level of those yet`, fix: "it arrives in 0.2.x; until then the message prints at its own level", code: "config.message-package" } });
+      continue;
+    }
     if (!(AREAS as readonly string[]).includes(area)) {
       out.push({ path: [k], text: { problem: `"${k}" starts with "${area}", which is not a message area`, fix: `write a code of an area: ${list(AREAS)}`, code: "config.message-code" } });
       continue;

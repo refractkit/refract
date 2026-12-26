@@ -268,6 +268,7 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
       const packaged = link !== undefined || pkg !== undefined;
       // `out` written at the top wins; with a package (or a link) and none written the default is `theme/out`, the package at `<out>/manifest`.
       const out = normalizeFolder((r["out"] as string | undefined) ?? (w["out"] as string | undefined) ?? (packaged ? "theme/out" : D.out!));
+      if (!packaged && out === ".") add("config.out-project-root", r["out"] !== undefined ? ["themes", i, "out"] : ["out"], "out is the project folder: the build would write its files, and a package.json, over yours", 'write a folder of its own: out: "refract"');
       return {
         ...base,
         out,
@@ -281,6 +282,7 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
     // The alias is never taken from `package`: the package is the name it is published under, the alias the name this project imports the folder by.
     const pkg = r["package"] as string | undefined;
     const out = normalizeFolder((r["out"] as string | undefined) ?? `./refract-${name}`);
+    if (!pkg && out === ".") add("config.out-project-root", ["themes", i, "out"], "out is the project folder: the build would write its files, and a package.json, over yours", `write a folder of its own: out: "refract-${name}"`);
     return {
       ...base,
       out,

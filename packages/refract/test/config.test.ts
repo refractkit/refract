@@ -302,6 +302,10 @@ describe("5. messages (Q499)", () => {
     const m = checkConfig({ messages: { "shape.near-kye": "off" } });
     expect(m).toMatchObject([{ code: "config.message-unknown", level: "warning", fix: 'did you mean "shape.near-key"?' }]);
   });
+  it("R50: a code an installed package prints is a note that it cannot be set yet, not a spelling warning", () => {
+    for (const k of ["css.something", "dtcg.something", "migrate.something", "import.summary"]) expect(checkConfig({ messages: { [k]: "off" } }), k).toMatchObject([{ code: "config.message-package", level: "note" }]);
+    expect(codes(checkConfig({ messages: { "import.failed": "error" } }))).toEqual([]); // registered in core
+  });
   it("a code registered as an error can't be lowered", () => {
     const m = checkConfig({ messages: { "ref.unknown-token": "warning" } });
     expect(m).toMatchObject([{ code: "config.message-level", path: "messages[\"ref.unknown-token\"]".replace(/\[.*\]/, '["ref.unknown-token"]') }]);

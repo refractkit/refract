@@ -13,11 +13,12 @@ import { createRequire } from "node:module";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "../build.js";
+import { effectiveLevels } from "../core/build/levels.js";
 import type { Message } from "../config.js";
 import { importers, matchesPattern, packageDir } from "./commands.js";
 import type { ImporterEntry } from "./commands.js";
 import { makeLoad } from "./extends-loader.js";
-import { CONFIG_FILES } from "./config.js";
+import { CONFIG_FILES, loadConfig } from "./config.js";
 import { entryOf, nativeImport } from "./project.js";
 
 /** What `import` needs from the bin: the messages-and-summary printer, and the core's package name for the TS form. */
@@ -329,8 +330,8 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   if (present(outPath) && !flags.force) return hooks.finish(2, [usage(`${out} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another file")]);
 
   // the default name sits where build looks for the theme: a second theme file there fails the next build (config.two-files)
-  if (flags.out === undefined) {
-    const other = ["theme.ts", "theme.js", "theme.json"].find((n) => n !== basename(outPath) && present(resolve(cwd, n)));
+  if (["theme.ts", "theme.js", "theme.json"].includes(basename(outPath))) {
+    const other = ["theme.ts", "theme.js", "theme.json"].find((n) => n !== basename(outPath) && present(resolve(dirname(outPath), n)));
     if (other !== undefined) return hooks.finish(2, [usage(`${other} is already here: ${out} beside it makes the next build fail with config.two-files`, `write --out <another file>, for example --out imported/theme.json, then add it to themes in refract.config.ts; or move ${other} away first`)]);
   }
 
@@ -370,6 +371,10 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
       messages.push({ code: "import.failed", level: "error", path: "", problem: `the raw theme ${found.name} returned could not be checked: ${e instanceof Error ? e.message : String(e)}`, fix: "report it to the importer's authors" });
     }
   }
+  // the config's `messages` levels apply to import's codes as they do to a build's (a registered import.* code can be lowered or switched off)
+  const cfg = CONFIG_FILES.some((f) => existsSync(join(root, f))) ? ((await loadConfig(root)).config as { messages?: Record<string, "off" | "error" | "warning" | "note">; themes?: unknown } | undefined) : undefined;
+  const levels = cfg?.messages;
+  if (levels !== undefined) messages.splice(0, messages.length, ...effectiveLevels(messages, levels));
   const shownMessages = hooks.json ? messages : messages.filter((m) => m.code !== "import.pinned");
   const info = { input: shown, kind: found.kind, package: found.name, ...(result.pins !== undefined && { pins: result.pins }) };
   if (messages.some((m) => m.level === "error")) return hooks.finish(1, shownMessages, info);
@@ -394,12 +399,12 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   } catch (e) {
     return hooks.finish(1, [{ code: "cli.write-failed", level: "error", path: "", problem: `${out} could not be written: ${e instanceof Error ? e.message : String(e)}`, fix: "check the folder's permissions, or write --out <path>" }]);
   }
-  if (!inside(realpathSync(root), realpathSync(dirname(outPath)))) shownMessages.push({ code: "import.outside-project", level: "note", path: "", problem: `${out} is outside the project folder (${shownPath(cwd, root)})`, file: out });
+  if (!inside(realpathSync(root), realpathSync(dirname(outPath)))) shownMessages.push(...effectiveLevels([{ code: "import.outside-project", level: "note", path: "", problem: `${out} is outside the project folder (${shownPath(cwd, root)})`, file: out }], levels ?? {}));
   const lines = [`wrote ${out} (${written[0]!.bytes} bytes) from ${shown} with ${found.name}; the raw theme is yours from here on`];
   for (const w of written.slice(1)) lines.push(`wrote ${w.file} (${w.bytes} bytes)`);
   for (const p of result.pins ?? []) lines.push(`pinned ${p.path} (${p.cell}): ${p.old} -> ${p.new}; to unpin: ${p.unpin}`);
   const own = basename(outPath) === `theme.${format}` && dirname(outPath) === cwd;
-  lines.push(own ? "next: refract build reads it as it is" : `next: add it to refract.config.ts: themes: [{ name: "main", theme: ${JSON.stringify(`./${out}`)} }]`);
+  lines.push(own && cfg?.themes === undefined ? "next: refract build reads it as it is" : `next: add it to refract.config.ts: themes: [{ name: "main", theme: ${JSON.stringify(`./${out}`)} }]`);
   if (children.length > 0) {
     lines.push("and these themes, each beside it:");
     children.forEach(([name, c], i) => lines.push(`  { name: ${JSON.stringify(name)}, route: ${JSON.stringify(c.route)}${c.selector !== undefined ? `, selector: ${JSON.stringify(c.selector)}` : ""}, theme: ${JSON.stringify(`./${written[i + 1]!.file}`)} },`));

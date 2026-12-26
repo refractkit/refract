@@ -1,7 +1,7 @@
 # What every build writes
 <!-- template: reference -->
 
-Whatever adapters a build prints, it also writes the same few files: the manifest, the raw theme, the diagnostics and the token types.
+Whatever adapters a build prints, it also writes the same few files: the manifest, the diagnostics, the token types and a `package.json` (the raw theme too, with `package` or `link`).
 
 They belong to the build, not to an adapter, so they exist even when the only adapter is JSON or DTCG, and a tool reads one contract whatever was printed. This page lists them and then reads `manifest.json` key by key; the files of one adapter are on its own pages, and [How adapters work](how-adapters-work.md) shows the whole folder.
 
@@ -26,8 +26,9 @@ One file is written outside the folder: `theme.tokens.d.ts`, the types of the th
 <a id="rule-file-raw"></a>
 `raw.js` and `raw.d.ts`: the raw theme the folder was built from, so an app can `extends` it. They are written with `package` or `link`; an app build leaves them out unless the config says `raw: true`, and `raw: false` leaves them out of a package.
 
+<a id="rule-file-package"></a>
 <a id="rule-file-package-json"></a>
-`package.json`: `{ "type": "module" }`, so Node reads the folder's `.js` files as modules and prints no `MODULE_TYPELESS_PACKAGE_JSON` warning. With `package` or `link` it is the package's own.
+`package.json`: written whenever the build writes `.js` files. It is `{ "type": "module" }`, so Node reads them as modules and prints no `MODULE_TYPELESS_PACKAGE_JSON` warning. With `link` or `package` set in the config it is the whole package.json of the package the folder is. A `package.json` that is already there and is not in `.refract-files` is yours: the build leaves it and prints a note when it lacks `"type": "module"`.
 
 <a id="rule-file-diagnostics"></a>
 `diagnostics.json`: what the contract leaves out: the rules each part and token owner has (`rules`), and the parts, axis
@@ -35,9 +36,6 @@ values and utilities that have none (`noRules`). It holds no selectors. It is fo
 
 <a id="rule-file-ledger"></a>
 `.refract-files`: the list of the files the last build wrote, one path a line.
-
-<a id="rule-file-package"></a>
-`package.json`: only when `link` or `package` is set in the config, which makes the folder a package.
 
 <a id="rule-file-schemas"></a>
 `@refractkit/core` exports the JSON Schemas of `manifest.json` and `diagnostics.json`, versioned and unversioned:

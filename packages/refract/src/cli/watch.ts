@@ -139,6 +139,8 @@ export interface Watcher {
 export interface RunInfo {
   seq: number;
   trigger: string[];
+  /** Every file that triggered the run was read only by the content scan (not the theme, the config, an include or a module): a run that then changes nothing prints nothing, so a log piped into the project (`| tee watch.log`) cannot feed the loop. */
+  scanOnly?: boolean;
 }
 export interface LoopDeps {
   cwd: string;
@@ -310,7 +312,8 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
         const trig = [...pending];
         pending.clear();
         seq++;
-        await d.rebuild(mine, { seq, trigger: trig.length > 0 ? trig : seq === 1 ? ["start"] : [] });
+        const scanOnly = trig.length > 0 && trig.every((f) => sources.fromScan.has(f) && !CANDIDATES.some((c) => resolve(d.cwd, c) === f));
+        await d.rebuild(mine, { seq, trigger: trig.length > 0 ? trig : seq === 1 ? ["start"] : [], ...(scanOnly && { scanOnly }) });
         sources = mine;
         inflight = undefined;
         if (!stopping) sync();
