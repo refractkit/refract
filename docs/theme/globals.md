@@ -1,128 +1,123 @@
 # Globals
+<!-- template: concept -->
 
-Globals are the rules of your theme that sit on plain elements, not on parts: a reset, the page colour, the look of links and headings, a focus ring on everything. Each one prints as an ordinary CSS rule on a tag or a selector (`body`, `a`, `h1`), so a page with no classes at all still looks right. You need this page when plain HTML should follow the theme, which is nearly always. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+The rules of your theme that sit on plain elements: a reset, the page colours, the look of links and headings, a focus ring on everything.
 
-| Level | For | You get |
-| --- | --- | --- |
-| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | a reset, one element, and the page colours |
-| Generated | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | none: the reset already reads your type scale |
-| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | a dark page, states on a link, text styles on headings, any selector |
-| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | headings from hand-set sizes, an element with choices, widths and print, a brand |
+Each one prints as an ordinary CSS rule on a tag or a selector (`body`, `a`, `h1`) and reads your tokens, so a page with no classes at all still follows the theme, and a plain `<h1>` is sized from your type scale instead of by hand.
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+**Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
 
-<!-- level: start personas=1 -->
-## Start
-
-You turn on what you want and write the rest by hand.
-
-### The reset
-
-`reset: true` prints a small reset: borders, margins and padding at zero, a box model that includes the border, images that fit their box. It also sets your headings. They take their sizes from your type scale, from the top: `h1` is the largest step, and `h4` to `h6` are the base step, so none is ever smaller than body text. All of them are bold. The other values are `"normalize"` and `"preflight"`, which are the other two familiar sets, and `false`. Headings need a generated scale, as below: a theme with a hand-set `fontSize` and no `scale`, such as the one `init` writes, gets the reset with no heading sizes and a `build.reset-headings` warning. Give it a `scale`, or size the headings yourself ([Advanced](#headings-without-generated-sizes)).
+## Quick start
 
 ```ts theme
+import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
   typography: {
     fontSize: { base: 16, scale: "major-third" },
   },
-  globals: { reset: true },
+  colors: { text: "#111827", surface: "#ffffff" },
+  globals: {
+    // box model, margins, images that fit; headings from the scale
+    reset: true,
+
+    // the page's text and background
+    themeSurface: { color: ref("colors.text"), background: ref("colors.surface") },
+  },
 } satisfies RawThemeInput;
 ```
 
-The reset's rules are written with `:where()`, so their specificity is zero and any CSS of yours wins over them.
-
-```css output
-:where(h1, h2, h3, h4, h5, h6) {
-  font-size: inherit;
-  font-weight: 700;
-}
-
-:where(ul, ol) {
-  list-style: none;
-}
-
-:where(img, picture, video, canvas, svg) {
-  display: block;
-  max-width: 100%;
-}
-
-:where(h1) {
-  font-size: var(--acme-text-2xl);
-}
-
-:where(h2) {
-  font-size: var(--acme-text-xl);
-}
-
-:where(h3) {
-  font-size: var(--acme-text-lg);
-}
+```html preview
+<h1>A page with no classes</h1>
+<h2>Sized from the scale</h2>
+<p>Headings sized from your scale, text and background from the theme.</p>
 ```
 
-### One element
+Put each example in your `theme.ts`; the CSS under it is what the build prints.
 
-`elements` maps a selector to the rules of that element. Its `css` is camelCase properties, and a value reads a token with `ref()`. This one sets the page's font and line height from your typography.
+> **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
-```ts theme
+## At a glance
+
+| You write | You get | Level |
+| --- | --- | --- |
+| `reset: true` | [a reset, and headings sized from your scale](#the-reset) | Start |
+| `fontSize` without a `scale` | [headings sized by mixins you write](#size-the-headings-yourself) | Start |
+| `reducedMotion: true` | [one rule for visitors who ask for less motion](#less-motion-for-visitors-who-ask) | Start |
+| `themeSurface` | [the page's text and background colour](#the-page-colours) | Start |
+| `elements: { body }` | [a rule on any tag or selector](#rules-on-plain-elements) | Start |
+| `"*"`, `"article p"` | [rules on any selector](#match-any-selector) | Start |
+| `a: { states }` | [hover and focus on a link](#style-a-link-with-its-states) | Team |
+| `h1: { use }` | [text styles on headings](#use-text-styles-on-headings) | Team |
+| `themeSurface` and a pair | [a dark page, and a dark panel inside a light one](#a-dark-page-and-a-dark-panel) | Team |
+| `a: { axes }` | [an element with choices](#give-an-element-choices) | Advanced |
+| `when` on an element | [a rule from a width up, or for print](#change-an-element-from-a-width-or-for-print) | Advanced |
+| `"::selection"`, `pseudo` | [a pseudo-element](#style-a-pseudo-element) | Advanced |
+| `themeSurface` and a brand | [a brand that repaints the page](#repaint-the-page-in-a-brand) | Advanced |
+
+Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+
+<!-- level: start personas=1 -->
+## The reset
+
+`reset: true` prints a small reset: borders, margins and padding at zero, a box model that includes the border, images that fit their box. The other values are `"normalize"` and `"preflight"`, the other two familiar sets, and `false`. Its rules are written with `:where()`, so their specificity is zero and any CSS of yours wins over them.
+
+### Size the headings from your scale
+
+The reset also sets your headings, from the top of your type scale: `h1` is the largest step, and `h4` to `h6` are the base step, so none is ever smaller than body text. All of them are bold. The Quick start does this; its `h3` rule is `font-size: var(--acme-text-lg)`.
+
+Headings need a generated scale. A theme with a hand-set `fontSize` and no `scale`, such as the one `init` writes, gets the reset with no heading sizes and a `build.reset-headings` warning. Give it a `scale`, or size the headings yourself, as below.
+
+### Size the headings yourself
+
+A theme written from a design file often has hand-set sizes and no `scale`. The reset then has no steps to give the headings, so each heading takes its size from a mixin you write. The warning stays until all six headings have a size; here `h4` to `h6` have none, so it is kept. The reset still sets every heading to bold, from your `bold` weight if you have one.
+
+```ts theme expect=build.reset-headings
 import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
   typography: {
-    fontFamily: { base: "Inter, ui-sans-serif, system-ui, sans-serif" },
-    lineHeight: { base: 1.5 },
+    fontSize: { sm: 14, md: 16, lg: 20, xl: 28, "2xl": 36 },
+    fontWeight: { base: 400, bold: 700 },
+    mixins: {
+      h1: { css: { fontSize: ref("typography.fontSize.2xl") } },
+      h2: { css: { fontSize: ref("typography.fontSize.xl") } },
+      h3: { css: { fontSize: ref("typography.fontSize.lg") } },
+    },
   },
   globals: {
+    reset: true,
     elements: {
-      body: {
-        css: {
-          fontFamily: ref("typography.fontFamily"),
-          lineHeight: ref("typography.lineHeight"),
-        },
-      },
+      h1: { use: ["typography.mixins.h1"] },
+      h2: { use: ["typography.mixins.h2"] },
+      h3: { use: ["typography.mixins.h3"] },
     },
   },
 } satisfies RawThemeInput;
 ```
 
 ```css output
-body {
-  font-family: var(--acme-font);
-  line-height: var(--acme-leading);
+h1 {
+  font-size: var(--acme-text-2xl);
+}
+
+h2 {
+  font-size: var(--acme-text-xl);
+}
+
+h3 {
+  font-size: var(--acme-text-lg);
 }
 ```
 
-### The page colours
+<!-- level: start personas=1 -->
+## The page colours
 
-`themeSurface` paints the page: the text colour and the background, from two colour tokens. It is opt-in, so a theme that does not want a page colour sets none.
+`themeSurface` paints the page: the text colour and the background, from two colour tokens, as in the Quick start. It is opt-in, so a theme that does not want a page colour sets none. The rule prints on `:root`.
 
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: { text: "#111827", surface: "#ffffff" },
-  globals: {
-    themeSurface: { color: ref("colors.text"), background: ref("colors.surface") },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  color: var(--acme-color-text);
-  background-color: var(--acme-color-surface);
-}
-```
-
-<!-- level: team personas=3,4 -->
-## Team
-
-The theme says how plain elements look in each condition: dark, hovered, focused, a heading, a link.
-
-### A dark page, and a dark panel
+### A dark page and a dark panel
 
 Give the two colours a light value and a dark one, as a [pair](../start/glossary.md#rule-glossary-pair), and the page follows the visitor's theme. The surface rule prints on the root, on every element that carries the theme attribute, and on every part that fixes the theme with `sets`, so a dark panel inside a light page paints itself dark.
 
@@ -154,7 +149,84 @@ export default {
 <div class="acme-panel">Dark, inside a light page.</div>
 ```
 
-### States on a link
+### Repaint the page in a brand
+
+A [brand](brands.md) sets values only. The surface rule also prints on every brand's scope element, so a brand that re-values the colours repaints its own section, text and background, with no rule of its own: the brand writes its values and nothing else, and this is the only rule that paints them. A link reads its colours by `ref()`, so it follows the brand too.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { text: "#111827", surface: "#ffffff", link: { base: "#2563eb", hover: "#1d4ed8" } },
+  globals: {
+    themeSurface: { color: ref("colors.text"), background: ref("colors.surface") },
+    elements: {
+      a: { css: { color: ref("colors.link"), textDecoration: "underline" }, states: { hover: { css: { color: ref("colors.link.hover") } } } },
+    },
+  },
+  brands: {
+    ocean: { colors: { text: "#0c4a6e", surface: "#e0f2fe", link: { base: "#0369a1", hover: "#075985" } } },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root,
+[data-acme-brand] {
+  color: var(--acme-color-text);
+  background-color: var(--acme-color-surface);
+}
+```
+
+```html
+<section data-acme-brand="ocean">Ocean text on an ocean background, and an ocean link.</section>
+```
+
+<!-- level: start personas=1 -->
+## Less motion for visitors who ask
+
+`globals: { reducedMotion: true }` prints one rule that takes every animation in Refract's layers to almost nothing for visitors whose system asks for less motion; your own unlayered CSS is not touched ([Animation](animation.md#less-motion-for-everyone-who-asks)). `"scoped"` prints it inside the theme's root only, for a theme added to an existing app.
+
+<!-- level: start personas=1 -->
+## Rules on plain elements
+
+`elements` maps a selector to the rules of that element. Its `css` is camelCase properties, and a value reads a token with `ref()`. A [child theme](child-themes.md) states only the values it changes, such as one declaration of one element, and everything else of the element stays.
+
+### Style one element
+
+This one sets the page's font and line height from your typography.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  typography: {
+    fontFamily: { base: "Inter, ui-sans-serif, system-ui, sans-serif" },
+    lineHeight: { base: 1.5 },
+  },
+  globals: {
+    elements: {
+      body: {
+        css: {
+          fontFamily: ref("typography.fontFamily"),
+          lineHeight: ref("typography.lineHeight"),
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+body {
+  font-family: var(--acme-font);
+  line-height: var(--acme-leading);
+}
+```
+
+### Style a link with its states
 
 An element has the same `states` group as a part: `hover`, `focusVisible` and the rest, in camelCase. The build prints the selector, and puts the hover rule under `@media (hover: hover)`, so a tap leaves no hover behind.
 
@@ -198,7 +270,7 @@ a:where(:focus-visible) {
 }
 ```
 
-### Text styles on headings
+### Use text styles on headings
 
 An element takes a [mixin](../start/glossary.md#rule-glossary-mixin) with `use`, so headings and body text read the text styles you named in [Typography](typography.md#text-styles-you-reuse). The element's `use` wins over the reset's size for the same property, and the element's own `css` wins over its mixins: `h2` asks for the regular weight where the heading style is semibold. A property the mixin does not set keeps the reset's value, as `h3` would keep its size.
 
@@ -255,9 +327,9 @@ p {
 }
 ```
 
-### Any selector
+### Match any selector
 
-The key of an element is any CSS selector list: tags, `*`, `:root`, attribute selectors, descendants. A state key on `*` gives every element a focus ring, and the ring is a mixin, so a component can use the same one. Write the state as a key, never as `a:hover` in the selector.
+The key of an element is any CSS selector list: tags, `*`, `:root`, attribute selectors, descendants. A state key on `*` gives every element a focus ring, and the ring is a mixin, so a component can use the same one. Write the state as a key, never as `a:hover` in the selector: the build warns (`shape.selector-state`) and names the state key to write.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -303,55 +375,48 @@ input[type="checkbox"] {
 }
 ```
 
-<!-- level: advanced personas=5,6 -->
-## Advanced
+### Change an element from a width or for print
 
-Headings can come from sizes you set by hand, an element can offer choices, a rule can follow the width or the printed page, and a brand can repaint the page.
+An element takes `when` entries like a part: `at` holds from a [breakpoint](breakpoints.md) up, and `env` is a condition of the visitor's setting or output, such as `print`. The first sets a larger size from `md`, and the second hides the navigation on paper. `env: "reduced-motion"` beats the floor on that element, and `forced-colors` is the other one. A `mode` condition works the same way, such as a dimmer image in dark; prefer a token pair where a token can hold the difference, because a condition prints a variable and the build notes it.
 
-### Headings without generated sizes
-
-A theme written from a design file often has hand-set sizes and no `scale`. The reset then has no steps to give the headings, so it sets none: the build warns of it (`build.reset-headings`), and each heading takes its size from a mixin you write. The warning stays until all six headings have a size; here `h4` to `h6` have none, so it is kept. The reset still sets every heading to bold, from your `bold` weight if you have one.
-
-```ts theme expect=build.reset-headings
+```ts theme
 import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  typography: {
-    fontSize: { sm: 14, md: 16, lg: 20, xl: 28, "2xl": 36 },
-    fontWeight: { base: 400, bold: 700 },
-    mixins: {
-      h1: { css: { fontSize: ref("typography.fontSize.2xl") } },
-      h2: { css: { fontSize: ref("typography.fontSize.xl") } },
-      h3: { css: { fontSize: ref("typography.fontSize.lg") } },
-    },
-  },
+  breakpoints: { md: 768 },
+  typography: { fontSize: { base: 16, scale: "major-third" } },
   globals: {
-    reset: true,
     elements: {
-      h1: { use: ["typography.mixins.h1"] },
-      h2: { use: ["typography.mixins.h2"] },
-      h3: { use: ["typography.mixins.h3"] },
+      p: {
+        css: { fontSize: ref("typography.fontSize.md") },
+        when: [{ if: { at: "md" }, css: { fontSize: ref("typography.fontSize.lg") } }],
+      },
+      nav: { when: [{ if: { env: "print" }, css: { display: "none" } }] },
     },
   },
 } satisfies RawThemeInput;
 ```
 
 ```css output
-h1 {
-  font-size: var(--acme-text-2xl);
+p {
+  font-size: var(--acme-text-md);
 }
 
-h2 {
-  font-size: var(--acme-text-xl);
+@media (width >= 768px) {
+  p {
+    font-size: var(--acme-text-lg);
+  }
 }
 
-h3 {
-  font-size: var(--acme-text-lg);
+@media print {
+  nav {
+    display: none;
+  }
 }
 ```
 
-### An element with choices
+### Give an element choices
 
 `name` and `axes` give an element alternatives that markup picks with an attribute, as a component has. The attribute is `data-<prefix>-<name>-<axis>`. The first value of an axis is the default, in force when the attribute is missing; the others hold their own `css` and `states`.
 
@@ -398,97 +463,48 @@ a:where([data-acme-link-kind="subtle"]) {
 <a href="/docs" data-acme-link-kind="subtle">Docs</a>
 ```
 
-### A width, and the printed page
+### Style a pseudo-element
 
-An element takes `when` entries like a part: `at` holds from a [breakpoint](breakpoints.md) up, and `env` is a condition of the visitor's setting or output, such as `print`. The first sets a larger size from `md`, and the second hides the navigation on paper.
+A bare `"::selection"` key styles the selection, and a `pseudo` block on an element styles its pseudo-elements: `input: { pseudo: { placeholder: { css: … } } }`.
 
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
+## Common mistakes
 
+The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
+
+### A reset that is not one
+
+```ts theme fails
 export default {
-  breakpoints: { md: 768 },
-  typography: { fontSize: { base: 16, scale: "major-third" } },
-  globals: {
-    elements: {
-      p: {
-        css: { fontSize: ref("typography.fontSize.md") },
-        when: [{ if: { at: "md" }, css: { fontSize: ref("typography.fontSize.lg") } }],
-      },
-      nav: { when: [{ if: { env: "print" }, css: { display: "none" } }] },
-    },
-  },
-} satisfies RawThemeInput;
+  globals: { reset: "tailwind" },
+};
 ```
 
-```css output
-p {
-  font-size: var(--acme-text-md);
-}
-
-@media (width >= 768px) {
-  p {
-    font-size: var(--acme-text-lg);
-  }
-}
-
-@media print {
-  nav {
-    display: none;
-  }
-}
+```txt
+theme.ts: error[shape.wrong-form] globals.reset: reset "tailwind" is not a reset; write "reset", "normalize" or "preflight" (true is the starter's "reset"), or false for none
 ```
 
-### A brand that repaints the page
+### A token path written as a string
 
-A [brand](brands.md) sets values only. The surface rule also prints on every brand's scope element, so a brand that re-values the colours repaints its own section, text and background, with no rule of its own. The link reads its colours by `ref()`, so it follows the brand too.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
+```ts theme fails
 export default {
-  colors: { text: "#111827", surface: "#ffffff", link: { base: "#2563eb", hover: "#1d4ed8" } },
-  globals: {
-    themeSurface: { color: ref("colors.text"), background: ref("colors.surface") },
-    elements: {
-      a: { css: { color: ref("colors.link"), textDecoration: "underline" }, states: { hover: { css: { color: ref("colors.link.hover") } } } },
-    },
-  },
-  brands: {
-    ocean: { colors: { text: "#0c4a6e", surface: "#e0f2fe", link: { base: "#0369a1", hover: "#075985" } } },
-  },
-} satisfies RawThemeInput;
+  colors: { text: "#111827" },
+  globals: { elements: { body: { css: { color: "colors.text" } } } },
+};
 ```
 
-```css output
-[data-acme-brand="ocean"] {
-  --acme-color-text: oklch(0.3912 0.0845 240.8759);
-  --acme-color-surface: oklch(0.9514 0.025 236.8242);
-  --acme-color-link: oklch(0.5 0.1193 242.749);
-  --acme-color-link-hover: oklch(0.4434 0.1 240.7897);
-}
+```txt
+theme.ts: error[ref.literal-path] globals.elements.body.css.color: "colors.text" is a token path written as a string, and a string is a literal; write ref("colors.text") to read the token; for the text itself write { literal: "colors.text" }
 ```
 
-```css output
-:root,
-[data-acme-brand] {
-  color: var(--acme-color-text);
-  background-color: var(--acme-color-surface);
-}
-```
+## Next steps
 
-```html
-<section data-acme-brand="ocean">Ocean text on an ocean background, and an ocean link.</section>
-```
+- [Typography](typography.md): The type scale the reset sizes your headings from, and the text styles an element can use.
+- [Brands](brands.md): Repaint a section of the page with a few values and one attribute.
+- [Components](components.md): Parts with classes, for the things that are more than a plain element.
+- [Colors](colors.md): The light and dark pairs and roles that the page colours read.
 
-Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes the tokens that globals read. A [child theme](child-themes.md) states only the values it changes, such as one declaration of one element, and everything else of the element stays. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+### Reference
 
-## More
-
-What this page leaves out:
-
-- `reducedMotion: true`, one rule that takes every animation in Refract's layers to almost nothing for visitors who ask (your own unlayered CSS is not touched) ([Animation](animation.md#less-motion-for-everyone-who-asks)), and `"scoped"`, which prints it inside the theme's root only, for a theme added to an existing app.
-- A `mode` condition on an element, such as a dimmer image in dark. Prefer a token pair where a token can hold the difference; a condition prints a variable and the build notes it.
-- Pseudo-elements: a bare `"::selection"` key, and a `pseudo` block per element (`input: { pseudo: { placeholder: { css: … } } }`).
-- Other conditions on an element: `env: "reduced-motion"`, which beats the floor on that element, and `forced-colors`.
+- [Animation](animation.md#less-motion-for-everyone-who-asks): The reduced-motion floor, and how a part refines it.
+- [States](states.md): The state names an element's `states` group takes.
+- [DTCG import and export](../adapters/dtcg/export.md): Moving from a design tool or another system: it reads and writes the tokens that globals read.

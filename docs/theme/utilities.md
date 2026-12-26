@@ -1,44 +1,15 @@
 # Utilities
+<!-- template: concept -->
 
-Utility classes are small classes that do one thing, such as `p-md` for padding or `bg-brand-600` for a background, each named by a token. **The `utilities` key is not built in this release.** A theme that has it still builds, with a warning, and prints no utility classes. This page says what to use today: the same utility words, written on a part with `apply`, which are built.
+Utility classes are small classes that do one thing, such as `p-md` for padding or `bg-brand-600` for a background, each named by a token.
 
-| Level | For | You get |
-| --- | --- | --- |
-| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | utility words on a part, and the words that need no token |
-| Generated | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | none: a word reads a token, and makes none |
-| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | a word under a state or a width, and in dark |
-| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | words beside `css` and inside a choice of a part |
+**The `utilities` key is not built in this release.** What builds today is the same utility words written on a part with `apply`: a line of words gives the rules `css` would, and a word that names nothing is an error, so a typo is found at the build.
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+**Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
 
-## Not built in this release
+## Quick start
 
-This is the form that is not built. It is accepted, so a theme written for the next release keeps building. The build skips it, warns with `build.not-yet`, and prints your tokens and parts as usual, with no utility class in the output.
-
-```ts theme expect=build.not-yet
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: { ink: "#0e1117", brand: { ladder: "#6d28d9" } },
-  layout: { spacing: { xs: 4, sm: 8, md: 16, lg: 24 } },
-  utilities: { spacing: true, colors: { states: ["hover"] } },
-} satisfies RawThemeInput;
-```
-
-The key is for markup that wants a class per token, such as `p-md` in a template, in place of a part's own class. What builds today instead:
-
-- The tokens are CSS variables, so your own CSS can use them: `padding: var(--acme-spacing-md)`.
-- A part's class carries its whole look, and its choices are attributes ([Components](components.md)).
-- `apply` writes a part's look as utility words, and prints the same rules as `css` would. It is the rest of this page.
-
-<!-- level: start personas=1 -->
-## Start
-
-You write the words. A word is a property and a token: a name from your theme.
-
-### Utility words on a part
-
-`apply` is a string of utility words, separated by spaces. The build reads each word against your tokens at build time and prints the rule that `css` would have: `px-md` is `padding-inline` with the `md` step of `layout.spacing`, `rounded-md` is the `md` radius, `bg-brand-600` is a background from the `600` shade of `brand`, and `text-surface` is a text colour. A word that names nothing is an error that says so, so a typo is found at the build. Nothing of this reaches your markup: it is theme data, printed as the part's rule.
+`apply` is a string of utility words, separated by spaces. The build reads each word against your tokens at build time and prints the rule that `css` would have: `px-md` is `padding-inline` with the `md` step of `layout.spacing`, `rounded-md` is the `md` radius, `bg-brand-600` is a background from the `600` shade of `brand`, and `text-surface` is a text colour.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -56,31 +27,39 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-The `hover:` word became a rule of its own, in the layer of the interactive states, under `@media (hover: hover)`.
-
-```css output
-.acme-button {
-  padding-inline: var(--acme-spacing-md);
-  padding-block: var(--acme-spacing-sm);
-  border-radius: var(--acme-radius-md);
-  background-color: var(--acme-color-brand-600);
-  color: var(--acme-color-surface);
-}
-
-@media (hover: hover) {
-  .acme-button:where(:hover) {
-    background-color: var(--acme-color-brand-700);
-  }
-}
-```
-
-```html
+```html preview
 <button class="acme-button">Save</button>
 ```
 
+Put each example in your `theme.ts`; the CSS under it is what the build prints. Nothing of this reaches your markup: it is theme data, printed as the part's rule.
+
+> **Not built yet:** The `utilities` key, which prints a class per token for markup such as `p-md` in a template. [The last section](#the-utilities-key) says what it will hold.
+
+> **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+
+## At a glance
+
+| You write | You get | Level |
+| --- | --- | --- |
+| `apply: "px-md bg-brand-600"` | [the rules `css` would print, from words](#utility-words-on-a-part) | Start |
+| `flex`, `px-[10px]` | [words that need no token](#words-with-no-token) | Start |
+| `hover:`, `md:`, `disabled:` | [a word that holds under a state or a width](#a-word-under-a-state-or-a-width) | Team |
+| `dark:` | [a word that holds in one mode](#a-word-in-dark) | Team |
+| `apply` beside `css`, in an axis | [words next to the rest of a part](#words-beside-css-and-in-a-choice) | Advanced |
+| `utilities: { … }` | [a class per token, not built yet](#the-utilities-key) | Advanced |
+
+Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+
+<!-- level: start personas=1 -->
+## Utility words on a part
+
+A word is a property and a token: a name from your theme. A word that names nothing is an error that says so (the first mistake below). The words that read a token start with the property: `p`, `m` and `gap` for spacing, `bg` and `text` for colours, `text` and `font` for type, `rounded` for radii and `shadow` for shadows.
+
+In the Quick start, the `hover:` word became a rule of its own, in the layer of the interactive states, under `@media (hover: hover)`; the CSS tab shows it.
+
 ### Words with no token
 
-Some words need no token: a keyword (`flex`, `w-full`), a name from a size you declared (`max-w-page` reads `layout.sizes.page`), and a value of your own in square brackets (`px-[10px]`). A minus in front makes a negative margin, `-mt-xs`. The words that read a token start with the property: `p`, `m` and `gap` for spacing, `bg` and `text` for colours, `text` and `font` for type, `rounded` for radii and `shadow` for shadows. The `alpha` in the example below is one of the [functions](../reference/functions.md#alpha).
+Some words need no token: a keyword (`flex`, `w-full`), a name from a size you declared (`max-w-page` reads `layout.sizes.page`), and a value of your own in square brackets (`px-[10px]`). A minus in front makes a negative margin, `-mt-xs`. The `alpha` in the example below is one of the [functions](../reference/functions.md#alpha).
 
 ```ts theme
 import { alpha } from "@refractkit/core";
@@ -120,7 +99,7 @@ export default {
 ```
 
 <!-- level: team personas=3,4 -->
-## Team
+## Words under a condition
 
 A word can hold only under a condition, and a theme names the conditions once.
 
@@ -146,14 +125,6 @@ export default {
 ```
 
 The width and the disabled word print where those conditions print. The hover rule skips a disabled button, because the part styles `disabled`, as in [States](states.md).
-
-```css output
-@media (width >= 768px) {
-  .acme-button {
-    padding: var(--acme-spacing-lg);
-  }
-}
-```
 
 ```css output
 @media (hover: hover) {
@@ -197,13 +168,9 @@ export default {
 ```
 
 <!-- level: advanced personas=5,6 -->
-## Advanced
+## Words beside css, and in a choice
 
-`apply` sits wherever `css` sits.
-
-### Words beside `css`, and in a choice
-
-A part may hold `apply` and `css` together: the words print first, so a `css` longhand wins over a shorthand word (here `paddingInline` over `p-sm`). A property that both set under the same condition is an error. An axis value takes `apply` too, so a choice of the part, such as its tone, is a line of words.
+`apply` sits wherever `css` sits. A part may hold `apply` and `css` together: the words print first, so a `css` longhand wins over a shorthand word (here `paddingInline` over `p-sm`). A property that both set under the same condition is an error (the second mistake below). An axis value takes `apply` too, so a choice of the part, such as its tone, is a line of words.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -245,18 +212,61 @@ export default {
 }
 ```
 
-```html
-<span class="acme-chip" data-acme-chip-tone="soft">New</span>
-```
+What builds, and is on [Components](components.md): `use`, which folds a mixin into a part, and a part's `states`, `at` and `when`, which take `apply` as well as `css`. A [child theme](child-themes.md) states only the values it changes, and [DTCG import and export](../adapters/dtcg/export.md) reads and writes the tokens that the words read.
 
-Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes the tokens that the words read. A [child theme](child-themes.md) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+<!-- level: advanced personas=5,6 -->
+## The utilities key
 
-## More
+> **Not built yet:** The `utilities` key. A theme that has it still builds, with a warning, and prints no utility class (try none of what follows yet).
 
-What this page leaves out, because it is not built in this release (try none of it yet):
+This is the form that is not built, as in `utilities: { spacing: true, colors: { states: ["hover"] } }`. It is accepted, so a theme written for the next release keeps building. The build skips it, warns with `build.not-yet`, and prints your tokens and parts as usual.
 
-- Which families a `utilities` key lists, `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `opacity`, `motion` and `interaction`, and a key that limits one to some properties or tokens (`include`, `exclude`).
+The key is for markup that wants a class per token, such as `p-md` in a template, in place of a part's own class. What builds today instead:
+
+- The tokens are CSS variables, so your own CSS can use them: `padding: var(--acme-spacing-md)`.
+- A part's class carries its whole look, and its choices are attributes ([Components](components.md)).
+- `apply` writes a part's look as utility words, and prints the same rules as `css` would: every section above.
+
+What the key will hold:
+
+- Which families it lists: `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `opacity`, `motion` and `interaction`, and a key that limits one to some properties or tokens (`include`, `exclude`).
 - Prefixes on a class: states, `at` for widths, `containers` for [container](containers.md) sizes, `env` for the visitor's setting, `modes`.
 - `keep`, to print a class an app builds at run time, and `utilities.mixins`, to print a mixin as one class.
 
-What builds, and is on [Components](components.md): `use`, which folds a mixin into a part, and a part's `states`, `at` and `when`, which take `apply` as well as `css`.
+## Common mistakes
+
+The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
+
+### A word that names nothing
+
+```ts theme fails
+export default {
+  layout: { spacing: { sm: 8, md: 16 } },
+  components: { button: { apply: "px-huge py-sm" } },
+};
+```
+
+```txt
+theme.ts: error[value.unknown-utility] components.button.apply: px-huge: "px-huge" is not a utility of this theme; px reads layout.spacing: sm, md
+```
+
+### A property set by a word and by css
+
+```ts theme fails
+export default {
+  layout: { spacing: { sm: 8, md: 16 } },
+  components: { button: { apply: "p-sm", css: { padding: 4 } } },
+};
+```
+
+```txt
+theme.ts: error[condition.duplicate] components.button.apply: p-sm sets padding, which css sets too; keep one: drop p-sm from apply, or padding from css
+```
+
+## Next steps
+
+- [Components](components.md): The parts, choices and mixins that build today, with `css` or `apply`.
+- [States](states.md): The states a `hover:` or `disabled:` word is printed under.
+- [Layout](layout.md): The spacing and size steps that the `p-`, `m-` and `gap-` words read.
+- [Colors](colors.md): The shades that `bg-` and `text-` words read.
+

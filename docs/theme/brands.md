@@ -1,24 +1,13 @@
 # Brands
+<!-- template: concept -->
 
-A brand is a few values written on top of your theme and switched on by one attribute. A section of the page in another colour, a partner's logo bar, a client's white-label look: each is a brand. Everything that follows from a changed value is worked out again for it at build time, so there is no script and no second theme file. You need this page when one app shows more than one look. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+A few values written on top of your theme and switched on by one attribute.
 
-| Level | For | You get |
-| --- | --- | --- |
-| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | a brand with a few values, and the attribute that turns it on |
-| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | one new seed that makes a whole palette, and scales that follow a seed |
-| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | dark values in a brand, a table cell, the mistake to avoid, and the helper that sets a brand |
-| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | a seed far from the middle, the three routes, what a brand may hold, brands at run time |
+A section in another colour, a partner's logo bar, a client's white-label look: each is a brand, and everything that follows from a changed value is worked out again for it at build time, so there is no script and no second theme file.
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+**Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
 
-<!-- level: start personas=1 -->
-## Start
-
-You name a brand and write the values it changes. Everything else is the theme's.
-
-### A brand with one value
-
-A brand is a name and the values it changes. `ocean` changes the brand colour and nothing else, so the button, which reads `colors.brand`, follows.
+## Quick start
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -30,12 +19,43 @@ export default {
     button: { css: { background: ref("colors.brand"), color: ref("colors.white") } },
   },
   brands: {
+    // changes the brand colour and nothing else
     ocean: { colors: { brand: "#0369a1" } },
   },
 } satisfies RawThemeInput;
 ```
 
-The brand prints one block, and the theme prints the rest as before. `default` is the theme's own values, so a section can go back to them.
+```html preview
+<button class="acme-button">Violet</button>
+<section data-acme-brand="ocean">
+  <button class="acme-button">Blue</button>
+</section>
+```
+
+Put each example in your `theme.ts`; the CSS under it is what the build prints. The button reads the brand colour, so one rule serves every brand, and the brand is one attribute on any element.
+
+> **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+
+## At a glance
+
+| You write | You get | Level |
+| --- | --- | --- |
+| `brands: { ocean }` | [a brand with a few values](#write-a-brand) | Start |
+| `data-acme-brand="ocean"` | [a section that reads the brand's values](#switch-a-brand) | Start |
+| `scope({ brand })` | [the attribute written for you, typed by your brands](#set-a-brand-from-your-app) | Team |
+| a new seed in a brand | [a whole palette or scale made again](#brands-from-a-seed) | Generated |
+| a pair, a table cell | [dark values, and a mode's cells, in a brand](#dark-values-and-modes-in-a-brand) | Team |
+| the forms a brand accepts | [what a brand may hold](#what-a-brand-may-hold) | Advanced |
+| `route: "island"` | [a brand in a file of its own](#brands-that-take-their-own-file) | Advanced |
+| a child theme | [a look that needs a rule of its own](#a-brand-that-needs-a-rule-of-its-own) | Advanced |
+| `retheme` | [a brand no build knows](#brands-at-run-time) | Advanced |
+
+Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+
+<!-- level: start personas=1 -->
+## Write a brand
+
+A brand is a name and the values it changes. Everything else is the theme's, and a path the brand does not write keeps the theme's value. The Quick start brand prints one block, and the theme prints the rest as before:
 
 ```css output
 [data-acme-brand="default"] {
@@ -47,29 +67,11 @@ The brand prints one block, and the theme prints the rest as before. `default` i
 }
 ```
 
-The button reads the variable, so one rule serves every brand:
+`default` is the theme's own values; [Switch a brand](#switch-a-brand) shows how a section goes back to them.
 
-```css output
-.acme-button {
-  background: var(--acme-color-brand);
-  color: var(--acme-color-white);
-}
-```
+### Change more than a colour
 
-The brand is one attribute, on any element: everything inside it reads the brand's values, and the rest of the page keeps the theme's. A brand inside a brand wins, whichever way round. To go back to the theme's own values inside a brand, set the brand `default`: `data-acme-brand="default"` (write the attribute by hand: `scope()` below does not take `default`).
-
-```html
-<button class="acme-button">Violet</button>
-<section data-acme-brand="ocean">
-  <button class="acme-button">Blue</button>
-</section>
-```
-
-Nothing is recomputed in a script: switching a brand is setting an attribute, as for a [mode](modes.md).
-
-### More than a colour
-
-A brand may change any token that the theme already has: a font, a spacing, a radius. A path the brand does not write keeps the theme's value.
+A brand may change any token that the theme already has: a font, a spacing, a radius.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -108,8 +110,35 @@ export default {
 
 The card reads the same three variables in every brand, so it needs no rule of its own.
 
+<!-- level: start personas=1 -->
+## Switch a brand
+
+The brand is one attribute, on any element: everything inside it reads the brand's values, and the rest of the page keeps the theme's. A brand inside a brand wins, whichever way round. To go back to the theme's own values inside a brand, set the brand `default`: `data-acme-brand="default"` (write the attribute by hand: `scope()` below does not take `default`). Nothing is recomputed in a script: switching a brand is setting an attribute, as for a [mode](modes.md).
+
+The Quick start markup shows it: the first button is violet, and the one inside `data-acme-brand="ocean"` is blue.
+
+### Set a brand from your app
+
+`scope()` writes the attribute for you and is typed by your brands, so a misspelt brand is an error in your editor. It also takes a mode when the theme has one, so one object sets both: `scope({ brand: "forest", theme: "dark" })`.
+
+```tsx
+import { scope } from "@refract-theme";
+
+export const Page = () => (
+  <html {...scope({ brand: "forest" })}>
+    <body>
+      <section {...scope("forest")}>Forest inside.</section>
+    </body>
+  </html>
+);
+```
+
+> **Good to know:** `@refract-theme` is an alias `refract init` adds in Next.js and Vite apps; elsewhere import `./refract/theme.css` by its relative path. [Your framework](../start/your-framework.md) has each framework's line.
+
+To avoid a flash of the wrong brand, render the attribute on the `<html>` tag on the server, the way you would write a mode from a cookie. A dialog or menu that renders into `body` leaves the section it was opened from, so a brand set on that section does not reach it: put the brand on `<html>`, or give the portal a host that carries it (`portalHost()`).
+
 <!-- level: generated personas=2 -->
-## Generated
+## Brands from a seed
 
 Write a seed, and the brand makes the rest.
 
@@ -159,6 +188,8 @@ The brand prints the whole ladder around its seed, and `brand-on`, the text colo
 }
 ```
 
+### A new seed for spacing or the type scale
+
 A seed of spacing or of the type scale works the same way: the brand writes the seed and every step is worked out again. `roomy` makes the spacing base 5, so `md` (four times the base) is 20px, and the type ratio larger.
 
 ```ts theme
@@ -191,134 +222,6 @@ export default {
   --acme-spacing-lg: 30px;
 }
 ```
-
-<!-- level: team personas=3,4 -->
-## Team
-
-The brand keeps the theme's names, and states what is different for dark, for a mode, and for a team's own pages.
-
-### Dark values in a brand
-
-If the theme has a light and dark pair, the brand writes its own pair. The pair is `[light, dark]`, and `themeSurface` paints the page, so a brand section repaints its own region without a rule of its own.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: {
-    brand: "#6d28d9",
-    surface: ["#ffffff", "#0e1117"],
-    ink: ["#0e1117", "#f4f4f5"],
-  },
-  globals: { themeSurface: { color: ref("colors.ink"), background: ref("colors.surface") } },
-  components: {
-    banner: { css: { background: ref("colors.surface"), color: ref("colors.ink") } },
-  },
-  brands: {
-    ocean: {
-      colors: { brand: "#0369a1", surface: ["#f0f9ff", "#082f49"], ink: ["#082f49", "#e0f2fe"] },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-The `--acme-brand-…` and `--acme-theme-…` lines, and `var(--_,)`, are [mode switches](../adapters/css/your-css.md#the-mode-switches) that pick the right value for the brand and the mode. The brand's block holds both of its values:
-
-```css output
-[data-acme-brand="ocean"] {
-  --acme-color-brand: oklch(0.5 0.1193 242.749);
-  --acme-color-surface: var(--acme-theme-light, oklch(0.9771 0.0125 236.6197)) var(--acme-theme-dark, oklch(0.2935 0.0632 243.1571));
-  --acme-color-ink: var(--acme-theme-light, oklch(0.2935 0.0632 243.1571)) var(--acme-theme-dark, oklch(0.9514 0.025 236.8242));
-  --acme-brand-default: var(--_,);
-  --acme-brand-ocean: initial;
-}
-```
-
-A token can have a value for each value of a [mode](modes.md) you wrote, a table. A brand writes the cells it changes and the rest stay the theme's. Here `danger` is a value of the `tone` mode, and `ocean` makes its red a little deeper.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  modes: { tone: ["neutral", "danger"] },
-  colors: {
-    brand: "#6d28d9",
-    fill: { base: "#475569", modes: { tone: { danger: "#dc2626" } } },
-  },
-  components: {
-    banner: { css: { background: ref("colors.fill") } },
-  },
-  brands: {
-    ocean: { colors: { brand: "#0369a1", fill: { modes: { tone: { danger: "#be123c" } } } } },
-  },
-} satisfies RawThemeInput;
-```
-
-The `--acme-tone-…` and `--acme-brand-…` lines are the same kind of switches. The brand's block holds its own red for `danger` and the theme's value for `neutral`:
-
-```css output
-[data-acme-brand="ocean"] {
-  --acme-color-brand: oklch(0.5 0.1193 242.749);
-  --acme-color-fill: var(--acme-tone-neutral, oklch(0.4455 0.0374 257.2808)) var(--acme-tone-danger, oklch(0.5143 0.1978 16.935));
-  --acme-brand-default: var(--_,);
-  --acme-brand-ocean: initial;
-}
-```
-
-### The common mistake
-
-A bare colour over a token that the theme writes as a pair sets the light value only. The theme's dark value is still there, so in dark the brand shows the old colour, and the build warns and names the fix. Write the pair, as `ocean` does above.
-
-```ts theme expect=merge.hidden-base
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: { surface: ["#ffffff", "#0e1117"] },
-  brands: {
-    // a bare colour: the light value only
-    mist: { colors: { surface: "#f0f9ff" } },
-  },
-} satisfies RawThemeInput;
-```
-
-The light value is the brand's, but the dark value in `mist` is still the theme's:
-
-```css output
-[data-acme-brand="mist"] {
-  --acme-color-surface: var(--acme-theme-light, oklch(0.9771 0.0125 236.6197)) var(--acme-theme-dark, oklch(0.1773 0.0133 264.1497));
-  --acme-brand-default: var(--_,);
-  --acme-brand-mist: initial;
-}
-```
-
-Write the pair, `surface: ["#f0f9ff", "#082f49"]`, and both values are the brand's.
-
-### Set a brand from your app
-
-`scope()` writes the attribute for you and is typed by your brands, so a misspelt brand is an error in your editor. It also takes a mode, so one object sets both.
-
-```tsx
-import { scope } from "@refract-theme";
-
-export const Page = () => (
-  <html {...scope({ brand: "mist", theme: "dark" })}>
-    <body>
-      <section {...scope("mist")}>Mist inside.</section>
-    </body>
-  </html>
-);
-```
-
-> **Good to know:** `@refract-theme` is an alias `refract init` adds in Next.js and Vite apps; elsewhere import `./refract/theme.css` by its relative path. [Your framework](../start/your-framework.md) has each framework's line.
-
-To avoid a flash of the wrong brand, render the attribute on the `<html>` tag on the server, the way you would write a mode from a cookie. A dialog or menu that renders into `body` leaves the section it was opened from, so a brand set on that section does not reach it: put the brand on `<html>`, or give the portal a host that carries it (`portalHost()`).
-
-<!-- level: advanced personas=5,6 -->
-## Advanced
-
-You control the generated parts, and choose how a brand is printed. There are three ways: a brand in `theme.css` (the default), an island with a file of its own, and a child theme with no `route` that builds a sheet of its own. The sections from [Brands that take their own file](#brands-that-take-their-own-file) take the last two.
 
 ### A seed far from the middle
 
@@ -383,9 +286,137 @@ With the anchor, `honey`'s 700 shade is a deeper gold, so `brand-on` is white, a
 }
 ```
 
+<!-- level: team personas=3,4 -->
+## Dark values and modes in a brand
+
+The brand keeps the theme's names, and states what is different for dark and for a mode.
+
+### Write dark values in a brand
+
+If the theme has a light and dark pair, the brand writes its own pair. The pair is `[light, dark]`, and [`themeSurface`](globals.md#the-page-colours) paints the page, so a brand section repaints its own region without a rule of its own.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    brand: "#6d28d9",
+    surface: ["#ffffff", "#0e1117"],
+    ink: ["#0e1117", "#f4f4f5"],
+  },
+  globals: { themeSurface: { color: ref("colors.ink"), background: ref("colors.surface") } },
+  components: {
+    banner: { css: { background: ref("colors.surface"), color: ref("colors.ink") } },
+  },
+  brands: {
+    ocean: {
+      colors: { brand: "#0369a1", surface: ["#f0f9ff", "#082f49"], ink: ["#082f49", "#e0f2fe"] },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+The `--acme-brand-…` and `--acme-theme-…` lines, and `var(--_,)`, are [mode switches](../adapters/css/your-css.md#the-mode-switches) that pick the right value for the brand and the mode. The brand's block holds both of its values:
+
+```css output
+[data-acme-brand="ocean"] {
+  --acme-color-brand: oklch(0.5 0.1193 242.749);
+  --acme-color-surface: var(--acme-theme-light, oklch(0.9771 0.0125 236.6197)) var(--acme-theme-dark, oklch(0.2935 0.0632 243.1571));
+  --acme-color-ink: var(--acme-theme-light, oklch(0.2935 0.0632 243.1571)) var(--acme-theme-dark, oklch(0.9514 0.025 236.8242));
+  --acme-brand-default: var(--_,);
+  --acme-brand-ocean: initial;
+}
+```
+
+A brand that is dark by default sets the mode's attribute beside the brand's.
+
+### Change one cell of a mode's table
+
+A token can have a value for each value of a [mode](modes.md) you wrote, a table. A brand writes the cells it changes and the rest stay the theme's. Here `danger` is a value of the `tone` mode, and `ocean` makes its red a little deeper.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  modes: { tone: ["neutral", "danger"] },
+  colors: {
+    brand: "#6d28d9",
+    fill: { base: "#475569", modes: { tone: { danger: "#dc2626" } } },
+  },
+  components: {
+    banner: { css: { background: ref("colors.fill") } },
+  },
+  brands: {
+    ocean: { colors: { brand: "#0369a1", fill: { modes: { tone: { danger: "#be123c" } } } } },
+  },
+} satisfies RawThemeInput;
+```
+
+The `--acme-tone-…` and `--acme-brand-…` lines are the same kind of switches. The brand's block holds its own red for `danger` and the theme's value for `neutral`:
+
+```css output
+[data-acme-brand="ocean"] {
+  --acme-color-brand: oklch(0.5 0.1193 242.749);
+  --acme-color-fill: var(--acme-tone-neutral, oklch(0.4455 0.0374 257.2808)) var(--acme-tone-danger, oklch(0.5143 0.1978 16.935));
+  --acme-brand-default: var(--_,);
+  --acme-brand-ocean: initial;
+}
+```
+
+### Avoid a bare colour over a pair
+
+A bare colour over a token that the theme writes as a pair sets the light value only. The theme's dark value is still there, so in dark the brand shows the old colour, and the build warns and names the fix. Write the pair, as `ocean` does above.
+
+```ts theme expect=merge.hidden-base
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { surface: ["#ffffff", "#0e1117"] },
+  brands: {
+    // a bare colour: the light value only
+    mist: { colors: { surface: "#f0f9ff" } },
+  },
+} satisfies RawThemeInput;
+```
+
+The light value is the brand's, but the dark value in `mist` is still the theme's:
+
+```css output
+[data-acme-brand="mist"] {
+  --acme-color-surface: var(--acme-theme-light, oklch(0.9771 0.0125 236.6197)) var(--acme-theme-dark, oklch(0.1773 0.0133 264.1497));
+  --acme-brand-default: var(--_,);
+  --acme-brand-mist: initial;
+}
+```
+
+Write the pair, `surface: ["#f0f9ff", "#082f49"]`, and both values are the brand's. A token with an `at` entry (a value from a width up) needs its entry written in the brand too: a bare value writes the base only, the theme's entry still wins from that width, and the build warns, `merge.hidden-base`, like the pair above.
+
+<!-- level: advanced personas=5,6 -->
+## What a brand may hold
+
+A brand is values only. These are the forms the build accepts and refuses, each refusal named with its fix:
+
+| A brand writes | Result |
+| --- | --- |
+| a seed, a plain value, a pair, a table cell, an `at` entry of a token the theme has | allowed |
+| `route: "island"` | allowed: the brand prints as an island |
+| a token the theme does not have, or `null` on one | error: add it to the theme first (a font family is the one exception) |
+| `components`, `modes`, `states`, `utilities`, `globals` | error: a brand holds values only; make it a child theme file with no `route` |
+| `breakpoints`, `containers`, `rootSize`, `queryUnit` | error: a query cannot read a variable; make it a child theme file with no `route` |
+| `extends`, the name `default` | error: a brand extends its theme already, and `default` is the theme's own values |
+
+Moving from a design tool? [DTCG import and export](../adapters/dtcg/export.md#rule-dtcg-brand) carries a brand as one more modifier, so a design tool reads it.
+
+<!-- level: advanced personas=5,6 -->
+## Print a brand your way
+
+There are three ways to print a brand: in `theme.css` (the default), as an island with a file of its own, and as a child theme with no `route` that builds a sheet of its own.
+
 ### Brands that take their own file
 
-Brands in `theme.css` are cheap to write and cheap to nest, but the main sheet holds every brand, so a new brand rebuilds it, and the build warns above four. Add `route: "island"` to a brand and it becomes an island: it prints into a file of its own, `scopes/<name>.css`, that you load only on the pages that use it. The markup is the same attribute.
+Brands in `theme.css` are cheap to write and cheap to nest, but the main sheet holds every brand, so a new brand rebuilds it, and the build warns above four. Add `route: "island"` to a brand and it becomes an island: it prints into a file of its own, `scopes/<name>.css`, that you load only on the pages that use it. The markup is the same attribute. An island's depth is one plus the islands in its `extends` chain; a deeper one prints in a later layer so it wins, and the build reports the deepest depth.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -454,24 +485,10 @@ In this release the build prints such a child's token values only. A rule the ch
 
 ### A theme of its own per client
 
-When each client gets its own build (a white-label theme), the brand is a child theme with no `route`. It builds as a second theme with its own folder (`./refract-client/`) and its own import name (`@refract-client`), can change anything, and is one brand per page, so nothing is shared with the main sheet. [Child themes](child-themes.md) shows what a child may change.
+When each client gets its own build (a white-label theme), the brand is a child theme with no `route`. It builds as a second theme with its own folder (`./refract-client/`) and its own import name (`@refract-client`), can change anything, and is one brand per page, so nothing is shared with the main sheet. [Child themes](child-themes.md) shows what a child may change, and that a child inherits the `brands` of its parent, derived again from its own values.
 
-### What a brand may hold
-
-A brand is values only. These are the forms the build accepts and refuses, each refusal named with its fix:
-
-| A brand writes | Result |
-| --- | --- |
-| a seed, a plain value, a pair, a table cell, an `at` entry of a token the theme has | allowed |
-| `route: "island"` | allowed: the brand prints as an island |
-| a token the theme does not have, or `null` on one | error: add it to the theme first |
-| `components`, `modes`, `states`, `utilities`, `globals` | error: a brand holds values only; make it a child theme file with no `route` |
-| `breakpoints`, `containers`, `rootSize`, `queryUnit` | error: a query cannot read a variable; make it a child theme file with no `route` |
-| `extends`, the name `default` | error: a brand extends its theme already, and `default` is the theme's own values |
-
-A token with an `at` entry (a value from a width up) needs its entry written in the brand too: a bare value writes the base only, the theme's entry still wins from that width, and the build warns, `merge.hidden-base`, like the pair above.
-
-### Brands at run time
+<!-- level: advanced personas=5,6 -->
+## Brands at run time
 
 A brand that no build knows, such as a tenant's colour from an API, is not a `brands` entry. `retheme` takes seeds, with the paths a child theme writes, and recomputes everything that follows from them in the browser, or in Node before the page is sent.
 
@@ -485,15 +502,46 @@ retheme.apply(document, { colors: { brand: "#e8590c" } });
 const { css } = retheme({ colors: { brand: "#e8590c" } }, { selector: ".tenant" });
 ```
 
-Only seeds move: a token that reads another, such as `accent: ref("colors.brand.700")`, is not a seed, and `retheme` throws an error that names `extends`. [What each way costs](../start/first-hour.md#what-each-way-costs) compares `brands`, `live` and `retheme`.
+Only seeds move: a token that reads another, such as `accent: ref("colors.brand.700")`, is not a seed, and `retheme` throws an error that names `extends`. [What each way costs](../start/first-hour.md#what-each-way-costs) compares `brands`, `live` and `retheme`. A seed written `live: true` moves every step that reads it when a variable is set in CSS (see [live](../start/glossary.md#rule-glossary-live)).
 
-Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md#rule-dtcg-brand) carries a brand as one more modifier, so a design tool reads it. A [child theme](child-themes.md) states only the values it changes, and inherits the `brands` of its parent, derived again from its own values. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+## Common mistakes
 
-## More
+The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
 
-What this page leaves out:
+### A token the theme does not have
 
-- Islands inside islands: an island's depth is one plus the islands in its `extends` chain, a deeper one prints in a later layer so it wins, and the build reports the deepest depth.
-- `live: true` on a seed, so a variable set in CSS moves every step that reads it (see [live](../start/glossary.md#rule-glossary-live)).
-- The brand count, `default`, and a brand that is dark by default: set the mode's attribute beside the brand's.
-- A brand in each [mode](modes.md) and in a [component](components.md): a part reads the brand's values like any other.
+```ts theme fails
+export default {
+  colors: { brand: "#6d28d9" },
+  brands: {
+    ocean: { colors: { brand: "#0369a1", accent: "#f59e0b" } },
+  },
+};
+```
+
+```txt
+theme.ts: error[merge.scoped-structure] brands.ocean.colors.accent: the brand ocean sets colors.accent, which the theme doesn't have: a brand changes tokens the theme already has (a font family is the one exception); add colors.accent to the theme first, or make a child theme in the config's themes for a brand with its own tokens
+```
+
+### A brand that holds a component
+
+```ts theme fails
+export default {
+  colors: { brand: "#6d28d9" },
+  brands: {
+    ocean: { colors: { brand: "#0369a1" }, components: { button: { css: { background: "blue" } } } },
+  },
+};
+```
+
+```txt
+theme.ts: error[shape.unknown-key] brands.ocean.components: a brand holds values only; make it a child file with a themes entry
+```
+
+## Next steps
+
+- [Child themes](child-themes.md): Change more than values: a theme file that extends another and states only what differs.
+- [Modes](modes.md): Switch values by an attribute you choose, such as light and dark or a density.
+- [Colors](colors.md): The seeds, pairs and roles a brand re-values.
+- [Build config](build-config.md): Print every brand as an island, or build one theme per client.
+

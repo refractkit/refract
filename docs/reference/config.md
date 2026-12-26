@@ -57,7 +57,7 @@ Every key is optional. With no `themes`, the build uses the first of `theme.ts`,
 ## Theme entries
 
 <a id="rule-config-entry"></a>
-`themes` takes a theme file path, a package name that exports a theme, or an entry with these keys. The first unscoped entry takes the top-level `out` and `alias`. Several themes, a child of a base and a brand as an island are on [Build config](../theme/build-config.md#advanced) and [Child themes](../theme/child-themes.md).
+`themes` takes a theme file path, a package name that exports a theme, or an entry with these keys. The first unscoped entry takes the top-level `out` and `alias`. Several themes, a child of a base and a brand as an island are on [Build config](../theme/build-config.md#several-themes) and [Child themes](../theme/child-themes.md).
 
 <!-- config-docs: entry -->
 | Key | Values | Default | What it does |

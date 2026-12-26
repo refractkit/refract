@@ -1,26 +1,15 @@
 # Child themes
+<!-- template: concept -->
 
-A child theme is a theme file with `extends`: it names its parent and writes only what is different. Everything that follows from a changed value is worked out again, so a child that changes one colour gets a whole new palette and a button that follows it. A child builds as a theme of its own, with its own output. You need this page when one theme is a variant of another: a client's look, an app over a published design system, an admin app beside the main one. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+A theme file with `extends`: it names its parent and writes only what is different.
 
-| Level | For | You get |
-| --- | --- | --- |
-| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | a theme that changes one value of another, and one that adds a part |
-| [Generated](#generated) | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | one new seed, and a palette or a scale made again from it |
-| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | an app over a published system, additions you mean, and what a child takes away |
-| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | what merges and what is replaced, the values a child hides, replacing a part, another system's variables, a chain |
+Everything that follows from a changed value is worked out again, so a child that changes one colour gets a whole new palette and a button that follows it, and it builds as a theme of its own with its own output. Use it for a client's look, an app over a published design system, or an admin app beside the main one.
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+**Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
+
+## Quick start
 
 To keep each step in one file, the parent sits at the top of the block as `parent` (or `system`). In a project it is an import: another file of yours, or a published system's raw theme (`import system from "@acme/ds/raw"`). The child is the default export, and the build prints the child, merged over its parent.
-
-<!-- level: start personas=1 -->
-## Start
-
-You copy a theme and change a line.
-
-### One changed value
-
-`extends` names the parent, and the child writes the one colour it changes. The button, which reads the brand colour, follows. Nothing else is written.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -35,9 +24,38 @@ const parent = {
 
 export default {
   extends: parent,
+  // the one colour the child changes: the button follows
   colors: { brand: "#166534" },
 } satisfies RawThemePartialInput;
 ```
+
+```html preview caption="the parent's button, in the child's colour"
+<button class="acme-button">Save</button>
+```
+
+Put each example in your `theme.ts`; the CSS under it is what the build prints.
+
+> **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+
+## At a glance
+
+| You write | You get | Level |
+| --- | --- | --- |
+| `extends` and one value | [a theme that changes one value of another](#change-a-value-of-another-theme) | Start |
+| a new colour, a new component | [something of your own on top of the parent](#add-something-of-your-own) | Start |
+| `$new: true`, `null`, `remove: true`, `$replace: true` | [what a child adds on purpose, takes away or replaces whole](#add-remove-and-replace) | Start |
+| a bare seed | [a palette or a scale made again](#new-seeds-in-a-child) | Generated |
+| `extends` a system's `./raw` | [an app over a published system](#an-app-over-a-published-system) | Team |
+| the merge rules | [what merges, what is replaced, what a child hides](#what-the-merge-does) | Advanced |
+| a `route` in the config | [what a scoped child may change](#what-a-scoped-child-may-change) | Advanced |
+| `external` | [another system's variables](#read-another-systems-variables) | Advanced |
+
+Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+
+<!-- level: start personas=1 -->
+## Change a value of another theme
+
+`extends` names the parent, and the child writes the one colour it changes. The button, which reads the brand colour, follows. Nothing else is written. The Quick start prints the child's value and the parent's rule as it was:
 
 ```css output
 :root {
@@ -53,7 +71,36 @@ export default {
 }
 ```
 
-### Something of your own
+### Keep the parent in its own file
+
+In a project the parent is a file of its own, and the child imports it. The examples keep the parent beside the child so a page can build them; here they are as they sit in a project.
+
+`src/theme.ts` is the parent:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default { colors: { brand: "#6d28d9" } } satisfies RawThemeInput;
+```
+
+`src/theme.acme.ts` is the child:
+
+<!-- docs-check: skip a child file imports its parent theme file, which a page block has no file for -->
+```ts
+import type { RawThemePartialInput } from "@refractkit/core";
+import parent from "./theme.ts";
+
+export default { extends: parent, colors: { brand: "#166534" } } satisfies RawThemePartialInput;
+```
+
+Point the build at the child with a `themes` entry in `refract.config.ts` (`themes: [{ name: "acme", theme: "./src/theme.acme.ts" }]`). The output is the child over its parent, in one `./refract/` folder. A project of several themes lists each child with its `out` and `alias` ([Build config](build-config.md#more-than-one-theme)).
+
+<!-- level: start personas=1 -->
+## Add, remove and replace
+
+A child can add to its parent, take something away, or replace a node whole, and the build says which it did.
+
+### Add something of your own
 
 A child may add to its parent: a colour, a component. Here `badge` is new, and it reads a new colour.
 
@@ -81,157 +128,11 @@ export default {
 }
 ```
 
-The build lists what a child adds as a note, so you see it: "adds 2 paths over its parent (colors.accent, components.badge)". It is not a fault.
-
-### The same child in two files
-
-In a project the parent is a file of its own, and the child imports it. Both examples above keep the parent beside the child so a page can build them; here they are as they sit in a project.
-
-`src/theme.ts` is the parent:
-
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default { colors: { brand: "#6d28d9" } } satisfies RawThemeInput;
-```
-
-`src/theme.acme.ts` is the child:
-
-<!-- docs-check: skip a child file imports its parent theme file, which a page block has no file for -->
-```ts
-import type { RawThemePartialInput } from "@refractkit/core";
-import parent from "./theme.ts";
-
-export default { extends: parent, colors: { brand: "#166534" } } satisfies RawThemePartialInput;
-```
-
-Point the build at the child with a `themes` entry in `refract.config.ts` (`themes: [{ name: "acme", theme: "./src/theme.acme.ts" }]`; [Build config](build-config.md#more-than-one-theme)). The output is the child over its parent, in one `./refract/` folder.
-
-<!-- level: generated personas=2 -->
-## Generated
-
-A child writes a seed, and the parent's grammar makes the rest.
-
-### A new seed makes a new palette
-
-A bare colour on a [ladder](../start/glossary.md#rule-glossary-ladder) is a new seed. The parent's ladder settings stay, the whole ladder is made again around the seed, and `brand.on`, the readable text colour, is picked again. The button reads the steps and the pick, so it follows. `contrast` is one of the [colour functions](../reference/functions.md#contrast).
-
-```ts theme
-import { ref, contrast } from "@refractkit/core";
-import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
-
-const parent = {
-  colors: {
-    brand: { ladder: "#6d28d9", on: contrast("colors.brand.700", [ref("colors.white"), ref("colors.ink")]) },
-    white: "#ffffff",
-    ink: "#0e1117",
-  },
-  components: {
-    button: {
-      css: { background: ref("colors.brand.700"), color: ref("colors.brand.on") },
-      states: { hover: { css: { background: ref("colors.brand.800") } } },
-    },
-  },
-} satisfies RawThemeInput;
-
-export default {
-  extends: parent,
-  colors: { brand: "#166534" },
-} satisfies RawThemePartialInput;
-```
-
-```css output
-:root {
-  --acme-color-brand: oklch(0.4479 0.1083 151.3277);
-  --acme-color-brand-50: oklch(0.975 0.0325 151.3277);
-  --acme-color-brand-100: oklch(0.9437 0.0542 151.3277);
-  --acme-color-brand-200: oklch(0.8863 0.0812 151.3277);
-  --acme-color-brand-300: oklch(0.8132 0.1083 151.3277);
-  --acme-color-brand-400: oklch(0.7193 0.1083 151.3277);
-  --acme-color-brand-500: oklch(0.6254 0.1083 151.3277);
-  --acme-color-brand-600: oklch(0.5314 0.1083 151.3277);
-  --acme-color-brand-700: oklch(0.4479 0.1083 151.3277);
-  --acme-color-brand-800: oklch(0.3753 0.1002 151.3277);
-  --acme-color-brand-900: oklch(0.3026 0.0808 151.3277);
-  --acme-color-brand-950: oklch(0.23 0.0614 151.3277);
-  --acme-color-brand-on: oklch(1 0 0);
-  --acme-color-white: oklch(1 0 0);
-  --acme-color-ink: oklch(0.1773 0.0133 264.1497);
-}
-```
-
-A spacing base works the same way. The child writes the base, 5, and every step is the base times its factor, so `md` is 20px.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
-
-const parent = {
-  layout: { spacing: { base: 4, scale: { sm: 2, md: 4, lg: 6 } } },
-  components: {
-    card: { css: { padding: ref("layout.spacing.md") } },
-  },
-} satisfies RawThemeInput;
-
-export default {
-  extends: parent,
-  layout: { spacing: { base: 5 } },
-} satisfies RawThemePartialInput;
-```
-
-```css output
-:root {
-  --acme-spacing: 5px;
-  --acme-spacing-sm: 10px;
-  --acme-spacing-md: 20px;
-  --acme-spacing-lg: 30px;
-}
-```
-
-<!-- level: team personas=3,4 -->
-## Team
-
-A child states the difference between two things that have names, so a new person reads what is the app's own.
-
-### An app over a published system
-
-A design system ships its raw theme as `./raw`, and an app extends it. The app below writes two things: a colour, and one declaration of one part of the system's button. The button keeps the rest, and no `refract.config.ts` is needed.
-
-```ts theme
-import { ref, contrast } from "@refractkit/core";
-import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
-
-// in an app: import system from "@acme/ds/raw"
-const system = {
-  colors: {
-    brand: { ladder: "#6d28d9", on: contrast("colors.brand.700", [ref("colors.white"), ref("colors.ink")]) },
-    white: "#ffffff",
-    ink: "#0e1117",
-  },
-  borders: { radius: { md: 6, pill: 999 } },
-  components: {
-    button: { css: { background: ref("colors.brand.700"), color: ref("colors.brand.on"), borderRadius: ref("borders.radius.md") } },
-  },
-} satisfies RawThemeInput;
-
-export default {
-  extends: system,
-  colors: { brand: "#166534" },
-  components: { button: { css: { borderRadius: ref("borders.radius.pill") } } },
-} satisfies RawThemePartialInput;
-```
-
-```css output
-.acme-button {
-  background: var(--acme-color-brand-700);
-  color: var(--acme-color-brand-on);
-  border-radius: var(--acme-radius-pill);
-}
-```
+The build lists what a child adds as a note, so you see it: "adds 2 paths over its parent (colors.accent, components.badge)". It is not a fault; [Say what is new](#say-what-is-new) shows how to mark an addition you mean.
 
 ### Say what is new
 
-A token, component, part, axis value, mode, state or container the parent does not have is an addition, and the build says so in one note that counts them (a breakpoint is not counted). A typo is an addition too: `barnd` is a new colour as far as the build can tell, so it lists it and names the likely name.
+A token, component, part, axis value, mode, state or container the parent does not have is an addition, and the build says so in one note that counts them (a breakpoint is not counted). A typo is an addition too: `barnd` is a new colour as far as the build can tell, so it lists it and names the likely name. In TypeScript a path the parent lacks is not a type error; the build checks it.
 
 ```txt
 note[merge.addition] colors.barnd: adds colors.barnd; the parent has colors.brand; fix the name (did you mean colors.brand?), or mark it $new: true
@@ -301,29 +202,176 @@ export default {
 }
 ```
 
-Removing something that another rule still reads is an error that names the reader, because the reader would have nothing to print. The child must change or remove the reader too.
+Removing something that another rule still reads is an error that names the reader, because the reader would have nothing to print. The child must change or remove the reader too (the first mistake below).
 
-```ts
+### Replace a part whole
+
+A child merges into its parent's component, so it can change the button but not drop a part or an axis. `$replace: true` on a node replaces the parent's node instead. The child's button below has one part, `root`: the parent's `icon` part and `tone` axis are gone, so no rule and no attribute is printed for them.
+
+```ts theme
 import { ref } from "@refractkit/core";
 import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
 
 const parent = {
-  colors: { brand: "#6d28d9", promo: "#f59e0b" },
-  components: { button: { css: { background: ref("colors.brand"), borderColor: ref("colors.promo") } } },
+  colors: { brand: "#6d28d9", white: "#ffffff" },
+  components: {
+    button: {
+      axes: { tone: { plain: { css: { background: ref("colors.white") } }, brand: { css: { background: ref("colors.brand") } } } },
+      parts: {
+        root: { css: { background: ref("colors.brand"), color: ref("colors.white"), borderRadius: 6 } },
+        icon: { css: { marginInlineEnd: 4 } },
+      },
+    },
+  },
 } satisfies RawThemeInput;
 
-// error: colors.promo is removed, but components.button.css.borderColor still reads it
-export const child = { extends: parent, colors: { promo: null } } satisfies RawThemePartialInput;
+export default {
+  extends: parent,
+  components: {
+    button: {
+      $replace: true,
+      parts: { root: { css: { background: ref("colors.brand"), color: ref("colors.white"), borderRadius: 999 } } },
+    },
+  },
+} satisfies RawThemePartialInput;
+```
+
+```css output
+.acme-button {
+  background: var(--acme-color-brand);
+  color: var(--acme-color-white);
+  border-radius: 999px;
+}
+```
+
+<!-- level: generated personas=2 -->
+## New seeds in a child
+
+A child writes a seed, and the parent's grammar makes the rest.
+
+### A new seed makes a new palette
+
+A bare colour on a [ladder](../start/glossary.md#rule-glossary-ladder) is a new seed. The parent's ladder settings stay, the whole ladder is made again around the seed, and `brand.on`, the readable text colour, is picked again. The button reads the steps and the pick, so it follows. `contrast` is one of the [colour functions](../reference/functions.md#contrast).
+
+```ts theme
+import { ref, contrast } from "@refractkit/core";
+import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
+
+const parent = {
+  colors: {
+    brand: { ladder: "#6d28d9", on: contrast("colors.brand.700", [ref("colors.white"), ref("colors.ink")]) },
+    white: "#ffffff",
+    ink: "#0e1117",
+  },
+  components: {
+    button: {
+      css: { background: ref("colors.brand.700"), color: ref("colors.brand.on") },
+      states: { hover: { css: { background: ref("colors.brand.800") } } },
+    },
+  },
+} satisfies RawThemeInput;
+
+export default {
+  extends: parent,
+  colors: { brand: "#166534" },
+} satisfies RawThemePartialInput;
+```
+
+```css output
+:root {
+  --acme-color-brand: oklch(0.4479 0.1083 151.3277);
+  --acme-color-brand-50: oklch(0.975 0.0325 151.3277);
+  --acme-color-brand-100: oklch(0.9437 0.0542 151.3277);
+  --acme-color-brand-200: oklch(0.8863 0.0812 151.3277);
+  --acme-color-brand-300: oklch(0.8132 0.1083 151.3277);
+  --acme-color-brand-400: oklch(0.7193 0.1083 151.3277);
+  --acme-color-brand-500: oklch(0.6254 0.1083 151.3277);
+  --acme-color-brand-600: oklch(0.5314 0.1083 151.3277);
+  --acme-color-brand-700: oklch(0.4479 0.1083 151.3277);
+  --acme-color-brand-800: oklch(0.3753 0.1002 151.3277);
+  --acme-color-brand-900: oklch(0.3026 0.0808 151.3277);
+  --acme-color-brand-950: oklch(0.23 0.0614 151.3277);
+  --acme-color-brand-on: oklch(1 0 0);
+  --acme-color-white: oklch(1 0 0);
+  --acme-color-ink: oklch(0.1773 0.0133 264.1497);
+}
+```
+
+### A new spacing base
+
+A spacing base works the same way. The child writes the base, 5, and every step is the base times its factor, so `md` is 20px.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
+
+const parent = {
+  layout: { spacing: { base: 4, scale: { sm: 2, md: 4, lg: 6 } } },
+  components: {
+    card: { css: { padding: ref("layout.spacing.md") } },
+  },
+} satisfies RawThemeInput;
+
+export default {
+  extends: parent,
+  layout: { spacing: { base: 5 } },
+} satisfies RawThemePartialInput;
+```
+
+```css output
+:root {
+  --acme-spacing: 5px;
+  --acme-spacing-sm: 10px;
+  --acme-spacing-md: 20px;
+  --acme-spacing-lg: 30px;
+}
+```
+
+<!-- level: team personas=3,4 -->
+## An app over a published system
+
+A design system ships its raw theme as `./raw`, and an app extends it. The app below writes two things: a colour, and one declaration of one part of the system's button. The button keeps the rest, and no `refract.config.ts` is needed. A theme your consumers extend is a published package: its `./raw` export is the parent they write `extends` against ([A child theme](../guides/migrate-from-0.1.md#a-child-theme) shows one coming from 0.1).
+
+```ts theme
+import { ref, contrast } from "@refractkit/core";
+import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
+
+// in an app: import system from "@acme/ds/raw"
+const system = {
+  colors: {
+    brand: { ladder: "#6d28d9", on: contrast("colors.brand.700", [ref("colors.white"), ref("colors.ink")]) },
+    white: "#ffffff",
+    ink: "#0e1117",
+  },
+  borders: { radius: { md: 6, pill: 999 } },
+  components: {
+    button: { css: { background: ref("colors.brand.700"), color: ref("colors.brand.on"), borderRadius: ref("borders.radius.md") } },
+  },
+} satisfies RawThemeInput;
+
+export default {
+  extends: system,
+  colors: { brand: "#166534" },
+  components: { button: { css: { borderRadius: ref("borders.radius.pill") } } },
+} satisfies RawThemePartialInput;
+```
+
+```css output
+.acme-button {
+  background: var(--acme-color-brand-700);
+  color: var(--acme-color-brand-on);
+  border-radius: var(--acme-radius-pill);
+}
 ```
 
 <!-- level: advanced personas=5,6 -->
-## Advanced
+## What the merge does
 
-You decide what a child may touch, and know what the merge does with it.
+A child merges into its parent by path, replaces some values whole, and can hide a value the parent has.
 
 ### What merges and what is replaced
 
-Most of a theme merges by path: tokens, parts, declarations and axes. A condition on a part (`when`) matches by its condition and merges per property, and the members of a state add to the parent's. A value, or a list with no identity, is replaced whole: a shadow's layers, a scale's `steps`. Here the parent's `md` shadow has two layers and the child's has one, so the child's one layer is the shadow, not three layers.
+Most of a theme merges by path: tokens, parts, declarations and axes. A condition on a part (`when`) matches by its condition and merges per property, and the members of a state add to the parent's. A child entry with the parent's condition changes that entry's properties, and two entries with the same condition in one file are merged into one, with no message. A value, or a list with no identity, is replaced whole: a shadow's layers, a scale's `steps`. Here the parent's `md` shadow has two layers and the child's has one, so the child's one layer is the shadow, not three layers. A child also merges its parent's `presets` by name and removes one with `null`; presets are not built in this release ([Presets](presets.md)).
 
 ```ts theme
 import { ref, alpha } from "@refractkit/core";
@@ -361,7 +409,7 @@ export default {
 }
 ```
 
-### Values a child hides
+### Find the values a child hides
 
 A child that writes a bare value over a token with more than one value sets the base only. The parent's other values stay, and hide the new one where they apply, so the build warns and names the one to write. Three cases: a light and dark pair (the dark value stays), a token with an entry from a width up (the entry stays), and a token with a literal child such as `danger.hover` (the child stays, and anything that reads it keeps the old colour).
 
@@ -438,93 +486,7 @@ The `--acme-theme-…` lines are [mode switches](../adapters/css/your-css.md#the
 }
 ```
 
-### Replace a part whole
-
-A child merges into its parent's component, so it can change the button but not drop a part or an axis. `$replace: true` on a node replaces the parent's node instead. The child's button below has one part, `root`: the parent's `icon` part and `tone` axis are gone, so no rule and no attribute is printed for them.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
-
-const parent = {
-  colors: { brand: "#6d28d9", white: "#ffffff" },
-  components: {
-    button: {
-      axes: { tone: { plain: { css: { background: ref("colors.white") } }, brand: { css: { background: ref("colors.brand") } } } },
-      parts: {
-        root: { css: { background: ref("colors.brand"), color: ref("colors.white"), borderRadius: 6 } },
-        icon: { css: { marginInlineEnd: 4 } },
-      },
-    },
-  },
-} satisfies RawThemeInput;
-
-export default {
-  extends: parent,
-  components: {
-    button: {
-      $replace: true,
-      parts: { root: { css: { background: ref("colors.brand"), color: ref("colors.white"), borderRadius: 999 } } },
-    },
-  },
-} satisfies RawThemePartialInput;
-```
-
-```css output
-.acme-button {
-  background: var(--acme-color-brand);
-  color: var(--acme-color-white);
-  border-radius: 999px;
-}
-```
-
-### What a scoped child may change
-
-A child in the config with a `route` (an island or a `mode` child, see [Brands](brands.md#a-brand-that-needs-a-rule-of-its-own)) is scoped: it changes values and nothing structural, because the markup and the manifest must be the same inside every scope. The build refuses what is structural, each at its own path. A child with no `route` is a theme of its own and may change anything.
-
-| A child writes | Scoped (`route`) | A theme of its own |
-| --- | --- | --- |
-| a token's value it already has | printed | allowed |
-| a component's declaration or a global | accepted, **not printed yet**: `warning[build.not-yet]` names the paths, and `check --strict` fails on it | allowed |
-| a new token, mode or state | error | allowed |
-| a new component, part, axis or axis value | error | allowed |
-| removing a component, part, axis or axis value (`null`, or `$replace` without it) | error | allowed |
-| `breakpoints`, `rootSize`, `queryUnit` | error | allowed |
-| a container, or a container size | error | allowed |
-| `brands` | error | allowed: it inherits its parent's, and `name: null` removes one |
-
-[Several themes in one config](build-config.md#more-than-one-theme) shows where each child is listed and where its output goes.
-
-### Another system's variables
-
-When another system's stylesheet is on the page and owns the variables, this theme does not extend it. It reads the variables: `external.prefix` is that system's prefix, `{ external: "colors.brand" }` names one of its tokens, and `{ var: "--name", fallback }` names any other variable. The build cannot know either value, so a colour derived from one is printed as relative-colour CSS over the variable, and a `contrast` pick over one is an error. Extending a system builds a theme of your own over its raw theme, and this builds none of its variables.
-
-```ts theme
-import { ref, alpha } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  external: { prefix: "ds" },
-  colors: {
-    brand: { external: "colors.brand" },
-    surface: { var: "--mat-sys-surface", fallback: "#ffffff" },
-    wash: alpha("colors.brand", 0.12),
-    ink: "#0e1117",
-  },
-  components: {
-    chip: { css: { background: ref("colors.wash"), color: ref("colors.ink"), borderColor: ref("colors.brand") } },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-:root {
-  --acme-color-brand: var(--ds-color-brand);
-  --acme-color-surface: var(--mat-sys-surface, #ffffff);
-  --acme-color-wash: oklch(from var(--acme-color-brand) l c h / 0.12);
-  --acme-color-ink: oklch(0.1773 0.0133 264.1497);
-}
-```
+### Merge a chain of children
 
 A child of a child merges one layer at a time. The app below changes the spacing seed of the system, and the store changes the brand seed of the app, so the store gets both.
 
@@ -555,46 +517,101 @@ export default {
 } satisfies RawThemePartialInput;
 ```
 
+The CSS tab shows the rose `--acme-color-brand-700` and `--acme-spacing-md: 20px`: the store has both seeds.
+
+<!-- level: advanced personas=5,6 -->
+## What a scoped child may change
+
+A child in the config with a `route` (an island or a `mode` child, see [Brands](brands.md#a-brand-that-needs-a-rule-of-its-own)) is scoped: it changes values and nothing structural, because the markup and the manifest must be the same inside every scope. The build refuses what is structural, each at its own path. A child with no `route` is a theme of its own and may change anything. A child over a theme with [brands](brands.md) inherits them, derived again from its own values.
+
+| A child writes | Scoped (`route`) | A theme of its own |
+| --- | --- | --- |
+| a token's value it already has | printed | allowed |
+| a component's declaration or a global | accepted, **not printed yet**: `warning[build.not-yet]` names the paths, and `check --strict` fails on it | allowed |
+| a new token, mode or state | error | allowed |
+| a new component, part, axis or axis value | error | allowed |
+| removing a component, part, axis or axis value (`null`, or `$replace` without it) | error | allowed |
+| `breakpoints`, `rootSize`, `queryUnit` | error | allowed |
+| a container, or a container size | error | allowed |
+| `brands` | error | allowed: it inherits its parent's, and `name: null` removes one |
+
+[Several themes in one config](build-config.md#more-than-one-theme) shows where each child is listed and where its output goes.
+
+<!-- level: advanced personas=5,6 -->
+## Read another system's variables
+
+When another system's stylesheet is on the page and owns the variables, this theme does not extend it. It reads the variables: `external.prefix` is that system's prefix, `{ external: "colors.brand" }` names one of its tokens, and `{ var: "--name", fallback }` names any other variable. The build cannot know either value, so a colour derived from one is printed as relative-colour CSS over the variable, and a `contrast` pick over one is an error. Extending a system builds a theme of your own over its raw theme, and this builds none of its variables.
+
+```ts theme
+import { ref, alpha } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  external: { prefix: "ds" },
+  colors: {
+    brand: { external: "colors.brand" },
+    surface: { var: "--mat-sys-surface", fallback: "#ffffff" },
+    wash: alpha("colors.brand", 0.12),
+    ink: "#0e1117",
+  },
+  components: {
+    chip: { css: { background: ref("colors.wash"), color: ref("colors.ink"), borderColor: ref("colors.brand") } },
+  },
+} satisfies RawThemeInput;
+```
+
 ```css output
 :root {
-  --acme-color-brand: oklch(0.4546 0.1713 13.6968);
-  --acme-color-brand-50: oklch(0.975 0.0123 13.6968);
-  --acme-color-brand-100: oklch(0.9441 0.0282 13.6968);
-  --acme-color-brand-200: oklch(0.8874 0.0599 13.6968);
-  --acme-color-brand-300: oklch(0.8153 0.1055 13.6968);
-  --acme-color-brand-400: oklch(0.7225 0.1713 13.6968);
-  --acme-color-brand-500: oklch(0.6298 0.1713 13.6968);
-  --acme-color-brand-600: oklch(0.537 0.1713 13.6968);
-  --acme-color-brand-700: oklch(0.4546 0.1713 13.6968);
-  --acme-color-brand-800: oklch(0.3797 0.1518 13.6968);
-  --acme-color-brand-900: oklch(0.3049 0.1218 13.6968);
-  --acme-color-brand-950: oklch(0.23 0.0919 13.6968);
-  --acme-color-brand-on: oklch(1 0 0);
-  --acme-color-white: oklch(1 0 0);
+  --acme-color-brand: var(--ds-color-brand);
+  --acme-color-surface: var(--mat-sys-surface, #ffffff);
+  --acme-color-wash: oklch(from var(--acme-color-brand) l c h / 0.12);
   --acme-color-ink: oklch(0.1773 0.0133 264.1497);
-  --acme-spacing: 5px;
-  --acme-spacing-sm: 10px;
-  --acme-spacing-md: 20px;
-  --acme-spacing-lg: 30px;
 }
 ```
 
-```css output
-.acme-button {
-  background: var(--acme-color-brand-700);
-  color: var(--acme-color-brand-on);
-  padding-inline: var(--acme-spacing-md);
-}
+## Common mistakes
+
+The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
+
+### Removing something another rule reads
+
+```ts theme fails
+import { ref } from "@refractkit/core";
+import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
+
+const parent = {
+  colors: { brand: "#6d28d9", promo: "#f59e0b" },
+  components: { button: { css: { background: ref("colors.brand"), borderColor: ref("colors.promo") } } },
+} satisfies RawThemeInput;
+
+export default { extends: parent, colors: { promo: null } } satisfies RawThemePartialInput;
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md#rule-dtcg-brand) exports a child merged, so any tool reads it whole, and records its parent so an import restores the child. A theme your consumers extend is a published package: its `./raw` export is the parent they write `extends` against ([A child theme](../guides/migrate-from-0.1.md#a-child-theme) shows one coming from 0.1). Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+```txt
+theme.ts: error[merge.removed-read] colors.promo: the token colors.promo is removed, but components.button.css.borderColor.ref (reads colors.promo) still reads it, so it would have nothing to print; keep colors.promo, or change or remove the reader in the child (also: components.button.css.borderColor.ref)
+```
 
-## More
+### A key the theme does not have
 
-What this page leaves out:
+```ts theme fails
+export default {
+  extends: { colors: { brand: "#6d28d9" } },
+  color: { brand: "#166534" },
+};
+```
 
-- A child file in a project of several themes: the config lists each child, with its `out` and `alias` ([build config](build-config.md#more-than-one-theme)).
-- A child over a theme with [brands](brands.md): the brands are inherited and derived again from the child's values.
-- `presets` in a chain: a child merges its parent's presets by name and removes one with `null`. Presets are not built in this release ([Presets](presets.md)).
-- `when` entries, state members and axis values in a child: they merge by identity: a child entry with the parent's condition changes that entry's properties, and two entries with the same condition in one file are merged into one, with no message.
-- Components with `extends` in TypeScript: a path the parent lacks is not a type error; the build checks it.
+```txt
+theme.ts: error[shape.unknown-key] color: unknown key in the top level; did you mean "colors"?
+```
+
+## Next steps
+
+- [Brands](brands.md): Change only values, switched by an attribute, when a look does not need a build of its own.
+- [Build config](build-config.md): List each child in `themes`, with its own folder and import name.
+- [Colors](colors.md): The seeds and ladders a child re-seeds.
+- [Components](components.md): The parts and axes a child merges into or replaces.
+
+### Reference
+
+- [Globals](globals.md): A child states one declaration of one element, and the rest of the element stays.
+- [DTCG import and export](../adapters/dtcg/export.md#rule-dtcg-brand): Exports a child merged, so any tool reads it whole, and records its parent so an import restores the child.
