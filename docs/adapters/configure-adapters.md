@@ -35,7 +35,7 @@ In `refract.config.ts` write a name, a package or a path, with the instance's op
 
 <a id="rule-install-not-installed"></a>
 A `use` that is not installed fails that adapter instance alone, with `adapter.not-installed` naming the package to
-install; the other instances still print and the build exits 1. A package that throws while it loads is `adapter.failed`.
+install; the other instances still print and the build exits 1. A package that throws while it loads, one that exports no adapter (the message names the exports it looked for) and a path that is no file are `adapter.failed`.
 
 ## Give an instance options
 

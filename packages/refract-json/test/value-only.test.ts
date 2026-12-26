@@ -117,6 +117,14 @@ describe("value-only token part (step 250)", () => {
     expect((await run(t, { modes: true })).doc.tokens["colors.c"].values).toBeUndefined();
   });
 
+  it("a width entry prints as `responsive`, its condition and written value, and validates against the schema (S55 item 7)", async () => {
+    const t = { format: 2, breakpoints: { md: 768 }, layout: { spacing: { md: { base: 16, at: { md: 24 } } } } };
+    const { doc } = await run(t);
+    expect(doc.tokens["layout.spacing.md"]).toEqual({ value: { value: 16, unit: "px" }, responsive: [{ condition: { at: { min: "md" } }, value: { value: 24, unit: "px" } }] });
+    const schema = JSON.parse(readFileSync("schema/theme.schema.json", "utf8")) as R;
+    expect(validateSchema(schema, doc)).toEqual([]);
+  });
+
   it("the schema refuses what the adapter never prints", async () => {
     const schema = JSON.parse(readFileSync("schema/theme.schema.json", "utf8")) as R;
     const good = (await run(theme(), { modes: true })).doc;

@@ -3750,8 +3750,6 @@ export type PseudoNoAxis = {
   "file-selector-button"?: PseudoBlockNoAxis;
   "first-line"?: PseudoBlockNoAxis;
   "first-letter"?: PseudoBlockNoAxis;
-  "range-thumb"?: PseudoBlockNoAxis;
-  "range-track"?: PseudoBlockNoAxis;
 };
 /**
  * a pseudo block
@@ -6588,8 +6586,6 @@ export type Pseudo = {
   "file-selector-button"?: PseudoBlock;
   "first-line"?: PseudoBlock;
   "first-letter"?: PseudoBlock;
-  "range-thumb"?: PseudoBlock;
-  "range-track"?: PseudoBlock;
 };
 /**
  * a pseudo block
@@ -7197,8 +7193,6 @@ export type PseudoGlobal = {
   "file-selector-button"?: PseudoBlockGlobal;
   "first-line"?: PseudoBlockGlobal;
   "first-letter"?: PseudoBlockGlobal;
-  "range-thumb"?: PseudoBlockGlobal;
-  "range-track"?: PseudoBlockGlobal;
 };
 /**
  * a pseudo block
@@ -7254,8 +7248,6 @@ export type PseudoGlobalNoAxis = {
   "file-selector-button"?: PseudoBlockGlobalNoAxis;
   "first-line"?: PseudoBlockGlobalNoAxis;
   "first-letter"?: PseudoBlockGlobalNoAxis;
-  "range-thumb"?: PseudoBlockGlobalNoAxis;
-  "range-track"?: PseudoBlockGlobalNoAxis;
 };
 /**
  * a pseudo block
@@ -7922,8 +7914,6 @@ export type PseudoNoAxisPartial = {
   "file-selector-button"?: PseudoBlockNoAxisPartial;
   "first-line"?: PseudoBlockNoAxisPartial;
   "first-letter"?: PseudoBlockNoAxisPartial;
-  "range-thumb"?: PseudoBlockNoAxisPartial;
-  "range-track"?: PseudoBlockNoAxisPartial;
 };
 /**
  * a pseudo block
@@ -8353,8 +8343,6 @@ export type PseudoPartial = {
   "file-selector-button"?: PseudoBlockPartial;
   "first-line"?: PseudoBlockPartial;
   "first-letter"?: PseudoBlockPartial;
-  "range-thumb"?: PseudoBlockPartial;
-  "range-track"?: PseudoBlockPartial;
 };
 /**
  * a pseudo block
@@ -8933,8 +8921,6 @@ export type PseudoGlobalPartial = {
   "file-selector-button"?: PseudoBlockGlobalPartial;
   "first-line"?: PseudoBlockGlobalPartial;
   "first-letter"?: PseudoBlockGlobalPartial;
-  "range-thumb"?: PseudoBlockGlobalPartial;
-  "range-track"?: PseudoBlockGlobalPartial;
 };
 /**
  * a pseudo block
@@ -8995,8 +8981,6 @@ export type PseudoGlobalNoAxisPartial = {
   "file-selector-button"?: PseudoBlockGlobalNoAxisPartial;
   "first-line"?: PseudoBlockGlobalNoAxisPartial;
   "first-letter"?: PseudoBlockGlobalNoAxisPartial;
-  "range-thumb"?: PseudoBlockGlobalNoAxisPartial;
-  "range-track"?: PseudoBlockGlobalNoAxisPartial;
 };
 /**
  * a pseudo block

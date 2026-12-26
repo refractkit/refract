@@ -124,8 +124,12 @@ export function exprText(e: Expr, n: Names): string {
           throw new NoForm(`the derivation ${e.fn}() has no CSS expression form here yet`);
       }
     }
-    case "struct":
-      throw new NoForm(`a ${e.valueKind} value is printed by its kind, not as an expression`);
+    case "struct": {
+      // a list in a declaration (`transition: ["color 1s", "opacity 2s"]`, `backgroundImage: [ref(…), "url(x.png)"]`): its layers, comma-joined
+      const flat = e.layers.map((l) => l["value"]);
+      if (flat.length > 0 && e.layers.every((l, i) => Object.keys(l).length === 1 && flat[i] !== undefined)) return flat.map((x) => go(x!)).join(", ");
+      throw new NoForm(`a list of objects (a ${e.valueKind} value) has no CSS text in a declaration; write each layer as text or a reference`);
+    }
     default:
       throw new NoForm(`a ${(e as { kind: string }).kind} expression has no CSS text here`);
   }

@@ -7,7 +7,7 @@ import { LENGTH_UNITS } from "../grammar/literals.js";
 import { parseAlias } from "../grammar/values.js";
 import { nearest } from "../schema/builder.js";
 import type { ArgumentSpec, FnContext, FnValue, FunctionSpec, KindSpec, RangeSpec } from "../subsystem.js";
-import { isObj } from "../is-obj.js";
+import { hasOwn, isObj } from "../is-obj.js";
 
 /** The functions by name: core's and every subsystem's, merged by the registry (a name has one owner). */
 export type FunctionTable = Readonly<Record<string, FunctionSpec>>;
@@ -75,7 +75,7 @@ const a = (kind: string): string => (/^[aeiou]/.test(kind) ? `an ${kind}` : `a $
 
 /** A kind's name for the rules: a kind the table knows by its model name (`color`) is read as its entry (`colour`), and a sub-kind (`opacity`) as its base kind (`number`). */
 export function baseKind(kinds: KindTable, kind: string): string {
-  const own = Object.prototype.hasOwnProperty.call(kinds, kind) ? kinds[kind] : undefined;
+  const own = hasOwn(kinds, kind) ? kinds[kind] : undefined;
   if (own) return own.base ?? kind;
   const byModel = Object.keys(kinds).find((k) => kinds[k]!.model === kind);
   return byModel === undefined ? kind : kinds[byModel]!.base ?? byModel;
@@ -101,7 +101,7 @@ export function evaluateChain(source: FnValue, modifiers: unknown, context: Eval
       return fail(mk("value.function-entry", at, `a modifier is an object with one function, ${show(entry)} is not`, "write one function per entry: { alpha: 0.5 }, then the next entry for the next function"));
     }
     const name = Object.keys(entry)[0]!;
-    const spec = Object.prototype.hasOwnProperty.call(context.functions, name) ? context.functions[name] : undefined;
+    const spec = hasOwn(context.functions, name) ? context.functions[name] : undefined;
     const here = `${at}.${name}`;
     if (!spec) {
       const near = nearest(name, Object.keys(context.functions));
@@ -149,7 +149,7 @@ export function evaluateChain(source: FnValue, modifiers: unknown, context: Eval
   // the chain's result is brought into the kind's range once, at the end (the steps between run unmapped)
   let unmapped: FnValue | undefined;
   if (cur !== undefined && modifiers.length > 0) {
-    const k = Object.prototype.hasOwnProperty.call(kinds, kind) ? kinds[kind] : undefined;
+    const k = hasOwn(kinds, kind) ? kinds[kind] : undefined;
     if (k?.normalize) {
       const n = k.normalize(cur.value, { path: context.path, seed: false });
       if (n.mapped) unmapped = cur;
@@ -189,7 +189,7 @@ function argument(spec: FunctionSpec, name: string, arg: unknown, source: { kind
     if (!isObj(arg) || Object.keys(arg).length === 0) return bad(`${name} takes ${schema.describe}, ${show(arg)} is not`, schema.fix);
     const out: Record<string, number> = {};
     for (const [k, v] of Object.entries(arg)) {
-      const r = Object.prototype.hasOwnProperty.call(schema.keys, k) ? schema.keys[k] : undefined;
+      const r = hasOwn(schema.keys, k) ? schema.keys[k] : undefined;
       if (!r) {
         const near = nearest(k, Object.keys(schema.keys));
         return bad(`${show(k)} is not a key of ${name}${near ? ` (did you mean ${show(near)}?)` : ""}`, `${name} takes ${schema.describe}`, "value.function-argument", `${at}.${k}`);
@@ -253,7 +253,7 @@ function operand(schema: Extract<ArgumentSpec, { form: "operand" }>, name: strin
 /** `contrast`-shaped: a list, or `{ candidates, method? }`; each candidate a `{ ref }` or a literal of the kind (read by the kind's `parse`, mapped by its `normalize`). The value is `{ candidates, method }`. */
 function candidates(schema: Extract<ArgumentSpec, { form: "candidates" }>, name: string, arg: unknown, at: string, context: EvalContext): Checked | { ok: false; message: Message } {
   const bad = (problem: string, fix: string, path = at, code: "value.function-argument" | "value.function-kind" = "value.function-argument") => ({ ok: false as const, message: mk(code, path, problem, fix) });
-  const kind = Object.prototype.hasOwnProperty.call(context.kinds, schema.kind) ? context.kinds[schema.kind] : undefined;
+  const kind = hasOwn(context.kinds, schema.kind) ? context.kinds[schema.kind] : undefined;
   const messages: Message[] = [];
   let list: unknown;
   let method = schema.methods[0]!;

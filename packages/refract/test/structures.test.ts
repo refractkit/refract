@@ -182,6 +182,14 @@ describe("110b: the container", () => {
       "(width >= 1024px)|.st-container:where([data-st-container-variant=\"tall\"])|max-inline-size: 1024px",
     ]);
   });
+  it("a fluid maxWidth naming no breakpoint is an error, never `max-inline-size: lg` (S55 item 3)", async () => {
+    const a = await rulesOf(mk({ container: { base: "fluid", maxWidth: "xl" } }));
+    expect(errors(a.r)).toEqual(["build.structure-max-width layout.container.maxWidth"]);
+    expect(a.r.messages.find((m) => m.code === "build.structure-max-width")!.problem).toContain('"xl" is no breakpoint');
+    expect(errors((await rulesOf(mk({ container: { base: "fluid", maxWidth: "md" } }))).r)).toEqual([]);
+    expect(errors((await rulesOf(mk({ container: { base: "fluid", maxWidth: "none" } }))).r)).toEqual([]);
+    expect(errors((await rulesOf(mk({ container: { base: "fluid", maxWidth: "60ch" } }))).r)).toEqual([]);
+  });
   it("a variant that inherits fixed and writes a ref maxWidth is an error naming fluid; a maxWidth naming a breakpoint and a size is one too", async () => {
     const a = await cont({ base: "fixed", wide: { maxWidth: ref("layout.sizes.wide") } });
     expect(errors(a.r)).toEqual(["build.structure-max-width layout.container.wide.maxWidth"]);

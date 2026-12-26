@@ -43,7 +43,7 @@ One object with up to seven keys (`fonts` is there only when the theme has font 
 | `rules` | every owner's rules (a component's parts, the globals) as data: conditions, declarations and the token each one reads, with no class names |
 
 <a id="rule-json-tokens"></a>
-A token prints its default value and nothing else, in the shapes of DTCG 2025.10: a colour is `{ colorSpace, components, alpha, hex }`, a length is `{ value, unit }`. For a theme with `colors: { brand: "#4c6ef5" }` and `layout: { spacing: { sm: 8 } }`, the `tokens` key is:
+A token prints its default value and nothing else (a token with a width or container entry also lists them in `responsive`, as `[{ condition, value }]`), in the shapes of DTCG 2025.10: a colour is `{ colorSpace, components, alpha, hex }`, a length is `{ value, unit }`. For a theme with `colors: { brand: "#4c6ef5" }` and `layout: { spacing: { sm: 8 } }`, the `tokens` key is:
 
 ```json
 {

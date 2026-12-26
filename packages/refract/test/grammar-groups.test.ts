@@ -59,7 +59,7 @@ describe("1. accepted", () => {
     accepted(theme({ components: { card: { at: { "x-large": css, "md-lg": css, maximum: css } } } }));
   });
   it("pseudo names from the list", () => {
-    accepted(theme({ components: { card: { pseudo: { before: css, "first-line": css, "range-thumb": css, "file-selector-button": css } } } }));
+    accepted(theme({ components: { card: { pseudo: { before: css, "first-line": css, "file-selector-button": css } } } }));
   });
 });
 
@@ -116,6 +116,8 @@ describe("2. rejected", () => {
   });
   it("a pseudo key: colons and camelCase name the listed one, any other lists the names", () => {
     expect(rejected(part({ pseudo: { "::after": css } }))).toContain('write "after"');
+    // S55 item 5: a range's thumb and track have no one standard selector, so the names are refused (they printed `::range-thumb`)
+    expect(rejected(part({ pseudo: { "range-thumb": css } }))).toContain("is not a pseudo-element Refract styles");
     expect(rejected(part({ pseudo: { ":before": css } }))).toContain('write "before"');
     expect(rejected(part({ pseudo: { "::placeholder": css } }))).toContain('write "placeholder"');
     expect(rejected(part({ pseudo: { firstLine: css } }))).toContain('write "first-line"');

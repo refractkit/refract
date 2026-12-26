@@ -319,6 +319,7 @@ describe("types (D)", () => {
     const { raw, messages } = await imp({ files: { "tokens.json": { color: { base: { red: { value: "#ff0000", type: "color" } } }, size: { m: { value: "16px" } } } } });
     expect(raw).toEqual({});
     expect(codes(messages)).toEqual(["import.legacy-format", "import.no-tokens"]);
+    expect(messages.find((m) => m.code === "import.no-tokens")).toMatchObject({ level: "error" }); // S55 item 8: an error, so `refract import` writes nothing and exits 1
     expect(msg(messages, "import.legacy-format").problem).toMatch(/\(2\): color\.base\.red, size\.m/);
   });
   it("an opacity above 1 is a percentage, with a note", async () => {

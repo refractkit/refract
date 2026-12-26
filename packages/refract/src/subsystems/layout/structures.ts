@@ -109,14 +109,18 @@ export const structures: StructuresHook = (slice, ctx) => {
     const src = s["container"] ? "layout.container" : "layout.columns";
     const sizes = s["sizes"] ?? {};
     /** A cap as one value: `none`, a breakpoint's width, or the value written. */
-    const one = (m: unknown): Expr => (m === "none" ? txt("none") : typeof m === "string" && px(m) !== undefined ? lit(bps.find((b) => b.name === m)!.min) : val(m));
+    const one = (m: unknown, at: string): Expr => {
+      // a bare name that is no breakpoint would print as `max-inline-size: lg`
+      if (typeof m === "string" && px(m) === undefined && /^[a-z]+$/i.test(m) && m !== "none") err(at, `maxWidth ${JSON.stringify(m)} is no breakpoint`, "declare it under breakpoints, or write a length");
+      return m === "none" ? txt("none") : typeof m === "string" && px(m) !== undefined ? lit(bps.find((b) => b.name === m)!.min) : val(m);
+    };
     /** The `max-inline-size` of an owner that is `fixed` (a step from each breakpoint up, at the cap) or `fluid` (the cap itself, or `none` over a fixed parent). */
     const caps = (o: D, fixed: boolean, p: string, lift: boolean): [string | undefined, Declaration[]][] => {
       const m = o["maxWidth"];
       const both = typeof m === "string" && px(m) !== undefined && (m in sizes || m in (sizes["scale"] ?? {}));
       const n = typeof m === "number" ? m : typeof m === "string" ? (px(m) ?? (/^\d+(\.\d+)?px$/.test(m) ? parseFloat(m) : undefined)) : undefined;
       if (both) err(`${p}.maxWidth`, `maxWidth ${JSON.stringify(m)} names both a breakpoint and a size`, 'write the size as ref("layout.sizes.<name>"), or a length, or the breakpoint\'s width in px');
-      if (!fixed) return m === undefined ? (lift ? [[undefined, [dec("max-inline-size", txt("none"), p)]]] : []) : [[undefined, [dec("max-inline-size", one(m), `${p}.maxWidth`)]]];
+      if (!fixed) return m === undefined ? (lift ? [[undefined, [dec("max-inline-size", txt("none"), p)]]] : []) : [[undefined, [dec("max-inline-size", one(m, `${p}.maxWidth`), `${p}.maxWidth`)]]];
       if (m !== undefined && m !== "none" && n === undefined) {
         err(`${p}.maxWidth`, `a fixed container's maxWidth is a breakpoint name or a px width (900, "900px"), not ${typeof m === "object" ? "a token" : JSON.stringify(m)}`, 'write a breakpoint name or a px width, or make the container "fluid" (it takes a token or any length)');
         return [];
@@ -142,7 +146,7 @@ export const structures: StructuresHook = (slice, ctx) => {
       when(put, c, src, (e, p) => {
         const fixed = c["base"] === "fixed" && e["maxWidth"] !== undefined;
         if (fixed) err(`${p}.maxWidth`, "a fixed container's maxWidth steps through the breakpoints: a when entry can't change it", "write it on the container, or on a variant");
-        return [...(e["inset"] === undefined ? [] : [dec("padding-inline", val(e["inset"]), `${p}.inset`)]), ...(e["maxWidth"] === undefined || fixed ? [] : [dec("max-inline-size", one(e["maxWidth"]), `${p}.maxWidth`)]), ...flex(e, p)];
+        return [...(e["inset"] === undefined ? [] : [dec("padding-inline", val(e["inset"]), `${p}.inset`)]), ...(e["maxWidth"] === undefined || fixed ? [] : [dec("max-inline-size", one(e["maxWidth"], `${p}.maxWidth`), `${p}.maxWidth`)]), ...flex(e, p)];
       });
       for (const [name, v] of Object.entries<D>(c)) if (!KNOWN.includes(name) && !name.startsWith("$") && isPlain(v)) rules(put, { ...v, base: v["base"] ?? c["base"], maxWidth: v["maxWidth"] ?? (v["base"] && v["base"] !== c["base"] ? undefined : c["maxWidth"]) }, `${src}.${name}`, { variant: name }, v["base"] !== undefined || v["maxWidth"] !== undefined);
     });

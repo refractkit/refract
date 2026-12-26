@@ -6,7 +6,7 @@
 import { message } from "../messages/make.js";
 import type { Expr, Override, Token } from "../model/types.js";
 import type { FnValue, GeneratorSeed, HookContext } from "../subsystem.js";
-import { isObj } from "../is-obj.js";
+import { hasOwn, isObj } from "../is-obj.js";
 
 /** The named ratios (0.1's `TYPOGRAPHY_RATIOS` = ADR 0002 decision 9). */
 export const SCALE_RATIOS = {
@@ -49,7 +49,7 @@ const livePins = (at: AtWritten): Readonly<Record<string, number | string>> => O
 /** A named ratio or a number as a number; undefined for anything else. */
 export function ratioOf(v: unknown): number | undefined {
   if (typeof v === "number") return v;
-  return typeof v === "string" && Object.prototype.hasOwnProperty.call(SCALE_RATIOS, v) ? SCALE_RATIOS[v as keyof typeof SCALE_RATIOS] : undefined;
+  return typeof v === "string" && hasOwn(SCALE_RATIOS, v) ? SCALE_RATIOS[v as keyof typeof SCALE_RATIOS] : undefined;
 }
 
 function fields(d: Plain, curve: ScaleForm["curve"]): ScaleForm {

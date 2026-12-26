@@ -8,6 +8,7 @@ import { isWidth } from "./grammar/width.js";
 import { BASE_KINDS } from "./kinds.js";
 import type { KindSpec, Subsystem } from "./subsystem.js";
 import type { CssJoin } from "./types/raw-theme.generated.js";
+import { hasOwn } from "./is-obj.js";
 
 /** What a prefix list asks for, in the raw `if` vocabulary (ADR 0004 decision 4). Prefixes stack in any order (Q1026). */
 export interface ApplyCondition {
@@ -63,7 +64,7 @@ export interface ApplyEnv {
 /** Whether a written text is a value of a kind, by the kind's own check (a numeric text read as its number); `undefined` when the kind has no check (goal 4: core names no kind). */
 export function kindReads(subs: readonly Subsystem[], kind: string, text: string): boolean | undefined {
   const own = subs.map((x) => x.kinds?.[kind]).find((k) => k !== undefined);
-  const spec: KindSpec | undefined = own ?? (Object.prototype.hasOwnProperty.call(BASE_KINDS, kind) ? BASE_KINDS[kind as keyof typeof BASE_KINDS] : undefined);
+  const spec: KindSpec | undefined = own ?? (hasOwn(BASE_KINDS, kind) ? BASE_KINDS[kind as keyof typeof BASE_KINDS] : undefined);
   if (spec?.check === undefined) return undefined;
   const v = /^-?(?:\d+|\d*\.\d+)$/.test(text) ? Number(text) : text;
   return spec.check(v) === undefined;
@@ -173,6 +174,9 @@ export function applyIndex(env: ApplyEnv): ApplyIndex {
   return { shorts, bare, names, full, known: [...known].sort(), negative, env };
 }
 
+/** A value inside a function: text wraps as text, a token or a variable as a `join` of the opening, the value and the closing. */
+const around = (open: string, v: ApplyValue): ApplyValue => (typeof v === "string" ? `${open}${v})` : { join: [open, ..."join" in v ? v.join : [v as CssJoin["join"][number]], ")"] });
+
 type Read = readonly ApplyDeclaration[] | { problem: string; fix: string };
 const isProblem = (r: Read): r is { problem: string; fix: string } => !Array.isArray(r);
 
@@ -200,7 +204,7 @@ function readUtility(name: string, ix: ApplyIndex): Read {
     for (const d of pos) {
       if (!ix.negative.has(d.property)) return { problem: `${q(name)}: ${d.property} takes no negative`, fix: `negatives are for ${takes.join(", ")}` };
       if (typeof d.value !== "string") {
-        out.push({ property: d.property, value: { join: ["calc(-1 * ", d.value as CssJoin["join"][number], ")"] } });
+        out.push({ property: d.property, value: around("calc(-1 * ", d.value) });
         continue;
       }
       const flipped: string[] = [];
@@ -223,7 +227,7 @@ function readUtility(name: string, ix: ApplyIndex): Read {
   for (const { short, property, kind, bare } of ix.shorts) {
     const props = short.properties.length > 0 ? short.properties : [property];
     const key = `${short.short}:${props.join(",")}`;
-    const decls = (value: ApplyValue): ApplyDeclaration[] => props.map((p) => ({ property: p, value: short.wrap === undefined || typeof value !== "string" ? value : `${short.wrap}(${value})` }));
+    const decls = (value: ApplyValue): ApplyDeclaration[] => props.map((p) => ({ property: p, value: short.wrap === undefined ? value : around(`${short.wrap}(`, value) }));
     const domain = short.domains[0];
     if (name === short.short) {
       if (domain !== undefined && ix.env.tokens.includes(domain)) hits.set(key, { decls: decls({ ref: domain }), ...(kind !== undefined && { kind }) });

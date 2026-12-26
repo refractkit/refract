@@ -7,6 +7,7 @@ import type { KindProblem } from "../subsystem.js";
 import type { ColourValue } from "./convert.js";
 import { CSS_COLOR_KEYWORDS } from "./keywords.js";
 import { PARSE_SOURCE } from "./parse-source.js";
+import { hasOwn } from "../is-obj.js";
 
 const CSS_WIDE = ["inherit", "initial", "unset", "revert", "revert-layer"];
 const SYSTEM_COLOURS = [
@@ -75,7 +76,7 @@ export function parseColour(input: string): ColourParse {
   const text = input.trim();
   const word = text.toLowerCase();
   if (word === "currentcolor") return { kind: "keyword", keyword: "currentColor" };
-  const named = Object.prototype.hasOwnProperty.call(CSS_COLOR_KEYWORDS, word) ? CSS_COLOR_KEYWORDS[word] : undefined;
+  const named = hasOwn(CSS_COLOR_KEYWORDS, word) ? CSS_COLOR_KEYWORDS[word] : undefined;
   const got = run(named ?? text);
   return "no" in got ? words(got, text) : { kind: "colour", colour: got };
 }

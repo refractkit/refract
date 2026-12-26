@@ -252,6 +252,27 @@
           ]
         },
         "value": true,
+        "responsive": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "condition",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "condition": {
+                "$ref": "#/$defs/condition"
+              },
+              "value": {
+                "$ref": "#/$defs/expr"
+              }
+            }
+          },
+          "description": "The token's width or container entries (`at`, `container`), in order: the condition and the written value.",
+          "minItems": 1
+        },
         "values": {
           "type": "array",
           "items": {

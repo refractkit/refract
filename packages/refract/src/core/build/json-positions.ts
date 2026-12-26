@@ -19,6 +19,7 @@ import { CODES } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import { formatPath } from "../schema/index.js";
 import type { PathSegment } from "../schema/index.js";
+import { hasOwn } from "../is-obj.js";
 
 export interface Range {
   /** 1-based. */
@@ -122,7 +123,7 @@ export function parseJson(text: string, file?: string): ParsedJson {
           if (!/^[0-9a-fA-F]{4}$/.test(hex)) throw new Syntax("\\u needs four hex digits", i);
           out += String.fromCharCode(parseInt(hex, 16));
           i += 6;
-        } else if (e !== undefined && Object.prototype.hasOwnProperty.call(ESCAPES, e)) {
+        } else if (e !== undefined && hasOwn(ESCAPES, e)) {
           out += ESCAPES[e];
           i += 2;
         } else throw new Syntax(`an escape ${e === undefined ? "with nothing after the backslash" : `\\${e}`} is not JSON`, i);
@@ -333,7 +334,7 @@ export function orderByPosition(messages: readonly Message[]): Message[] {
 const has = (v: unknown, path: readonly PathSegment[]): boolean => {
   let cur = v;
   for (const seg of path) {
-    if (typeof cur !== "object" || cur === null || !Object.prototype.hasOwnProperty.call(cur, seg)) return false;
+    if (typeof cur !== "object" || cur === null || !hasOwn(cur, seg)) return false;
     cur = (cur as Record<string, unknown>)[seg];
   }
   return true;

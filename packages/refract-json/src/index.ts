@@ -1,7 +1,7 @@
 // The 0.2 JSON adapter, token part (ADR 0010 decisions 5 and 10): `theme.json` = `{ version, rootSize, modes, tokens }`, keyed by path as written (Q760). Values follow DTCG 2025.10's shapes (Q779), which `@refractkit/dtcg` owns (Q1116).
 // The rules half (step 167, T6.S7; step 159 §1): `registry` (what a custom renderer needs to rebuild a selector) and `rules` (`core.compose(model)`: every owner's rules, canonical conditions, bands, no class strings).
 // A token prints its default `value` and nothing else; `meta: true` adds kind, description, extensions, source, alias, derivation; `modes: true` adds `values`, one entry per distinct non-default cell with the combinations (`in`) that hold it (step 250).
-// Written against `@refractkit/core/adapter` only. Experimental until M2.1 (`version: 0`). A token's responsive (`at`, `container`) entries are not printed yet: only defaults (follow-up, ADR 0010 decision 5, Q782).
+// Written against `@refractkit/core/adapter` only. Experimental until M2.1 (`version: 0`). A token's responsive (`at`, `container`) entries print as `responsive`: `[{ condition, value }]`, the written value (a literal as DTCG data).
 import { CORE_STATE_MEMBERS, defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import type { Core, EntryValue, Expr, Rule, ThemeModel, Token, ValueEntry } from "@refractkit/core/adapter";
 import { dtcgShape as plain } from "@refractkit/dtcg";
@@ -197,6 +197,9 @@ export const json = defineAdapter({
         entry["source"] = t.source;
       }
       Object.assign(entry, shape(t, model_t?.value));
+      // a width or container entry (`at`, `container`): its condition and written value, in order; a plain mode entry is `modes`' business
+      const responsive = (model_t?.overrides ?? []).filter((o) => Object.keys(o.condition).some((k) => k !== "mode"));
+      if (responsive.length > 0) entry["responsive"] = responsive.map((o) => ({ condition: o.condition, value: exprData(core, o.value) }));
       const vary = model_t?.vary ?? [];
       if (withModes && vary.length > 0) {
         const cellAt = (m: Combo): Record<string, Json> => {

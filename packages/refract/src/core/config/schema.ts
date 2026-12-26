@@ -7,7 +7,7 @@ import { arr, bool, choice, def, lit, nearest, num, obj, oneOf, opt, rec, req, s
 import type { IssueText, RefineIssue, RefineRule, StrNode } from "../schema/builder.js";
 import { ADAPTER_OPTIONS, ADAPTER_SHORT, instanceName, isBuiltIn, isReservedName, optionsOf } from "./adapters.js";
 import { LEGACY_CONFIG_DENY, legacyAdapterText, legacyTargetText } from "./legacy.js";
-import { isObj } from "../is-obj.js";
+import { hasOwn, isObj } from "../is-obj.js";
 
 /** A prefix is empty (unprefixed names) or starts a CSS identifier. */
 const PREFIX = str({ pattern: /^(?:[A-Za-z_][A-Za-z0-9_-]*)?$/, what: "a prefix", patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not a prefix`, fix: 'use letters, digits, hyphens and underscores, starting with a letter, or "" for unprefixed names' }) });
@@ -28,13 +28,13 @@ const messageRules = (v: Record<string, unknown>): RefineIssue[] => {
       out.push({ path: [k], text: { problem: `"${k}" starts with "${area}", which is not a message area`, fix: `write a code of an area: ${list(AREAS)}`, code: "config.message-code" } });
       continue;
     }
-    if (!Object.prototype.hasOwnProperty.call(CODES, k)) {
+    if (!hasOwn(CODES, k)) {
       const near = nearest(k, Object.keys(CODES));
       out.push({ path: [k], text: { problem: `${k} is not a message code of this version`, fix: near ? `did you mean "${near}"?` : "check the spelling against the codes the build prints", code: "config.message-unknown" } });
       continue;
     }
     const registered = (CODES as Record<string, { level: string }>)[k]!;
-    if (registered.level === "error" && typeof level === "string" && Object.prototype.hasOwnProperty.call(LEVEL_RANK, level) && LEVEL_RANK[level as keyof typeof LEVEL_RANK] < LEVEL_RANK.error)
+    if (registered.level === "error" && typeof level === "string" && hasOwn(LEVEL_RANK, level) && LEVEL_RANK[level as keyof typeof LEVEL_RANK] < LEVEL_RANK.error)
       out.push({ path: [k], text: { problem: `${k} is an error and can't be lowered to "${level}"`, fix: 'remove it, or write "error"', code: "config.message-level" } });
   }
   return out;

@@ -11,12 +11,13 @@ import { BASE_KINDS } from "../kinds.js";
 import { slotData } from "../subsystem.js";
 import { keyframesName } from "../names/index.js";
 import type { KindProblem, KindSpec, Subsystem } from "../subsystem.js";
+import { hasOwn } from "../is-obj.js";
 
 const msg = (code: Code, path: string, problem: string, fix: string): Message => ({ code, level: CODES[code].level, path, problem, fix });
 
 export const kindEntry = (sub: Subsystem, kind: string): KindSpec | undefined => {
-  const own = sub.kinds && Object.prototype.hasOwnProperty.call(sub.kinds, kind) ? sub.kinds[kind] : undefined;
-  return own ?? (Object.prototype.hasOwnProperty.call(BASE_KINDS, kind) ? (BASE_KINDS as Record<string, KindSpec>)[kind] : undefined);
+  const own = sub.kinds && hasOwn(sub.kinds, kind) ? sub.kinds[kind] : undefined;
+  return own ?? (hasOwn(BASE_KINDS, kind) ? (BASE_KINDS as Record<string, KindSpec>)[kind] : undefined);
 };
 /** A hook that returns anything but a problem object (a toy `() => true`) says nothing. */
 const asProblem = (r: unknown): KindProblem | undefined =>
