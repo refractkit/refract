@@ -200,10 +200,10 @@ The messages a CSS instance gives, with what to do. Every code links its entry i
 | [`css.no-form`](../../reference/messages.md#css-no-form) | warning | a token uses a function or expression the CSS printer has no form for, so it is left out of `theme.css` | give it a value the adapter can write, or remove the token |
 | [`css.brand-selector`](../../reference/messages.md#css-brand-selector) | note | a brand with its own `selector` also prints as that rule, repeating its block (the message gives the bytes) | nothing to do; remove the `selector` to apply the brand by `data-<prefix>-brand` only |
 | [`css.fonts-base-doubled`](../../reference/messages.md#css-fonts-base-doubled) | warning | `fontsBase` repeats a folder the face's `src` has | drop the folder from `fontsBase` or from the `src` ([Loading less](loading-less.md#rule-css-fonts-base)) |
-| [`config.tokens-used-without-scan`](../../reference/messages.md#config-tokens-used-without-scan) | note | `tokens: "used"` with `content: []`, so there is no scan to read | write the files that read variables in `content`, or remove `tokens` |
-| [`config.tokens-keep-unmatched`](../../reference/messages.md#config-tokens-keep-unmatched) | warning | a `keep` entry matches no token | fix the path or the glob, or remove the entry |
-| [`adapter.not-yet`](../../reference/messages.md#adapter-not-yet) | error | `values: "baked"` ([Values](../../reference/values.md#values-adapters-values)) is set: the instance prints nothing and the build exits 1 | remove `values` for now |
-| [`build.not-yet`](../../reference/messages.md#build-not-yet) | warning | `sourceMap`, `shadow` or `prefix` is set (an error with `--strict`) | remove it; it changes nothing in 0.2.0 |
+| [`config.tokens-used-without-scan`](../../reference/messages.md#config.tokens-used-without-scan) | note | `tokens: "used"` with `content: []`, so there is no scan to read | write the files that read variables in `content`, or remove `tokens` |
+| [`config.tokens-keep-unmatched`](../../reference/messages.md#config.tokens-keep-unmatched) | warning | a `keep` entry matches no token | fix the path or the glob, or remove the entry |
+| [`adapter.not-yet`](../../reference/messages.md#adapter.not-yet) | error | `values: "baked"` ([Values](../../reference/values.md#values-adapters-values)) is set: the instance prints nothing and the build exits 1 | remove `values` for now |
+| [`build.not-yet`](../../reference/messages.md#build.not-yet) | warning | `sourceMap`, `shadow` or `prefix` is set (an error with `--strict`) | remove it; it changes nothing in 0.2.0 |
 
 ## Common mistakes
 

@@ -152,7 +152,7 @@ With `modes: true`, a surface written `["#ffffff", "#0e1117"]` prints its light 
 ## Messages
 
 <a id="rule-json-messages"></a>
-The JSON adapter gives [`adapter.unknowable`](../reference/messages.md#adapter-unknowable) (a warning, one per token with a value the build cannot know; [above](#rule-json-unknown)), [`adapter.capability`](../reference/messages.md#adapter-capability) (an error, when the theme has a kind the adapter does not print) and [`adapter.skipped`](../reference/messages.md#adapter-skipped) (a note, when `skip` left something out). The others of the `adapters` list are in [Configure adapters](configure-adapters.md#rule-adapters-messages).
+The JSON adapter gives [`adapter.unknowable`](../reference/messages.md#adapter.unknowable) (a warning, one per token with a value the build cannot know; [above](#rule-json-unknown)), [`adapter.capability`](../reference/messages.md#adapter.capability) (an error, when the theme has a kind the adapter does not print) and [`adapter.skipped`](../reference/messages.md#adapter.skipped) (a note, when `skip` left something out). The others of the `adapters` list are in [Configure adapters](configure-adapters.md#rule-adapters-messages).
 
 ## Common mistakes
 

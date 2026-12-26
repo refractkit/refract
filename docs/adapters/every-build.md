@@ -295,7 +295,7 @@ import button from "@acme/theme/components/button";
 ```
 
 <a id="rule-ship-messages"></a>
-The messages of this task: [`cli.package-version`](../reference/messages.md#cli-package-version) (warning, the version is still `0.0.0`), [`config.link-package`](../reference/messages.md#config-link-package) (error, both keys set), [`config.alias-with-link`](../reference/messages.md#config-alias-with-link) (warning, `alias` is ignored with `link`).
+The messages of this task: [`cli.package-version`](../reference/messages.md#cli.package-version) (warning, the version is still `0.0.0`), [`config.link-package`](../reference/messages.md#config.link-package) (error, both keys set), [`config.alias-with-link`](../reference/messages.md#config.alias-with-link) (warning, `alias` is ignored with `link`).
 
 [Monorepo, deploy and Docker](../guides/monorepo-deploy-docker.md) builds the package in CI, and [Build config](../theme/build-config.md#share-or-publish-the-output) is the short form.
 

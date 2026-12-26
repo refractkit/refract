@@ -128,18 +128,18 @@ The messages the `adapters` list gives, each linked to [Messages](../reference/m
 
 | Code | Level | When | What to do |
 | --- | --- | --- | --- |
-| [`adapter.not-installed`](../reference/messages.md#adapter-not-installed) | error | `use` names a package or path that cannot be loaded | install it, or fix the export (above) |
-| [`adapter.failed`](../reference/messages.md#adapter-failed) | error | an adapter threw, or returned a bad file path | read the message; the other instances still print |
-| [`adapter.capability`](../reference/messages.md#adapter-capability) | error | the theme has a kind or feature the adapter does not print | use an adapter that prints it, or [`skip`](#rule-adapters-skip) it |
-| [`adapter.skipped`](../reference/messages.md#adapter-skipped) | note | `skip` left something out | nothing to do |
-| [`adapter.skip-supported`](../reference/messages.md#adapter-skip-supported) | warning | `skip` names a kind the adapter does print | remove the entry, or keep it if the gap is meant |
-| [`adapter.skip-unknown`](../reference/messages.md#adapter-skip-unknown) | error | `skip` names something that is no kind, condition or feature | use one of the names in the message |
-| [`adapter.unknowable`](../reference/messages.md#adapter-unknowable) | warning | a token over `{ var }` or `{ external }` has a value the build cannot know, so a token adapter leaves it out | write a literal or a derivation of known values, or `skip` the kind |
-| [`config.adapter-option`](../reference/messages.md#config-adapter-option) | error | an option the built adapter does not take | use a key from the list in the message |
-| [`config.adapter-unchecked`](../reference/messages.md#config-adapter-unchecked) | note | the options of an adapter of your own are not checked | expected: see [the contract](custom/contract.md#rule-spec-options) |
-| [`config.shared-output`](../reference/messages.md#config-shared-output) | error | two instances write one file | give each its own `name` or `out` |
-| [`config.unknown-theme`](../reference/messages.md#config-unknown-theme) | error | an instance's `theme` names no entry | use a name from the message |
-| [`name.clash`](../reference/messages.md#name-clash), [`name.reserved`](../reference/messages.md#name-reserved) | error | a name used twice, or one the output already has | give the instance another `name` |
+| [`adapter.not-installed`](../reference/messages.md#adapter.not-installed) | error | `use` names a package or path that cannot be loaded | install it, or fix the export (above) |
+| [`adapter.failed`](../reference/messages.md#adapter.failed) | error | an adapter threw, or returned a bad file path | read the message; the other instances still print |
+| [`adapter.capability`](../reference/messages.md#adapter.capability) | error | the theme has a kind or feature the adapter does not print | use an adapter that prints it, or [`skip`](#rule-adapters-skip) it |
+| [`adapter.skipped`](../reference/messages.md#adapter.skipped) | note | `skip` left something out | nothing to do |
+| [`adapter.skip-supported`](../reference/messages.md#adapter.skip-supported) | warning | `skip` names a kind the adapter does print | remove the entry, or keep it if the gap is meant |
+| [`adapter.skip-unknown`](../reference/messages.md#adapter.skip-unknown) | error | `skip` names something that is no kind, condition or feature | use one of the names in the message |
+| [`adapter.unknowable`](../reference/messages.md#adapter.unknowable) | warning | a token over `{ var }` or `{ external }` has a value the build cannot know, so a token adapter leaves it out | write a literal or a derivation of known values, or `skip` the kind |
+| [`config.adapter-option`](../reference/messages.md#config.adapter-option) | error | an option the built adapter does not take | use a key from the list in the message |
+| [`config.adapter-unchecked`](../reference/messages.md#config.adapter-unchecked) | note | the options of an adapter of your own are not checked | expected: see [the contract](custom/contract.md#rule-spec-options) |
+| [`config.shared-output`](../reference/messages.md#config.shared-output) | error | two instances write one file | give each its own `name` or `out` |
+| [`config.unknown-theme`](../reference/messages.md#config.unknown-theme) | error | an instance's `theme` names no entry | use a name from the message |
+| [`name.clash`](../reference/messages.md#name.clash), [`name.reserved`](../reference/messages.md#name.reserved) | error | a name used twice, or one the output already has | give the instance another `name` |
 
 ## Common mistakes
 
