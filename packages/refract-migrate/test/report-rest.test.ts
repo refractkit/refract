@@ -171,6 +171,30 @@ describe("1. the scan reads app code with the call-site table (Q1236)", () => {
     expect((await run(`${FIX}/children/utilities.json`, tmp(), "--scan")).code).toBe(2);
   });
 
+  it("an existing migrate-report.md (step 284): without --force a clear error names the file, and the fix is not a name in the same folder; --force replaces it", async () => {
+    const out = tmp();
+    expect((await run(`${FIX}/children/utilities.json`, out)).code).toBe(0);
+    const again = await run(`${FIX}/children/utilities.json`, out);
+    expect(again.code).toBe(2);
+    expect(again.stdout + again.stderr).toContain("theme.json exists: it is not overwritten");
+    // another output name in the same folder meets the report: the message says so and names the way out
+    let text = "";
+    const other = await runMigrate([`${FIX}/children/utilities.json`, "--out", join(out, "other.json"), "--json"], { cwd: PKG, stdout: { write: (t) => (text += t) }, stderr: { write: () => undefined } });
+    expect(other).toBe(2);
+    expect(text).toContain("migrate-report.md exists: it is not overwritten");
+    expect(text).toContain("--out <path> in another folder");
+    expect(existsSync(join(out, "other.json"))).toBe(false);
+    expect((await run(`${FIX}/children/utilities.json`, out, "--force")).code).toBe(0);
+    expect((await runMigrate([`${FIX}/children/utilities.json`, "--out", join(out, "other.json"), "--force", "--json"], { cwd: PKG, stdout: { write: () => undefined }, stderr: { write: () => undefined } }))).toBe(0);
+  });
+
+  it("the usage line names every flag the command takes (step 284)", async () => {
+    let text = "";
+    await runMigrate(["--help"], { cwd: PKG, stdout: { write: (t) => (text += t) }, stderr: { write: (t) => (text += t) } });
+    const usage = text.split("\n")[0]!;
+    for (const flag of ["--axes", "--parent", "--draft-axes", "--out", "--format", "--force", "--delta-e", "--keep-tones", "--shades-follow-modes", "--scan", "--json"]) expect(usage).toContain(flag);
+  });
+
   it("getClass reads its literal arguments, and a plain call to a function of another name is no call site; a multi-line call is found", () => {
     const hits = (t: string) => scanText(t).map((h) => h.row.id);
     expect(hits('const c = theme.getClass(\n  "components",\n  "dropdownButton",\n  "headerCell",\n);')).toEqual(["get-class"]);

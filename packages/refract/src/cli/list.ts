@@ -20,7 +20,9 @@
 //      `variables` (step 201, Q1110) every variable name an app may read, the names `check.unknown-variable` suggests: `--app-color-ink  token  colors.ink`, component and mixin variables (`component`), the private
 //                padding variables (`private  mode size`). Mode toggles and generated part variables are printed but not listed. The path prefix keeps a token or component path under it, or a name that holds it (`spacing`).
 //      `trimmed`  (R13, asked for by name: a bare `--list` leaves it out) the tokens a `tokens: "used"` instance left out of its sheet, one per line: `colors.unused  css`. `--json`: `trimmed: [{ instance, path }]`.
-//  - `--json`: `result.list = { themes: [{ theme, modes?, seeds?, tokens?, mapped?, variables?, trimmed? }] }` (`variables: [{ name, kind, source }]`) (the picked sections). `modes: [{ name, values, default, flip, generated? }]`; `seeds: [{ path, value, kind, modes?, live? }]`;
+//      `breakpoints`, `containers`  (asked for by name, like `trimmed`) the theme's widths, one per line: `md  48em (768px)`, `card.md  384px` (a container's size is `<container>.<size>`, in px: the model keeps it so, a rem size by the theme's root size; narrowest first; a breakpoint written in rem or em shows its px beside it).
+//                `--json`: `breakpoints: [{ name, width }]`, `containers: [{ name, width }]`.
+//  - `--json`: `result.list = { themes: [{ theme, modes?, seeds?, tokens?, mapped?, variables?, breakpoints?, containers?, trimmed? }] }` (`variables: [{ name, kind, source }]`) (the picked sections). `modes: [{ name, values, default, flip, generated? }]`; `seeds: [{ path, value, kind, modes?, live? }]`;
 //    `tokens: [{ path, name, value, kind, live?, modes?: [{ when, value, kind }], at?: [{ when, value, kind }] }]` (`name` is the variable, null when none; an `at` entry's `when` holds the width range
 //    as text under `at` (`container.<name>` for a container) and the modes of its cell); `mapped: [{ path, when, value, kind, sources: [] }]`. A prefix that matches nothing adds `unmatched: { prefix, nearest? }`.
 //    `kind` is the model's kind of the value (`color`, `length`, `number`, `string`, `shadow`, ...); `value` is its display text.
@@ -37,9 +39,9 @@ type Expr = ModelToken["value"];
 type Mode = string | boolean;
 type When = Record<string, Mode>;
 
-export const SECTIONS = ["modes", "seeds", "tokens", "mapped", "variables", "trimmed"] as const;
-/** What a bare `--list` prints: every section but `trimmed`, which is asked for by name. */
-export const DEFAULT_SECTIONS: readonly Section[] = SECTIONS.filter((x) => x !== "trimmed");
+export const SECTIONS = ["modes", "seeds", "tokens", "mapped", "variables", "breakpoints", "containers", "trimmed"] as const;
+/** What a bare `--list` prints: every section but `breakpoints`, `containers` and `trimmed`, which are asked for by name. */
+export const DEFAULT_SECTIONS: readonly Section[] = SECTIONS.filter((x) => x !== "breakpoints" && x !== "containers" && x !== "trimmed");
 export type Section = (typeof SECTIONS)[number];
 
 export interface ListedMode {
@@ -82,6 +84,11 @@ export interface ListedTrim {
   instance: string;
   path: string;
 }
+/** A breakpoint, or a container's size (`card.md`), with its width: a breakpoint as written with its px (`48em (768px)`; `640px`), a container size in px. */
+export interface ListedWidth {
+  name: string;
+  width: string;
+}
 export interface ThemeList {
   theme: string;
   modes?: ListedMode[];
@@ -89,6 +96,8 @@ export interface ThemeList {
   tokens?: ListedToken[];
   mapped?: ListedMapped[];
   variables?: ListedVariable[];
+  breakpoints?: ListedWidth[];
+  containers?: ListedWidth[];
   trimmed?: ListedTrim[];
   unmatched?: { prefix: string; nearest?: string };
 }
@@ -300,6 +309,10 @@ export function listTheme(theme: string, result: BuildResult, sections: readonly
       .filter(([name, r]) => prefix === undefined || (r.path !== undefined && keepPath(r.path, prefix)) || flat(name).includes(flat(prefix)))
       .map(([name, r]) => ({ name, kind: r.kind, source: r.source }));
   }
+  // the widths of the theme: its breakpoints (the model keeps them narrowest first) and each container's sizes, narrowest first (a container size is kept in px, a rem size by the theme's root size)
+  const round4 = (n: number): string => `${round(n)}px`;
+  if (want.has("breakpoints")) out.breakpoints = model.context.breakpoints.map((b) => ({ name: b.name, width: (b.min.unit ?? "px") === "px" ? round4(b.min.value) : `${round(b.min.value)}${b.min.unit} (${round4(b.px)})` }));
+  if (want.has("containers")) out.containers = model.context.containers.flatMap((c) => Object.entries(c.sizes).map(([size, l]) => ({ name: `${c.name}.${size}`, width: round4(l.value) })));
   // the tokens a `tokens: "used"` instance left out of its sheet (the build summary's `trimmed`)
   if (want.has("trimmed")) out.trimmed = (result.summary?.trimmed ?? []).flatMap((r) => r.tokens.filter((p) => keepPath(p, prefix)).map((path) => ({ instance: r.instance, path })));
   return out;
@@ -339,6 +352,13 @@ export function listLines(lists: readonly ThemeList[]): string[] {
     if (l.variables !== undefined) {
       lines.push(head("variables"));
       for (const v of l.variables) lines.push(`  ${v.name}  ${v.kind}${v.source === "" ? "" : `  ${v.source}`}`);
+    }
+    for (const key of ["breakpoints", "containers"] as const) {
+      const w = l[key];
+      if (w === undefined) continue;
+      lines.push(head(key));
+      for (const x of w) lines.push(`  ${x.name}  ${x.width}`);
+      if (w.length === 0) lines.push(key === "containers" ? "  none: no container has a size" : "  none: the theme declares no breakpoints");
     }
     if (l.trimmed !== undefined) {
       lines.push(head("trimmed"));

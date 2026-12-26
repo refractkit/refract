@@ -20,6 +20,7 @@
 import type { Message } from "../messages/index.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
+import { px } from "../grammar/context.js";
 import { isPlain, nearest } from "../schema/builder.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
@@ -247,13 +248,16 @@ export function impliedRegistry(raw: Raw, options: RegistryOptions): ImpliedResu
   // ---- breakpoints
   const wb = raw.breakpoints;
   const bpUses = [...refs.filter((r) => r.kind === "breakpoint" && !inBrand(r)), ...(wb === undefined ? applyBreakpointUses(raw) : [])];
-  const known = wb === undefined || wb === true ? Object.keys(STANDARD_BREAKPOINTS) : Object.keys(wb);
+  const widths: Record<string, unknown> = wb === undefined || wb === true ? STANDARD_BREAKPOINTS : wb;
+  const known = Object.keys(widths).sort((a, b) => px(widths[a]) - px(widths[b]));
   if (wb === undefined && bpUses.length > 0) implied.breakpoints = true;
   const unknownBreakpoint = (r: Reference, why: string): Message => {
-    if (/^\d*\.?\d+[A-Za-z%]+$/i.test(r.target) && !/^\d*\.?\d+(?:px|rem|em)$/.test(r.target)) return msg("build.breakpoint-unknown", text(r.path), `${JSON.stringify(r.target)} is not a width a range can read, and not a breakpoint of the theme (${known.join(", ")})`, `write a width in px, rem or em ("700px"), or a breakpoint name`, wb === undefined ? undefined : [{ path: "breakpoints" }]);
-    if (/^\d*\.?\d+$/.test(r.target)) return msg("build.breakpoint-unknown", text(r.path), `${JSON.stringify(r.target)} is a width with no unit, and not a breakpoint of the theme (${known.join(", ")})`, `write ${JSON.stringify(`${r.target}px`)} (px, rem or em), or a breakpoint name`, wb === undefined ? undefined : [{ path: "breakpoints" }]);
+    const bad = (problem: string, fix: string): Message => msg("build.breakpoint-unknown", text(r.path), problem, fix, wb === undefined ? undefined : [{ path: "breakpoints" }]);
+    const t = JSON.stringify(r.target);
+    if (/^\d*\.?\d+[A-Za-z%]+$/i.test(r.target) && !/^\d*\.?\d+(?:px|rem|em)$/.test(r.target)) return bad(`${t} is not a width a range can read, and not a breakpoint of the theme (${known.join(", ")})`, `write a width in px, rem or em ("700px"), or a breakpoint name`);
+    if (/^\d*\.?\d+$/.test(r.target)) return bad(`${t} is a width with no unit, and not a breakpoint of the theme (${known.join(", ")})`, `write ${JSON.stringify(`${r.target}px`)} (px, rem or em), or a breakpoint name`);
     const near = nearest(r.target, known);
-    return msg("build.breakpoint-unknown", text(r.path), why, near ? `did you mean ${JSON.stringify(near)}? Or add ${JSON.stringify(r.target)} to breakpoints` : `use a breakpoint (${known.join(", ")}) or a width ("700px"), or add it: breakpoints: { ${r.target}: <min width in px>, … }`, wb === undefined ? undefined : [{ path: "breakpoints" }]);
+    return bad(why, near ? `did you mean ${JSON.stringify(near)}? Or add ${t} to breakpoints` : `use a breakpoint (${known.join(", ")}) or a width ("700px"), or add it: breakpoints: { ${r.target}: <min width in px>, … }`);
   };
   for (const r of bpUses)
     if (r.target !== "*" && !known.includes(r.target))

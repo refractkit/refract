@@ -140,6 +140,12 @@ describe("breakpoints and containers (acceptance 3)", () => {
     const far = errors(implied({ layout: { gutters: { base: 16, at: { tablet: 24 } } } }))[0]!;
     expect(far.fix).toContain("breakpoints: {");
   });
+  it("the breakpoints a message lists are by width, smallest first, not as written (step 284)", () => {
+    const e = errors(implied({ breakpoints: { lg: "64em", sm: 640, md: "768px" }, layout: { gutters: { base: 16, at: { xl: 24 } } } }))[0]!;
+    expect(e.problem).toContain("(sm, md, lg)");
+    expect(e.fix).toContain("use a breakpoint (sm, md, lg)");
+    expect(errors(implied({ breakpoints: { lg: 1024, sm: 640 }, layout: { gutters: { base: 16, at: { "700": 24 } } } }))[0]!.problem).toContain("(sm, lg)");
+  });
   it("a written set rejects a used name outside it, and nothing is implied", () => {
     const r = implied({ breakpoints: { sm: 600, md: 900 }, layout: { gutters: { base: 16, at: { md: 24, lg: 32 } } } });
     expect(r.implied.breakpoints).toBeUndefined();

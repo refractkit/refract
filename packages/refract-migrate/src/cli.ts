@@ -61,9 +61,11 @@ export interface V1Job {
 export const REPORT_FILE = "migrate-report.md";
 export const CONFIG_FILE = "refract.config.ts";
 export const GUESSES_FILE = "axes-guesses.md";
+/** What to write when a file written beside the output (the report, the class map, the guesses) exists: another `--out` name in the same folder meets it again. */
+const BESIDE = "write --force to replace it, or --out <path> in another folder (it is written beside the output)";
 export const CLASSES_FILE = "migrate-classes.json";
 
-const HELP = `usage: refract migrate <file> [--axes <axes.json>] [--draft-axes] [--out <path>] [--format json|ts] [--force] [--delta-e <n>] [--keep-tones] [--shades-follow-modes] [--scan <glob>]... [--json]
+const HELP = `usage: refract migrate <file> [--axes <axes.json>] [--parent <file>] [--draft-axes] [--out <path>] [--format json|ts] [--force] [--delta-e <n>] [--keep-tones] [--shades-follow-modes] [--scan <glob>]... [--json]
 
 Converts a 0.1 raw theme (JSON, or TS/JS with a default export) once into a 0.2 raw theme and writes migrate-report.md beside it, then checks the written theme.
 A 0.1 build config (theme.config.ts with raw and targets) also writes refract.config.ts beside the theme; --force replaces it.
@@ -265,7 +267,7 @@ function draftAxesCommand(preloaded: Extract<Loaded, { data: unknown }> | undefi
   const guessesShown = shownPath(o.cwd, guessesPath);
   if (guessesPath === input || same(guessesPath, input) || outPath === guessesPath || same(outPath, guessesPath)) return stop(`the guesses file ${guessesShown} would replace ${outPath === guessesPath || same(outPath, guessesPath) ? "the axis map" : "the file being migrated"}`, `write --out with another name than ${GUESSES_FILE}`);
   if (!flags.force)
-    for (const [p, s] of [[outPath, out], [guessesPath, guessesShown]] as const) if (present(p)) return stop(`${s} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another place");
+    for (const [p, s, fix] of [[outPath, out, ""], [guessesPath, guessesShown, BESIDE]] as const) if (present(p)) return stop(`${s} exists: it is not overwritten`, fix || "write --force to replace it, or --out <path> for another place");
   return (preloaded !== undefined ? Promise.resolve(preloaded as Loaded) : loadInput(input, shown)).then((loaded) => {
     if ("problem" in loaded) return finish(2, [...(loaded.messages ?? []), usage(loaded.problem, loaded.fix)]);
     const rel = relative(dirname(outPath), input).split(sep).join("/");
@@ -364,8 +366,8 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
   if (reportPath === input || same(reportPath, input)) return stop(`the report would replace the file being migrated (${reportShown})`, "write --out <a file in another folder>");
   if (outPath === reportPath || same(outPath, reportPath)) return stop(`--out ${out} is the report's own file`, `write --out with another name than ${REPORT_FILE}`);
   if (!flags.force) {
-    for (const [p, s] of [[outPath, out], [reportPath, reportShown]] as const) if (present(p)) return stop(`${s} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another place");
-    if (flags.scan.length > 0 && present(classesPath)) return stop(`${shownPath(o.cwd, classesPath)} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another place");
+    for (const [p, s, fix] of [[outPath, out, ""], [reportPath, reportShown, BESIDE]] as const) if (present(p)) return stop(`${s} exists: it is not overwritten`, fix || "write --force to replace it, or --out <path> for another place");
+    if (flags.scan.length > 0 && present(classesPath)) return stop(`${shownPath(o.cwd, classesPath)} exists: it is not overwritten`, BESIDE);
   }
   const loaded = preloaded ?? job?.loaded ?? (await loadInput(input, shown));
   if ("problem" in loaded) return finish(2, [...(loaded.messages ?? []), usage(loaded.problem, loaded.fix)]);
@@ -546,7 +548,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
     if (configPath === input || same(configPath, input)) return stop(`the config would replace the file being migrated (${configShown})`, "write --out <a file in another folder>");
     const others = ["refract.config.js", "refract.config.json"].filter((f) => present(join(dirname(outPath), f)));
     if (others.length > 0) return stop(`${others[0]} is a config already, and refract.config.ts would be a second one`, `remove ${others[0]}, or write --out <a file in another folder>`);
-    if (!flags.force && present(configPath)) return stop(`${configShown} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another place");
+    if (!flags.force && present(configPath)) return stop(`${configShown} exists: it is not overwritten`, BESIDE);
     const migrated = await migrateConfig({ config: loaded.config, inputDir: dirname(input), outDir: dirname(outPath), themeRef: `./${basename(outPath)}`, raw: loaded.data, file: named, core: corePackage() });
     configText = migrated.text;
     next = migrated.next;

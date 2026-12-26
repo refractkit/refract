@@ -15,6 +15,6 @@ export { ALIAS, deriveShape, literalText, parseAlias, PATH, stringLiteral, token
 export type { Place, Source, ValueForms } from "./values.js";
 export { BIND_FEATURE_TEXT, BIND_FEATURES, CONDITION_KEYS, condition, CORE_BANDS, CORE_STATES, ENV, MODES, parseBind, STATE_ARIA, STATES, structureWhen, TOKEN_CONDITION, tokenWhen, whenList } from "./conditions.js";
 export type { ConditionPlace, CoreState } from "./conditions.js";
-export { blurField, colorField, easingField, fieldRow, layerList, lengthField, oneObject, structuredString, timeField } from "./fields.js";
+export { blurField, colorField, easingField, fieldRow, KEYWORDS, layerList, lengthField, oneObject, structuredString, timeField } from "./fields.js";
 export { anyString, easingString, keywordString, lengthString, lineHeightString, literalOf, literalString, nonEmptyString, noString, ratioString, timeString } from "./literals.js";
 export type { LiteralResult, LiteralSpec } from "./literals.js";

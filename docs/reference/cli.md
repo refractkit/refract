@@ -104,7 +104,7 @@ theme and config keys `utilities`, `presets`, `fluid`, `root: ":host"`, the `sha
 | [`--check`](#rule-build-check) | `build`, `export` | off: `build` writes |
 | [`--soft`](#rule-build-soft) | `build` | off |
 | [`--fix`](#rule-check-fix), [`--dry-run`](#rule-check-dry-run) | `check` | off |
-| [`--list[=<sections>] [path]`](#rule-check-list) | `check` | off; bare lists all but `trimmed` |
+| [`--list[=<sections>] [path]`](#rule-check-list) | `check` | off; bare lists all but `breakpoints`, `containers` and `trimmed` |
 | [`--adapter <name>`](#rule-init-adapter) | `init` | `css` |
 | [`--starter`](#rule-init-starter), [`--force`](#rule-init-force), [`--dry-run`](#rule-init-dry-run) | `init` | off |
 | [`--theme`, `--app`](#rule-init-theme-app) `<folder>` | `init` | off; bare `--theme` is `packages/ui` |
@@ -301,7 +301,7 @@ printed as a change to paste. `--fix` with `--watch` or `--check` is a usage err
 <a id="rule-check-list"></a>
 `--list[=<sections>] [path]`: after the check, list what the theme defines. The sections are `modes`, `seeds`, `tokens`
 (every token with its value per mode), `mapped` (the colours mapped into sRGB, each with its source) and `variables`
-(every variable the build prints, with its kind). `trimmed` (the tokens a `tokens: "used"` build left out of the CSS) is listed only by name, `--list=trimmed`. `--list=tokens,mapped` picks some; a path limits `tokens` and
+(every variable the build prints, with its kind). `breakpoints` and `containers` (each breakpoint, and each container size as `card.md`, with its width, smallest first: a breakpoint as written with its px beside a rem or em width, a container size in px; `--json` has `[{ name, width }]`) and `trimmed` (the tokens a `tokens: "used"` build left out of the CSS) are listed only by name, `--list=breakpoints`. `--list=tokens,mapped` picks some; a path limits `tokens` and
 `mapped` to that path and below. `--list` on `build` or `dev` is a usage error.
 
 ```txt

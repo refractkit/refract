@@ -40,6 +40,12 @@ export function valueText(v: EntryValue, core: Core): string {
   }
 }
 
+/** A colour keyword (`transparent`, `currentColor`) is a string value, printed as written; a colour with numbers is spelled. */
+const keyword = (v: EntryValue): string | undefined => {
+  const x = (v as { value?: unknown }).value;
+  return typeof x === "string" ? x : undefined;
+};
+
 /** A shadow: `[inset] offsetX offsetY blur [spread] color` per layer, zero lengths bare, layers joined by `, ` (ADR 0008 decision 3). A field the entry calls an expression prints from the expression. */
 function shadowText(e: ValueEntry, n: Names): string {
   const layers = (e.value as { value: readonly Record<string, EntryValue>[] }).value;
@@ -54,7 +60,7 @@ function shadowText(e: ValueEntry, n: Names): string {
   return layers
     .map((layer, i) => {
       const own = written[i] ?? {};
-      const field = (name: string): string => (e.fields?.[name] === "expression" && own[name] !== undefined ? exprText(own[name]!, n) : name === "color" ? n.core.spell(layer[name]!, "oklch") : len(layer[name]));
+      const field = (name: string): string => (e.fields?.[name] === "expression" && own[name] !== undefined ? exprText(own[name]!, n) : name === "color" ? keyword(layer[name]!) ?? n.core.spell(layer[name]!, "oklch") : len(layer[name]));
       const inset = (layer["inset"] as { value?: unknown } | undefined)?.value === true ? "inset " : "";
       const spread = layer["spread"] !== undefined && ((layer["spread"] as { value: number }).value !== 0 || own["spread"]?.kind === "ref") ? ` ${field("spread")}` : "";
       return `${inset}${field("offsetX")} ${field("offsetY")} ${field("blur")}${spread} ${field("color")}`;

@@ -1,6 +1,6 @@
 // The structured kinds of the effects domain (step 72 section 3): a shadow layer and a gradient. Shapes only: how a
 // layer prints, P11's zero-spread rule and the reader checks are T3.S3's and the validation pass's.
-import { blurField, colorField, fieldRow, layerList, lengthField, structuredString } from "../../core/grammar/index.js";
+import { blurField, colorField, fieldRow, KEYWORDS, layerList, lengthField, structuredString } from "../../core/grammar/index.js";
 import type { LiteralResult, Source } from "../../core/grammar/index.js";
 import { isExpr, isZero, joined, joinOf, layersOf, lengthFieldProblem, lengthPart, literalOfField, problem, textPart } from "../../core/kinds-structured.js";
 import type { JoinExpr, Layer, Part } from "../../core/kinds-structured.js";
@@ -45,8 +45,8 @@ const shadowLayer = memo(
 );
 
 const SHADOW_FIELDS = ["offsetX", "offsetY", "blur", "spread", "color", "inset"];
-const COLOR_WORDS = ["transparent", "currentcolor", "inherit"];
-const COLOR_NAMES = "transparent, currentColor, inherit";
+const COLOR_NAMES = KEYWORDS.join(", ");
+const COLOR_WORDS = KEYWORDS.map((k) => k.toLowerCase());
 
 /** Why a colour field is a literal colour (A0002.7): a reference, a derivation (alpha and the rest, resolved per mode) or a keyword is the only colour a structured value holds. */
 function literalColourProblem(e: Expr | undefined, at: string): KindProblem | undefined {

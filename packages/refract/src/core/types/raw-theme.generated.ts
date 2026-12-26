@@ -1979,8 +1979,8 @@ export type FieldReference = {
 };
 /** a length from 0: a number, a string, a reference, an external or a var */
 export type BlurField = number | "auto" | "none" | "normal" | "stretch" | "thin" | "medium" | "thick" | "fit-content" | "min-content" | "max-content" | "inherit" | "initial" | "unset" | "revert" | "revert-layer" | (string & {}) | FieldReference & { external?: never; var?: never } | External & { ref?: never; var?: never } | Var & { ref?: never; external?: never };
-/** a colour: a reference (with modifiers), an external, a var or one of transparent, currentColor, inherit */
-export type ColorField = "transparent" | "currentColor" | "inherit" | Derivation & { external?: never; var?: never } | External & { ref?: never; var?: never } | Var & { ref?: never; external?: never };
+/** a colour: a reference (with modifiers), an external, a var or one of transparent, currentColor */
+export type ColorField = "transparent" | "currentColor" | Derivation & { external?: never; var?: never } | External & { ref?: never; var?: never } | Var & { ref?: never; external?: never };
 /**
  * a literal
  * a literal (keys: literal)

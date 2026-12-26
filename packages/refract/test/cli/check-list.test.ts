@@ -223,3 +223,65 @@ describe("refract check --list: sections, prefix, themes", () => {
     expect(tokens).toContain("  layout.spacing.sm[density=compact]  6px");
   });
 });
+
+describe("refract check --list=breakpoints and --list=containers (step 284)", () => {
+  const WIDTHS = { format: 2, breakpoints: { lg: "64em", sm: 640, md: "768px" }, containers: { card: { sizes: { md: "30rem", sm: "20rem" } } }, colors: { ink: "#111111" } };
+
+  it("each is asked for by name: a bare --list leaves them out, and the lines show the width as written with its px", async () => {
+    const dir = project(files(WIDTHS));
+    const bare = await run(dir, "check", "--list");
+    expect(bare.out).not.toMatch(/^breakpoints$/m);
+    expect(bare.out).not.toMatch(/^containers$/m);
+    const r = await run(dir, "check", "--list=breakpoints,containers");
+    expect(r.code).toBe(0);
+    expect(section(r.out, "breakpoints")).toEqual(["  sm  640px", "  md  768px", "  lg  64em (1024px)"]);
+    expect(section(r.out, "containers")).toEqual(["  card.sm  320px", "  card.md  480px"]);
+    expect(r.out).not.toMatch(/^tokens$/m);
+  });
+
+  it("--json: breakpoints and containers are [{ name, width }], smallest first", async () => {
+    const dir = project(files(WIDTHS));
+    const l = await list(dir, "--list=breakpoints,containers");
+    expect(l.breakpoints).toEqual([{ name: "sm", width: "640px" }, { name: "md", width: "768px" }, { name: "lg", width: "64em (1024px)" }]);
+    expect(l.containers).toEqual([{ name: "card.sm", width: "320px" }, { name: "card.md", width: "480px" }]);
+    expect(l.tokens).toBeUndefined();
+  });
+
+  it("a theme with none says so; several themes prefix the header; a wrong section names the new ones", async () => {
+    const dir = project(files({ format: 2, colors: { ink: "#111111" } }));
+    expect(section((await run(dir, "check", "--list=breakpoints")).out, "breakpoints")).toEqual(["  none: the theme declares no breakpoints"]);
+    expect(section((await run(dir, "check", "--list=containers")).out, "containers")).toEqual(["  none: no container has a size"]);
+    const many = project({
+      "refract.config.json": JSON.stringify({ adapters: [{ use: "css" }], themes: [{ name: "one", theme: "./one.json", out: "out-one" }, { name: "two", theme: "./two.json", out: "out-two" }] }),
+      "one.json": JSON.stringify(WIDTHS),
+      "two.json": JSON.stringify({ format: 2, breakpoints: { md: 700 }, colors: { ink: "#222222" } }),
+      "package.json": '{"name":"app"}',
+    });
+    const r = await run(many, "check", "--list=breakpoints");
+    expect(r.out.split("\n")).toEqual(expect.arrayContaining(["one: breakpoints", "two: breakpoints", "  md  700px"]));
+    const bad = await run(dir, "check", "--list=widths");
+    expect(bad.code).toBe(2);
+    expect(bad.err).toContain("breakpoints, containers, trimmed");
+  });
+
+  it("a rem breakpoint shows its px at 16 a rem; a container size is in px, a rem size by the theme's root size; $sizes list under each container", async () => {
+    const dir = project(files({ format: 2, rootSize: 10, breakpoints: { xs: "30rem", md: 768 }, containers: { card: { sizes: { md: "30rem", sm: "20rem" } }, box: {} }, colors: { ink: "#111111" } }));
+    const l = await list(dir, "--list=breakpoints,containers");
+    expect(l.breakpoints).toEqual([{ name: "xs", width: "30rem (480px)" }, { name: "md", width: "768px" }]);
+    expect(l.containers).toEqual([{ name: "card.sm", width: "200px" }, { name: "card.md", width: "300px" }]);
+    const shared = project(files({ format: 2, containers: { $sizes: { sm: "20rem" }, card: {}, box: {} }, colors: { ink: "#111111" } }));
+    expect((await list(shared, "--list=containers")).containers.map((c: J) => c.name)).toEqual(["card.sm", "box.sm"]);
+  });
+
+  it("a container with no sizes is not 'no containers'", async () => {
+    const dir = project(files({ format: 2, containers: { card: {} }, colors: { ink: "#111111" } }));
+    const r = await run(dir, "check", "--list=containers");
+    expect(section(r.out, "containers")).toEqual(["  none: no container has a size"]);
+    expect((await list(dir, "--list=containers")).containers).toEqual([]);
+  });
+
+  it("--help names them", async () => {
+    const r = await run(project(files({ format: 2 })), "--help");
+    expect(r.out).toContain("--list=breakpoints and --list=containers");
+  });
+});

@@ -136,7 +136,7 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
     const mine = established.get(r.part);
     const base = mine !== undefined && r.layer === "refract.base.parts" && Object.keys(r.rule.condition).length === 0;
     const lines = lineText(() => partDeclarations(r.rule, model, core, n), r.rule, skipped);
-    if (lines === undefined) continue;
+    if (lines === undefined || (lines.length === 0 && !base)) continue;
     if (base) established.delete(r.part);
     pieces.push({ layer: r.layer, selectors: r.selectors, lines: base ? [mine, ...lines] : lines, source: r.rule.source, owner: partComponent(r.part), ...(split && { component: partComponent(r.part) }) });
   }

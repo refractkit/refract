@@ -7,6 +7,7 @@ import type { AnyNode, ArrOptions, Case, ChoiceOptions, DefNode, IssueText } fro
 import { ALIAS, literalText, valueForms } from "./values.js";
 import type { Source } from "./values.js";
 import type { ReservedRow } from "./names.js";
+import { parseColour } from "../colour/parse.js";
 import { easingString, lengthString, timeString } from "./literals.js";
 
 const memo = <T>(make: (s: Source) => T): ((s: Source) => T) => {
@@ -62,7 +63,7 @@ export const timeField = field("TimeField", "a time: a number, a string, a refer
 /** An easing: a string (its pattern is 73d's) or `ref`, `var`, `external`. */
 export const easingField = field("EasingField", "an easing: a string, a reference, an external or a var", (s) => [[{ type: "string" }, easingString(s)]]);
 
-const KEYWORDS = ["transparent", "currentColor", "inherit"] as const;
+export const KEYWORDS = ["transparent", "currentColor"] as const;
 
 /** A colour: `{ ref }` with or without `modifiers` (Q382), `var`, `external`, or a keyword; any other string is an error. */
 export const colorField = memo(
@@ -74,7 +75,9 @@ export const colorField = memo(
         const text = (v: string): IssueText =>
           BRACED.test(v)
             ? literalText(v, source)
-            : {
+            : v === "inherit"
+              ? { ...(parseColour(v) as { problem: IssueText }).problem, code: "shape.wrong-form" }
+              : {
                 problem: `${JSON.stringify(v)} is a literal colour in a structured field`,
                 fix: `give it a token (colors.ink: ${JSON.stringify(v)}) and write ${spell(source, "colors.ink")}, or use ${KEYWORDS.join(", ")}`,
                 code: "shape.wrong-form",

@@ -370,7 +370,7 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   if (!flags.force)
     for (const [name] of children) {
       const f = childFile(name);
-      if (present(f)) return hooks.finish(2, [usage(`${shownPath(cwd, f)} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another place")]);
+      if (present(f)) return hooks.finish(2, [usage(`${shownPath(cwd, f)} exists: it is not overwritten`, "write --force to replace it, or --out <path> in another folder (it is written beside the output)")]);
     }
 
   const core = hooks.core();
