@@ -13,13 +13,25 @@ import { createRequire } from "node:module";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "../build.js";
-import { effectiveLevels } from "../core/build/levels.js";
 import type { Message } from "../config.js";
 import { importers, matchesPattern, packageDir } from "./commands.js";
 import type { ImporterEntry } from "./commands.js";
 import { makeLoad } from "./extends-loader.js";
 import { CONFIG_FILES, loadConfig } from "./config.js";
 import { entryOf, nativeImport } from "./project.js";
+
+/** The config's `messages` levels over import's own messages: an error is never lowered, `"off"` drops the message (core's rule, kept local: cli/ reaches core only through ../index.js). */
+function effectiveLevels(messages: readonly Message[], levels: Readonly<Record<string, string>>): Message[] {
+  const out: Message[] = [];
+  for (const m of messages) {
+    const wanted = Object.prototype.hasOwnProperty.call(levels, m.code) ? levels[m.code] : undefined;
+    const level = wanted !== undefined && m.level !== "error" ? wanted : m.level;
+    if (level === "off") continue;
+    out.push(level === m.level ? m : ({ ...m, level } as Message));
+  }
+  return out;
+}
+
 
 /** What `import` needs from the bin: the messages-and-summary printer, and the core's package name for the TS form. */
 export interface ImportHooks {

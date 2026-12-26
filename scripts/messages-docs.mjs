@@ -137,7 +137,7 @@ export async function buildPage(root = REPO) {
     for (const [, t] of texts) for (const m of t.matchAll(new RegExp(`["'\\x60](${prefix}\\.[a-z0-9]+(?:-[a-z0-9]+)*)["'\\x60]`, "g"))) found.add(m[1]);
     for (const c of area.internal ?? []) found.delete(c);
     const templated = (c) => Object.keys(TEMPLATES).some((p) => c.startsWith(p));
-    for (const c of [...found].sort()) if (!PACKAGE_TEXT[c] && !CORE_EXTRA[c]) problems.push(`the code ${c} of ${area.package} has no row in scripts/messages-text.mjs`);
+    for (const c of [...found].sort()) if (!PACKAGE_TEXT[c] && !CORE_EXTRA[c] && !CODES[c]) problems.push(`the code ${c} of ${area.package} has no row in scripts/messages-text.mjs`);
     for (const c of Object.keys(PACKAGE_TEXT)) if (c.startsWith(prefix + ".") && !found.has(c) && !templated(c)) problems.push(`scripts/messages-text.mjs has a row for ${c}, which ${area.dir} does not emit`);
     for (const c of [...new Set([...Object.keys(PACKAGE_TEXT).filter((x) => x.startsWith(prefix + ".")), ...Object.keys(CORE_EXTRA).filter((x) => x.startsWith(prefix + "."))])].sort()) {
       const r = checkRow(c, PACKAGE_TEXT[c] ?? CORE_EXTRA[c], [...texts, ...(CORE_EXTRA[c] ? coreTexts : [])], Boolean(CORE_EXTRA[c]));
