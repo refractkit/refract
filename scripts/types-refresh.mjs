@@ -109,7 +109,10 @@ function variant(base, k) {
 
 /** Starts the watcher in `dir` (its own process group on POSIX) and returns what the saves need. */
 function startWatcher(dir) {
-  const child = spawn(process.execPath, [BIN, "build", "--watch"], { cwd: dir, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
+  // this script reads the line form (`[refract] … changed → …`): FORCE_COLOR would turn the watcher's output into the terminal form
+  const env = { ...process.env };
+  delete env.FORCE_COLOR;
+  const child = spawn(process.execPath, [BIN, "build", "--watch"], { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
   children.push(child);
   let buf = "";
   let errTail = "";

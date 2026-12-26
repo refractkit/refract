@@ -93,9 +93,10 @@ Exit 70: an internal error. The stack goes to stderr, with a request to report i
 ## Messages and `--json`
 
 <a id="rule-message-format"></a>
-A message prints as `<level>[<code>] <path>: <problem>; <fix>`, after the file it is about and, for a theme message,
-followed by `in <theme>`. Every fault is listed in one run, in document order, each with its fix, so `check` and every
-build show the same list.
+In the line form (piped output, CI logs, a file), a message prints as `<level>[<code>] <path>: <problem>; <fix>`, after
+the file it is about and, for a theme message, followed by `in <theme>`. Every fault is listed in one run, in document
+order, each with its fix, so `check` and every build show the same list. In a terminal the same messages print as
+blocks, see [What the output looks like](#rule-output-forms).
 
 ```txt
 theme.ts: note[build.implied] (root) in theme: implied: modes theme (light, dark); declare them in modes to change it (also: colors.surface)
@@ -103,8 +104,9 @@ error[cli.usage] (root): unknown command bogus; run refract --help for the comma
 ```
 
 <a id="rule-streams"></a>
-The messages go to stderr; stdout carries the build summary and the counts line. The note that you have no
-`refract.config.*` is in the `--json` form only.
+In the line form the messages go to stderr; stdout carries the build summary and the counts line. The note that you
+have no `refract.config.*` is in the `--json` form only (a terminal shows it in the header, as `no config file: defaults`).
+In a terminal the diagnostics blocks go to stderr and the rest to stdout, in the order they are printed.
 
 <a id="rule-json-envelope"></a>
 `--json` on core's `build`, `check`, `init`, `import` and `export`, and on `migrate`, `audit` and `explain`, prints one envelope on stdout and
@@ -169,7 +171,8 @@ prints the changed files per output with the build summary.
 <a id="rule-build-summary"></a>
 The summary has a line for each fact the build found: a padded mode, a live tree, a brand, an island, the derivations
 module and its size; then the CSS size per instance, the browser floor, the token types file, the `wrote` line, a
-pointer to the variable names, and the counts.
+pointer to the variable names, and the counts. This is the line form, what a pipe or a CI log gets; a terminal gets
+[the form below](#rule-output-forms), with the same facts.
 
 ```txt
 derivations: derivations.js, 20770 bytes (7592 gzip)
@@ -180,6 +183,57 @@ wrote 14 files to ./refract (109 ms)
 variable names: npx refract check --list=variables (or "tokens" in ./refract/manifest.json)
 0 errors, 3 notes
 ```
+
+<a id="rule-output-forms"></a>
+**What the output looks like.** `build`, `check` and `refract build --watch` print one of two forms. In a terminal (stdout
+and stderr both) they print a header, one row per output, the messages as blocks and one closing line. Anywhere else
+(a pipe, a file, a CI log) they print the line form above, byte for byte what earlier runs printed. `--json` is never
+affected. `FORCE_COLOR` set to anything but `0` or `false` asks for the terminal form without a terminal.
+
+```txt
+refract 0.2.0 build  theme.ts → ./refract  (no config file: defaults)
+
+  ✓ CSS          theme.css  2.3 kB · 0.6 kB gzip · 0.5 kB brotli · 4 rules
+    Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
+  ✓ Types        theme.tokens.d.ts
+  ✓ Derivations  derivations.js  19.8 kB · 7.4 kB gzip
+
+  ● 2 notes
+    build.implied   theme.ts
+      implied: modes theme (light, dark)
+      from  colors.surface
+      fix  declare them in modes to change it
+
+    value.mapped-count   colors · theme.ts
+      9 of 13 colours had their chroma lowered to fit sRGB (colors.brand.50, colors.brand.100,
+      colors.brand.200 and 6 more); expected for a ladder's lightest and darkest steps
+      (`refract check --list=mapped` to show)
+
+  Done  wrote 12 files in 150 ms · 0 errors · 2 notes
+        variable names → npx refract check --list=variables (or "tokens" in
+        ./refract/manifest.json)
+```
+
+Each message is a block: a mark and the path, the full code, the file (`file:line:col` for a JSON theme or config; a
+TypeScript theme has the file only), the problem, and `fix`. The order is warnings, notes (the first five, then `N more`;
+`refract check` lists all), errors, and the closing line last: `Done` or `Failed`, the counts, and what was written
+(`nothing written`, `wrote 4 files to ./refract` (the files of the output folder, as the line form counts them), `nothing written (--check)`). A watch prints one line per rebuild,
+`12:04:58 [refract] ✓ theme.ts changed · rebuilt in 92 ms   css 4 files`, with the block of an error or a warning under it.
+
+```txt
+refract 0.2.0 build  theme.json → ./refract
+
+  ✗ colors.accent.base   shape.out-of-range
+    theme.json:5:46
+    the palette step 1100 is not a whole number from 0 to 1000
+    fix  write a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a" })
+
+  Failed  1 error · nothing written · 62 ms
+```
+
+Colour is a second switch, read in this order: `NO_COLOR` (not empty) turns it off; `FORCE_COLOR` turns it on, except `0` and `false`, which turn it off; `TERM=dumb` turns it off; a terminal has it on.
+Every state has a symbol and a word, so nothing depends on colour. Terminals that cannot show the symbols (`TERM=linux`,
+the old Windows console) get `ok`, `x`, `!`, `i` and `->`. Every line wraps at the terminal width, at most 100 columns; a path or a command is never split.
 
 <a id="rule-build-trimmed"></a>
 When the build leaves tokens out of the CSS (the app reads some variables and not others), the summary says so in

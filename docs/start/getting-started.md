@@ -116,15 +116,18 @@ export function Save() {
 regenerated on every build and never committed:
 
 ```txt
-css: 1.7 kB, 0.5 kB gzip, 0.4 kB brotli, 4 rules
-floor (Refract's output): Chrome 111, Safari 15.4, Firefox 113
-token types: theme.tokens.d.ts
-wrote 12 files to ./refract (104 ms)
-variable names: npx refract check --list=variables (or "tokens" in ./refract/manifest.json)
-0 errors, 1 note
+refract 0.2.0 build  theme.ts → ./refract  (no config file: defaults)
+
+  ✓ CSS       theme.css  1.7 kB · 0.5 kB gzip · 0.4 kB brotli · 4 rules
+    Browsers  works in Chrome 111 · Safari 15.4 · Firefox 113
+  ✓ Types     theme.tokens.d.ts
+
+  Done  wrote 12 files in 104 ms · 0 errors
+        variable names → npx refract check --list=variables (or "tokens" in
+        ./refract/manifest.json)
 ```
 
-The sizes and the file count are those of a clean build here; yours differ a little. The note is that the build ran with the defaults, because there is no config yet.
+The sizes and the file count are those of a clean build here; yours differ a little. The header says `no config file: defaults`: the build ran with the defaults, because there is no config yet. (Piped into a file or a CI log, the same build prints one plain line per fact; [the CLI reference](../reference/cli.md#rule-output-forms) shows both.)
 
 The button's rules, in `refract/theme.css` inside the theme's layers: the base rule, and the rule for the default kind, `solid`:
 
