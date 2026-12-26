@@ -17,7 +17,7 @@ Every section of a [Writing a theme](../theme/README.md) page carries a badge fo
 
 You work alone, on small projects, and want them to look consistent without much effort: one small file, nothing else to learn.
 
-- **Read:** the sections with the Start badge of six pages, in this order: [Anatomy](../theme/anatomy.md), [Colors](../theme/colors.md), [Typography](../theme/typography.md), [Layout](../theme/layout.md), [Modes](../theme/modes.md#light-and-dark) (light and dark) and [Components](../theme/components.md). Each page's At a glance table shows the badge of every section. That is a theme. When you need more, take the other pages in the [page list](../theme/README.md#the-pages) at the sections with the Start badge. [Utilities](../theme/utilities.md#utility-words-on-a-part) and [Presets](../theme/presets.md#a-librarys-attributes-in-a-state) describe what is not built yet.
+- **Read:** the sections with the Start badge of six pages, in this order: [Anatomy](../theme/anatomy.md), [Colors](../theme/colors.md), [Typography](../theme/typography.md), [Layout](../theme/layout.md), [Modes](../theme/modes.md#light-and-dark) (light and dark) and [Components](../theme/components.md). Each page's At a glance table shows the badge of every section. That is a theme. When you need more, take the other pages in the [page list](../theme/README.md#the-pages) at the sections with the Start badge, and skip two: [Utilities](../theme/utilities.md#utility-words-on-a-part) (the `utilities` key) and [Presets](../theme/presets.md#a-librarys-attributes-in-a-state) describe what is not built yet, so a build skips the key with a warning; the `apply` words of Getting started are built.
 - **You end with:** a `theme.ts` of plain values that prints CSS variables.
 - **Commands:**
 
@@ -85,7 +85,7 @@ npx refract import figma.tokens.json --out imported/theme.json
 npx refract export dtcg
 ```
 
-`import` needs `npm install -D @refractkit/dtcg-import`. It picks the importer from the file name (`*.tokens.json` or `resolver.json`); for any other name add `--with dtcg`. Give `--out` a file of its own, and see [DTCG import and export](../adapters/dtcg/import.md) for what to do with it, the round trip back into the same names, and what an import cannot carry.
+`import` needs `npm install -D @refractkit/dtcg-import`. It picks the importer from the file name (`*.tokens.json`, `*.resolver.json` or `resolver.json`); for any other name add `--with dtcg`. Give `--out` a file of its own (the default `theme.json` is a second theme file beside a `theme.ts`), and see [DTCG import and export](../adapters/dtcg/import.md) for what to do with it, the round trip back into the same names, and what an import cannot carry.
 
 ## A UI-library or white-label team
 
@@ -99,7 +99,7 @@ You build a library or a white-label system that other teams extend. They can ch
 npx refract build --check
 ```
 
-`build --check` tests that the output on disk is fresh, for a library that commits it ([CLI reference](../reference/cli.md#rule-build-check)). A library in a workspace, built in CI and in a container: [Monorepo, deploy and Docker](../guides/monorepo-deploy-docker.md). A child theme in practice: [A child theme](../guides/migrate-from-0.1.md#a-child-theme).
+`build --check` tests that the output on disk is fresh, for a library that commits it ([CLI reference](../reference/cli.md#rule-build-check)). A library in a workspace, built in CI and in a container: [Monorepo, deploy and Docker](../guides/monorepo-deploy-docker.md). A child theme in practice: [A child theme](../guides/migrate-from-0.1-walkthrough.md#a-child-theme). Publishing the theme as a package, and the pipeline around it: [Ship the output as a package](../adapters/ship-a-package.md), [CI](../guides/ci.md).
 
 ## The four badges
 
@@ -116,7 +116,7 @@ A page has no section with a badge when the part has nothing to add there; its A
 
 ## Coming from 0.1
 
-If you have a 0.1 theme, you start with one command (it needs `npm install -D @refractkit/migrate`), and then read the section above that fits. [Migrate from 0.1](../guides/migrate-from-0.1.md) walks through it.
+If you have a 0.1 theme, you start with one command (it needs `npm install -D @refractkit/migrate`), and then read the section above that fits. [Migrate from 0.1](../guides/migrate-from-0.1.md) is the short version, and the packages changed their names.
 
 ```sh
 npx refract migrate theme.0.1.json

@@ -77,6 +77,7 @@ build` runs, which `prepare`, `prebuild` and `refract dev` do.
 <a id="rule-folder-files"></a>
 The files of an app named `acme-web` (prefix `acme`) with the default adapter, CSS, and one `button` component with a `kind` axis:
 
+<!-- PENDING-289: every build will also write refract/package.json ({"type":"module"}), and raw.js / raw.d.ts only with `package` or `link` -->
 ```txt
 refract/.refract-files
 refract/_runtime.d.ts
@@ -107,6 +108,31 @@ bundler that does not read it, in the bundler config.
 
 <a id="rule-css-build-step"></a>
 The output is a build artifact (gitignored), whichever adapters made it. `init` adds `refract build` before your app's scripts, so a fresh clone and CI build it first, and wraps `dev` so the theme rebuilds on every save. A library in a workspace, CI freshness and Docker are in [Monorepo, deploy and Docker](../guides/monorepo-deploy-docker.md).
+
+## Outputs
+
+<a id="rule-outputs"></a>
+Where the output goes after the build depends on who reads it. Three choices, from the simplest.
+
+### Build it where it is used
+
+<a id="rule-output-build"></a>
+The default: `./refract/` is gitignored, and every machine (a fresh clone, CI, a Docker build) runs `refract build` first. Nothing to commit or deploy; your app's build reads the folder and bundles what it imports.
+
+### Commit it, or deploy it by hand
+
+<a id="rule-output-commit"></a>
+To keep the output in the repository, take `/refract/` out of `.gitignore` (`init` adds it; leave `*.tokens.d.ts` ignored) and commit the folder. Run `refract build --check` in CI so a stale folder fails the build ([CI](../guides/ci.md)), and check that no `.dockerignore` pattern hides it. For a static site that needs no bundler, what you deploy is two files: `theme.css` and, when the theme has font faces, `fonts.css`; link them from your pages ([a page without a bundler](css/loading-less.md#use-a-page-with-no-bundler)).
+
+### Print into another folder
+
+<a id="rule-output-out"></a>
+`out` puts the whole output in a folder of your choice, for a one-off target such as a static folder a server already serves: `out: "public/theme"` writes `public/theme/theme.css` and the rest (the alias follows it, so `@refract-theme` resolves there too). A further theme has its own `out` ([Config](../reference/config.md#rule-config-top)).
+
+### Ship it as a package
+
+<a id="rule-output-package"></a>
+For several apps, or to publish the theme, build it as a package with `package` or `link`: the folder is then `theme/out/manifest/` with a `package.json` of its own, and apps import it by one name. [Ship the output as a package](ship-a-package.md) has the keys, the version and `npm publish`.
 
 ## Common mistakes
 

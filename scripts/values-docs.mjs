@@ -374,7 +374,7 @@ function entryText(e, model) {
   const lines = [];
   lines.push(e.anchors.map((a) => `<a id="${a}"></a>`).join(""), "", `### ${code(e.name)}`, "");
   const keys = e.keys.map(code).join(", ");
-  lines.push(`Keys: ${keys}.${e.when || e.notYet ? ` **Not built yet:** the feature this key belongs to arrives in ${e.when}; the build warns and skips it.` : ""}`, "");
+  lines.push(`Keys: ${keys}.${e.when || e.notYet ? ` **Not built yet:** the feature this key belongs to arrives in ${e.when}; ${e.notYet === "baked" ? "the instance that sets it fails with `adapter.not-yet` and the build exits 1" : "the build warns and skips it"}.` : ""}`, "");
   if (e.source === "states") {
     lines.push("| Value | What it matches |", "| --- | --- |");
     for (const [name, sel] of Object.entries(model.states)) lines.push(`| ${code(`"${name}"`)} | ${sel.map(code).join(" or ")} |`);

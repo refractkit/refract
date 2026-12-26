@@ -119,6 +119,8 @@ Reload the window, and `var(--acme-` in a `.css` file lists the theme's variable
 <a id="rule-css-floor"></a>
 The stylesheet is modern CSS: custom properties, `@layer`, `:where()` and `oklch()` are in every sheet, so the base is **Chrome and Edge 111, Safari 15.4 and Firefox 113**. A feature of your theme can raise that line, and only when the theme uses it. The build summary prints the result and names the feature that sets each browser (`floor (Refract's output): Chrome 111, Safari 16.4 (range media), Firefox 113`; [the summary](../../reference/cli.md#read-the-build-summary)). The numbers are caniuse's where it has the feature and MDN's and the browsers' release notes where it does not, and the table here is checked against the adapter's own.
 
+The JavaScript the packages ship (the typed helpers, `derivations.js`) is ES2020 for every package, so it runs in Chrome 80, Safari 13.1 and Node 14 and later: lower than the stylesheet's line, which is the one that decides.
+
 | What the theme uses | Printed as | Chrome, Edge | Safari | Firefox |
 | --- | --- | --- | --- | --- |
 | a breakpoint a part changes at (`at`) | `@media (width >= 768px)` (range media) | base | 16.4 | base |

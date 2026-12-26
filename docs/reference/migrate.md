@@ -51,7 +51,7 @@ wrote theme.json (523 bytes) and migrate-report.md from old.json
 <a id="rule-migrate-once"></a>
 `refract migrate <file>` converts a 0.1 raw theme (TS or JSON) once into a 0.2 raw theme. It is a data transform, not a
 codemod: it writes a fresh file in the 0.2 shape and does not keep your syntax. It comes from `@refractkit/migrate`;
-without it, core says which package to install. The [guide](../guides/migrate-from-0.1.md) walks through a real move.
+without it, core says which package to install. The [step-by-step page](../guides/migrate-from-0.1-walkthrough.md) walks through a real move, and [Migrate from 0.1](../guides/migrate-from-0.1.md) lists what changed in the packages.
 
 <a id="rule-migrate-flags"></a>
 ### Flags
@@ -67,7 +67,7 @@ without it, core says which package to install. The [guide](../guides/migrate-fr
 | `--force` | replace an existing output or report |
 | `--json` | one envelope on stdout, `result` holding `{ out, report, config?, items }` |
 
-The flags below are in `--help` and need no more than their line:
+The other flags need no more than their line:
 
 | Flag | What it does |
 | --- | --- |
@@ -83,7 +83,7 @@ It writes the theme (`theme.json`, or `theme.ts` with `--format ts`) and `migrat
 written theme the way [`refract check`](cli.md#rule-check) does. An existing output or report needs `--force`, and the
 output is never the input. Both files are written even when the check has errors. `--draft-axes` writes `axes.json` and
 migrates nothing; a version 1 DTCG file with a modifier marked `as: "themes"` writes one child theme per non-default
-context, `theme.<context>.json`. Other files, that no record states, appear on a flag or an input:
+context, `theme.<context>.json`. Other files appear only with a flag or an input:
 
 | File | When |
 | --- | --- |
@@ -97,7 +97,7 @@ context, `theme.<context>.json`. Other files, that no record states, appear on a
 Exit 0: the written theme checks clean. Exit 1: it has check errors; both files are still written, and each error is a
 `check` item of the report. Exit 2: usage.
 
-Exit 70 (not in the records) is an internal error, which is a bug to report.
+Exit 70 is an internal error, which is a bug to report.
 
 ## What it converts
 
@@ -154,7 +154,7 @@ same name. The same name twice from one recipe, or from parts that are not root 
 
 <a id="rule-migrate-draft"></a>
 Without `--axes`, `migrate` applies the drafted map and lists each guess in the report. `--draft-axes` writes that map
-instead of migrating, as a preview to edit: writing the map becomes reviewing it. Rule 4a drafts sibling recipes named
+instead of migrating, as a preview to edit: writing the map becomes reviewing it. The draft reads sibling recipes named
 `<part>-<axis>-<value>` (`label-type-nav`, `root-position-first`) as the values of one axis per `<axis>`, with a default when
 there are two or more (root alternatives that declare the same variants are drafted as one axis; a name another part declares too is written for every alternative's pair); an axis named like a reserved prop (`style`) is drafted as `style-variant`. A name alone is not
 enough: the recipe must be a delta of the root (one that sets no typography or display), or set a proper subset of its
@@ -214,6 +214,6 @@ author who wants a runtime switch makes it a `brand` mode by hand.
 
 ## Next steps
 
-- [Migrate from 0.1](../guides/migrate-from-0.1.md): The walkthrough of a real move, from the report to a clean build.
+- [Migrate from 0.1](../guides/migrate-from-0.1.md): What changed in the packages and the one-line run; its step-by-step page walks through a real move.
 - [CLI](cli.md): The other commands and the `--json` envelope `migrate --json` prints.
 - [Anatomy of a theme](../theme/anatomy.md): The 0.2 shape the converted theme is in.

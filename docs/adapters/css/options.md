@@ -15,14 +15,14 @@ Write the adapter as an object to set an option. The keys every adapter takes (`
 | Key | Values | Default | What it does |
 | --- | --- | --- | --- |
 | `files` | `"components"` | not set | `components`: also print a file per component. |
-| `values` | `"baked"`, `{ baked: { <mode>: string } }` | not set | `baked`: print literal values resolved at the defaults, or { baked: { &lt;mode&gt;: &lt;value&gt; } } for one combination. **Not built yet:** `"baked"` and its object form (arrives in a later 0.2 release); the instance prints nothing (`adapter.not-yet`). |
+| `values` | `"baked"`, `{ baked: { <mode>: string } }` | not set | `baked`: not built yet (the instance fails with adapter.not-yet); it will print literal values resolved at the defaults, or { baked: { &lt;mode&gt;: &lt;value&gt; } } for one combination. **Not built yet:** `"baked"` and its object form (arrives in a later 0.2 release); the instance prints nothing (`adapter.not-yet`). |
 | `sourceMap` | `boolean` | `false` | Write a source map back to the raw theme's paths. **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `forcedColors` | `boolean` | `false` | Print the forced-colors fix derived from each part's rules. |
 | `readable` | `boolean` | `false` (on in `refract dev` and `refract build --watch`, for a css or scss instance that does not set it) | Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Never printed with minify. |
 | `shadow` | `"inherit"`, `"isolated"` | not set | Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host). **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `prefix` | `string` | not set | A prefix for this instance's output (a shadow: isolated sheet needs its own). **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `derivations` | `boolean` | `true` | Print derivations.js (the theme's derivation data and functions, for retheme) from the first css instance. Default: true; false turns it off. |
-| `tokens` | `"used"`, `"all"`, `{ keep: string[] }` | used in an app build with content, all with package or link, or with no content | `used` prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (\* one segment, \*\* any depth). |
+| `tokens` | `"used"`, `"all"`, `{ keep: string[] }` | `used` | `used` prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (\* one segment, \*\* any depth). Default: used; all when a theme it builds is a package or link, or no file is scanned (content: []). |
 <!-- /config-docs -->
 
 ## One example for each option

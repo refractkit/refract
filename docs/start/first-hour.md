@@ -359,7 +359,7 @@ The keys a first project meets (every one has a default; [Config](../reference/c
 | `prefix` | from the name in the `package.json` beside the config (`acme-web` → `acme`; `rf` with none) | the start of every class, attribute and variable |
 | `adapters` | `["css"]` | the outputs: `"css"`, `"json"`, `"dtcg"`, or `{ use, name?, …options }` for an instance with options |
 | `themes` | one entry, `./theme.ts` | several themes and child themes; each entry is `{ name?, theme, include?, … }` |
-| `out` | `"refract"` | the output folder |
+| `out` | `"refract"` (`"theme/out"` with `package` or `link`) | the output folder |
 | `alias` | `"@refract-theme"` | the import name the app uses for the output |
 | `themes[].include` | `["src/**/*.theme.ts"]` on the first theme | partial files merged into that theme, so a component's theme file can sit beside it |
 | `content` | the whole project (git's list of files) | the files the build scans for variable names; tokens nothing reads are left out once the app reads one; `content: []` turns the scan off |
@@ -550,6 +550,19 @@ It is the button of [getting started](getting-started.md#2-add-a-button), over t
 
 The markup is the same as before: `<button class="acme-button" data-acme-button-kind="soft">`.
 
+<a id="rule-starter-forced-colors"></a>
+`init --starter` writes no config, and the starter's components are written for forced colors (Windows high-contrast mode) too: set `forcedColors: true` on the CSS adapter so the build prints the forced-colors fix derived from each part's rules.
+
+```ts config
+import type { RefractConfig } from "@refractkit/core/config";
+
+export default {
+  adapters: [{ use: "css", forcedColors: true }],
+} satisfies RefractConfig;
+```
+
+The line `@media (forced-colors: active)` raises the browser floor for Safari to 16.4 ([Browser support](../adapters/css/start.md#browser-support)).
+
 ### Change a seed
 
 <a id="rule-starter-seed"></a>
@@ -630,6 +643,32 @@ export default {
 The steps follow the base in each mode: `--acme-spacing-md` is 24px, and 18px under
 `data-acme-density="compact"`.
 
+### What the starter holds
+
+<a id="rule-starter-tokens"></a>
+The names you can write in `apply` and `ref()` over the starter (`refract check --list=tokens` prints each with its value):
+
+| Group | Names |
+| --- | --- |
+| Colours | the seed `brand`; ladders `neutral` and `red` (`50` to `950`), `white`, `black`; roles `text`, `muted`, `surface`, `raised`, `border` and `border.strong`, `scrim`; role families `accent` and `danger`, each with `hover`, `pressed`, `on`, `text`, `subtle`, `subtle-hover` and `subtle-pressed`; `shadow.soft` and `shadow.medium`. Every role has a light and a dark value |
+| Type | `typography.fontFamily`, font sizes `xs` `sm` `md` `lg` `xl` `2xl`, weights `medium` and `semibold`, line height `snug` |
+| Spacing | `xs` `sm` `md` `lg` `xl` `2xl` `3xl` `4xl`, each with a `compact` value under the `density` mode |
+| Borders | radii `sm` `md` `lg` `full`; width, `width.focus`, `style`, `offset`; the mixins `hairline` and `focus-ring` |
+| Effects | shadows `sm` and `md` (a darker one in dark), `opacity.disabled` |
+| Modes | `theme` (`light` and `dark`) and `density` (`comfortable` and `compact`) |
+
+<a id="rule-starter-templates"></a>
+`@refractkit/starter/templates` exports the five files' names (`templates`) and the folder that holds them (`templatesDir`), which is how `init --starter` copies them. The other four, over the same tokens and with the markup they expect (`<prefix>` is yours: `acme` here):
+
+| File | Markup | Parts |
+| --- | --- | --- |
+| `card.theme.ts` | `<article class="acme-card"><header class="acme-card-header">…</header><div class="acme-card-body">…</div><footer class="acme-card-footer">…</footer></article>` | root, header, body, footer |
+| `field.theme.ts` | `<div class="acme-field"><label class="acme-field-label" for="x">…</label><input class="acme-field-input" id="x" aria-describedby="x-hint x-error" /><p class="acme-field-hint" id="x-hint">…</p><p class="acme-field-error" id="x-error">…</p></div>` | root, label, input (with a `userInvalid` ring), hint, error |
+| `dialog.theme.ts` | `<dialog class="acme-dialog"><h2 class="acme-dialog-title">…</h2><div class="acme-dialog-body">…</div><div class="acme-dialog-actions">…</div></dialog>` | root (the scrim is its `::backdrop`), title, body, actions |
+| `menu.theme.ts` | `<ul class="acme-menu" role="menu"><li class="acme-menu-item" role="menuitem" tabindex="-1">…</li></ul>` | root, item (a checked item is semibold and takes the forced-colours highlight) |
+
+A part's class is the component name, then `-` and the part's name; the root has the component's name alone. `refract check --list=variables` and the manifest list every printed name.
+
 **Result:** a theme extending the starter, with five components to edit and a seed to move.
 
 ## 6. The output
@@ -640,7 +679,7 @@ The steps follow the base in each mode: `--acme-spacing-md` is 24px, and 18px un
 `./refract/` is a build artifact: regenerated on every build, gitignored, never edited. A fresh clone builds it in
 `prepare`, `prebuild` and `refract dev`. The files in it, and which of them your app loads, are in [How adapters work](../adapters/how-adapters-work.md) and [CSS › Start](../adapters/css/start.md#the-files-it-writes). To publish the output as a versioned package for other projects, set
 `package: "@acme/theme"` in the config: the build writes a publishable package under `theme/out/manifest/`, and
-warns until you set its version. The check of each change against semver over its public names (classes,
+warns until you set its version ([Ship the output as a package](../adapters/ship-a-package.md)). To commit the output, deploy two files, or print into another folder, see [Outputs](../adapters/how-adapters-work.md#outputs). The check of each change against semver over its public names (classes,
 attributes, variables) comes later, with `refract diff`.
 
 **Result:** a `./refract/` you never edit, and a package when you want to publish it.

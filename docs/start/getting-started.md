@@ -6,9 +6,12 @@ the names and the types for your editor, instead of you keeping a stylesheet, a 
 hand. This page takes you from nothing to a styled button in three steps. The [first hour](first-hour.md) goes on from
 there.
 
-You need Node 22.18 or later and an app: Next.js, Vite, a plain HTML page, or a workspace monorepo
-([monorepo setup](../guides/monorepo-deploy-docker.md)). A plain page needs a `package.json` first (`npm init -y`) and has no dev server, so
-its step 3 is [a page without a bundler](../adapters/css/loading-less.md#use-a-page-with-no-bundler). The examples are for an app named `acme-web`.
+You need Node 22.18 or later and an app: Next.js, Vite, Astro, Nuxt, SvelteKit, Remix, Angular, a plain HTML page, or a workspace monorepo
+([monorepo setup](../guides/monorepo-deploy-docker.md)); [Your framework](your-framework.md) has the line each one needs. A plain page needs a `package.json` first (`npm init -y`) and has no dev server, so
+its step 3 is [a page without a bundler](../adapters/css/loading-less.md#use-a-page-with-no-bundler): the `<link>` `init` adds is root-absolute (`/refract/theme.css`), so serve the project folder (`npx serve .`); opening `index.html` from the disk shows no theme. The examples are for an app named `acme-web`.
+
+<a id="rule-what-it-needs"></a>
+What it needs: Node 22.18 or later to run `refract`, a browser with Chrome 111, Safari 15.4 or Firefox 113 for the printed CSS ([the floor, and what raises it](../adapters/css/start.md#browser-support)), and, for the typed helpers and the other JavaScript the packages ship, ES2020 (Chrome 80, Safari 13.1, Node 14 and later).
 
 ## 1. Run `init`
 
@@ -46,6 +49,9 @@ The prefix comes from the `name` in your app's `package.json` (`acme-web` → `a
 attribute and variable starts with it. Each token is already a CSS variable you can use in your own CSS:
 `color: var(--acme-color-brand)` ([how the names are made](../theme/anatomy.md#rule-variable-names)). The build prints
 colours as `oklch()`, converting the hex you wrote.
+
+<a id="rule-tokens-read"></a>
+> **Good to know:** "Each token is a CSS variable" holds for the names something reads. Once a file of your project reads one (`var(--acme-color-text)` in `src/app.css`), the build prints only the tokens a file reads and the theme's own rules use, and says `tokens: 4 of 17 printed (13 unread; …)`. A variable you type in devtools, build at run time or read from a file outside the project is then absent. `tokens: "all"` on the CSS adapter keeps every token ([Values](../reference/values.md#values-adapters-tokens), [Print fewer tokens](../adapters/css/loading-less.md#print-fewer-tokens)); `refract check --list=trimmed` names what was left out.
 
 <a id="rule-template-rules"></a>
 > **Warning:** Read `init`'s warnings. A fresh create-next-app or create-vite stylesheet has rules on elements

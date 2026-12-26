@@ -9,20 +9,25 @@ detects your framework and wires what it can; this page says what it does for ea
 | Next.js (app router) | the `@refract-theme` alias in the tsconfig, the import, the build scripts | `import "@refract-theme/theme.css"` in `app/layout.tsx` (or `src/app/`) | wraps `next dev` as `refract dev -- next dev` |
 | Next.js (pages router) | the same | the same import in `pages/_app.tsx` | wraps `next dev` |
 | Vite (React, Vue, Svelte, Solid, Preact…) | the alias in the tsconfig and in `vite.config`, the import, the build scripts | `import "@refract-theme/theme.css"` first in `src/main.ts` (or `.tsx`, `.js`, `.jsx`) | wraps `vite` as `refract dev -- vite` |
-| Astro | the build scripts and the `dev` wrap; the import and the alias are yours | `import "./refract/theme.css"` in your base layout's frontmatter | wraps `astro dev` |
+| Astro | the build scripts and the `dev` wrap; the import and the alias are yours | `import "../../refract/theme.css"` in the frontmatter of your base layout, `src/layouts/Layout.astro` | wraps `astro dev` |
 | Nuxt | the build scripts; the import and the alias are yours | `./refract/theme.css` in the `css` list of `nuxt.config.ts` | not wrapped: run `npx refract build --watch` beside `nuxt dev` |
-| SvelteKit | the build scripts and the `dev` wrap; the import and the alias are yours | `import "../refract/theme.css"` in the script of `src/routes/+layout.svelte` | wraps `vite dev` |
-| Remix | the build scripts; the import and the alias are yours | `import "./refract/theme.css"` (relative to the file) in `app/root.tsx` | not wrapped: run `npx refract build --watch` beside it |
+| SvelteKit | the build scripts and the `dev` wrap; the import and the alias are yours | `import "../../refract/theme.css"` in the script of `src/routes/+layout.svelte` | wraps `vite dev` |
+| Remix | the build scripts; the import and the alias are yours | `import "../refract/theme.css"` in `app/root.tsx` | not wrapped: run `npx refract build --watch` beside it |
 | Angular | the build scripts; the import and the alias are yours | `"refract/theme.css"` in the `styles` list of `angular.json` | not wrapped: run `npx refract build --watch` beside `ng serve` |
 | Plain HTML | the build scripts and a `<link>` in `index.html` | `<link rel="stylesheet" href="/refract/theme.css">` in the `<head>` | no dev script: run `npx refract build --watch`, and serve the folder |
+| A JavaScript app (no `tsconfig.json`) | the build scripts and the relative import | `import "../refract/theme.css"` first in the entry (the path from that file); the alias and the token types are not wired | as Vite |
+| A headless library (a package with `exports` and no `index.html`, or a peer dependency on a UI framework) | the theme and the first build; its own wiring is not available yet | none: the library's own build reads `./refract/` | none |
 
-`init` prints the lines it leaves to you, under "do this yourself for now", with the relative path filled in; its
-`--dry-run` prints the whole plan and writes nothing, so you can see your row before you run it
-([what `init` changes](../reference/cli.md#rule-init-change-list)). Where the table gives a relative path, count the folders from the importing file
+For Astro, Nuxt, SvelteKit, Remix and Angular `init` prints one general line under "do this yourself for now": add the import yourself, map `@refract-theme` and add `theme.tokens.d.ts` to the tsconfig `include`. It names no file, so this table is the place to look; each row gives the path for the file it names, counted from that file to `./refract/`. <!-- PENDING-289: the Angular and Nuxt lines will name `angular.json` and `nuxt.config.ts` -->
+`init --dry-run` prints the whole plan and writes nothing, so you can see your row before you run it
+([what `init` changes](../reference/cli.md#rule-init-change-list)). Where a path of yours is deeper or shallower, count the folders from the importing file
 (`../refract/theme.css` one folder down).
 
 > **Good to know:** The Astro, Nuxt, SvelteKit, Remix and Angular lines are the usual places for a stylesheet in those
-> frameworks. `init` does not edit their files, and prints the path that works from the app's folder.
+> frameworks. `init` does not edit their files. In a JavaScript app with no `tsconfig.json` it writes the relative import and says `keep tsconfig.json (none found (a plain JS app): the @refract-theme alias and the token types are not wired)`.
+
+<a id="rule-init-detect"></a>
+`init` reads the project to choose a row: `next` is Next.js, `vite` or a `vite.config` is Vite (a package with `exports` and no `index.html` is a library), then `astro`, `nuxt`, `@sveltejs/kit`, `@remix-run/*` and `@angular/core`; a package with `exports`, or a peer dependency on a UI framework, is a headless library; anything else is plain. It also picks the package manager from `packageManager`, then the lock file, then the command that ran it. With no `package.json` it stops (`cli.init-no-package`, exit 2): run `npm init -y` first.
 
 ## The @refract-theme alias by hand
 
@@ -54,6 +59,26 @@ resolve: { alias: { "@refract-theme": fileURLToPath(new URL("./refract", import.
 Add `theme.tokens.d.ts` to the tsconfig's `include` if it does not match already (the default `include` does). Another
 bundler has its own alias setting, and the path is `./refract`. A second theme with no scope gets its own alias,
 `@refract-<name>`.
+
+## Editor setup
+
+<a id="rule-editor-setup"></a>
+Three lines make the editor know your theme. `init` does the first; the other two are yours.
+
+- **Token types.** `init` adds `theme.tokens.d.ts` to the tsconfig `include`, so `ref("colors.brand")` completes and a wrong path is a type error. By hand, add `"theme.tokens.d.ts"` to the `include` of the tsconfig that checks `theme.ts`.
+- **Variable names in CSS.** The build writes `refract/css-data.json`, VS Code's CSS custom data. Turn it on in `.vscode/settings.json`, and every `--acme-…` variable completes with its value on hover:
+
+```json
+{ "css.customData": ["./refract/css-data.json"] }
+```
+
+- **The config schema.** A JSON config names the schema file of `@refractkit/core`; a build accepts the key, and the editor completes the keys and flags a wrong one before you build. A JSON theme names its own, `theme.schema.json`, the same way ([Anatomy](../theme/anatomy.md)):
+
+```json
+{ "$schema": "./node_modules/@refractkit/core/schema/refract-config.schema.json" }
+```
+
+A TypeScript config needs neither: `satisfies RefractConfig` does the same. <!-- PENDING-289: the schema gets a published URL, https://refractkit.com/schema/config.json, and an `exports` entry -->
 
 ## Next steps
 

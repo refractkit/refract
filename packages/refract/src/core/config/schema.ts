@@ -262,7 +262,7 @@ const configRules: RefineRule[] = [
     reads: ["link", "package"],
     rule: (v): RefineIssue[] =>
       v["link"] !== undefined && v["package"] !== undefined
-        ? [{ path: ["link"], text: { problem: "link and package are both set: a linked package has no continuity checks, a published one has them", fix: "keep link, or package", code: "config.link-package" } }]
+        ? [{ path: ["link"], text: { problem: "link and package are both set: a linked package is not published, a package is", fix: "keep link, or package", code: "config.link-package" } }]
         : [],
   },
   {

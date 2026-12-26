@@ -106,6 +106,11 @@ files. You do not commit any app's `refract/` or the `*.tokens.d.ts` of the them
 To add an app later, run `refract init --app apps/admin` from the workspace root. It reuses the theme package's prefix and
 theme and writes the same app lines as above; `--dry-run` shows them first.
 
+## Publish the theme
+
+<a id="rule-mono-publish"></a>
+To share the theme with apps outside the workspace, or to publish it, build it as a package: `package: "@acme/theme"` in the theme package's config writes `theme/out/manifest/`, which is the package. Set `version` in that folder's `package.json` (the build warns `cli.package-version` while it is `0.0.0`), run `npm publish` there, and an app installs it and imports `@acme/theme/theme.css` and `@acme/theme/components/button`. An app that `extends` a published theme needs a built `.js` or `.json` entry, because Node will not load a `.ts` file from `node_modules`. The keys, the generated `package.json` and the versions are on [Ship the output as a package](../adapters/ship-a-package.md); this guide does not repeat them.
+
 ## Shared components
 
 <a id="rule-shared-components"></a>
@@ -142,6 +147,12 @@ share. The default setup needs none of this. A workspace package that imports `@
 that has the stub installed instead resolves the stub, which throws. Bun copies a `file:` folder instead of linking it, so
 run `bun install` again after a build that changes the manifest.
 
+<a id="rule-mono-peer-range"></a>
+A shared library that imports the manifest lists it as a peer written `"@refractkit/manifest": "*"`. The linked package has no published version, so a range such as `^0.2.0` fails to resolve (`ERESOLVE`).
+
+<a id="rule-mono-managers"></a>
+**Other package managers.** The setup above is pnpm. `init` reads the manager from `packageManager`, the lock file, or the command that ran it, and writes the dependency as `workspace:*` (pnpm, Yarn, Bun) or `*` (npm). The build line of one app is `npm run build -w acme-web`, `yarn workspace acme-web build` or `bun run --filter acme-web build`, and the Dockerfile's install step becomes `npm ci`, `yarn install --immutable` or `bun install --frozen-lockfile`. Where the manager skips `pre*` scripts, `init` puts `refract build && …` into `build`, as above. `init` at the workspace root with no flag stops with `cli.init-workspace-root` and names the command for each folder it found; `--starter`, `--force` and `--adapter` are not available with `--theme` or `--app` yet ([the refusals](../reference/cli.md#rule-init-refusals)).
+
 ## Deploy
 
 <a id="rule-deploy-default"></a>
@@ -154,9 +165,9 @@ gitignored: if the app reads it at run time instead of bundling it, list it in t
 
 <a id="rule-deploy-link"></a>
 With `link: true`, older pnpm fails `pnpm deploy` on the linked manifest with `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`;
-Refract will not change how it links to fix this. Measured on a workspace: pnpm 12.16.1 fails with that error, pnpm 12.30.1
+Refract will not change how it links to fix this. Measured on one workspace: an older pnpm fails with that error, a newer one
 deploys it, and `pnpm deploy --legacy` deploys it on both, with the manifest's components importing in the deployed folder.
-If your pnpm fails, use `--legacy` or deploy from the output of `turbo prune` (not run yet). [`refract check`](../reference/cli.md#rule-check)
+If your pnpm fails, use `--legacy`. [`refract check`](../reference/cli.md#rule-check)
 does not look for the error.
 
 ## Docker
@@ -229,8 +240,7 @@ reports a pattern that hides the committed output as an error naming the `!refra
 [CI freshness](#rule-ci-check-folder)). Without that line the image has no output.
 
 <a id="rule-docker-workspace"></a>
-A workspace builds from a full workspace install or from `turbo prune` output. Refract shows no workspace Dockerfile yet,
-because none has been run; for the recipe, follow Turborepo's `turbo prune --docker` guide.
+A workspace builds from a full workspace install or from `turbo prune` output. This page has no workspace Dockerfile; for the recipe, follow Turborepo's `turbo prune --docker` guide, and build the app with its `prebuild` as above.
 
 <a id="rule-docker-unbundled"></a>
 An unbundled runner (plain Node, a custom server, a start-up script that imports `/raw`) needs the manifest at run time,
@@ -238,6 +248,8 @@ which exists only under `link: true`: copy `<out>/manifest` into the runtime sta
 stage, since the link is relative.
 
 ## CI freshness
+
+The whole pipeline, with the order of the commands, the exit codes and the `--json` result, is on [CI](ci.md); this section is the committed-output half.
 
 <a id="rule-ci-gitignored"></a>
 With the output gitignored (the default), every build regenerates it, so it cannot be stale and CI needs no extra step: the
@@ -264,11 +276,11 @@ output is not committed, so it has nothing to check.
 
 <a id="rule-ci-same-bytes"></a>
 The output is meant to be the same on macOS, Linux and Windows, so a check in a Linux container should agree with the one
-on your machine. Measured on a run of the release checks (GitHub Actions, run 4): the worked example's 28 output files were
-byte-equal on Linux, macOS and Windows with a checkout that keeps LF. A theme source with CRLF line endings was not measured.
+on your machine. The release checks compared the worked example's 28 output files on all three systems with a checkout that keeps LF, and they were byte-equal. A theme source with CRLF line endings was not measured.
 
 ## Next steps
 
+- [CI](ci.md): Run `check`, `build --check` and `audit` in a pipeline.
 - [CLI](../reference/cli.md): Look up `init --theme`, `--app` and `build --check`, which this page uses.
 - [Build config](../theme/build-config.md): Choose the prefix, the output folder and several themes for an app.
 - [Loading less](../adapters/css/loading-less.md): Load a file per component to keep an app's stylesheet small.

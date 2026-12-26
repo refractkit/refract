@@ -915,11 +915,11 @@ Keys: `adapters.files`.
 
 ### `adapters.values`
 
-Keys: `adapters.values`. **Not built yet:** the feature this key belongs to arrives in a later 0.2 release; the build warns and skips it.
+Keys: `adapters.values`. **Not built yet:** the feature this key belongs to arrives in a later 0.2 release; the instance that sets it fails with `adapter.not-yet` and the build exits 1.
 
 | Value | What it does |
 | --- | --- |
-| `"baked"` | prints literal values resolved at the defaults |
+| `"baked"` | will print literal values resolved at the defaults |
 
 `{ baked: { <mode>: <value> } }` bakes one combination of modes.
 

@@ -8,12 +8,31 @@ Write one theme file and get CSS variables, a class per component and attributes
 - [Your framework](start/your-framework.md) — what `init` sets up for Next.js, Vite, Astro, Nuxt, SvelteKit, Remix, Angular and plain HTML.
 - [Who is Refract for?](start/who-is-it-for.md) — find the pages and sections that fit you.
 - [The first hour](start/first-hour.md) — from the button to shades, dark values, a config and a second brand.
+- [Packages and versions](start/packages-and-versions.md) — the nine packages, what each is, and what to pin.
 - [Glossary](start/glossary.md) — the words the docs use.
+
+It needs Node 22.18 or later to run `refract`, and a browser with Chrome 111, Safari 15.4 or Firefox 113 for the CSS it prints (ES2020 for the JavaScript the packages ship). [What 0.2.0 does not build yet](reference/cli.md#rule-cli-not-yet) lists the commands, adapters and keys that are 0.1 only or later, and the [changelog](https://github.com/refractkit/refract/blob/main/CHANGELOG.md#020) lists what changed.
 
 ## Theme
 
 - [Writing a theme](theme/README.md) — every part of the theme file, one page each, from colours to the build config.
-  - [Colors](theme/colors.md) — colours, palettes, light and dark, roles, modes and brands.
+  - [Anatomy of a theme](theme/anatomy.md) — the file, its keys, and how one key reads another.
+  - [Colors](theme/colors.md) — colours, palettes, light and dark, roles and colour functions.
+  - [Typography](theme/typography.md) — fonts, a scale of sizes, text styles, units and density.
+  - [Layout](theme/layout.md) — spacing, gutters and widths, columns, the container, stacks and grids.
+  - [Borders](theme/borders.md) — radii, widths and outlines, border mixins.
+  - [Effects](theme/effects.md) — opacity, stacking, shadows, gradients.
+  - [Animation](theme/animation.md) — durations, easings, transitions, keyframes, reduced motion.
+  - [Breakpoints](theme/breakpoints.md) — name widths, and change a part from a width up.
+  - [Containers](theme/containers.md) — size a part against another part, not the window.
+  - [Modes](theme/modes.md) — light and dark, a mode of your own, the OS.
+  - [States](theme/states.md) — hover, focus, disabled and states of your own.
+  - [Components](theme/components.md) — parts, choices as attributes, mixins.
+  - [Globals](theme/globals.md) — style plain elements: the reset, links, headings.
+  - [Brands](theme/brands.md) — repaint a section with a few values and one attribute.
+  - [Child themes](theme/child-themes.md) — extend another theme and state only what changes.
+  - [Build config](theme/build-config.md) — the prefix, the folder, the outputs, several themes.
+  - [Utilities](theme/utilities.md) and [Presets](theme/presets.md) — not built yet.
 
 ## Adapters
 
@@ -51,8 +70,8 @@ What a build prints, by adapter, and how you use it. [CSS › Start](adapters/cs
 
 ## Guides
 
-- [Monorepo, deploy and Docker](guides/monorepo-deploy-docker.md) — one theme in a monorepo, in CI and in a container.
-- [Migrate from 0.1](guides/migrate-from-0.1.md) — running `refract migrate`, reading its report, what 0.2.0 does not build yet.
+- [CI](guides/ci.md) — `check`, `build --check` and `audit` in a pipeline, exit codes and the `--json` result.
+- [Monorepo, deploy and Docker](guides/monorepo-deploy-docker.md) — one theme in a monorepo, publishing it, and a container build.
 
 ## Writing a page
 

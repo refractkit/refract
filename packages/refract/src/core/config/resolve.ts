@@ -260,7 +260,7 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
     if (firstUnscoped?.i === i) {
       const pkg = (r["package"] as string | undefined) ?? topPackage;
       if (link !== undefined && r["package"] !== undefined)
-        add("config.link-package", ["themes", i, "package"], "link and package are both set: a linked package has no continuity checks, a published one has them", "keep link, or package");
+        add("config.link-package", ["themes", i, "package"], "link and package are both set: a linked package is not published, a package is", "keep link, or package");
       if (link !== undefined && (r["alias"] !== undefined || w["alias"] !== undefined))
         add("config.alias-with-link", r["alias"] !== undefined ? ["themes", i, "alias"] : ["alias"], `alias is set with link: the import name is the linked package's, ${link}`, "remove alias");
       const packaged = link !== undefined || pkg !== undefined;

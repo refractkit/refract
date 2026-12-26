@@ -32,7 +32,7 @@ export default {
 | accept that an adapter does not print something | `skip` | [Keys of every adapter](#rule-config-skip) |
 | fail the build when the CSS is too big | `budget` | [Set a size budget](#rule-config-budget) |
 | silence or raise one message | `messages` | [Change a message's level](#rule-config-messages) |
-| ship the output as a package | `link`, `package` | [Top-level keys](#rule-config-top) |
+| ship the output as a package | `link`, `package` | [Top-level keys](#rule-config-top), [Ship the output as a package](../adapters/ship-a-package.md) |
 | write a DTCG file Refract can read back | `profile` on the `dtcg` instance | [DTCG](#rule-config-dtcg) |
 
 ## Writing the file
@@ -41,7 +41,7 @@ export default {
 You need no config for one theme printed to CSS: every key has a default, and `refract init` writes a config only when a choice needs one (a prefix your package name cannot give, another adapter). Add the file when you want to change a key below.
 
 <a id="rule-config-file"></a>
-The file sits next to `package.json`, as `refract.config.ts`, `refract.config.js` or `refract.config.json`. It is plain data: the default export is an object. In TypeScript, write `satisfies RefractConfig` so the editor completes the keys and a wrong one is an error before you build. Node runs the file without a build step, so it uses erasable syntax only (no enums, no namespaces). A JSON config can name the published schema in `$schema` for the same hover text in the editor.
+The file sits next to `package.json`, as `refract.config.ts`, `refract.config.js` or `refract.config.json`. It is plain data: the default export is an object. In TypeScript, write `satisfies RefractConfig` so the editor completes the keys and a wrong one is an error before you build. Node runs the file without a build step, so it uses erasable syntax only (no enums, no namespaces). A JSON config can name the schema in `$schema` for the same hover text in the editor ([Editor setup](../start/your-framework.md#editor-setup)).
 
 <a id="rule-config-checked"></a>
 `refract build` reads the config first. A key outside the tables is an error that names the nearest key; a value of the wrong shape says what it expects. The build collects every problem of the file in one pass.
@@ -58,10 +58,10 @@ Every key is optional. With no `themes`, the build uses the first of `theme.ts`,
 | `prefix` | `string` | derived from the name in the package.json beside the config file | The prefix of every class, attribute and variable. Empty for unprefixed names. |
 | `strategy` | `"composed"`, `"atomic"` | `"composed"` | How components print in every class-based adapter: one class per part (composed, the default) or shared single-declaration classes (atomic). **Not built yet:** `"atomic"` (arrives in a later 0.2 release); the instance prints nothing (`adapter.not-yet`). |
 | `root` | `string` | `":root"` | The theme root selector: :root, or :host for shadow DOM. **Not built yet:** `":host"` (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
-| `out` | `string` | `"refract"` | The first unscoped theme's output folder. |
+| `out` | `string` | `"refract"` | The first unscoped theme's output folder. Under package or link the folder is theme/out and the package is written to &lt;out&gt;/manifest. |
 | `alias` | `string` | `"@refract-theme"` | The import alias of the first unscoped theme's output. |
-| `link` | `true`, `string` | not set | Write the output as a linked package: true for @refractkit/manifest, or the package's name. No continuity checks. Not with package. |
-| `package` | `string` | not set | Write the output as a published, versioned package under this name, with continuity checks. Not with link. |
+| `link` | `true`, `string` | not set | Write the output as a linked package: true for @refractkit/manifest, or the package's name. Not with package. |
+| `package` | `string` | not set | Write the output as a published, versioned package under this name. Not with link. |
 | `fontsBase` | `string` | not set | The deploy root put before every root-absolute font URL. |
 | `content` | `string[]` | not set | Files the build scans for var(--&lt;prefix&gt;-…) (a CSS build prints only the tokens something reads). Not written: every text file of the project (git-ignored files, node\_modules, dot-folders outside git, the output folders and binaries left out). Written globs ADD to that and may point into node\_modules or a sibling package ("../ui/src/\*\*"); a "!glob" entry leaves files out; [] turns the scan off. |
 | `additions` | `"note"`, `"error"` | `"note"` | What an unscoped child's addition not marked $new: true is: a note (default) or an error. |
@@ -74,18 +74,16 @@ Every key is optional. With no `themes`, the build uses the first of `theme.ts`,
 <!-- /config-docs -->
 
 <a id="rule-config-top-notes"></a>
-Where a cell above differs from what the build does today, the line says both:
+Three things the table does not say:
 
-- `out`: the table says `"refract"`; with `link` or `package` it is `theme/out`, and the package is written under `<out>/manifest/` ([Ship the output as a package](../adapters/ship-a-package.md)).
-- `link`, `package`: the table says "continuity checks"; today there are none, they arrive with `refract diff`.
 - `content`: not writing it scans the whole project, and only `content: []` turns the scan off ([Print fewer tokens](../adapters/css/loading-less.md#print-fewer-tokens)).
 - `fontsBase` is the deploy root, not the fonts folder ([example](../adapters/css/loading-less.md#rule-css-fonts-base)).
-- `$schema`: the schema's `$id` is `https://refractkit.dev/schema/config.json`. The file ships in `@refractkit/core` as `schema/refract-config.schema.json` but is not one of its `exports`, so point an editor at `./node_modules/@refractkit/core/schema/refract-config.schema.json` when the URL does not serve it.
+- `$schema`: a JSON config can name the schema of the config, `"$schema": "./node_modules/@refractkit/core/schema/refract-config.schema.json"`; a build accepts the key. [Editor setup](../start/your-framework.md#editor-setup) has this and the other two lines an editor needs. <!-- PENDING-289: the schema gets a published URL and an `exports` entry -->
 
 ### Change a message's level
 
 <a id="rule-config-messages"></a>
-`messages` maps a message code to `off`, `note`, `warning` or `error` ([Values](values.md#values-messages)); a code that is an error cannot be lowered. With `messages: { "value.mapped-count": "off" }` the note about colours mapped into sRGB is no longer printed, and the count at the end of `refract check` has one note fewer than without the key. A theme entry's `messages` wins over the top-level one.
+`messages` maps a message code to `off`, `note`, `warning` or `error` ([Values](values.md#values-messages)); a code that is an error cannot be lowered. With `messages: { "value.mapped-count": "off" }` the note about colours mapped into sRGB is no longer printed, and the count at the end of `refract check` has one note fewer than without the key. A theme entry's `messages` wins over the top-level one. The code to write, and whether it can be lowered, is in [Messages](messages.md). A word before the dot that is not an area is `config.message-code` (an error), a code of an area that this version does not have is `config.message-unknown` (a warning), and lowering an error is `config.message-level`.
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -107,7 +105,7 @@ export default {
 | `theme` | `string`, `object` | required | The path of the theme file, the name of a package that exports one (@acme/base), or the raw theme itself. |
 | `route` | `"island"`, `"mode"` | not set | Makes the entry a scoped child: island (a file of its own) or mode (inside the main sheet). |
 | `selector` | `string` | not set | One class or attribute selector that also applies a mode-routed brand. Only with route: mode. |
-| `include` | `string[]` | not set | Paths and globs of include files (components and domain mixins), merged into the theme before the build. A `!` entry leaves files out; node\_modules, dist, build, .next, out and the output folders are never searched by a glob. Order: the entries as written, the files of one entry in path order (codepoint); that is the CSS order of their components. refract build --json lists the files read in summary.themes[].includes. |
+| `include` | `string[]` | ["src/\*\*/\*.theme.ts"] on the first unscoped theme | Paths and globs of include files (components and domain mixins), merged into the theme before the build. A `!` entry leaves files out; node\_modules, dist, build, .next, out and the output folders are never searched by a glob. Order: the entries as written, the files of one entry in path order (codepoint); that is the CSS order of their components. refract build --json lists the files read in summary.themes[].includes. Default: ["src/\*\*/\*.theme.ts"] on the first unscoped theme; none on the others. |
 | `out` | `string` | not set | This theme's output folder (a further unscoped theme). |
 | `alias` | `string` | not set | This theme's import alias (a further unscoped theme). |
 | `package` | `string` | not set | Publish this theme's output as a package under this name. |
@@ -170,7 +168,7 @@ These keys are valid on any instance. `minify` and `banner` act on the text adap
 | --- | --- | --- | --- |
 | `use` | `string` | required | The adapter: css, scss, styled-components, json, dtcg, react-native, or a package. |
 | `name` | `string` | not set | The instance's name and its subpath ./&lt;name&gt;/\*. Needed for a second instance of one adapter. |
-| `theme` | `string` | the first | The name of the themes entry this instance builds from. |
+| `theme` | `string` | every theme that has an output folder, each into its own | The name of the themes entry this instance builds from. |
 | `out` | `string` | not set | A folder under the theme's output this instance prints into. |
 | `skip` | `string[]` | not set | Features, conditions and token kinds this instance accepts not printing. |
 | `minify` | `boolean` | `false` | Minify the printed output. |
@@ -178,7 +176,7 @@ These keys are valid on any instance. `minify` and `banner` act on the text adap
 <!-- /config-docs -->
 
 <a id="rule-config-instance-theme"></a>
-`theme`: the table says the default is "the first"; today an instance with none prints every theme of the config, each into its own folder, and with a name it prints that theme only ([Configure adapters](../adapters/configure-adapters.md#rule-instances-theme)). `out` of a DTCG instance moves its `dtcg/` folder with it ([the trees](../adapters/configure-adapters.md#rule-adapters-where)).
+`theme`: an instance with no `theme` prints every theme of the config, each into its own folder; with a name it prints that theme only ([Configure adapters](../adapters/configure-adapters.md#rule-instances-theme)). `out` of a DTCG instance moves its `dtcg/` folder with it ([the trees](../adapters/configure-adapters.md#rule-adapters-where)).
 
 <a id="rule-config-skip"></a>
 `skip` lists what an instance accepts not printing, by name: a token kind (`color`, `length`, `number`, `string`, `shadow`, `transition`, `gradient`, `animation`, `keyframes`, `strokeStyle`, `ratio`, `fontFamily`, `fontWeight`, `lineHeight`, `textTransform`, `integer`, `opacity`, `time`, `easing`), a condition kind (`state`, `aria`, `axis`, `mode`, `at`, `container`, `data`, `env`, `has`, `within`) or a feature (`rules`, `utilities`, `pseudoElements`, `instanceParts`); what each leaves out is in [Values](values.md#values-adapters-skip). A name outside those is an error (`adapter.skip-unknown`) that lists the names. Skipping something the adapter prints is a warning (`adapter.skip-supported`), because anything that references it then dangles; skipping what it cannot print is a note (`adapter.skipped`) saying what is left out. This JSON instance leaves the rules out and keeps the tokens:
@@ -200,14 +198,14 @@ export default {
 | Key | Values | Default | What it does |
 | --- | --- | --- | --- |
 | `files` | `"components"` | not set | `components`: also print a file per component. |
-| `values` | `"baked"`, `{ baked: { <mode>: string } }` | not set | `baked`: print literal values resolved at the defaults, or { baked: { &lt;mode&gt;: &lt;value&gt; } } for one combination. **Not built yet:** `"baked"` and its object form (arrives in a later 0.2 release); the instance prints nothing (`adapter.not-yet`). |
+| `values` | `"baked"`, `{ baked: { <mode>: string } }` | not set | `baked`: not built yet (the instance fails with adapter.not-yet); it will print literal values resolved at the defaults, or { baked: { &lt;mode&gt;: &lt;value&gt; } } for one combination. **Not built yet:** `"baked"` and its object form (arrives in a later 0.2 release); the instance prints nothing (`adapter.not-yet`). |
 | `sourceMap` | `boolean` | `false` | Write a source map back to the raw theme's paths. **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `forcedColors` | `boolean` | `false` | Print the forced-colors fix derived from each part's rules. |
 | `readable` | `boolean` | `false` (on in `refract dev` and `refract build --watch`, for a css or scss instance that does not set it) | Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Never printed with minify. |
 | `shadow` | `"inherit"`, `"isolated"` | not set | Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host). **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `prefix` | `string` | not set | A prefix for this instance's output (a shadow: isolated sheet needs its own). **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `derivations` | `boolean` | `true` | Print derivations.js (the theme's derivation data and functions, for retheme) from the first css instance. Default: true; false turns it off. |
-| `tokens` | `"used"`, `"all"`, `{ keep: string[] }` | used in an app build with content, all with package or link, or with no content | `used` prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (\* one segment, \*\* any depth). |
+| `tokens` | `"used"`, `"all"`, `{ keep: string[] }` | `used` | `used` prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (\* one segment, \*\* any depth). Default: used; all when a theme it builds is a package or link, or no file is scanned (content: []). |
 <!-- /config-docs -->
 
 ### JSON
@@ -243,4 +241,5 @@ export default {
 
 - [Build config](../theme/build-config.md): When each setting is worth making.
 - [Adapters](../adapters/how-adapters-work.md): What each adapter prints and how you use it.
-- [CLI](cli.md): The commands, and the flags that override the config.
+- [CLI](cli.md): The commands and their flags. No flag overrides a key; `--strict` and `budget.strict` are two switches (the first raises not-built warnings to errors, the second fails a budget).
+- [Messages](messages.md): Every code, to write in `messages`.

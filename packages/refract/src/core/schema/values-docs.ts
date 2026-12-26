@@ -754,7 +754,7 @@ export const VALUE_DOCS: readonly ValueSetDoc[] = [
     id: "adapters-values",
     group: "The theme file",
     keys: ["adapters.values"],
-    values: { baked: "prints literal values resolved at the defaults" },
+    values: { baked: "will print literal values resolved at the defaults" },
     other: "`{ baked: { <mode>: <value> } }` bakes one combination of modes.",
     notYet: "baked",
     elsewhere: "config",

@@ -44,11 +44,32 @@ theme ([Config](../reference/config.md)).
 **Child theme.** A theme file with `extends`: it states only what changes, and everything that follows from it is
 recomputed ([Child themes](../theme/child-themes.md)).
 
+<a id="rule-glossary-content-scan"></a>
+**Content scan.** The build reading your project's files for `var(--acme-…)`, so the CSS prints only the tokens something reads; the config's `content` sets which files, and `[]` turns it off ([Print fewer tokens](../adapters/css/loading-less.md#print-fewer-tokens)).
+
+<a id="rule-glossary-derivations"></a>
+**Derivations.** `derivations.js`, the data and functions behind the generated parts of a theme (a ladder, a scale), which `retheme` calls at run time ([Helpers](../adapters/css/helpers.md)).
+
+<a id="rule-glossary-dtcg"></a>
+**DTCG.** The Design Tokens Community Group file format (2025.10) that design tools read and write; `@refractkit/dtcg` prints it and `@refractkit/dtcg-import` reads it ([Export](../adapters/dtcg/export.md)).
+
 <a id="rule-glossary-envelope"></a>
 **Envelope.** The one JSON object `--json` prints on stdout in place of the text, with the version, the command, the counts, the messages and the result ([CLI](../reference/cli.md#rule-json-envelope)).
 
+<a id="rule-glossary-finding"></a>
+**Finding.** A fault of the project around the theme, not of the theme: an output folder that is missing or stale, a `.dockerignore` that hides it. `check` and `build --check` report them as the envelope's `findings` ([CLI](../reference/cli.md#rule-check)).
+
+<a id="rule-glossary-floor"></a>
+**Floor.** The lowest browser version the printed CSS needs, as the `Browsers` line of a build says; a feature your theme uses can raise it ([Browser support](../adapters/css/start.md#browser-support)).
+
+<a id="rule-glossary-helper"></a>
+**Helper.** A typed function the build writes for a component (`@refract-theme/components/button`): it returns the class and attributes for the values you pass ([Helpers](../adapters/css/helpers.md)).
+
 <a id="rule-glossary-importer"></a>
 **Importer.** An installed package that declares `"refract": { "importers" }` and reads a file (a DTCG export, a token file) into a raw theme for `refract import` ([CLI](../reference/cli.md#rule-import-with)).
+
+<a id="rule-glossary-include-file"></a>
+**Include file.** A file the `include` of a theme entry names (by default `src/**/*.theme.ts` on the first theme): a component or mixins merged into the theme before the build ([Config](../reference/config.md#rule-config-entry)).
 
 <a id="rule-glossary-input-forms"></a>
 **Input forms.** The shapes one value may be written in: a colour as a hex string, a `[light, dark]` pair, a `{ ladder }` seed or a table; every Theme page lists them in its "At a glance" table ([Colors](../theme/colors.md#at-a-glance)).
@@ -67,6 +88,9 @@ variable in CSS moves it with no build ([Colors](../theme/colors.md)).
 <a id="rule-glossary-line-form"></a>
 **Line form and terminal form.** The two ways `build` and `check` print: in a terminal, a header, one row per output and the messages as blocks; anywhere else (a pipe, a file, CI) one line per message and per fact ([CLI](../reference/cli.md#rule-output-forms)).
 
+<a id="rule-glossary-manifest"></a>
+**Manifest.** `manifest.json`, the build's list of class names, variables and helpers; `@refractkit/manifest` is the package name a linked theme output is imported by ([What every build writes](../adapters/every-build.md#the-manifest)).
+
 <a id="rule-glossary-mixin"></a>
 **Mixin.** A named bundle of settings a component pulls in with `use`. In typography it is a text style (`typography.mixins.body`; [Typography](../theme/typography.md)).
 
@@ -77,6 +101,9 @@ variable in CSS moves it with no build ([Colors](../theme/colors.md)).
 <a id="rule-glossary-mode-switch"></a>
 **Mode switch.** The line `--acme-theme-dark: initial` (the active value) or `var(--_,)` (every other value) that the CSS prints for each
 value of a mode, so one declaration can hold a value per mode; you never write them ([The mode switches](../adapters/css/your-css.md#the-mode-switches)).
+
+<a id="rule-glossary-not-built-yet"></a>
+**Not built yet.** A key, adapter or command that 0.2.0 does not have: a build skips a key with a warning that names it, and `--strict` makes that warning an error ([What is not in 0.2.0](../reference/cli.md#rule-cli-not-yet)).
 
 <a id="rule-glossary-output"></a>
 **Output.** The folder the build writes, `./refract/` by default: a build artifact, regenerated and, unless your team chooses otherwise, not committed (a team that commits it checks it with `refract build --check`; [CLI](../reference/cli.md#rule-build)).
@@ -98,9 +125,18 @@ build, so a second Refract build on the page cannot reorder the cascade ([The la
 <a id="rule-glossary-palette"></a>
 **Palette.** A colour with a ladder (`violet`), read by roles through `palette` ([Colors](../theme/colors.md)).
 
+<a id="rule-glossary-part"></a>
+**Part.** One element of a component, with one class; a component has one part or several ([Components](../theme/components.md)).
+
 <a id="rule-glossary-prefix"></a>
 **Prefix.** The start of every class, attribute and variable (`acme`), from the app's package name unless the config
 sets `prefix` ([Config](../reference/config.md#rule-config-top)).
+
+<a id="rule-glossary-profile"></a>
+**Profile.** Refract's own extension of DTCG, written with `profile: true` on the `dtcg` instance, so an import gives back the same raw theme ([Export](../adapters/dtcg/export.md)).
+
+<a id="rule-glossary-raw-theme"></a>
+**Raw theme.** The theme as plain data, in TypeScript, JavaScript or JSON: what you write, before the build resolves it ([Anatomy of a theme](../theme/anatomy.md)).
 
 <a id="rule-glossary-ref"></a>
 **`ref()`.** A reference to a token by its path (`ref("colors.brand.700")`), typed from `theme.tokens.d.ts`. Any other
@@ -136,6 +172,12 @@ extends it and five components to edit ([With the starter](first-hour.md#5-with-
 <a id="rule-glossary-state"></a>
 **State.** What a part looks like on `hover`, `active`, `focusVisible`, `disabled` and the others, in a fixed order ([States](../theme/states.md)).
 
+<a id="rule-glossary-theme-package"></a>
+**Theme package.** A theme built into a package other apps import by one name, with `package` or `link` in the config ([Ship the output as a package](../adapters/ship-a-package.md)).
+
 <a id="rule-glossary-token"></a>
 **Token.** A named value of the theme (`colors.brand`, `layout.spacing.md`), printed as a variable
 (`--acme-color-brand`; [Anatomy of a theme](../theme/anatomy.md)).
+
+<a id="rule-glossary-utility-word"></a>
+**Utility word.** A word of `apply` that names a property and a token (`py-sm`, `bg-brand`), read against the theme ([the words](../reference/values.md#the-apply-words)).
