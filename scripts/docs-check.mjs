@@ -348,7 +348,30 @@ for (const f of pages) {
     const para = L.findIndex((t, i) => i > titleAt && t.trim() !== "" && !/^<!--/.test(t));
     need(para > titleAt && !/^[#|`>-]/.test(L[para] ?? ""), "a reference page opens with a one-line purpose");
     need(page.blocks.length > 0, "a reference page has a minimal example");
-    need(L.some((t) => /^\|/.test(t)), "a reference page has a key table");
+    const task = L.findIndex((t) => /^##\s+Find (it|a [a-z ]+) by task\s*$/.test(t));
+    // pages that declare reference but are shaped as concept pages (they end in Common mistakes) are not asked for a task table yet
+    const conceptShaped = L.some((t) => /^##\s+Common mistakes\s*$/.test(t));
+    need(task >= 0 || conceptShaped, "a reference page has a \"Find it by task\" table (## Find it by task, or Find a key by task): task, what to use, link to its entry");
+    let taskEnd = task;
+    if (task >= 0) {
+      taskEnd = L.findIndex((t, i) => i > task && /^#{1,2}\s/.test(t));
+      if (taskEnd < 0) taskEnd = L.length;
+      const rows = [];
+      for (let i = task + 1; i < taskEnd; i++) if (/^\|/.test(L[i])) rows.push({ i, t: L[i] });
+      const body = rows.slice(2); // the header and the --- row
+      need(body.length >= 1, "the task table has a row for each task");
+      for (const r of body) if (!/\]\(#[^)]+\)/.test(r.t)) fail(f, r.i + 1, "template", "the task table links each task to its entry on this page: this row has no #anchor link");
+    }
+    need(L.some((t, i) => /^\|/.test(t) && (task < 0 || i < task || i >= taskEnd) && !inFence(i + 1)), "a reference page has a key table (a table outside the task table: the flags, keys or functions, one line each)");
+    const refNs = L.findIndex((t) => /^##\s+Next steps\s*$/.test(t));
+    need(refNs >= 0, "a reference page ends with \"## Next steps\" (2 to 4 lines: - [Title](path.md): why you would go there)");
+    if (refNs >= 0) {
+      const item = /^[-*]\s+\[[^\]]+\]\([^)\s]+\):\s+\S/;
+      const lines = [];
+      for (let i = refNs + 1; i < L.length && !/^##\s/.test(L[i]); i++) if (/^[-*]\s/.test(L[i])) lines.push({ line: i + 1, text: L[i] });
+      need(lines.length >= 2 && lines.length <= 4, `Next steps lists 2 to 4 pages: ${lines.length}`);
+      for (const it of lines) if (!item.test(it.text)) fail(f, it.line, "template", "a Next steps line is - [Title](path.md): one sentence on why you would go there");
+    }
   }
   // three kinds of callout only
   L.forEach((t, i) => { if (!inFence(i + 1) && /^>\s+\*\*[^*]+:\*\*/.test(t) && !CALLOUT.test(t)) fail(f, i + 1, "template", "callouts are Note, Warning, Not built yet or Good to know: write > **Note:** …"); });

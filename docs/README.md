@@ -96,7 +96,19 @@ Every page has one shape, like a user guide: a reader who has seen one page know
 
 What the check requires of a concept page: the two opening paragraphs; `## Quick start` first with a `ts theme` block and a preview before the second `##`; `## At a glance` with a Level column; at least one feature `##`, each with a level comment and each linked from an At a glance row (its own anchor or one of its `###` tasks); with more than six features, at least one with `###` tasks; none of `## Start`, `## Generated`, `## Team`, `## Advanced` or `## More` (move what a "More" section holds into the feature it belongs to); Common mistakes; Next steps. Every `##` except Quick start, At a glance, Common mistakes and Next steps is a feature. A page that declares the template does not need a Start-level section.
 
-A **reference page** (Config, CLI, Functions, options, migrate; declare `<!-- template: reference -->` right after the title to have it checked) is: a one-line purpose, a minimal example, a key table with one short line per key, then one anchored entry per key.
+### Reference page (CLI, Config, Functions, `refract migrate`)
+
+A reference page is a lookup: a reader comes with a name and wants its form, what it does and its default. Declare `<!-- template: reference -->` right after the title to have it checked. No narrative: the pages that teach are the concept pages, and a reference page links to them.
+
+1. **Title and one line**: what the page holds, in one sentence.
+2. **A minimal example**: the smallest use, with the output where there is output (a command with what it prints, a function with the CSS it gives).
+3. **A key table** (a table of its own, apart from the task table; parts 3 and 4 may come in either order): one short line per command, key or function, linking its entry (a flags-at-a-glance table, the generated tables of Config, the function table).
+4. **`## Find it by task`**: a table of what a reader wants to do, what to use and a link to the entry. The heading may read "Find a key by task" or "Find a function by task".
+5. **One `##` per command, key group or function**, named by what it is (`` `refract build` ``, "Top-level keys", `` `alpha` ``). Under it: the signature or form first (a `txt` block, `refract build [--watch | --check] …`), what it does, the default, an example with its output, the related messages; `###` entries named as a task ("Read the build summary", "Set a size budget") or as the flags of that command. A generated table (`pnpm docs:config`) is never edited by hand.
+6. **Stable anchors**: each rule or entry a link may need has an `<a id="rule-…"></a>` before it; a `rule-*` anchor keeps its name when the entry moves.
+7. **Next steps**: `## Next steps`, 2 to 4 lines `- [Title](path.md): one sentence on why you would go there`.
+
+What the check requires of a reference page: a one-line purpose first, a code block, a key table outside the task table, `## Find it by task` whose every row links an entry of the page, and Next steps in the form above. Functions is the worked example. A page that declares `reference` but ends in Common mistakes (the adapters' options, contract, every-build and JSON pages today) is not asked for the task table yet; give it one, or declare it `concept`.
 
 ### Rendered previews
 

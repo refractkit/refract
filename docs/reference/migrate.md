@@ -1,18 +1,60 @@
 # `refract migrate`
+<!-- template: reference -->
 
-What `refract migrate` does with a 0.1 theme: its flags, the files it writes, its exit codes, the report and what it rewrites. For the walkthrough of a real move see [Migrate from 0.1](../guides/migrate-from-0.1.md); for the other commands see the [CLI](cli.md).
+Converts a 0.1 raw theme into a 0.2 one in one run and lists what it could not decide for you; this page has its flags, the files it writes, its exit codes, the report and what it rewrites. For the walkthrough of a real move see [Migrate from 0.1](../guides/migrate-from-0.1.md); for the other commands see the [CLI](cli.md).
+
+```txt
+refract migrate <file> [--axes <file>] [--draft-axes] [--parent <file>]
+                       [--out <path>] [--format json|ts] [--force]
+                       [--delta-e <n>] [--keep-tones] [--shades-follow-modes]
+                       [--scan <glob>]... [--json]
+```
+
+A small 0.1 theme, `old.json`, and the run:
+
+```json
+{
+  "colors": { "ink": "#111111", "brand": { "base": "#4c6ef5", "text": "#fff", "modes": [{ "mode": "dark", "base": "#91a7ff" }] } },
+  "layout": { "spacing": { "base": 16, "variants": { "sm": 8, "md": 16 } } },
+  "components": { "recipes": { "dropdownMenu": { "item": { "css": { "display": "block" } } } } }
+}
+```
+
+```sh
+npx refract migrate old.json
+```
+
+```txt
+wrote theme.json (523 bytes) and migrate-report.md from old.json
+0 decisions to make · 1 guesses to review · 0 colour changes · 1 renames · 0 call sites · 2 done · mechanical: 6 rewrites
+0 errors
+```
+
+`theme.json` is the 0.2 theme (a mode block is the token's `modes` table, `variants` are plain keys beside the base, a component with one recipe is one part); `migrate-report.md` has the guess, the rename and the two "done" lines the count line adds up.
+
+## Find it by task
+
+| You want to | Use | Entry |
+| --- | --- | --- |
+| convert a 0.1 theme | `refract migrate <file>` | [Run it](#rule-migrate-once) |
+| write TypeScript instead of JSON | `--format ts` or `--out theme.ts` | [Flags](#rule-migrate-flags) |
+| overwrite an earlier run | `--force` | [Files it writes](#rule-migrate-files) |
+| decide which 0.1 variants form an axis | `--draft-axes`, then `--axes` | [The axis map](#rule-migrate-axis-map) |
+| see every colour that moved | the report's colour table, `--delta-e` | [Colour changes](#rule-migrate-colour) |
+| find the markup to update | `--scan <glob>` | [Call sites](#rule-migrate-no-calls) |
+| tell whether a run is clean | the exit code | [Exit codes](#rule-migrate-exit) |
+| read what the report lists | `migrate-report.md` | [The report](#rule-migrate-report) |
+| move a theme written for 0.1's DTCG profile | `refract migrate <dtcg file>` | [A version 1 DTCG file](#rule-migrate-v1) |
+
+## Run it
 
 <a id="rule-migrate-once"></a>
 `refract migrate <file>` converts a 0.1 raw theme (TS or JSON) once into a 0.2 raw theme. It is a data transform, not a
 codemod: it writes a fresh file in the 0.2 shape and does not keep your syntax. It comes from `@refractkit/migrate`;
 without it, core says which package to install. The [guide](../guides/migrate-from-0.1.md) walks through a real move.
 
-```sh
-npx refract migrate theme.0.1.json
-```
-
 <a id="rule-migrate-flags"></a>
-Flags:
+### Flags
 
 | Flag | What it does |
 | --- | --- |
@@ -25,7 +67,7 @@ Flags:
 | `--force` | replace an existing output or report |
 | `--json` | one envelope on stdout, `result` holding `{ out, report, config?, items }` |
 
-More flags, in `--help`, that no record states:
+The flags below are in `--help` and need no more than their line:
 
 | Flag | What it does |
 | --- | --- |
@@ -33,6 +75,8 @@ More flags, in `--help`, that no record states:
 | `--keep-tones` | write every 0.1 named tone (`light`, `lighter`, `dark`, `darker`), not only the ones the theme reads |
 | `--shades-follow-modes` | 0.1's generated shades followed a mode's seed (its `shadesFollowModes` option) |
 | `--scan <glob>` | read the app's files for the call sites of 0.1's output and its utility classes in markup; repeatable. No file is edited |
+
+### Files it writes
 
 <a id="rule-migrate-files"></a>
 It writes the theme (`theme.json`, or `theme.ts` with `--format ts`) and `migrate-report.md` beside it, then checks the
@@ -47,18 +91,39 @@ context, `theme.<context>.json`. Other files, that no record states, appear on a
 | `migrate-classes.json` | `--scan`: every class found, with its 0.2 name or `null` |
 | `refract.config.ts` | the input is a 0.1 build config (`theme.config.ts` with `raw` and `targets`) |
 
+### Exit codes
+
 <a id="rule-migrate-exit"></a>
 Exit 0: the written theme checks clean. Exit 1: it has check errors; both files are still written, and each error is a
 `check` item of the report. Exit 2: usage.
 
 Exit 70 (not in the records) is an internal error, which is a bug to report.
 
+## What it converts
+
+### What it rewrites without asking
+
 <a id="rule-migrate-mechanical"></a>
-What `migrate` rewrites without asking: subsystem `recipes` into `<domain>.mixins`, slot keys into `css` with `ref()`,
-variants into axes by the axis map, `variantOf` into `use`, `responsive` into `when` entries with `at`, mode blocks into
-a token's `modes` table, relative references into full paths, alpha 0 to 100 into 0 to 1, `[r, g, b]` tuples into hex,
-and a palette's numeric `steps` into `ladder: { curve: "linear", labels }` (a named tone the theme reads becomes a `ref` with a `shift`; the others are listed under "Dropped"). Before anything is compared, what every value of an axis sets alike moves
-into the base (hoisting). The report's "Mechanical rewrites" table counts them.
+These rewrites need no decision; the report's "Mechanical rewrites" table counts them.
+
+| In 0.1 | In 0.2 |
+| --- | --- |
+| subsystem `recipes` | `<domain>.mixins` |
+| slot keys | `css`, with `ref()` for references |
+| a component's variants | axes, by the axis map |
+| a token's `variants` | plain keys beside `base` |
+| `variantOf` | `use` |
+| `responsive` | `when` entries with `at` |
+| mode blocks | a token's `modes` table |
+| relative references | full paths |
+| alpha 0 to 100 | 0 to 1 |
+| `[r, g, b]` tuples | hex |
+| a palette's numeric `steps` | `ladder: { curve: "linear", labels }` |
+| a named tone the theme reads (`light`, `lighter`, `dark`, `darker`) | a `ref` with a `shift`; the unread ones are listed under "Dropped" (`--keep-tones` writes them all) |
+
+Before anything is compared, what every value of an axis sets alike moves into the base (hoisting).
+
+### The axis map
 
 <a id="rule-migrate-axis-map"></a>
 The axis map decides what is not mechanical. `axes.json` is keyed by the 0.1 component name, and each component holds
@@ -85,6 +150,8 @@ same name. The same name twice from one recipe, or from parts that are not root 
 }
 ```
 
+### Draft the axis map
+
 <a id="rule-migrate-draft"></a>
 Without `--axes`, `migrate` applies the drafted map and lists each guess in the report. `--draft-axes` writes that map
 instead of migrating, as a preview to edit: writing the map becomes reviewing it. Rule 4a drafts sibling recipes named
@@ -96,10 +163,14 @@ part, and each guess says which evidence it used. Rule 4 does not draft a modifi
 set a typography (two text parts). Neither drafts `instances`; the theme
 alone cannot tell such a layer from a part.
 
+### Adapter instances not built yet
+
 <a id="rule-migrate-adapters"></a>
 An adapter instance that is not built yet (SCSS, styled-components, a baked-values instance from 0.1's `inline` targets)
 is written commented out in `refract.config.ts` and listed in the report, so a ported theme builds with exit 0 and
 warnings.
+
+## The report
 
 <a id="rule-migrate-report"></a>
 `migrate-report.md` lists, with source paths, what needs a decision. It opens with a count line (`6 decisions to make ·
@@ -112,11 +183,15 @@ to update by hand", "Not built yet", "Dropped", "Mechanical rewrites", "Next ste
 - [ ] axis-guess: components.chip.parts.root (old.json:45) — rule 7 (rename): the variant "base" -> plain. Fix: run refract migrate <file> --draft-axes, edit axes.json (chip.rename), …
 ```
 
+### Items
+
 <a id="rule-migrate-items"></a>
 Each item is a checkbox with a kind, the 0.2 path, the 0.1 file and line, what happened and its fix. The kinds are
 `overlap`, `changed-winner`, `two-parts`, `two-ancestors`, `ambiguous-ref`, `moded-no-base`, `no-curve`, `axis-guess`,
 `rename`, `utility`, `call-site`, `adapter`, `scoped-rules`, `check`, `unmigrated`, `dropped`, `colour-unmeasured`,
 `harmony-ladder`, `config` and `done`.
+
+### Colour changes
 
 <a id="rule-migrate-colour"></a>
 The colour table lists each token whose colour changed by more than `--delta-e` (ΔE in OKLab times 100, 8-bit against
@@ -124,11 +199,21 @@ The colour table lists each token whose colour changed by more than `--delta-e` 
 then each derived result once, where 0.1 mapped between steps, so a chain over a mapped value is listed. Authored text
 colours stay literals: `migrate` never rewrites one to `contrast`.
 
+### Call sites
+
 <a id="rule-migrate-no-calls"></a>
 Markup call sites (`getClass`, `theme.classes`) are not rewritten and there is no compatibility helper: 0.2 has no
 variant classes for them to return. The report lists each with the [manifest helper](../adapters/css/helpers.md) it becomes.
+
+### A version 1 DTCG file
 
 <a id="rule-migrate-v1"></a>
 `migrate` also upgrades a profile version 1 DTCG file: it reads it back to the 0.1 theme it was written from and migrates
 that. A modifier marked `as: "themes"` becomes one child theme per non-default context that `extends` the base; an
 author who wants a runtime switch makes it a `brand` mode by hand.
+
+## Next steps
+
+- [Migrate from 0.1](../guides/migrate-from-0.1.md): the walkthrough of a real move, from the report to a clean build.
+- [CLI](cli.md): the other commands and the `--json` envelope `migrate --json` prints.
+- [Anatomy of a theme](../theme/anatomy.md): the 0.2 shape the converted theme is in.

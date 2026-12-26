@@ -1,4 +1,5 @@
 # CLI
+<!-- template: reference -->
 
 Every command `refract` runs, with its flags, its exit codes and its `--json` form. The examples are for an app named
 `acme-web` (prefix `acme`) with this theme:
@@ -25,7 +26,27 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-## The bin
+## Find it by task
+
+| You want to | Run | Entry |
+| --- | --- | --- |
+| set a project up | `refract init` | [`init`](#rule-init) |
+| print the theme into `./refract/` | `refract build` | [`build`](#rule-build) |
+| rebuild on change, run your dev server | `refract dev -- vite` | [`dev`](#rule-dev) |
+| see every fault, write nothing | `refract check` | [`check`](#rule-check) |
+| look up a variable name | `refract check --list=variables` | [`--list`](#rule-check-list-variables) |
+| test in CI that `./refract/` is fresh | `refract build --check` | [`--check`](#rule-build-check) |
+| apply the mechanical fixes | `refract check --fix` | [`--fix`](#rule-check-fix) |
+| read the result as data | `--json` | [the envelope](#rule-json-envelope) |
+| find contrast problems | `refract audit` (`@refractkit/tools`) | [`audit`](#rule-audit) |
+| learn where a variable or class comes from | `refract explain` (`@refractkit/tools`) | [`explain`](#rule-explain) |
+| build DTCG, or read a file in | `refract export dtcg`, `refract import` | [`export`](#rule-export-dtcg), [`import`](#rule-import-with) |
+| move a 0.1 theme to 0.2 | `refract migrate` (`@refractkit/migrate`) | [`migrate`](#rule-migrate-pointer) |
+| read a message or an exit code | | [Messages](#rule-message-format), [Exit codes](#exit-codes) |
+
+## Commands
+
+### Run it
 
 <a id="rule-cli-bin"></a>
 `refract` is the bin of `@refractkit/core`. Run it in the project folder, the one with `theme.ts` (or `theme.json`) and,
@@ -43,6 +64,8 @@ naming both). No theme and no config is exit 2: "no theme found".
 A bare `refract`, `refract --help` and `refract <command> --help` print help and exit 0. `refract --version` prints the
 version.
 
+### The commands
+
 <a id="rule-cli-core-commands"></a>
 Core's bin runs `init`, `build` (with `--watch` and `--check`), `dev` (the watch form of `build`, with a server) and
 `check`. It also runs the two interop verbs, `import` and `export`.
@@ -52,17 +75,15 @@ Every other command comes from a package you install. A package declares its com
 (`"refract": { "commands": ["audit", "explain"] }`), and core's bin finds the installed ones among your project's
 dependencies and devDependencies. No package is needed to get a result.
 
-| Command | From | What it does |
-| --- | --- | --- |
-| `build` | core | prints the theme with the config's adapters into `./refract/` |
-| `dev` | core | rebuilds on every change and runs your dev server |
-| `check` | core | builds in memory and reports every fault; writes nothing |
-| `init` | core | sets a project up and links it |
-| `import` | core | writes the raw theme an installed importer reads from a file |
-| `export` | core | builds the DTCG output |
-| `audit` | `@refractkit/tools` | lists text and background pairings whose contrast is too low |
-| `explain` | `@refractkit/tools` | explains a printed class, variable or selector from the model |
-| `migrate` | `@refractkit/migrate` | converts a 0.1 raw theme to a 0.2 one |
+### Commands from other packages
+
+<a id="rule-dispatch"></a>
+A package's single `bin` runs the command: `refract explain --class acme-button` runs `<bin> explain --class acme-button`,
+with stdio passed through and SIGINT and SIGTERM forwarded. A package that declares a command core runs itself draws a
+`cli.usage` warning that names it, and core's command runs. A declared bin that is missing, or outside its package, is
+a `cli.usage` error that names the package. An unknown command names the package to install when it is one of ours.
+
+### What is not in 0.2.0
 
 <a id="rule-cli-not-yet"></a>
 Not in 0.2.0: the commands `lint`, `diff`, `names`, `add`, `requires`, `skills` and `serve`, the MCP server, `init
@@ -72,101 +93,44 @@ theme and config keys `utilities`, `presets`, `fluid`, `root: ":host"`, the `sha
 ([`--strict`](#rule-check-strict) makes that warning an error). A command in that list is a usage error (exit 2) that says
 "`refract lint` is not in 0.2.0: it arrives in a later release of `@refractkit/tools`"; no package runs it yet, so there is nothing to install.
 
-## Exit codes
+## Flags at a glance
 
-<a id="rule-exit-0"></a>
-Exit 0: the run had no error.
-
-<a id="rule-exit-1"></a>
-Exit 1: the theme, the build or an adapter instance has an error message. The other adapter instances still write
-their files.
-
-<a id="rule-exit-2"></a>
-Exit 2: usage. An unknown command or flag, no theme file in the folder, or a config that cannot be read.
-
-<a id="rule-exit-70"></a>
-Exit 70: an internal error. The stack goes to stderr, with a request to report it.
-
-<a id="rule-exit-signals"></a>
-`refract dev` ends with exit 130 after SIGINT and 143 after SIGTERM, whatever the command it runs returns.
-
-## Messages and `--json`
-
-<a id="rule-message-format"></a>
-In the line form (piped output, CI logs, a file), a message prints as `<level>[<code>] <path>: <problem>; <fix>`, after
-the file it is about and, for a theme message, followed by `in <theme>`. Every fault is listed in one run, in document
-order, each with its fix, so `check` and every build show the same list. In a terminal the same messages print as
-blocks, see [What the output looks like](#rule-output-forms).
-
-```txt
-theme.ts: note[build.implied] (root) in theme: implied: modes theme (light, dark); declare them in modes to change it (also: colors.surface)
-error[cli.usage] (root): unknown command bogus; run refract --help for the commands
-```
-
-<a id="rule-streams"></a>
-In the line form the messages go to stderr; stdout carries the build summary and the counts line. The note that you
-have no `refract.config.*` is in the `--json` form only (a terminal shows it in the header, as `no config file: defaults`).
-In a terminal the diagnostics blocks go to stderr and the rest to stdout, in the order they are printed.
-
-<a id="rule-json-envelope"></a>
-`--json` on core's `build`, `check`, `init`, `import` and `export`, and on `migrate`, `audit` and `explain`, prints one envelope on stdout and
-nothing else, whatever the exit code (`dev` prints one envelope per run, a line each). The fields: `refract` (the version),
-`command`, `ok` (true when the exit code is 0), `counts` (`{ error, warning, note }`), `messages`, `findings` (what
-`check`, `init` and `build --check` find in the project around the theme: files, ignore lists, peers) and `result`. A
-run that stops on a usage error (exit 2) or an internal error (exit 70) has no `result`.
-
-<a id="rule-json-result"></a>
-For `check` and `build`, `result.summary` is the build summary as `{ themes: [{ theme, … }] }`: an array in config
-order, one shape for one theme or many, a theme that failed to build left out. Each entry holds `modes`, `live`,
-`brands`, `scopes`, `derivations` (when the build printed one), `floor` and, for a CSS instance with tokens left out,
-`trimmed`. A `check --json` of the theme above, trimmed (`…` marks what is left out):
-
-```json
-{
-  "refract": "0.1.66",
-  "command": "check",
-  "ok": true,
-  "counts": { "error": 0, "warning": 0, "note": 3 },
-  "messages": [
-    { "code": "config.no-config", "level": "note", "path": "", "problem": "no refract.config.ts, refract.config.js or refract.config.json: using the defaults", "fix": "add a config file only when a choice needs it" },
-    "…"
-  ],
-  "findings": [],
-  "result": {
-    "summary": {
-      "themes": [{
-        "theme": "theme",
-        "derivations": { "file": "css/derivations.js", "raw": 20770, "gzip": 7592 },
-        "css": [{ "instance": "css", "rules": 7, "raw": 2943, "gzip": 743, "brotli": 624 }],
-        "floor": { "chrome": 111, "safari": 15.4, "firefox": 113, "by": { "chrome": "base", "safari": "base", "firefox": "base" }, "features": [] },
-        "modes": { "theme": { "padded": false, "nonColourTokens": [], "padLines": 0 } },
-        "live": [],
-        "brands": [],
-        "scopes": []
-      }]
-    },
-    "scanned": 0,
-    "content": "content: default, no variable read in 3 files, every token printed (git)"
-  }
-}
-```
-
-In `derivations`, `file` is the adapter instance's name and the path inside its folder (`<instance>/<path>`), not a path
-in `./refract/`; the module itself is `refract/derivations.js`.
-
-<a id="rule-three-names"></a>
-Three names to keep apart: `check` validates the theme, `audit` runs the contrast checks, and `build --check` tests that
-the output on disk is fresh.
-
-<a id="rule-message-levels"></a>
-A message's level can be changed in the config with `messages: { "<code>": "off" }`. An error cannot be lowered.
+| Flag | On | Default |
+| --- | --- | --- |
+| [`--json`](#rule-json-envelope) | every command | off: text |
+| [`--strict`](#rule-build-strict) | `build`, [`check`](#rule-check-strict), `export` | off |
+| [`--only <names>`](#rule-build-only) | `build`, `check`, `dev` | every theme and instance |
+| [`--watch`](#rule-build-watch) | `build` | off (`dev` always watches) |
+| [`--check`](#rule-build-check) | `build`, `export` | off: `build` writes |
+| [`--soft`](#rule-build-soft) | `build` | off |
+| [`--fix`](#rule-check-fix), [`--dry-run`](#rule-check-dry-run) | `check` | off |
+| [`--list[=<sections>] [path]`](#rule-check-list) | `check` | off; bare lists all but `trimmed` |
+| [`--adapter <name>`](#rule-init-adapter) | `init` | `css` |
+| [`--starter`](#rule-init-starter), [`--force`](#rule-init-force), [`--dry-run`](#rule-init-dry-run) | `init` | off |
+| [`--theme`, `--app`](#rule-init-theme-app) `<folder>` | `init` | off; bare `--theme` is `packages/ui` |
+| [`--with <kind>`](#rule-import-with), [`--format json\|ts`](#rule-import-format) | `import` | by file pattern; JSON |
+| [`--out <path>`](#rule-import-out), [`--force`](#rule-import-force) | `import` | `theme.json`; off |
+| [`--apca`](#rule-audit-apca) | `audit` | off: WCAG 2 |
+| [`--theme <name>`, `--verbose`](#rule-audit-flags) | `audit` | every theme; off |
+| [`--variable`, `--class`](#rule-explain) `<name>` | `explain` | a selector argument |
+| [`--mode`, `--state`, `--property`, `--theme`](#rule-explain-mode-state) | `explain` | defaults; none; all; every theme |
+| [`--axes <file>`](#rule-migrate-axes), [`--draft-axes`](#rule-migrate-draft-axes) | `migrate` | drafted map; off |
+| [`--delta-e <n>`](#rule-migrate-delta-e) | `migrate` | 2.0 |
+| [`--out`, `--format`, `--force`, `--parent`, `--keep-tones`, `--shades-follow-modes`, `--scan`](#rule-migrate-more-flags) | `migrate` | see the entry |
 
 ## `refract build`
+
+```txt
+refract build [--watch | --check] [--soft] [--strict]
+              [--only <names>] [--json]
+```
 
 <a id="rule-build"></a>
 `refract build` prints every theme with the adapters of `refract.config.*` into `./refract/` (the config's `out`). With
 no config it builds `theme.ts` with the CSS adapter. It writes atomically and only the files whose content changed, and
 prints the changed files per output with the build summary.
+
+### Read the build summary
 
 <a id="rule-build-summary"></a>
 The summary has a line for each fact the build found: a padded mode, a live tree, a brand, an island, the derivations
@@ -175,17 +139,19 @@ pointer to the variable names, and the counts. This is the line form, what a pip
 [the form below](#rule-output-forms), with the same facts.
 
 ```txt
-derivations: derivations.js, 20770 bytes (7592 gzip)
+derivations: derivations.js, 20696 bytes (7596 gzip)
 css: 2.9 kB, 0.7 kB gzip, 0.6 kB brotli, 7 rules
 floor (Refract's output): Chrome 111, Safari 15.4, Firefox 113
 token types: theme.tokens.d.ts
-wrote 14 files to ./refract (109 ms)
+wrote 14 files to ./refract (153 ms)
 variable names: npx refract check --list=variables (or "tokens" in ./refract/manifest.json)
 0 errors, 3 notes
 ```
 
+### What the output looks like
+
 <a id="rule-output-forms"></a>
-**What the output looks like.** `build`, `check` and `refract build --watch` print one of two forms. In a terminal (stdout
+`build`, `check` and `refract build --watch` print one of two forms. In a terminal (stdout
 and stderr both) they print a header, one row per output, the messages as blocks and one closing line. Anywhere else
 (a pipe, a file, a CI log) they print the line form above, byte for byte what earlier runs printed. `--json` is never
 affected. `FORCE_COLOR` set to anything but `0` or `false` asks for the terminal form without a terminal.
@@ -193,25 +159,24 @@ affected. `FORCE_COLOR` set to anything but `0` or `false` asks for the terminal
 ```txt
 refract 0.2.0 build  theme.ts → ./refract  (no config file: defaults)
 
-  ✓ CSS          theme.css  2.3 kB · 0.6 kB gzip · 0.5 kB brotli · 4 rules
+  ✓ CSS          theme.css  2.9 kB · 0.7 kB gzip · 0.6 kB brotli · 7 rules
     Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
   ✓ Types        theme.tokens.d.ts
-  ✓ Derivations  derivations.js  19.8 kB · 7.4 kB gzip
+  ✓ Derivations  derivations.js  20.7 kB · 7.6 kB gzip
 
   ● 2 notes
     build.implied   theme.ts
       implied: modes theme (light, dark)
       from  colors.surface
-      fix  declare them in modes to change it
+      fix   declare them in modes to change it
 
     value.mapped-count   colors · theme.ts
-      9 of 13 colours had their chroma lowered to fit sRGB (colors.brand.50, colors.brand.100,
-      colors.brand.200 and 6 more); expected for a ladder's lightest and darkest steps
+      7 of 14 colours had their chroma lowered to fit sRGB (colors.brand.50, colors.brand.100,
+      colors.brand.200 and 4 more); expected for a ladder's lightest and darkest steps
       (`refract check --list=mapped` to show)
 
-  Done  wrote 12 files in 150 ms · 0 errors · 2 notes
-        variable names → npx refract check --list=variables (or "tokens" in
-        ./refract/manifest.json)
+  Done  wrote 14 files in 157 ms · 0 errors · 2 notes
+        variable names → npx refract check --list=variables (or "tokens" in ./refract/manifest.json)
 ```
 
 Each message is a block: a mark and the path, the full code, the file (`file:line:col` for a JSON theme or config; a
@@ -235,12 +200,14 @@ Colour is a second switch, read in this order: `NO_COLOR` (not empty) turns it o
 Every state has a symbol and a word, so nothing depends on colour. Terminals that cannot show the symbols (`TERM=linux`,
 the old Windows console) get `ok`, `x`, `!`, `i` and `->`. Every line wraps at the terminal width, at most 100 columns; a path or a command is never split.
 
+### See what the CSS leaves out
+
 <a id="rule-build-trimmed"></a>
 When the build leaves tokens out of the CSS (the app reads some variables and not others), the summary says so in
 one line, `tokens: 412 of 640 printed (228 unread; …)`, and `refract check --list=trimmed` lists the left-out paths (`refract build --json` has them in
 `result.summary.themes[].trimmed`). A `build --watch` or `dev` prints the line on its first run and again when the set changes. `tokens: { keep: ["colors.text"] }` or `tokens: "all"`, as an option of the CSS adapter instance, keeps them.
 
-Flags of `build`:
+### Flags of `build`
 
 <a id="rule-build-json"></a>
 `--json`: the envelope above, with `result: { files, types, out, summary }`.
@@ -275,6 +242,10 @@ refract: error[project.stale] out: refract/ is out of date: theme.css differs; r
 
 ## `refract dev`
 
+```txt
+refract dev [--only <names>] [--json] -- <command>
+```
+
 <a id="rule-dev"></a>
 `refract dev -- <command>` watches like `build --watch`, runs the first build, then starts your command
 (`refract dev -- vite`) with stdin and signals passed through. It exits with the command's exit code, except that a stop
@@ -286,6 +257,11 @@ Write the command after `--`. `dev` without one is a usage error.
 
 ## `refract check`
 
+```txt
+refract check [--json] [--strict] [--only <names>]
+              [--fix [--dry-run]] [--list[=<sections>] [path]]
+```
+
 <a id="rule-check"></a>
 `refract check` builds every theme in memory with the same config as `build`, prints the messages and the build
 summary, and writes nothing. It adds the findings about the project that a build never makes: the output folder
@@ -293,14 +269,16 @@ missing, a `.dockerignore` pattern that hides it, a peer package that resolves t
 rule, and a `var(--acme-…)` in your CSS that no build prints, with the nearest printed name.
 
 ```txt
-derivations: derivations.js, 20770 bytes (7592 gzip)
+derivations: derivations.js, 20696 bytes (7596 gzip)
 css: 2.9 kB, 0.7 kB gzip, 0.6 kB brotli, 7 rules
 floor (Refract's output): Chrome 111, Safari 15.4, Firefox 113
 checked 14 files for refract/ (nothing written)
 scanned 0 .scss/.sass files
-content: default, no variable read in 3 files, every token printed (git)
+content: default, no variable read in 2 files, every token printed (walk)
 0 errors, 3 notes
 ```
+
+### Flags of `check`
 
 <a id="rule-check-json"></a>
 `--json` and `--only` work as on `build`. `result` holds `summary`, `scanned` and `content`, and the project findings
@@ -317,6 +295,8 @@ printed as a change to paste. `--fix` with `--watch` or `--check` is a usage err
 
 <a id="rule-check-dry-run"></a>
 `--dry-run` (with `--fix`): print each change and write nothing.
+
+### List what the theme defines
 
 <a id="rule-check-list"></a>
 `--list[=<sections>] [path]`: after the check, list what the theme defines. The sections are `modes`, `seeds`, `tokens`
@@ -342,7 +322,21 @@ variables
   --acme-spacing  token  layout.spacing
 ```
 
+`refract check --list=trimmed` on a build that prints every token says so:
+
+```txt
+trimmed
+  none: every token is printed
+```
+
 ## `refract init`
+
+```txt
+refract init [--adapter <name>] [--starter] [--force] [--dry-run]
+             [--theme <folder>] [--app <folder>] [--json]
+```
+
+### What `init` changes
 
 <a id="rule-init"></a>
 `refract init` detects the framework (Next.js, Vite, or plain) and the package manager, prints every change it will
@@ -407,7 +401,7 @@ clone, is repaired by running it again.
 project has a `typecheck` script, and `"theme:build": "refract build"`. It wraps `dev` as `refract dev -- <command>`
 only when it is a single known command with its flags, else it prints `refract build --watch` to run beside it.
 
-Flags of `init`:
+### Flags of `init`
 
 <a id="rule-init-adapter"></a>
 `--adapter <name>`: install and wire that adapter instead of the CSS one (default `css`). In 0.2.0 the names `css` and
@@ -433,24 +427,38 @@ for each app. A bare `--theme` is `packages/ui`. See the [monorepo guide](../gui
 <a id="rule-init-from"></a>
 `--from <package>` and `--commit` are not in 0.2.0: `init` answers that they are not available yet and exits 2.
 
-## `refract import` and `refract export`
+## `refract import`
+
+```txt
+refract import <file> [--with <kind>] [--out <path>]
+               [--format json|ts] [--force] [--json]
+```
 
 <a id="rule-import-export-pointer"></a>
-`import` reads a file with an installed importer and writes the raw theme it returns; `export dtcg` builds the DTCG
-output. [DTCG](../adapters/dtcg/export.md) has what they read and write.
+`import` reads a file with an installed importer (a package that declares `"refract": { "importers" }`) and writes the raw theme it returns. [DTCG](../adapters/dtcg/export.md) has what the DTCG pair reads and writes.
 
 <a id="rule-import-with"></a>
-`refract import <file> --with <kind>` runs the importer of that kind on any file. Without it, the importer whose file
-pattern matches the name runs; no match, or two, is an error naming the packages.
+`--with <kind>`: run the importer of that kind on any file. Without it, the importer whose file pattern matches the name runs; no match, or two, is an error naming the packages.
 
 <a id="rule-import-format"></a>
-`refract import <file> --format ts` writes the raw theme as TypeScript instead of JSON.
+`--format ts`: write the raw theme as TypeScript instead of JSON.
+
+<a id="rule-import-out"></a>
+`--out <path>`: the file to write; its extension (`.json` or `.ts`) is the format and must agree with `--format`. The default is `theme.json`, or `theme.ts` with `--format ts`, the names `build` reads.
+
+<a id="rule-import-force"></a>
+`--force`: replace an existing output.
+
+A theme the file adds as a child (a brand, an island) is written beside the output as `theme.<name>.json` (or `.ts`), and the line to add to `themes` in `refract.config.ts` is printed. An edit another tool made to a value that is generated is pinned into the raw theme, one line each with how to undo it.
+
+## `refract export`
+
+```txt
+refract export dtcg [--json] [--strict] [--check]
+```
 
 <a id="rule-export-dtcg"></a>
-`refract export dtcg` builds the adapter instances of the config that print DTCG, as `refract build --only <them>`. It
-needs one in the config, and takes `--json`, `--strict` and `--check`, and no `--only` or `--watch`. There is no flag for the
-profile: the files are plain DTCG unless the config's instance sets it, `{ use: "dtcg", profile: true }`, which a later
-`refract import` needs to give the same raw theme back.
+`refract export dtcg` builds the adapter instances of the config that print DTCG, as `refract build --only <them>`: `resolver.json` and the token files, into `<out>/dtcg/` (or the instance's own folder). It needs one in the config, and takes `--json`, `--strict` and `--check`, and no `--only` or `--watch`. Without a `dtcg` instance it is a usage error (exit 2) that says to add `"dtcg"` to `adapters`. There is no flag for the profile: the files are plain DTCG unless the config's instance sets it, `{ use: "dtcg", profile: true }`, which a later `refract import <out>/dtcg/resolver.json` needs to give the same raw theme back.
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -460,15 +468,13 @@ export default {
 } satisfies RefractConfig;
 ```
 
-## `refract audit`, `explain` and `migrate`
+## `refract audit`
 
-These three come from `@refractkit/tools` and `@refractkit/migrate`.
+```txt
+refract audit [--apca] [--theme <name>] [--verbose] [--json]
+```
 
-<a id="rule-dispatch"></a>
-A package's single `bin` runs the command: `refract explain --class acme-button` runs `<bin> explain --class acme-button`,
-with stdio passed through and SIGINT and SIGTERM forwarded. A package that declares a command core runs itself draws a
-`cli.usage` warning that names it, and core's command runs. A declared bin that is missing, or outside its package, is
-a `cli.usage` error that names the package. An unknown command names the package to install when it is one of ours.
+From `@refractkit/tools`.
 
 <a id="rule-audit"></a>
 `refract audit` lists the text and background pairings whose contrast is too low, one line per problem with the two colour
@@ -478,6 +484,12 @@ are exempt and counted. It exits 1 when there is a problem.
 <a id="rule-audit-apca"></a>
 `--apca`: judge with APCA, where large text needs a lightness contrast of 60 and other text 75.
 
+<a id="rule-audit-flags"></a>
+`--theme <name>`: limit the run to one theme. `--verbose`: list every context, the exempt ones and the pairings that could not be measured. `--json`: the envelope above with the audit as `result`.
+
+<a id="rule-audit-exit"></a>
+Exit 1 when there is a problem, a theme does not build or the project has an error; 2 for a usage error.
+
 A text size core cannot know is judged as other text: that is the "size unknown" in the line below.
 
 ```txt
@@ -486,13 +498,23 @@ theme theme (WCAG 2)
 #4c6ef5 on #ffffff  4.32:1 (needs 4.5, size unknown)  text colors.brand  background colors.surface[theme=light]  — button.root, 1 context, e.g. [theme=light,kind=soft]
 ```
 
+## `refract explain`
+
+```txt
+refract explain <selector> | --variable <name> | --class <name>
+                [--mode <name>=<value>]... [--state <name>]...
+                [--property <name>] [--theme <name>] [--json]
+```
+
+From `@refractkit/tools`.
+
 <a id="rule-explain"></a>
 `refract explain <selector> | --variable <name> | --class <name>` answers from the model, never from the printed files:
 what a printed variable holds at the defaults and in every mode cell where it differs, from which path of the raw
 theme, and what reads it; for a class or selector, the declarations that win there, each with its source path.
 
 <a id="rule-explain-mode-state"></a>
-`--mode <name>=<value>` (repeatable) adds a mode to the context, and `--state <name>` (repeatable) adds a state.
+`--mode <name>=<value>` (repeatable) adds a mode to the context, and `--state <name>` (repeatable) adds a state. `--property <name>` shows only the declarations of that property, and `--theme <name>` limits the run to one theme or island.
 
 ```txt
 --acme-color-brand = #4c6ef5 (defaults)  from colors.brand.base
@@ -503,57 +525,119 @@ read by
   …
 ```
 
+<a id="rule-explain-exit"></a>
+Exit 0 when answered (a class list answers the classes it can); 1 when a theme or the project has an error; 2 for a usage error or a name that matches nothing at all.
+
+## `refract migrate`
+
+From `@refractkit/migrate`.
+
+```txt
+refract migrate <file> [--axes <file>] [--draft-axes] [--parent <file>]
+                       [--out <path>] [--format json|ts] [--force]
+                       [--delta-e <n>] [--keep-tones] [--shades-follow-modes]
+                       [--scan <glob>]... [--json]
+```
+
 <a id="rule-migrate-pointer"></a>
-`refract migrate <file>` converts a 0.1 raw theme once into a 0.2 one and writes `migrate-report.md` beside it.
-[`refract migrate`](migrate.md) covers it.
+`refract migrate <file>` converts a 0.1 raw theme once into a 0.2 one and writes `migrate-report.md` beside it. [`refract migrate`](migrate.md) has every flag, the files, the report and the axis map. <a id="rule-migrate-axes"></a>`--axes <file>` gives the axis map; without it a map is drafted and each guess is listed in the report. <a id="rule-migrate-draft-axes"></a>`--draft-axes` writes the drafted map to `axes.json` instead of migrating, to edit and pass back with `--axes`. <a id="rule-migrate-delta-e"></a>`--delta-e <n>` is the colour-change threshold of the report (default 2.0). <a id="rule-migrate-more-flags"></a>`--out`, `--format` and `--force` are as on `import`; `--parent`, `--keep-tones`, `--shades-follow-modes` and `--scan <glob>` are in [the flag table](migrate.md#rule-migrate-flags). Exit 1 when the written theme has check errors (both files are still written); 2 for a usage error.
 
-<a id="rule-migrate-axes"></a>
-`--axes <file>` gives the axis map of the components. Without it, `migrate` drafts a map and lists each guess in the
-report.
+## Exit codes
 
-<a id="rule-migrate-draft-axes"></a>
-`--draft-axes` writes the drafted axis map (to `axes.json`) instead of migrating, to edit and pass back with `--axes`.
+<a id="rule-exit-0"></a>
+Exit 0: the run had no error.
 
-<a id="rule-migrate-delta-e"></a>
-`--delta-e <n>`: the colour-change threshold of the report (default 2.0).
+<a id="rule-exit-1"></a>
+Exit 1: the theme, the build or an adapter instance has an error message. The other adapter instances still write
+their files.
 
-## More flags
+<a id="rule-exit-2"></a>
+Exit 2: usage. An unknown command or flag, no theme file in the folder, or a config that cannot be read.
 
-These flags are in each command's `--help` text and have no longer explanation yet. `--json` on `audit`, `explain`,
-`migrate` and `import` prints the envelope above with that command's result as `result`.
+<a id="rule-exit-70"></a>
+Exit 70: an internal error. The stack goes to stderr, with a request to report it.
 
-| Command | Flag | `--help` says |
-| --- | --- | --- |
-| `import` | `--out <path>` | the file to write; its extension (`.json` or `.ts`) is the format |
-| `import` | `--force` | replace an existing output |
-| `audit` | `--theme <name>` | limit the run to one theme |
-| `audit` | `--verbose` | list every context, the exempt ones and the pairings that could not be measured |
-| `explain` | `--property <name>` | show only the declarations of that property |
-| `explain` | `--theme <name>` | limit the run to one theme or island |
-| `migrate` | `--parent <file>` | for a theme written as `extendTheme(parent, …)`: the migrated parent theme |
-| `migrate` | `--out <path>`, `--format <json\|ts>`, `--force` | as on `import` |
-| `migrate` | `--keep-tones` | write every 0.1 named tone, not only the ones the theme reads |
-| `migrate` | `--shades-follow-modes` | 0.1's generated shades followed a mode's seed |
-| `migrate` | `--scan <glob>` | read the app's files for the call sites of 0.1's output (repeatable) |
-| `audit` | exit codes | 1 when there is a problem, a theme does not build or the project has an error; 2 for a usage error |
-| `explain` | exit codes | 0 when answered (a class list answers the classes it can); 1 when a theme or the project has an error; 2 for a usage error or a name that matches nothing at all |
-| `migrate` | exit codes | 1 when the written theme has check errors (both files are still written); 2 for a usage error |
+<a id="rule-exit-signals"></a>
+`refract dev` ends with exit 130 after SIGINT and 143 after SIGTERM, whatever the command it runs returns.
 
-## Flags at a glance
+## Messages and `--json`
 
-| Flag | On | Default |
-| --- | --- | --- |
-| `--json` | every command | off: text on stdout, messages on stderr |
-| `--strict` | `build`, `check`, `export` | off: not-built-yet warnings stay warnings |
-| `--only <names>` | `build`, `check`, `dev` | every theme and adapter instance |
-| `--watch` | `build` | off (`dev` always watches) |
-| `--check` | `build`, `export` | off: `build` writes |
-| `--soft` | `build` | off: a missing theme or an error exits 1 or 2 |
-| `--fix`, `--dry-run` | `check` | off: `check` edits nothing |
-| `--list[=<sections>] [path]` | `check` | off; a bare `--list` lists every section but `trimmed` |
-| `--adapter <name>` | `init` | `css` |
-| `--starter`, `--force`, `--dry-run` | `init` | off |
-| `--theme <folder>`, `--app <folder>` | `init` | off; a bare `--theme` is `packages/ui` |
-| `--with <kind>`, `--format <json\|ts>` | `import` | the importer whose pattern matches; JSON |
-| `--apca` | `audit` | off: WCAG 2 |
-| `--delta-e <n>` | `migrate` | 2.0 |
+### The line form
+
+<a id="rule-message-format"></a>
+In the line form (piped output, CI logs, a file), a message prints as `<level>[<code>] <path>: <problem>; <fix>`, after
+the file it is about and, for a theme message, followed by `in <theme>`. Every fault is listed in one run, in document
+order, each with its fix, so `check` and every build show the same list. In a terminal the same messages print as
+blocks, see [What the output looks like](#rule-output-forms).
+
+```txt
+theme.ts: note[build.implied] (root) in theme: implied: modes theme (light, dark); declare them in modes to change it (also: colors.surface)
+error[cli.usage] (root): unknown command bogus; run refract --help for the commands
+```
+
+### Streams
+
+<a id="rule-streams"></a>
+In the line form the messages go to stderr; stdout carries the build summary and the counts line. The note that you
+have no `refract.config.*` is in the `--json` form only (a terminal shows it in the header, as `no config file: defaults`).
+In a terminal the diagnostics blocks go to stderr and the rest to stdout, in the order they are printed.
+
+### The JSON envelope
+
+<a id="rule-json-envelope"></a>
+`--json` on core's `build`, `check`, `init`, `import` and `export`, and on `migrate`, `audit` and `explain`, prints one envelope on stdout and
+nothing else, whatever the exit code (`dev` prints one envelope per run, a line each). The fields: `refract` (the version),
+`command`, `ok` (true when the exit code is 0), `counts` (`{ error, warning, note }`), `messages`, `findings` (what
+`check`, `init` and `build --check` find in the project around the theme: files, ignore lists, peers) and `result`. A
+run that stops on a usage error (exit 2) or an internal error (exit 70) has no `result`.
+
+<a id="rule-json-result"></a>
+For `check` and `build`, `result.summary` is the build summary as `{ themes: [{ theme, … }] }`: an array in config
+order, one shape for one theme or many, a theme that failed to build left out. Each entry holds `modes`, `live`,
+`brands`, `scopes`, `derivations` (when the build printed one), `floor` and, for a CSS instance with tokens left out,
+`trimmed`. A `check --json` of the theme above, trimmed (`…` marks what is left out):
+
+```json
+{
+  "refract": "0.2.0",
+  "command": "check",
+  "ok": true,
+  "counts": { "error": 0, "warning": 0, "note": 3 },
+  "messages": [
+    { "code": "config.no-config", "level": "note", "path": "", "problem": "no refract.config.ts, refract.config.js or refract.config.json: using the defaults", "fix": "add a config file only when a choice needs it" },
+    "…"
+  ],
+  "findings": [],
+  "result": {
+    "summary": {
+      "themes": [{
+        "theme": "theme",
+        "derivations": { "file": "css/derivations.js", "raw": 20696, "gzip": 7596 },
+        "css": [{ "instance": "css", "rules": 7, "raw": 2943, "gzip": 743, "brotli": 624 }],
+        "floor": { … },
+        "modes": { … },
+        "live": [], "brands": [], "scopes": []
+      }]
+    },
+    "scanned": 0,
+    "content": "content: default, no variable read in 2 files, every token printed (walk)"
+  }
+}
+```
+
+In `derivations`, `file` is the adapter instance's name and the path inside its folder (`<instance>/<path>`), not a path
+in `./refract/`; the module itself is `refract/derivations.js`.
+
+<a id="rule-three-names"></a>
+Three names to keep apart: `check` validates the theme, `audit` runs the contrast checks, and `build --check` tests that
+the output on disk is fresh.
+
+<a id="rule-message-levels"></a>
+A message's level can be changed in the config with `messages: { "<code>": "off" }`; an error cannot be lowered ([Config](config.md#rule-config-messages)).
+
+## Next steps
+
+- [Getting started](../start/getting-started.md): run `refract init` and the first build.
+- [Config](config.md): the keys that change what a build prints.
+- [`refract migrate`](migrate.md): the 0.1 to 0.2 conversion, flag by flag.
+- [Monorepo, deploy and Docker](../guides/monorepo-deploy-docker.md): where `build --check` and the output folder meet a monorepo and a container build.

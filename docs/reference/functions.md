@@ -39,6 +39,20 @@ export default {
 
 The functions chain: the result of one is the source of the next, as in the example, and they run in the order written. A value out of its range stops the build with a message that names the key and the range (`shape.out-of-range`). In a JSON theme each function is an entry of `modifiers`, as each entry below shows.
 
+## Find a function by task
+
+| You want to | Use | Entry |
+| --- | --- | --- |
+| read another token, so a change to it follows | `ref` | [`ref`](#ref) |
+| a translucent version of a colour | `alpha` | [`alpha`](#alpha) |
+| a lighter or darker colour | `shift` | [`shift`](#shift) |
+| change one of lightness, chroma or hue | `adjust` | [`adjust`](#adjust) |
+| a text colour that reads on a background | `contrast` | [`contrast`](#contrast) |
+| scale a number or a length | `multiply` | [`multiply`](#multiply) |
+| add to a number or a length | `add` | [`add`](#add) |
+| raise a number to a power (a scale of opacities) | `pow` | [`pow`](#pow) |
+| snap a value to a grid step | `round` | [`round`](#round) |
+
 ## `ref`
 
 Reads another token. The result follows the source: change the source and it changes with it, and in a theme with modes it has the source's value for each mode.
