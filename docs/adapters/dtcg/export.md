@@ -145,13 +145,13 @@ The adapter's messages are notes with the code `dtcg.<code>`, each linked to [Me
 
 | Code | When | What to do |
 | --- | --- | --- |
-| [`dtcg.left-out`](../../reference/messages.md#dtcg-left-out) | a token is left out of the token files (a kind DTCG has no type for, a value DTCG cannot state, or a value over `{ external }` or `{ var }`) | nothing, or give it a value DTCG can state; the root profile keeps it |
-| [`dtcg.left-out-count`](../../reference/messages.md#dtcg-left-out-count) | the total of the above | nothing |
-| [`dtcg.combination`](../../reference/messages.md#dtcg-combination) | a token has a value for two modes together, which a resolver reader does not see | with the profile a Refract reader restores it; other tools read the later modifier |
-| [`dtcg.near-composite`](../../reference/messages.md#dtcg-near-composite) | a mixin sets part of a typography or border composite and lacks fields | set the fields it names to export it as a composite |
-| [`dtcg.partial-no-parent`](../../reference/messages.md#dtcg-partial-no-parent) | `partial: true` on a theme that extends nothing, so every token is written | remove `partial`, or use it on a child theme |
-| [`dtcg.partial-registry`](../../reference/messages.md#dtcg-partial-registry) | the child's layer sets registry entries that move values the token files do not show, so every token is written | read the root's registry and `own` for what changed |
-| [`dtcg.partial-removed`](../../reference/messages.md#dtcg-partial-removed) | the child's layer removes tokens, which a token file cannot say | read the removals from the root's `own` (a `null` entry) |
+| [`dtcg.left-out`](../../reference/messages.md#dtcg.left-out) | a token is left out of the token files (a kind DTCG has no type for, a value DTCG cannot state, or a value over `{ external }` or `{ var }`) | nothing, or give it a value DTCG can state; the root profile keeps it |
+| [`dtcg.left-out-count`](../../reference/messages.md#dtcg.left-out-count) | the total of the above | nothing |
+| [`dtcg.combination`](../../reference/messages.md#dtcg.combination) | a token has a value for two modes together, which a resolver reader does not see | with the profile a Refract reader restores it; other tools read the later modifier |
+| [`dtcg.near-composite`](../../reference/messages.md#dtcg.near-composite) | a mixin sets part of a typography or border composite and lacks fields | set the fields it names to export it as a composite |
+| [`dtcg.partial-no-parent`](../../reference/messages.md#dtcg.partial-no-parent) | `partial: true` on a theme that extends nothing, so every token is written | remove `partial`, or use it on a child theme |
+| [`dtcg.partial-registry`](../../reference/messages.md#dtcg.partial-registry) | the child's layer sets registry entries that move values the token files do not show, so every token is written | read the root's registry and `own` for what changed |
+| [`dtcg.partial-removed`](../../reference/messages.md#dtcg.partial-removed) | the child's layer removes tokens, which a token file cannot say | read the removals from the root's `own` (a `null` entry) |
 
 The others of the `adapters` list are in [Configure adapters](../configure-adapters.md#rule-adapters-messages).
 

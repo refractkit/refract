@@ -88,14 +88,14 @@ Every other `import.<code>` is a warning or a note about what the importer could
 
 | Code | Level | When | What to do |
 | --- | --- | --- | --- |
-| [`import.summary`](../../reference/messages.md#import-summary) | note | always: `placed 3, unplaced 0, renamed 0 of 3 tokens` | nothing, unless a count is not what you expected |
-| [`import.unplaced`](../../reference/messages.md#import-unplaced) | warning | no slot takes a token; it is kept under the profile with the reason | add a `groupMapping` entry for its prefix |
-| [`import.renamed`](../../reference/messages.md#import-renamed), [`import.prefix-dropped`](../../reference/messages.md#import-prefix-dropped), [`import.prefix-kept`](../../reference/messages.md#import-prefix-kept) | note | a name was rewritten for the raw theme's name rule, or a group's prefix was dropped before the path hint (or kept to avoid a clash) | add a `groupMapping` entry to choose the name |
-| [`import.value-unread`](../../reference/messages.md#import-value-unread) | warning | a value could not be read as 2025.10; the token or cell is kept under `unplaced` | write the value by hand |
-| [`import.legacy-values`](../../reference/messages.md#import-legacy-values) | note | values written as older drafts were read as 2025.10 | write 2025.10 objects when you can |
-| [`import.legacy-format`](../../reference/messages.md#import-legacy-format), [`import.no-tokens`](../../reference/messages.md#import-no-tokens) | warning | `{ value, type }` tokens were not read, so no token was found | [preprocess the file](#rule-import-tools) |
-| [`import.edits`](../../reference/messages.md#import-edits), [`import.edited`](../../reference/messages.md#import-edited), [`import.pinned`](../../reference/messages.md#import-pinned) | note, warning | a generated value was edited in the tool; it is pinned and each line says how to undo it | [see the pin rules](#rule-import-pin) |
-| [`import.group-mapping`](../../reference/messages.md#import-group-mapping) | warning | a `groupMapping` entry names a slot the slots table does not have | use a slot from the message |
+| [`import.summary`](../../reference/messages.md#import.summary) | note | always: `placed 3, unplaced 0, renamed 0 of 3 tokens` | nothing, unless a count is not what you expected |
+| [`import.unplaced`](../../reference/messages.md#import.unplaced) | warning | no slot takes a token; it is kept under the profile with the reason | add a `groupMapping` entry for its prefix |
+| [`import.renamed`](../../reference/messages.md#import.renamed), [`import.prefix-dropped`](../../reference/messages.md#import.prefix-dropped), [`import.prefix-kept`](../../reference/messages.md#import.prefix-kept) | note | a name was rewritten for the raw theme's name rule, or a group's prefix was dropped before the path hint (or kept to avoid a clash) | add a `groupMapping` entry to choose the name |
+| [`import.value-unread`](../../reference/messages.md#import.value-unread) | warning | a value could not be read as 2025.10; the token or cell is kept under `unplaced` | write the value by hand |
+| [`import.legacy-values`](../../reference/messages.md#import.legacy-values) | note | values written as older drafts were read as 2025.10 | write 2025.10 objects when you can |
+| [`import.legacy-format`](../../reference/messages.md#import.legacy-format), [`import.no-tokens`](../../reference/messages.md#import.no-tokens) | warning | `{ value, type }` tokens were not read, so no token was found | [preprocess the file](#rule-import-tools) |
+| [`import.edits`](../../reference/messages.md#import.edits), [`import.edited`](../../reference/messages.md#import.edited), [`import.pinned`](../../reference/messages.md#import.pinned) | note, warning | a generated value was edited in the tool; it is pinned and each line says how to undo it | [see the pin rules](#rule-import-pin) |
+| [`import.group-mapping`](../../reference/messages.md#import.group-mapping) | warning | a `groupMapping` entry names a slot the slots table does not have | use a slot from the message |
 
 ## Import a file from a design tool
 
