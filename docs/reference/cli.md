@@ -63,7 +63,7 @@ naming both). No theme and no config is exit 2: "no theme found".
 
 <a id="rule-cli-first-minute"></a>
 A bare `refract`, `refract --help`, `-h`, `refract help` and `refract <command> --help` print help and exit 0. `refract --version` and `-v` print the
-version, and the `refract` field of every `--json` envelope has it too: the installed `@refractkit/core`. To see which package versions go together, read [Packages and versions](../start/packages-and-versions.md). <!-- PENDING-289: `build`, `check`, `dev` and `init` print the general help for `--help` today; step 289 gives each its own -->
+version, and the `refract` field of every `--json` envelope has it too: the installed `@refractkit/core`. To see which package versions go together, read [Packages and versions](../start/packages-and-versions.md). `refract build --help` (and `check`, `dev`, `init`) prints that command's own usage and flags.
 
 ### The commands
 
@@ -233,7 +233,7 @@ messages and keeps the last output; the next valid change shows. A rewrite of th
 `--watch` with `--check` or `--soft` is a usage error.
 
 <a id="rule-watch-lines"></a>
-In the line form a watch prints one line per event, on stdout; the messages of a run go to stderr as usual:
+In the line form a watch prints one line per event on stdout, except the error line, which goes to stderr with the messages:
 
 ```txt
 [refract] built → core: 1 file (176 ms)
@@ -400,7 +400,7 @@ refract init [--adapter <name>] [--starter] [--force] [--dry-run]
 ### What `init` changes
 
 <a id="rule-init"></a>
-`refract init` detects the framework (Next.js, Vite, Astro, Nuxt, SvelteKit, Remix, Angular, a headless library, or plain; [what it does for each](../start/your-framework.md)) and the package manager (from the lock file, else `npm_config_user_agent`), prints every change it will
+`refract init` detects the framework (Next.js, Vite, Astro, Nuxt, SvelteKit, Remix, Angular, a headless library, or plain; [what it does for each](../start/your-framework.md)) and the package manager (from the `packageManager` field, then the lock file, else the command that ran it (`npm_config_user_agent`)), prints every change it will
 make, then makes it. It never prompts. [Getting started](../start/getting-started.md) runs it once; what it changes is
 listed below. This is the list for a Vite app (with `--dry-run`, which writes nothing); the install line, which names the
 packages and their versions, is left out:
@@ -466,7 +466,7 @@ only when it is a single known command with its flags, else it prints `refract b
 
 <a id="rule-init-adapter"></a>
 `--adapter <name>`: install that adapter instead of the CSS one (default `css`; [Values](values.md#values-cli-init-adapter)). In 0.2.0 the names `css` and
-`json` work; `scss`, `styled-components` and `react-native` are not built yet and end with exit 2. For `--adapter json` it installs `@refractkit/json`, writes a `refract.config.ts` that names it, writes `theme.ts` and runs the build; it wires nothing else: no scripts, no `.gitignore`, no alias and no import, because a JSON file has none. Those lines are printed as "do this yourself" and are yours. <!-- PENDING-289: `init --adapter json` prints an import of theme.css today; step 289 prints what the JSON build writes -->
+`json` work; `scss`, `styled-components` and `react-native` are not built yet and end with exit 2. For `--adapter json` it installs `@refractkit/json`, writes a `refract.config.ts` that names it, writes `theme.ts` and runs the build; it wires nothing else: no scripts, no `.gitignore`, no alias and no import, because a JSON file has none. Those lines are printed as "do this yourself" and are yours. The line it prints says what the JSON build writes (`refract/theme.json`, no stylesheet) and that you read it from your code.
 
 <a id="rule-init-starter"></a>
 `--starter`: write `extends: starter` and a brand seed instead of the values-only theme, and the starter's five components into `src/components/`. What it writes and how to work with it: [With the starter](../start/first-hour.md#5-with-the-starter).

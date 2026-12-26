@@ -11,7 +11,7 @@ Write one theme file and get CSS variables, a class per component and attributes
 - [Packages and versions](start/packages-and-versions.md) — the nine packages, what each is, and what to pin.
 - [Glossary](start/glossary.md) — the words the docs use.
 
-It needs Node 22.18 or later to run `refract`, and a browser with Chrome 111, Safari 15.4 or Firefox 113 for the CSS it prints (ES2020 for the JavaScript the packages ship). [What 0.2.0 does not build yet](reference/cli.md#rule-cli-not-yet) lists the commands, adapters and keys that are 0.1 only or later, and the [changelog](https://github.com/refractkit/refract/blob/main/CHANGELOG.md#020) lists what changed.
+Refract needs Node 22.18 or later to run `refract`, and a browser with Chrome 111, Safari 15.4 or Firefox 113 for the CSS it prints (ES2020 for the JavaScript the packages ship). [What 0.2.0 does not build yet](reference/cli.md#rule-cli-not-yet) lists the commands, adapters and keys that are 0.1 only or later, and the [changelog](https://github.com/refractkit/refract/blob/main/CHANGELOG.md#020) lists what changed.
 
 ## Theme
 

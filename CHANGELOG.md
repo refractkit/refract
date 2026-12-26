@@ -52,7 +52,7 @@ What changed for a 0.1 user:
 - **0.2 ships no skills yet.** The 0.1 skills and `refract skills` are not in 0.2.0; the 0.1 skills are kept in
   [legacy/skills-0.1](legacy/skills-0.1).
 
-Coming from 0.1: [MIGRATING.md](MIGRATING.md) and the [0.1 → 0.2 guide](docs/guides/migrate-from-0.1.md).
+Coming from 0.1: [MIGRATING.md](MIGRATING.md) and the [short guide](docs/guides/migrate-from-0.1.md).
 
 ## 0.1.x (@theme-registry/refract*)
 

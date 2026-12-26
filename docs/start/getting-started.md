@@ -6,12 +6,12 @@ the names and the types for your editor, instead of you keeping a stylesheet, a 
 hand. This page takes you from nothing to a styled button in three steps. The [first hour](first-hour.md) goes on from
 there.
 
-You need Node 22.18 or later and an app: Next.js, Vite, Astro, Nuxt, SvelteKit, Remix, Angular, a plain HTML page, or a workspace monorepo
+You need an app: Next.js, Vite, Astro, Nuxt, SvelteKit, Remix, Angular, a plain HTML page, or a workspace monorepo
 ([monorepo setup](../guides/monorepo-deploy-docker.md)); [Your framework](your-framework.md) has the line each one needs. A plain page needs a `package.json` first (`npm init -y`) and has no dev server, so
 its step 3 is [a page without a bundler](../adapters/css/loading-less.md#use-a-page-with-no-bundler): the `<link>` `init` adds is root-absolute (`/refract/theme.css`), so serve the project folder (`npx serve .`); opening `index.html` from the disk shows no theme. The examples are for an app named `acme-web`.
 
 <a id="rule-what-it-needs"></a>
-What it needs: Node 22.18 or later to run `refract`, a browser with Chrome 111, Safari 15.4 or Firefox 113 for the printed CSS ([the floor, and what raises it](../adapters/css/start.md#browser-support)), and, for the typed helpers and the other JavaScript the packages ship, ES2020 (Chrome 80, Safari 13.1, Node 14 and later).
+Refract needs Node 22.18 or later to run `refract`, a browser with Chrome 111, Safari 15.4 or Firefox 113 for the printed CSS ([the floor, and what raises it](../adapters/css/start.md#browser-support)), and, for the typed helpers and the other JavaScript the packages ship, ES2020 (Chrome 80, Safari 13.1, Node 14 and later).
 
 ## 1. Run `init`
 

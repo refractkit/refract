@@ -51,7 +51,7 @@ wrote theme.json (523 bytes) and migrate-report.md from old.json
 <a id="rule-migrate-once"></a>
 `refract migrate <file>` converts a 0.1 raw theme (TS or JSON) once into a 0.2 raw theme. It is a data transform, not a
 codemod: it writes a fresh file in the 0.2 shape and does not keep your syntax. It comes from `@refractkit/migrate`;
-without it, core says which package to install. The [step-by-step page](../guides/migrate-from-0.1-walkthrough.md) walks through a real move, and [Migrate from 0.1](../guides/migrate-from-0.1.md) lists what changed in the packages.
+without it, core says which package to install. [MIGRATING.md](https://github.com/refractkit/refract/blob/main/MIGRATING.md) in the repository walks through a real move, and [Migrate from 0.1](../guides/migrate-from-0.1.md) lists what changed in the packages.
 
 <a id="rule-migrate-flags"></a>
 ### Flags
@@ -214,6 +214,6 @@ author who wants a runtime switch makes it a `brand` mode by hand.
 
 ## Next steps
 
-- [Migrate from 0.1](../guides/migrate-from-0.1.md): What changed in the packages and the one-line run; its step-by-step page walks through a real move.
+- [Migrate from 0.1](../guides/migrate-from-0.1.md): What changed in the packages and the one-line run; MIGRATING.md in the repository walks through a real move.
 - [CLI](cli.md): The other commands and the `--json` envelope `migrate --json` prints.
 - [Anatomy of a theme](../theme/anatomy.md): The 0.2 shape the converted theme is in.

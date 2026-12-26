@@ -28,12 +28,11 @@ npx refract migrate theme.config.ts
 It writes `theme.json`, `migrate-report.md` and, from a build config, `refract.config.ts`, beside your files and never over them. To migrate a raw `theme.json` in place, give `--out` another path.
 
 <a id="rule-migrate-read-report"></a>
-**Read the report.** Nothing is dropped silently: each 0.1 feature is converted, or listed in `migrate-report.md` with its file, line and what to do (decisions to make, colours that changed by more than ΔE 2, names to rename in your CSS, what 0.2.0 does not build yet). Work down it, move the report out of the project, install each adapter the config names, then `npx refract build` and `npx refract check`. A walkthrough with a real report is on [the step-by-step page](migrate-from-0.1-walkthrough.md), and every flag, file and exit code is in [`refract migrate`](../reference/migrate.md).
+**Read the report.** Nothing is dropped silently: each 0.1 feature is converted, or listed in `migrate-report.md` with its file, line and what to do (decisions to make, colours that changed by more than ΔE 2, names to rename in your CSS, what 0.2.0 does not build yet). Work down it, move the report out of the project, install each adapter the config names, then `npx refract build` and `npx refract check`. A walkthrough on a real report is in [MIGRATING.md](https://github.com/refractkit/refract/blob/main/MIGRATING.md) in the repository, and every flag, file and exit code is in [`refract migrate`](../reference/migrate.md).
 
-The full guide, with the changelog, is [MIGRATING.md](https://github.com/refractkit/refract/blob/main/MIGRATING.md) in the repository; [the changelog](https://github.com/refractkit/refract/blob/main/CHANGELOG.md#020) lists what changed.
+The full guide is MIGRATING.md; [the changelog](https://github.com/refractkit/refract/blob/main/CHANGELOG.md#020) lists what changed.
 
 ## Next steps
 
 - [`refract migrate`](../reference/migrate.md): Every flag, the files it writes, its exit codes and the axis map.
-- [Step by step](migrate-from-0.1-walkthrough.md): A real move, from the report to a clean build.
 - [Getting started](../start/getting-started.md): Everything after the move, from the first build to a styled button.

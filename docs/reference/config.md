@@ -79,7 +79,7 @@ Three things the table does not say:
 
 - `content`: not writing it scans the whole project, and only `content: []` turns the scan off ([Print fewer tokens](../adapters/css/loading-less.md#print-fewer-tokens)).
 - `fontsBase` is the deploy root, not the fonts folder ([example](../adapters/css/loading-less.md#rule-css-fonts-base)).
-- `$schema`: a JSON config can name the schema of the config, `"$schema": "./node_modules/@refractkit/core/schema/refract-config.schema.json"`; a build accepts the key. [Editor setup](../start/your-framework.md#editor-setup) has this and the other two lines an editor needs. <!-- PENDING-289: the schema gets a published URL and an `exports` entry -->
+- `$schema`: a JSON config can name the schema of the config, `"$schema": "./node_modules/@refractkit/core/schema/refract-config.schema.json"`; a build accepts the key. [Editor setup](../start/your-framework.md#editor-setup) has this and the other two lines an editor needs. The schema's `$id` is `https://refractkit.com/schema/config.json`.
 
 ### Change a message's level
 

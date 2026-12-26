@@ -77,7 +77,8 @@ build` runs, which `prepare`, `prebuild` and `refract dev` do.
 <a id="rule-folder-files"></a>
 The files of an app named `acme-web` (prefix `acme`) with the default adapter, CSS, and one `button` component with a `kind` axis:
 
-<!-- PENDING-289: every build will also write refract/package.json ({"type":"module"}), and raw.js / raw.d.ts only with `package` or `link` -->
+`package.json` holds `{ "type": "module" }` so Node reads the `.js` files as modules; `raw.js` and `raw.d.ts` are written only with `package` or `link`.
+
 ```txt
 refract/.refract-files
 refract/_runtime.d.ts
@@ -126,7 +127,7 @@ To keep the output in the repository, take `/refract/` out of `.gitignore` (`ini
 ### Print into another folder
 
 <a id="rule-output-out"></a>
-`out` puts the whole output in a folder of your choice, for a one-off target such as a static folder a server already serves: `out: "public/theme"` writes `public/theme/theme.css` and the rest (the alias follows it, so `@refract-theme` resolves there too). A further theme has its own `out` ([Config](../reference/config.md#rule-config-top)).
+`out` puts the whole output in a folder of your choice, for a one-off target such as a static folder a server already serves: `out: "public/theme"` writes `public/theme/theme.css` and the rest. The alias does not follow: change the `@refract-theme` paths in the tsconfig and the bundler's alias to the new folder. A further theme has its own `out` ([Config](../reference/config.md#rule-config-top)).
 
 ### Ship it as a package
 

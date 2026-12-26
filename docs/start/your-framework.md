@@ -15,10 +15,10 @@ detects your framework and wires what it can; this page says what it does for ea
 | Remix | the build scripts; the import and the alias are yours | `import "../refract/theme.css"` in `app/root.tsx` | not wrapped: run `npx refract build --watch` beside it |
 | Angular | the build scripts; the import and the alias are yours | `"refract/theme.css"` in the `styles` list of `angular.json` | not wrapped: run `npx refract build --watch` beside `ng serve` |
 | Plain HTML | the build scripts and a `<link>` in `index.html` | `<link rel="stylesheet" href="/refract/theme.css">` in the `<head>` | no dev script: run `npx refract build --watch`, and serve the folder |
-| A JavaScript app (no `tsconfig.json`) | the build scripts and the relative import | `import "../refract/theme.css"` first in the entry (the path from that file); the alias and the token types are not wired | as Vite |
-| A headless library (a package with `exports` and no `index.html`, or a peer dependency on a UI framework) | the theme and the first build; its own wiring is not available yet | none: the library's own build reads `./refract/` | none |
+| A JavaScript app (no `tsconfig.json`) | the build scripts and the import; with a `vite.config` the alias is wired there and the import uses it, with none the import is relative; the token types are not wired either way | `import "@refract-theme/theme.css"` first in the entry, or with no `vite.config` `import "../refract/theme.css"` (the path from that file) | as Vite |
+| A headless library (a package with `exports` and no `index.html`, or a peer dependency on a UI framework) | the theme and the first build; its own wiring is not available yet, and it prints what is yours: add `refract/` to `.gitignore`, run `refract build` before the library's build script, and map `@refract-theme` in the tsconfig `paths` if you want that import name | none: the library's own build reads `./refract/` | none |
 
-For Astro, Nuxt, SvelteKit, Remix and Angular `init` prints one general line under "do this yourself for now": add the import yourself, map `@refract-theme` and add `theme.tokens.d.ts` to the tsconfig `include`. It names no file, so this table is the place to look; each row gives the path for the file it names, counted from that file to `./refract/`. <!-- PENDING-289: the Angular and Nuxt lines will name `angular.json` and `nuxt.config.ts` -->
+For Astro, SvelteKit and Remix `init` prints one general line under "do this yourself for now": add the import yourself, map `@refract-theme` and add `theme.tokens.d.ts` to the tsconfig `include`. It names no file, so this table is the place to look. For Angular it names the `styles` list of `angular.json`, and for Nuxt the `css` list of `nuxt.config.ts`, and then gives the same two lines; each row gives the path for the file it names, counted from that file to `./refract/`.
 `init --dry-run` prints the whole plan and writes nothing, so you can see your row before you run it
 ([what `init` changes](../reference/cli.md#rule-init-change-list)). Where a path of yours is deeper or shallower, count the folders from the importing file
 (`../refract/theme.css` one folder down).
@@ -27,7 +27,7 @@ For Astro, Nuxt, SvelteKit, Remix and Angular `init` prints one general line und
 > frameworks. `init` does not edit their files. In a JavaScript app with no `tsconfig.json` it writes the relative import and says `keep tsconfig.json (none found (a plain JS app): the @refract-theme alias and the token types are not wired)`.
 
 <a id="rule-init-detect"></a>
-`init` reads the project to choose a row: `next` is Next.js, `vite` or a `vite.config` is Vite (a package with `exports` and no `index.html` is a library), then `astro`, `nuxt`, `@sveltejs/kit`, `@remix-run/*` and `@angular/core`; a package with `exports`, or a peer dependency on a UI framework, is a headless library; anything else is plain. It also picks the package manager from `packageManager`, then the lock file, then the command that ran it. With no `package.json` it stops (`cli.init-no-package`, exit 2): run `npm init -y` first.
+`init` reads the project to choose a row, in this order: `next` is Next.js; then `astro`, `nuxt`, `@sveltejs/kit`, `@remix-run/*` and `@angular/core`; then `vite` or a `vite.config` is Vite (a SvelteKit app has `vite` and is SvelteKit, because it is tested first); a package with `exports` and no `index.html`, or a peer dependency on a UI framework, is a headless library; anything else is plain. It also picks the package manager from `packageManager`, then the lock file, then the command that ran it. With no `package.json` it stops (`cli.init-no-package`, exit 2): run `npm init -y` first.
 
 ## The @refract-theme alias by hand
 
@@ -78,7 +78,7 @@ Three lines make the editor know your theme. `init` does the first; the other tw
 { "$schema": "./node_modules/@refractkit/core/schema/refract-config.schema.json" }
 ```
 
-A TypeScript config needs neither: `satisfies RefractConfig` does the same. <!-- PENDING-289: the schema gets a published URL, https://refractkit.com/schema/config.json, and an `exports` entry -->
+A TypeScript config needs neither: `satisfies RefractConfig` does the same. The schema's `$id` is `https://refractkit.com/schema/config.json`, and core exports the file as `@refractkit/core/config.schema.json` for tools that resolve a package path.
 
 ## Next steps
 

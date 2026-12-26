@@ -551,7 +551,7 @@ It is the button of [getting started](getting-started.md#2-add-a-button), over t
 The markup is the same as before: `<button class="acme-button" data-acme-button-kind="soft">`.
 
 <a id="rule-starter-forced-colors"></a>
-`init --starter` writes no config, and the starter's components are written for forced colors (Windows high-contrast mode) too: set `forcedColors: true` on the CSS adapter so the build prints the forced-colors fix derived from each part's rules.
+`init --starter` writes no config. The five templates carry their own forced-colors rules (Windows high-contrast mode), so `forcedColors: true` adds nothing to them as shipped: the same build prints the same CSS with and without it. Set it so the components you add get the same treatment, because the option prints a forced-colors fix derived from each part's rules:
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -561,7 +561,7 @@ export default {
 } satisfies RefractConfig;
 ```
 
-The line `@media (forced-colors: active)` raises the browser floor for Safari to 16.4 ([Browser support](../adapters/css/start.md#browser-support)).
+On a theme with no such rules of its own the option raises the Safari floor to 16.4. The starter with its five templates already needs Chrome 119 and Safari 16.5, from the field's `:user-invalid` state; the build's `Browsers` line says so ([Browser support](../adapters/css/start.md#browser-support)).
 
 ### Change a seed
 
@@ -650,7 +650,7 @@ The names you can write in `apply` and `ref()` over the starter (`refract check 
 
 | Group | Names |
 | --- | --- |
-| Colours | the seed `brand`; ladders `neutral` and `red` (`50` to `950`), `white`, `black`; roles `text`, `muted`, `surface`, `raised`, `border` and `border.strong`, `scrim`; role families `accent` and `danger`, each with `hover`, `pressed`, `on`, `text`, `subtle`, `subtle-hover` and `subtle-pressed`; `shadow.soft` and `shadow.medium`. Every role has a light and a dark value |
+| Colours | the seed `brand`; ladders `neutral` and `red` (`50` to `950`), `white`, `black`; roles `text`, `muted`, `surface`, `raised`, `border` and `border.strong`, `scrim`; role families `accent` and `danger`, each with `hover`, `pressed`, `on`, `text`, `subtle`, `subtle-hover` and `subtle-pressed`; `shadow.soft` and `shadow.medium`. Almost every role has a light and a dark value |
 | Type | `typography.fontFamily`, font sizes `xs` `sm` `md` `lg` `xl` `2xl`, weights `medium` and `semibold`, line height `snug` |
 | Spacing | `xs` `sm` `md` `lg` `xl` `2xl` `3xl` `4xl`, each with a `compact` value under the `density` mode |
 | Borders | radii `sm` `md` `lg` `full`; width, `width.focus`, `style`, `offset`; the mixins `hairline` and `focus-ring` |

@@ -99,7 +99,7 @@ You build a library or a white-label system that other teams extend. They can ch
 npx refract build --check
 ```
 
-`build --check` tests that the output on disk is fresh, for a library that commits it ([CLI reference](../reference/cli.md#rule-build-check)). A library in a workspace, built in CI and in a container: [Monorepo, deploy and Docker](../guides/monorepo-deploy-docker.md). A child theme in practice: [A child theme](../guides/migrate-from-0.1-walkthrough.md#a-child-theme). Publishing the theme as a package, and the pipeline around it: [Ship the output as a package](../adapters/ship-a-package.md), [CI](../guides/ci.md).
+`build --check` tests that the output on disk is fresh, for a library that commits it ([CLI reference](../reference/cli.md#rule-build-check)). A library in a workspace, built in CI and in a container: [Monorepo, deploy and Docker](../guides/monorepo-deploy-docker.md). A child theme in practice: [A child theme](https://github.com/refractkit/refract/blob/main/MIGRATING.md#a-child-theme). Publishing the theme as a package, and the pipeline around it: [Ship the output as a package](../adapters/ship-a-package.md), [CI](../guides/ci.md).
 
 ## The four badges
 

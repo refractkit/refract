@@ -9,7 +9,7 @@ per component, attributes for its variations), and as data for scripts and desig
 experimental in 0.2). You write the theme once; the `refract` command builds it, and an adapter prints each format. Docs: **[refractkit.com](https://refractkit.com)**.
 
 > **Status: 0.2 (`0.x`).** Published on npm under `@refractkit/*`; each package versions on its own. Pin exact
-> versions through `0.x`. Coming from 0.1: [MIGRATING.md](MIGRATING.md) and [the 0.1 → 0.2 guide](docs/guides/migrate-from-0.1.md).
+> versions through `0.x`. Coming from 0.1: [MIGRATING.md](MIGRATING.md) and [the short guide](docs/guides/migrate-from-0.1.md).
 
 ## Quick start
 
@@ -71,7 +71,7 @@ Each package versions on its own, all on the npm `latest` tag. Release history: 
 - **[Getting started](docs/start/getting-started.md)** and **[the first hour](docs/start/first-hour.md)**, the **[glossary](docs/start/glossary.md)**.
 - Adapters: [how they work](docs/adapters/how-adapters-work.md), [CSS](docs/adapters/css/start.md), [manifest](docs/adapters/every-build.md#the-manifest), [JSON](docs/adapters/json.md), [DTCG](docs/adapters/dtcg/export.md), [write an adapter](docs/adapters/custom/write-an-adapter.md).
 - Reference: [CLI](docs/reference/cli.md), [config](docs/reference/config.md), [`refract migrate`](docs/reference/migrate.md).
-- Guides: [migrate from 0.1](docs/guides/migrate-from-0.1.md), [monorepo and Docker](docs/guides/monorepo-deploy-docker.md).
+- Guides: [CI](docs/guides/ci.md), [migrate from 0.1](docs/guides/migrate-from-0.1.md), [monorepo and Docker](docs/guides/monorepo-deploy-docker.md).
 - **[docs/README.md](docs/README.md)** lists the pages; **[AGENTS.md](AGENTS.md)** is the orientation for AI coding agents.
 
 ## Background
