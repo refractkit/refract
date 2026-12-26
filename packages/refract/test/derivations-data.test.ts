@@ -58,7 +58,7 @@ describe("the derivation data of a small theme", () => {
     expect((await run(theme)).d.functions.map((f) => f.name)).toEqual(["color.normalize", "color.parse", "ladder", "scale.multiples"]);
     expect((await run({ colors: { ink: "#111111", mid: { ref: "colors.ink" } } })).d.functions.map((f) => f.name)).toEqual(["color.normalize", "color.parse"]);
     expect((await run({ layout: { spacing: { base: 4, scale: { md: 4 } } }, typography: { fontWeight: { base: 400 } } })).d.functions.map((f) => f.name)).toEqual(["scale.multiples"]);
-    expect((await run({ colors: { ink: { base: "#111111", ladder: "#111111" } } })).d.functions.map((f) => f.name)).toEqual(["color.normalize", "color.parse", "ladder.table", "ladder"]);
+    expect((await run({ colors: { ink: { ladder: "#111111" } } })).d.functions.map((f) => f.name)).toEqual(["color.normalize", "color.parse", "ladder.table", "ladder"]);
     expect((await run({ colors: { ink: "#111111", soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } })).d.functions.map((f) => f.name)).toEqual(["color.normalize", "color.parse", "alpha"]);
     expect((await run({ layout: { spacing: { base: 4, scale: { md: 4 } } } })).d.functions.map((f) => f.name)).toEqual(["scale.multiples"]);
   });
