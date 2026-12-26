@@ -63,6 +63,10 @@ import { IMPORT_HELP, runImport } from "./import.js";
 import { EXPORT_HELP, runExport } from "./export.js";
 import type { LoadedConfig } from "./config.js";
 import type { InitHooks } from "./init.js";
+import { countMessages, kB, NOTE_CAP, detectStyle, plural, renderMessages, renderReport, renderWatchEvent, renderWatching, renderWatchStart } from "./pretty.js";
+import type { Chunk, Report, Style, WatchEvent } from "./pretty.js";
+import { groupsOf } from "./report.js";
+import type { ThemeFacts } from "./report.js";
 import { runWatch } from "./watch.js";
 import type { Sources, WatchDeps } from "./watch.js";
 
@@ -98,6 +102,16 @@ export interface MainOptions {
   /** Test hooks of `init` (step 194b): the install command runner and the user agent. */
   init?: InitHooks;
   fix?: { loadTypescript?: () => Promise<typeof import("typescript")>; transform?: (edits: Planned[]) => Planned[]; maxRounds?: number };
+  /**
+   * What decides the form (step 277, `pretty.ts`). The pretty form (symbols, a block per message, one closing line) needs both stdout and stderr to be terminals (`isTTY`), or `FORCE_COLOR`;
+   * anything else gets the line form, byte for byte what 0.2 always printed. `env` is what `NO_COLOR`, `FORCE_COLOR`, `TERM` and `COLUMNS` are read from (the bin passes the process's; absent: none),
+   * `now` is the clock of a watch line. Tests pass their own, so no real terminal is needed.
+   */
+  isTTY?: boolean;
+  columns?: number;
+  env?: Record<string, string | undefined>;
+  platform?: string;
+  now?: () => Date;
 }
 
 const HELP = `refract ${VERSION}
@@ -135,7 +149,6 @@ const counts = (ms: readonly Message[]): { error: number; warning: number; note:
   warning: ms.filter((m) => m.level === "warning").length,
   note: ms.filter((m) => m.level === "note").length,
 });
-const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? "" : "s"}`;
 /** C31's counts line: `1 error, 2 warnings`. */
 const countsLine = (c: { error: number; warning: number; note: number }): string => [plural(c.error, "error"), ...(c.warning > 0 ? [plural(c.warning, "warning")] : []), ...(c.note > 0 ? [plural(c.note, "note")] : [])].join(", ");
 
@@ -154,7 +167,11 @@ interface Run {
   json: boolean;
   command: string;
   out: MainOptions;
+  /** Set when the run prints the pretty form (a terminal, or `FORCE_COLOR`) and not `--json`; absent: the line form. */
+  style?: Style;
   watch?: WatchRun;
+  /** A watch's memory across runs: whether the last run failed, the notes last listed, the last CSS size per instance, and the first run's header. */
+  seen?: { failed: boolean; notes: string; css: Record<string, number> };
   /** `build --soft`: a run that would exit 1 prints its errors as warnings and exits 0 (the `prepare` script's form, Q1098). */
   soft?: boolean;
 }
@@ -206,7 +223,6 @@ function floorLines(summary: BuildSummary, prefix = ""): string[] {
 }
 
 /** The text form of each CSS instance's main sheet: `css: 26.1 kB, 3.3 kB gzip, 2.8 kB brotli, 45 rules`. */
-const kB = (n: number): string => `${(n / 1000).toFixed(1)} kB`;
 const cssLine = (c: CssSummary): string => `${c.instance}: ${kB(c.raw)}${c.gzip !== undefined ? `, ${kB(c.gzip)} gzip` : ""}${c.brotli !== undefined ? `, ${kB(c.brotli)} brotli` : ""}, ${plural(c.rules, "rule")}`;
 function cssLines(summary: BuildSummary, prefix = ""): string[] {
   return (summary.css ?? []).map((c) => `${prefix}${cssLine(c)}`);
@@ -218,8 +234,10 @@ function trimLines(summary: BuildSummary, prefix = "", scanNote = ""): string[] 
 }
 
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
-function finish(r: Run, code: number, messages: Message[], result?: unknown, summary?: string): number {
+function finish(r: Run, code: number, messages: Message[], result?: unknown, summary?: string, view?: Report): number {
+  let softened = 0;
   if (r.soft === true && code === 1) {
+    softened = messages.filter((m) => m.level === "error").length;
     messages = messages.map((m) => (m.level === "error" ? { ...m, level: "warning" } : m));
     code = 0;
   }
@@ -230,11 +248,66 @@ function finish(r: Run, code: number, messages: Message[], result?: unknown, sum
     r.out.stdout.write(`${JSON.stringify(envelope)}\n`);
     return code;
   }
+  if (r.style !== undefined) return finishPretty(r, r.style, code, messages, summary, view, softened);
   if (w !== undefined) return watchLines(r, w, code, messages);
   // the note about having no config file is data for a tool (kept in --json), not a line a person needs
   for (const m of messages) if (m.code !== "config.no-config") r.out.stderr.write(`${formatMessage(m)}\n`);
   if (summary !== undefined) r.out.stdout.write(`${summary}\n`);
   if (code <= 1) r.out.stdout.write(`${countsLine(c)}\n`);
+  return code;
+}
+
+/** The pretty form (step 277): the messages and the summary as `pretty.ts` lays them out. A diagnostics chunk goes to stderr, the rest to stdout, in order. */
+const NO_CONFIG = "(no config file: defaults)";
+function finishPretty(r: Run, s: Style, code: number, messages: Message[], summary: string | undefined, view: Report | undefined, softened: number): number {
+  // the note about having no config file is data for a tool (kept in --json), not a line a person needs: it is a fact of the header
+  const shown = messages.filter((m) => m.code !== "config.no-config");
+  const w = r.watch;
+  if (w !== undefined) return watchPretty(r, s, w, code, shown, view, messages.length > shown.length);
+  const chunks: Chunk[] = view === undefined ? renderMessages(s, shown, code, summary) : renderReport(s, { ...view, ...(messages.length > shown.length && { headNote: NO_CONFIG }), ...(softened > 0 && { soft: softened }) }, shown, code);
+  for (const c of chunks) (c.to === "err" ? r.out.stderr : r.out.stdout).write(c.text);
+  return code;
+}
+
+/** The pretty form of a watch run (step 277): one `[refract]` line (the tag stays: `refract dev` shares a terminal with the child, and `scripts/types-refresh.mjs` reads it), then the blocks of what needs a person. */
+function watchPretty(r: Run, s: Style, w: WatchRun, code: number, shown: Message[], view: Report | undefined, noConfig: boolean): number {
+  const seen = (r.seen ??= { failed: false, notes: "", css: {} });
+  const counts = countMessages(shown);
+  const first = w.trigger[0] === "start";
+  const failed = code > 1 || counts.error > 0;
+  const files = Object.values(w.byOutput).reduce((n, x) => n + x, 0);
+  const outputs = Object.entries(w.byOutput).map(([name, n]) => `${name} ${fileCount(n)}`);
+  // the size change of each CSS sheet since the last run that built it (kept per instance); nothing when it is new or the same
+  const deltas: string[] = [];
+  for (const [name, bytes] of Object.entries(view?.cssBytes ?? {})) {
+    const before = seen.css[name];
+    if (before !== undefined && before !== bytes) deltas.push(`${name} size ${bytes > before ? "+" : "-"}${Math.abs(bytes - before) < 50 ? `${Math.abs(bytes - before)} B` : kB(Math.abs(bytes - before))}`);
+    seen.css[name] = bytes;
+  }
+  const notes = shown.filter((m) => m.level === "note").map((m) => `${m.code}|${m.path}|${m.file ?? ""}|${m.theme ?? ""}`).join("\n");
+  // the note set is kept from runs that built: a failed run has no notes, and the run that fixes it must not list them again
+  const listNotes = !failed && counts.note > 0 && notes !== seen.notes;
+  if (!failed) seen.notes = notes;
+  const event: WatchEvent = {
+    time: (r.out.now ?? (() => new Date()))(),
+    what: first ? "built" : `${w.trigger[0] ?? ""}${w.trigger.length > 1 ? ` (+${w.trigger.length - 1} more)` : ""} changed`,
+    first,
+    ms: Math.round(performance.now() - w.t0),
+    ...(first && files > 0 && { wrote: `wrote ${fileCount(files)}` }),
+    outputs: first ? "" : failed ? "" : [...(outputs.length > 0 ? [outputs.join(" · ")] : ["no changes"]), ...deltas].join(" · "),
+    failed,
+    fixed: seen.failed && !failed,
+    kept: failed && (code > 1 || w.seq > 1),
+    counts,
+    messages: shown,
+    listNotes,
+    multiTheme: view?.multiTheme === true,
+  };
+  seen.failed = failed;
+  const chunks: Chunk[] = [];
+  if (first) chunks.push(...renderWatchStart(s, r.command === "dev" ? "dev" : "build --watch", VERSION, view?.headline ?? "", noConfig ? NO_CONFIG : undefined));
+  chunks.push(...renderWatchEvent(s, event));
+  for (const c of chunks) (c.to === "err" ? r.out.stderr : r.out.stdout).write(c.text);
   return code;
 }
 
@@ -569,7 +642,10 @@ function watchDeps(r: Run, flags: BuildFlags): WatchDeps {
       }
     },
     started: (sources) => {
-      if (!flags.json) r.out.stdout.write(`[refract] watching ${sources.main ?? "the theme"} (${[...sources.files].filter((f) => sources.hashes.get(f) !== null).length} files)\n`);
+      const n = [...sources.files].filter((f) => sources.hashes.get(f) !== null).length;
+      if (flags.json) return;
+      if (r.style !== undefined) for (const c of renderWatching(r.style, n)) r.out.stdout.write(c.text);
+      else r.out.stdout.write(`[refract] watching ${sources.main ?? "the theme"} (${n} files)\n`);
     },
     stdout: r.out.stdout,
     stderr: r.out.stderr,
@@ -646,6 +722,8 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     return "core";
   };
   const manifests: (string | Uint8Array)[] = [];
+  /** Every file each theme's folder would hold, by theme name: the pretty form's rows count them by output. */
+  const placedBy = new Map<string, string[]>();
   let scanned = 0;
   if (ctx.project === true) {
     // the project findings (step 193a): per theme folder, from the files the build would write; a theme whose build stopped has none, so only the findings that need paths
@@ -663,6 +741,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
         messages.push(...placed.messages);
         files = placed.files;
       }
+      placedBy.set(t.name, Object.keys(files));
       const manifest = files["manifest.json"];
       if (manifest !== undefined) manifests.push(manifest);
       const names = [t.package, t.alias, packageJson?.name].filter((n): n is string => n !== undefined);
@@ -737,6 +816,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     const existing = theme.package === undefined || theme.linked ? undefined : readJson(join(dir, "package.json"));
     const placed = declared !== undefined ? { files: declared, messages: [] } : packageFiles(result, rc, theme, { ...(partial && { instances: only.instances, keep: before }), ...(existing !== undefined && { existing }) });
     messages.push(...placed.messages);
+    placedBy.set(theme.name, Object.keys(placed.files));
     if (ctx.check === true) {
       const c = checkFolder({ cwd, dir, files: placed.files, ledger: before, partial, strict: flags.strict, hasErrors: (errorsBy[theme.name] ?? 0) > 0 });
       messages.push(...c.messages);
@@ -811,6 +891,26 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   const ms = Math.round(performance.now() - t0);
   const code = messages.some((m) => m.level === "error") ? 1 : 0;
   if (ctx.dry === true) return finish(r, code, messages, { summary: { themes: summaries } });
+  // the pretty form's facts per theme (`report.ts`): the same summaries the line form prints, with the files each output produced
+  const arrow = r.style !== undefined && !r.style.unicode ? "->" : "→";
+  const facts: ThemeFacts[] = r.style === undefined ? [] : results.map(({ theme, result }) => {
+    const x = summaries.find((y) => y.theme === theme.name);
+    const byLabel: Record<string, string[]> = {};
+    for (const p of placedBy.get(theme.name) ?? []) (byLabel[outputOf(theme, result, p)] ??= []).push(p);
+    return {
+      theme,
+      ...(x !== undefined && { summary: x }),
+      byLabel,
+      types: typed.filter((t) => t.entry === theme.name).map((t) => basename(t.file)),
+      extra: x === undefined ? { padded: [], live: [], brand: [], scope: [], trim: [] } : { padded: paddingLines(x), live: liveLines(x), brand: brandLines(x), scope: scopeLines(x), trim: trimLines(x, "", scanNote) },
+    };
+  });
+  const shape = r.style === undefined ? undefined : groupsOf(rc, facts, arrow);
+  const placedTotal = [...placedBy.values()].reduce((n, l) => n + l.length, 0);
+  const cssBytes: Record<string, number> = {};
+  for (const x of summaries) for (const c of x.css ?? []) cssBytes[summaries.length > 1 ? `${x.theme}/${c.instance}` : c.instance] = c.raw;
+  const view = (more: Partial<Report> & Pick<Report, "command" | "done" | "failedTail">): Report | undefined =>
+    shape === undefined ? undefined : { version: VERSION, headline: shape.headline, groups: shape.groups, multiTheme: shape.multiTheme, ms, cssBytes, ...more };
   const outs = wroteTo;
   const out = outs[0] ?? rc.out;
   const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...floorLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "", scanNote)]);
@@ -818,18 +918,40 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     const would = checked.map((c) => (c.files === undefined ? `checked ${c.out}/ (the build stopped: folder findings only; nothing written)` : `checked ${plural(c.files, "file")} for ${c.out}/ (nothing written)`));
     // `--list` (step 193c, `list.ts`): what the models define, after the messages and the summary
     const lists = flags.list ? results.flatMap((x) => listTheme(x.theme.name, x.result, flags.sections, flags.prefix) ?? []) : undefined;
-    return finish(r, code, messages, { summary: { themes: summaries }, scanned, ...(contentLine !== undefined && { content: contentLine }), ...ctx.fix?.result, ...(lists !== undefined && { list: { themes: lists satisfies ThemeList[] } }) }, [...(ctx.fix?.lines ?? []), ...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`, ...(contentLine === undefined ? [] : [contentLine]), ...(lists === undefined ? [] : listLines(lists))].join("\n"));
+    const total = checked.reduce((n, c) => n + (c.files ?? 0), 0);
+    const rows = [...checked.map((c) => (c.files === undefined ? { mark: "warn" as const, label: "Checked", text: `${c.out}/ (the build stopped: folder findings only)` } : { mark: "ok" as const, label: "Checked", text: `${plural(c.files, "file")} for ${c.out}/` })), { label: "Scanned", text: plural(scanned, ".scss/.sass file") }, ...(contentLine === undefined ? [] : [{ label: "Content", text: contentLine.replace(/^content: /, "") }])];
+    const raw = [...(ctx.fix?.lines ?? []), ...(lists === undefined ? [] : listLines(lists))];
+    const rep = view({ command: "check", done: checked.some((c) => c.files === undefined) ? "checked the theme" : `checked ${plural(total, "file")}`, doneNote: "nothing written", failedTail: "nothing written" });
+    if (rep !== undefined) {
+      const last = rep.groups[rep.groups.length - 1];
+      if (last !== undefined && !rep.multiTheme) rep.groups[rep.groups.length - 1] = { ...last, rows: [...last.rows, ...rows], raw };
+      else rep.groups.push({ rows, raw });
+    }
+    return finish(r, code, messages, { summary: { themes: summaries }, scanned, ...(contentLine !== undefined && { content: contentLine }), ...ctx.fix?.result, ...(lists !== undefined && { list: { themes: lists satisfies ThemeList[] } }) }, [...(ctx.fix?.lines ?? []), ...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`, ...(contentLine === undefined ? [] : [contentLine]), ...(lists === undefined ? [] : listLines(lists))].join("\n"), rep);
   }
-  if (ctx.check === true) return finish(r, code, messages, { stale, lineEndings, out: rc.out, summary: { themes: summaries } }, [...padded, ...freshLines].join("\n") || undefined);
+  if (ctx.check === true) {
+    const rep = view({ command: "build --check", done: "output is up to date", doneNote: "nothing written", failedTail: "nothing written (--check)" });
+    if (rep !== undefined) rep.groups = [...rep.groups, { rows: freshLines.map((text) => ({ mark: "ok" as const, label: "Fresh", text })) }];
+    return finish(r, code, messages, { stale, lineEndings, out: rc.out, summary: { themes: summaries } }, [...padded, ...freshLines].join("\n") || undefined, rep);
+  }
   // the token types written this run, one line: `token types: theme.tokens.d.ts`; none when the paths are the same as the last build's
   const typesLine = types.length === 0 ? [] : [`token types: ${types.map((t) => t.path).join(", ")}`];
   // `adapters: []` prints no CSS or JS (Q1099): the theme was checked, and the token types and the declarations of `@refract-theme/…` are written
-  if (empty && code === 0) return finish(r, code, messages, { files, types, out, summary: { themes: summaries } }, [...padded, ...typesLine, `checked the theme; adapters: [] prints nothing but types: wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n"));
+  if (empty && code === 0) return finish(r, code, messages, { files, types, out, summary: { themes: summaries } }, [...padded, ...typesLine, `checked the theme; adapters: [] prints nothing but types: wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`].join("\n"), view({ command: "build", done: `checked the theme; adapters: [] prints nothing but types: wrote ${plural(files.length, "file")}`, failedTail: "nothing written" }));
   // where the variable names are listed (step 201): the check's list always, the manifest's `tokens` when this build made one
   const manifestAt = results.some((x) => x.result.files["manifest.json"] !== undefined) && (outs[0] ?? rc.out) !== undefined ? `${String(outs[0] ?? rc.out).replace(/\/+$/, "")}/manifest.json` : undefined;
+  const namesText = `variable names ${r.style !== undefined && !r.style.unicode ? "->" : "→"} ${listCommand(runnerOf(cwd))}${manifestAt === undefined ? "" : ` (or "tokens" in ${manifestAt})`}`;
   const namesLine = code !== 0 ? [] : [`variable names: ${listCommand(runnerOf(cwd))}${manifestAt === undefined ? "" : ` (or "tokens" in ${manifestAt})`}`];
   const summaryText = files.length === 0 && code !== 0 ? undefined : [...padded, ...typesLine, `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")} (${ms} ms)`, ...namesLine].join("\n");
-  return finish(r, code, messages, { files, types, out, summary: { themes: summaries } }, summaryText);
+  const rep = view({
+    command: r.command === "export" ? "export dtcg" : "build",
+    done: files.length > 0 ? `wrote ${plural(files.length, "file")}` : placedTotal > 0 ? `no changes (${plural(placedTotal, "file")} up to date)` : "nothing written",
+    failedTail: files.length === 0 ? "nothing written" : `wrote ${plural(files.length, "file")} to ${(outs.length > 0 ? outs : [rc.out]).join(", ")}`,
+    ...(code === 0 && files.length > 0 && { hint: namesText }),
+    noteCap: NOTE_CAP,
+    moreCommand: "refract check",
+  });
+  return finish(r, code, messages, { files, types, out, summary: { themes: summaries } }, summaryText, rep);
 }
 
 /** `refract dev [flags] -- <cmd> [args]`: the watch loop with a child. No command is a usage error. */
@@ -876,6 +998,11 @@ function dispatch(bin: string, command: string, args: readonly string[], o: Main
 export async function main(argv: readonly string[], o: MainOptions): Promise<number> {
   const [command, ...rest] = argv;
   const r: Run = { json: argv.includes("--json") && (command === "build" || command === "check"), command: command ?? "", out: o };
+  // the pretty form: a terminal (or FORCE_COLOR), and not --json; whatever is piped, redirected or tested gets the line form
+  if (!argv.includes("--json")) {
+    const style = detectStyle(o);
+    if (style !== undefined) r.style = style;
+  }
   try {
     if (command === undefined || command === "--help" || command === "-h" || command === "help") {
       o.stdout.write(HELP);

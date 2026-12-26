@@ -141,6 +141,12 @@ const arrayCase = (slot: Slot) => slot.literal?.cases.find(([t]) => "type" in t 
 const pairable = (slot: Slot): boolean => arrayCase(slot) === undefined && slot.literal?.pair !== false;
 const structuredHolds = (slot: Slot, v: unknown): boolean => slot.structured?.some(([t]) => testHolds(t, v)) === true;
 
+/** The seed a token form writes under the slot's seed key: a colour, a [light, dark] pair or a reference (a derivation). */
+const seedOf = (f: Dict, key: string | undefined): unknown => {
+  const v = key === undefined ? undefined : f[key];
+  return typeof v === "string" || Array.isArray(v) || (isPlain(v) && "ref" in v) ? v : undefined;
+};
+
 /** A value (a literal, a list, `{ ref }` and the other forms, a step, a structured object), or else the token or entry form. */
 function isValue(slot: Slot, v: unknown): boolean {
   if (!isPlain(v)) return true;
@@ -513,15 +519,26 @@ class Builder {
     return `write ${tk.path}.${k} first, then: modes: { ${m}: { ${v}: { ${[...new Set([...(group ?? []), k])].map((x) => `${x}: …`).join(", ")} } } }`;
   }
 
+  /** A seed key and `base` in one form: the seed is the value, so two values (ADR 0002 d9). */
+  private twice(src: string, key: string): void {
+    this.err("build.generator-invalid", `${src}.${key}`, `${key} and base both give the value`, `write ${key}: <seed> alone, or base: <seed> with ${key}: true`);
+  }
+
   /** One mode entry (a value, or the recursive form): its own value, its nested cells, and the children it carries (mode-first, Q236). */
   private entry(e: unknown, tk: Tk, sink: Sink, mode: ModeMap, src: string, group: Set<string> | undefined): void {
     const f: Dict = isValue(tk.slot, e) ? { base: e } : (e as Dict);
-    const wrote = isValue(tk.slot, e) ? src : `${src}.base`;
     const entryKeys = Object.keys(tk.slot.entryExtras ?? {}).filter((k) => !(tk.slot.settings ?? []).includes(k));
     const generators = this.generatorsOf(f, entryKeys, tk.slot.settings ?? [], src);
-    if (!isNone(f["base"])) this.addValue(sink, mode, {}, f["base"], wrote, generators);
+    // the seed key written as a seed (a colour, a reference) is this cell's seed, the same as at the token: `ladder: "#a78bfa"` under a mode is that mode's seed
+    const seed = seedOf(f, tk.slot.seed);
+    if (seed !== undefined && !isNone(f["base"])) this.twice(src, tk.slot.seed!);
+    const value = isNone(f["base"]) ? seed : f["base"];
+    if (!isNone(value)) this.addValue(sink, mode, {}, value, seed === value ? `${src}.${tk.slot.seed}` : isValue(tk.slot, e) ? src : `${src}.base`, generators);
     else if (generators.length > 0) {
-      if (sink.value) this.add(sink, this.cond(mode), sink.value, src, generators);
+      // the cell's own value: the dark half of a pair when the token has one for this cell, else the token's
+      const key = conditionKey(this.cond(mode));
+      const own = sink.soft.find((x) => conditionKey(x.condition) === key)?.value ?? sink.value;
+      if (own) this.add(sink, this.cond(mode), own, src, generators);
       else this.err("build.token-base-missing", src, `${tk.path} writes ${generators.map((g) => g.key).join(", ")} under a mode and has no base of its own`, "give the token a base the generator grows from");
     }
     this.cells(f, tk, sink, mode, src, group);
@@ -569,13 +586,16 @@ class Builder {
     const sink: Sink = { tk: t, overrides: [], seen: new Map(), soft: [] };
     this.sinks.set(path, sink);
     const seedKey = slot.seed;
-    const seed = seedKey !== undefined && typeof f[seedKey] === "string" ? (f[seedKey] as string) : undefined;
+    // the seed key holds the token's value when it is a colour, a reference (or a derivation) or a [light, dark] pair, and there is no base
+    const seed = seedOf(f, seedKey);
+    if (seed !== undefined && !isNone(f["base"])) this.twice(path, seedKey!);
     const written = isValue(slot, v) ? path : `${path}.base`;
-    let base = f["base"];
+    const at = seed !== undefined && isNone(f["base"]) ? `${path}.${seedKey}` : written; // where an error points: the key written
+    let base = isNone(f["base"]) ? seed : f["base"];
     let second: unknown;
     let paired = false;
     if (Array.isArray(base) && pairable(slot) && base.length === 2) {
-      if (!this.theme()) this.err("build.token-pair", written, `the light/dark pair ${pairText(base)} needs the theme mode, and no mode declares scheme with a light and a dark value`, PAIR_FIX);
+      if (!this.theme()) this.err("build.token-pair", at, `the light/dark pair ${pairText(base)} needs the theme mode, and no mode declares scheme with a light and a dark value`, PAIR_FIX);
       else {
         paired = true;
         second = base[1];
@@ -583,7 +603,7 @@ class Builder {
       base = base[0];
     }
     const generators = [...(role === "token" ? this.generatorsOf(f, extraKeys, settings, path) : []), ...fluidOf(base, written), ...fluidOf(second, written)];
-    const value = !isNone(base) ? this.val(t, base, written) : seed !== undefined ? typedString(t, seed) : undefined;
+    const value = !isNone(base) ? this.val(t, base, at) : undefined;
     if (value) {
       sink.value = value;
       const token: Mut<Token> = { path, kind: t.kind, value, overrides: sink.overrides, source: path, rawPath: written };
@@ -593,7 +613,8 @@ class Builder {
       if (isPlain(f["$extensions"])) token.extensions = f["$extensions"];
       if (generators.length > 0) token.generators = generators;
       this.tokens.push(token);
-      if (paired) this.softDark(sink, {}, {}, second, written, generators);
+      // the dark cell carries the generators a mode entry may write (a ladder), not the ones only the token reads (a harmony): it is the token's own harmony that turns both seeds
+      if (paired) this.softDark(sink, {}, {}, second, written, generators.filter((g) => !extraKeys.includes(g.key) || g.key in (slot.entryExtras ?? {})));
     }
 
     // the children and extras, each its own token with its own table; then this token's cells (a mode-first entry spreads into theirs)

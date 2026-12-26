@@ -3,7 +3,9 @@
 import { arr, choice, def, generates, isPlain, lit, nearest, nil, num, obj, oneOf, opt, rec, req, str } from "../../core/schema/index.js";
 import type { AnyNode } from "../../core/schema/index.js";
 import type { GeneratedNames, GeneratorFrom, IssueText, RefineIssue } from "../../core/schema/index.js";
-import { name } from "../../core/grammar/index.js";
+import { name, valueForms } from "../../core/grammar/index.js";
+import type { Source } from "../../core/grammar/index.js";
+import { pairOf } from "../../core/grammar/values.js";
 import { normalizeColour, parseColour } from "../../core/colour/index.js";
 import type { ColourValue } from "../../core/colour/index.js";
 import { oklchText } from "../../core/colour/text.js";
@@ -76,11 +78,17 @@ const lightnessOrder = (v: Record<string, unknown>): RefineIssue[] => {
 };
 
 /** `ladder: true | "<colour>" | { curve?, labels?, at?, anchor?, lightness? }` (A0006.5 keeps `ladder: false` and `ladder: {}` as errors). */
-const ladderNode = (entry: boolean) => generates({ names: ladderNames, hint: "ladder: true" }, def(entry ? "LadderEntry" : "Ladder", () =>
-  choice(
+const ladderNode = (entry: boolean, source: Source) => generates({ names: ladderNames, hint: "ladder: true" }, def(entry ? "LadderEntry" : "Ladder", () => {
+  // a seed is a colour, or a value that gives one: a reference or a derivation of one (the model resolves it, then the ladder grows from it)
+  const seedString = str({ what: "a seed colour" });
+  const seedRef = valueForms(source, "token").parts.ref;
+  return choice(
     [
       [{ type: "boolean" }, lit(true, { msg: () => ({ problem: "ladder: false is not a setting", fix: "remove ladder (a colour has no ladder until it says so)" }) })],
-      [{ type: "string" }, str({ what: "a seed colour" })],
+      [{ type: "string" }, seedString],
+      [{ has: ["ref"] }, seedRef],
+      // `[light, dark]`: the pair every colour slot takes, here as the seed pair (each seed is laddered; the dark one's steps are the dark cells). Not in a mode entry, whose own cell is one seed.
+      ...(entry ? [] : [[{ type: "array" }, pairOf(choice([[{ type: "string" }, seedString], [{ has: ["ref"] }, seedRef]], { expect: "a seed" }))] as const]),
       [
         { type: "object" },
         obj(
@@ -114,9 +122,9 @@ const ladderNode = (entry: boolean) => generates({ names: ladderNames, hint: "la
         ),
       ],
     ],
-    { expect: "true, a seed colour or a ladder object" },
-  ),
-));
+    { expect: entry ? "true, a seed or a ladder object" : "true, a seed, a [light, dark] pair or a ladder object", ...(entry && { typeHint: (v: unknown) => (Array.isArray(v) ? "a mode entry is one cell: write one seed, or the pair on the token (ladder: [light, dark])" : undefined) }) },
+  );
+}));
 /**
  * A generator key a child theme may remove with `null` (Q673: `harmony: null` takes the members away, `ladder: null` the steps; a reader of what goes is the removal rule's error). Only the child
  * form reads `null`: a merged theme has none, and a brand's walk refuses it with the rest (Q575).
@@ -133,9 +141,9 @@ function removable<T extends AnyNode>(n: T): T {
   } as T;
 }
 /** `ladder` in a token. */
-export const LADDER = removable(ladderNode(false));
+export const LADDER = (source: Source) => removable(ladderNode(false, source));
 /** `ladder` in a mode entry: the same keys, with the rules that read the curve left to the expansion (the entry's curve is the token's). */
-export const LADDER_ENTRY = ladderNode(true);
+export const LADDER_ENTRY = (source: Source) => ladderNode(true, source);
 
 /** The harmony schemes and how many colours each takes. */
 export const HARMONY = { complement: 1, analogous: 2, "split-complement": 2, triadic: 2, tetradic: 3 } as const;
@@ -356,6 +364,20 @@ export function seedColour(e: Expr, from: GeneratorSeed, depth = 0): ColourValue
   return isPlain(v) && typeof v["l"] === "number" ? normalizeColour(v as unknown as ColourValue, { seed: false }).colour : undefined;
 }
 
+/**
+ * The ring a ladder's seed makes with its own steps, if any (`colors.a: { ladder: ref("colors.a.500") }`, or two ladders seeded from each other's steps): the paths read, from the seed to the step that closes it.
+ * The steps do not exist when the seed is read, so a path that is no written token is a step, read through the token it hangs from.
+ */
+export function seedRing(seed: string, from: GeneratorSeed): string[] | undefined {
+  const go = (e: Expr, t: string[]): string[] | undefined => {
+    if (e.kind === "derive") return e.args.map((a) => go(a, t)).find(Boolean);
+    const p = e.kind === "ref" ? e.path : undefined;
+    const next = p === undefined ? undefined : from.lookup?.(p) ?? from.lookup?.(p.slice(0, p.lastIndexOf(".")));
+    return p === undefined ? undefined : p === seed || p.startsWith(`${seed}.`) ? [...t, p] : next && !t.includes(p) ? go(next.value, [...t, p]) : undefined;
+  };
+  return go(from.token.value, [seed]);
+}
+
 /** The anchor of a `table` ladder and the row of T, read on the seed where the palette is defined: `ladder.anchor`, else the unpinned label nearest its lightness (a tie goes to the darker, Q561). */
 function anchorOf(d: Record<string, unknown>, colour: ColourValue): { anchor: number | undefined; row: Row } {
   const row = rowOf(colour.c);
@@ -400,7 +422,12 @@ export const expandLadder =
       const c = seedColour(e, from);
       if (!c && !said.has(source)) {
         said.add(source);
-        report(source, `the table curve reads the lightness of the seed ${seed}, and it has no colour here`, 'write the seed as a colour, a reference to one, or a colour function of one, or use curve: "linear", which does not read it');
+        const ring = seedRing(seed, from);
+        report(
+          source,
+          ring ? `${seed}'s seed reads its own steps: ${ring.join(" → ")}` : `the table curve reads the lightness of ${seed}, which has no colour here`,
+          ring ? "seed it from a colour" : 'write the seed as a colour, a reference to one or a function of one, or use curve: "linear"',
+        );
       }
       return c;
     };
@@ -436,7 +463,7 @@ export const expandLadder =
      * C44: a seed nearer a label two or more own labels from the anchor, or past the end of the table on a side where labels sit between it and white (black): the steps there get squeezed
      * (Q323, Q665). The row's own values are printed. A re-seed or a first seed warns; a mode value is a note (Q666).
      */
-    const farSeed = (colour: ColourValue, k: number, path: string, level: "warning" | "note"): void => {
+    const farSeed = (colour: ColourValue, k: number, path: string, level: "warning" | "note", cell = "here"): void => {
       const tLabels = labels.filter((l) => l in TABLE);
       const [L, j, ki] = [colour.l * 100, nearestLabel(tLabels, row, colour.l * 100), tLabels.indexOf(k)];
       if (j === undefined || ki < 0) return;
@@ -452,7 +479,7 @@ export const expandLadder =
       const problem = far
         ? `this seed (lightness ${places(L, 1)}) is much ${lighter ? "lighter" : "darker"} than the step it replaces (${k}, lightness ${row[k]}): it is nearest ${j}, and roles that read steps ${span} get squeezed between it and ${side}`
         : `this seed (lightness ${places(L, 1)}) is ${lighter ? "lighter" : "darker"} than the ${lighter ? "lightest" : "darkest"} step of the table (${end}, lightness ${row[end]}), and roles that read steps ${span} get squeezed between it and ${side}`;
-      const fix = far && j !== k ? `fine if intended; to have the roles follow it, set ladder: { anchor: ${j} } here (the step this colour should be)` : "fine if intended; a seed inside the table's lightness range keeps the table's spacing";
+      const fix = far && j !== k ? `fine if intended; to have the roles follow it, set ladder: { anchor: ${j} } ${cell} (the step this colour should be)` : "fine if intended; a seed inside the table's lightness range keeps the table's spacing";
       context.report({ ...message("value.far-seed", path, problem, fix), level });
     };
 
@@ -490,7 +517,7 @@ export const expandLadder =
       if (curve === "table") checkAnchor(explicit, d, `${source}.anchor`, false);
       const colour = curve === "table" ? colourAt(o.value, source) : undefined;
       const k = explicit ?? anchor;
-      if (curve === "table" && colour && k !== undefined && !member) farSeed(colour, k, source, "note");
+      if (curve === "table" && colour && k !== undefined && !member) farSeed(colour, k, source, "note", "in this mode's entry (modes.<mode>.<value>.ladder)");
       return { o, d, source, place: placeOf(d, colour, k), skip: curve === "table" && !colour };
     });
     const made: Token[] = [];

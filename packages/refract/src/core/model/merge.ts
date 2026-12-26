@@ -588,7 +588,7 @@ function reseed(token: ObjNode, p: Dict, c: unknown): Dict {
 /** `{ ladder: "#…" }` in a child over a parent palette is a re-seed, the same as the bare value; a `base` over a seed in `ladder` moves the seed. */
 function reseedKey(seed: string, p: Dict, c: Dict, out: Dict): void {
   const cs = c[seed];
-  if (typeof cs === "string" && c["base"] === undefined) {
+  if ((typeof cs === "string" || (isPlain(cs) && "ref" in cs)) && c["base"] === undefined) {
     if (p["base"] !== undefined) {
       out["base"] = cs;
       out[seed] = p[seed] === undefined || typeof p[seed] === "string" ? true : clone(p[seed]);
@@ -653,7 +653,14 @@ function mergeObj(n: ObjNode, p: Dict, c0: Dict, path: Seg[], ctx: Ctx): Dict {
   return out;
 }
 
-function mergeNode(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): unknown {
+/** A seed key written as a [light, dark] pair is the long form `{ base: pair, <seed>: true }` (the same model), so every rule below reads one form. */
+const longForm = (n: AnyNode, v: unknown): unknown => {
+  const k = tokenNode(n)?.opts.seed;
+  return k !== undefined && isPlain(v) && Array.isArray(v[k]) && v["base"] === undefined ? { ...v, base: v[k], [k]: true } : v;
+};
+function mergeNode(n0: AnyNode, p0: unknown, c0: unknown, path: Seg[], ctx: Ctx): unknown {
+  const p = longForm(n0, p0);
+  const c = longForm(n0, c0);
   const merged = mergeNodeIn(n0, p, c, path, ctx);
   return isPlain(c) && c["$replace"] === true ? merged : keepSeed(n0, p, c, merged);
 }

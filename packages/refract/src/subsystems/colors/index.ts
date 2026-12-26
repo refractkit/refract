@@ -35,8 +35,8 @@ export const colors = defineSubsystem({
       seed: "ladder",
       seedKeep: "anchorFrom",
       seedKeepWith: ladderAnchorFor,
-      extras: () => ({
-        ladder: opt(LADDER),
+      extras: (source) => ({
+        ladder: opt(LADDER(source)),
         palette: opt(
           name({
             invalid: (v) => (v.includes(".") ? { problem: `a palette is named by its name, not a path (${JSON.stringify(v)})`, fix: `write ${JSON.stringify(v.slice(v.lastIndexOf(".") + 1))}`, code: "name.invalid" } : undefined),
@@ -47,7 +47,7 @@ export const colors = defineSubsystem({
         live: opt(bool()),
       }),
       childExtras: () => ({ live: opt(bool()) }),
-      entryExtras: () => ({ ladder: opt(LADDER_ENTRY) }),
+      entryExtras: (source) => ({ ladder: opt(LADDER_ENTRY(source)) }),
     }),
   },
 });

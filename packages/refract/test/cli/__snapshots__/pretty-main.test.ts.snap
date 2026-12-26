@@ -1,0 +1,156 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`build, check and the errors, on a terminal > --soft: the errors print as warnings, the verdict counts them 1`] = `
+"refract 0.2.0 build  theme.json → ./refract
+
+  ▲ colors.accent.base   shape.out-of-range
+    theme.json:7:15
+    the palette step 1100 is not a whole number from 0 to 1000
+    fix   write a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a" })
+
+  Done  nothing written in N ms · 0 errors · 1 warning (--soft: 1 error shown as a warning)
+"
+`;
+
+exports[`build, check and the errors, on a terminal > 80 columns wrap the fix; the ASCII set under TERM=linux 1`] = `
+"refract 0.2.0 build  theme.json → ./refract
+
+  ✗ colors.accent.base   shape.out-of-range
+    theme.json:7:15
+    the palette step 1100 is not a whole number from 0 to 1000
+    fix   write a whole number from 0 to 1000 (400), or a label in a string ({
+          step: "750a" })
+
+  Failed  1 error · nothing written · N ms
+"
+`;
+
+exports[`build, check and the errors, on a terminal > a JSON theme error has its line and column; the verdict says nothing was written 1`] = `
+"refract 0.2.0 build  theme.json → ./refract
+
+  ✗ colors.accent.base   shape.out-of-range
+    theme.json:7:15
+    the palette step 1100 is not a whole number from 0 to 1000
+    fix   write a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a" })
+
+  Failed  1 error · nothing written · N ms
+"
+`;
+
+exports[`build, check and the errors, on a terminal > a TypeScript theme error has the file and the path, no position 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+  ✗ colors.accent.base   shape.out-of-range
+    theme.ts
+    the palette step 1100 is not a whole number from 0 to 1000
+    fix   write a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a" })
+
+  Failed  1 error · nothing written · N ms
+"
+`;
+
+exports[`build, check and the errors, on a terminal > a usage error has no file and no path 1`] = `
+"  ✗ cli.usage
+    unknown option --bogus
+    fix   run refract --help for the options
+
+  Failed  1 error · nothing written
+"
+`;
+
+exports[`build, check and the errors, on a terminal > check: the rows of what was checked and the notes 1`] = `
+"refract 0.2.0 check  theme.json → ./refract
+
+  ✓ CSS          theme.css  1.6 kB · 0.4 kB gzip · 0.4 kB brotli · 4 rules
+    Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
+  ✓ Derivations  derivations.js  15.7 kB · 6.6 kB gzip
+  ✓ Checked      12 files for refract/
+    Scanned      0 .scss/.sass files
+    Content      default, no variable read in 2 files, every token printed (walk)
+
+  ● 1 note
+    build.implied   theme.json:1:1
+      implied: modes theme (light, dark)
+      from  colors.surface
+      fix   declare them in modes to change it
+
+  Done  checked 12 files in N ms · nothing written · 0 errors · 1 note
+"
+`;
+
+exports[`build, check and the errors, on a terminal > two themes and two adapters: a group per theme 1`] = `
+"refract 0.2.0 build  2 themes
+
+  theme  theme.json → ./refract
+  ✓ CSS          theme.css  1.6 kB · 0.4 kB gzip · 0.4 kB brotli · 4 rules
+    Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
+  ✓ Types        theme.tokens.d.ts
+  ✓ Derivations  derivations.js  15.7 kB · 6.6 kB gzip
+
+  winter  winter.json → ./winter
+  ✓ CSS          theme.css  1.6 kB · 0.4 kB gzip · 0.4 kB brotli · 4 rules
+    Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
+  ✓ Types        winter.tokens.d.ts
+  ✓ Derivations  derivations.js  15.7 kB · 6.6 kB gzip
+
+  ● 2 notes
+    theme.json
+      build.implied   1:1
+        implied: modes theme (light, dark)
+        from  colors.surface
+        fix   declare them in modes to change it
+
+    winter.json
+      build.implied   1:1
+        implied: modes theme (light, dark)
+        from  colors.surface
+        fix   declare them in modes to change it
+
+  Done  wrote 24 files in N ms · 0 errors · 2 notes
+        variable names → <runner> refract check --list=variables (or "tokens" in ./refract/manifest.json)
+"
+`;
+
+exports[`the form is picked by the terminal > a TTY, NO_COLOR: the pretty form without escape codes 1`] = `
+"refract 0.2.0 build  theme.json → ./refract
+
+  ✓ CSS          theme.css  1.6 kB · 0.4 kB gzip · 0.4 kB brotli · 4 rules
+    Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
+  ✓ Types        theme.tokens.d.ts
+  ✓ Derivations  derivations.js  15.7 kB · 6.6 kB gzip
+
+  ● 1 note
+    build.implied   theme.json:1:1
+      implied: modes theme (light, dark)
+      from  colors.surface
+      fix   declare them in modes to change it
+
+  Done  wrote 12 files in N ms · 0 errors · 1 note
+        variable names → <runner> refract check --list=variables (or "tokens" in ./refract/manifest.json)
+"
+`;
+
+exports[`watch, on a terminal > prints the [refract] tag, the trigger and the verdict per run: built, changed, an error, fixed 1`] = `
+"refract 0.2.0 build --watch  theme.json → ./refract
+
+12:04:31 [refract] ✓ built in N ms   wrote 13 files · 1 note
+           ● 1 note
+             build.implied   theme.json:1:1
+               implied: modes theme (light, dark)
+               from  colors.surface
+               fix   declare them in modes to change it
+
+          … watching 3 files
+12:04:41 [refract] ✓ theme.json changed · rebuilt in N ms
+           css 3 files · core 2 files
+12:04:51 [refract] ✗ theme.json changed · 1 error · kept the last output
+           ✗ colors.accent.base   shape.out-of-range
+             theme.json:7:15
+             the palette step 1100 is not a whole number from 0 to 1000
+             fix   write a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a"
+                   })
+
+12:05:01 [refract] ✓ theme.json changed · fixed · rebuilt in N ms
+           css 3 files · core 2 files
+"
+`;

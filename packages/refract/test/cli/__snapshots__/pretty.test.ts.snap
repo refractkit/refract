@@ -1,0 +1,454 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`build, pretty form > --check: nothing written, the verdict names the flag 1`] = `
+"refract 0.2.0 build --check  theme.ts → ./refract
+
+  ✗ types   project.stale
+    theme.tokens.d.ts
+    the token types theme.tokens.d.ts differ
+    fix   run refract build
+
+  Failed  1 error · nothing written (--check) · 144 ms
+"
+`;
+
+exports[`build, pretty form > --soft: the errors shown as warnings are counted in the Done line 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+  ✓ CSS          theme.css  2.3 kB · 0.6 kB gzip · 0.5 kB brotli · 4 rules
+    Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
+  ✓ Types        theme.tokens.d.ts
+  ✓ Derivations  derivations.js  19.8 kB · 7.4 kB gzip
+
+  ▲ colors.accent.base   shape.out-of-range
+    theme.ts
+    the palette step 1100 is not a whole number from 0 to 1000
+    fix   write a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a" })
+
+  Done  wrote 12 files in 144 ms · 0 errors · 1 warning (--soft: 1 error shown as a warning)
+        variable names → npx refract check --list=variables
+"
+`;
+
+exports[`build, pretty form > a JSON error: file:line:col 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+  ✗ colors.accent.base   shape.out-of-range
+    theme.json:5:46
+    the palette step 1100 is not a whole number from 0 to 1000
+    fix   write a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a" })
+
+  Failed  1 error · nothing written · 144 ms
+"
+`;
+
+exports[`build, pretty form > a TypeScript error: the file and the bold path, no position 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+  ✗ colors.accent.base   shape.out-of-range
+    theme.ts
+    the palette step 1100 is not a whole number from 0 to 1000
+    fix   write a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a" })
+
+  Failed  1 error · nothing written · 144 ms
+"
+`;
+
+exports[`build, pretty form > a warning block in a build that is Done 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+  ✓ CSS          theme.css  2.3 kB · 0.6 kB gzip · 0.5 kB brotli · 4 rules
+    Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
+  ✓ Types        theme.tokens.d.ts
+  ✓ Derivations  derivations.js  19.8 kB · 7.4 kB gzip
+
+  ▲ config.budget.css   build.budget
+    theme.ts
+    css prints 2,283 B of CSS in theme.css and the component files, 2,183 B over 0.1kB; the
+    costliest are layer refract.tokens (1,412 B)
+    fix   the tokens dominate: print fewer tokens, or put their mode tables on fewer modes
+
+  Done  wrote 12 files in 144 ms · 0 errors · 1 warning
+        variable names → npx refract check --list=variables
+"
+`;
+
+exports[`build, pretty form > an error with no file and no path (a usage error) 1`] = `
+"  ✗ cli.usage
+    unknown option --bogus
+    fix   run refract --help for the options
+
+  Failed  1 error · nothing written
+"
+`;
+
+exports[`build, pretty form > check: the rows of what was checked, and no cap on the notes 1`] = `
+"refract 0.2.0 check  theme.ts
+
+  ✓ Checked  12 files for refract/
+    Scanned  0 .scss/.sass files
+
+  ● 2 notes
+    build.implied   theme.ts
+      implied: modes theme (light, dark)
+      from  colors.surface
+      fix   declare them in modes to change it
+
+    value.mapped-count   colors · theme.ts
+      9 of 13 colours had their chroma lowered to fit sRGB (colors.brand.50, colors.brand.100,
+      colors.brand.200 and 6 more); expected for a ladder's lightest and darkest steps
+      (\`refract check --list=mapped\` to show)
+
+  Done  checked 12 files · nothing written in 144 ms · 0 errors · 2 notes
+"
+`;
+
+exports[`build, pretty form > notes are capped, errors are not 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+  ✓ CSS          theme.css  2.3 kB · 0.6 kB gzip · 0.5 kB brotli · 4 rules
+    Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
+  ✓ Types        theme.tokens.d.ts
+  ✓ Derivations  derivations.js  19.8 kB · 7.4 kB gzip
+
+  ● 8 notes
+    value.mapped-count   colors.c0 · theme.ts
+      colour 0 was moved
+
+    value.mapped-count   colors.c1 · theme.ts
+      colour 1 was moved
+
+    value.mapped-count   colors.c2 · theme.ts
+      colour 2 was moved
+
+    value.mapped-count   colors.c3 · theme.ts
+      colour 3 was moved
+
+    value.mapped-count   colors.c4 · theme.ts
+      colour 4 was moved
+
+    … 3 more notes → refract check
+
+  Done  wrote 12 files in 144 ms · 0 errors · 8 notes
+        variable names → npx refract check --list=variables
+"
+`;
+
+exports[`build, pretty form > several errors in two files, a warning and notes: warnings, notes, errors, then the verdict 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+  theme.ts
+    ▲ config.budget.css   build.budget
+      css prints 2,283 B of CSS in theme.css and the component files, 2,183 B over 0.1kB; the
+      costliest are layer refract.tokens (1,412 B)
+      fix   the tokens dominate: print fewer tokens, or put their mode tables on fewer modes
+
+  ● 1 note
+    theme.ts
+      build.implied
+        implied: modes theme (light, dark)
+        from  colors.surface
+        fix   declare them in modes to change it
+
+  theme.ts
+    ✗ nonsense   shape.unknown-key
+      unknown key in the top level; allowed: $schema, format, extends, external, brands, modes,
+      states, presets, breakpoints, containers, rootSize, queryUnit, colors, typography, layout
+      fix   remove it, or check the spelling
+
+  theme.json
+    ✗ colors.accent.base   shape.out-of-range
+      5:46
+      the palette step 1100 is not a whole number from 0 to 1000
+      fix   write a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a" })
+
+  Failed  2 errors in 2 files · 1 warning · 1 note · nothing written · 144 ms
+"
+`;
+
+exports[`build, pretty form > success with notes 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+  ✓ CSS          theme.css  2.3 kB · 0.6 kB gzip · 0.5 kB brotli · 4 rules
+    Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
+  ✓ Types        theme.tokens.d.ts
+  ✓ Derivations  derivations.js  19.8 kB · 7.4 kB gzip
+
+  ● 2 notes
+    build.implied   theme.ts
+      implied: modes theme (light, dark)
+      from  colors.surface
+      fix   declare them in modes to change it
+
+    value.mapped-count   colors · theme.ts
+      9 of 13 colours had their chroma lowered to fit sRGB (colors.brand.50, colors.brand.100,
+      colors.brand.200 and 6 more); expected for a ladder's lightest and darkest steps
+      (\`refract check --list=mapped\` to show)
+
+  Done  wrote 12 files in 144 ms · 0 errors · 2 notes
+        variable names → npx refract check --list=variables
+"
+`;
+
+exports[`build, pretty form > success, nothing changed, no notes 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+  ✓ CSS          theme.css  2.3 kB · 0.6 kB gzip · 0.5 kB brotli · 4 rules
+    Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
+  ✓ Types        theme.tokens.d.ts
+  ✓ Derivations  derivations.js  19.8 kB · 7.4 kB gzip
+
+  Done  no changes (12 files up to date) in 144 ms · 0 errors
+        variable names → npx refract check --list=variables
+"
+`;
+
+exports[`build, pretty form > the failed line says what was written 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+  ✓ CSS          theme.css  2.3 kB · 0.6 kB gzip · 0.5 kB brotli · 4 rules
+    Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
+  ✓ Types        theme.tokens.d.ts
+  ✓ Derivations  derivations.js  19.8 kB · 7.4 kB gzip
+
+  ✗ adapters[0]   adapter.not-installed
+    the adapter "css" is not installed
+    fix   run npm install -D @refractkit/css
+
+  Failed  1 error · wrote 4 files to ./refract · 144 ms
+"
+`;
+
+exports[`build, pretty form > the padded, live, brand, island and trimmed lines keep their text after a dim label 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+    Padded  dark: padded (pad: true) — speeds up WebKit mode flips
+    Live    brand (3 tokens): printed over the seed's variable, re-resolved by the browser
+    Brand   brand acme: changes 4 tokens
+    Island  island dark: depth 1, re-declares 2 tokens
+    Tokens  css: 412 of 640 tokens printed
+
+  Done  wrote 12 files in 144 ms · 0 errors
+        variable names → npx refract check --list=variables
+"
+`;
+
+exports[`build, pretty form > two themes, three adapters: one group per theme 1`] = `
+"refract 0.2.0 build  2 themes
+
+  theme  theme.ts → ./refract
+  ✓ CSS    theme.css  2.3 kB · 0.6 kB gzip · 0.5 kB brotli · 4 rules
+  ✓ JSON   2 files
+  ✓ DTCG   3 files
+  ✓ Types  theme.tokens.d.ts
+
+  winter  packages/design-system/src/themes/marketing/campaign-winter.theme.ts → ./winter
+  ✓ CSS    theme.css  3.0 kB · 0.7 kB gzip · 0.6 kB brotli · 4 rules
+  ✓ JSON   2 files
+  ✓ DTCG   3 files
+  ✓ Types  theme.tokens.d.ts
+
+  ● 2 notes
+    packages/design-system/src/themes/marketing/campaign-winter.theme.ts
+      build.implied
+        implied: modes theme (light, dark)
+        from  colors.surface
+        fix   declare them in modes to change it
+
+    theme.ts
+      build.implied
+        implied: modes theme (light, dark)
+        from  colors.surface
+        fix   declare them in modes to change it
+
+  Done  wrote 32 files in 144 ms · 0 errors · 2 notes
+        variable names → npx refract check --list=variables
+"
+`;
+
+exports[`build, the other styles > 80 and 40 columns wrap with a hanging indent 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+  ▲ config.budget.css   build.budget
+    theme.ts
+    css prints 2,283 B of CSS in theme.css and the component files, 2,183 B over
+    0.1kB; the costliest are layer refract.tokens (1,412 B)
+    fix   the tokens dominate: print fewer tokens, or put their mode tables on
+          fewer modes
+
+  ● 1 note
+    value.mapped-count   colors · theme.ts
+      9 of 13 colours had their chroma lowered to fit sRGB (colors.brand.50,
+      colors.brand.100, colors.brand.200 and 6 more); expected for a ladder's
+      lightest and darkest steps (\`refract check --list=mapped\` to show)
+
+  Done  wrote 12 files in 144 ms · 0 errors · 1 warning · 1 note
+        variable names → npx refract check --list=variables
+"
+`;
+
+exports[`build, the other styles > 80 and 40 columns wrap with a hanging indent 2`] = `
+"refract 0.2.0 build
+  theme.ts → ./refract
+
+  ✗ colors.accent.base   shape.out-of-range
+    theme.ts
+    the palette step 1100 is not a whole
+    number from 0 to 1000
+    fix   write a whole number from 0 to
+          1000 (400), or a label in a
+          string ({ step: "750a" })
+
+  Failed  1 error · nothing written
+        144 ms
+"
+`;
+
+exports[`build, the other styles > colour: dim is SGR 2, no other brightness 1`] = `
+"<ESC>[1mrefract<ESC>[22m <ESC>[2m0.2.0<ESC>[22m <ESC>[1mbuild<ESC>[22m  theme.ts → ./refract
+
+  <ESC>[32m✓<ESC>[39m <ESC>[2mCSS          <ESC>[22mtheme.css  2.3 kB · 0.6 kB gzip · 0.5 kB brotli · 4 rules
+    <ESC>[2mBrowsers     <ESC>[22m<ESC>[2mworks in Chrome 111 · Safari 15.4 · Firefox 113<ESC>[22m
+  <ESC>[32m✓<ESC>[39m <ESC>[2mTypes        <ESC>[22mtheme.tokens.d.ts
+  <ESC>[32m✓<ESC>[39m <ESC>[2mDerivations  <ESC>[22mderivations.js  19.8 kB · 7.4 kB gzip
+
+  <ESC>[33m▲<ESC>[39m <ESC>[1mconfig.budget.css<ESC>[22m   <ESC>[2mbuild.budget<ESC>[22m
+    <ESC>[36mtheme.ts<ESC>[39m
+    css prints 2,283 B of CSS in theme.css and the component files, 2,183 B over 0.1kB; the
+    costliest are layer refract.tokens (1,412 B)
+    <ESC>[2mfix   <ESC>[22mthe tokens dominate: print fewer tokens, or put their mode tables on fewer modes
+
+  <ESC>[36m●<ESC>[39m <ESC>[1m1 note<ESC>[22m
+    <ESC>[2mbuild.implied<ESC>[22m   theme.ts
+      implied: modes theme (light, dark)
+      <ESC>[2mfrom  <ESC>[22mcolors.surface
+      <ESC>[2mfix   <ESC>[22mdeclare them in modes to change it
+
+  <ESC>[31m✗<ESC>[39m <ESC>[1mcolors.accent.base<ESC>[22m   <ESC>[2mshape.out-of-range<ESC>[22m
+    <ESC>[36mtheme.ts<ESC>[39m
+    the palette step 1100 is not a whole number from 0 to 1000
+    <ESC>[2mfix   <ESC>[22mwrite a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a" })
+
+  <ESC>[1m<ESC>[31mFailed<ESC>[39m<ESC>[22m  1 error · 1 warning · 1 note · nothing written · 144 ms
+"
+`;
+
+exports[`build, the other styles > the ASCII fallback 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+  ok CSS          theme.css  2.3 kB · 0.6 kB gzip · 0.5 kB brotli · 4 rules
+     Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
+  ok Types        theme.tokens.d.ts
+  ok Derivations  derivations.js  19.8 kB · 7.4 kB gzip
+
+  !  config.budget.css   build.budget
+     theme.ts
+     css prints 2,283 B of CSS in theme.css and the component files, 2,183 B over 0.1kB; the
+     costliest are layer refract.tokens (1,412 B)
+     fix   the tokens dominate: print fewer tokens, or put their mode tables on fewer modes
+
+  i  1 note
+    build.implied   theme.ts
+      implied: modes theme (light, dark)
+      from  colors.surface
+      fix   declare them in modes to change it
+
+  x  colors.accent.base   shape.out-of-range
+     theme.ts
+     the palette step 1100 is not a whole number from 0 to 1000
+     fix   write a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a" })
+
+  Failed  1 error · 1 warning · 1 note · nothing written · 144 ms
+"
+`;
+
+exports[`watch, pretty form > an error line in the line's colours, and a JSON error with its position 1`] = `
+"<ESC>[2m12:04:31<ESC>[22m <ESC>[2m[refract]<ESC>[22m <ESC>[31m✗<ESC>[39m theme.ts changed · 1 error · kept the last output
+           <ESC>[31m✗<ESC>[39m <ESC>[1mcolors.accent.base<ESC>[22m   <ESC>[2mshape.out-of-range<ESC>[22m
+             <ESC>[36mtheme.json:5:46<ESC>[39m
+             the palette step 1100 is not a whole number from 0 to 1000
+             <ESC>[2mfix   <ESC>[22mwrite a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a"
+                   })
+
+"
+`;
+
+exports[`watch, pretty form > start, a first build, a change, an error, the fix, a warning 1`] = `
+"refract 0.2.0 build --watch  theme.ts → ./refract  (no config file: defaults)
+
+12:04:31 [refract] ✓ built in 161 ms   wrote 12 files · 2 notes
+           ● 2 notes
+             build.implied   theme.ts
+               implied: modes theme (light, dark)
+               from  colors.surface
+               fix   declare them in modes to change it
+
+             value.mapped-count   colors · theme.ts
+               9 of 13 colours had their chroma lowered to fit sRGB (colors.brand.50,
+               colors.brand.100, colors.brand.200 and 6 more); expected for a ladder's lightest and
+               darkest steps (\`refract check --list=mapped\` to show)
+
+          … watching 4 files
+12:04:58 [refract] ✓ theme.ts changed · rebuilt in 92 ms   css 4 files · types 1 file
+12:05:10 [refract] ✗ theme.ts changed · 1 error · kept the last output
+           ✗ colors.accent.base   shape.out-of-range
+             theme.ts
+             the palette step 1100 is not a whole number from 0 to 1000
+             fix   write a whole number from 0 to 1000 (400), or a label in a string ({ step: "750a"
+                   })
+
+12:05:31 [refract] ✓ theme.ts changed · fixed · rebuilt in 88 ms   css 4 files
+12:06:02 [refract] ▲ theme.ts changed · rebuilt in 90 ms · 1 warning   no changes
+           ▲ config.budget.css   build.budget
+             theme.ts
+             css prints 2,283 B of CSS in theme.css and the component files, 2,183 B over 0.1kB; the
+             costliest are layer refract.tokens (1,412 B)
+             fix   the tokens dominate: print fewer tokens, or put their mode tables on fewer modes
+
+"
+`;
+
+exports[`watch, pretty form > the ASCII fallback 1`] = `
+"12:04:31 [refract] x  theme.ts changed · 1 error · kept the last output
+           x  colors.accent.base   shape.out-of-range
+              theme.ts
+              the palette step 1100 is not a whole number from 0 to 1000
+              fix   write a whole number from 0 to 1000 (400), or a label in a string ({ step:
+                    "750a" })
+
+"
+`;
+
+exports[`width: every pretty line fits > 80 columns: a watch rebuild line wraps its tail 1`] = `
+"14:17:42 [refract] ✓ theme.ts changed · rebuilt in 126 ms
+           types 1 file · css 4 files · core 3 files · css size +0.7 kB
+           2 notes
+"
+`;
+
+exports[`width: every pretty line fits > 80 columns: the Done line with a warning, the hint, a long group heading 1`] = `
+"refract 0.2.0 build  theme.ts → ./refract
+
+  winter  packages/design-system/src/themes/marketing/campaign-winter.theme.ts
+          → ./winter
+  ✓ CSS  theme.css  3.0 kB · 0.7 kB gzip · 0.6 kB brotli · 4 rules
+
+  ▲ config.budget.css   build.budget
+    theme.ts  · theme theme
+    css prints 2,283 B of CSS in theme.css and the component files, 2,183 B over
+    0.1kB; the costliest are layer refract.tokens (1,412 B)
+    fix   the tokens dominate: print fewer tokens, or put their mode tables on
+          fewer modes
+
+  ▲ config.budget.css   x.y
+    theme.ts  · theme theme
+    css prints 2,283 B of CSS in theme.css and the component files, 2,183 B over
+    0.1kB; the costliest are layer refract.tokens (1,412 B)
+    fix   the tokens dominate: print fewer tokens, or put their mode tables on
+          fewer modes
+
+  Done  no changes (12 files up to date) in 144 ms · nothing written · 0 errors
+        2 warnings (--soft: 6 errors shown as warnings)
+        variable names → npx refract check --list=variables
+"
+`;
