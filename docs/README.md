@@ -32,7 +32,7 @@ Refract needs Node 22.18 or later to run `refract`, and a browser with Chrome 11
   - [Brands](theme/brands.md) — repaint a section with a few values and one attribute.
   - [Child themes](theme/child-themes.md) — extend another theme and state only what changes.
   - [Build config](theme/build-config.md) — the prefix, the folder, the outputs, several themes.
-  - [Utilities](theme/utilities.md) and [Presets](theme/presets.md) — not built yet.
+  - [Utilities](theme/utilities.md) (utility words on a part with `apply`) and [Presets](theme/presets.md) (a headless library's attributes as states); their own keys, `utilities` and `presets`, are not built yet.
 
 ## Adapters
 

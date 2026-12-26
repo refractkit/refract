@@ -264,8 +264,7 @@ Each axis value holds its own paint, its states included.
 
 ### Add a hover for any brand colour
 
-The solid hover above reads a fixed ladder step. A `shift` makes it follow the seed instead, and `apply` reads it as a `shift` is one of the [functions](../reference/functions.md#shift).
-word:
+The solid hover above reads a fixed ladder step. A `shift` makes it follow the seed instead (`shift` is one of the [functions](../reference/functions.md#shift)), and `apply` reads it as a word:
 
 ```ts theme
 import { shift } from "@refractkit/core";
