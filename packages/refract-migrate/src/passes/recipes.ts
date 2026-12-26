@@ -137,6 +137,10 @@ export function readComponentRecipe(item: Dict, from: (string | number)[], opts:
     for (const [p, block] of Object.entries(item["pseudo"])) {
       if (!isObj(block)) continue;
       const at = [...from, "pseudo", p];
+      if (p === "range-thumb" || p === "range-track") {
+        unread.push({ from: at, why: `the pseudo-element ${p} has no one selector in 0.2 (each browser needs its own, and they cannot share a rule)`, fix: `write its declarations under globals.elements as "input[type=range]::-webkit-slider-${p.slice(6)}" and "input[type=range]::-moz-range-${p.slice(6)}" (the track's webkit name is ::-webkit-slider-runnable-track)` });
+        continue;
+      }
       entries.push({ cond: {}, pseudo: p, ...body(block), from: at });
       entries.push(...readEntries(block, at, body, unread, opts, p));
     }

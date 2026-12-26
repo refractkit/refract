@@ -42,7 +42,7 @@ const round4 = (n: number): number => Math.round(n * 1e4) / 1e4 || n;
 function shaped(t: Token, c: Computed | undefined, css: boolean, rootSize: number): EntryValue | undefined {
   if (c === undefined) return undefined;
   const v = c as { kind: string; value?: unknown; unit?: string; text?: string };
-  if (v.kind === "length" && t.unit === "rem" && v.unit === "px") return { kind: "length", value: round4((v.value as number) / rootSize), unit: "rem" };
+  if (v.kind === "length" && t.unit === "rem" && v.unit === "px" && (v as { from?: string }).from !== "literal") return { kind: "length", value: round4((v.value as number) / rootSize), unit: "rem" };
   if (v.kind === "number" && t.kind === "time") return { kind: "time", value: v.value as number, unit: "ms" } as EntryValue;
   if (t.kind === "easing" && (v.kind === "css" || v.kind === "string") && EASING.test(String(v.text ?? v.value).trim())) return { kind: "easing", value: String(v.text ?? v.value).trim() } as EntryValue;
   return !css && hasCss(c) ? undefined : c;

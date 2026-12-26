@@ -109,7 +109,7 @@ type Plan = { kind: "set"; docs: Json[] } | { kind: "mod"; mod: Mod };
  * Imports the tokens of `src` as a raw theme (see the file's head). Messages (all grouped, the paths listed): `import.unplaced`, `import.alias-unplaced`,
  * `import.alias-cycle`, `import.value-unread`, `import.group-mapping`, `import.tokens-studio`, `import.tokens-studio-sets`, `import.legacy-format`,
  * `import.composite-modes`, `import.resolver-skipped` (warnings); `import.renamed`, `import.prefix-dropped`, `import.prefix-kept`, `import.legacy-values`,
- * `import.opacity-percent`, `import.line-height-px`, `import.colour-lifted`, `import.context-only`, `import.summary` (notes); `import.no-tokens` (warning,
+ * `import.opacity-percent`, `import.line-height-px`, `import.colour-lifted`, `import.context-only`, `import.summary` (notes); `import.no-tokens` (error: nothing is written,
  * when nothing was read).
  */
 export function importTokens(src: TokenSource, groupMapping: GroupMapping | undefined, messages: Message[]): Json {
@@ -194,7 +194,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
   for (const p of legacy) warn("import.legacy-format", "tokens written `{ value, type }` (Style Dictionary's own format, an older DTCG draft, Tokens Studio's) are not read", "write `$value` and `$type` (Tokens Studio: preprocess with @tokens-studio/sd-transforms; Style Dictionary 4 reads both), then import again", p);
   if (base.size === 0) {
     g.flush();
-    messages.push({ code: "import.no-tokens", level: "warning", path: "", problem: `no token with a \`$value\` was found in ${docs.length} file${docs.length === 1 ? "" : "s"}${legacy.length > 0 ? " (see import.legacy-format)" : ""}`, fix: "pass the DTCG token files (and the resolver that names them): a token is an object with `$value` and `$type`" });
+    messages.push({ code: "import.no-tokens", level: "error", path: "", problem: `no token with a \`$value\` was found in ${docs.length} file${docs.length === 1 ? "" : "s"}${legacy.length > 0 ? " (see import.legacy-format)" : ""}`, fix: "pass the DTCG token files (and the resolver that names them): a token is an object with `$value` and `$type`" });
     return {};
   }
   // a Tokens Studio single-file export: its sets are top-level keys, so the aliases (which name no set) cannot resolve

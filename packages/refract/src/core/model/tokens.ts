@@ -32,6 +32,9 @@ import { rangePx } from "./range-px.js";
 import { canonicalize, conditionKey, ConditionError, parseIf } from "./condition.js";
 import type { Condition, Context, Expr, GeneratorUse, LengthUnit, Override, Range, Token, TypedValue, Mut } from "./types.js";
 
+/** Whether an object is one of the value forms (`ref`, `join`, …). */
+const hasForm = (x: object): boolean => VALUE_KEYS.some((k) => k in x);
+
 type Raw = RawThemeInput;
 type Dict = Record<string, unknown>;
 type ModeMap = Record<string, string | true>;
@@ -150,7 +153,7 @@ const seedOf = (f: Dict, key: string | undefined): unknown => {
 /** A value (a literal, a list, `{ ref }` and the other forms, a step, a structured object), or else the token or entry form. */
 function isValue(slot: Slot, v: unknown): boolean {
   if (!isPlain(v)) return true;
-  if (VALUE_KEYS.some((k) => k in v)) return true;
+  if (hasForm(v)) return true;
   if (slot.steps && "step" in v) return true;
   return structuredHolds(slot, v);
 }
@@ -158,12 +161,12 @@ function isValue(slot: Slot, v: unknown): boolean {
 const css = (text: string): Expr => ({ kind: "literal", value: { kind: "css", text } });
 const literal = (value: TypedValue): Expr => ({ kind: "literal", value });
 /** A string value of a kind: a colour is a colour, a length with a unit is a length, text with a function in it is opaque CSS, the rest is a string. */
-function typedString(tk: Tk, v: string): Expr {
+function typedString(tk: Tk, v: string, asWritten = false): Expr {
   if (tk.kind === "color") return literal({ kind: "color", value: v });
   if (tk.kind === "length") {
     const m = /^([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))([A-Za-z%]*)$/.exec(v.trim());
     if (m && (m[2] === "" ? Number(m[1]) === 0 : LENGTH_UNITS.has(m[2]!)))
-      return literal({ kind: "length", value: Number(m[1]), unit: (m[2] === "" ? "px" : m[2]) as LengthUnit, from: "string" as const });
+      return literal({ kind: "length", value: Number(m[1]), unit: (m[2] === "" ? "px" : m[2]) as LengthUnit, from: asWritten ? ("literal" as const) : ("string" as const) });
   }
   return v.includes("(") ? css(v) : literal({ kind: "string", value: v });
 }
@@ -243,7 +246,7 @@ function struct(valueKind: string, v: unknown, tk: Tk, node: AnyNode | undefined
   return { kind: "struct", valueKind, layers: [layer(valueKind, v, tk, n)] };
 }
 function layer(valueKind: string, x: unknown, tk: Tk, node: AnyNode | undefined): Readonly<Record<string, Expr>> {
-  if (!isPlain(x)) return { value: field(valueKind, x, tk, undefined) };
+  if (!isPlain(x) || hasForm(x)) return { value: field(valueKind, x, tk, undefined) };
   const n = pick(node, x);
   return Object.fromEntries(
     Object.entries(x)
@@ -259,7 +262,7 @@ function field(valueKind: string, x: unknown, tk: Tk, node: AnyNode | undefined)
     if (reads !== undefined && reads.startsWith("link:")) return { kind: "ref", path: `${reads.slice(5)}.${x}` };
     return scalar(x);
   }
-  if (isPlain(x)) return VALUE_KEYS.some((k) => k in x) ? expr(x, tk) : struct(valueKind, x, tk, node);
+  if (isPlain(x)) return hasForm(x) ? expr(x, tk) : struct(valueKind, x, tk, node);
   if (Array.isArray(x)) return x.length > 0 && x.every(isPlain) ? struct(valueKind, x, tk, node) : literal({ kind: "list", value: x });
   return scalar(x);
 }
@@ -284,7 +287,7 @@ function expr(v: unknown, tk: Tk): Expr {
   if ("ref" in v) return derivation(v, tk);
   if ("external" in v) return { kind: "external", name: String(v["external"]) };
   if ("var" in v) return { kind: "var", name: String(v["var"]), ...(!isNone(v["fallback"]) && { fallback: expr(v["fallback"], tk) }) };
-  if ("literal" in v) return typedString(tk, String(v["literal"]));
+  if ("literal" in v) return typedString(tk, String(v["literal"]), true);
   if ("join" in v) return { kind: "derive", fn: "join", args: joinParts(v["join"], tk) };
   if ("local" in v) throw new ValueError("a component variable is not a token value", "write the value, or ref() a token", "value.local-place");
   if ("step" in v) {

@@ -5,6 +5,7 @@
 // `audit`, `skills`); the `build` flags are here because the config's rows replace them.
 import type { Message } from "../messages/index.js";
 import type { IssueText } from "../schema/builder.js";
+import { hasOwn } from "../is-obj.js";
 
 /** Where 0.1 had it: the config's file name, a key of the config, of a target (an emit target), of an adapter's options, or a CLI flag. */
 export type LegacyPlace = "file" | "config" | "target" | "adapter" | "cli";
@@ -71,7 +72,7 @@ export const LEGACY_OPTIONS: readonly LegacyOption[] = [
 ];
 
 export const legacyOption = (place: LegacyPlace, name: string): LegacyOption | undefined =>
-  Object.prototype.hasOwnProperty.call(LEGACY_INDEX, `${place}:${name}`) ? LEGACY_INDEX[`${place}:${name}`] : undefined;
+  hasOwn(LEGACY_INDEX, `${place}:${name}`) ? LEGACY_INDEX[`${place}:${name}`] : undefined;
 const LEGACY_INDEX: Readonly<Record<string, LegacyOption>> = Object.fromEntries(LEGACY_OPTIONS.map((x) => [`${x.place}:${x.name}`, x]));
 
 /** The text of an error for an option 0.1 had that is not where it was: names the replacement. `undefined` for a kept one (it is not an error). */

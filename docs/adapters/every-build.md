@@ -130,7 +130,7 @@ shape as a part: `anchor`, `className`, `attributes`, `axes`.
 
 <a id="rule-manifest-tokens"></a>
 `tokens`: each token path to its CSS variable name and its `kind`: `"colors.brand": { "variable": "--acme-color-brand",
-"kind": "color" }`. A token that prints no variable has `"variable": null`. The variable name is the same in every build,
+"kind": "color" }`. A token that prints no variable has `"variable": null`; one the tokens trim left out of every sheet keeps its name and has `"trimmed": true`: no sheet declares it. The variable name is the same in every build,
 whatever adapters are configured.
 
 <a id="rule-manifest-variables"></a>

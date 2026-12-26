@@ -252,6 +252,43 @@
           ]
         },
         "value": true,
+        "responsive": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "condition"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "condition": {
+                "$ref": "#/$defs/condition"
+              },
+              "value": true,
+              "unknown": {
+                "enum": [
+                  "keyword",
+                  "external",
+                  "var"
+                ]
+              }
+            },
+            "oneOf": [
+              {
+                "required": [
+                  "value"
+                ]
+              },
+              {
+                "required": [
+                  "unknown"
+                ]
+              }
+            ]
+          },
+          "description": "The token's breakpoint entries (`at`), in order: the condition and the value resolved as the default is (a colour as its numbers, a rem slot in rem).",
+          "minItems": 1
+        },
         "values": {
           "type": "array",
           "items": {

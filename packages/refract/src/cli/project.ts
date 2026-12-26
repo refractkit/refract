@@ -107,7 +107,14 @@ export async function loadAdapters(cwd: string, uses: readonly string[], message
           break;
         }
       }
-    if (file === undefined) continue;
+    if (file === undefined) {
+      // a path that is no file is its own fault; a package name that resolves nowhere is "not installed" (build says so)
+      if (use.startsWith(".") || isAbsolute(use)) {
+        failed.add(use);
+        messages.push({ code: "adapter.failed", level: "error", path: "adapters", problem: `the adapter file ${JSON.stringify(use)} does not exist (looked in ${resolve(cwd, use)})`, fix: "correct the path in use, or remove the instance" });
+      }
+      continue;
+    }
     try {
       // a package's CommonJS build first, through `require`: an ES build in a package with no `"type"` makes Node print a warning on every run. A module `require` cannot
       // load (an ES module with a top-level await, or one only the "import" condition names) goes through `import()`.
@@ -125,6 +132,12 @@ export async function loadAdapters(cwd: string, uses: readonly string[], message
       // the default export, else the named export that carries the adapter's short name (`json` in refract-json, `styledComponents` for styled-components)
       const named = (mod as Record<string, unknown>)[use] ?? (mod as Record<string, unknown>)[use.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())];
       found[use] = d !== null && d !== undefined && typeof d === "object" && d.default !== undefined ? d.default : (d ?? named);
+      if (found[use] === undefined) {
+        const camel = use.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+        const names = use.startsWith(".") || isAbsolute(use) || use.startsWith("@") ? "" : `, then an export named ${[...new Set([use, camel])].map((n) => JSON.stringify(n)).join(" or ")}`;
+        failed.add(use);
+        messages.push({ code: "adapter.failed", level: "error", path: "adapters", problem: `${JSON.stringify(use)} loaded, but it exports no adapter: looked for the default export${names}`, fix: "export the adapter as the default export (export default defineAdapter({ … }))" });
+      }
     } catch (e) {
       failed.add(use);
       messages.push({ code: "adapter.failed", level: "error", path: "adapters", problem: `the adapter ${JSON.stringify(use)} could not be loaded: ${e instanceof Error ? e.message.split("\n")[0]! : String(e)}`, fix: "reinstall the package, or remove the instance" });

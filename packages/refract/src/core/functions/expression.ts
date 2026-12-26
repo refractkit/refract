@@ -4,7 +4,7 @@ import type { Expr } from "../model/types.js";
 import { evaluateChain, literalOperand, refPath } from "./evaluate.js";
 import type { EvalContext, FunctionTable } from "./evaluate.js";
 import type { FnValue } from "../subsystem.js";
-import { isObj } from "../is-obj.js";
+import { hasOwn, isObj } from "../is-obj.js";
 
 
 /** One operand as a node: a number or a length literal, a reference, a nested derivation, a colour text. */
@@ -25,7 +25,7 @@ export function chainExpression(source: Expr, modifiers: unknown, functions: Fun
     if (!isObj(m)) continue;
     const [fn, arg] = Object.entries(m)[0] ?? [];
     if (fn === undefined) continue;
-    const spec = Object.prototype.hasOwnProperty.call(functions, fn) ? functions[fn] : undefined;
+    const spec = hasOwn(functions, fn) ? functions[fn] : undefined;
     const form = spec?.argument?.form ?? "operand";
     let operands: Expr[];
     let params: Record<string, string | number | boolean> | undefined;
@@ -80,7 +80,7 @@ export function chainOf(e: Expr, functions: FunctionTable, context?: EvalContext
   let root = e;
   while (root.kind === "derive") {
     const [, ...operands] = root.args;
-    const spec = Object.prototype.hasOwnProperty.call(functions, root.fn) ? functions[root.fn] : undefined;
+    const spec = hasOwn(functions, root.fn) ? functions[root.fn] : undefined;
     const form = spec?.argument?.form ?? "operand";
     const raw = (o: Expr): unknown => rawOf(o, functions, context);
     let arg: unknown;

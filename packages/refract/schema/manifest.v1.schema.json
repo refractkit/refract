@@ -592,6 +592,10 @@
           "type": "string",
           "description": "The token's kind: a first-party kind (color, length, number, string, shadow, transition, gradient, animation, keyframes, strokeStyle, ratio, fontFamily, fontWeight, lineHeight, opacity, time, easing) or one a subsystem registers. Open on purpose: a new kind is no new manifest version."
         },
+        "trimmed": {
+          "const": true,
+          "description": "Optional (additive to version 1): the build's tokens trim left the token out of every sheet: `variable` is the name it would print, but no sheet declares it."
+        },
         "$description": {
           "type": "string"
         },

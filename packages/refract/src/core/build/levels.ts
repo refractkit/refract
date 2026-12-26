@@ -4,6 +4,7 @@ import type { Level, Message } from "../messages/index.js";
 import { NOT_YET_CODE } from "../messages/not-yet.js";
 import { inDocumentOrder } from "../model/validate-refs.js";
 import { formatPath } from "../schema/index.js";
+import { hasOwn } from "../is-obj.js";
 
 /** A message's identity across level changes and clones. */
 export const messageKey = (m: Message): string => JSON.stringify([m.code, m.path, m.problem, m.fix ?? "", m.theme ?? ""]);
@@ -72,7 +73,7 @@ export function effectiveLevels(messages: readonly Message[], map: Readonly<Reco
   const out: Message[] = [];
   for (const m of messages) {
     const registered = (CODES as Record<string, { level: Level } | undefined>)[m.code]?.level;
-    const wanted = Object.prototype.hasOwnProperty.call(map, m.code) ? map[m.code] : undefined;
+    const wanted = hasOwn(map, m.code) ? map[m.code] : undefined;
     let level: MessageLevel = m.level;
     if (wanted !== undefined && registered !== "error") level = wanted;
     if (strict && m.code === NOT_YET_CODE) level = "error"; // over the map, even an "off" (C40)

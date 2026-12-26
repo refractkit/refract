@@ -163,6 +163,14 @@ describe("components (217)", () => {
       expect(m.items.filter((i) => i.kind === "overlap").map((i) => i.path)).toEqual(["colors.mixins.s.p"]);
     });
 
+    it("S55 item 5: pseudo range-thumb and range-track are listed with the globals.elements way, never carried or dropped silently", () => {
+      const o = one({ root: { css: { appearance: "none" }, pseudo: { "range-thumb": { css: { background: "red" } }, "range-track": { css: { height: "4px" } }, after: { css: { content: '""' } } } } }, { root: "root" });
+      const hit = o.items.filter((i) => i.kind === "unmigrated" && /range-(thumb|track)/.test(i.what));
+      expect(hit).toHaveLength(2);
+      expect(JSON.stringify(o.raw)).not.toContain("range-thumb");
+      expect(JSON.stringify(o.raw)).toContain("after");
+    });
+
     it("the delta drop compares with the merged base", () => {
       const o = one({ root: { states: [{ state: "hover", css: { outline: "none" } }, { state: "hover", css: { outline: "1px solid" } }], variants: { sm: { states: [{ state: "hover", css: { outline: "none" } }] } } } }, { root: "root", axes: { size: ["sm"] }, defaults: { size: "md" } });
       expect(((o.raw as Dict)["components"]["x"]["axes"]["size"]["sm"])["states"]["hover"]).toEqual({ css: { outline: "none" } });

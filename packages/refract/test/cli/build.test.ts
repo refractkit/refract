@@ -312,6 +312,23 @@ describe("6. review fixes (Q768-Q773)", () => {
     expect(existsSync(join(dir, "refract", "theme.css"))).toBe(true);
   });
 
+  it("S55 item 9: a package with the wrong export name, and a path that is no file, say what is wrong (not \"not installed\")", async () => {
+    const config = JSON.stringify({ adapters: [{ use: "css" }, { use: "acme-plain" }, { use: "./adapters/nope.ts", name: "nope" }] });
+    const dir = project({
+      "refract.config.json": config,
+      "theme.json": THEME,
+      "package.json": '{"name":"app","devDependencies":{"acme-plain":"1.0.0"}}',
+      "node_modules/acme-plain/package.json": '{"name":"acme-plain","version":"1.0.0","main":"index.js"}',
+      "node_modules/acme-plain/index.js": "exports.plain = 1;\n",
+    });
+    const r = await run(dir, "build", "--json");
+    const ms = envelope(r.out).messages as { code: string; problem: string }[];
+    expect(ms.map((m) => m.code)).not.toContain("adapter.not-installed");
+    expect(ms.find((m) => m.problem.includes('"acme-plain" loaded'))!.problem).toContain('"acme-plain" or "acmePlain"');
+    expect(ms.find((m) => m.code === "adapter.failed" && m.problem.includes("adapters/nope.ts"))!.problem).toContain("does not exist");
+    expect(existsSync(join(dir, "refract", "theme.css"))).toBe(true);
+  });
+
   it("F11: an adapter whose print throws fails alone with adapter.failed; the other instance is written", async () => {
     const adapter = `import { defineAdapter } from "@refractkit/core/adapter";\nexport default defineAdapter({ name: "thrower", capabilities: { kinds: ["color", "length", "number", "string"], cascade: "layers" }, print() { throw new Error("print failed"); } });\n`;
     const config = JSON.stringify({ adapters: [{ use: "css" }, { use: "./thrower.mjs", name: "thrower" }] });

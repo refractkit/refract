@@ -108,6 +108,7 @@
     "./manifest.v1.schema.json": "./schema/manifest.v1.schema.json",
     "./diagnostics.schema.json": "./schema/diagnostics.v1.schema.json",
     "./diagnostics.v1.schema.json": "./schema/diagnostics.v1.schema.json",
+    "./theme.schema.json": "./schema/theme.schema.json",
     "./slots.json": "./schema/slots.v1.json",
     "./slots.v1.json": "./schema/slots.v1.json",
     "./package.json": "./package.json"

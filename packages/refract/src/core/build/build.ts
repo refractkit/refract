@@ -100,6 +100,7 @@ import type { Locator } from "./json-positions.js";
 import { dedupe, effectiveLevels, levelMap, messageKey, sortMessages } from "./levels.js";
 import type { MessageLevel } from "./levels.js";
 import { VERSION } from "../version.js";
+import { hasOwn } from "../is-obj.js";
 
 type Dict = Record<string, unknown>;
 /** The class side's module paths and the instances' export targets, as the package writer reads them. */
@@ -271,6 +272,8 @@ interface BrandRun {
 }
 
 type Place = "config" | "theme" | "adapters";
+/** The adapter object an instance of this `use` was given: carried in the config, else in the options. */
+const suppliedBy = (s: State, use: string): unknown => (hasOwn(s.inline, use) ? s.inline[use] : undefined) ?? (s.options.adapters !== undefined && hasOwn(s.options.adapters, use) ? s.options.adapters[use] : undefined);
 type StageFn = (s: State) => Promise<StageTrace["status"]> | StageTrace["status"];
 interface Stage {
   name: string;
@@ -321,9 +324,9 @@ const configStage: StageFn = (s) => {
   r.messages = r.messages.flatMap((m) => {
     const i = m.code === "config.adapter-unchecked" ? /^adapters\[(\d+)\]$/.exec(m.path)?.[1] : undefined;
     const use = i === undefined ? undefined : entries[Number(i)]?.["use"];
-    const a = typeof use === "string" ? ((Object.prototype.hasOwnProperty.call(s.inline, use) ? s.inline[use] : undefined) ?? (s.options.adapters !== undefined && Object.prototype.hasOwnProperty.call(s.options.adapters, use) ? s.options.adapters[use] : undefined)) : undefined;
+    const a = typeof use === "string" ? suppliedBy(s, use) : undefined;
     if (!isDefined(a)) return [m];
-    return a.options !== undefined ? [] : [{ ...m, problem: `the adapter "${a.name}" gave no options schema, so its options are not checked`, fix: "give defineAdapter an options schema, or check them against the adapter's documentation" }];
+    return a.options !== undefined ? [] : [{ ...m, problem: `the adapter "${a.name}" gave no options schema, so its options are not checked`, fix: "check them against the adapter's documentation" }];
   });
   s.config = r.config;
   if (r.config === undefined) {
@@ -1089,6 +1092,8 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   const order = new Map<Message, number>(); // a message about a token the instance can't print sorts with its instance, not at the top
   // `tokens: "used"` (ADR 0007 decision 8): the tokens something reads, worked out once for every instance that asks, and only when the CLI scanned at least one file
   const reports: TrimReport[] = [];
+  // the tokens every css instance trimmed (null: one printed them all): the manifest marks them
+  let left: ReadonlySet<string> | null | undefined;
   const trimmed = (keep: ReadonlySet<string>): ReadonlySet<string> | undefined => {
     const scan = s.options.scan;
     if (scan === undefined || scan.files === 0 || s.model === undefined) return undefined;
@@ -1100,7 +1105,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       const at = formatPath(["adapters", i]);
       const use = instance.use;
       // a supplied adapter wins over the not-yet table: whoever passes a scss adapter has one
-      const supplied = (Object.prototype.hasOwnProperty.call(s.inline, use) ? s.inline[use] : undefined) ?? (s.options.adapters !== undefined && Object.prototype.hasOwnProperty.call(s.options.adapters, use) ? s.options.adapters[use] : undefined);
+      const supplied = suppliedBy(s, use);
       if (s.options.instances !== undefined && !s.options.instances.includes(instance.name)) {
         // not run (`--only`): the manifest still lists it, from core's own reading of `exports` and `defaults`; only its `contract` needs a print, so an unrun instance has none (Q961)
         if (isDefined(supplied))
@@ -1111,7 +1116,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
           }
         return;
       }
-      const notYet = Object.prototype.hasOwnProperty.call(NOT_YET_ADAPTERS, use) ? NOT_YET_ADAPTERS[use]! : undefined;
+      const notYet = hasOwn(NOT_YET_ADAPTERS, use) ? NOT_YET_ADAPTERS[use]! : undefined;
       if (supplied === undefined && notYet !== undefined) return void found.push(msg("adapter.not-yet", at, `${notYet.feature} is not supported yet (arrives in ${whenOf(notYet)}): the instance ${instance.name} writes nothing`, "remove the instance for now"));
       const values = instance.options["values"];
       if (values === "baked" || (isPlain(values) && "baked" in values)) return void found.push(msg("adapter.not-yet", formatPath(["adapters", i, "values"]), `${NOT_YET_BAKED.feature} is not supported yet (arrives in ${whenOf(NOT_YET_BAKED)}): the instance ${instance.name} writes nothing`, "remove values for now"));
@@ -1138,6 +1143,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         const left = s.model!.tokens.filter((t) => !trim.has(t.path)).map((t) => t.path);
         reports[i] = { instance: instance.name, kept: s.model!.tokens.length - left.length, total: s.model!.tokens.length, tokens: left };
       }
+      if (use === "css" && result.files !== undefined) left = trim === undefined || left === null ? null : new Set([...(left ?? s.model!.tokens.map((t) => t.path))].filter((p) => !trim.has(p)));
       for (const m of result.messages) order.set(m, i);
       found.push(...result.messages);
       if (result.files !== undefined) files[instance.name] = result.files;
@@ -1154,7 +1160,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   const modulePaths: string[] = [];
   const shared = (path: string, text: string): void => {
     const mine = files[classSide!.instance.name]!;
-    if (Object.prototype.hasOwnProperty.call(mine, path)) {
+    if (hasOwn(mine, path)) {
       const i = config.adapters.indexOf(classSide!.instance);
       const m = msg("config.shared-output", formatPath(["adapters", i]), `the instance ${classSide!.instance.name} prints its own ${path}, the name of a file the build writes for the class side`, "rename the file in the adapter");
       order.set(m, i);
@@ -1222,7 +1228,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   // the manifest: core's own file, once per theme, whatever instances printed (ADR 0005 decision 1); an instance that printed nothing is not listed
   if (s.model !== undefined) {
     const varies = new Map<string, Record<string, string[]>>();
-    const make = (): Record<string, unknown> => manifestOf(s.model!, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged, varies, namespaceTable(s.grammars.subsystems), s.brandModels);
+    const make = (): Record<string, unknown> => manifestOf(s.model!, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged, varies, namespaceTable(s.grammars.subsystems), s.brandModels, left ?? null);
     let manifest = make();
     // the index and component modules, beside `_runtime.js` in the class side's folder (ADR 0005 decision 4, plan M1.T6.S12). An instance that prints one of those names itself fails alone, and then the manifest is made again, so it lists no instance that is not printed
     if (classSide !== undefined && files[classSide.instance.name] !== undefined) {
@@ -1404,7 +1410,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         const name = isPlain(f) && typeof f.path === "string" ? normalPath(f.path) : undefined;
         if (name === undefined) return fail(`the instance ${instance.name} printed a file with no usable path (${JSON.stringify(shown)})`, "give each file a relative path of `/`-separated names, with no `..`, `.`, `\\` or drive letter");
         if (typeof f.contents !== "string" && !(f.contents instanceof Uint8Array)) return fail(`the instance ${instance.name} printed ${name} with contents that are not text or bytes`, "contents must be a string or Uint8Array");
-        if (Object.prototype.hasOwnProperty.call(out, name)) return fail(`the instance ${instance.name} printed ${name} twice${l.brand === undefined ? "" : ` (the call for brand ${l.brand} repeats a path)`}`, "give each file its own path: a brand's files go under their own name");
+        if (hasOwn(out, name)) return fail(`the instance ${instance.name} printed ${name} twice${l.brand === undefined ? "" : ` (the call for brand ${l.brand} repeats a path)`}`, "give each file its own path: a brand's files go under their own name");
         out[name] = f.contents as string | Uint8Array;
         if (f.role === "derivations" && measured === undefined) measured = { path: name, contents: f.contents };
       }
