@@ -63,7 +63,7 @@ The build notes once that the `theme` mode is implied by the pair. That is expec
 | `scope({ theme: "dark" })` | [a switch in your app that remembers the choice](#a-switch-in-your-app) | Start |
 | `modes` on a seed, `true`, two modes | [a mode of your own: a seed that changes, on and off, combinations](#modes-of-your-own) | Generated |
 | `when` with `if: { mode }`, `sets` | [a part that changes in a mode, or fixes one for what is inside it](#parts-in-a-mode) | Team |
-| `bind`, `default` | [a mode that follows the OS, or a default of your choice; your own CSS and other tools](#follow-the-os-or-choose-a-default) | Advanced |
+| `bind`, `default`, `pad`, `flip` | [a mode that follows the OS, or a default of your choice; every key of a mode; your own CSS and other tools](#follow-the-os-or-choose-a-default) | Advanced |
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
@@ -408,6 +408,33 @@ The bound rule applies while no `data-acme-contrast` is set, so "follow the OS" 
 
 A bound mode changes the tokens of the whole theme, wherever the OS asks. To change one part only, use a condition on that part instead, such as the [thicker line for high contrast](borders.md#share-a-border-between-a-card-and-a-button).
 
+### The keys of a mode
+
+A mode you declare is a list of values, `density: ["cozy", "compact"]`, or an object with these keys:
+
+| Key | Takes | What it does |
+| --- | --- | --- |
+| `values` | a list of names | the values, the first being the base; a value cannot be called `default` |
+| `default` | one of the values | the value the page has with no attribute (the first, unless you say) |
+| `bind` | a value to a media query, or `false` | the value a setting of the visitor's system selects ([above](#bind-a-mode-to-a-media-query)); `false` stops following it |
+| `scheme` | a value to `"light"` or `"dark"` | what the browser should draw for a value (form controls, scrollbars); needed for a value other than `light` and `dark` of `theme` |
+| `pad` | `false` | leave out the `--acme-_pad-<mode>-1` padding lines; the theme mode itself is never padded, and `pad: true` on it is an error (`build.mode-pad-theme`) |
+| `flip` | `false` | marks a mode only your build or a part's `sets` changes, never a visitor: it is not padded, and a [live](colors.md#a-seed-the-page-changes) seed may have a table on it |
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  modes: {
+    density: { values: ["cozy", "compact"], pad: false },
+    zone: { values: ["a", "b"], flip: false },
+  },
+  layout: { spacing: { base: 4, modes: { density: { compact: 2 } } } },
+} satisfies RawThemeInput;
+```
+
+The density rules print as in [Modes of your own](#modes-of-your-own) with no padding line.
+
 ### Choose a default and stop following the OS
 
 `default: "dark"` on the `theme` entry, `modes: { theme: { values: ["light", "dark"], default: "dark", bind: false } }`, makes the page dark until an attribute says otherwise (with `default` alone, a system set to light still gets light), and `bind: false` stops it following the OS: the `:root` rule then holds the dark values and there is no `@media (prefers-color-scheme: dark)` rule.
@@ -465,6 +492,19 @@ export default {
 
 ```txt
 theme.ts: error[shape.pattern] modes.motion.bind.reduced: "(max-width: 600px)" is not a supported bind query; write one feature in parentheses: (prefers-color-scheme: light | dark), (prefers-contrast: more | less), (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)
+```
+
+### A value for a child the token does not have
+
+```ts theme fails
+export default {
+  layout: { spacing: { sm: 4, modes: { density: { compact: { md: 2 } } } } },
+  modes: { density: { values: ["cozy", "compact"] } },
+};
+```
+
+```txt
+theme.ts: error[build.token-mode-adds] layout.spacing.modes.density.compact.md: "md" is written under a mode, but layout.spacing has no child "md": a mode never adds a token; write layout.spacing.md first, then: modes: { density: { compact: { sm: …, md: … } } }
 ```
 
 ## Next steps

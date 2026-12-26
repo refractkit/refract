@@ -58,7 +58,7 @@ Each section has a small badge for the level it suits; [Who is Refract for?](../
 <!-- level: start personas=1 -->
 ## Opacity and stacking order
 
-Opacity is a number between 0 and 1. `zIndex` is the stacking order, a whole number; it prints as `--acme-z-…`.
+Opacity is a number between 0 and 1, never a percent string (`1.5` and `"50%"` are errors). `zIndex` is the stacking order, a whole number, negative allowed; it prints as `--acme-z-…`. A scale of either rounds its steps (opacity to two places, a z-index to a whole number).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -90,6 +90,18 @@ A shadow is written as its parts, in the colour of your ink, so a change of the 
 ### Write a shadow
 
 A shadow is written as its parts, not as a CSS string: an offset, a blur, and a colour. The colour is the ink at some opacity, so the shadow stays a tint of your ink; `alpha` ([Functions](../reference/functions.md#alpha)) makes it. The example at the top is a scale: name the steps, give a list for several layers (a softer shadow), and `inset: true` turns a shadow inward: `inner: { offsetY: 1, blur: 2, inset: true, color: alpha("colors.ink", 0.1) }` prints `inset 0 1px 2px …`. One shadow with no step is `shadow: { offsetY: 2, blur: 4, color: alpha("colors.ink", 0.1) }`, printed as `--acme-shadow: 0 2px 4px oklch(0.1773 0.0133 264.1497 / 0.1)`.
+
+The keys of one layer:
+
+| Key | Takes | Default |
+| --- | --- | --- |
+| `offsetX`, `offsetY` | a number (px), a CSS length string (`"0.5rem"`) or a `ref()` to a length token | 0 |
+| `blur` | the same, from 0 | 0 |
+| `spread` | the same; negative shrinks | 0 |
+| `color` | a `ref()` to a colour, a function such as `alpha(…)`, `"transparent"` or `"currentColor"` | none: required |
+| `inset` | `true` for an inner shadow | `false` |
+
+`{ offsetX: 3, offsetY: ref("layout.spacing.sm"), blur: "0.5rem", spread: 1, color: ref("colors.brand") }` prints `3px var(--acme-spacing-sm) 0.5rem 1px var(--acme-color-brand)`. A colour written as a hex, `rgb()` or any other literal is an error: give the colour a token first (`colors.ink: "#000"`) and write `ref("colors.ink")` ([A literal colour in a shadow](#a-literal-colour-in-a-shadow)). A gradient's stop takes the same colours.
 
 Also:
 
@@ -139,7 +151,7 @@ export default {
 
 ### Name a shadow for its use, and darken it in dark
 
-A role is a name that points at a step with `ref()`: `card` is `sm` today, and a change of mind is one line. `modal` sits at the `overlay` layer. A shadow colour may be a pair of a light and a dark value, because a shadow on a dark page needs more black to show. Every shadow that reads it follows. A pair works on opacity too.
+A role is a name that points at a step with `ref()`: `card` is `sm` today, and a change of mind is one line. `modal` sits at the `overlay` layer. A shadow colour may be a pair of a light and a dark value, because a shadow on a dark page needs more black to show. Every shadow that reads it follows. A pair works on opacity and on `zIndex` too. A shadow written as a list of two layers is two layers drawn together, never a light and dark pair: two layers that differ only in colour get `value.shadow-pair` ("this shadow is two layers that differ only in colour: a list draws both, it is not a light and dark pair; a pair? use a colour pair or a `theme` table"), and the fix is a colour pair, as here.
 
 ```ts theme
 import { ref, alpha } from "@refractkit/core";
@@ -244,6 +256,7 @@ The dark rule prints the same line with its own value (the light rule holds the 
 
 Also:
 
+- A shadow changes by width with `at`, like any token ([Breakpoints](breakpoints.md#change-a-token-at-a-width)).
 - A mode beyond the theme re-valuing a shadow, `modes: { contrast: { more: … } }` ([Modes](modes.md)).
 
 <!-- level: generated personas=2 -->
@@ -281,6 +294,11 @@ export default {
   --acme-blur-none: 0px;
 }
 ```
+
+Also:
+
+- `live: true` beside `base` and `scale` prints each step as an expression over the base, so setting the base in CSS moves every step (see [live](../start/glossary.md#rule-glossary-live)); a scale that rounds (opacity, z-index) raises the browser floor to Chrome 125 and Firefox 118. `scale` takes every form it takes elsewhere ([Values](../reference/values.md#values-typography-fontSize-scale)).
+- The same with words: `apply: "shadow-md opacity-muted z-raised"` ([the words](../reference/values.md#the-apply-words), [Utilities](utilities.md)).
 
 <!-- level: team personas=3,4 -->
 ## Mixins
@@ -353,6 +371,9 @@ A gradient is written as its parts: an angle (or `type: "radial"` and a shape) a
 | --- | --- | --- |
 | `type` | `"linear"`, `"radial"` or `"conic"` | prints `linear-gradient(…)`, `radial-gradient(…)` or `conic-gradient(…)`; not written: `linear` |
 | `shape` | `"circle"` or `"ellipse"` | the form of a `radial` gradient; not written: the CSS default, `ellipse` |
+| `angle` | degrees | the direction of a `linear` gradient; on `conic` it is where the sweep starts (`from 90deg`); not allowed on `radial` |
+| `position` | `[x, y]`, percents | the centre of a `radial` or `conic` gradient (`at 20% 30%`); not allowed on `linear` |
+| `stops` | a list of two or more | each stop has a `color` and a `position` from 0 to 1, in order, printed as a percent (`0.5` is `50%`) |
 | a stop's `color` | a `ref()` to a colour, or `"transparent"` or `"currentColor"` | the colour at that stop (`"inherit"` is refused: a CSS-wide keyword, not a colour) |
 
 Each is in [Values](../reference/values.md#values-effects-gradient-type). A whole gradient or shadow may be `"none"`, which prints as `none` ([Values](../reference/values.md#values-effects-shadow)).
@@ -389,6 +410,55 @@ What `shape` takes: [Values](../reference/values.md#values-effects-gradient-shap
   --acme-gradient-glow: radial-gradient(circle, oklch(0.4907 0.2412 292.5809 / 0.4), oklch(0.4907 0.2412 292.5809 / 0));
 }
 ```
+
+### Put a gradient on a part
+
+A gradient is a variable that holds the whole `linear-gradient(…)`, and the property that reads it is `backgroundImage`: write it in a part's `css` with `ref()`. No `apply` word reads a gradient (`bg-gradient-brand` is an error, because `bg` reads colours).
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#6d28d9", soft: "#ede9fe" },
+  effects: {
+    gradient: {
+      brand: {
+        angle: 135,
+        stops: [
+          { color: ref("colors.soft"), position: 0 },
+          { color: ref("colors.brand"), position: 1 },
+        ],
+      },
+      sun: {
+        type: "conic",
+        angle: 90,
+        position: [50, 50],
+        stops: [
+          { color: ref("colors.soft"), position: 0 },
+          { color: ref("colors.brand"), position: 1 },
+        ],
+      },
+    },
+  },
+  components: { hero: { css: { backgroundImage: ref("effects.gradient.brand") } } },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-color-brand: oklch(0.4907 0.2412 292.5809);
+  --acme-color-soft: oklch(0.9433 0.0284 294.5878);
+  --acme-gradient-brand: linear-gradient(135deg, var(--acme-color-soft) 0%, var(--acme-color-brand) 100%);
+  --acme-gradient-sun: conic-gradient(from 90deg at 50% 50%, var(--acme-color-soft) 0%, var(--acme-color-brand) 100%);
+}
+
+.acme-hero {
+  background-image: var(--acme-gradient-brand);
+}
+```
+
+The shape and place rules are checked: a `shape` only on `radial`, an `angle` not on `radial`, a `position` not on `linear`, at least two stops, positions from 0 to 1 and not decreasing.
 
 <!-- level: advanced personas=5,6 -->
 ## Brands
@@ -468,6 +538,30 @@ export default {
 
 ```txt
 theme.ts: error[shape.pattern] effects.zIndex.modal: "top" is a string: this slot takes a whole number; write a whole number (10)
+```
+
+### A literal colour in a shadow
+
+```ts theme fails
+export default {
+  effects: { shadow: { md: { offsetY: 2, blur: 4, color: "#000" } } },
+};
+```
+
+```txt
+theme.ts: error[shape.wrong-form] effects.shadow.md.color: "#000" is a literal colour in a structured field; give it a token (colors.ink: "#000") and write ref("colors.ink"), or use transparent, currentColor
+```
+
+### An opacity above 1
+
+```ts theme fails
+export default {
+  effects: { opacity: { strong: 1.5 } },
+};
+```
+
+```txt
+theme.ts: error[shape.out-of-range] effects.opacity.strong: opacity of 1.5 is outside 0–1; write a number from 0 to 1
 ```
 
 ## Next steps

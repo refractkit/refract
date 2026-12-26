@@ -40,7 +40,9 @@ export default {
 </div>
 ```
 
-`card: {}` declares a container named `card` that takes the shared sizes. A part becomes that container with `container: true` (it takes the name of its component), and another part reads it with a key in `at`: `"@card/md"` holds from `md` up, when the card is at least 440 px wide. A container does not size itself to its content, so give it a width, or put it in a parent that does.
+A part becomes a container with `container: true`: it is named after its component (`card`) and takes the shared `$sizes`, with no entry of its own. Write `card: {}` (or `card: { sizes }`) only to give it sizes or a `type` of its own, or to use the `cq-` class without a part. Another part reads the container with a key in `at`: `"@card/md"` holds from `md` up, when the card is at least 440 px wide. A container does not size itself to its content, so give it a width, or put it in a parent that does.
+
+> **Good to know:** A container query lifts the browser floor the build reports to Safari 16 (Chrome and Firefox already read it).
 
 ```css output
 .acme-cq-card {

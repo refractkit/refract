@@ -51,12 +51,14 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 
 > **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it.
 
+> **Good to know:** A width query is written as a range (`width >= 768px`), which lifts the browser floor the build reports to Safari 16.4 (Chrome 111 and Firefox 113 already read it). `refract check` prints the floor, and so does every build.
+
 ## At a glance
 
 | You write | You get | Level |
 | --- | --- | --- |
 | `breakpoints: true`, `{ sm: 600, md: 768 }`, `"36rem"`, `queryUnit` | [the standard widths, widths of your own, length strings and queries in em](#the-widths) | Start |
-| `at: { md: … }`, `at: { "700px": … }`, `{ max: "md" }`, `{ only }`, `{ min, max }`, `$responsive: true` | [a part that changes from a width up, below one, in a band, and an axis set per width](#a-part-at-a-width) | Start |
+| `at: { md: … }`, `at: { "700px": … }`, `"max-md"`, `{ max: "md" }`, `{ only }`, `{ min, max }`, `$responsive: true` | [a part that changes from a width up, below one, in a band, and an axis set per width](#a-part-at-a-width) | Start |
 | `container`, `columns`, `at` on a token | [a container, column spans and tokens that follow the widths](#layout-and-tokens-at-a-width) | Generated |
 | the manifest | [the widths in a script](#the-widths-in-a-script-and-other-tools) | Advanced |
 
@@ -73,7 +75,7 @@ A breakpoint is a minimum width, and it is a name you pick.
 
 ### Declare your own widths
 
-Write a name and a width in px for each. A name is letters, digits, `-` and `_`. Refract orders them by width, not by the order you wrote them, and a name that something else in the theme already uses, such as the state `hover`, is an error. Declaring `breakpoints` replaces the standard set, so a name outside your list is an error too.
+Write a name and a width in px for each. A name is letters, digits, `-` and `_`, and does not look like a width (`"700px"`). Refract orders them by width, not by the order you wrote them, and a name that something else in the theme already uses, such as the state `hover`, is an error, as are two names with one width and a width of 0 (`build.breakpoint-zero` warns). Declaring `breakpoints` replaces the standard set, so a name outside your list is an error too.
 
 Each entry prints a `@media (width >= …px)` rule like the one in the Quick start, in the order of the widths. For `breakpoints: { sm: 600, md: 768, lg: 1024 }` a part with `at: { md: … , lg: … }` prints one rule at 768px and one at 1024px.
 
@@ -117,7 +119,7 @@ export default {
 
 ### Change a rule below a width
 
-A name is a minimum, so a rule for small screens is written `{ max }`: below that width. `{ max: "md" }` is below 768 px and `"md"` begins at 768 px, so no width matches both and they never overlap.
+A name is a minimum, so a rule for small screens is written `{ max }`: below that width. `{ max: "md" }` is below 768 px and `"md"` begins at 768 px, so no width matches both and they never overlap. In an `at` group the short forms are the keys `"max-md"` and `"max-[700px]"` (a literal width in brackets): `at: { "max-md": { css: { … } } }` prints `@media (width < 768px)`.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -152,7 +154,7 @@ export default {
 
 ### Limit a rule to one band or a range
 
-`{ only: "sm" }` is `sm` up to the next breakpoint. `{ min: "md", max: "lg" }` is a range from one breakpoint up to but not including another. A narrower range wins over a wider one it sits inside. Two ranges that cross (a name, which is a minimum, against a `max`) and set the same property are an error, and the message names the entry to add (see [Common mistakes](#common-mistakes)).
+`{ only: "sm" }` is `sm` up to the next breakpoint. `{ min: "md", max: "lg" }` is a range from one breakpoint up to but not including another. A range may use a literal bound too, `{ min: "700px", max: "lg" }`. A narrower range wins over a wider one it sits inside. Two ranges that cross (a name, which is a minimum, against a `max`) and set the same property are an error, and the message names the entry to add (see [Common mistakes](#common-mistakes)).
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -294,6 +296,31 @@ The rules from `md` up, the first two:
 
 A token takes an `at` map too. `gutters: { base: 16, at: { md: 24 } }` prints a `@media (width >= 768px)` block after the token's default, so `--acme-gutter` is 24px from `md` up (`when: [{ if: { at: "md" }, value: 24 }]` is the long form): `breakpoints: { md: 768 }, layout: { gutters: { base: 16, at: { md: 24 } } }` prints `--acme-gutter: 16px` on `:root` and `24px` inside `@media (width >= 768px)`.
 
+A token's `at` key is a breakpoint name, never a literal width: `at: { "700px": 24 }` on a token is an error (`name.invalid`), so declare the width as a name first (a literal width is for a part). To change a token below a width, or in a band, write the long form with a range, the same `at` conditions a part takes:
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  layout: { gutters: { base: 24, when: [{ if: { at: { max: "md" } }, value: 12 }] } },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-gutter: 24px;
+}
+
+@media (width < 768px) {
+  :root {
+    --acme-gutter: 12px;
+  }
+}
+```
+
+Two entries whose widths overlap, with neither inside the other, are an error (`build.token-width-tie`), and a group with `at` and no `base` is one too (`build.token-base-missing`).
+
 A mode's own value holds at every width; a mode value that changes by width writes its own `at`. Combinations follow the same rule: a token that depends on two modes (or on a brand and a mode) has the value of each combination at each width, so `compact` with `dark` gets the combination's own cell if it writes one, else the single-mode cell, whatever the attributes' elements (both on one element or split across `html` and a `div`).
 
 > **Not built yet:** Utilities across widths, `utilities: { spacing: { at: ["md", "lg"] } }` (classes such as `md:p-lg`): the build warns and skips the `utilities` key. The `md:` prefix of [`apply`](../start/first-hour.md#widths-the-standard-set-and-md) works today.
@@ -379,6 +406,18 @@ export default {
 
 ```txt
 theme.ts: error[cascade.overlap] components.banner.when[0]: md and max-lg (components.banner.when[1]) both set gap on banner.root to different values, and neither sorts after the other; add the entry only-md setting gap, or set gap in only one of them (also: components.banner.when[1])
+```
+
+### Two names for one width
+
+```ts theme fails
+export default {
+  breakpoints: { md: 768, tablet: 768 },
+};
+```
+
+```txt
+theme.ts: error[name.clash] breakpoints.tablet: breakpoints "md" and "tablet" have the same width (768px); give each its own width, or remove "tablet"
 ```
 
 ## Next steps

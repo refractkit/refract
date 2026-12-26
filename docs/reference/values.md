@@ -1006,6 +1006,214 @@ Keys: `refract import --with`.
 The kind is the name of an installed importer package; the command names the installed ones when yours is not one of them.
 <!-- /values-docs -->
 
+## The `apply` words
+
+`apply` on a part writes utility words, as in `apply: "p-sm rounded-md shadow-md text-brand"` ([Utilities](../theme/utilities.md)). The tables are written from the library's catalogue, so a word that works is in them and a word that is not (`border-2`, `w-12`, `bg-gradient-x`) is an error that names the closest. A token name after a short is a step or a key of the token's domain (`p-sm`, `border-thick`, `text-brand`); a keyword is only the ones listed. A prefix before a word puts it under a condition: see [Utilities](../theme/utilities.md#write-a-word-under-a-state-or-a-width).
+
+<!-- values-docs: apply -->
+### Words that read a token
+
+A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spacing.sm`), a keyword in the last column, or a value in brackets (`p-[10px]`, `bg-[var(--x)]`).
+
+| Short | CSS property | Reads | Also takes |
+| --- | --- | --- | --- |
+| `overflow-…` | `overflow` | no token: keywords only | `auto`, `hidden`, `clip`, `visible`, `scroll` |
+| `overflow-x-…` | `overflowX` | no token: keywords only | `auto`, `hidden`, `clip`, `visible`, `scroll` |
+| `overflow-y-…` | `overflowY` | no token: keywords only | `auto`, `hidden`, `clip`, `visible`, `scroll` |
+| `cursor-…` | `cursor` | no token: keywords only | `pointer`, `default`, `not-allowed` |
+| `select-…` | `userSelect` | no token: keywords only | `none`, `text`, `all` |
+| `pointer-events-…` | `pointerEvents` | no token: keywords only | `none`, `auto` |
+| `p-…` | `padding` | `layout.spacing` |  |
+| `px-…` | `paddingInline` | `layout.spacing` |  |
+| `py-…` | `paddingBlock` | `layout.spacing` |  |
+| `pt-…` | `paddingTop` | `layout.spacing` |  |
+| `pr-…` | `paddingRight` | `layout.spacing` |  |
+| `pb-…` | `paddingBottom` | `layout.spacing` |  |
+| `pl-…` | `paddingLeft` | `layout.spacing` |  |
+| `ps-…` | `paddingInlineStart` | `layout.spacing` |  |
+| `pe-…` | `paddingInlineEnd` | `layout.spacing` |  |
+| `gap-…` | `gap` | `layout.spacing` |  |
+| `gap-x-…` | `columnGap` | `layout.spacing` |  |
+| `gap-y-…` | `rowGap` | `layout.spacing` |  |
+| `m-…` | `margin` | `layout.spacing` | a leading `-`, `auto` |
+| `mx-…` | `marginInline` | `layout.spacing` | a leading `-`, `auto` |
+| `my-…` | `marginBlock` | `layout.spacing` | a leading `-`, `auto` |
+| `mt-…` | `marginTop` | `layout.spacing` | a leading `-`, `auto` |
+| `mr-…` | `marginRight` | `layout.spacing` | a leading `-`, `auto` |
+| `mb-…` | `marginBottom` | `layout.spacing` | a leading `-`, `auto` |
+| `ml-…` | `marginLeft` | `layout.spacing` | a leading `-`, `auto` |
+| `ms-…` | `marginInlineStart` | `layout.spacing` | a leading `-`, `auto` |
+| `me-…` | `marginInlineEnd` | `layout.spacing` | a leading `-`, `auto` |
+| `inset-…` | `inset` | `layout.spacing` | a leading `-`, `auto` |
+| `inset-x-…` | `insetInline` | `layout.spacing` | a leading `-`, `auto` |
+| `inset-y-…` | `insetBlock` | `layout.spacing` | a leading `-`, `auto` |
+| `top-…` | `top` | `layout.spacing` | a leading `-`, `auto` |
+| `right-…` | `right` | `layout.spacing` | a leading `-`, `auto` |
+| `bottom-…` | `bottom` | `layout.spacing` | a leading `-`, `auto` |
+| `left-…` | `left` | `layout.spacing` | a leading `-`, `auto` |
+| `start-…` | `insetInlineStart` | `layout.spacing` | a leading `-`, `auto` |
+| `end-…` | `insetInlineEnd` | `layout.spacing` | a leading `-`, `auto` |
+| `w-…` | `width` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `auto`, `1-2`, `1-3`, `2-3`, `1-4`, `3-4`, `screen` |
+| `size-…` | `width` and `height` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `auto` |
+| `h-…` | `height` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `auto`, `screen` |
+| `min-w-…` | `minWidth` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `auto`, `screen` |
+| `max-w-…` | `maxWidth` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `none`, `screen` |
+| `min-h-…` | `minHeight` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `auto`, `screen` |
+| `max-h-…` | `maxHeight` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `none`, `screen` |
+| `aspect-…` | `aspectRatio` | `layout.aspectRatio` | `auto`, `square`, `video` |
+| `text-…` | `fontSize` | `typography.fontSize` |  |
+| `font-…` | `fontFamily` | `typography.fontFamily` |  |
+| `font-…` | `fontWeight` | `typography.fontWeight` |  |
+| `leading-…` | `lineHeight` | `typography.lineHeight` |  |
+| `tracking-…` | `letterSpacing` | `typography.letterSpacing` | a leading `-` |
+| `decoration-…` | `textDecorationColor` | `colors` | `current`, `transparent`, `inherit` |
+| `text-…` | `color` | `colors` | `current`, `transparent`, `inherit` |
+| `bg-…` | `backgroundColor` | `colors` | `current`, `transparent`, `inherit` |
+| `fill-…` | `fill` | `colors` | `current`, `transparent`, `inherit` |
+| `stroke-…` | `stroke` | `colors` | `current`, `transparent`, `inherit` |
+| `accent-…` | `accentColor` | `colors` | `current`, `transparent`, `inherit` |
+| `caret-…` | `caretColor` | `colors` | `current`, `transparent`, `inherit` |
+| `border-…` | `borderColor` | `colors` | `current`, `transparent`, `inherit` |
+| `outline-…` | `outlineColor` | `colors` | `current`, `transparent`, `inherit` |
+| `border-…` | `borderWidth` | `borders.width` |  |
+| `border-t-…` | `borderTopWidth` | `borders.width` |  |
+| `border-r-…` | `borderRightWidth` | `borders.width` |  |
+| `border-b-…` | `borderBottomWidth` | `borders.width` |  |
+| `border-l-…` | `borderLeftWidth` | `borders.width` |  |
+| `border-x-…` | `borderInlineWidth` | `borders.width` |  |
+| `border-y-…` | `borderBlockWidth` | `borders.width` |  |
+| `outline-…` | `outlineWidth` | `borders.width` | a bare number (px) |
+| `outline-offset-…` | `outlineOffset` | `borders.offset` | a leading `-`, a bare number (px) |
+| `rounded-…` | `borderRadius` | `borders.radius` | `none`, `full` |
+| `rounded-tl-…` | `borderTopLeftRadius` | `borders.radius` | `none`, `full` |
+| `rounded-t-…` | `borderTopLeftRadius` and `borderTopRightRadius` | `borders.radius` | `none`, `full` |
+| `rounded-l-…` | `borderTopLeftRadius` and `borderBottomLeftRadius` | `borders.radius` | `none`, `full` |
+| `rounded-tr-…` | `borderTopRightRadius` | `borders.radius` | `none`, `full` |
+| `rounded-r-…` | `borderTopRightRadius` and `borderBottomRightRadius` | `borders.radius` | `none`, `full` |
+| `rounded-br-…` | `borderBottomRightRadius` | `borders.radius` | `none`, `full` |
+| `rounded-bl-…` | `borderBottomLeftRadius` | `borders.radius` | `none`, `full` |
+| `rounded-b-…` | `borderBottomLeftRadius` and `borderBottomRightRadius` | `borders.radius` | `none`, `full` |
+| `shadow-…` | `boxShadow` | `effects.shadow` | `none` |
+| `text-shadow-…` | `textShadow` | `effects.shadow` | `none` |
+| `drop-shadow-…` | `filter` | `effects.shadow` |  |
+| `blur-…` | `filter` | `effects.blur` |  |
+| `backdrop-blur-…` | `backdropFilter` | `effects.blur` |  |
+| `opacity-…` | `opacity` | `effects.opacity` |  |
+| `z-…` | `zIndex` | `effects.zIndex` | a leading `-`, `auto` |
+| `duration-…` | `transitionDuration` | `animation.duration` |  |
+| `delay-…` | `transitionDelay` | `animation.delay` |  |
+| `ease-…` | `transitionTimingFunction` | `animation.easing` |  |
+| `animate-…` | `animation` | `animation.animations` | `none` |
+| `transition-…` | `transition` | `animation.transitions` | `none` |
+
+### Words that are one keyword
+
+These words take nothing after them: the word is the whole declaration.
+
+| Word | Prints |
+| --- | --- |
+| `block` | `display`: `block` |
+| `inline-block` | `display`: `inline-block` |
+| `inline` | `display`: `inline` |
+| `flex` | `display`: `flex` |
+| `inline-flex` | `display`: `inline-flex` |
+| `grid` | `display`: `grid` |
+| `inline-grid` | `display`: `inline-grid` |
+| `hidden` | `display`: `none` |
+| `contents` | `display`: `contents` |
+| `static` | `position`: `static` |
+| `relative` | `position`: `relative` |
+| `absolute` | `position`: `absolute` |
+| `fixed` | `position`: `fixed` |
+| `sticky` | `position`: `sticky` |
+| `flex-row` | `flexDirection`: `row` |
+| `flex-col` | `flexDirection`: `column` |
+| `flex-row-reverse` | `flexDirection`: `row-reverse` |
+| `flex-col-reverse` | `flexDirection`: `column-reverse` |
+| `flex-wrap` | `flexWrap`: `wrap` |
+| `flex-nowrap` | `flexWrap`: `nowrap` |
+| `flex-1` | `flex`: `1 1 0%` |
+| `flex-auto` | `flex`: `1 1 auto` |
+| `flex-none` | `flex`: `none` |
+| `grow` | `flexGrow`: `1` |
+| `shrink-0` | `flexShrink`: `0` |
+| `items-start` | `alignItems`: `flex-start` |
+| `items-end` | `alignItems`: `flex-end` |
+| `items-center` | `alignItems`: `center` |
+| `items-baseline` | `alignItems`: `baseline` |
+| `items-stretch` | `alignItems`: `stretch` |
+| `justify-start` | `justifyContent`: `flex-start` |
+| `justify-end` | `justifyContent`: `flex-end` |
+| `justify-center` | `justifyContent`: `center` |
+| `justify-between` | `justifyContent`: `space-between` |
+| `justify-around` | `justifyContent`: `space-around` |
+| `justify-evenly` | `justifyContent`: `space-evenly` |
+| `self-auto` | `alignSelf`: `auto` |
+| `self-start` | `alignSelf`: `flex-start` |
+| `self-end` | `alignSelf`: `flex-end` |
+| `self-center` | `alignSelf`: `center` |
+| `self-stretch` | `alignSelf`: `stretch` |
+| `visible` | `visibility`: `visible` |
+| `invisible` | `visibility`: `hidden` |
+| `collapse` | `visibility`: `collapse` |
+| `object-contain` | `objectFit`: `contain` |
+| `object-cover` | `objectFit`: `cover` |
+| `object-fill` | `objectFit`: `fill` |
+| `object-none` | `objectFit`: `none` |
+| `object-scale-down` | `objectFit`: `scale-down` |
+| `uppercase` | `textTransform`: `uppercase` |
+| `lowercase` | `textTransform`: `lowercase` |
+| `capitalize` | `textTransform`: `capitalize` |
+| `normal-case` | `textTransform`: `none` |
+| `text-left` | `textAlign`: `left` |
+| `text-center` | `textAlign`: `center` |
+| `text-right` | `textAlign`: `right` |
+| `text-start` | `textAlign`: `start` |
+| `text-end` | `textAlign`: `end` |
+| `text-justify` | `textAlign`: `justify` |
+| `italic` | `fontStyle`: `italic` |
+| `not-italic` | `fontStyle`: `normal` |
+| `underline` | `textDecorationLine`: `underline` |
+| `overline` | `textDecorationLine`: `overline` |
+| `line-through` | `textDecorationLine`: `line-through` |
+| `no-underline` | `textDecorationLine`: `none` |
+| `whitespace-normal` | `whiteSpace`: `normal` |
+| `whitespace-nowrap` | `whiteSpace`: `nowrap` |
+| `whitespace-pre` | `whiteSpace`: `pre` |
+| `whitespace-pre-line` | `whiteSpace`: `pre-line` |
+| `whitespace-pre-wrap` | `whiteSpace`: `pre-wrap` |
+| `whitespace-break-spaces` | `whiteSpace`: `break-spaces` |
+| `border-solid` | `borderStyle`: `solid` |
+| `border-dashed` | `borderStyle`: `dashed` |
+| `border-dotted` | `borderStyle`: `dotted` |
+| `border-none` | `borderStyle`: `none` |
+| `outline-solid` | `outlineStyle`: `solid` |
+| `outline-dashed` | `outlineStyle`: `dashed` |
+| `outline-dotted` | `outlineStyle`: `dotted` |
+| `outline-double` | `outlineStyle`: `double` |
+| `outline-none` | `outlineStyle`: `none` |
+<!-- /values-docs -->
+
+## Pseudo-element names
+
+A part's `pseudo` block takes these names and no others, each as `pseudo: { before: { css: { … } } }` ([Components](../theme/components.md#add-a-pseudo-element)). A `before` or `after` block must set `content`, or the build stops with `build.pseudo-content`.
+
+<!-- values-docs: pseudo -->
+| Name | What it styles |
+| --- | --- |
+| `before` | a box before the part's content; it needs `content` |
+| `after` | a box after the part's content; it needs `content` |
+| `placeholder` | the hint text of an empty input |
+| `selection` | the text a visitor has selected |
+| `marker` | the bullet or number of a list item |
+| `backdrop` | the layer behind a dialog or a full-screen element |
+| `file-selector-button` | the button of a file input |
+| `first-line` | the first line of a block of text |
+| `first-letter` | the first letter of a block of text |
+| `range-thumb` | the handle of a range input |
+| `range-track` | the track of a range input |
+<!-- /values-docs -->
+
 ## Next steps
 
 - [Typography](../theme/typography.md): See a scale used, with the steps it makes.
