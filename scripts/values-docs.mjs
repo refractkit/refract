@@ -12,6 +12,8 @@
 // A page holds two generated blocks between markers, each rewritten whole:
 //   <!-- values-docs: index -->    ... <!-- /values-docs -->    one row per key set: the key, its values, a link to its entry
 //   <!-- values-docs: entries -->  ... <!-- /values-docs -->    a `##` per group, a `###` per set (anchors `values-<key path with - for .>`)
+//   <!-- values-docs: pseudo -->   ... <!-- /values-docs -->    the names a `pseudo` block may take
+//   <!-- values-docs: apply -->    ... <!-- /values-docs -->    the `apply` words: every short of the library's catalogue with what it reads, and the words that are one keyword
 // and docs/theme/states.md holds `<!-- values-docs: states -->`: the table of the core states with what each matches.
 //
 //   node scripts/values-docs.mjs [--root <dir>]          rewrite the blocks
@@ -47,7 +49,7 @@ async function loadSources() {
     };
     walk("");
     const load = (p) => import(pathToFileURL(join(out, p)).href);
-    const [subsystems, docs, scale, members, conditions, notYet, adapterMod, conditionMod] = await Promise.all([
+    const [subsystems, docs, scale, members, conditions, notYet, adapterMod, conditionMod, registry, componentGrammar] = await Promise.all([
       load("subsystems/index.js"),
       load("core/schema/values-docs.js"),
       load("core/generators/scale.js"),
@@ -56,10 +58,14 @@ async function loadSources() {
       load("core/messages/not-yet.js"),
       load("core/output/adapter.js"),
       load("core/model/condition.js"),
+      load("core/registry.js"),
+      load("core/grammar/component.js"),
     ]);
     const text = (rel) => readFileSync(join(src, rel), "utf8");
     return {
       RawTheme: subsystems.RawTheme,
+      CATALOGUE: registry.catalogueOf(subsystems.SUBSYSTEMS),
+      PSEUDOS: [...componentGrammar.PSEUDOS],
       VALUE_DOCS: docs.VALUE_DOCS,
       SCALE_RATIOS: scale.SCALE_RATIOS,
       STATES: members.CORE_STATE_MEMBERS,
@@ -328,7 +334,7 @@ export async function buildModel() {
     }
     if (e.name === "--with" && !/--with <kind>/.test(S.cliText.import)) problems.push("values-docs.ts: --with: the import command no longer takes --with <kind>");
   }
-  return { entries, problems, states: S.STATES, ratios: S.SCALE_RATIOS, bind: S.BIND, when: e0(entries) };
+  return { entries, problems, states: S.STATES, ratios: S.SCALE_RATIOS, bind: S.BIND, when: e0(entries), catalogue: S.CATALOGUE, pseudos: S.PSEUDOS };
 }
 
 // ---------------------------------------------------------------------------------------------------- text
@@ -402,12 +408,60 @@ function entryText(e, model) {
   return lines.join("\n");
 }
 
-/** The two generated blocks of the page. */
+/**
+ * The `apply` words, from the library's catalogue (one entry per CSS property: its shorts, the token domains it reads, the keywords it takes), as two tables: the words that read a token
+ * (`p-sm`, `rounded-md`) and the words that are one keyword (`grid`, `items-center`). Nothing is copied by hand: a short added to a subsystem is a row at the next `pnpm docs:values`.
+ */
+function applyBlock(catalogue) {
+  const names = (o) => Object.entries(o ?? {}).map(([k, v]) => (k === v ? k : `${k}=${v}`));
+  const reads = [];
+  const words = [];
+  for (const e of Object.values(catalogue.entries)) {
+    for (const sh of e.shorts) {
+      const kw = Object.keys(sh.keywords ?? {});
+      const extra = [...(e.negative ? ["a leading `-`"] : []), ...(e.bare ? ["a bare number (px)"] : []), ...kw.map(code)].join(", ");
+      reads.push({ owner: e.owner, short: sh.short, props: sh.properties.map((p) => code(p)).join(" and "), reads: sh.domains.length > 0 ? sh.domains.map(code).join(" or ") : "no token: keywords only", extra });
+    }
+    if (e.shorts.length === 0 && e.keywords && Object.keys(e.keywords).length > 0) for (const k of names(e.keywords)) words.push({ owner: e.owner, word: k.split("=")[0], prints: `${code(e.property)}: ${code(k.includes("=") ? k.slice(k.indexOf("=") + 1) : k)}` });
+  }
+  const order = ["core", "layout", "typography", "colors", "borders", "effects", "animation"];
+  const byOwner = (a, b) => order.indexOf(a.owner) - order.indexOf(b.owner);
+  const lines = ["### Words that read a token", "", "A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spacing.sm`), a keyword in the last column, or a value in brackets (`p-[10px]`, `bg-[var(--x)]`).", "", "| Short | CSS property | Reads | Also takes |", "| --- | --- | --- | --- |"];
+  for (const r of reads.sort(byOwner)) lines.push(`| ${code(`${r.short}-…`)} | ${r.props} | ${r.reads} | ${safe(r.extra)} |`);
+  lines.push("", "### Words that are one keyword", "", "These words take nothing after them: the word is the whole declaration.", "", "| Word | Prints |", "| --- | --- |");
+  for (const w of words.sort(byOwner)) lines.push(`| ${code(w.word)} | ${w.prints} |`);
+  return lines.join("\n");
+}
+
+/** What each pseudo-element a `pseudo` block may name styles; a name the library adds has no text here, and the generator says so. */
+const PSEUDO_TEXT = {
+  before: "a box before the part's content; it needs `content`",
+  after: "a box after the part's content; it needs `content`",
+  placeholder: "the hint text of an empty input",
+  selection: "the text a visitor has selected",
+  marker: "the bullet or number of a list item",
+  backdrop: "the layer behind a dialog or a full-screen element",
+  "file-selector-button": "the button of a file input",
+  "first-line": "the first line of a block of text",
+  "first-letter": "the first letter of a block of text",
+};
+
+/** The pseudo-element names of the `pseudo` key, from the library's closed list. */
+function pseudoBlock(names, problems) {
+  for (const n of names) if (!PSEUDO_TEXT[n]) problems.push(`values-docs.mjs: the pseudo-element "${n}" is in the library's list and has no text in PSEUDO_TEXT: add one`);
+  for (const n of Object.keys(PSEUDO_TEXT)) if (!names.includes(n)) problems.push(`values-docs.mjs: PSEUDO_TEXT has "${n}", which the library's list no longer has: remove it`);
+  return ["| Name | What it styles |", "| --- | --- |", ...names.map((n) => `| ${code(n)} | ${safe(PSEUDO_TEXT[n] ?? "")} |`)].join("\n");
+}
+
+/** The generated blocks of the page. */
 export async function buildBlocks() {
   const model = await buildModel();
   const { entries } = model;
   // with a text or a key missing there is nothing true to write: the problems are the output
-  if (model.problems.length > 0) return { index: "", entries: "", states: "", problems: model.problems, entryList: entries };
+  if (model.problems.length > 0) return { index: "", entries: "", states: "", apply: "", pseudo: "", problems: model.problems, entryList: entries };
+  const pseudoProblems = [];
+  const pseudo = pseudoBlock(model.pseudos, pseudoProblems);
+  if (pseudoProblems.length > 0) return { index: "", entries: "", states: "", apply: "", pseudo: "", problems: pseudoProblems, entryList: entries };
   // a list, not a table: the keys are long, and a table of them scrolls sideways on a phone
   const index = [];
   const body = [];
@@ -425,13 +479,13 @@ export async function buildBlocks() {
     }
   }
   const states = ["| State | Matches |", "| --- | --- |", ...Object.entries(model.states).map(([name, sel]) => `| ${code(name)} | ${sel.map(code).join(" or ")} |`)].join("\n");
-  return { index: index.join("\n"), entries: body.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd(), states, problems: model.problems, entryList: entries };
+  return { index: index.join("\n"), entries: body.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd(), states, apply: applyBlock(model.catalogue), pseudo, problems: model.problems, entryList: entries };
 }
 
 // ---------------------------------------------------------------------------------------------------- the page
 
-/** The pages that hold generated blocks, and the blocks each must hold: the Values page its two, the States page the table of core states. */
-const PAGES = { [VALUES_PAGE]: ["index", "entries"], "theme/states.md": ["states"] };
+/** The pages that hold generated blocks, and the blocks each must hold: the Values page its four (the `apply` words and the pseudo-element names last), the States page the table of core states. */
+const PAGES = { [VALUES_PAGE]: ["index", "entries", "apply", "pseudo"], "theme/states.md": ["states"] };
 const MARKER = /(<!-- values-docs: ([a-z]+) -->)\n([\s\S]*?)\n?(<!-- \/values-docs -->)/g;
 const lineOf = (text, chunk) => text.slice(0, text.indexOf(chunk)).split("\n").length;
 

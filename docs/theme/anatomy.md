@@ -42,7 +42,10 @@ This is the file `npx @refractkit/core init` writes, in the examples' app `acme-
 | --- | --- | --- |
 | `colors`, `typography`, `layout`, `breakpoints`, `components`, `brands` … | [every key, and the page that teaches it](#the-key-for-the-job) | Start |
 | `ref("colors.brand")` | [one value that reads another](#one-value-reads-another), and [the name of every variable](#variable-names) | Start |
-| `rootSize`, `queryUnit`, `extends`, `external`, `format` | [settings that change how the file is read](#settings) | Advanced |
+| `brandHover`, `"a-b"`, `default` | [the rules for a name](#names): characters, kebab-case, reserved words | Start |
+| `ref()`, `tokens`, `{ var }`, `[light, dark]` | [every form a value takes](#the-forms-of-a-value), in TypeScript and in JSON | Start |
+| `theme.json`, `"{colors.brand}"` | [what changes in a JSON theme](#a-theme-in-json) | Team |
+| `rootSize`, `queryUnit`, `extends`, `external`, `format`, `$schema`, `$description` | [settings that change how the file is read](#settings) | Advanced |
 
 <!-- level: start personas=1 -->
 ## The key for the job
@@ -113,19 +116,103 @@ The button reads four tokens, and prints them as variables, so a change to the b
 ## Variable names
 
 <a id="rule-variable-names"></a>
-A variable's name is `--<prefix>-<kind>-<rest>`, where the kind is the one Tailwind v4 uses for the same thing (`color`, `font`, `text`, `spacing`, `radius`), not the theme key's name, and the path below it follows in kebab case. A name you cannot derive from the table is in `npx refract check --list=variables` (it lists every variable the build printed, with the token it comes from). For example:
+A variable's name is `--<prefix>-<kind>-<rest>`, where the kind is the one Tailwind v4 uses for the same thing (`color`, `font`, `text`, `spacing`, `radius`), not the theme key's name, and the path below it follows in kebab case. The table has the keys a beginner meets.
 
 | In `theme.ts` | Prints | Rule |
 | --- | --- | --- |
 | `colors.brand` | `--acme-color-brand` | `colors` is `color`; a shade adds its label (`--acme-color-brand-700`) |
 | `typography.fontFamily` | `--acme-font` | the family has no step |
-| `typography.fontSize` (the base) | `--acme-text` | `fontSize` is `text` |
-| `typography.fontSize.lg` (a step) | `--acme-text-lg` | the step name follows |
-| `layout.spacing` (the base) | `--acme-spacing` | |
-| `layout.spacing.md` (a step) | `--acme-spacing-md` | |
+| `typography.fontSize` (the base) | `--acme-text` | `fontSize` is `text`; a step follows (`--acme-text-lg`) |
+| `typography.lineHeight.tight` | `--acme-leading-tight` | `lineHeight` is `leading`, `letterSpacing` is `tracking` |
+| `layout.spacing` (the base) | `--acme-spacing` | a step follows (`--acme-spacing-md`) |
+| `borders.radius.sm` | `--acme-radius-sm` | `borders.offset` is `outline-offset`, `effects.zIndex` is `z` |
+| `animation.easing.out` | `--acme-ease-out` | `easing` is `ease`, `animations` is `animate` |
 | `components.card.parts.header` | class `acme-card-header` | `<prefix>-<component>-<part>`; the `root` part is just `acme-card` |
 | `components.card.axes.tone` | attribute `data-acme-card-tone` | `data-<prefix>-<component>-<axis>`, its values as written: `<article class="acme-card" data-acme-card-tone="muted">` |
 
+The other keys follow the same pattern, a kind and the path in kebab case. `npx refract check --list=variables` lists every name a build printed, with the token each comes from.
+
+<!-- level: start personas=1 -->
+## Names
+
+A name you choose (a colour, a step, a component, an axis, a mode) is letters, digits, `-` and `_`, starting with a letter or a digit, with no dot. It prints in kebab case, so the TypeScript spelling `brandHover` becomes `brand-hover`. A path inside a string is the only place a dot belongs: `"colors.brand"`.
+
+### Keep two names apart
+
+<a id="rule-names-clash"></a>
+Two names that print the same are a clash: `colors.brandHover` and the child `colors.brand.hover` both print `--acme-color-brand-hover`, and the build stops on the second. A name with a dot is refused (`name.invalid`), and so is a breakpoint named like a width (`"700px"`).
+
+### Avoid the reserved words
+
+<a id="rule-names-reserved"></a>
+Some words are keys of the grammar, so they cannot be names where a key could be read as one:
+
+| Where | Examples |
+| --- | --- |
+| a token or a child in any domain | `base`, `default`, `modes`, `when`, `at`, `scale`, and the value keys `ref`, `join`, `var`, `local`, `literal` |
+| a colour token | `palette`, `step`, `harmony`; a child named `on` is the text colour |
+| an axis of a component | `theme`, `as`, `className`, `style`, `children`, `ref`, `key` (props of a component's helper) |
+| a mode | `brand` (the generated brand mode) |
+
+`name.reserved` lists every word the place keeps and says what to write instead (`colors.text`, `layout.spacing.md`).
+
+<!-- level: start personas=1 -->
+## The forms of a value
+
+A value is one of these. The same value is a different string in a JSON theme (next section).
+
+| Form | You write | It prints |
+| --- | --- | --- |
+| a literal | `"#166534"`, `16`, `"0.5rem"` | the value; a number gets its unit |
+| a reference | `ref("colors.brand")` | `var(--acme-color-brand)` |
+| a function over a reference | `alpha("colors.brand", 0.1)` | a value the build works out ([Functions](../reference/functions.md)) |
+| text with references | ``tokens`calc(-1 * ${ref("layout.spacing.sm")})` `` | `calc(-1 * var(--acme-spacing-sm))` |
+| another system's variable | `{ var: "--os-accent", fallback: "#00f" }` | `var(--os-accent, #00f)` |
+| a variable the parent theme prints | `{ external: "colors.brand" }` | `var(--host-color-brand)` ([Child themes](child-themes.md#read-another-systems-variables)) |
+| text printed as written | `{ literal: "1px solid" }` | `1px solid` |
+| light and dark | `["#fff", "#111"]` | one value per mode ([Modes](modes.md)) |
+| a component's own variable | `local("gap")` | `var(--acme-card-gap)` ([Components](components.md#share-a-variable-between-the-parts-of-a-component)) |
+
+A literal prints as written, so it cannot hold a token. A string with `var(` in it is an error, `ref.literal-var`, because it would not follow the theme: write the variable as `{ var: "--name" }` inside a `tokens` text, or `ref()` for a token of this theme.
+
+<!-- level: team personas=3,4 -->
+## A theme in JSON
+
+A theme may be `theme.json`. It holds the same keys with four differences:
+
+| In TypeScript | In JSON |
+| --- | --- |
+| `format` may be left out | `"format": 2` is required |
+| `ref("colors.brand")` | the string `"{colors.brand}"`; the same string in TypeScript is an error (`ref.alias-in-ts`) |
+| `alpha(…)`, ``tokens`…` ``, `local(…)`, the condition helpers | their data: `{ "ref": "colors.brand", "modifiers": [{ "alpha": 0.1 }] }`, `{ "join": [ … ] }`, `{ "local": "gap" }`, `{ "state": "hover" }` |
+| `extends: parent` (an import) | `"extends": "./parent.json"`, a path or a package ([Child themes](child-themes.md#name-the-parent-by-path-or-package)) |
+
+```json theme
+{
+  "format": 2,
+  "colors": {
+    "brand": "#166534",
+    "wash": { "ref": "colors.brand", "modifiers": [{ "alpha": 0.1 }] }
+  },
+  "components": {
+    "card": {
+      "css": {
+        "color": "{colors.brand}",
+        "border": { "join": ["1px solid ", { "ref": "colors.brand" }] }
+      }
+    }
+  }
+}
+```
+
+```css output
+.acme-card {
+  color: var(--acme-color-brand);
+  border: 1px solid var(--acme-color-brand);
+}
+```
+
+Without `format` the build stops with `shape.missing-key` and `--fix` adds it. The site shows every example in TS, JS and JSON tabs, and [Functions](../reference/functions.md) gives each function's JSON form. A JSON theme is checked as you type through its `$schema` (see [Settings](#settings)).
 
 <!-- level: advanced personas=5,6 -->
 ## Settings
@@ -139,8 +226,32 @@ Settings are keys that say how the file is read, not what the design is. `extend
 | `extends` | the parent of a [child theme](child-themes.md), which states only what it changes |
 | `format` | `2`, for a JSON theme |
 | `external` | the prefix of variables another system prints outside this theme, for a value that reads one (`{ external: "colors.surface" }`) |
-| `$schema` | the JSON schema your editor checks a JSON theme against |
-| `$description`, `$extensions` | a note for readers, and data a tool keeps on the theme; neither changes the output |
+| `$schema` | in a JSON theme, the path of the schema your editor checks the theme against, `"$schema": "./node_modules/@refractkit/core/schema/theme.schema.json"`, completing keys and flagging a wrong one before the build does. |
+| `$description`, `$extensions` | notes on the theme, kept in the build's files (below); neither changes the CSS |
+
+### Add a note to a token
+
+`$description` goes on the theme, a domain, a token written as an object, a child, a brand, a component and a container. On a token it is the editor's hover text in `css-data.json` and is kept in the manifest and the raw theme. `$extensions` holds a tool's own data under a key with a dot (`"com.figma": { … }`) and is kept the same way.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: { base: "#166534", $description: "the brand colour", $extensions: { "com.figma": { id: 1 } } } },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-color-brand: oklch(0.4479 0.1083 151.3277);
+}
+```
+
+The note is not in `theme.css`. It is in `css-data.json`, as the hover text of `--acme-color-brand`:
+
+```json
+{ "name": "--acme-color-brand", "description": { "kind": "markdown", "value": "the brand colour\n\n`colors.brand`\n\ndefault: `oklch(0.4479 0.1083 151.3277)`" } }
+```
 
 ## Common mistakes
 
@@ -173,14 +284,43 @@ export default {
 theme.ts: error[ref.unknown-token] components.button.css.color.ref: unknown token "colors.brnad"; did you mean "colors.brand"?
 ```
 
+### A name that prints twice
+
+```ts theme fails
+export default {
+  colors: { brandHover: "#111111", brand: { base: "#222222", hover: "#333333" } },
+};
+```
+
+```txt
+theme.ts: error[name.clash] colors.brand.hover: colors.brandHover (--acme-color-brand-hover) and colors.brand.hover (--acme-color-brand-hover) print the same name; rename one of them: CSS names are kebab-case, so `brandDark` prints as `brand-dark`
+```
+
+### A `var()` in a string
+
+```ts theme fails
+import { ref } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#4c6ef5" },
+  components: { card: { css: { border: "1px solid var(--other)", color: ref("colors.brand") } } },
+};
+```
+
+```txt
+theme.ts: error[ref.literal-var] components.card.css.border: "1px solid var(--other)" is a literal with var(: a literal prints as written, so it would not follow the theme; write the variable as { var: "--name" } inside a join of the text and the parts; a theme token is ref("colors.brand"), a parent theme's is { external: "colors.brand" }
+```
+
 ## Next steps
 
 - [Getting started](../start/getting-started.md): Set the app up and style a button in three steps.
-- [Who is Refract for?](../start/who-is-it-for.md): Which pages and sections fit you, from writing values by hand to publishing a design system.
 - [Colors](colors.md): The first design key: one seed colour for a palette, and light and dark values.
+- [Child themes](child-themes.md): Extend a theme by name or path, in TypeScript or JSON.
 - [Build config](build-config.md): How the theme is printed: the prefix, the output folder, which outputs.
 
 ### Reference
 
 - [CLI › check](../reference/cli.md#refract-check): `refract check --list=variables` lists every variable the build printed, with the token it comes from.
 - [Glossary](../start/glossary.md): Prefix, token, ladder and the other words this page uses.
+- [Who is Refract for?](../start/who-is-it-for.md): Which pages and sections fit you.
+- [Messages](../reference/messages.md): Every code a build prints, with when it appears and the fix.

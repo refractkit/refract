@@ -225,7 +225,7 @@ export default {
 
 ### A seed far from the middle
 
-A ladder is anchored on its 700 shade, so a brand's seed is read as that shade. A seed far from it, such as a pale yellow, squeezes the shades around it, and the build warns and names the fix: tell the ladder which shade the seed is. `{ base, ladder: { anchor: 200 } }` makes the seed `brand-200`, and the shades spread around it.
+A brand's seed takes the shade the theme's seed has: the shade nearest the theme seed's own lightness (700 here, the shade nearest `#6d28d9`), or the `anchor` the theme set. A seed far from the lightness of that shade, such as a pale yellow, squeezes the shades around it, and the build warns and names the fix: tell the ladder which shade the seed is. `{ base, ladder: { anchor: 200 } }` makes the seed `brand-200`, and the shades spread around it.
 
 ```ts theme expect=value.far-seed
 import { ref, contrast } from "@refractkit/core";
@@ -418,7 +418,7 @@ There are three ways to print a brand: in `theme.css` (the default), as an islan
 
 ### Print a brand in its own file
 
-Brands in `theme.css` are cheap to write and cheap to nest, but the main sheet holds every brand, so a new brand rebuilds it, and the build warns above four. Add `route: "island"` to a brand ([Values](../reference/values.md#values-route)) and it becomes an island: it prints into a file of its own, `scopes/<name>.css`, that you load only on the pages that use it. The markup is the same attribute. An island's depth is one plus the islands in its `extends` chain; a deeper one prints in a later layer so it wins, and the build reports the deepest depth.
+Brands in `theme.css` are cheap to write and cheap to nest, but the main sheet holds every brand, so a new brand rebuilds it, and the build warns above four (`build.brand-count`). Add `route: "island"` to a brand ([Values](../reference/values.md#values-route)) and it becomes an island: it prints into a file of its own, `scopes/<name>.css`, that you load only on the pages that use it. The markup is the same attribute. An island that changes nothing (its values equal the theme's) prints no file, and the build warns `build.scope-empty`. An island's depth is one plus the islands in its `extends` chain; a deeper one prints in a later layer so it wins, and the build reports the deepest depth.
 
 ```ts theme
 import { ref } from "@refractkit/core";

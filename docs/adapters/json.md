@@ -25,7 +25,7 @@ What `use` takes: [Values](../reference/values.md#values-adapters-use).
 `refract build` now also writes `theme.json` into `./refract/`. The Theme pages show it too: the JSON tab under each theme example is this file's token part.
 
 <a id="rule-json-prints"></a>
-It prints one file, `theme.json`, in the folder of the build (`refract/`; a second JSON instance goes in the folder its `out` names). It writes no CSS, no helpers and no class names; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([What every build writes](every-build.md)).
+It prints `theme.json` in the folder of the build (`refract/`). A second JSON instance prints into `<name>/` (`refract/j2/theme.json`), or into the folder its `out` names (`refract/data/theme.json`). With `brands: "island"` ([Values](../reference/values.md#values-brands)) each island also gets `scopes/<name>.json` with only the tokens it changes (its keys are `version`, `route`, `name`, `depth`, `rootSize`, `modes` and `tokens`: no `registry` and no `rules`), and a second instance has its own `scopes/`. It writes no CSS, no helpers and no class names; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([What every build writes](every-build.md)).
 
 ## What is in it
 
@@ -58,6 +58,68 @@ A token prints its default value and nothing else (a token with a breakpoint ent
 
 (The file itself is indented one value to a line; the lists are folded here.)
 
+<a id="rule-json-unknown"></a>
+A token whose value the build cannot know (written `{ var }` or `{ external }`) has no value to print. It prints `{ "unknown": "var" }` (or `"external"`, or `"keyword"`) in place of `value`, and the build warns with `adapter.unknowable` naming the token and the instance. A theme that reads a variable owned by another system gets these. To silence the warning, set `messages: { "adapter.unknowable": "off" }` in the config ([Config](../reference/config.md#rule-config-messages)) or write a literal; `skip` is not a way to quiet it, because it leaves out every token of the kind, the known ones too.
+
+<a id="rule-json-brand-mode"></a>
+A brand that switches like a mode (the default) is a mode named `brand`, with the values `default` and the brand names, so with `modes: true` a token a brand changes lists its value per brand:
+
+```json
+"modes": { "theme": { "values": ["light", "dark"], "default": "light" }, "brand": { "values": ["default", "ocean", "forest"], "default": "default" } }
+```
+
+```json
+"values": [{ "value": { "…": "…", "hex": "#0b7285" }, "in": [{ "brand": "ocean" }] }, { "value": { "…": "…", "hex": "#2b8a3e" }, "in": [{ "brand": "forest" }] }]
+```
+
+## Read it from code
+
+<a id="rule-json-read"></a>
+A native app, a build script or a design pipeline reads `theme.json` as plain JSON. A token's value for a combination of modes is the entry of `values` whose `in` holds that combination, else `value`:
+
+<!-- docs-check: skip plain JavaScript run by node, outside the project's theme files -->
+```js
+import theme from "./refract/theme.json" with { type: "json" };
+
+export function tokenAt(path, combo = {}) {
+  const t = theme.tokens[path];
+  const hit = (t.values ?? []).find((v) => v.in.some((c) => Object.entries(c).every(([k, x]) => combo[k] === x)));
+  return (hit ?? t).value;
+}
+
+console.log(tokenAt("colors.surface", { theme: "dark" }).hex); // "#0e1117"
+console.log(tokenAt("colors.surface").hex); // "#ffffff", the default
+```
+
+With `modes: true`, the surface of the Quick start theme (`["#ffffff", "#0e1117"]`) is `{ "value": { …"#ffffff" }, "values": [{ "value": { …"#0e1117" }, "in": [{ "theme": "dark" }] }] }`. The default of each mode is in `modes.<name>.default`. A colour is `{ colorSpace, components, alpha, hex }`, a length `{ value, unit }`; a native app takes `hex` or `components` and the number of `unit`.
+
+<a id="rule-json-rules"></a>
+`rules` is for a tool that wants the styles as data. This sample is the `button` of [the CLI page](../reference/cli.md) (written with `css` and `ref()`). It holds each owner (`components.button`), its parts, and for each part its rules in cascade order: the condition (`{}` for the base, `{ "axis": { "kind": "soft" } }`), its `band` and `order`, and the declarations, each with the property, the value (a literal, or `{ "ref": "layout.spacing.sm" }` for a token) and the `source` path in your theme:
+
+```json
+"rules": {
+  "components.button": {
+    "kind": "component",
+    "parts": {
+      "root": [
+        { "key": "base", "condition": {}, "band": "base", "order": 0, "declarations": [{ "property": "paddingBlock", "value": { "ref": "layout.spacing.sm" }, "source": "components.button.css.paddingBlock" }], "source": "components.button" },
+        { "key": "kind=soft", "condition": { "axis": { "kind": "soft" } }, "band": "base", "order": 1, "declarations": [{ "property": "background", "value": { "ref": "colors.surface" }, "source": "components.button.axes.kind.soft.css.background" }], "source": "components.button.axes.kind.soft" }
+      ]
+    }
+  }
+}
+```
+
+(Trimmed to two rules.) A rule has no class name or selector; the cascade is yours to apply with `band` and `order`.
+
+<a id="rule-json-schema"></a>
+`@refractkit/json/theme.schema.json` is the JSON Schema of the file, theme file and island file alike, for validation in a pipeline or types in a generator.
+
+### What is not in the file
+
+<a id="rule-json-not-yet"></a>
+`minify` and `banner` change nothing: the file is always indented and JSON has no comments.
+
 ## Options
 
 <a id="rule-json-options"></a>
@@ -84,6 +146,11 @@ With `modes: true`, a surface written `["#ffffff", "#0e1117"]` prints its light 
 
 <a id="rule-json-vs-dtcg"></a>
 `theme.json` is Refract's own data: it keeps the registry and the rules, and nothing in it is meant for a design tool. To hand your tokens to Figma or another tool that reads the DTCG standard, use [DTCG](dtcg/export.md). To read a design tool's file back, [DTCG import](dtcg/import.md) has `refract import`.
+
+## Messages
+
+<a id="rule-json-messages"></a>
+The JSON adapter gives [`adapter.unknowable`](../reference/messages.md#adapter.unknowable) (a warning, one per token with a value the build cannot know; [above](#rule-json-unknown)), [`adapter.capability`](../reference/messages.md#adapter.capability) (an error, when the theme has a kind the adapter does not print) and [`adapter.skipped`](../reference/messages.md#adapter.skipped) (a note, when `skip` left something out). The others of the `adapters` list are in [Configure adapters](configure-adapters.md#rule-adapters-messages).
 
 ## Common mistakes
 

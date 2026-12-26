@@ -289,7 +289,7 @@ A state of your own sits in the first band, below `hover`, so a hovered busy but
 
 ### Write a state as an attribute, an ARIA value or a class
 
-A state is a list of ways to be true, and any of them turns it on. A way is an `aria` attribute, a `data` attribute or a `class`. An `aria` object gives a value (`{ sort: "ascending" }` reads `aria-sort="ascending"`), and a `data` name reads a `data-` attribute that is present.
+A state is a list of ways to be true, and any of them turns it on. A way is an `aria` attribute, a `data` attribute, a `class`, or another state, `{ state: "hover" }`, so a name can stand for "hover or keyboard focus". An `aria` object gives a value (`{ sort: "ascending" }` reads `aria-sort="ascending"`), and a `data` name reads a `data-` attribute that is present.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -332,6 +332,50 @@ export default {
 
 .acme-card:where(.is-stale) {
   opacity: var(--acme-opacity-stale);
+}
+```
+
+A way may hold several attributes at once, and then all of them must hold: `{ data: { state: "open", side: "top" } }` is `[data-state="open"][data-side="top"]` (a pair a headless library sets), and `{ aria: ["busy", "live"] }` is `[aria-busy="true"][aria-live="true"]`. Separate members of the list are alternatives: any one turns the state on.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { ink: "#111111", brand: "#6d28d9" },
+  states: {
+    // hover or keyboard focus, named once
+    reached: [{ state: "hover" }, { state: "focusVisible" }],
+    // both attributes of a popover from a headless library
+    shown: [{ data: { state: "open", side: "top" } }],
+  },
+  components: {
+    tip: {
+      css: { color: ref("colors.ink") },
+      states: {
+        reached: { css: { color: ref("colors.brand") } },
+        shown: { css: { fontWeight: 700 } },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+@media (hover: hover) {
+  .acme-tip:where(:hover) {
+    color: var(--acme-color-brand);
+  }
+}
+
+.acme-tip:where(:focus-visible) {
+  color: var(--acme-color-brand);
+}
+```
+
+```css output
+.acme-tip:where([data-state="open"][data-side="top"]) {
+  font-weight: 700;
 }
 ```
 
@@ -434,6 +478,77 @@ export default {
 }
 ```
 
+### Keep a disabled part looking disabled
+
+A disabled control should not keep a look that says it works. When `checked` sets a property that `disabled` does not, a disabled checked control still shows the checked paint, and the build warns where that happens:
+
+```ts theme expect=cascade.disabled-paint
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#6d28d9", grey: "#cccccc", white: "#ffffff" },
+  components: {
+    check: {
+      element: "input",
+      css: { background: ref("colors.white") },
+      states: {
+        checked: { css: { background: ref("colors.brand") } },
+        disabled: { css: { color: ref("colors.grey") } },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```txt
+theme.ts: warning[cascade.disabled-paint] components.check.states.checked: disabled sets color, and checked sets background, which disabled doesn't: a disabled check in checked still shows checked's background; add background to disabled, or the entry checked:disabled setting background
+```
+
+Two warnings of the same kind follow the same fix. `cascade.value-state-paint`: an axis value sets a property outside a state, and the part's state sets it with no entry for that value, so on that state the value shows the part's paint. `cascade.hover-loses`: an entry in the base band sets a property that hover also sets, so hover wins and the entry never shows under hover. Each message names the entry to add.
+
+### Nest a state in a state
+
+Groups nest to any depth. A state may hold `states` and `at` of its own, so "hover, from `md` up" and "hover and keyboard-focused" are written inside the hover state instead of as a `when` entry: `states: { hover: { at: { md: { css } }, states: { focusVisible: { css } } } }` prints `:where(:focus-visible:hover)` and, from `md` up, a rule under both queries. The same condition written two ways (this nested form and a `when` entry, or `at.md.states.hover`) is an error that names the place to merge into (`condition.duplicate`).
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  colors: { ink: "#111111" },
+  layout: { spacing: { sm: 8 } },
+  components: {
+    tip: {
+      css: { color: ref("colors.ink") },
+      states: {
+        hover: {
+          at: { md: { css: { padding: ref("layout.spacing.sm") } } },
+          states: { focusVisible: { css: { outlineWidth: 2 } } },
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+@media (hover: hover) {
+  @media (width >= 768px) {
+    .acme-tip:where(:hover) {
+      padding: var(--acme-spacing-sm);
+    }
+  }
+}
+
+@media (hover: hover) {
+  .acme-tip:where(:focus-visible:hover) {
+    outline-width: 2px;
+  }
+}
+```
+
 ### React to a state inside or above
 
 `has` reads a state of a part inside this one, and `within` reads a state of a part this one sits in. The form dims while something in it is busy, and the card's footer dims while the card is.
@@ -478,6 +593,19 @@ export default {
   opacity: var(--acme-opacity-dim);
 }
 ```
+
+The keys of the two reads:
+
+| Read | Key | Takes |
+| --- | --- | --- |
+| `has` | `part` | the part inside (left out: any descendant) |
+| `has` | `state`, `aria`, `axis` | the state, attribute or choice the part inside holds |
+| `within` | `part` | the part above, required |
+| `within` | `state`, `aria`, `axis`, `has` | the state, attribute, choice or inner read the part above holds |
+| `within` | `depth` | levels up, in a [component that nests](components.md#nest-a-component-in-itself) only |
+| `within` | `disabled` | `true` keeps the read on a disabled element; by default a disabled one is left out |
+
+Neither read takes `data`: declare a state of your own from the attribute and read that.
 
 <!-- level: advanced personas=5,6 -->
 ## Rank and extend core states

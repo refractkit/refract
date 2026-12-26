@@ -142,7 +142,7 @@ What `curve` takes: [Values](../reference/values.md#values-typography-fontSize-s
 <!-- level: start personas=1 -->
 ## Gutters, widths and aspect ratios
 
-A number is px and a string prints as written. An aspect ratio is a string with no unit. The variable names are `--acme-gutter-…`, `--acme-sizes-…` and `--acme-aspect-…`.
+A number is px. A px string follows the slot's unit like a number (a rem slot prints `"24px"` as `1.5rem`), and a string in any other unit, or a function, prints as written. An aspect ratio is a string with no unit. The variable names are `--acme-gutter-…`, `--acme-sizes-…` and `--acme-aspect-…`.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -205,11 +205,11 @@ The first rules of the grid:
 }
 ```
 
-Spans that change at a width, such as `data-acme-col-span-md`, are on the [Breakpoints](breakpoints.md#column-spans-from-a-width) page. The build also makes an `acme-container` class, a centred full-width box, which the Team level shapes.
+An offset moves a column's start the same way: `<div class="acme-col" data-acme-col-span="4" data-acme-col-offset="2">` starts it at the third column (offsets are 0 to 11, and 0 is the start). Spans and offsets that change at a width, such as `data-acme-col-span-md` and `data-acme-col-offset-md`, are on the [Breakpoints](breakpoints.md#column-spans-from-a-width) page. The build also makes an `acme-container` class, a centred full-width box, which the Team level shapes.
 
 Also:
 
-- Columns with a gap: `columns: { size: 12, gap: ref("layout.gutters.md") }`.
+- Columns with a gap: `columns: { size: 12, gap: ref("layout.gutters.md") }`, or a gap for each direction, `gap: { x: 16, y: 8 }`, which prints `column-gap` and `row-gap` on `acme-row`.
 
 <!-- level: team personas=3,4 -->
 ## Roles
@@ -303,6 +303,8 @@ export default {
 Also:
 
 - More container forms: `base` is `"fixed"` (steps through the breakpoint widths) or `"fluid"` (full width up to `maxWidth`) ([Values](../reference/values.md#values-layout-container-base)), `maxWidth: "none"` lifts a cap, and `direction` (`"row"` or `"column"`), `align` and `justify` make a flex bar.
+- <a id="rule-container-max-width"></a>A fluid container's `maxWidth` is a token, any length, `none` or a breakpoint name; any other word is an error that names the declared breakpoints (`build.structure-max-width`). A `fixed` container's is a breakpoint name or a px number (`maxWidth: "xl"`, `1200`), never a token: `maxWidth: ref("layout.sizes.page")` on a fixed container is an error (`build.structure-max-width`). A name that is both a breakpoint and a `sizes` step is refused for the same reason.
+- A container that changes at a width: `when: [{ if: { at: "md" }, inset: 32 }]` prints a media rule that sets the inset from `md` up. A `when` entry cannot change a fixed container's `maxWidth`.
 
 <!-- level: team personas=3,4 -->
 ## Build stacks and grids
@@ -354,6 +356,26 @@ export default {
 }
 ```
 
+The keys of a stack and a grid, and the property each prints:
+
+| Stack key | Prints |
+| --- | --- |
+| `direction` | `flex-direction` (`"row"`, `"column"`; the default is a column) |
+| `gap` | `gap`, a `ref()` or a length |
+| `align`, `justify` | `align-items`, `justify-content` |
+| `wrap` | `flex-wrap` (a CSS word: `"wrap"`, `"nowrap"`, `"wrap-reverse"`) |
+| `inline` | `true` makes it `display: inline-flex` |
+
+| Grid key | Prints |
+| --- | --- |
+| `templateColumns`, `templateRows` | `grid-template-columns`, `grid-template-rows` |
+| `autoColumns`, `autoRows` | `grid-auto-columns`, `grid-auto-rows` |
+| `gap` | `gap` |
+| `justifyItems`, `alignItems` | `justify-items`, `align-items` |
+| `justifyContent`, `alignContent` | `justify-content`, `align-content` |
+
+A `gap` is a `ref()` to a step, a number (px) or a length string.
+
 Also:
 
 - A stack or grid that changes at a width: its `when: [{ if: { at: "md" }, direction: "row" }]` entry (see [Breakpoints](breakpoints.md)).
@@ -365,7 +387,7 @@ Change the unit the lengths print in, re-value them under a mode, or give a bran
 
 ### Units
 
-A layout length prints in px. A slot's `unit` is `"px"` or `"rem"` ([Values](../reference/values.md#values-typography-fontSize-unit)); a slot with `unit: "rem"` prints rem, divided by `rootSize`, which says what `1rem` is on your page: a page whose `html` is 62.5% has `rootSize: 10`, and 16 prints as `1.6rem`. A slot with no unit stays px.
+A layout length prints in px. A slot's `unit` is `"px"` or `"rem"` ([Values](../reference/values.md#values-typography-fontSize-unit)); a slot with `unit: "rem"` prints rem, divided by `rootSize`, which says what `1rem` is on your page: a page whose `html` is 62.5% has `rootSize: 10`, and 16 prints as `1.6rem`. A slot with no unit stays px. A string in px follows the slot's unit like a number: in this rem slot `"24px"` prints `2.4rem`, while `"1rem"`, `"50%"` and `calc()` print as written.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -422,7 +444,7 @@ The rule for the compact values. The `--acme-density-…` lines are [mode switch
 }
 ```
 
-Set `data-acme-density="compact"` on any element to use the compact values there.
+Set `data-acme-density="compact"` on any element to use the compact values there. Under a mode or a brand a factor scale takes new factors (`scale: { md: 3 }`) or a new `base`, never a ratio, and never a new step.
 
 ### Give brands their own rhythm
 
@@ -486,6 +508,33 @@ export default {
 
 ```txt
 theme.ts: error[shape.no-branch] layout.columns: expected a column count (12) or { size, gap? }, got "twelve"; write a column count (12) or { size, gap? }
+```
+
+### A fixed container that reads a token
+
+```ts theme fails
+import { ref } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  layout: { sizes: { page: 900 }, container: { base: "fixed", maxWidth: ref("layout.sizes.page") } },
+};
+```
+
+```txt
+theme.ts: error[build.structure-max-width] layout.container.maxWidth: a fixed container's maxWidth is a breakpoint name or a px width (900, "900px"), not a token; write a breakpoint name or a px width, or make the container "fluid" (it takes a token or any length)
+```
+
+### A ratio over a scale of factors
+
+```ts theme fails
+export default {
+  layout: { spacing: { base: 4, scale: { sm: 2, md: 4 }, modes: { density: { compact: { scale: "minor-third" } } } } },
+};
+```
+
+```txt
+theme.ts: error[merge.ratio-over-factors] layout.spacing.modes.density.compact.scale: a ratio is written over a scale of factors, and a factor map has no ratio: the steps would be dropped; write the full form, scale: { curve: "modular", ratio: …, steps: […] } to change the curve, or { factors: {…} } to change the factors
 ```
 
 ## Next steps

@@ -589,7 +589,7 @@ describe("docs:check page template and previews (step 270)", () => {
 describe("values (step 282)", () => {
   const valuesGen = (root, ...flags) => spawnSync(process.execPath, [join(REPO, "scripts", "values-docs.mjs"), "--root", root, ...flags], { encoding: "utf8" });
   const VALUES_PAGE_SRC = join(REPO, "docs", "reference", "values.md");
-  const MARKS = "# Values\n\n<!-- values-docs: index -->\n<!-- /values-docs -->\n\n<!-- values-docs: entries -->\n<!-- /values-docs -->\n";
+  const MARKS = "# Values\n\n<!-- values-docs: index -->\n<!-- /values-docs -->\n\n<!-- values-docs: entries -->\n<!-- /values-docs -->\n\n<!-- values-docs: apply -->\n<!-- /values-docs -->\n\n<!-- values-docs: pseudo -->\n<!-- /values-docs -->\n";
   /** A temp docs folder with the Values page (empty blocks) and the given pages. */
   const root = (pages = {}, values = MARKS) => {
     const r = mkdtempSync(join(tmpdir(), "values-docs-test-"));
@@ -799,5 +799,33 @@ describe("values (step 282)", () => {
       const linked = run(root({ "theme/page.md": PAGE('Write `unit: "px"` ([Values](../reference/values.md#values-typography-fontSize-unit)).') }, values));
       assert.equal(linked.status, 0, linked.stdout);
     });
+  });
+});
+
+describe("messages page (scripts/messages-docs.mjs)", () => {
+  const gen = (root, ...flags) => spawnSync(process.execPath, [join(REPO, "scripts", "messages-docs.mjs"), "--root", root, ...flags], { encoding: "utf8" });
+  const made = [];
+  after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+  it("the committed page is current, and a changed page is reported as drift", () => {
+    assert.equal(gen(REPO, "--check").status, 0, gen(REPO, "--check").stdout);
+    const r = mkdtempSync(join(tmpdir(), "messages-docs-test-"));
+    made.push(r);
+    cpSync(join(REPO, "docs"), join(r, "docs"), { recursive: true });
+    const page = join(r, "docs", "reference", "messages.md");
+    writeFileSync(page, readFileSync(page, "utf8").replace("| error |", "| warning |"));
+    const x = gen(r, "--check");
+    assert.equal(x.status, 1);
+    assert.match(x.stdout, /messages  the page is not what the registry/);
+  });
+
+  it("a page that does not exist is reported for the code that names it", () => {
+    const r = mkdtempSync(join(tmpdir(), "messages-docs-test-"));
+    made.push(r);
+    cpSync(join(REPO, "docs"), join(r, "docs"), { recursive: true });
+    rmSync(join(r, "docs", "theme", "anatomy.md"));
+    const x = gen(r, "--check");
+    assert.equal(x.status, 1);
+    assert.match(x.stdout, /does not exist/);
   });
 });

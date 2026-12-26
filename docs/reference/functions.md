@@ -1,7 +1,8 @@
 # Functions
 <!-- template: reference -->
+<!-- docs-check: values-ok a state name and an environment name as helper arguments -->
 
-Every function a theme can call, with what it takes, the range of each option, an example, what it prints and how it is written in a JSON theme.
+Every function and helper a theme can call, with what it takes, the range of each option, an example, what it prints and how it is written in a JSON theme.
 
 A function makes a value from another token, so a change to the source reaches every value made from it at the next build. Import the ones you use from `@refractkit/core`; the first argument is a token path, or another function's result.
 
@@ -36,8 +37,11 @@ export default {
 | [`add`](#add) | numbers, lengths | a number or a length | the value plus it |
 | [`pow`](#pow) | numbers | an exponent | the value to that power |
 | [`round`](#round) | numbers, lengths | a step above 0 | the value to the nearest step |
+| [`tokens`](#tokens) | any value | text with `ref()` parts | a value that mixes text and tokens (`calc()`, `color-mix()`) |
+| [`local`](#local) | a component's `css` | a variable's name | a read of the component's own variable |
+| [Condition helpers](#condition-helpers) | `when` and `if` | a state, a width, an axis … | the condition as data, checked by your editor |
 
-The functions chain: the result of one is the source of the next, as in the example, and they run in the order written. A value out of its range stops the build with a message that names the key and the range (`shape.out-of-range`). In a JSON theme each function is an entry of `modifiers`, as each entry below shows.
+The functions chain: the result of one is the source of the next, as in the example, and they run in the order written. A value out of its range stops the build with a message that names the key and the range (`shape.out-of-range`). In a JSON theme each function is an entry of `modifiers`, as each entry below shows. `tokens`, `local` and the condition helpers are not chained: they build a value or a condition, and each has its own JSON form.
 
 ## Find a function by task
 
@@ -52,6 +56,9 @@ The functions chain: the result of one is the source of the next, as in the exam
 | add to a number or a length | `add` | [`add`](#add) |
 | raise a number to a power (a scale of opacities) | `pow` | [`pow`](#pow) |
 | snap a value to a grid step | `round` | [`round`](#round) |
+| mix a colour with `color-mix()`, or put a token inside `calc()` | `tokens` | [`tokens`](#tokens) |
+| read a variable of the component in its own `css` | `local` | [`local`](#local) |
+| write a condition with names your editor completes | `state`, `at`, `axis` … | [Condition helpers](#condition-helpers) |
 
 ## `ref`
 
@@ -102,7 +109,7 @@ alpha(source, opacity)
 | Argument | Takes | Range |
 | --- | --- | --- |
 | `source` | a colour token, or another function's result | |
-| `opacity` | a number only; a reference is not read here | 0 (clear) to 1 (opaque) |
+| `opacity` | a number, or a `ref()` to an opacity token | 0 (clear) to 1 (opaque) |
 
 ```ts theme
 import { alpha } from "@refractkit/core";
@@ -127,6 +134,8 @@ export default {
 "overlay": { "ref": "colors.ink", "modifiers": [{ "alpha": 0.5 }] }
 ```
 
+To keep the opacity in one place, read it from a token: `alpha("colors.ink", ref("effects.opacity.mid"))` prints the same line while `effects.opacity.mid` is `0.5`, and a change to that token reaches every colour made from it. `shift` reads a number token the same way. `adjust` takes plain numbers only.
+
 ## `shift`
 
 Moves the lightness of a colour by points on the 0 to 100 scale, a positive number lighter and a negative one darker. Chroma and hue stay.
@@ -138,7 +147,7 @@ shift(source, points)
 | Argument | Takes | Range |
 | --- | --- | --- |
 | `source` | a colour token, or another function's result | |
-| `points` | a number only; a reference is not read here | -100 to 100; the result stops at 0 (black) and 100 (white) |
+| `points` | a number, or a `ref()` to a number token | -100 to 100; the result stops at 0 (black) and 100 (white) |
 
 ```ts theme
 import { shift } from "@refractkit/core";
@@ -309,7 +318,7 @@ multiply(source, factor)
 | Argument | Takes |
 | --- | --- |
 | `source` | a number or a length token, or another function's result |
-| `factor` | a number; on a number token also a `ref()` to a token of the same kind. A length takes a plain number |
+| `factor` | a number, or a `ref()` to a number token (also on a length) |
 
 ```ts theme
 import { multiply } from "@refractkit/core";
@@ -357,7 +366,7 @@ add(source, term)
 | `source` | a number or a length token, or another function's result |
 | `term` | a number for a number token, a length string (`"2rem"`) for a length, or a `ref()` to a token of the same kind |
 
-> **Warning:** Add a length to a length written with its unit, `"4px"`. A bare number added to a length, `add("layout.sizes.card", 4)`, builds but prints `calc(… + 4)`, which is not valid CSS and is dropped by the browser.
+> **Warning:** Add a length to a length written with its unit, `"4px"`. A bare number added to a length, `add("layout.sizes.card", 4)`, is an error (`value.function-kind`) and nothing is written.
 
 ```ts theme
 import { add } from "@refractkit/core";
@@ -474,6 +483,124 @@ export default {
 The four number functions print as CSS the browser calculates, so a change to the source still reaches the result.
 
 > **Note:** `round()` and `pow()` are newer than `calc()`: a build that uses them lifts the browser floor it reports (`refract check` prints it).
+
+## `tokens`
+
+Writes a value that is part text and part tokens, where a plain string cannot hold a token: a `color-mix()` over a palette colour, or a `calc()` over a spacing step. Each `${…}` is a `ref()` (or an `{ external }` or `{ var }`); the text around it prints as written, and the result still follows the tokens it reads.
+
+```txt
+tokens`text ${ref("path")} text`
+```
+
+```ts theme
+import { ref, tokens } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    brand: "#6d28d9",
+    soft: tokens`color-mix(in oklch, ${ref("colors.brand")}, white)`, // a colour made by the browser
+  },
+  layout: { spacing: { sm: 8 } },
+  components: {
+    card: { css: { marginInlineStart: tokens`calc(-1 * ${ref("layout.spacing.sm")})` } },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-color-brand: oklch(0.4907 0.2412 292.5809);
+  --acme-color-soft: color-mix(in oklch, var(--acme-color-brand), white);
+  --acme-spacing-sm: 8px;
+}
+```
+
+A colour written this way is read by the browser, not by the build, so the build cannot judge its contrast: `contrast` over it leaves the token out with `css.no-form`. `alpha` and `shift` over it are printed as relative colours, which raise the browser floor. In a JSON theme the same value is a `join`: `{ "join": ["color-mix(in oklch, ", { "ref": "colors.brand" }, ", white)"] }`. A string with `var(` in it is not a way to do this: it is an error, `ref.literal-var` ([Messages](messages.md#ref.literal-var)).
+
+## `local`
+
+Reads a variable the component sets in a part's `vars`. It is written inside a component's `css` (and in a `tokens` text there); anywhere else it is an error (`value.local-place`); a name that no part of the component sets is `ref.local-unset`.
+
+```txt
+local(name)
+```
+
+| Argument | Takes |
+| --- | --- |
+| `name` | the key of a `vars` entry of the same component (`"gap"`) |
+
+```ts theme
+import { local } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  components: {
+    stack: {
+      parts: {
+        root: { vars: { gap: "12px" }, css: { display: "grid", gap: local("gap") } },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+.acme-stack {
+  --acme-stack-gap: 12px;
+  display: grid;
+  gap: var(--acme-stack-gap);
+}
+```
+
+In JSON the read is `{ "local": "gap" }`. [Components](../theme/components.md#share-a-variable-between-the-parts-of-a-component) teaches variables.
+
+## Condition helpers
+
+`state`, `aria`, `axis`, `mode`, `at`, `env`, `has`, `within` and `and` build the condition of a `when` entry as the plain data it would be in JSON, with names your editor completes. They change no output: a helper's result is the object you could have written.
+
+| Helper | Gives | JSON |
+| --- | --- | --- |
+| `state("hover")` | a core state or one of your own | `{ "state": "hover" }` |
+| `aria("busy")` | an `aria-` attribute (a name, a list or name to value) | `{ "aria": "busy" }` |
+| `axis({ tone: "bold" })` | a value of a component's axis | `{ "axis": { "tone": "bold" } }` |
+| `mode({ theme: "dark" })` | a value of a mode | `{ "mode": { "theme": "dark" } }` |
+| `at("md")` or `at({ max: "md" })` | a width: a breakpoint name or a range | `{ "at": "md" }` |
+| `env("print")` | an environment condition | `{ "env": "print" }` |
+| `has("icon", { state: "hover" })` | a part inside this one | `{ "has": { "part": "icon", "state": "hover" } }` |
+| `within("root", { state: "hover" }, { depth: 1 })` | a part this one is inside; options `depth`, `disabled` | `{ "within": { "part": "root", "state": "hover", "depth": 1 } }` |
+| `and(a, b)` | several conditions as one | the keys of all of them in one object |
+
+`has` and `within` take the part first, then the condition, then (for `within`) the options: `within({ part, state })` is wrong, because the part is not a key of the condition here. `and` joins the same key where both can hold (two states become a list) and throws where they cannot (two different widths).
+
+```ts theme
+import { and, at, ref, state } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#6d28d9" },
+  breakpoints: { md: 768 },
+  components: {
+    link: {
+      when: [{ if: and(state("hover"), at({ max: "md" })), css: { color: ref("colors.brand") } }],
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+@layer refract.interactive.parts {
+  @media (hover: hover) {
+    @media (width < 768px) {
+      .acme-link:where(:hover) {
+        color: var(--acme-color-brand);
+      }
+    }
+  }
+}
+```
+
+[States](../theme/states.md#style-two-states-together) and [Components](../theme/components.md#read-a-part-inside-or-above) teach each condition.
 
 ## Common mistakes
 

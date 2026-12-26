@@ -28,11 +28,17 @@ One file is written outside the folder: `theme.tokens.d.ts`, the types of the th
 
 <a id="rule-file-package"></a>
 <a id="rule-file-package-json"></a>
-`package.json`: written whenever the build writes `.js` files. It is `{ "type": "module" }`, so Node reads them as modules and prints no `MODULE_TYPELESS_PACKAGE_JSON` warning. With `link` or `package` set in the config it is the whole package.json of the package the folder is. A `package.json` that is already there and is not in `.refract-files` is yours: the build leaves it and prints a note when it lacks `"type": "module"`.
+`package.json`: written whenever the build writes `.js` files. It is `{ "type": "module" }`, so Node reads them as modules and prints no `MODULE_TYPELESS_PACKAGE_JSON` warning. With `link` or `package` set in the config the package is written to a folder of its own, `<out>/manifest/`, with a whole package.json; the task is [Ship the output as a package](ship-a-package.md). A `package.json` that is already there and is not in `.refract-files` is yours: the build leaves it and prints a note when it lacks `"type": "module"`.
 
 <a id="rule-file-diagnostics"></a>
-`diagnostics.json`: what the contract leaves out: the rules each part and token owner has (`rules`), and the parts, axis
-values and utilities that have none (`noRules`). It holds no selectors. It is for tools and is not an export.
+`diagnostics.json`: what the contract leaves out. It is for tools and is not an export; its schema is in [the schemas](#rule-file-schemas). Four keys:
+
+| Key | Holds |
+| --- | --- |
+| `diagnostics` | the format version, `1` |
+| `rules` | the rules each part and token owner has, with their conditions and sources |
+| `noRules` | the parts, axis values and utilities that have none |
+| `size` | what `budget` reads, in `size.instances.<name>` for each adapter instance: `files`, `layers` and `components` (bytes and rules of each), a `total`, and `tokens`, one entry per token block (`{ "file": "theme.css", "selector": ":root", "declarations": 21, "raw": 1016 }`); `alternatives` and `goal6` beside it are the build's own checks |
 
 <a id="rule-file-ledger"></a>
 `.refract-files`: the list of the files the last build wrote, one path a line.
@@ -134,6 +140,9 @@ shape as a part: `anchor`, `className`, `attributes`, `axes`.
 "kind": "color" }`. A token that prints no variable has `"variable": null`; one the tokens trim left out of every sheet keeps its name and has `"trimmed": true`: no sheet declares it. The variable name is the same in every build,
 whatever adapters are configured.
 
+<a id="rule-manifest-trim"></a>
+The manifest lists every token's name whether or not this build printed it. A token a [default build trimmed](css/loading-less.md#print-fewer-tokens) is still here with its variable name, marked `"trimmed": true` (`"colors.brand.50": { "variable": "--acme-color-brand-50", "kind": "color", "trimmed": true }`), though `theme.css` has no declaration of it. A script that reads variables through the manifest should skip the marked ones; `refract check --list=trimmed` names them, and `tokens: { keep }` on the CSS instance keeps one.
+
 <a id="rule-manifest-variables"></a>
 `variables`: every variable the build prints that is not a token (a generated part variable, a component's own variable, a
 private padding variable), each as `{ name, kind, owner }`.
@@ -148,6 +157,15 @@ a package, as for the CSS adapter alone.
 `outputs.<adapter>`: one entry per adapter instance the build printed: its `adapter`, its `subpath` and `subpaths` (the
 keys it adds to the folder's exports, main first), its `options` (the adapter's defaults first, then what the config
 wrote) and, for an adapter with its own markup contract, that `contract`.
+
+<a id="rule-manifest-outputs-example"></a>
+An adapter of your own that declares `exports`, `defaults` and `contract` ([the spec](custom/contract.md#rule-spec-optional)) shows up with all three. An instance `plain` that declares the subpath `./tokens.txt`, the default `sep: "="` and the contract `{ format: "plain-1" }`, written in the config with `sep: ":"` and `minify: true`, is listed as:
+
+```json
+"plain": { "adapter": "plain", "subpath": "./tokens.txt", "subpaths": ["./tokens.txt"], "options": { "sep": ":", "minify": true }, "contract": { "format": "plain-1" } }
+```
+
+`options` lists the `defaults` first, then what the config wrote; `ctx.options` holds the adapter's own keys, and `minify` arrives as `ctx.minify`.
 
 <a id="rule-manifest-profile"></a>
 Every entry carries its `$description` and its source as `$extensions["com.refractkit.profile"]`

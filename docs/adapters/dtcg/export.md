@@ -39,6 +39,9 @@ refract/dtcg/theme.dark.json
 refract/dtcg/tokens.json
 ```
 
+<a id="rule-dtcg-out"></a>
+`out` and `name` move the folder ([the trees](../configure-adapters.md#rule-adapters-where)).
+
 ## Choose the packages
 
 <a id="rule-dtcg-packages"></a>
@@ -138,9 +141,7 @@ seed's tree has values and exports them.
 ### Read the adapter's messages
 
 <a id="rule-dtcg-messages"></a>
-The adapter's messages are notes with the code `dtcg.<code>`: `dtcg.left-out` and `dtcg.left-out-count` (what was left
-out, and why), `dtcg.combination` (a token two modes change together), `dtcg.near-composite`, and the `dtcg.partial-…`
-codes.
+The adapter's messages are notes with the code `dtcg.<code>`, explained on [Messages](../../reference/messages.md): [`dtcg.left-out`](../../reference/messages.md#dtcg.left-out) and [`dtcg.left-out-count`](../../reference/messages.md#dtcg.left-out-count) (a token left out of the token files, with the reason), [`dtcg.combination`](../../reference/messages.md#dtcg.combination) (a token two modes change together), [`dtcg.near-composite`](../../reference/messages.md#dtcg.near-composite) (a mixin that sets part of a typography or border composite) and the three `dtcg.partial-…` codes of [`partial`](#rule-dtcg-partial): [`dtcg.partial-no-parent`](../../reference/messages.md#dtcg.partial-no-parent) (a theme that extends nothing, so every token is written), [`dtcg.partial-registry`](../../reference/messages.md#dtcg.partial-registry) (the child changes the registry, so every token is written) and [`dtcg.partial-removed`](../../reference/messages.md#dtcg.partial-removed) (the child removes tokens, which a token file cannot say; read them from the profile's `own`). The converters `@refractkit/dtcg` writes with are internal until the freeze ([the contract](../custom/contract.md#rule-package-exports)).
 
 ## Export modes and brands
 
@@ -154,7 +155,7 @@ A token's single-mode values go in that modifier's contexts: `colors.surface` wi
 Brands that switch like a mode (a `route: "mode"` child) are the contexts of one more modifier, `brand`, after the
 registry's, so a DTCG reader switches brands as it switches modes. An island (a part of the page that has its own token
 values and its own stylesheet, a `route: "island"` child) exports as a set of its own, not as a context. A scoped child is a `themes` entry with
-either route. The profile records each child's route and `selector`, so import restores the `themes` entries. ([Values](../../reference/values.md#values-themes-route)) ([Values](../../reference/values.md#values-brands-route))
+either route. The files carry the names: a mode-routed brand `ocean` writes `brand.ocean.json` and is the context `ocean` of the `brand` modifier in `resolver.json` (with the default context `default`), and an island `ocean` writes `island.ocean.tokens.json`, which `resolver.json` lists as the set `island.ocean`, next to `base`. The island set is not in `resolutionOrder`: a reader loads it when it wants that island, on top of the base. The island file holds the island's whole token set, not only the tokens it changes. The profile records each child's route and `selector`, so import restores the `themes` entries. ([Values](../../reference/values.md#values-themes-route)) ([Values](../../reference/values.md#values-brands-route))
 
 ## Export a child theme
 

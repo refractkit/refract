@@ -89,9 +89,9 @@ a `cli.usage` error that names the package. An unknown command names the package
 Not in 0.2.0: the commands `lint`, `diff`, `names`, `add`, `requires`, `skills` and `serve`, the MCP server, `init
 --from` and `init --commit`, the adapters `scss`, `styled-components`, `react-native`, `swift` and `kotlin`, and the
 theme and config keys `utilities`, `presets`, `fluid`, `root: ":host"`, the `shadow` option, `budget.classAtoms`,
-`sourceMap`, `values: "baked"` and `strategy: "atomic"` ([the values of these keys](values.md#values-strategy)). A key not built yet is skipped with a warning that names it
+`sourceMap` and `strategy: "atomic"` ([the values of these keys](values.md#values-strategy)). A key not built yet is skipped with a warning that names it
 ([`--strict`](#rule-check-strict) makes that warning an error). A command in that list is a usage error (exit 2) that says
-"`refract lint` is not in 0.2.0: it arrives in a later release of `@refractkit/tools`"; no package runs it yet, so there is nothing to install. ([Values](../reference/values.md#values-adapters-values))
+"`refract lint` is not in 0.2.0: it arrives in a later release of `@refractkit/tools`"; no package runs it yet, so there is nothing to install. The adapter option `values: "baked"` ([its word](values.md#values-adapters-values); the generated text there says "warns and skips", which today is wrong) is the exception to the skipped-with-a-warning rule: it fails its instance with `adapter.not-yet` and the build exits 1 (remove the option).
 
 ## Flags at a glance
 
@@ -137,6 +137,9 @@ The summary has a line for each fact the build found: a padded mode, a live tree
 module and its size; then the CSS size per instance, the browser floor, the token types file, the `wrote` line, a
 pointer to the variable names, and the counts. This is the line form, what a pipe or a CI log gets; a terminal gets
 [the form below](#rule-output-forms), with the same facts.
+
+<a id="rule-build-floor"></a>
+The `floor` line is the lowest browser the printed CSS needs: the base (Chrome and Edge 111, Safari 15.4, Firefox 113), raised by what the theme uses, with the feature named after the browser it sets (`Safari 16.4 (range media)`). The table of features is in [CSS: Browser support](../adapters/css/start.md#browser-support).
 
 ```txt
 derivations: derivations.js, 20696 bytes (7596 gzip)

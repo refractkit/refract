@@ -1,5 +1,6 @@
 # Borders
 <!-- template: concept -->
+<!-- docs-check: values-ok unit is explained with its two values in the same bullet -->
 
 The edges of your theme, as CSS [variables](../start/glossary.md#rule-glossary-token): corner radii, line widths and styles, and the gap around a focus outline.
 
@@ -241,7 +242,7 @@ There are four kinds of value: `width`, `style`, `offset` and `radius` (above). 
 | `"inset"`, `"outset"` | the box looks pressed in, or raised |
 | `"none"`, `"hidden"` | no line (`hidden` wins over a neighbour in a table) |
 
-The same ten words are in [Values](../reference/values.md#values-borders-style). A radius, a width and an offset take a number (px, or rem with `unit`), a CSS length string or a CSS keyword such as `thin`, `medium` or `thick`.
+The same ten words are in [Values](../reference/values.md#values-borders-style). A radius, a width and an offset take a number (px, or rem with `unit`), a CSS length string or a CSS keyword such as `thin`, `medium` or `thick`. A radius and a width start at 0 (a negative one is an error); an outline `offset` may be negative.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -271,6 +272,10 @@ export default {
 
 Also:
 
+- `unit` sits beside `base` and sets the unit a whole kind prints in: `radius: { base: 4, unit: "rem", scale: { sm: 1, md: 2 } }` prints `0.25rem` and `0.5rem` (`rootSize` says what `1rem` is). The scale takes every form it takes elsewhere, a named ratio included ([Values](../reference/values.md#values-typography-fontSize-scale)).
+- `live: true` beside `base` and `scale` prints each step as an expression over the base, `calc(var(--acme-border-width) * 2)`, so setting the base in CSS moves every step (see [live](../start/glossary.md#rule-glossary-live)). A scale that must round, such as a z-index, raises the browser floor to Chrome 125 and Firefox 118.
+- Every kind here takes what a radius takes: `at` for a width, `when` with a range, and a pair, `style: ["solid", "dashed"]`, for light and dark.
+- The same with words: `apply: "rounded-md border-thick outline-offset-lg"` ([the words](../reference/values.md#the-apply-words), [Utilities](utilities.md)). A `-t`, `-b`, `-l`, `-r` after `rounded` or `border` names one side.
 - A focus ring that turns to the system colour in forced-colours mode: `if: { state: "focusVisible", env: "forced-colors" }` (the state names: [Values](../reference/values.md#values-states-names); the `env` values: [Components](components.md#style-for-the-visitors-setting-or-print), [Values](../reference/values.md#values-colors-mixins-when-if-env)).
 
 <!-- level: team personas=3,4 -->

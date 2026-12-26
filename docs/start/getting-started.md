@@ -83,7 +83,7 @@ export default {
 <a id="rule-apply-words"></a>
 `apply` is utility words that read your theme's tokens: `py-sm` is the block padding from `layout.spacing.sm`,
 `bg-brand` is the background from `colors.brand`, `text-surface` is the text colour from `colors.surface`. A word the
-theme does not have is an error that suggests the nearest word ([all the words](../theme/utilities.md)).
+theme does not have is an error that suggests the nearest word ([all the words](../reference/values.md#the-apply-words)).
 
 <a id="rule-axes-value-map"></a>
 `axes` lists the component's own variations; the first value, `solid`, is the default. The same button can be written
