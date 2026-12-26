@@ -1,5 +1,6 @@
 # Components
 <!-- template: concept -->
+<!-- docs-check: values-ok state names in a within read, listed on the states page -->
 
 Your own pieces of interface, a badge, a button, a card, written once from your tokens and printed as classes for your markup.
 
@@ -60,9 +61,9 @@ export default {
 | You write | You get | Level |
 | --- | --- | --- |
 | `css`, `parts`, `pseudo` | [a class for a part, for each of several parts, with a `::before` or `::after`](#parts) | Start |
-| `axes`, `$default`, `$responsive` | [a choice the markup sets with an attribute, per width, on several parts](#choices) | Team |
+| `axes`, `$default`, `$responsive`, `$part` | [a choice the markup sets with an attribute, per width, on several parts; two choices together; on and off](#choices) | Team |
 | `use`, `vars`, `components.mixins` | [rules and variables shared with the foundation, between parts and between components](#shared-rules) | Team |
-| `states`, `if: { mode }`, `at`, `has`, `within` | [a part that reacts to a state, a mode, a width or a part near it](#a-part-that-reacts) | Start |
+| `states`, `if: { mode }`, `at`, `has`, `within`, `nests` | [a part that reacts to a state, a mode, a width or a part near it; a component inside itself](#a-part-that-reacts) | Start |
 | `instance` | [another component used as a part](#make-a-part-out-of-another-component) | Advanced |
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
@@ -96,6 +97,23 @@ export default {
   },
 } satisfies RawThemeInput;
 ```
+
+### The values of a declaration
+
+A value in `css` is one of these forms (the same forms every token takes, [Anatomy](anatomy.md#the-forms-of-a-value)):
+
+| You write | It prints |
+| --- | --- |
+| `padding: 4` | `padding: 4px`: a number is px |
+| `padding: "1rem"` | the string as written |
+| `padding: ref("layout.spacing.sm")` | `var(--acme-spacing-sm)` |
+| `gap: local("gap")` | `var(--acme-card-gap)`: a variable of the component, set in `vars` |
+| ``margin: tokens`calc(-1 * ${ref("layout.spacing.sm")})` `` | `calc(-1 * var(--acme-spacing-sm))` |
+| `color: { var: "--os-accent", fallback: "#00f" }` | `var(--os-accent, #00f)` |
+| `background: { external: "colors.surface" }` | `var(--ds-color-surface)`, a variable another system prints |
+| `content: { literal: '"x"' }` | the text as written |
+
+A property takes one string, except `boxShadow`, `textShadow`, `backgroundImage`, `transition` and `animation`, which take a list. The key is camelCase (`paddingTop`, and `WebkitLineClamp` for a vendor prefix), and `"padding-top"` is an error that says so (`name.kebab-property`). A custom property is not a `css` key: declare it under the part's `vars` and read it with `local()` (`name.custom-property`). A variable that holds a bare number and is read by a length needs its unit, `gap: "4px"` (`value.unitless-var`).
 
 ### Write a component of several parts
 
@@ -195,7 +213,49 @@ export default {
 
 ### Add a pseudo-element
 
-A pseudo-element block, `pseudo: { before: { css: { … } } }`, styles `::before` or `::after` of a part.
+A pseudo-element block, `pseudo: { before: { css: { … } } }`, styles `::before` or `::after` of a part, and the other names of [the list](../reference/values.md#pseudo-element-names) (`placeholder`, `selection`, `marker`, `backdrop` and more). A block takes `css`, `apply` and `when`. A `before` or `after` that sets no `content` draws nothing, so the build stops on it: write `content: '""'` for a decorative box.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#6d28d9" },
+  layout: { spacing: { sm: 8 } },
+  components: {
+    card: {
+      parts: {
+        root: {
+          css: { position: "relative", padding: ref("layout.spacing.sm") },
+          // a bar down the left edge, drawn by the pseudo-element
+          pseudo: {
+            before: {
+              css: { content: '""', position: "absolute", insetBlockStart: 0, insetInlineStart: 0, inlineSize: "4px", blockSize: "100%", background: ref("colors.brand") },
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+.acme-card {
+  position: relative;
+  padding: var(--acme-spacing-sm);
+}
+
+.acme-card::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 4px;
+  block-size: 100%;
+  background: var(--acme-color-brand);
+}
+```
 
 <!-- level: team personas=3,4 -->
 ## Choices
@@ -258,7 +318,7 @@ The default value matches an element with no attribute, as well as its own:
 
 ### Offer two choices
 
-A component may have several axes, and a value may carry its own states. `$default` picks the default value of an axis when it is not the first. Where two axes set the same property, the later axis wins.
+A component may have several axes, and a value may carry its own states. `$default` picks the default value of an axis when it is not the first. Where two axes set the same property, the later axis wins, and the build notes it (`cascade.axis-tie`) with the way out: name the pair, as in [Style two choices together](#style-two-choices-together), or reorder `axes`.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -316,6 +376,95 @@ export default {
 }
 ```
 
+### Style two choices together
+
+A rule that holds only for one combination of choices is a `when` entry with `if: { axis: { kind: "solid", size: "lg" } }`; adding a `state` to the same `if` makes it hold for the combination in that state. This is the way out of a tie, and the way to write a "large solid" button.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#6d28d9", soft: "#ede9fe" },
+  layout: { spacing: { sm: 8, lg: 24 } },
+  components: {
+    button: {
+      element: "button",
+      axes: {
+        kind: {
+          solid: { css: { background: ref("colors.brand") } },
+          soft: { css: { background: ref("colors.soft") } },
+        },
+        size: {
+          sm: { css: { padding: ref("layout.spacing.sm") } },
+          lg: { css: { padding: ref("layout.spacing.lg") } },
+        },
+      },
+      when: [{ if: { axis: { kind: "solid", size: "lg" } }, css: { fontWeight: 700 } }],
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+.acme-button:where(:is(:not([data-acme-button-kind]), [data-acme-button-kind="solid"])[data-acme-button-size="lg"]) {
+  font-weight: 700;
+}
+```
+
+### The forms of an axis
+
+An axis is written in the form that fits what it does:
+
+| Form | You write | Use it for |
+| --- | --- | --- |
+| a value map | `tone: { neutral: { css }, brand: { css } }` | a choice whose values each carry rules; the first is the default, `$default` picks another |
+| a list | `tone: ["neutral", "danger"]` | a choice with no rules of its own, which only a mixin or a `when` reads |
+| on and off | `raised: { true: { css } }` or `dense: [true]` | a yes or no: the attribute is present or absent, `="false"` counts as off, and there is no `false` key (the off look is the part's own declaration) |
+| the long form | `tone: { values: [...], default, part, responsive }` | a list with a default, a carrier part and widths in one object |
+| numbers | `level: [1, 2, 3]` | values that are numbers |
+
+Two keys of the value map have a long form too. `$responsive` is `true` (an attribute for every [breakpoint](breakpoints.md)) or a list of the breakpoints that get one, `$responsive: ["md"]`. `$part` (or `part` in the long form) names the part that carries the attribute, when it is not the root: a field's `invalid` choice sits on the `input`, not on the wrapper. A list of parts, `$part: ["title", "body"]`, puts the attribute on each, and each value then holds only `parts`.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { ink: "#111111", danger: "#b91c1c" },
+  breakpoints: { md: 768 },
+  components: {
+    card: {
+      parts: {
+        root: { css: { color: ref("colors.ink") } },
+        title: {
+          css: { fontWeight: 600 },
+          when: [{ if: { axis: { tone: "danger" } }, css: { color: ref("colors.danger") } }],
+        },
+      },
+      // the attribute sits on the title, and only md gets a per-width one
+      axes: { tone: { values: ["plain", "danger"], part: "title", responsive: ["md"] } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+.acme-card-title:where([data-acme-card-tone="danger"]) {
+  color: var(--acme-color-danger);
+}
+
+@media (width >= 768px) {
+  .acme-card-title:where([data-acme-card-tone-md="plain"]) {
+    color: revert-layer;
+  }
+
+  .acme-card-title:where([data-acme-card-tone-md="danger"]) {
+    color: var(--acme-color-danger);
+  }
+}
+```
+
 ### Let the markup choose per width
 
 `$responsive: true` on an axis lets the markup set it for each [breakpoint](breakpoints.md), with an attribute that ends in the width: `data-acme-actions-direction-md="row"`.
@@ -361,7 +510,7 @@ The base rules come first. Each width then prints the same pair of rules for its
 
 ### Style several parts from one choice
 
-Under an axis value, `parts` styles each part from one value. Only the root carries the attribute; the other parts read it from the root.
+Under an axis value, `parts` styles each part from one value. The root carries the attribute and the other parts read it from the root, unless the axis names another carrier with `$part` ([the forms of an axis](#the-forms-of-an-axis)).
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -414,7 +563,7 @@ export default {
 
 ### Share rules from the foundation
 
-`use` pulls in a mixin another part of the theme defines: here two border mixins. It works on a part, on an axis value and under a state. The mixin's declarations print in the part's rule, so one change to the mixin reaches every part that uses it.
+`use` pulls in a mixin another part of the theme defines: here two border mixins. It works on a part, on an axis value and under a state. The mixin's declarations print in the part's rule, so one change to the mixin reaches every part that uses it. With several mixins the later one wins over the earlier, and the part's own `css` wins over both, with no message (unlike `apply` beside `css`, which stops on a property both set). A mixin may hold `states`, `at`, `when`, `pseudo` and `use` of its own (a ring of mixins is `build.mixin-cycle`), and mixins nest in groups (`colors.mixins.surface.paper`). A foundation mixin has no `vars` and no axis condition; those belong to a [component mixin](#share-a-mixin-between-components).
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -648,7 +797,54 @@ The same entries are in [Values](../reference/values.md#values-colors-mixins-whe
 
 ### Read a part inside or above
 
-`has` reads a state of a part inside and `within` a part above ([States](states.md#react-to-a-state-inside-or-above)); `nests: true` lets a component hold itself, as a menu holds a submenu. Conditions can also be written with the helpers `state`, `mode`, `at`, `axis`, `env`, `aria`, `has`, `within` and `and`, imported from `@refractkit/core`: `if: state("hover")` and `if: and(state("hover"), at("md"))` give the same data.
+`has` reads a state of a part inside and `within` a part above ([States](states.md#react-to-a-state-inside-or-above) has every key). Conditions can also be written with the helpers `state`, `mode`, `at`, `axis`, `env`, `aria`, `has`, `within` and `and`, imported from `@refractkit/core`: `if: state("hover")` and `if: and(state("hover"), at("md"))` give the same data, and [Functions](../reference/functions.md#condition-helpers) gives each helper's form. `has` and `within` take the part first: `has("icon", { state: "hover" })`.
+
+### Nest a component in itself
+
+A menu holds a submenu, and the submenu is a menu. Mark the component `nests: true`, and a `within` read follows only the nearest menu: `within: { part: "root", state: "hover", depth: 1 }` is the hover of the menu this item is directly in, not of an outer one (`depth` counts levels up and is allowed only in a `nests` component, else `condition.nests-only`). `has: { part: "icon", state: "hover" }` reads a part inside; in a nesting component it also matches through an inner menu, and the build says so (`cascade.has-nesting`) and suggests putting the state on the part itself.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#6d28d9", ink: "#111111" },
+  components: {
+    menu: {
+      nests: true,
+      parts: {
+        root: { css: { color: ref("colors.ink") } },
+        icon: {},
+        item: {
+          css: { color: ref("colors.ink") },
+          when: [
+            // the hover of the menu this item is directly in
+            { if: { within: { part: "root", state: "hover", depth: 1 } }, css: { color: ref("colors.brand") } },
+            { if: { has: { part: "icon", state: "hover" } }, css: { fontWeight: 700 } },
+          ],
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+@media (hover: hover) {
+  .acme-menu-item:where(:has(.acme-menu-icon:hover)) {
+    font-weight: 700;
+  }
+}
+
+@media (hover: hover) {
+  :where(.acme-menu:hover) > .acme-menu-item,
+  :where(.acme-menu:hover) .acme-menu-item:where(:not(.acme-menu > .acme-menu-item)) {
+    color: var(--acme-color-brand);
+  }
+}
+```
+
+> **Good to know:** A `has` read lifts the browser floor the build reports to Firefox 121 (Chrome and Safari already read `:has()`).
 
 A brand that restyles a component does it through the tokens the component reads ([Colors](colors.md#put-brands-on-one-page)). A [child theme](child-themes.md) states only the tokens it changes, and the components that read them follow. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it. [DTCG import and export](../adapters/dtcg/export.md) reads and writes the tokens a component reads.
 
@@ -697,6 +893,18 @@ export default {
 
 ```txt
 theme.ts: error[ref.local-unset] components.card.css.padding.local: components.card reads the variable "pad", which none of its parts set; set it in a part's vars (vars: { pad: … }); components.card sets no variables
+```
+
+### A pseudo-element with no content
+
+```ts theme fails
+export default {
+  components: { card: { parts: { root: { css: { color: "red" }, pseudo: { before: { css: { color: "red" } } } } } } },
+};
+```
+
+```txt
+theme.ts: error[build.pseudo-content] components.card.parts.root.pseudo.before: the before pseudo-element of card.root sets no content outside a condition, so it renders only where a conditioned entry sets one; set content in pseudo.before.css (content: '""' for a decorative box), or in a mixin it uses
 ```
 
 ## Next steps

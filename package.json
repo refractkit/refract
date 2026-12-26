@@ -26,6 +26,7 @@
     "docs:check": "node scripts/docs-check.mjs",
     "docs:config": "node scripts/config-docs.mjs",
     "docs:values": "node scripts/values-docs.mjs",
+    "docs:messages": "node scripts/messages-docs.mjs",
     "docs:check:test": "node --test scripts/docs-check.test.mjs",
     "browser:install": "pnpm --filter @theme-registry/browser-tests exec playwright-core install chromium firefox webkit",
     "browser:check": "pnpm --filter @theme-registry/browser-tests browser:check",

@@ -474,7 +474,7 @@ a:where([data-acme-link-kind="subtle"]) {
 
 ### Style a pseudo-element
 
-A bare `"::selection"` key styles the selection, and a `pseudo` block on an element styles its pseudo-elements: `input: { pseudo: { placeholder: { css: … } } }`.
+A bare `"::selection"` key styles the selection, and a `pseudo` block on an element styles its pseudo-elements, any of [the names](../reference/values.md#pseudo-element-names): `input: { pseudo: { placeholder: { css: … } } }`. A `before` or `after` block must set `content` (`content: '""'` for a decorative box), as on [Components](components.md#add-a-pseudo-element), and a key that already ends in a pseudo-element cannot also carry a `pseudo` block (`build.pseudo-key`).
 
 ## Common mistakes
 

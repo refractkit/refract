@@ -42,9 +42,10 @@ What a build prints, by adapter, and how you use it. [CSS › Start](adapters/cs
 
 - [CLI](reference/cli.md) — the commands and their flags.
 - [Config](reference/config.md) — every key of `refract.config.ts` and every adapter's options.
-- [Functions](reference/functions.md) — `ref`, `alpha`, `shift`, `adjust`, `contrast`, `multiply`, `add`, `pow` and `round`: what each takes, its ranges, an example and its JSON form.
+- [Functions](reference/functions.md) — `ref`, `alpha`, `shift`, `adjust`, `contrast`, `multiply`, `add`, `pow`, `round`, `tokens`, `local` and the condition helpers: what each takes, its ranges, an example and its JSON form.
+- [Messages](reference/messages.md) — every message code: when it appears, the fix, and the page that teaches it. Written from the library's code registry by `pnpm docs:messages`; `pnpm docs:check` (`messages`) fails when it is out of date, or a code has no text or no page.
 - [`refract migrate`](reference/migrate.md) — the command that converts a 0.1 theme.
-- [Values](reference/values.md) — every key that takes a fixed set of values, with what each value does.
+- [Values](reference/values.md) — every key that takes a fixed set of values, with what each value does, the `apply` words and the pseudo-element names.
 - Formats: the [manifest format](adapters/every-build.md#the-manifest).
 
 ## Guides

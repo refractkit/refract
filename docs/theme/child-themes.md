@@ -42,6 +42,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints.
 | You write | You get | Level |
 | --- | --- | --- |
 | `extends` and one value | [a theme that changes one value of another](#change-a-value-of-another-theme) | Start |
+| `extends: "./parent.json"`, `extends: "@acme/ds/raw"` | [a parent named by a path or a package](#name-the-parent-by-path-or-package), the only form a JSON theme has | Start |
 | a new colour, a new component | [something of your own on top of the parent](#add-something-of-your-own) | Start |
 | `$new: true`, `null`, `remove: true`, `$replace: true` | [what a child adds on purpose, takes away or replaces whole](#add-remove-and-replace) | Start |
 | a bare seed | [a palette or a scale made again](#new-seeds-in-a-child) | Generated |
@@ -94,6 +95,17 @@ export default { extends: parent, colors: { brand: "#166534" } } satisfies RawTh
 ```
 
 Point the build at the child with a `themes` entry in `refract.config.ts` (`themes: [{ name: "acme", theme: "./src/theme.acme.ts" }]`). The output is the child over its parent, in one `./refract/` folder. A project of several themes lists each child with its `out` and `alias` ([Build config](build-config.md#more-than-one-theme)).
+
+### Name the parent by path or package
+
+`extends` takes the parent as an import, as above, or as a string: a path, or the name of an installed package. A JSON theme cannot import, so the string is its only form.
+
+<!-- docs-check: skip a JSON child names a parent file that a page block has no file for -->
+```json
+{ "format": 2, "extends": "./parent.json", "colors": { "brand": "#166534" } }
+```
+
+A path is read from the folder of the theme file that writes it: `"./parent.json"` is read as JSON, any other file (`"./theme.ts"`) as a module with a default export. A package name is the package's export that holds the raw theme, `"@acme/ds/raw"`. The child prints over the parent exactly as with an import. A parent that cannot be read stops the build (`merge.extends-unresolved`), a chain of themes that extends itself too (`merge.extends-cycle`), and a child may not change the `external` or `format` its parent sets (`merge.external-changed`, `merge.format-changed`).
 
 <!-- level: start personas=1 -->
 ## Add, remove and replace
@@ -602,6 +614,19 @@ export default {
 
 ```txt
 theme.ts: error[shape.unknown-key] color: unknown key in the top level; did you mean "colors"?
+```
+
+### A parent that is not there
+
+```ts theme fails
+export default {
+  extends: "./nope.json",
+  colors: { brand: "#166534" },
+};
+```
+
+```txt
+theme.ts: error[merge.extends-unresolved] extends: extends "./nope.json" could not be read: ./nope.json does not exist; check the path or the package name
 ```
 
 ## Next steps

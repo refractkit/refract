@@ -60,7 +60,7 @@ Each section has a small badge for the level it suits; [Who is Refract for?](../
 <!-- level: start personas=1 -->
 ## Durations and delays
 
-A duration is a number of milliseconds and prints with `ms`; a delay is the same kind of value, a wait before something starts. Both are groups of names you pick.
+A duration is a number of milliseconds and prints with `ms`; a delay is the same kind of value, a wait before something starts. Both are groups of names you pick. A time may also be a string with a unit, `"0.2s"` (it prints `200ms`). A duration cannot be negative, and a delay may be: a negative delay starts the animation part-way through. A scale of durations rounds each step to a whole millisecond.
 
 ### Write durations and delays
 
@@ -113,6 +113,10 @@ export default {
   --acme-delay-long: 150ms;
 }
 ```
+
+Also: `live: true` beside `base` and `scale` prints each step as an expression over the base (`round(calc(var(--acme-duration) * 0.5), 1ms)`), so setting the base in CSS moves every step; it raises the browser floor to Chrome 125 and Firefox 118 (see [live](../start/glossary.md#rule-glossary-live)). A token here takes `at` and a pair like any other.
+
+The same with words: `apply: "duration-fast delay-short ease-out transition-fade"` and `animate-fade-in` ([the words](../reference/values.md#the-apply-words)).
 
 ### Name a duration for its use
 
@@ -245,6 +249,17 @@ export default {
 
 A whole value of `none` is in [Values](../reference/values.md#values-effects-shadow).
 
+The keys of a transition:
+
+| Key | Takes | What it does |
+| --- | --- | --- |
+| `property` | a camelCase property (`"boxShadow"`), `"all"`, a list of them, or a custom property (`"--x"`); left out, it is every property | what changes; a list prints one transition per property with the same times, and a kebab-case name is an error (`name.kebab-property`) |
+| `duration` | a time, or a `ref()` | how long; required |
+| `timingFunction` | an easing, or a `ref()` | the curve; left out, the CSS default |
+| `delay` | a time, or a `ref()` | the wait before it starts |
+
+`{ property: ["opacity", "boxShadow"], duration: 200, timingFunction: "ease-out", delay: 50 }` prints `opacity 200ms ease-out 50ms, box-shadow 200ms ease-out 50ms`.
+
 ```css output
 :root {
   --acme-transition-fade: opacity 200ms ease-out;
@@ -307,7 +322,7 @@ Keyframes are the frames of a movement, named by their key. They print as an `@k
 
 ### Write keyframes and an animation
 
-An animation says how to play keyframes: for how long, with which easing. It prints as the whole `animation` value in one variable, `--acme-animate-fade-in: var(--acme-duration-normal) var(--acme-ease-out) acme-fade-in infinite alternate` in the [Quick start](#quick-start), read as `animation: var(--acme-animate-fade-in)`. An animation with no `duration` uses the group's own value, `animation.duration` (see [Name a duration for its use](#name-a-duration-for-its-use)), and is an error when the group has none. A step that shares offsets, `"0%, 100%": { … }`, prints as one block.
+An animation says how to play keyframes: for how long, with which easing. It prints as the whole `animation` value in one variable, `--acme-animate-fade-in: var(--acme-duration-normal) var(--acme-ease-out) acme-fade-in infinite alternate` in the [Quick start](#quick-start), read as `animation: var(--acme-animate-fade-in)`. An animation with no `duration` uses the group's own value, `animation.duration` (see [Name a duration for its use](#name-a-duration-for-its-use)), and is an error when the group has none. A step that shares offsets, `"0%, 100%": { … }`, prints as one block. With no `timingFunction` an animation uses the `base` of `animation.easing` when the theme has one (and the CSS default, `ease`, when it has not), so adding an easing `base` changes every animation that names none. An animation is one object, never a list; each one has its own name.
 
 ### Repeat, hold or wait
 
@@ -484,7 +499,7 @@ The OS rule holds the reduced values:
 
 ### Make a brand faster
 
-A [brand](brands.md) sets values only. `snappy` shortens the durations, and every animation that reads them follows. An animation is a whole value that a brand replaces, so `fade-in-slow` is written out again with its own duration. A keyframes token cannot be set in a brand. Set `data-acme-brand="snappy"` on any element to use the brand there.
+A [brand](brands.md) sets values only. `snappy` shortens the durations, and every animation that reads them follows. An animation is a whole value that a brand replaces, so `fade-in-slow` is written out again with its own duration. A keyframes block is written once, so it cannot be set in a brand or a mode (`build.name-kind-revalued`): to make frames differ, have a step read a token ([Repeat, hold or wait](#repeat-hold-or-wait)) and change the token. Set `data-acme-brand="snappy"` on any element to use the brand there.
 
 ```ts theme
 import { ref } from "@refractkit/core";

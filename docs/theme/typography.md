@@ -89,7 +89,7 @@ export default {
 
 ### Fonts you host
 
-`fontFaces` is keyed by family name and prints the `@font-face` rules for files your app serves. A string is the URL; the weight is 400 and the display is `swap` unless you say more (`display` takes `auto`, `block`, `swap`, `fallback` or `optional`: [Values](../reference/values.md#values-typography-fontFaces-display)). The family token names the family, as it does for any font.
+`fontFaces` is keyed by family name and prints the `@font-face` rules for files your app serves. The family token names the family, as it does for any font. A string is the URL of one file, and it is the weight 400 only; a variable font needs its weight range, so write the face as an object. The display is `swap` unless you say more (`display` takes `auto`, `block`, `swap`, `fallback` or `optional`: [Values](../reference/values.md#values-typography-fontFaces-display)).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -98,7 +98,7 @@ export default {
   typography: {
     fontFamily: "Inter, system-ui, sans-serif",
     // the URL is one your app serves: a path from the root, or a full URL
-    fontFaces: { Inter: "/fonts/inter-var.woff2" },
+    fontFaces: { Inter: { src: "/fonts/inter-var.woff2", weight: "100 900" } },
   },
 } satisfies RawThemeInput;
 ```
@@ -109,13 +109,77 @@ export default {
 }
 ```
 
-The faces are not in `theme.css`. The build writes them to `refract/fonts.css`, beside it: one `@font-face` rule with `font-family: "Inter"`, `src: url("/fonts/inter-var.woff2") format("woff2")`, `font-weight: 400` and `font-display: swap`.
+The faces are not in `theme.css`. The build writes them to `refract/fonts.css`, beside it:
+
+```css
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-var.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+```
 
 To load it, import the file once, beside the theme's CSS: `import "@refract-theme/fonts.css";` (`refract init` adds the line for you once the theme has faces: run it again after you add them). The build copies no font files. A font from a loader (next/font, Fontsource) or a provider (Google Fonts) needs no face here: write `fontFamily: { sans: { var: "--font-inter" } }` to read the variable it sets.
 
-Also:
+### Host static files, one per weight
 
-- Faces in full: `fontFaces: { Inter: { faces: [{ src, weight: "100 900", style: "italic", preload: true }], fallback: { local: "Arial", sizeAdjust: "107%" } } }` writes a variable font, an italic, a preload entry for the manifest and a fallback face that keeps the page from jumping while the font loads.
+A family with several files is a list of faces, one per weight or style. A face's `src` may be a list too (the formats print in order, the format taken from the extension), and a face may carry `style`, `stretch`, `unicodeRange`, `display` and `preload` (the manifest lists a preloaded face).
+
+`fallback` adds a second face, named `"Inter Fallback"`, that sits in the stack after the family and is drawn from a font on the visitor's system (`local`), resized so the page does not jump when the real font arrives. It takes `sizeAdjust` and the three overrides `ascentOverride`, `descentOverride` and `lineGapOverride`. The build puts the new name into the family token for you.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  typography: {
+    fontFamily: "Inter, system-ui, sans-serif",
+    fontFaces: {
+      Inter: {
+        faces: [
+          { src: ["/fonts/inter-400.woff2", "/fonts/inter-400.woff"] },
+          { src: "/fonts/inter-700.woff2", weight: 700, unicodeRange: "U+0000-00FF" },
+        ],
+        fallback: { local: "Arial", sizeAdjust: "107%", ascentOverride: "90%" },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-font: Inter, "Inter Fallback", system-ui, sans-serif;
+}
+```
+
+```css
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-400.woff2") format("woff2"), url("/fonts/inter-400.woff") format("woff");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-700.woff2") format("woff2");
+  font-weight: 700;
+  unicode-range: U+0000-00FF;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial");
+  size-adjust: 107%;
+  ascent-override: 90%;
+}
+```
+
+A face's path starts at the root (`/fonts/…`) or is a full URL; `fontsBase` in [the config](../reference/config.md) is put in front of a root path. A path without the leading slash is an error (`value.relative-src`). `fontFaces` is written once, at the theme root: a [brand](brands.md) or a mode changes which family a token names, never the files (`shape.face-placement`).
+
+Two warnings guard the files. A family named in `fontFaces` that no `fontFamily` token names prints faces nothing uses (`value.face-unnamed`). A `fontWeight` of 700 on a family whose faces stop at 400 makes the browser invent a bold (`value.weight-outside-face`): give the face its range, or add the 700 file.
 
 <!-- level: generated personas=2 -->
 ## A scale from one base
@@ -160,7 +224,7 @@ export default {
 
 Also:
 
-- A live scale: `fontSize: { base: 16, scale: "major-third", live: true }` prints every step as an expression over `--acme-text-ratio` and `--acme-text-px`, so setting them in CSS resizes the steps with no build (see [live](../start/glossary.md#rule-glossary-live)). A live scale may not have a `modes` table on a mode a visitor can flip.
+- A live scale: `fontSize: { base: 16, scale: "major-third", live: true }` prints every step as an expression over `--acme-text-ratio` and `--acme-text-px`, so setting them in CSS resizes the steps with no build (see [live](../start/glossary.md#rule-glossary-live)). A live scale may not have a `modes` table on a mode a visitor can flip, and it raises the browser floor the build reports to Chrome 125 and Firefox 118 (`round()`).
 
 > **Not built yet:** fluid sizes, `fluid: { to: "xl", base: 20 }` beside `base` and `scale`: the build warns and skips the key.
 
@@ -311,7 +375,7 @@ Change the unit the sizes print in, re-value them under a mode, or give a brand 
 
 ### Units
 
-A number is px. `rootSize` says what `1rem` is on your page, once, at the top: a page whose `html` is 62.5% has `rootSize: 10`, and 16 prints as `1.6rem`. A string prints as written, and a slot's `unit` changes its own unit: `"px"` or `"rem"` for a size (default `rem`), `"em"` or `"px"` for letter spacing (default `em`) ([Values](../reference/values.md#values-typography-fontSize-unit)).
+A number is px. `rootSize` says what `1rem` is on your page, once, at the top: a page whose `html` is 62.5% has `rootSize: 10`, and 16 prints as `1.6rem`. A px string in a size follows the slot's unit like a number: `"12px"` prints `0.75rem` (`1.2rem` at `rootSize: 10`), and so does `{ literal: "12px" }`. A string in any other unit (`rem`, `em`, `%`) or a function such as `clamp()` prints as written. To print a px size, set the slot's `unit` to `"px"`, which changes the whole slot: `"px"` or `"rem"` for a size (default `rem`), `"em"` or `"px"` for letter spacing (default `em`) ([Values](../reference/values.md#values-typography-fontSize-unit)).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -322,7 +386,7 @@ export default {
     fontSize: {
       base: 16,
       scale: "major-third",
-      legal: "0.6875rem", // a string is printed as written
+      legal: "0.6875rem", // a rem string is printed as written
     },
     letterSpacing: { unit: "px", tight: -0.5, wide: 0.6 }, // px, not em
   },
@@ -462,6 +526,18 @@ export default {
 
 ```txt
 theme.ts: error[ref.unknown-token] typography.fontSize.title.ref: unknown token "typography.fontSize.3xl"; did you mean one of "typography.fontSize.xl", "typography.fontSize.2xl"?
+```
+
+### A font file with no leading slash
+
+```ts theme fails
+export default {
+  typography: { fontFamily: "Inter", fontFaces: { Inter: "fonts/inter.woff2" } },
+};
+```
+
+```txt
+theme.ts: error[value.relative-src] typography.fontFaces.Inter: the src "fonts/inter.woff2" is relative, and a face is printed after fontsBase; write a path from the root ("/fonts/inter.woff2"), which fontsBase is put in front of, or a full URL (https://…)
 ```
 
 ## Next steps

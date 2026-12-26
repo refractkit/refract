@@ -46,6 +46,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `apply: "px-md bg-brand-600"` | [the rules `css` would print, from words](#utility-words-on-a-part) | Start |
 | `flex`, `px-[10px]` | [words that need no token](#words-with-no-token) | Start |
 | `hover:`, `md:`, `disabled:` | [a word that holds under a state or a width](#write-a-word-under-a-state-or-a-width) | Team |
+| `max-md:`, `print:`, `@card/md:`, `density=compact:` | [a word under a width below, a print, a container or a mode](#write-a-word-under-a-width-below-a-range-a-print-a-container-or-a-mode) | Team |
 | `dark:` | [a word that holds in one mode](#write-a-word-for-dark) | Team |
 | `apply` beside `css`, in an axis | [words next to the rest of a part](#words-beside-css-and-in-a-choice) | Advanced |
 | `utilities: { … }` | [a class per token, not built yet](#the-utilities-key) | Advanced |
@@ -55,7 +56,7 @@ Each section has a small badge for the level it suits; [Who is Refract for?](../
 <!-- level: start personas=1 -->
 ## Utility words on a part
 
-A word is a property and a token: a name from your theme. A word that names nothing is an error that says so (the first mistake below). The words that read a token start with the property: `p`, `m` and `gap` for spacing, `bg` and `text` for colours, `text` and `font` for type, `rounded` for radii and `shadow` for shadows.
+A word is a property and a token: a name from your theme. A word that names nothing is an error that says so (the first mistake below). The words that read a token start with the property: `p`, `m` and `gap` for spacing, `bg` and `text` for colours, `text` and `font` for type, `rounded` and `border` for borders, `shadow` and `opacity` for effects, `duration` and `ease` for motion. Every word that exists, with the property it sets and what it reads, is in [the words](../reference/values.md#the-apply-words); it is written from the library, so it is always the list the build checks against. A word you know from another framework may not exist here: `border-2` and `w-12` are errors, because a width is a name of your theme (`border-thick`, `w-1-2`) or a value in brackets (`border-[2px]`).
 
 In the Quick start, the `hover:` word became a rule of its own, in the layer of the interactive states, under `@media (hover: hover)`; the CSS tab shows it.
 
@@ -141,6 +142,26 @@ The width and the disabled word print where those conditions print. The hover ru
   opacity: var(--acme-opacity-disabled);
 }
 ```
+
+### Write a word under a width below, a range, a print, a container or a mode
+
+More prefixes work the same way, each printing the condition it names:
+
+| Prefix | Holds | Prints |
+| --- | --- | --- |
+| `md:` | from the breakpoint up | `@media (width >= 768px)` |
+| `max-md:` | below it | `@media (width < 768px)` |
+| `md:max-lg:` | in a band | `@media (768px <= width < 1024px)` |
+| `min-[700px]:`, `max-[700px]:` | from or below a width of your own | `@media (width >= 700px)` |
+| `@card/md:` | when the container `card` is as wide as its `md` size | `@container acme-card (width >= 400px)` ([Containers](containers.md)) |
+| `print:`, `reduced-motion:`, `forced-colors:`, `more-contrast:` | the visitor's setting or a print | `@media print`, `@media (prefers-reduced-motion: reduce)` … ([Components](components.md#style-for-the-visitors-setting-or-print)) |
+| `density=compact:` | a value of a mode of your own | the mode's toggle variables ([Modes](modes.md)) |
+| `dense:` | an on/off mode, on | the mode's toggle variables |
+| `focus-visible:` | a state; its prefix is kebab-case, while the state's key in `states` is camelCase (`focusVisible`) | `:where(:focus-visible)` ([States](states.md)) |
+
+A value with its kind in brackets names what it is when the word is ambiguous: `text-[color:red]` is a text colour, `text-[length:13px]` a size, and `p-[var(--x)]` reads a variable. A bare number after `outline` is px (`outline-2`).
+
+A few habits from other frameworks are refused, each with the way to write it here: `!p-sm` (an `apply` entry takes the part's layer like `css`), `bg-brand/50` (write the colour with its alpha, or `bg-[oklch(60%_0.1_250_/_50%)]`), `group-hover:` and `peer-hover:` (a `when` entry with a `within` read, [States](states.md#react-to-a-state-inside-or-above)), `aria-busy:` and `data-open:` (a state of your own, or a `when` entry with `aria` or `data`) and `before:` (a `pseudo` block, [Components](components.md#add-a-pseudo-element)).
 
 ### Write a word for dark
 
@@ -272,3 +293,6 @@ theme.ts: error[condition.duplicate] components.button.apply: p-sm sets padding,
 - [Layout](layout.md): The spacing and size steps that the `p-`, `m-` and `gap-` words read.
 - [Colors](colors.md): The shades that `bg-` and `text-` words read.
 
+### Reference
+
+- [The `apply` words](../reference/values.md#the-apply-words): Every word `apply` takes, written from the library.

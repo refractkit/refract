@@ -9,6 +9,7 @@
 //   comment-var a comment in a `ts theme` block names a printed variable (`--<prefix>-…`); the build's content scan reads it as a use of the variable
 //   config     the tables between `<!-- config-docs: <name> -->` markers (reference/config.md and the adapter pages) must equal what `scripts/config-docs.mjs` writes from the config's source (`pnpm docs:config` rewrites them)
 //   template   a page that declares `<!-- template: concept -->` (or `reference`) must have the template's parts (see docs/README.md, "The page template"); the declaration is required on no page yet; a concept page is Quick start · At a glance · one `##` per feature with a level comment · Common mistakes · Next steps
+//   messages   reference/messages.md must equal what `scripts/messages-docs.mjs` writes from the library's code registry and `scripts/messages-text.mjs` (`pnpm docs:messages` rewrites it); a code with no text or no page fails
 //   values     the Values page's blocks must equal what `scripts/values-docs.mjs` writes (`pnpm docs:values`); and a page that writes a named value of a key (`scale: "golden"` in a theme or config block, or in inline code) must list that key's values on the page or link its entry in reference/values.md. Active when docs/reference/values.md exists. `<!-- docs-check: values-ok <reason> -->` anywhere on a page leaves it out (listed with its reason); a skipped block is not read
 //   public     a page under `docs/theme/` must not carry internal references (decision and question ids, review and record words, model names, step ids): the leak patterns of the examples page
 //
@@ -38,6 +39,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { syncTables } from "./config-docs.mjs";
+import { syncMessages } from "./messages-docs.mjs";
 import { buildModel as valuesModel, syncValues, VALUES_PAGE } from "./values-docs.mjs";
 import { themeForms } from "./theme-forms.mjs";
 
@@ -884,6 +886,7 @@ for (const p of await syncTables(ROOT, { write: false })) failures.push(p.line !
 
 // the Values page (step 282): its blocks are written from the theme's schema and the texts of values-docs.ts; a page that differs, a set of values with no text or a text for a value that is gone fails
 for (const p of await syncValues(ROOT, { write: false })) failures.push({ ...p, kind: "values" });
+for (const p of await syncMessages(ROOT, { write: false })) failures.push({ ...p, kind: "messages" });
 
 // ---------------------------------------------------------------------------------------------------- values (step 282)
 
