@@ -16,6 +16,8 @@ export default {
 } satisfies RefractConfig;
 ```
 
+What `use` takes: [Values](../reference/values.md#values-adapters-use).
+
 ## Name an adapter: `use`
 
 <a id="rule-adapters-key"></a>

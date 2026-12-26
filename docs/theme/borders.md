@@ -229,7 +229,19 @@ Also:
 <!-- level: start personas=1 -->
 ## Widths, a style and an offset
 
-There are four kinds of value: `width`, `style`, `offset` and `radius` (above). `base` is the plain step of a kind (`--acme-border-width`), and a name beside it is another step. `offset` is the space between an element and its outline, and prints as `--acme-outline-offset`.
+There are four kinds of value: `width`, `style`, `offset` and `radius` (above). `base` is the plain step of a kind (`--acme-border-width`), and a name beside it is another step. `offset` is the space between an element and its outline, and prints as `--acme-outline-offset`. A `style` is a CSS line style, written as a word and printed as written:
+
+| `style` | The line |
+| --- | --- |
+| `"solid"` | a continuous line |
+| `"dashed"` | a row of dashes |
+| `"dotted"` | a row of dots |
+| `"double"` | two lines with a gap |
+| `"groove"`, `"ridge"` | an engraved and a raised look |
+| `"inset"`, `"outset"` | the box looks pressed in, or raised |
+| `"none"`, `"hidden"` | no line (`hidden` wins over a neighbour in a table) |
+
+The same ten words are in [Values](../reference/values.md#values-borders-style). A radius, a width and an offset take a number (px, or rem with `unit`), a CSS length string or a CSS keyword such as `thin`, `medium` or `thick`.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -259,7 +271,7 @@ export default {
 
 Also:
 
-- A focus ring that turns to the system colour in forced-colours mode: `if: { state: "focusVisible", env: "forced-colors" }`.
+- A focus ring that turns to the system colour in forced-colours mode: `if: { state: "focusVisible", env: "forced-colors" }` (the state names: [Values](../reference/values.md#values-states-names); the `env` values: [Components](components.md#style-for-the-visitors-setting-or-print), [Values](../reference/values.md#values-colors-mixins-when-if-env)).
 
 <!-- level: team personas=3,4 -->
 ## Roles

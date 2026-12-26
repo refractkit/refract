@@ -17,6 +17,8 @@ export default {
 } satisfies RefractConfig;
 ```
 
+What `use` takes: [Values](../../reference/values.md#values-adapters-use).
+
 `theme.ts` and `theme.json` side by side are `config.two-files`
 (exit 2 on the next build), so give `--out` a file of its own and name it in `themes`, or delete the old theme:
 

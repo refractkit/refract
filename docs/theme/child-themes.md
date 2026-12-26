@@ -138,7 +138,7 @@ A token, component, part, axis value, mode, state or container the parent does n
 note[merge.addition] colors.barnd: adds colors.barnd; the parent has colors.brand; fix the name (did you mean colors.brand?), or mark it $new: true
 ```
 
-Mark an addition you mean with `$new: true` on its node, and the note goes. To turn the notes into errors for a whole theme, see [`additions`](build-config.md#more-than-one-theme). A mode, a state or a container cannot carry `$new`, so `additions: "error"` refuses a new one: write it in the parent, or set `additions: "note"` on that theme's entry. A new value of a mode, a new container size and a new brand are not counted as additions in this release.
+Mark an addition you mean with `$new: true` on its node, and the note goes. To turn the notes into errors for a whole theme, see [`additions`](build-config.md#more-than-one-theme). A mode, a state or a container cannot carry `$new`, so `additions: "error"` refuses a new one: write it in the parent, or set `additions: "note"` on that theme's entry. A new value of a mode, a new container size and a new brand are not counted as additions in this release. ([Values](../reference/values.md#values-additions))
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -522,7 +522,7 @@ The CSS tab shows the rose `--acme-color-brand-700` and `--acme-spacing-md: 20px
 <!-- level: advanced personas=5,6 -->
 ## What a scoped child may change
 
-A child in the config with a `route` (an island or a `mode` child, see [Brands](brands.md#a-brand-that-needs-a-rule-of-its-own)) is scoped: it changes values and nothing structural, because the markup and the manifest must be the same inside every scope. The build refuses what is structural, each at its own path. A child with no `route` is a theme of its own and may change anything. A child over a theme with [brands](brands.md) inherits them, derived again from its own values.
+A child in the config with a `route` (`"island"` or `"mode"`: [Values](../reference/values.md#values-themes-route); an island or a `mode` child, see [Brands](brands.md#a-brand-that-needs-a-rule-of-its-own)) is scoped: it changes values and nothing structural, because the markup and the manifest must be the same inside every scope. The build refuses what is structural, each at its own path. A child with no `route` is a theme of its own and may change anything. A child over a theme with [brands](brands.md) inherits them, derived again from its own values.
 
 | A child writes | Scoped (`route`) | A theme of its own |
 | --- | --- | --- |

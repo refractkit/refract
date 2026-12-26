@@ -24,6 +24,8 @@ export default {
 } satisfies RefractConfig;
 ```
 
+What `use` takes: [Values](../reference/values.md#values-adapters-use).
+
 `json` and `dtcg` are [their own packages](#install-the-package-of-an-adapter); `refract build` then writes the colour into each file, as the same value in that file's format:
 
 ```txt

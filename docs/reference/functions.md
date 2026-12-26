@@ -222,7 +222,7 @@ contrast([source, …more], …)
 | --- | --- | --- |
 | `source` | the background: a colour token, or a list of tokens | a list is judged on every one |
 | `candidates` | the colours to choose from, each a `ref()` or a colour | 2 or more |
-| `method` | how the contrast is scored | `"wcag2"` (default, a ratio) or `"apca"` (an `Lc` score) |
+| `method` | how the contrast is scored | `"wcag2"` (default, a ratio) or `"apca"` (an `Lc` score) ([Values](values.md#values-contrast-method)) |
 | `over` | more backgrounds, each a `ref()` | one or more; the pick is judged on them and the source together |
 
 A candidate that reaches AA on the source (4.5:1, or Lc 60) beats one that does not; among the rest the best worst score wins, and a tie keeps the first. In a theme with modes the pick is made for each mode, so the text colour can differ in dark. The build notes a pick that no candidate makes readable (`value.contrast-low`) and a pick that a small change to the seed could flip (`value.contrast-near-tie`). Contrast is judged without opacity.

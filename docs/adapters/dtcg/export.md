@@ -25,6 +25,8 @@ export default {
 } satisfies RefractConfig;
 ```
 
+What `use` takes: [Values](../../reference/values.md#values-adapters-use).
+
 <a id="rule-dtcg-prints"></a>
 The export is a folder, `refract/dtcg/`: a base token file, one file for each mode value that changes a token, and a resolver that ties them together ([the files](#rule-dtcg-files)). It writes no CSS and no helpers; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([What every build writes](../every-build.md)). The import goes the other way, from a design tool's file to a raw theme, and is its own command ([Import](import.md)).
 
@@ -152,7 +154,7 @@ A token's single-mode values go in that modifier's contexts: `colors.surface` wi
 Brands that switch like a mode (a `route: "mode"` child) are the contexts of one more modifier, `brand`, after the
 registry's, so a DTCG reader switches brands as it switches modes. An island (a part of the page that has its own token
 values and its own stylesheet, a `route: "island"` child) exports as a set of its own, not as a context. A scoped child is a `themes` entry with
-either route. The profile records each child's route and `selector`, so import restores the `themes` entries.
+either route. The profile records each child's route and `selector`, so import restores the `themes` entries. ([Values](../../reference/values.md#values-themes-route)) ([Values](../../reference/values.md#values-brands-route))
 
 ## Export a child theme
 

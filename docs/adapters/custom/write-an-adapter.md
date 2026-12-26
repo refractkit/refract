@@ -63,6 +63,8 @@ export default {
 } satisfies RefractConfig;
 ```
 
+What `use` takes: [Values](../../reference/values.md#values-adapters-use).
+
 <a id="rule-contract-minimal-output"></a>
 `npx refract build` now also writes `refract/tokens.txt`, beside the CSS:
 
@@ -132,7 +134,7 @@ theme.ts: note[plain.empty] colors: the theme has no tokens; add a token
 
 ## Print brands
 
-A theme with [brands](../../theme/brands.md) reaches the adapter in one of two ways. By default a brand is a mode: its values are entries in `t.modes`, and [Print a token that changes in a mode](#print-a-token-that-changes-in-a-mode) already prints them (`colors.brand [brand=ocean] = #0369a1`), in the one file. With `brands: "island"` in the config ([Build config](../../theme/build-config.md#brands-and-scoped-themes)) each brand is a call of `print` of its own, before the theme's, and `ctx.brand` holds its name; an adapter names its files from it, or the brands would overwrite one another. Here is the whole file, with that path:
+A theme with [brands](../../theme/brands.md) reaches the adapter in one of two ways. By default a brand is a mode: its values are entries in `t.modes`, and [Print a token that changes in a mode](#print-a-token-that-changes-in-a-mode) already prints them (`colors.brand [brand=ocean] = #0369a1`), in the one file. With `brands: "island"` in the config ([values](../../reference/values.md#values-brands); [Build config](../../theme/build-config.md#brands-and-scoped-themes)) each brand is a call of `print` of its own, before the theme's, and `ctx.brand` holds its name; an adapter names its files from it, or the brands would overwrite one another. Here is the whole file, with that path:
 
 ```ts
 // Experimental until the 0.2 contract freeze: this contract may change in a 0.2.x patch, with a changelog note.

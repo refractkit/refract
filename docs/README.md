@@ -75,6 +75,8 @@ Every page has one shape, like a user guide: a reader who has seen one page know
 
 **Long pages in chapters.** A page whose sections are numbered chapters (`## 1. …`) can put `<!-- chapters: folded -->` right after its title: on the site each chapter becomes a section you open and close, chapter 1 open and the rest closed, and "On this page" lists the chapters. A link to anything inside a closed chapter opens it. Without script every chapter shows, and the Markdown is unchanged.
 
+**Fixed values.** A key with a fixed set of values shows them where it is taught and links its row in [Values](reference/values.md). `pnpm docs:check` (`values`) fails a page that writes a value of such a key, in a theme or config block or in inline code as `key: "value"`, and neither lists the key's values nor links its entry; `<!-- docs-check: values-ok <reason> -->` on a page leaves it out, and the reason is listed. The Values page is written from the theme's schema by `pnpm docs:values`.
+
 **Voice: specify and sell.** The page is a specification and an invitation. The opening says what the reader gets and why it beats doing it by hand, in plain words, and only then how it works. Every claim is true and was built, never an adjective that promises ("powerful", "seamless").
 
 - Good: "Write one seed colour and get a full palette, shades 50 to 950, with light and dark values beside it, instead of choosing eleven hex values by hand."

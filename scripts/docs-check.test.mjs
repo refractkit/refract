@@ -585,3 +585,219 @@ describe("docs:check page template and previews (step 270)", () => {
     assert.equal(good.code, 0, good.out);
   });
 });
+
+describe("values (step 282)", () => {
+  const valuesGen = (root, ...flags) => spawnSync(process.execPath, [join(REPO, "scripts", "values-docs.mjs"), "--root", root, ...flags], { encoding: "utf8" });
+  const VALUES_PAGE_SRC = join(REPO, "docs", "reference", "values.md");
+  const MARKS = "# Values\n\n<!-- values-docs: index -->\n<!-- /values-docs -->\n\n<!-- values-docs: entries -->\n<!-- /values-docs -->\n";
+  /** A temp docs folder with the Values page (empty blocks) and the given pages. */
+  const root = (pages = {}, values = MARKS) => {
+    const r = mkdtempSync(join(tmpdir(), "values-docs-test-"));
+    made.push(r);
+    for (const [path, text] of Object.entries({ "reference/values.md": values, ...pages })) {
+      mkdirSync(dirname(join(r, "docs", path)), { recursive: true });
+      writeFileSync(join(r, "docs", path), text);
+    }
+    return r;
+  };
+  // the fixtures hold the Values page, which links the theme pages that are not in a fixture: only the lines of kind `values` (and the skip list) are read
+  const run = (r) => {
+    const x = spawnSync(process.execPath, [join(REPO, "scripts", "docs-check.mjs"), "--root", r], { encoding: "utf8" });
+    const lines = x.stdout.split("\n").filter((l) => /  (values|skipped|skip)  /.test(l));
+    return { status: lines.filter((l) => /  (values|skip)  /.test(l)).length > 0 ? 1 : 0, stdout: lines.join("\n"), all: x.stdout };
+  };
+  /** The Values page as the generator writes it, to put in a fixture so the rule is tested alone. */
+  const written = () => {
+    const r = root();
+    valuesGen(r);
+    return readFileSync(join(r, "docs", "reference", "values.md"), "utf8");
+  };
+  const PAGE = (body) => `# Page\n\n${body}\n`;
+  const THEME_SCALE = fence("ts theme", 'export default { typography: { fontSize: { base: 16, scale: "golden" } } };');
+
+  it("empty blocks fail docs:check as drift (kind values); the generator writes them and the check then passes", () => {
+    const r = root();
+    const before = run(r);
+    assert.equal(before.status, 1, before.stdout);
+    assert.match(before.stdout, /docs\/reference\/values\.md:\d+  values  the "index" block is not what the schema and values-docs\.ts say: run pnpm docs:values/);
+    const wrote = valuesGen(r);
+    assert.equal(wrote.status, 0, wrote.stdout + wrote.stderr);
+    assert.equal(run(r).status, 0, run(r).stdout);
+    assert.equal(valuesGen(r, "--check").status, 0);
+  });
+
+  it("the page says what the library says: the named ratios with their numbers, the state names, an anchor per key", async () => {
+    const text = written();
+    // the numbers are the library's own table, read from its source
+    const source = readFileSync(join(REPO, "packages", "refract", "src", "core", "generators", "scale.ts"), "utf8");
+    const table = /export const SCALE_RATIOS = \{([^}]*)\}/.exec(source)[1];
+    const ratios = [...table.matchAll(/"?([a-z-]+)"?: ([\d.]+)/g)];
+    assert.equal(ratios.length, 8);
+    for (const [, name, ratio] of ratios) assert.match(text, new RegExp(`\\| \`"${name}"\` \\| \`${ratio}\` \\|`), `${name} is ${ratio}`);
+    assert.match(text, /29 state names/, "the state names are counted from the core list");
+    assert.match(text, /<a id="values-typography-fontSize-scale"><\/a>/);
+    assert.match(text, /<a id="values-layout-spacing-scale"><\/a>/, "every key of a set has its anchor");
+    for (const a of ["values-colors-harmony", "values-globals-reset", "values-states-names", "values-cli-check-list", "values-strategy"]) assert.ok(text.includes(`<a id="${a}"></a>`), a);
+  });
+
+  it("a value the schema gains with no text, and a text for a value that is gone, fail the generator with what to write", () => {
+    const copy = () => {
+      const d = mkdtempSync(join(tmpdir(), "values-docs-pkg-"));
+      made.push(d);
+      cpSync(join(REPO, "packages", "refract", "src"), join(d, "src"), { recursive: true });
+      cpSync(join(REPO, "packages", "refract", "schema"), join(d, "schema"), { recursive: true });
+      return d;
+    };
+    const go = (d) => spawnSync(process.execPath, [join(REPO, "scripts", "values-docs.mjs"), "--check", "--root", root()], { encoding: "utf8", env: { ...process.env, VALUES_DOCS_CORE: d } });
+    assert.match(go(copy()).stdout, /values {2}the "index" block/, "the copy builds the page (the fixture's blocks are empty)");
+    const added = copy();
+    const g = join(added, "src", "core", "generators", "scale.ts");
+    writeFileSync(g, readFileSync(g, "utf8").replace("  golden: 1.618,", "  golden: 1.618,\n  octave: 2,"));
+    const out = mkdtempSync(join(tmpdir(), "values-docs-out-"));
+    made.push(out);
+    mkdirSync(join(out, "docs", "reference"), { recursive: true });
+    writeFileSync(join(out, "docs", "reference", "values.md"), MARKS);
+    const w = spawnSync(process.execPath, [join(REPO, "scripts", "values-docs.mjs"), "--root", out], { encoding: "utf8", env: { ...process.env, VALUES_DOCS_CORE: added } });
+    assert.equal(w.status, 0, w.stdout + w.stderr);
+    assert.match(readFileSync(join(out, "docs", "reference", "values.md"), "utf8"), /\| `"octave"` \| `2` \|/, "a ratio the generator gains is on the page with its number, from the source");
+    const gone = copy();
+    const d = join(gone, "src", "core", "schema", "values-docs.ts");
+    writeFileSync(d, readFileSync(d, "utf8").replace('rem: "media queries print their widths in rem (16 px to the unit)",', 'rem: "media queries print their widths in rem (16 px to the unit)",\n      pt: "a unit the schema does not have",'));
+    const b = go(gone);
+    assert.match(b.stdout, /queryUnit.*is not in the schema with the values/, b.stdout);
+  });
+
+  it("a set of values of the schema that no entry covers fails, naming its keys", () => {
+    const d = mkdtempSync(join(tmpdir(), "values-docs-pkg-"));
+    made.push(d);
+    cpSync(join(REPO, "packages", "refract", "src"), join(d, "src"), { recursive: true });
+    cpSync(join(REPO, "packages", "refract", "schema"), join(d, "schema"), { recursive: true });
+    const f = join(d, "src", "core", "schema", "values-docs.ts");
+    const text = readFileSync(f, "utf8");
+    const cut = text.indexOf('  {\n    name: "containers.type"');
+    assert.ok(cut > 0);
+    const end = text.indexOf("\n  },\n", cut) + 6;
+    writeFileSync(f, text.slice(0, cut) + text.slice(end));
+    const r = spawnSync(process.execPath, [join(REPO, "scripts", "values-docs.mjs"), "--check", "--root", root()], { encoding: "utf8", env: { ...process.env, VALUES_DOCS_CORE: d } });
+    assert.match(r.stdout, /the schema has a key with the fixed values inline-size \| size \(containers\.type\) and values-docs\.ts has no entry for it/, r.stdout);
+  });
+
+  it("the generator names what drifts by path: a key left out of an entry, an object-form key not in the schema, a CLI word that changed", () => {
+    const copy = () => {
+      const d = mkdtempSync(join(tmpdir(), "values-docs-pkg-"));
+      made.push(d);
+      cpSync(join(REPO, "packages", "refract", "src"), join(d, "src"), { recursive: true });
+      cpSync(join(REPO, "packages", "refract", "schema"), join(d, "schema"), { recursive: true });
+      return d;
+    };
+    const go = (d) => spawnSync(process.execPath, [join(REPO, "scripts", "values-docs.mjs"), "--check", "--root", root()], { encoding: "utf8", env: { ...process.env, VALUES_DOCS_CORE: d } }).stdout;
+    const edit = (d, file, from, to) => {
+      const f = join(d, "src", ...file.split("/"));
+      const t = readFileSync(f, "utf8");
+      assert.ok(t.includes(from), from);
+      writeFileSync(f, t.replace(from, to));
+    };
+    const keyLeft = copy();
+    edit(keyLeft, "core/schema/values-docs.ts", '"typography.fontSize.fluid.follow", "<group>.<slot>.fluid.follow"', '"typography.fontSize.fluid.follow"');
+    assert.match(go(keyLeft), /"fluid\.follow" does not list the keys .*layout\.spacing/, "a key that takes a described set is named");
+    const field = copy();
+    edit(field, "core/schema/values-docs.ts", '      { key: "precision",', '      { key: "gone", takes: "x", text: "y" },\n      { key: "precision",');
+    assert.match(go(field), /"scale": fields lists .*gone.* and the schema's object form/);
+    const cli = copy();
+    edit(cli, "cli/init.ts", '  json: "@refractkit/json",', '  json: "@refractkit/json",\n  scss: "@refractkit/scss",');
+    assert.match(go(cli), /--adapter lists css, json and refract init has css, json, scss/);
+    const use = copy();
+    edit(use, "core/schema/values-docs.ts", '      kotlin: "Kotlin constants",\n', "");
+    assert.match(go(use), /config's JSON Schema has adapters.* kotlin/);
+  });
+
+  describe("a page that writes a named value", () => {
+    it("in a theme block, with no list and no link, fails at the line; with the link, or with the values listed, it passes", () => {
+      const values = written();
+      const bad = run(root({ "theme/page.md": PAGE(THEME_SCALE) }, values));
+      assert.equal(bad.status, 1, bad.stdout);
+      assert.match(bad.stdout, /docs\/theme\/page\.md:\d+  values  the block writes scale: "golden" and writes a value of typography\.fontSize\.scale/);
+      const linked = run(root({ "theme/page.md": PAGE(`${THEME_SCALE}\nThe ratios are in [Values](../reference/values.md#values-typography-fontSize-scale).`) }, values));
+      assert.equal(linked.status, 0, linked.stdout);
+      const names = ["minor-second", "major-second", "minor-third", "major-third", "perfect-fourth", "augmented-fourth", "perfect-fifth", "golden"].map((n) => `\`"${n}"\``).join(", ");
+      const listed = run(root({ "theme/page.md": PAGE(`${THEME_SCALE}\nThe ratios are ${names}.`) }, values));
+      assert.equal(listed.status, 0, listed.stdout);
+      const partial = run(root({ "theme/page.md": PAGE(`${THEME_SCALE}\nThe ratios are \`"golden"\` and \`"minor-third"\`.`) }, values));
+      assert.equal(partial.status, 1, "a list of some of the values is not the list");
+    });
+
+    it("in inline code, by the key's name: `scale: \"golden\"` fails, a value of another key or a value the key does not take does not", () => {
+      const values = written();
+      const bad = run(root({ "theme/page.md": PAGE('Write `scale: "golden"` for a wide ratio.') }, values));
+      assert.equal(bad.status, 1, bad.stdout);
+      assert.match(bad.stdout, /docs\/theme\/page\.md:3  values  `scale: "golden"` writes a value of typography\.fontSize\.scale/);
+      const ok = run(root({ "theme/page.md": PAGE('Write `scale: 1.2`, `scale: "huge"` or `display: "flex"`; `fontWeight: 600` too.') }, values));
+      assert.equal(ok.status, 0, ok.stdout);
+    });
+
+    it("a value of a CSS property in a css block is not a theme key; a `ts theme fails` block and a skipped block are not read", () => {
+      const values = written();
+      const css = fence("ts theme", 'export default { components: { box: { parts: { root: { css: { fontWeight: "bold", display: "block" } } } } } };');
+      const r = run(root({ "theme/page.md": PAGE(css) }, values));
+      assert.equal(r.status, 0, r.stdout);
+      const skipped = `<!-- docs-check: skip not a whole theme -->\n${THEME_SCALE}`;
+      const s = run(root({ "theme/page.md": PAGE(skipped) }, values));
+      assert.equal(s.status, 0, s.stdout);
+      assert.match(s.stdout, /skipped {2}not a whole theme/);
+    });
+
+    it("`values-ok <reason>` leaves a page out and lists the reason; with no reason it fails; the Values page and `format` are never flagged", () => {
+      const values = written();
+      const ok = run(root({ "theme/page.md": PAGE(`<!-- docs-check: values-ok the page quotes a 0.1 theme -->\n${THEME_SCALE}`) }, values));
+      assert.equal(ok.status, 0, ok.stdout);
+      assert.match(ok.stdout, /docs\/theme\/page\.md:3  skipped  values-ok: the page quotes a 0\.1 theme/);
+      const bare = run(root({ "theme/page.md": PAGE(`<!-- docs-check: values-ok -->\n${THEME_SCALE}`) }, values));
+      assert.equal(bare.status, 1);
+      assert.match(bare.stdout, /a values-ok marker needs a reason/);
+      const json = run(root({ "theme/page.md": PAGE(fence("json theme", '{ "format": 2 }')) }, values));
+      assert.equal(json.status, 0, json.stdout);
+    });
+
+    it("a config block is read by its key path: `route: \"mode\"` under themes needs the link (two words are not listed by a mention)", () => {
+      const values = written();
+      const cfg = fence("ts config", 'export default { themes: [{ name: "a", theme: "./a.ts", route: "mode", selector: ".a" }] };');
+      const bad = run(root({ "theme/page.md": PAGE(cfg) }, values));
+      assert.match(bad.stdout, /docs\/theme\/page\.md:\d+  values  the block writes route: "mode" and writes a value of themes\.route/);
+      const ok = run(root({ "theme/page.md": PAGE(`${cfg}\n\`route\` is [\`"island"\` or \`"mode"\`](../reference/values.md#values-themes-route).`) }, values));
+      assert.equal(ok.status, 0, ok.stdout);
+    });
+    it("every family of writes is seen: env and state in a part's `when`, a state list, a brand's scale, a token under a mode, ratio on a length scale, a bind query", () => {
+      const values = written();
+      const cases = {
+        env: ['export default { components: { b: { when: [{ if: { env: "print" }, css: { opacity: 1 } }] } } };', /writes env: "print"/],
+        state: ['export default { components: { b: { when: [{ if: { state: "hover" }, css: { opacity: 1 } }] } } };', /writes state: "hover"/],
+        states: ['export default { components: { b: { states: ["hover"] } } };', /writes states: "hover"/],
+        brand: ['export default { brands: { b: { typography: { fontSize: { scale: "golden" } } } } };', /writes scale: "golden"/],
+        mode: ['export default { typography: { fontWeight: { strong: { base: 700, modes: { density: { b: "bold" } } } } } };', /writes b: "bold"/],
+        ratio: ['export default { layout: { spacing: { base: 8, scale: { ratio: "golden" } } } };', /writes ratio: "golden"/],
+        bind: ['export default { modes: { motion: { values: ["a", "b"], bind: { b: "(prefers-reduced-motion: reduce)" } } } };', /writes b: "\(prefers-reduced-motion: reduce\)"/],
+      };
+      for (const [name, [code, expect]] of Object.entries(cases)) {
+        const r = run(root({ "theme/page.md": PAGE(fence("ts theme", code)) }, values));
+        assert.equal(r.status, 1, `${name}: ${r.stdout}`);
+        assert.match(r.stdout, expect, name);
+      }
+    });
+
+    it("inline forms: a quoted key, a single-quoted value and `=` are read; a CSS word in a span with css is not; one or two words need the link, not a mention", () => {
+      const values = written();
+      for (const text of ['Write `"scale": "golden"` here.', "Write `scale: 'golden'` here.", 'Write `scale = "golden"` here.']) {
+        const r = run(root({ "theme/page.md": PAGE(text) }, values));
+        assert.equal(r.status, 1, `${text}: ${r.stdout}`);
+      }
+      for (const text of ['A part\'s `css: { display: "block" }` is CSS.', 'Use `display: "block"` or `color: "transparent"` in the part.', 'The `direction: "row"` of a stack.']) {
+        const r = run(root({ "theme/page.md": PAGE(text) }, values));
+        assert.equal(r.status, 0, `${text}: ${r.stdout}`);
+      }
+      const mention = run(root({ "theme/page.md": PAGE('A unit is `"px"` or `"rem"`. Write `unit: "px"`.') }, values));
+      assert.equal(mention.status, 1, "px and rem named in code on the page do not list unit");
+      const linked = run(root({ "theme/page.md": PAGE('Write `unit: "px"` ([Values](../reference/values.md#values-typography-fontSize-unit)).') }, values));
+      assert.equal(linked.status, 0, linked.stdout);
+    });
+  });
+});

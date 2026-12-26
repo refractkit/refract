@@ -79,7 +79,7 @@ Each entry prints a `@media (width >= …px)` rule like the one in the Quick sta
 
 ### Write a width as a length and print the query in em
 
-A width may be a px number or a length string: `"36rem"` and `"48em"` convert at 16 px per unit, whatever `rootSize` says, because a media query reads the browser's own size. `queryUnit` says what the thresholds print in: `"px"` (the default), `"em"` or `"rem"`.
+A width may be a px number or a length string: `"36rem"` and `"48em"` convert at 16 px per unit, whatever `rootSize` says, because a media query reads the browser's own size. `queryUnit` says what the thresholds print in: `"px"` (the default), `"em"` or `"rem"` ([Values](../reference/values.md#values-queryUnit)).
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -234,7 +234,7 @@ What Refract generates reads the widths you declared.
 
 ### A container that steps with the widths
 
-A container of `base: "fixed"` is as wide as each breakpoint from there up, capped by `maxWidth`, a breakpoint name or a px number.
+A container of `base: "fixed"` is as wide as each breakpoint from there up, capped by `maxWidth`, a breakpoint name or a px number; `base: "fluid"` is the full width up to `maxWidth` ([Values](../reference/values.md#values-layout-container-base)).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";

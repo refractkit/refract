@@ -54,7 +54,7 @@ Each section has a small badge for the level it suits; [Which level is mine?](..
 <!-- level: start personas=1 -->
 ## A font, sizes and weights
 
-Write a family and the sizes you use. A number is px, and a size prints in `rem`, so 16 px is `1rem` and a visitor's larger browser font still scales it. `base` is the size with no name: it prints as `--acme-text`. Weights and line heights are plain numbers and print as written. Letter spacing is a number of `em`, and `textTransform` is a CSS word. Read them in your CSS: `font-family: var(--acme-font)`, `font-size: var(--acme-text-sm)`.
+Write a family and the sizes you use. A number is px, and a size prints in `rem`, so 16 px is `1rem` and a visitor's larger browser font still scales it. `base` is the size with no name: it prints as `--acme-text`. A weight is a number or a word (`normal`, `bold`, `lighter` or `bolder`: [Values](../reference/values.md#values-typography-fontWeight)). A line height is a number or `normal` ([Values](../reference/values.md#values-typography-lineHeight)). Letter spacing is a number of `em`. `textTransform` is a CSS word (`none`, `capitalize`, `uppercase`, `lowercase`, `full-width` or `full-size-kana`: [Values](../reference/values.md#values-typography-textTransform)). All print as written. Read them in your CSS: `font-family: var(--acme-font)`, `font-size: var(--acme-text-sm)`.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -89,7 +89,7 @@ export default {
 
 ### Fonts you host
 
-`fontFaces` is keyed by family name and prints the `@font-face` rules for files your app serves. A string is the URL; the weight is 400 and the display is `swap` unless you say more. The family token names the family, as it does for any font.
+`fontFaces` is keyed by family name and prints the `@font-face` rules for files your app serves. A string is the URL; the weight is 400 and the display is `swap` unless you say more (`display` takes `auto`, `block`, `swap`, `fallback` or `optional`: [Values](../reference/values.md#values-typography-fontFaces-display)). The family token names the family, as it does for any font.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -120,7 +120,20 @@ Also:
 <!-- level: generated personas=2 -->
 ## A scale from one base
 
-Give `fontSize` a `base` and a `scale`, and Refract makes the steps `xs` to `2xl` around it. `base` stays the size with no name, and `md` is the same size. The ratio is how much bigger each step is than the one below: `major-third` is 1.25. You can also write `minor-second`, `major-second`, `minor-third`, `perfect-fourth`, `augmented-fourth`, `perfect-fifth` or `golden`. Sizes are rounded to whole px. A number works as well as a name: `scale: 1.2` is your own ratio, and every step follows at the next build (`lg` is `1.1875rem`).
+Give `fontSize` a `base` and a `scale`, and Refract makes the steps `xs` to `2xl` around it. `base` stays the size with no name, and `md` is the same size. The ratio is how much bigger each step is than the one below. Sizes are rounded to whole px. A number works as well as a name: `scale: 1.2` is your own ratio, and every step follows at the next build (`lg` is `1.1875rem`). The eight names ([all `scale` values](../reference/values.md#values-typography-fontSize-scale)):
+
+| `scale` | Ratio | `lg` | `2xl` |
+| --- | --- | --- | --- |
+| `"minor-second"` | 1.067 | 17px | 19px |
+| `"major-second"` | 1.125 | 18px | 23px |
+| `"minor-third"` | 1.2 | 19px | 28px |
+| `"major-third"` | 1.25 | 20px | 31px |
+| `"perfect-fourth"` | 1.333 | 21px | 38px |
+| `"augmented-fourth"` | 1.414 | 23px | 45px |
+| `"perfect-fifth"` | 1.5 | 24px | 54px |
+| `"golden"` | 1.618 | 26px | 68px |
+
+`lg` and `2xl` are the sizes at `base: 16`.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -153,7 +166,9 @@ Also:
 
 ### Control the scale
 
-The full form of `scale` names the steps, says which one equals `base` (`anchor`) and how to round. A size you write beside the scale (`hero`) is a step of its own.
+The full form of `scale` names the steps, says which one equals `base` (`anchor`) and how to round. A size you write beside the scale (`hero`) is a step of its own. The curve and the keys of the full form are in [Values](../reference/values.md#values-typography-fontSize-scale-curve).
+
+The keys: `curve` (`"modular"` or `"multiples"`), `ratio` (a name from the table above, or a number above 1), `steps` (the names, default `xs` to `2xl`), `anchor` (the step that equals `base`, default `md`), `factors` (for `multiples`: `{ sm: 2, md: 4 }` is 2 and 4 times the base), `precision` (decimal places of the px value, 0 to 4) and `at` (pins a step to a value the scale does not move). The rest are in [Values](../reference/values.md#values-typography-fontSize-scale).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -296,7 +311,7 @@ Change the unit the sizes print in, re-value them under a mode, or give a brand 
 
 ### Units
 
-A number is px. `rootSize` says what `1rem` is on your page, once, at the top: a page whose `html` is 62.5% has `rootSize: 10`, and 16 prints as `1.6rem`. A string prints as written, and a slot's `unit` changes its own unit.
+A number is px. `rootSize` says what `1rem` is on your page, once, at the top: a page whose `html` is 62.5% has `rootSize: 10`, and 16 prints as `1.6rem`. A string prints as written, and a slot's `unit` changes its own unit: `"px"` or `"rem"` for a size (default `rem`), `"em"` or `"px"` for letter spacing (default `em`) ([Values](../reference/values.md#values-typography-fontSize-unit)).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -313,6 +328,8 @@ export default {
   },
 } satisfies RawThemeInput;
 ```
+
+What `unit` takes: [Values](../reference/values.md#values-typography-letterSpacing-unit).
 
 ```css output
 :root {

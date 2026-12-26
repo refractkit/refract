@@ -68,7 +68,7 @@ wrote theme.json (1786 bytes) and migrate-report.md and refract.config.ts from t
 
 It exits 0: the written theme [checks clean](../reference/migrate.md#rule-migrate-exit) (a warning is not an
 error). Three files are new, beside the 0.1 ones, which it never edits: `theme.json`, `refract.config.ts` (the config
-input is a 0.1 build config, so it writes one) and `migrate-report.md`. This is the theme:
+input is a 0.1 build config, so it writes one) and `migrate-report.md`. This is the theme (its container's `base` is `"fixed"` or `"fluid"`: [Values](../reference/values.md#values-layout-container-base)):
 
 ```json theme expect=build.not-yet
 {
@@ -349,9 +349,9 @@ theme.json:88:16: warning[build.not-yet] utilities in theme: utilities is not su
 <a id="rule-migrate-guide-not-yet-adapters"></a>
 An adapter instance 0.2.0 doesn't build ([SCSS, styled-components](../start/first-hour.md#rule-not-yet-adapters),
 `react-native`, a baked instance (`values: "baked"`, what 0.1's `inline` targets become) and the class-based instances
-under `strategy: "atomic"`) fails alone with an error naming it; `strict` does not raise it. `migrate` therefore writes each one
+under `strategy: "atomic"`, see [Values](../reference/values.md#values-strategy)) fails alone with an error naming it; `strict` does not raise it. `migrate` therefore writes each one
 commented out in `refract.config.ts` and lists it under "Decisions to make" and in the coverage row "adapter instances", so
-a migrated project builds with exit 0. Remove the comment marks when the release that brings the adapter is installed.
+a migrated project builds with exit 0. Remove the comment marks when the release that brings the adapter is installed. ([Values](../reference/values.md#values-adapters-values))
 
 ### Keys migrate does not rewrite yet
 

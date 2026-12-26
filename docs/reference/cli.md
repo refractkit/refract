@@ -89,9 +89,9 @@ a `cli.usage` error that names the package. An unknown command names the package
 Not in 0.2.0: the commands `lint`, `diff`, `names`, `add`, `requires`, `skills` and `serve`, the MCP server, `init
 --from` and `init --commit`, the adapters `scss`, `styled-components`, `react-native`, `swift` and `kotlin`, and the
 theme and config keys `utilities`, `presets`, `fluid`, `root: ":host"`, the `shadow` option, `budget.classAtoms`,
-`sourceMap`, `values: "baked"` and `strategy: "atomic"`. A key not built yet is skipped with a warning that names it
+`sourceMap`, `values: "baked"` and `strategy: "atomic"` ([the values of these keys](values.md#values-strategy)). A key not built yet is skipped with a warning that names it
 ([`--strict`](#rule-check-strict) makes that warning an error). A command in that list is a usage error (exit 2) that says
-"`refract lint` is not in 0.2.0: it arrives in a later release of `@refractkit/tools`"; no package runs it yet, so there is nothing to install.
+"`refract lint` is not in 0.2.0: it arrives in a later release of `@refractkit/tools`"; no package runs it yet, so there is nothing to install. ([Values](../reference/values.md#values-adapters-values))
 
 ## Flags at a glance
 
@@ -205,7 +205,7 @@ the old Windows console) get `ok`, `x`, `!`, `i` and `->`. Every line wraps at t
 <a id="rule-build-trimmed"></a>
 When the build leaves tokens out of the CSS (the app reads some variables and not others), the summary says so in
 one line, `tokens: 412 of 640 printed (228 unread; …)`, and `refract check --list=trimmed` lists the left-out paths (`refract build --json` has them in
-`result.summary.themes[].trimmed`). A `build --watch` or `dev` prints the line on its first run and again when the set changes. `tokens: { keep: ["colors.text"] }` or `tokens: "all"`, as an option of the CSS adapter instance, keeps them.
+`result.summary.themes[].trimmed`). A `build --watch` or `dev` prints the line on its first run and again when the set changes. `tokens: { keep: ["colors.text"] }` or `tokens: "all"`, as an option of the CSS adapter instance, keeps them. ([Values](../reference/values.md#values-adapters-tokens))
 
 ### Flags of `build`
 
@@ -218,7 +218,7 @@ one line, `tokens: 412 of 640 printed (228 unread; …)`, and `refract check --l
 <a id="rule-build-only"></a>
 `--only <names>`: build only the named themes or adapter instances, a comma-separated list. A name that is both a theme
 and an instance builds both. Naming a scoped child (a child theme that prints inside its parent's output: an island, with its own file, or a
-`route: "mode"` brand) is an error that names the
+`route: "mode"` brand, [`route`](values.md#values-themes-route)) is an error that names the
 theme that builds it, since a scoped child has no output of its own.
 
 <a id="rule-build-watch"></a>
@@ -299,10 +299,21 @@ printed as a change to paste. `--fix` with `--watch` or `--check` is a usage err
 ### List what the theme defines
 
 <a id="rule-check-list"></a>
-`--list[=<sections>] [path]`: after the check, list what the theme defines. The sections are `modes`, `seeds`, `tokens`
-(every token with its value per mode), `mapped` (the colours mapped into sRGB, each with its source) and `variables`
-(every variable the build prints, with its kind). `breakpoints` and `containers` (each breakpoint, and each container size as `card.md`, with its width, smallest first: a breakpoint as written with its px beside a rem or em width, a container size in px; `--json` has `[{ name, width }]`) and `trimmed` (the tokens a `tokens: "used"` build left out of the CSS) are listed only by name, `--list=breakpoints`. `--list=tokens,mapped` picks some; a path limits `tokens` and
-`mapped` to that path and below. `--list` on `build` or `dev` is a usage error.
+`--list[=<sections>] [path]`: after the check, list what the theme defines. `--list=tokens,mapped` picks some sections; a path limits `tokens` and
+`mapped` to that path and below. `--list` on `build` or `dev` is a usage error. The sections ([Values](values.md#values-cli-check-list)):
+
+| Section | Lists |
+| --- | --- |
+| `modes` | each mode, its values with the default first, and `flips` when visitors may flip it |
+| `seeds` | the generator inputs: a ladder's seed, a scale's base and ratio |
+| `tokens` | every token path with its value per mode and its CSS variable |
+| `mapped` | each colour that was lowered into sRGB, with the source it reads |
+| `variables` | every variable name an app may read, with what it names |
+| `breakpoints` | each breakpoint with its width, smallest first: as written, with its px beside a rem or em width; only by name, `--list=breakpoints` |
+| `containers` | each container size as `card.md`, with its width in px, smallest first; only by name, `--list=containers` |
+| `trimmed` | the tokens a `tokens: "used"` build left out of the CSS; only by name, `--list=trimmed` |
+
+`--json` lists `breakpoints` and `containers` as `[{ name, width }]`. A bare `--list` lists all sections but `breakpoints`, `containers` and `trimmed`.
 
 ```txt
 modes
@@ -404,7 +415,7 @@ only when it is a single known command with its flags, else it prints `refract b
 ### Flags of `init`
 
 <a id="rule-init-adapter"></a>
-`--adapter <name>`: install and wire that adapter instead of the CSS one (default `css`). In 0.2.0 the names `css` and
+`--adapter <name>`: install and wire that adapter instead of the CSS one (default `css`; [Values](values.md#values-cli-init-adapter)). In 0.2.0 the names `css` and
 `json` work; `scss`, `styled-components` and `react-native` are not built yet and end with exit 2. A config is written
 for `--adapter json` and not for the default.
 
@@ -438,10 +449,10 @@ refract import <file> [--with <kind>] [--out <path>]
 `import` reads a file with an installed importer (a package that declares `"refract": { "importers" }`) and writes the raw theme it returns. [DTCG](../adapters/dtcg/export.md) has what the DTCG pair reads and writes.
 
 <a id="rule-import-with"></a>
-`--with <kind>`: run the importer of that kind on any file. Without it, the importer whose file pattern matches the name runs; no match, or two, is an error naming the packages.
+`--with <kind>`: run the importer of that kind on any file (the kind is the name an installed importer declares, such as `dtcg`: [Values](values.md#values-cli-import-with)). Without it, the importer whose file pattern matches the name runs; no match, or two, is an error naming the packages.
 
 <a id="rule-import-format"></a>
-`--format ts`: write the raw theme as TypeScript instead of JSON.
+`--format <f>`: `json` or `ts` ([Values](values.md#values-cli-import-format)). `--format ts` writes the raw theme as TypeScript instead of JSON.
 
 <a id="rule-import-out"></a>
 `--out <path>`: the file to write; its extension (`.json` or `.ts`) is the format and must agree with `--format`. The default is `theme.json`, or `theme.ts` with `--format ts`, the names `build` reads.
@@ -467,6 +478,8 @@ export default {
   adapters: ["css", "dtcg"],
 } satisfies RefractConfig;
 ```
+
+What `use` takes: [Values](../reference/values.md#values-adapters-use).
 
 ## `refract audit`
 

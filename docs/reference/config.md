@@ -27,7 +27,7 @@ export default {
 | add a theme's include files | `include` on a theme entry | [Theme entries](#rule-config-entry) |
 | print JSON, DTCG or another adapter beside the CSS | `adapters` | [Adapters](#rule-config-adapters) |
 | print the CSS twice, two ways | `adapters` with a `name` each | [Keys of every adapter](#rule-config-shared) |
-| print a CSS file per component | `files: "components"` on the `css` instance | [CSS](#rule-config-css) |
+| print a CSS file per component | `files: "components"` on the `css` instance | [CSS](#rule-config-css), [`files`](values.md#values-adapters-files) |
 | keep every token in the CSS, or only the ones the app reads | `tokens` on the `css` instance, `content` | [CSS](#rule-config-css) |
 | accept that an adapter does not print something | `skip` | [Keys of every adapter](#rule-config-skip) |
 | fail the build when the CSS is too big | `budget` | [Set a size budget](#rule-config-budget) |
@@ -49,7 +49,7 @@ The file sits next to `package.json`, as `refract.config.ts`, `refract.config.js
 ## Top-level keys
 
 <a id="rule-config-top"></a>
-Every key is optional. With no `themes`, the build uses the first of `theme.ts`, `theme.js` and `theme.json` in the project folder (two of them is an error naming both); the default below is the usual case.
+Every key is optional. With no `themes`, the build uses the first of `theme.ts`, `theme.js` and `theme.json` in the project folder (two of them is an error naming both); the default below is the usual case. What each value of `strategy`, `additions`, `brands` and `messages` does is in [Values](values.md#values-strategy).
 
 <!-- config-docs: top -->
 | Key | Values | Default | What it does |
@@ -76,7 +76,7 @@ Every key is optional. With no `themes`, the build uses the first of `theme.ts`,
 ### Change a message's level
 
 <a id="rule-config-messages"></a>
-`messages` maps a message code to `off`, `note`, `warning` or `error`; a code that is an error cannot be lowered. With `messages: { "value.mapped-count": "off" }` the note about colours mapped into sRGB is no longer printed, and the count at the end of `refract check` has one note fewer than without the key. A theme entry's `messages` wins over the top-level one.
+`messages` maps a message code to `off`, `note`, `warning` or `error` ([Values](values.md#values-messages)); a code that is an error cannot be lowered. With `messages: { "value.mapped-count": "off" }` the note about colours mapped into sRGB is no longer printed, and the count at the end of `refract check` has one note fewer than without the key. A theme entry's `messages` wins over the top-level one.
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -89,7 +89,7 @@ export default {
 ## Theme entries
 
 <a id="rule-config-entry"></a>
-`themes` takes a theme file path, a package name that exports a theme, or an entry with these keys. The first unscoped entry takes the top-level `out` and `alias`. Several themes, a child of a base and a brand as an island are on [Build config](../theme/build-config.md#several-themes) and [Child themes](../theme/child-themes.md).
+`themes` takes a theme file path, a package name that exports a theme, or an entry with these keys. The first unscoped entry takes the top-level `out` and `alias`. `route` is `"island"` or `"mode"` ([Values](values.md#values-themes-route)). Several themes, a child of a base and a brand as an island are on [Build config](../theme/build-config.md#several-themes) and [Child themes](../theme/child-themes.md).
 
 <!-- config-docs: entry -->
 | Key | Values | Default | What it does |
@@ -133,7 +133,7 @@ For the 2.9 kB theme of the [CLI](cli.md) page this prints `theme.ts: warning[bu
 ## Adapters
 
 <a id="rule-config-adapters"></a>
-`adapters` lists what the build prints. Each entry is a name (`"css"`), a package or a path, or an object `{ use: "css", ...options }` for an instance with options. The default is `["css"]`. The same adapter can be written twice, with a `name` each, to print one theme two ways; [Outputs](../adapters/configure-adapters.md#rule-adapters-key) shows how the folder is laid out.
+`adapters` lists what the build prints. Each entry is a name (`"css"`; the eight names, and which are built, are in [Values](values.md#values-adapters-use)), a package or a path, or an object `{ use: "css", ...options }` for an instance with options. The default is `["css"]`. The same adapter can be written twice, with a `name` each, to print one theme two ways; [Outputs](../adapters/configure-adapters.md#rule-adapters-key) shows how the folder is laid out.
 
 <a id="rule-config-adapters-built"></a>
 These adapters take part in 0.2.0. An instance of one that is not built yet fails the build with `adapter.not-yet` and writes nothing; the other instances still print. Take the instance out of the config until the adapter arrives.
@@ -169,7 +169,7 @@ These keys are valid on any instance. `minify` and `banner` act on the text adap
 <!-- /config-docs -->
 
 <a id="rule-config-skip"></a>
-`skip` lists what an instance accepts not printing, by name: a token kind (`color`, `length`, `shadow`, `gradient`, …), a condition kind (`state`, `mode`, `at`, `container`, …) or a feature (`rules`, `utilities`, `pseudoElements`, `instanceParts`). A name outside those is an error (`adapter.skip-unknown`) that lists the names. Skipping something the adapter prints is a warning (`adapter.skip-supported`), because anything that references it then dangles; skipping what it cannot print is a note (`adapter.skipped`) saying what is left out. This JSON instance leaves the rules out and keeps the tokens:
+`skip` lists what an instance accepts not printing, by name: a token kind (`color`, `length`, `number`, `string`, `shadow`, `transition`, `gradient`, `animation`, `keyframes`, `strokeStyle`, `ratio`, `fontFamily`, `fontWeight`, `lineHeight`, `textTransform`, `integer`, `opacity`, `time`, `easing`), a condition kind (`state`, `aria`, `axis`, `mode`, `at`, `container`, `data`, `env`, `has`, `within`) or a feature (`rules`, `utilities`, `pseudoElements`, `instanceParts`); what each leaves out is in [Values](values.md#values-adapters-skip). A name outside those is an error (`adapter.skip-unknown`) that lists the names. Skipping something the adapter prints is a warning (`adapter.skip-supported`), because anything that references it then dangles; skipping what it cannot print is a note (`adapter.skipped`) saying what is left out. This JSON instance leaves the rules out and keeps the tokens:
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -182,7 +182,7 @@ export default {
 ### CSS
 
 <a id="rule-config-css"></a>
-[`css`](../adapters/css/options.md) writes `theme.css` and the files beside it. Its options:
+[`css`](../adapters/css/options.md) writes `theme.css` and the files beside it. Its options (the words `tokens`, `files`, `values` and `shadow` take are in [Values](values.md#values-adapters-tokens)):
 
 <!-- config-docs: adapter:css -->
 | Key | Values | Default | What it does |

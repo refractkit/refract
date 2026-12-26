@@ -14,6 +14,10 @@ export default {
 } satisfies RefractConfig;
 ```
 
+What `files` takes: [Values](../../reference/values.md#values-adapters-files).
+
+What `use` takes: [Values](../../reference/values.md#values-adapters-use).
+
 ```txt
 import "@refract-theme/theme.css";
 import "@refract-theme/components/button.css";

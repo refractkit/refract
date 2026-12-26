@@ -190,7 +190,7 @@ The brand prints the whole ladder around its seed, and `brand-on`, the text colo
 
 ### A new seed for spacing or the type scale
 
-A seed of spacing or of the type scale works the same way: the brand writes the seed and every step is worked out again. `roomy` makes the spacing base 5, so `md` (four times the base) is 20px, and the type ratio larger.
+A seed of spacing or of the type scale works the same way (a `scale` is a named ratio, a number or a map of factors: [Values](../reference/values.md#values-typography-fontSize-scale)): the brand writes the seed and every step is worked out again. `roomy` makes the spacing base 5, so `md` (four times the base) is 20px, and the type ratio larger.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -245,6 +245,8 @@ export default {
   },
 } satisfies RawThemeInput;
 ```
+
+What `anchor` takes: [Values](../reference/values.md#values-colors-ladder-anchor).
 
 With a bare seed, `sunrise`'s 700 shade is the light yellow and the text colour on it is dark ink:
 
@@ -416,7 +418,7 @@ There are three ways to print a brand: in `theme.css` (the default), as an islan
 
 ### Brands that take their own file
 
-Brands in `theme.css` are cheap to write and cheap to nest, but the main sheet holds every brand, so a new brand rebuilds it, and the build warns above four. Add `route: "island"` to a brand and it becomes an island: it prints into a file of its own, `scopes/<name>.css`, that you load only on the pages that use it. The markup is the same attribute. An island's depth is one plus the islands in its `extends` chain; a deeper one prints in a later layer so it wins, and the build reports the deepest depth.
+Brands in `theme.css` are cheap to write and cheap to nest, but the main sheet holds every brand, so a new brand rebuilds it, and the build warns above four. Add `route: "island"` to a brand ([Values](../reference/values.md#values-route)) and it becomes an island: it prints into a file of its own, `scopes/<name>.css`, that you load only on the pages that use it. The markup is the same attribute. An island's depth is one plus the islands in its `extends` chain; a deeper one prints in a later layer so it wins, and the build reports the deepest depth.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -453,7 +455,7 @@ The island's file holds `lake`:
 }
 ```
 
-To print every brand as an island, set `brands: "island"` in [the config](build-config.md#brands-and-scoped-themes) instead of writing `route` on each one. An island prints its values only; a brand never holds a rule.
+To print every brand as an island, set `brands: "island"` (the other value is `"mode"`, the default) in [the config](build-config.md#brands-and-scoped-themes) ([Values](../reference/values.md#values-brands)) instead of writing `route` on each one. An island prints its values only; a brand never holds a rule.
 
 ### A brand that needs a rule of its own
 
@@ -480,6 +482,8 @@ export default {
   ],
 } satisfies RefractConfig;
 ```
+
+What `route` takes: [Values](../reference/values.md#values-themes-route).
 
 In this release the build prints such a child's token values only. A rule the child changes (a component's declaration or a global) is accepted but printed nowhere yet: the build gives a `warning[build.not-yet]` that names the paths, `refract check --strict` fails on it, and the parent's rule applies inside the child. A child that adds a token, a component, a part, an axis, a mode or a state is refused with `merge.scoped-structure`, and so is one that writes `breakpoints`, `rootSize` or `queryUnit`. A child that must do any of these is a [theme of its own](#a-theme-of-its-own-per-client) instead, with no `route`.
 

@@ -249,7 +249,7 @@ Also:
 <!-- level: generated personas=2 -->
 ## Scales from a seed
 
-Opacity, `zIndex` and `blur` take a `base` and a `scale` of factors, as spacing does. Steps of your own (`below`, `none`) sit beside the scale.
+Opacity, `zIndex` and `blur` take a `base` and a `scale` of factors, as spacing does (a scale may also be a named ratio or a number: [Values](../reference/values.md#values-typography-fontSize-scale)). Steps of your own (`below`, `none`) sit beside the scale.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -289,7 +289,7 @@ A mixin bundles declarations, so a part states them once.
 
 ### Lift a card on hover
 
-A mixin under `effects.mixins` bundles declarations, and may use another mixin, a transition from `animation`, and states. `lift` is `elevated` plus a transition, and a deeper shadow on hover. A part pulls it in with `use` (`<div class="acme-card">`).
+A mixin under `effects.mixins` bundles declarations, and may use another mixin, a transition from `animation` (its easing is a [keyword or a curve](../reference/values.md#values-animation-easing)), and states. `lift` is `elevated` plus a transition, and a deeper shadow on hover. A part pulls it in with `use` (`<div class="acme-card">`).
 
 ```ts theme
 import { ref, alpha } from "@refractkit/core";
@@ -349,6 +349,14 @@ Also:
 
 A gradient is written as its parts: an angle (or `type: "radial"` and a shape) and stops that read colours. A list of them layers several. `alpha` makes a colour of the same hue more or less transparent, so a glow can fade to nothing.
 
+| Key | Takes | What it does |
+| --- | --- | --- |
+| `type` | `"linear"`, `"radial"` or `"conic"` | prints `linear-gradient(…)`, `radial-gradient(…)` or `conic-gradient(…)`; not written: `linear` |
+| `shape` | `"circle"` or `"ellipse"` | the form of a `radial` gradient; not written: the CSS default, `ellipse` |
+| a stop's `color` | a `ref()` to a colour, or `"transparent"` or `"currentColor"` | the colour at that stop (`"inherit"` is refused: a CSS-wide keyword, not a colour) |
+
+Each is in [Values](../reference/values.md#values-effects-gradient-type). A whole gradient or shadow may be `"none"`, which prints as `none` ([Values](../reference/values.md#values-effects-shadow)).
+
 ```ts theme
 import { ref, alpha } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
@@ -370,6 +378,8 @@ export default {
   },
 } satisfies RawThemeInput;
 ```
+
+What `shape` takes: [Values](../reference/values.md#values-effects-gradient-shape).
 
 ```css output
 :root {

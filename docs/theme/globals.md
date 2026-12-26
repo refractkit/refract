@@ -34,7 +34,7 @@ export default {
 <p>Headings sized from your scale, text and background from the theme.</p>
 ```
 
-Put each example in your `theme.ts`; the CSS under it is what the build prints.
+Put each example in your `theme.ts`; the CSS under it is what the build prints. The `scale` of the type is a ratio, here 1.25; the named ratios are in [Values](../reference/values.md#values-typography-fontSize-scale).
 
 > **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
@@ -61,7 +61,16 @@ Each section has a small badge for the level it suits; [Which level is mine?](..
 <!-- level: start personas=1 -->
 ## The reset
 
-`reset: true` prints a small reset: borders, margins and padding at zero, a box model that includes the border, images that fit their box. The other values are `"normalize"` and `"preflight"`, the other two familiar sets, and `false`. Its rules are written with `:where()`, so their specificity is zero and any CSS of yours wins over them.
+`reset` takes one of three sets, or `false` for none; `true` is `"reset"`. Their rules are written with `:where()`, so their specificity is zero and any CSS of yours wins over them.
+
+| `reset` | What it prints |
+| --- | --- |
+| `"reset"` | a classic reset: a box model that includes the border; margin, padding, border and font reset on every element; lists without markers; images as blocks that fit their box |
+| `"normalize"` | a light touch: the same box model, no margin on `body`, headings at weight 700, images that fit their box |
+| `"preflight"` | a fuller reset: a solid zero-width border on every element, no margins on the text blocks, headings at the text size, links and form controls that inherit colour and font, lists without markers, images as blocks |
+| `false` | nothing |
+
+All three are in [Values](../reference/values.md#values-globals-reset).
 
 ### Size the headings from your scale
 
@@ -186,7 +195,7 @@ export default {
 <!-- level: start personas=1 -->
 ## Less motion for visitors who ask
 
-`globals: { reducedMotion: true }` prints one rule that takes every animation in Refract's layers to almost nothing for visitors whose system asks for less motion; your own unlayered CSS is not touched ([Animation](animation.md#less-motion-for-everyone-who-asks)). `"scoped"` prints it inside the theme's root only, for a theme added to an existing app.
+`globals: { reducedMotion: true }` prints one rule that takes every animation in Refract's layers to almost nothing for visitors whose system asks for less motion; your own unlayered CSS is not touched ([Animation](animation.md#less-motion-for-everyone-who-asks)). `"scoped"` prints it inside the theme's root only, for a theme added to an existing app ([Values](../reference/values.md#values-globals-reducedMotion)).
 
 <!-- level: start personas=1 -->
 ## Rules on plain elements
@@ -377,7 +386,7 @@ input[type="checkbox"] {
 
 ### Change an element from a width or for print
 
-An element takes `when` entries like a part: `at` holds from a [breakpoint](breakpoints.md) up, and `env` is a condition of the visitor's setting or output, such as `print`. The first sets a larger size from `md`, and the second hides the navigation on paper. `env: "reduced-motion"` beats the floor on that element, and `forced-colors` is the other one. A `mode` condition works the same way, such as a dimmer image in dark; prefer a token pair where a token can hold the difference, because a condition prints a variable and the build notes it.
+An element takes `when` entries like a part: `at` holds from a [breakpoint](breakpoints.md) up, and `env` is a condition of the visitor's setting or output, such as `print` (the values are in [Components](components.md#style-for-the-visitors-setting-or-print) and [Values](../reference/values.md#values-colors-mixins-when-if-env)). The first sets a larger size from `md`, and the second hides the navigation on paper. `env: "reduced-motion"` beats the floor on that element, and `forced-colors` is the other one. A `mode` condition works the same way, such as a dimmer image in dark; prefer a token pair where a token can hold the difference, because a condition prints a variable and the build notes it.
 
 ```ts theme
 import { ref } from "@refractkit/core";

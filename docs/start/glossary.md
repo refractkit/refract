@@ -55,7 +55,7 @@ recomputed ([Child themes](../theme/child-themes.md)).
 
 <a id="rule-glossary-island"></a>
 **Island.** A brand or a scoped child with `route: "island"`: it prints into a file of its own, `scopes/<name>.css`,
-that you load only on the pages that use it ([Brands](../theme/brands.md#brands-that-take-their-own-file)).
+that you load only on the pages that use it ([Brands](../theme/brands.md#brands-that-take-their-own-file)). ([Values](../reference/values.md#values-brands-route))
 
 <a id="rule-glossary-ladder"></a>
 **Ladder.** The eleven shades of a colour, `50` to `950`, generated from its seed by `ladder` ([Colors](../theme/colors.md)).

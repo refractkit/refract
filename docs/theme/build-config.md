@@ -103,6 +103,8 @@ export default {
 } satisfies RefractConfig;
 ```
 
+What `use` takes: [Values](../reference/values.md#values-adapters-use).
+
 The JSON adapter is its own package: `npm install -D @refractkit/json`. The build then also writes `theme.json` into the folder ([JSON](../adapters/json.md)). The DTCG output is `"dtcg"`, from `@refractkit/dtcg` ([DTCG](../adapters/dtcg/export.md)).
 
 ### A CSS file per component
@@ -116,6 +118,8 @@ export default {
   adapters: [{ use: "css", files: "components" }],
 } satisfies RefractConfig;
 ```
+
+What `files` takes: [Values](../reference/values.md#values-adapters-files).
 
 An adapter written as `{ use, … }` is an instance with options. For a theme with a `button` and a `card`, the folder holds `theme.css`, `components/button.css` and `components/card.css`, and an app imports `@refract-theme/components/button.css` after `theme.css`. Every file starts with the same layer order, so the order does not depend on which file loads first.
 
@@ -149,7 +153,7 @@ export default {
 } satisfies RefractConfig;
 ```
 
-`tokens: { keep: […] }` on the CSS adapter keeps the paths you name even when no file reads them (a variable your markup builds at run time); `tokens: "all"` prints every token and turns the trim off.
+`tokens: { keep: […] }` on the CSS adapter keeps the paths you name even when no file reads them (a variable your markup builds at run time); `tokens` takes `"used"` (only the tokens something reads, the default in an app build with `content`), `"all"` (every token, and the trim is off; the default with `package` or `link`) or `{ keep: […] }` (`"used"` plus the paths you name) ([Values](../reference/values.md#values-adapters-tokens)).
 
 <!-- level: team personas=3,4 -->
 ## Checks in CI
@@ -165,7 +169,7 @@ export default {
 } satisfies RefractConfig;
 ```
 
-A message that is an error cannot be lowered. `"off"` hides a note or a warning; the code of each message is in its line of the output.
+`additions` is `"note"` (the default) or `"error"` for an addition of a child theme that is not marked `$new: true` ([Values](../reference/values.md#values-additions)). `messages` takes `"off"`, `"note"`, `"warning"` or `"error"` for each code ([Values](../reference/values.md#values-messages)). A message that is an error cannot be lowered. `"off"` hides a note or a warning; the code of each message is in its line of the output.
 
 <!-- level: advanced personas=5,6 -->
 ## Several themes
@@ -191,7 +195,7 @@ Here `admin` and `docs` are [child themes](child-themes.md) of `main`. The build
 
 ### Brands and scoped themes
 
-A child with a `route` is a scoped theme: it prints its token values into the output of the theme that builds it (a rule it changes is not printed yet, and a structural change is refused: [Child themes](child-themes.md#what-a-scoped-child-may-change)). `route: "island"` writes a file of its own, `scopes/<name>.css`; `route: "mode"` prints into `theme.css`, with a `selector` of one class or attribute. `brands` on a theme says how that theme's own `brands` print: `"island"` makes each an island, so outgrowing the default is one line. [Brands](brands.md#brands-that-take-their-own-file) shows each form.
+A child with a `route` is a scoped theme: it prints its token values into the output of the theme that builds it (a rule it changes is not printed yet, and a structural change is refused: [Child themes](child-themes.md#what-a-scoped-child-may-change)). `route: "island"` writes a file of its own, `scopes/<name>.css`; `route: "mode"` prints into `theme.css`, with a `selector` of one class or attribute ([Values](../reference/values.md#values-themes-route)). `brands` on a theme says how that theme's own `brands` print: `"island"` makes each an island, so outgrowing the default is one line. [Brands](brands.md#brands-that-take-their-own-file) shows each form. ([Values](../reference/values.md#values-brands-route))
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -274,7 +278,7 @@ The width of the `md` breakpoint prints as `48em`, which is 768 at 16px to the e
 
 > **Not built yet:** Most settings that are not built are skipped with a warning that names them, and the rest builds; an adapter or a strategy that is not built is an error.
 
-These two build with the warning, `adapters: [{ use: "css", sourceMap: true }]` and `budget: { classAtoms: 30 }`: `sourceMap` is a source map from each printed declaration back to its theme line, and `budget.classAtoms` counts atoms under an output strategy that is not built. An adapter that is not built (`scss`, `styled-components`) and `strategy: "atomic"` are errors that name them, and the other adapter instances still write their files. `refract check --strict` makes every warning of this kind an error.
+These two build with the warning, `adapters: [{ use: "css", sourceMap: true }]` and `budget: { classAtoms: 30 }`: `sourceMap` is a source map from each printed declaration back to its theme line, and `budget.classAtoms` counts atoms under an output strategy that is not built. An adapter that is not built (`scss`, `styled-components`) and `strategy: "atomic"` (`strategy` is `"composed"`, the default, or `"atomic"`: [Values](../reference/values.md#values-strategy)) are errors that name them, and the other adapter instances still write their files. `refract check --strict` makes every warning of this kind an error.
 
 ## Common mistakes
 

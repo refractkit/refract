@@ -70,7 +70,41 @@ Each section has a small badge for the level it suits; [Which level is mine?](..
 <!-- level: start personas=1 -->
 ## Core states
 
-You use the states Refract already has. There is nothing to declare. The other core states are used exactly as `hover` is: `focus`, `active`, `link`, `visited`, `required`, `optional`, `autofill`, `current`, `checked`, `indeterminate`, `selected`, `expanded`, `pressed` and `userInvalid`.
+You use the states Refract already has. There is nothing to declare. Every core state is used exactly as `hover` is; this is what each one matches ([all of them in Values](../reference/values.md#values-states-names)):
+
+<!-- values-docs: states -->
+| State | Matches |
+| --- | --- |
+| `first` | `:first-child` |
+| `last` | `:last-child` |
+| `only` | `:only-child` |
+| `odd` | `:nth-child(odd)` |
+| `even` | `:nth-child(even)` |
+| `empty` | `:empty` |
+| `link` | `:any-link` |
+| `visited` | `:visited` |
+| `target` | `:target` |
+| `placeholderShown` | `:placeholder-shown` |
+| `required` | `:required` or `[aria-required="true"]` |
+| `optional` | `:optional` |
+| `autofill` | `:autofill` |
+| `hover` | `:hover` |
+| `focus` | `:focus` |
+| `focusVisible` | `:focus-visible` |
+| `focusWithin` | `:focus-within` |
+| `active` | `:active` |
+| `current` | `[aria-current]:not([aria-current="false"])` |
+| `checked` | `:checked` or `[aria-checked="true"]` |
+| `indeterminate` | `:indeterminate` or `[aria-checked="mixed"]` |
+| `selected` | `[aria-selected="true"]` or `option:checked` |
+| `expanded` | `[aria-expanded="true"]` |
+| `open` | `[open]` or `:popover-open` |
+| `pressed` | `[aria-pressed="true"]` |
+| `invalid` | `:invalid` or `[aria-invalid]:not([aria-invalid="false"])` |
+| `userInvalid` | `:user-invalid` |
+| `readOnly` | `[readonly]` or `[aria-readonly="true"]` |
+| `disabled` | `:disabled` or `[disabled]` or `[aria-disabled="true"]` |
+<!-- /values-docs -->
 
 ### Make a stronger state win
 
@@ -303,7 +337,7 @@ export default {
 
 A [child theme](child-themes.md) can add a way to a state, `busy: [{ data: "working" }]`, or remove one, `busy: [{ data: "loading", remove: true }]`. A condition may also read an attribute with no state declared: `if: { aria: "haspopup" }` or `if: { data: "pinned" }`.
 
-[DTCG import and export](../adapters/dtcg/export.md) keeps a declared state in the profile, with the rest of the registry (the adapter written as `{ use: "dtcg", profile: true }`). A state prints a selector and no variable, so there is nothing of it for your app's CSS to override: a state is changed in the theme, or by a [child theme](child-themes.md).
+[DTCG import and export](../adapters/dtcg/export.md) keeps a declared state in the profile, with the rest of the registry (the adapter written as `{ use: "dtcg", profile: true }`). A state prints a selector and no variable, so there is nothing of it for your app's CSS to override: a state is changed in the theme, or by a [child theme](child-themes.md). ([Values](../reference/values.md#values-adapters-use))
 
 > **Not built yet:** State prefixes on a utility (`utilities: { colors: { states: ["hover", "busy"] } }`); the build warns and skips the `utilities` key.
 
@@ -452,7 +486,7 @@ You decide how a state ranks, and what a core state matches.
 
 ### Rank a state like a core one
 
-`as` makes a state of your own take the place of a core one. Its rule sits in that state's band, so it ranks as that state does. A library's own attribute for the item the keyboard is on, or the one that is picked, can then rank like `focusVisible` and `selected`, not like a state with no place.
+`as` makes a state of your own take the place of a core one: it names one of the core states in the table under [Core states](#core-states) ([Values](../reference/values.md#values-states-names)). Its rule sits in that state's band, so it ranks as that state does. A library's own attribute for the item the keyboard is on, or the one that is picked, can then rank like `focusVisible` and `selected`, not like a state with no place.
 
 ```ts theme
 import { ref } from "@refractkit/core";

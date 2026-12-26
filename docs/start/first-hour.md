@@ -113,8 +113,9 @@ The font sizes print as `--acme-text-sm` (`0.875rem`), `--acme-text-md` (`1rem`)
 
 <a id="rule-scales"></a>
 **A scale** is the opt-in for steps that should follow a base: you write the base and the ratio, and the steps are
-made from them. Type steps follow a ratio; spacing steps are multiples of the base. Change the base or the ratio and
-every step follows.
+made from them. Type steps follow a ratio (a name such as `"major-third"`, 1.25, or a number; the eight names are in
+[Values](../reference/values.md#values-typography-fontSize-scale)); spacing steps are multiples of the base. Change the
+base or the ratio and every step follows.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -346,6 +347,8 @@ export default {
 } satisfies RefractConfig;
 ```
 
+What `use` takes: [Values](../reference/values.md#values-adapters-use).
+
 The JSON adapter is its own package: `npm install -D @refractkit/json` ([JSON](../adapters/json.md) says what the file holds).
 
 <a id="rule-config-rows"></a>
@@ -374,7 +377,7 @@ with a warning that says so, and `refract check --strict` makes that warning an 
 
 <a id="rule-not-yet-adapters"></a>
 An adapter instance that isn't built in 0.2.0 (SCSS, styled-components, React Native, and every class-based instance under
-`strategy: "atomic"`) writes nothing and fails alone with an error naming it; the other instances still print.
+`strategy: "atomic"`, one of the two [strategies](../reference/values.md#values-strategy)) writes nothing and fails alone with an error naming it; the other instances still print.
 
 **Result:** you know when a config is needed, and which keys it takes.
 
@@ -696,6 +699,8 @@ export default {
   },
 } satisfies RawThemeInput;
 ```
+
+What `as` takes: [Values](../reference/values.md#values-states-as).
 
 ### A parent's state on a child part
 

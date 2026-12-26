@@ -230,7 +230,7 @@ The key is for markup that wants a class per token, such as `p-md` in a template
 What the key will hold:
 
 - Which families it lists: `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `opacity`, `motion` and `interaction`, and a key that limits one to some properties or tokens (`include`, `exclude`).
-- Prefixes on a class: states, `at` for widths, `containers` for [container](containers.md) sizes, `env` for the visitor's setting, `modes`.
+- Prefixes on a class: states, `at` for widths, `containers` for [container](containers.md) sizes, `env` for the visitor's setting (`reduced-motion`, `forced-colors`, `more-contrast`, `print`, `rtl` or `ltr`: [Values](../reference/values.md#values-utilities-spacing-env)), `modes`.
 - `keep`, to print a class an app builds at run time, and `utilities.mixins`, to print a mixin as one class.
 
 ## Common mistakes

@@ -79,7 +79,7 @@ Also:
 
 ### Generate a scale from one seed
 
-Give `spacing` a `base` and a `scale` of factors, and each step is the base times its factor. Change `base` to 5 and every step follows at the next build.
+Give `spacing` a `base` and a `scale` of factors, and each step is the base times its factor. Change `base` to 5 and every step follows at the next build. A named ratio grows the steps by a ratio instead, as on [Typography](typography.md#a-scale-from-one-base): `scale` takes a map of factors, a number above 1, or `"minor-second"`, `"major-second"`, `"minor-third"`, `"major-third"`, `"perfect-fourth"`, `"augmented-fourth"`, `"perfect-fifth"` or `"golden"` ([Values](../reference/values.md#values-layout-spacing-scale)).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -127,6 +127,8 @@ export default {
   },
 } satisfies RawThemeInput;
 ```
+
+What `curve` takes: [Values](../reference/values.md#values-typography-fontSize-scale-curve).
 
 ```css output
 :root {
@@ -300,12 +302,12 @@ export default {
 
 Also:
 
-- More container forms: `base: "fixed"` steps through the breakpoint widths, `maxWidth: "none"` lifts a cap, and `direction`, `align` and `justify` make a flex bar.
+- More container forms: `base` is `"fixed"` (steps through the breakpoint widths) or `"fluid"` (full width up to `maxWidth`) ([Values](../reference/values.md#values-layout-container-base)), `maxWidth: "none"` lifts a cap, and `direction` (`"row"` or `"column"`), `align` and `justify` make a flex bar.
 
 <!-- level: team personas=3,4 -->
 ## Build stacks and grids
 
-A stack is a flex row or column with a gap; a grid is a CSS grid. Each one you name gets its own class, `acme-stack-<name>` or `acme-grid-<name>`, and the gap is a `ref()` to a step. Use them as `<div class="acme-stack-column">`.
+A stack is a flex row or column with a gap; a grid is a CSS grid. Each one you name gets its own class, `acme-stack-<name>` or `acme-grid-<name>`, and the gap is a `ref()` to a step. Use them as `<div class="acme-stack-column">`. A stack's `direction` is `"row"` (side by side) or `"column"` (one under the other, the default) ([Values](../reference/values.md#values-layout-stacks-direction)).
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -363,7 +365,7 @@ Change the unit the lengths print in, re-value them under a mode, or give a bran
 
 ### Units
 
-A layout length prints in px. A slot with `unit: "rem"` prints rem, divided by `rootSize`, which says what `1rem` is on your page: a page whose `html` is 62.5% has `rootSize: 10`, and 16 prints as `1.6rem`. A slot with no unit stays px.
+A layout length prints in px. A slot's `unit` is `"px"` or `"rem"` ([Values](../reference/values.md#values-typography-fontSize-unit)); a slot with `unit: "rem"` prints rem, divided by `rootSize`, which says what `1rem` is on your page: a page whose `html` is 62.5% has `rootSize: 10`, and 16 prints as `1.6rem`. A slot with no unit stays px.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";

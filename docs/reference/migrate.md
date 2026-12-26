@@ -118,7 +118,7 @@ These rewrites need no decision; the report's "Mechanical rewrites" table counts
 | relative references | full paths |
 | alpha 0 to 100 | 0 to 1 |
 | `[r, g, b]` tuples | hex |
-| a palette's numeric `steps` | `ladder: { curve: "linear", labels }` |
+| a palette's numeric `steps` | `ladder: { curve: "linear", labels }` ([`curve`](values.md#values-colors-ladder-curve)) |
 | a named tone the theme reads (`light`, `lighter`, `dark`, `darker`) | a `ref` with a `shift`; the unread ones are listed under "Dropped" (`--keep-tones` writes them all) |
 
 Before anything is compared, what every value of an axis sets alike moves into the base (hoisting).

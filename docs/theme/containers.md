@@ -349,7 +349,7 @@ A part becomes a container with `container: true` (the component's name) or `con
 
 ### Contain height too
 
-`type` is `"inline-size"` unless you say otherwise: the container is measured by its width. `type: "size"` measures width and height, which has a cost: the part collapses to no height unless it sets one, and the build warns when it does not. In return the part's children can use container-height units such as `cqb`, written as plain CSS. No condition reads height; a condition names a size of a container and nothing else.
+`type` is `"inline-size"` unless you say otherwise: the container is measured by its width. `type: "size"` measures width and height ([Values](../reference/values.md#values-containers-type)), which has a cost: the part collapses to no height unless it sets one, and the build warns when it does not. In return the part's children can use container-height units such as `cqb`, written as plain CSS. No condition reads height; a condition names a size of a container and nothing else.
 
 ```ts theme
 import { ref } from "@refractkit/core";

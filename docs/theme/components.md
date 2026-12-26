@@ -631,6 +631,21 @@ Every state, with the states of your own, is in [States](states.md); widths are 
 
 Change a part in a mode with `if: { mode: { density: "compact" } }`, or fix a mode for what is inside it with `sets` ([Modes](modes.md)).
 
+### Style for the visitor's setting or print
+
+`if: { env }` holds for a setting of the visitor or of the output. Each name is a media query:
+
+| `env` | Holds when | Prints |
+| --- | --- | --- |
+| `"reduced-motion"` | the visitor asks for less motion | `@media (prefers-reduced-motion: reduce)` |
+| `"motion-safe"` | the visitor has not asked for less motion | `@media (prefers-reduced-motion: no-preference)` |
+| `"forced-colors"` | the system replaces the page's colours | `@media (forced-colors: active)` |
+| `"more-contrast"` | the visitor asks for more contrast | `@media (prefers-contrast: more)` |
+| `"print"` | the page is printed | `@media print` |
+| `{ dir: "rtl" }`, `{ dir: "ltr" }` | the text runs right to left, or left to right ([Values](../reference/values.md#values-colors-mixins-when-if-env-dir)) | `:dir(rtl)`, `:dir(ltr)` |
+
+The same entries are in [Values](../reference/values.md#values-colors-mixins-when-if-env).
+
 ### Read a part inside or above
 
 `has` reads a state of a part inside and `within` a part above ([States](states.md#react-to-a-state-inside-or-above)); `nests: true` lets a component hold itself, as a menu holds a submenu. Conditions can also be written with the helpers `state`, `mode`, `at`, `axis`, `env`, `aria`, `has`, `within` and `and`, imported from `@refractkit/core`: `if: state("hover")` and `if: and(state("hover"), at("md"))` give the same data.

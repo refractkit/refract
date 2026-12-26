@@ -31,6 +31,8 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+What `iterationCount` takes: [Values](../reference/values.md#values-animation-animations-iterationCount).
+
 ```html preview caption="the fade-in animation, looping"
 <div style="padding:16px">
   <div style="width:120px; height:56px; border-radius:8px; background:#6d28d9; color:#ffffff; font:12px system-ui; padding:6px; box-sizing:border-box; animation:var(--acme-animate-fade-in)">fade-in</div>
@@ -87,7 +89,7 @@ A delay may be negative (`stagger: -100`), which starts an animation part-way th
 
 ### Generate a scale of durations and delays
 
-A group's own value is its `base`, and `scale` gives each step as a factor of it. Each step is the base times its factor, rounded to a whole millisecond, so a change of the base moves every step. Delays work the same way.
+A group's own value is its `base`, and `scale` gives each step as a factor of it (`scale` also takes a named ratio or the object form: [Values](../reference/values.md#values-typography-fontSize-scale)). Each step is the base times its factor, rounded to a whole millisecond, so a change of the base moves every step. Delays work the same way.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -147,7 +149,18 @@ export default {
 <!-- level: start personas=1 -->
 ## Easings
 
-An easing is the shape of the speed. It is a string and prints as you wrote it, as `--acme-ease-…`: a CSS keyword such as `ease-out` (the [Quick start](#quick-start)), or a curve such as `cubic-bezier(0.2, 0, 0, 1)`.
+An easing is the shape of the speed. It is a string and prints as you wrote it, as `--acme-ease-…`: a CSS keyword such as `ease-out` (the [Quick start](#quick-start)), or a curve such as `cubic-bezier(0.2, 0, 0, 1)`. The keywords:
+
+| Keyword | The speed |
+| --- | --- |
+| `"linear"` | constant |
+| `"ease"` | starts slowly, speeds up, ends slowly (the CSS default) |
+| `"ease-in"` | starts slowly |
+| `"ease-out"` | ends slowly |
+| `"ease-in-out"` | starts and ends slowly |
+| `"step-start"`, `"step-end"` | jumps to the end value at the start, or at the end |
+
+They are also in [Values](../reference/values.md#values-animation-easing).
 
 ### Name an easing for its use
 
@@ -204,7 +217,7 @@ export default {
 }
 ```
 
-A `linear()` spring and `steps()` have no standard DTCG form, so the plain [DTCG output](../adapters/dtcg/export.md) leaves them out; the adapter written as `{ use: "dtcg", profile: true }` keeps them in Refract's own profile.
+A `linear()` spring and `steps()` have no standard DTCG form, so the plain [DTCG output](../adapters/dtcg/export.md) leaves them out; the adapter written as `{ use: "dtcg", profile: true }` keeps them in Refract's own profile. ([Values](../reference/values.md#values-adapters-use))
 
 <!-- level: start personas=1 -->
 ## Transitions
@@ -229,6 +242,8 @@ export default {
   },
 } satisfies RawThemeInput;
 ```
+
+A whole value of `none` is in [Values](../reference/values.md#values-effects-shadow).
 
 ```css output
 :root {
@@ -296,7 +311,16 @@ An animation says how to play keyframes: for how long, with which easing. It pri
 
 ### Repeat, hold or wait
 
-An animation may repeat or run back and forth (`iterationCount` and `direction`, as in the [Quick start](#quick-start)), hold its end frame, or wait: `fillMode` and `delay`. Each one reads a token or a plain value; `iterationCount: 3` plays three times. A keyframes step may read a token too, with `tokens`: the frames then follow modes and brands.
+An animation may repeat or run back and forth (`iterationCount` and `direction`, as in the [Quick start](#quick-start)), hold its end frame, or wait: `fillMode` and `delay`. Each one reads a token or a plain value; `iterationCount: 3` plays three times. The words:
+
+| Key | Takes | What it does |
+| --- | --- | --- |
+| `iterationCount` | a number, or `"infinite"` | how many times it plays; not written: once |
+| `direction` | `"normal"`, `"reverse"`, `"alternate"` or `"alternate-reverse"` | forwards, backwards, forwards then backwards, backwards then forwards; not written: `normal` |
+| `fillMode` | `"none"`, `"forwards"`, `"backwards"` or `"both"` | keeps the last frame after it, takes the first frame during the delay, both, or neither; not written: `none` |
+| `playState` | `"running"` or `"paused"` | plays, or stops where it is; not written: `running` |
+
+Each is in [Values](../reference/values.md#values-animation-animations-direction). A keyframes step may read a token too, with `tokens`: the frames then follow modes and brands.
 
 ```ts theme
 import { ref, tokens } from "@refractkit/core";
@@ -343,7 +367,7 @@ export default {
 
 ### Less motion for everyone who asks
 
-Some visitors set their system to reduce motion. `globals.reducedMotion: true` prints one rule for them that takes every animation and transition to almost nothing, so no animation has to write its own. It is a floor, not an override: it prints without `!important`, so a part can still refine it (see [One part under reduced motion](#one-part-under-reduced-motion)). It slows the rules of Refract's layers, and any CSS of yours in those layers or before them; your own unlayered CSS and inline `style` are not touched, so write a `@media (prefers-reduced-motion: reduce)` rule there yourself. The [starter](../start/glossary.md#rule-glossary-starter) has the floor on, so a theme that extends it has it too. For a theme added to an existing app, `reducedMotion: "scoped"` prints the floor only inside the theme's own root ([Globals](globals.md)).
+Some visitors set their system to reduce motion. `globals.reducedMotion: true` prints one rule for them that takes every animation and transition to almost nothing, so no animation has to write its own. It is a floor, not an override: it prints without `!important`, so a part can still refine it (see [One part under reduced motion](#one-part-under-reduced-motion)). It slows the rules of Refract's layers, and any CSS of yours in those layers or before them; your own unlayered CSS and inline `style` are not touched, so write a `@media (prefers-reduced-motion: reduce)` rule there yourself. The [starter](../start/glossary.md#rule-glossary-starter) has the floor on, so a theme that extends it has it too. For a theme added to an existing app, `reducedMotion: "scoped"` prints the floor only inside the theme's own root ([Globals](globals.md)). ([Values](../reference/values.md#values-globals-reducedMotion))
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -398,6 +422,8 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+What `env` takes: [Values](../reference/values.md#values-colors-mixins-when-if-env).
+
 ```css output
 @media (prefers-reduced-motion: reduce) {
   .acme-spinner {
@@ -434,6 +460,8 @@ export default {
   components: { toast: { css: { animation: ref("animation.animations.fade-in-slow") } } },
 } satisfies RawThemeInput;
 ```
+
+What `bind` takes: [Values](../reference/values.md#values-modes-bind).
 
 The OS rule holds the reduced values:
 

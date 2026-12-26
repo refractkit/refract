@@ -20,6 +20,8 @@ export default {
 } satisfies RefractConfig;
 ```
 
+What `use` takes: [Values](../reference/values.md#values-adapters-use).
+
 `refract build` now also writes `theme.json` into `./refract/`. The Theme pages show it too: the JSON tab under each theme example is this file's token part.
 
 <a id="rule-json-prints"></a>

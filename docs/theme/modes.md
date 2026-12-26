@@ -94,7 +94,7 @@ With no attribute, the page follows the OS. An attribute on any element forces a
 
 ### A third theme value
 
-Write the `theme` entry to list its values. `scheme` says whether each value is light or dark, so the browser paints its own controls to match; `dim` is neither, so the entry names it. A token with more than two values uses a `modes` entry in place of a pair.
+Write the `theme` entry to list its values. `scheme` says whether each value is `"light"` or `"dark"`, so the browser paints its own controls to match ([Values](../reference/values.md#values-modes-scheme)); `dim` is neither, so the entry names it. A token with more than two values uses a `modes` entry in place of a pair.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -330,7 +330,7 @@ export default {
 }
 ```
 
-A mode reaches every part inside the element that carries it. A value that belongs to one component only, and must not leak into a nested one of the same kind, is that component's own axis, not a mode ([Components](components.md)). A condition may name several modes, `if: { mode: { theme: "dark", tone: "danger" } }`: every one must hold. It may add a state or a width, `if: { mode: { density: "compact" }, state: "hover" }`: one more variable per property and state.
+A mode reaches every part inside the element that carries it. A value that belongs to one component only, and must not leak into a nested one of the same kind, is that component's own axis, not a mode ([Components](components.md)). A condition may name several modes, `if: { mode: { theme: "dark", tone: "danger" } }`: every one must hold. It may add a state or a width, `if: { mode: { density: "compact" }, state: "hover" }` (a [state name](../reference/values.md#values-states-names)): one more variable per property and state.
 
 ### Fix a mode inside a part
 
@@ -369,7 +369,17 @@ A `sets` may sit inside an axis value, `axes: { look: { urgent: { sets: { tone: 
 
 ### Bind a mode to a media query
 
-`bind` ties a value to a media query, and an attribute always beats it. Any mode may be bound, not only `theme`. The features are a fixed list: `prefers-color-scheme`, `prefers-contrast`, `prefers-reduced-motion`, `prefers-reduced-transparency` and `forced-colors`. Another query is an error that names them.
+`bind` ties a value to a media query, and an attribute always beats it. Any mode may be bound, not only `theme`. The features are a fixed list, and each takes the values shown (one feature in parentheses: `(prefers-contrast: more)`). Another query is an error that names them.
+
+| Feature | Follows | Values |
+| --- | --- | --- |
+| `prefers-color-scheme` | the visitor's light or dark setting | `light`, `dark` |
+| `prefers-contrast` | a request for more or less contrast | `more`, `less` |
+| `prefers-reduced-motion` | a request for less motion | `reduce` |
+| `prefers-reduced-transparency` | a request for less transparency | `reduce` |
+| `forced-colors` | the system replaces the page's colours | `active` |
+
+The list is also in [Values](../reference/values.md#values-modes-bind).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";

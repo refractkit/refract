@@ -72,7 +72,7 @@ them out of that instance's model and lists them in `adapter.skipped`. An unknow
 ## The call
 
 <a id="rule-call-print"></a>
-`print(model, core, ctx)` runs once for the theme and, when the config prints brands as islands (`brands: "island"`), once for each brand before it, so a brand is its own call with its own folder. By default a brand is a mode of the theme and is not a call of its own: its values are in `t.modes` as `brand=<name>`. `model` is the
+`print(model, core, ctx)` runs once for the theme and, when the config prints brands as islands (`brands: "island"`: [Values](../../reference/values.md#values-brands)), once for each brand before it, so a brand is its own call with its own folder. By default a brand is a mode of the theme and is not a call of its own: its values are in `t.modes` as `brand=<name>`. `model` is the
 finished model, `core` is the set of helpers, and `ctx` is:
 
 | `ctx` | Holds |

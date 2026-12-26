@@ -89,7 +89,7 @@ Only the CSS adapter writes files a page or a bundle loads; the other adapters w
 | --- | --- | --- |
 | `theme.css` | always: the tokens, the reset and the page rules, in layers, and the component rules too unless the adapter writes a file per component | [above](#import-it-once) |
 | `fonts.css` | when the theme has font faces (`fontFaces`), after `theme.css` | [Loading less](loading-less.md#load-the-fonts), [Typography](../../theme/typography.md#fonts-you-host) |
-| `components/<name>.css` | `files: "components"`: after `theme.css`, the ones you use | [Loading less](loading-less.md#load-a-file-per-component) |
+| `components/<name>.css` | `files: "components"`: after `theme.css`, the ones you use | [Loading less](loading-less.md#load-a-file-per-component), [`files`](../../reference/values.md#values-adapters-files) |
 | `scopes/<name>.css` | the page that uses an island (a part of the page with its own token values, see [Brands](../../theme/brands.md)) | [below](#rule-file-theme-css) |
 | `components/<name>.js`, `index.js` | in your code, for the typed helpers, `scope()` and the theme data | [Helpers](helpers.md) |
 | `derivations.js` | in your code, for `retheme`; written only when the theme derives something (a ladder, a scale, a role) | [Helpers](helpers.md#change-a-seed-at-run-time-retheme) |

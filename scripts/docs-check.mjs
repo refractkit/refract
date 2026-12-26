@@ -9,6 +9,7 @@
 //   comment-var a comment in a `ts theme` block names a printed variable (`--<prefix>-…`); the build's content scan reads it as a use of the variable
 //   config     the tables between `<!-- config-docs: <name> -->` markers (reference/config.md and the adapter pages) must equal what `scripts/config-docs.mjs` writes from the config's source (`pnpm docs:config` rewrites them)
 //   template   a page that declares `<!-- template: concept -->` (or `reference`) must have the template's parts (see docs/README.md, "The page template"); the declaration is required on no page yet; a concept page is Quick start · At a glance · one `##` per feature with a level comment · Common mistakes · Next steps
+//   values     the Values page's blocks must equal what `scripts/values-docs.mjs` writes (`pnpm docs:values`); and a page that writes a named value of a key (`scale: "golden"` in a theme or config block, or in inline code) must list that key's values on the page or link its entry in reference/values.md. Active when docs/reference/values.md exists. `<!-- docs-check: values-ok <reason> -->` anywhere on a page leaves it out (listed with its reason); a skipped block is not read
 //   public     a page under `docs/theme/` must not carry internal references (decision and question ids, review and record words, model names, step ids): the leak patterns of the examples page
 //
 // Fence info: `<lang> [theme|config] [continues] [expect=<code>[,<code>…]]`
@@ -37,6 +38,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { syncTables } from "./config-docs.mjs";
+import { buildModel as valuesModel, syncValues, VALUES_PAGE } from "./values-docs.mjs";
 import { themeForms } from "./theme-forms.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -879,6 +881,131 @@ if (tcFiles.length > 0) {
 
 // config tables (step 267): the tables of reference/config.md and the adapter pages are written from the config's source; a page that differs fails
 for (const p of await syncTables(ROOT, { write: false })) failures.push(p.line !== undefined ? { ...p, kind: "config" } : p);
+
+// the Values page (step 282): its blocks are written from the theme's schema and the texts of values-docs.ts; a page that differs, a set of values with no text or a text for a value that is gone fails
+for (const p of await syncValues(ROOT, { write: false })) failures.push({ ...p, kind: "values" });
+
+// ---------------------------------------------------------------------------------------------------- values (step 282)
+
+// A page that writes a named value of a key must, on that page, list the key's values or link its entry of reference/values.md. The sets are the Values page's own (the theme's schema and
+// the texts of core/schema/values-docs.ts); a value is read in a theme or config block (the property path is known) and in inline code (`key: "value"`; the name of the key is all there is).
+const VALUES_OK = /^\s*<!--\s*docs-check:\s*values-ok(?:\s+(.*?))?\s*-->\s*$/;
+if (existsSync(join(ROOT, "docs", VALUES_PAGE))) {
+  const model = await valuesModel();
+  const sets = model.entries.filter((e) => !e.unchecked && e.elsewhere !== "cli");
+  const segs = (key) => key.split(".");
+  const literal = (key) => segs(key).filter((x) => !/^<.*>$/.test(x));
+  // a key matches a written path whole; a set that is `anywhere` (a condition, a scale: written wherever a token or a part is) matches the end of the path
+  const pathRe = (key, tail) => new RegExp(`${tail ? "(?:^|\\.)" : "^"}${segs(key).map((x) => (/^<.*>$/.test(x) ? "[^.]+" : x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("\\.")}$`);
+  const matchers = sets.map((e) => ({ e, res: e.keys.map((k) => pathRe(k, e.anywhere)), lasts: e.keys.map((k) => literal(k).at(-1)) }));
+  // names that are CSS properties too: a span like `display: "block"` is as likely CSS as a key, so it is not read by name (the same key in a block is)
+  const CSS_NAMES = new Set(["display", "color", "direction"]);
+  // the entry a (path, value) pair of a block belongs to; `css` blocks hold CSS properties, not theme keys
+  const byPath = (path, value) => {
+    if (path.includes("css")) return undefined;
+    // a value under a brand or a mode of a token is the token's own key: `brands.<b>` and `modes.<mode>.<value>` are dropped, and a variant token's `when.value`
+    const flat = [];
+    for (let i = 0; i < path.length; i++) {
+      if (path[i] === "brands" || (path[i] === "modes" && i + 1 < path.length)) i += path[i] === "modes" ? 2 : 1;
+      else if (path[i] === "when" && path[i + 1] === "value") i += 1;
+      else flat.push(path[i]);
+    }
+    const joined = flat.join(".");
+    // a mode's bind: the value is a query, `(prefers-color-scheme: dark)`; the set's values are its features
+    const feature = /^\(\s*([a-z-]+)/.exec(value)?.[1];
+    if (feature && path.includes("bind")) return matchers.find(({ e }) => e.source === "bind" && e.valueList.includes(feature))?.e;
+    return matchers.find(({ e, res }) => e.valueList.includes(value) && res.some((r) => r.test(joined)))?.e;
+  };
+  const byName = (name, value) => (CSS_NAMES.has(name) ? undefined : matchers.find(({ e, lasts }) => e.valueList.includes(value) && lasts.includes(name))?.e);
+  // a value is listed when an inline-code span of the page's prose is the value, or holds it in quotes (`"golden"`, `scale: "golden"`)
+  // a set of one or two words (`px` and `rem`, `light` and `dark`, `none`) is not "listed" by the words showing up somewhere on a page: only the link counts
+  const listsAll = (spans, e) => e.valueList.length > 2 && e.valueList.every((v) => spans.some((sp) => sp === v || sp === `"${v}"` || sp.includes(`"${v}"`)));
+
+  const valueOf = (node) => (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) ? node.text : ts.isNumericLiteral(node) ? node.text : undefined);
+  const nameOf = (n) => (ts.isIdentifier(n) || ts.isStringLiteral(n) || ts.isNumericLiteral(n) ? n.text : undefined);
+  /** The (path, value, line offset) of every string or number a property is set to in a TypeScript block; a path goes through objects, arrays and the arguments of calls. */
+  const tsWrites = (text) => {
+    const sf = ts.createSourceFile("block.ts", text, ts.ScriptTarget.ES2022, true);
+    const out = [];
+    const visit = (n, path) => {
+      if (ts.isPropertyAssignment(n)) {
+        const name = nameOf(n.name);
+        if (name !== undefined) {
+          const v = valueOf(n.initializer);
+          if (v !== undefined) out.push({ path: [...path, name], value: v, line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line });
+          // a list of words (`states: ["hover", "focus"]`): each is a value of the key
+          if (ts.isArrayLiteralExpression(n.initializer))
+            for (const el of n.initializer.elements) {
+              const x = valueOf(el);
+              if (x !== undefined) out.push({ path: [...path, name], value: x, line: sf.getLineAndCharacterOfPosition(el.getStart(sf)).line });
+            }
+          return visit(n.initializer, [...path, name]);
+        }
+      }
+      ts.forEachChild(n, (c) => visit(c, path));
+    };
+    visit(sf, []);
+    return out;
+  };
+  const jsonWrites = (text) => {
+    const out = [];
+    const visit = (v, path) => {
+      if (Array.isArray(v)) v.forEach((x) => visit(x, path));
+      else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) (typeof x === "string" || typeof x === "number" ? out.push({ path: [...path, k], value: String(x), line: 0 }) : visit(x, [...path, k]));
+    };
+    try {
+      visit(JSON.parse(text), []);
+    } catch {
+      /* a JSON block that does not parse is the build check's failure */
+    }
+    return out;
+  };
+
+  for (const f of pages) {
+    if (rel(f) === `docs/${VALUES_PAGE}`) continue;
+    const page = pageOf(f);
+    const exempt = page.lines.map((l, i) => ({ m: VALUES_OK.exec(l), line: i + 1 })).find((x) => x.m);
+    if (exempt) {
+      if (!(exempt.m[1] ?? "").trim()) fail(f, exempt.line, "skip", "a values-ok marker needs a reason: <!-- docs-check: values-ok <reason> -->");
+      else skipped.push({ file: rel(f), line: exempt.line, reason: `values-ok: ${exempt.m[1].trim()}` });
+      continue;
+    }
+    const links = page.links.map((l) => l.url);
+    const proseSpans = [];
+    let inFence = false;
+    for (const l of page.lines) {
+      if (/^ {0,3}(`{3,}|~{3,})/.test(l)) inFence = !inFence;
+      else if (!inFence) for (const m of l.matchAll(/`([^`]+)`/g)) proseSpans.push(m[1]);
+    }
+    const done = (e) => e.anchors.some((a) => links.some((u) => u.endsWith(`values.md#${a}`))) || listsAll(proseSpans, e);
+    const reported = new Set();
+    const report = (line, what, e) => {
+      if (done(e) || reported.has(e)) return;
+      reported.add(e);
+      fail(f, line, "values", `${what} writes a value of ${e.keys[0]} (${e.valueList.slice(0, 6).join(", ")}${e.valueList.length > 6 ? ", …" : ""}); list its values on this page, or link its entry: [Values](${"../".repeat(rel(f).split("/").length - 2)}reference/values.md#${e.anchors[0]})`);
+    };
+    const fenced = new Set();
+    for (const block of page.blocks) {
+      for (let i = block.line; i <= (block.end ?? block.line); i++) fenced.add(i);
+      if (block.skip) continue;
+      const info = parseInfo(block.info);
+      if (info.error || (info.kind !== "theme" && info.kind !== "config") || info.fails) continue;
+      const writes = info.lang === "json" ? jsonWrites(block.lines.join("\n")) : tsWrites(block.lines.join("\n"));
+      for (const w of writes) {
+        const e = byPath(w.path, w.value);
+        if (e) report(block.line + 1 + w.line, `the block writes ${w.path.at(-1)}: ${JSON.stringify(w.value)} and`, e);
+      }
+    }
+    page.lines.forEach((l, i) => {
+      if (fenced.has(i + 1)) return;
+      for (const span of l.matchAll(/`([^`]+)`/g))
+        for (const m of /\bcss\b/.test(span[1]) ? [] : span[1].matchAll(/(?:^|[\s{,(])["']?([A-Za-z_$][\w$]*)["']?\s*[:=]\s*["']([^"']+)["']/g)) {
+          const e = byName(m[1], m[2]);
+          if (e) report(i + 1, `\`${m[1]}: "${m[2]}"\``, e);
+        }
+    });
+  }
+}
 
 failures.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
 for (const x of failures) console.log(`${x.file}:${x.line}  ${x.kind}  ${x.message}`);

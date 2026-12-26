@@ -84,7 +84,7 @@ You write the library's attributes as members of the states you already use. The
 <!-- level: team personas=3,4 -->
 ## A state the library names itself
 
-A library may mark a state that has no core name, such as `data-highlighted` on the item under the keyboard. Give it an alias: `as` places it with a core state, so it takes that state's band and position ([a state in a core state's place](states.md#rank-a-state-like-a-core-one)). `highlighted` sits with `focusVisible`, in the interactive band.
+A library may mark a state that has no core name, such as `data-highlighted` on the item under the keyboard. Give it an alias: `as` places it with a core state ([the names](../reference/values.md#values-states-names)), so it takes that state's band and position ([a state in a core state's place](states.md#rank-a-state-like-a-core-one)). `highlighted` sits with `focusVisible`, in the interactive band.
 
 ```ts theme
 import { ref } from "@refractkit/core";

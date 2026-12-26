@@ -223,7 +223,7 @@ The seed can be another colour: `ref("colors.primary")`, `"{colors.primary}"` in
 
 ### Control the steps
 
-`labels` makes only the shades you list, and `anchor` says which shade the seed is. The base variable, `--acme-color-brand`, is still printed.
+`labels` makes only the shades you list, and `anchor` says which shade the seed is: one of `50`, `100`, `200`, `300`, `400`, `500`, `600`, `700`, `800`, `900` or `950`. Without it the seed is the shade nearest its lightness ([Values](../reference/values.md#values-colors-ladder-anchor)). The base variable, `--acme-color-brand`, is still printed.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -242,7 +242,7 @@ export default {
 Three more controls, without an example each:
 
 - `ladder: { at: { 50: "#f0fdfa", 100: { l: 95 } } }` pins single shades: a colour fixes one, `{ l: 95 }` adjusts it.
-- `ladder: { curve: "linear", labels: [100, 500, 900] }` makes the older, evenly stepped ladder.
+- `ladder: { curve: "linear", labels: [100, 500, 900] }` makes the older, evenly stepped ladder; `curve` is `"table"` (the default) or `"linear"` ([Values](../reference/values.md#values-colors-ladder-curve)).
 - `brand: { ladder: "#0d9488", live: true }`, with `live` beside `ladder`, prints shades that follow a variable you set in CSS (see [live](../start/glossary.md#rule-glossary-live)).
 
 <!-- level: generated personas=2 -->
@@ -300,7 +300,7 @@ export default {
 
 ### All five schemes
 
-Five schemes in all, each with the names it gives and how far it turns the hue:
+Five schemes in all ([`harmony` in Values](../reference/values.md#values-colors-harmony)), each with the names it gives and how far it turns the hue:
 
 | Scheme | Palettes it adds | Names | Hue turn |
 |---|---|---|---|
