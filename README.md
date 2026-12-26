@@ -1,12 +1,12 @@
 # Refract
 
-[![CI](https://github.com/theme-registry/refract/actions/workflows/ci.yml/badge.svg)](https://github.com/theme-registry/refract/actions/workflows/ci.yml)
+[![CI](https://github.com/refractkit/refract/actions/workflows/ci.yml/badge.svg)](https://github.com/refractkit/refract/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@refractkit/core)](https://www.npmjs.com/package/@refractkit/core)
 [![license](https://img.shields.io/npm/l/@refractkit/core)](LICENSE)
 
 Refract turns one theme file into every format your app and tools need: CSS (variables for your tokens, one class
 per component, attributes for its variations), and as data for scripts and design tools (JSON and DTCG, both
-experimental in 0.2). You write the theme once; the `refract` command builds it, and an adapter prints each format. Docs: **[refract.style](https://refract.style)**.
+experimental in 0.2). You write the theme once; the `refract` command builds it, and an adapter prints each format. Docs: **[refractkit.com](https://refractkit.com)**.
 
 > **Status: 0.2 (`0.x`).** Published on npm under `@refractkit/*`; each package versions on its own. Pin exact
 > versions through `0.x`. Coming from 0.1: [MIGRATING.md](MIGRATING.md) and [the 0.1 → 0.2 guide](docs/guides/migrate-from-0.1.md).

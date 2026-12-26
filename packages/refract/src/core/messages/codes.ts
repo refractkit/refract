@@ -3,7 +3,7 @@
 import type { Level } from "./message.js";
 
 /** C6's closed list; a new area is a spec edit. */
-export const AREAS = ["shape", "ref", "name", "condition", "cascade", "value", "merge", "build", "adapter", "config", "project", "check", "lint", "cli"] as const;
+export const AREAS = ["shape", "ref", "name", "condition", "cascade", "value", "merge", "build", "adapter", "config", "project", "check", "lint", "cli", "import"] as const;
 export type Area = (typeof AREAS)[number];
 
 export interface CodeInfo {
@@ -228,6 +228,15 @@ export const CODES = {
   "cli.init-workspace-root": code("error", "cli", "init-workspace-root"),
   "cli.init-write-failed": code("error", "cli", "init-write-failed"),
   "cli.init-starter-missing": code("error", "cli", "init-starter-missing"),
+  "cli.fonts-import-kept": code("note", "cli", "fonts-import-kept"),
+  "cli.init-different-drives": code("error", "cli", "init-different-drives"),
+  "cli.init-no-theme-package": code("error", "cli", "init-no-theme-package"),
+  "cli.init-not-in-workspace": code("error", "cli", "init-not-in-workspace"),
+  "import.bad-result": code("error", "import", "bad-result"),
+  "import.failed": code("error", "import", "failed"),
+  "import.outside-project": code("note", "import", "outside-project"),
+  "import.ref-refused": code("error", "import", "ref-refused"),
+  "import.too-big": code("error", "import", "too-big"),
   "project.stale": code("error", "project", "stale"),
   "project.folder-missing": code("error", "project", "folder-missing"),
   "project.folder-ignored": code("error", "project", "folder-ignored"),

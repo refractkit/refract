@@ -24,7 +24,7 @@ const TYPES_HEADER = `// Generated from the config schema by test/config.test.ts
 `;
 const generatedTypes = (): string => TYPES_HEADER + emitTs([RefractConfigSchema]);
 // `$id` is a placeholder URL until the site exists.
-const SCHEMA_ID = "https://refractkit.dev/schema/config.json";
+const SCHEMA_ID = "https://refractkit.com/schema/config.json";
 const generatedSchema = (): string => JSON.stringify(describeConfigSchema(emitJsonSchema(RefractConfigSchema, { id: SCHEMA_ID })), null, 2) + "\n";
 if (process.env["UPDATE_CONFIG"]) {
   writeFileSync(TYPES, generatedTypes());

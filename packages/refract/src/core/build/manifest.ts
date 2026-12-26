@@ -119,7 +119,7 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
   }
   const generated = c.modes["brand"];
   if (generated?.generated === true && generated.kind === "values")
-    for (const v of generated.values.slice(1)) {
+    for (const v of generated.values) {
       const sel = generated.selectors?.[v];
       // the selector too (ADR 0005 decision 2): a class prints as `class`, an attribute selector as one more attribute, anything else as `selector`
       const attr = sel === undefined ? null : /^\[([\w-]+)=(?:"([^"]*)"|'([^']*)'|([^\]"']*))\]$/.exec(sel);

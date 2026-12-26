@@ -124,7 +124,7 @@ refract 0.2.0 build  theme.ts → ./refract  (no config file: defaults)
     Browsers  works in Chrome 111 · Safari 15.4 · Firefox 113
   ✓ Types     theme.tokens.d.ts
 
-  Done  wrote 12 files in 104 ms · 0 errors
+  Done  wrote 11 files in 104 ms · 0 errors
         variable names → npx refract check --list=variables (or "tokens" in
         ./refract/manifest.json)
 ```

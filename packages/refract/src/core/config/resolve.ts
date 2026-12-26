@@ -124,6 +124,8 @@ export interface ResolvedConfig {
   link?: string;
   package?: string;
   fontsBase?: string;
+  /** `raw` as written: whether `raw.js` and `raw.d.ts` are written; absent: they are with `package` or `link` only. */
+  raw?: boolean;
   /** The globs written in `content`; none when it is not written (the default scans the whole project, `contentDefault`) or is `[]` (no scan). */
   content: readonly string[];
   /** `content` is not written: the CLI scans every text file of the project, and treats a project with none as no scan. */
@@ -408,6 +410,7 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
       alias: topAlias,
       ...(link !== undefined && { link }),
       ...(topPackage !== undefined && { package: topPackage }),
+      ...(typeof w["raw"] === "boolean" && { raw: w["raw"] }),
       ...(typeof w["fontsBase"] === "string" && { fontsBase: w["fontsBase"] }),
       content,
       contentDefault,

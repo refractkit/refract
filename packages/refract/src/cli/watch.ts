@@ -29,7 +29,7 @@
 //    arguments, so its logic runs with neither the file system nor real time.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watch as fsWatch } from "node:fs";
+import { existsSync, fstatSync, readdirSync, readFileSync, realpathSync, statSync, watch as fsWatch } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { delimiter, dirname, join, matchesGlob, relative, resolve, sep } from "node:path";
 import { hiddenPath } from "./include.js";
@@ -150,6 +150,8 @@ export interface LoopDeps {
   timer(fn: () => void, ms: number): () => void;
   /** Resolves when the loop must stop. */
   stop: Promise<unknown>;
+  /** A file this process writes its own output to (`refract build --watch > watch.log` inside the project): a write to it is never a change, or the loop would feed itself. */
+  own?(abs: string): boolean;
   /** Called once, after the first run and the first watchers. */
   started?(sources: Sources): void;
   /** Called once, after `started` (`dev` starts its child here). */
@@ -214,6 +216,7 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
   const relevant = (dir: string, name: string | null): boolean => {
     if (name === null) return true;
     const abs = resolve(dir, name);
+    if (d.own?.(abs)) return false;
     // a file a run read comes first, so a source inside an output folder still counts; its content must differ from what the latest run read (a rewrite of the same text, or an event from
     // just before the run that already read it, is not a change)
     const base = inflight ?? sources;
@@ -314,6 +317,7 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
         if (seq === 1) d.started?.(sources);
         // a file edited while the run was reading it, before its watcher stood (the first run's), is not lost: it queues one more run
         for (const f of sources.files) {
+          if (d.own?.(f)) continue;
           if ((sources.fromScan.get(f) !== undefined && stampOf(f) === sources.fromScan.get(f)) || sources.hashes.get(f) === hashOf(f)) continue;
           queued = true;
           pending.add(same(f));
@@ -354,6 +358,28 @@ export interface WatchDeps {
   started(sources: Sources): void;
   stdout: Writer;
   stderr: Writer;
+}
+
+/** The files this process's stdout and stderr are redirected to, as `own` tells them (by device and inode, so a link or a relative path is the same file). */
+export function ownOutput(fds: readonly number[] = [1, 2]): (abs: string) => boolean {
+  const ids = new Set<string>();
+  for (const fd of fds) {
+    try {
+      const st = fstatSync(fd);
+      if (st.isFile()) ids.add(`${st.dev}:${st.ino}`);
+    } catch {
+      // closed
+    }
+  }
+  return (abs) => {
+    if (ids.size === 0) return false;
+    try {
+      const st = statSync(abs);
+      return ids.has(`${st.dev}:${st.ino}`);
+    } catch {
+      return false;
+    }
+  };
 }
 
 const SIGNALS = [["SIGINT", 130], ["SIGTERM", 143]] as const;
@@ -462,6 +488,7 @@ export async function runWatch(deps: WatchDeps, o: MainOptions, command: readonl
         return () => clearTimeout(t);
       },
       stop,
+      own: ownOutput(),
       started: (sources) => deps.started(sources),
       afterFirst: startChild,
       warn: (t) => void deps.stderr.write(`[refract] ${t}\n`),

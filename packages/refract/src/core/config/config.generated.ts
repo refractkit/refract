@@ -9,6 +9,7 @@ export type RefractConfig = {
   out?: string;
   alias?: string;
   link?: true | string;
+  raw?: boolean;
   package?: string;
   fontsBase?: string;
   content?: readonly string[];

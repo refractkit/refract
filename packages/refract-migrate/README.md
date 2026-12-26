@@ -12,6 +12,6 @@ Give it the 0.1 build config. A 0.1 `extendTheme(parent, ...patches)` file becom
 npx refract migrate theme.config.ts
 ```
 
-Docs: <https://refract.style>. Coming from 0.1: [MIGRATING.md](https://github.com/theme-registry/refract/blob/main/MIGRATING.md).
+Docs: <https://refractkit.com>. Coming from 0.1: [MIGRATING.md](https://github.com/refractkit/refract/blob/main/MIGRATING.md).
 
 **Stability.** Experimental through 0.2.x: it can change in a 0.2.x release, with a changelog note.

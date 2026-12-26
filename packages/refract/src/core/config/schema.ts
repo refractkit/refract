@@ -326,6 +326,7 @@ export const RefractConfig = def("RefractConfig", () =>
       out: opt(nonEmpty("a folder", 'write the output folder ("refract")')),
       alias: opt(nonEmpty("an alias", 'write the import alias ("@refract-theme")')),
       link: opt(choice([[{ type: "boolean" }, lit(true, { msg: () => ({ problem: "link: false is not a choice", fix: "remove link" }) })], [{ type: "string" }, nonEmpty("a package name", 'write the package name ("@acme/theme"), or true')]], { expect: "true or a package name" })),
+      raw: opt(bool()),
       package: opt(nonEmpty("a package name", 'write the package name ("@acme/theme")')),
       fontsBase: opt(str({ pattern: /^(?:\/|https?:\/\/)[^?#\s]*$/, what: "a base", patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not a /path or an http(s) URL`, fix: 'write the deploy root ("https://cdn.example.com")' }) })),
       content: opt(arr(nonEmpty("a file glob", 'write a glob ("./src/**/*.tsx")'))),

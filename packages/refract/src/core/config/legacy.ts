@@ -95,9 +95,9 @@ export const legacyAdapterText = (key: string, value?: unknown): IssueText | und
   return x && legacyText(x);
 };
 
-/** The top-level config keys that were 0.1's, as `deny` texts. */
+/** The top-level config keys that were 0.1's, as `deny` texts. `raw` is a key again (a boolean: whether raw.js is written), so a 0.1 `raw` object is the boolean's type error. */
 export const LEGACY_CONFIG_DENY: Readonly<Record<string, IssueText>> = Object.fromEntries(
-  LEGACY_OPTIONS.filter((x) => x.place === "config").map((x) => [x.name, legacyText(x)!]),
+  LEGACY_OPTIONS.filter((x) => x.place === "config" && x.name !== "raw").map((x) => [x.name, legacyText(x)!]),
 );
 
 /** The error for an option 0.1 had, as a message (a CLI flag, or a file name); `undefined` for an option that is kept or not 0.1's. */

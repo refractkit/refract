@@ -328,6 +328,12 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   if (outPath === input || same(outPath, input)) return hooks.finish(2, [usage(`--out is the file being imported (${out})`, "write --out <another file>")]);
   if (present(outPath) && !flags.force) return hooks.finish(2, [usage(`${out} exists: it is not overwritten`, "write --force to replace it, or --out <path> for another file")]);
 
+  // the default name sits where build looks for the theme: a second theme file there fails the next build (config.two-files)
+  if (flags.out === undefined) {
+    const other = ["theme.ts", "theme.js", "theme.json"].find((n) => n !== basename(outPath) && present(resolve(cwd, n)));
+    if (other !== undefined) return hooks.finish(2, [usage(`${other} is already here: ${out} beside it makes the next build fail with config.two-files`, `write --out <another file>, for example --out imported/theme.json, then add it to themes in refract.config.ts; or move ${other} away first`)]);
+  }
+
   const dir = packageDir(root, found.name) ?? found.dir;
   const loaded = await loadImporter(root, dir, found.name);
   if ("code" in loaded) return hooks.finish(2, [loaded]);

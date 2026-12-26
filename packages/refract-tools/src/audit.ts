@@ -179,7 +179,9 @@ export function problemsOf(rows: readonly Row[], method: Method): Problem[] {
 }
 
 const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? "" : "s"}`;
-const problemLine = (m: Message): string => `${m.file !== undefined ? `${m.file}${m.line !== undefined ? `:${m.line}` : ""}: ` : ""}${m.level} ${m.code}${m.path !== "" ? ` at ${m.path}` : ""}: ${m.problem}${m.fix !== undefined && m.fix !== "" ? ` (${m.fix})` : ""}`;
+/** One error form, core's `formatMessage` (`file:line:col: level[code] path in theme: problem; fix`): the tools do not load core's build layer for one line of text. */
+export const problemLine = (m: Message): string =>
+  `${m.file !== undefined ? `${m.file}${m.line !== undefined ? `:${m.line}${m.col !== undefined ? `:${m.col}` : ""}` : ""}: ` : ""}${m.level}[${m.code}] ${m.path === "" ? "(root)" : m.path}${m.theme ? ` in ${m.theme}` : ""}: ${m.problem}${m.fix !== undefined && m.fix !== "" ? `; ${m.fix}` : ""}`;
 
 /** One problem as a line. */
 export function problemText(p: Problem, method: Method): string {

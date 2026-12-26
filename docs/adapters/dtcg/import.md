@@ -44,7 +44,7 @@ Without `profile: true` the import still works but returns tokens only (literals
 | --- | --- |
 | `<file>` | the resolver or token file to read; the files its `$ref`s name are read with it |
 | `--with <kind>` | run the importer of that kind on any file |
-| `--out <path>` | the file to write; its extension (`.json` or `.ts`) is the format. Default `theme.json`, the name `build` reads |
+| `--out <path>` | the file to write; its extension (`.json` or `.ts`) is the format. Default `theme.json`, the name `build` reads; refused when a theme file is already in the folder |
 | `--format json\|ts` | the format; it must agree with `--out`'s extension. `--format ts` writes `theme.ts` |
 | `--force` | replace an existing output |
 | `--json` | one envelope on stdout, as [every command](../../reference/cli.md#rule-json-envelope) prints it |

@@ -4,7 +4,7 @@
 
 The JSON adapter: prints a theme's tokens as JSON (experimental through 0.2.x). It replaces `@theme-registry/refract-json`.
 
-Coming from 0.1: [MIGRATING.md](https://github.com/theme-registry/refract/blob/main/MIGRATING.md).
+Coming from 0.1: [MIGRATING.md](https://github.com/refractkit/refract/blob/main/MIGRATING.md).
 
 ## 0.1.66
 

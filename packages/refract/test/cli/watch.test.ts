@@ -1,13 +1,13 @@
 // Step 192a (M1.T8.S1a): `refract build --watch` and `refract dev -- <cmd>`. The loop runs in memory against temp projects (a real `fs.watch`, a real 50 ms debounce);
 // the child and signal tests run the built bin as a real process, and every process a test starts is killed in `finally`.
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, openSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { main } from "../../src/cli/index";
-import { watchLoop } from "../../src/cli/watch";
+import { ownOutput, watchLoop } from "../../src/cli/watch";
 import type { LoopDeps, Sources, Watcher } from "../../src/cli/watch";
 
 const PKG = fileURLToPath(new URL("../..", import.meta.url));
@@ -449,7 +449,7 @@ describe("1e. the terminal lines", () => {
       expect(w.out).toMatch(/^\[refract\] watching theme\.json \(\d+ files\)$/m);
       writeFileSync(join(dir, "theme.json"), theme("#777777"));
       await w.runs(2);
-      expect(w.out).toMatch(/^\[refract\] theme\.json changed → css: \d+ files?, core: \d+ files? \(\d+ ms\)$/m);
+      expect(w.out).toMatch(/^\[refract\] theme\.json changed → css: \d+ files?(, core: \d+ files?)? \(\d+ ms\)$/m);
     } finally {
       await w.stop();
     }
@@ -467,7 +467,7 @@ describe("1g. the token types (step 199)", () => {
       // a value change keeps the paths: no types in the run's line
       writeFileSync(join(dir, "theme.json"), theme("#222222"));
       await w.runs(2);
-      expect(w.out).toMatch(/^\[refract\] theme\.json changed → css: \d+ files?, core: \d+ files? \(\d+ ms\)$/m);
+      expect(w.out).toMatch(/^\[refract\] theme\.json changed → css: \d+ files?(, core: \d+ files?)? \(\d+ ms\)$/m);
       // a new token: written, and said
       writeFileSync(join(dir, "theme.json"), theme("#222222", { colors: { ink: "#222222", accent: "#ff0000" } }));
       await w.runs(3);
@@ -567,6 +567,41 @@ describe("1h. a workspace theme's token types (Q1104)", () => {
     expect(await main(["build"], { cwd: app, stdout: { write: (t) => (out += t) }, stderr: { write: (t) => (out += t) } }), out).toBe(0);
     expect(existsSync(file)).toBe(false);
     expect(existsSync(join(app, "refract", "theme.css"))).toBe(true);
+  });
+});
+
+describe("1g3. a watch whose output is redirected into the project (step 289)", () => {
+  it("ownOutput names the file a descriptor writes to, by inode, and nothing else", () => {
+    const dir = project({ "a.log": "", "b.log": "" });
+    const fd = openSync(join(dir, "a.log"), "w");
+    try {
+      const own = ownOutput([fd, 999999]);
+      expect(own(join(dir, "a.log"))).toBe(true);
+      expect(own(join(dir, "b.log"))).toBe(false);
+      expect(own(join(dir, "missing.log"))).toBe(false);
+    } finally {
+      closeSync(fd);
+    }
+  });
+
+  it("build --watch > watch.log inside the project does not rebuild on its own log; a real edit still does", async () => {
+    const dir = project(base());
+    const log = join(dir, "watch.log");
+    const fd = openSync(log, "w");
+    const p = spawn(process.execPath, [BIN, "build", "--watch"], { cwd: dir, stdio: ["ignore", fd, fd] });
+    try {
+      const lines = (): string[] => readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("[refract]"));
+      await until(() => lines().length >= 2, 8000);
+      await new Promise((r) => setTimeout(r, 1500));
+      expect(lines().filter((l) => /changed/.test(l))).toEqual([]);
+      writeFileSync(join(dir, "theme.json"), theme("#222222"));
+      await until(() => lines().some((l) => l.includes("theme.json changed")), 8000);
+      await new Promise((r) => setTimeout(r, 1500));
+      expect(lines().filter((l) => /changed/.test(l))).toHaveLength(1);
+    } finally {
+      p.kill("SIGKILL");
+      closeSync(fd);
+    }
   });
 });
 

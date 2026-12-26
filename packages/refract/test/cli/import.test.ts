@@ -75,10 +75,10 @@ describe("1. refract import writes the raw theme", () => {
     const dir = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "dtcg", profile: true }], themes: [{ name: "main", theme: "./theme.ts" }] }), "theme.ts": `export { default } from ${JSON.stringify(worked)};\n` });
     const b = await run(dir, "export", "dtcg");
     expect(b.code, b.err).toBe(0);
-    const r = await run(dir, "import", "refract/dtcg/resolver.json");
+    const r = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "imported/theme.json");
     expect(r.code, r.err).toBe(0);
     const original = (await import(worked)).default as object;
-    const raw = JSON.parse(read(dir, "theme.json")) as Record<string, unknown>;
+    const raw = JSON.parse(read(dir, "imported/theme.json")) as Record<string, unknown>;
     expect(JSON.stringify(raw)).toBe(JSON.stringify(JSON.parse(JSON.stringify(original))));
     expect(await modelOf(raw)).toEqual(await modelOf(original));
   });
@@ -505,6 +505,18 @@ describe("8. output, messages and ease of use", () => {
     expect(matchesPattern(`${"*a".repeat(25)}*b`, "a".repeat(60))).toBe(false);
     expect(matchesPattern("*a*a*b", "xaxaxb")).toBe(true);
     expect(performance.now() - t0).toBeLessThan(200);
+  });
+
+  it("step 289: with no --out beside a theme.ts it refuses (the next build would fail config.two-files); --out elsewhere works", async () => {
+    const tokens = JSON.stringify({ colors: { $type: "color", a: { $value: { colorSpace: "srgb", components: [0.1, 0.1, 0.1] } } } });
+    const dir = project({ "theme.ts": "export default {};\n", "in.tokens.json": tokens });
+    const r = await run(dir, "import", "in.tokens.json");
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("theme.ts is already here");
+    expect(r.err).toContain("config.two-files");
+    expect(existsSync(join(dir, "theme.json"))).toBe(false);
+    expect((await run(dir, "import", "in.tokens.json", "--out", "imp/theme.json")).code).toBe(0);
+    expect(existsSync(join(dir, "imp", "theme.json"))).toBe(true);
   });
 
   it("import --help prints the verb's help; run from a subfolder it finds the project", async () => {

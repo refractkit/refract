@@ -10,7 +10,7 @@ The examples are for an app named `acme-web` (prefix `acme`) whose theme has a b
 | File | Load it | More |
 | --- | --- | --- |
 | `manifest.json` | by tools, or by `createHelpers` on a page with no bundler | [below](#the-manifest), [Helpers](css/helpers.md#use-the-helpers-in-a-script-tag) |
-| `raw.js`, `raw.d.ts` | in a theme that `extends` this one | [below](#rule-file-raw) |
+| `raw.js`, `raw.d.ts` | only with `package` or `link` (or `raw: true`): in a theme that `extends` this one | [below](#rule-file-raw) |
 | `diagnostics.json` | never by the page: the build report | [below](#rule-file-diagnostics) |
 | `.refract-files` | never: the ledger of the last build | [below](#rule-file-ledger) |
 | `theme.tokens.d.ts` | by TypeScript, for `ref("…")` | [below](#rule-file-tokens-types) |
@@ -24,7 +24,10 @@ One file is written outside the folder: `theme.tokens.d.ts`, the types of the th
 `manifest.json`: the contract as data, described [below](#the-manifest). Every build with at least one adapter writes it, so a build with only the JSON or the DTCG adapter has it too.
 
 <a id="rule-file-raw"></a>
-`raw.js` and `raw.d.ts`: the raw theme the folder was built from, so an app can `extends` it.
+`raw.js` and `raw.d.ts`: the raw theme the folder was built from, so an app can `extends` it. They are written with `package` or `link`; an app build leaves them out unless the config says `raw: true`, and `raw: false` leaves them out of a package.
+
+<a id="rule-file-package-json"></a>
+`package.json`: `{ "type": "module" }`, so Node reads the folder's `.js` files as modules and prints no `MODULE_TYPELESS_PACKAGE_JSON` warning. With `package` or `link` it is the package's own.
 
 <a id="rule-file-diagnostics"></a>
 `diagnostics.json`: what the contract leaves out: the rules each part and token owner has (`rules`), and the parts, axis

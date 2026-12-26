@@ -61,6 +61,7 @@ Every key is optional. With no `themes`, the build uses the first of `theme.ts`,
 | `out` | `string` | `"refract"` | The first unscoped theme's output folder. |
 | `alias` | `string` | `"@refract-theme"` | The import alias of the first unscoped theme's output. |
 | `link` | `true`, `string` | not set | Write the output as a linked package: true for @refractkit/manifest, or the package's name. No continuity checks. Not with package. |
+| `raw` | `boolean` | `true` with package or link, false in an app build | Write raw.js and raw.d.ts (the raw theme, for an app that extends it). |
 | `package` | `string` | not set | Write the output as a published, versioned package under this name, with continuity checks. Not with link. |
 | `fontsBase` | `string` | not set | The deploy root put before every root-absolute font URL. |
 | `content` | `string[]` | not set | Files the build scans for var(--&lt;prefix&gt;-…) (a CSS build prints only the tokens something reads). Not written: every text file of the project (git-ignored files, node\_modules, dot-folders outside git, the output folders and binaries left out). Written globs ADD to that and may point into node\_modules or a sibling package ("../ui/src/\*\*"); a "!glob" entry leaves files out; [] turns the scan off. |

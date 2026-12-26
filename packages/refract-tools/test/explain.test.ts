@@ -193,7 +193,7 @@ describe("refract explain: a class and a selector (acceptance 2)", () => {
     const miss = run(dir, "--class", "acme-button acme-buton");
     expect(miss.code).toBe(0);
     expect(miss.out).toMatch(/-> {2}button\.root/);
-    expect(miss.err).toMatch(/no class called acme-buton/);
+    expect(miss.err).toMatch(/^warning\[cli\.usage\] \(root\): no class called acme-buton/);
   });
   it("an unknown state lists at most eight names", () => {
     const r = run(dir, "--class", "acme-button", "--state", "nope");

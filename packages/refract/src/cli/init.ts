@@ -349,8 +349,9 @@ const cssPath = (file: string): string => {
 const NAMES: Partial<Record<Framework, string>> = { astro: "Astro", nuxt: "Nuxt", sveltekit: "SvelteKit", remix: "Remix", angular: "Angular" };
 
 /** What the app still needs (M1.T8.S15's wiring): the exact line to paste for the CSS, checked against the files that exist, and the rest. */
-function notYet(framework: Framework, router: "app" | "pages" | undefined, cwd: string): Change[] {
+function notYet(framework: Framework, router: "app" | "pages" | undefined, cwd: string, adapter = "css"): Change[] {
   const out: Change[] = [];
+  if (adapter !== "css") return [{ kind: "not-yet", what: `the build writes refract/theme.json (no stylesheet): read it from your code, and add \`refract/\` to .gitignore and \`refract build\` before your build script`, step: STEP }];
   const entry = (names: string[]): string | undefined => firstExisting(cwd, names);
   const importIn = (file: string | undefined): string => (file !== undefined ? `add \`import "${cssPath(file)}";\` to \`${file}\`` : `import "./refract/theme.css" in your app's entry (the path is relative to that file)`);
   if (framework === "next") {
@@ -945,7 +946,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
       else if (it.kind === "warn") todo.push(it);
       else changes.push(it);
     }
-  } else todo.push(...notYet(framework, router, cwd));
+  } else todo.push(...notYet(framework, router, cwd, flags.adapter));
   const nothingToDo = !flags.force && themeKept && built && changes.every((c) => c.kind === "keep");
   const warnings = todo.filter((c) => c.kind === "warn").length;
   if (nothingToDo) {

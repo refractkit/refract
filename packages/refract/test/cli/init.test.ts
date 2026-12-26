@@ -93,7 +93,7 @@ describe("1. detection", () => {
     expect(await dry(project({ "package.json": '{"name":"acme-web","exports":"./x.js","devDependencies":{"vite":"6.0.0"}}' }))).toMatchObject({ framework: "library" });
     expect(await dry(project({ "package.json": '{"name":"acme-web","exports":"./x.js","devDependencies":{"vite":"6.0.0"}}', "index.html": "<html></html>" }))).toMatchObject({ framework: "vite" });
   });
-  it("Astro, Nuxt, SvelteKit, Remix and Angular are named, not plain, and the line says to add the import yourself", async () => {
+  it("Astro, Nuxt, SvelteKit, Remix and Angular are named, not plain, and the line says where the stylesheet goes", async () => {
     const cases: [string, Record<string, string>][] = [
       ["astro", { astro: "5.0.0" }],
       ["nuxt", { nuxt: "3.0.0" }],
@@ -104,7 +104,7 @@ describe("1. detection", () => {
     for (const [fw, dependencies] of cases) {
       const r = await dry(project({ "package.json": JSON.stringify({ name: "acme-web", dependencies }) }));
       expect(r.framework, fw).toBe(fw);
-      expect(r.changes.find((c: R) => c.kind === "not-yet").what).toContain("add the import yourself");
+      expect(r.changes.find((c: R) => c.kind === "not-yet").what).toContain(fw === "angular" ? "`styles` list of `angular.json`" : fw === "nuxt" ? "`css` list of `nuxt.config.ts`" : "add the import yourself");
     }
     const text = await run(project({}, { fixture: "astro" }), ["init", "--dry-run"]);
     expect(text.out).toContain("refract init: Astro, npm");
@@ -333,6 +333,15 @@ describe("4. refusals", () => {
     expect(code).toBe(1);
     expect(err).toContain("cli.init-install-failed");
     expect(listing(dir)).toEqual(before);
+  });
+  it("step 289: the next step is per adapter and per framework: json has no stylesheet to import; Angular and Nuxt name the config list", async () => {
+    const json = await run(project({ "package.json": '{"name":"acme-web"}' }, { link: true }), ["init", "--adapter", "json", "--dry-run"]);
+    expect(todoLines(json.out).join("\n")).toContain("refract/theme.json");
+    expect(json.out).not.toContain("theme.css");
+    const ng = await run(project({ "package.json": '{"name":"acme-web","dependencies":{"@angular/core":"1"}}' }, { link: true }), ["init", "--dry-run"]);
+    expect(ng.out).toContain("`styles` list of `angular.json`");
+    const nuxt = await run(project({ "package.json": '{"name":"acme-web","dependencies":{"nuxt":"1"}}' }, { link: true }), ["init", "--dry-run"]);
+    expect(nuxt.out).toContain("`css` list of `nuxt.config.ts`");
   });
   it("--adapter json writes the config, installs the json package, and the first build writes theme.json; scss (a stub package) and unknown adapters are exit 2", async () => {
     const dir = project({ "package.json": '{"name":"acme-web"}' }, { link: true });

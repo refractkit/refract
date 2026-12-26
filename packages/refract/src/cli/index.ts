@@ -143,6 +143,45 @@ options for build and check:
 run it in the project folder: the one with refract.config.* (optional) and theme.ts or theme.json
 `;
 
+const OPT_JSON = "  --json       one JSON envelope on stdout\n";
+/** `refract <command> --help`: the command's own flags (import and export have theirs beside their code). */
+const COMMAND_HELP: Readonly<Record<string, string>> = {
+  build: `usage: refract build [options]
+
+Builds every theme with the adapters of refract.config.* and writes ./refract/ (or the config's out).
+${OPT_JSON}  --only <n>   build only the named themes or adapter instances (comma separated)
+  --watch      rebuild on every change of the theme
+  --check      write nothing; exit 1 when the output on disk differs from what a build would write
+  --soft       a missing theme or a build with errors prints its messages as warnings and exits 0; for the prepare script
+  --strict     warnings about unbuilt features become errors
+`,
+  check: `usage: refract check [options]
+
+Builds every theme in memory, prints the messages and the project findings, and writes nothing.
+${OPT_JSON}  --only <n>   check only the named themes or adapter instances (comma separated)
+  --strict     warnings about unbuilt features become errors
+  --fix        apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
+  --dry-run    (with --fix) print the changes and write nothing
+  --list       after the check, list what the theme defines: --list=tokens,mapped,variables,breakpoints,containers,trimmed pick sections; a path prefix limits the tokens: refract check --list colors.accent
+`,
+  dev: `usage: refract dev [options] [-- <command>]
+
+Rebuilds on every change of the theme and runs the command after the --: refract dev -- vite
+${OPT_JSON}  --only <n>   build only the named themes or adapter instances (comma separated)
+  --strict     warnings about unbuilt features become errors
+`,
+  init: `usage: refract init [options]
+
+Detects the project, installs the core and the CSS adapter, writes theme.ts, wires the app and runs the first build.
+  --dry-run        print the changes and write nothing
+  --starter        start from the starter theme package
+  --force          repair or replace what init wrote before
+  --adapter <name> the adapter to wire: css (default) or json
+  --theme [folder] monorepo: wire the theme package (default packages/ui)
+  --app <folder>   monorepo: wire an app (repeatable)
+${OPT_JSON}`,
+};
+
 const msg = (code: "cli.usage" | "cli.internal" | "cli.not-yet", problem: string, fix: string, level: Message["level"] = "error"): Message => ({ code, level, path: "", problem, fix });
 const counts = (ms: readonly Message[]): { error: number; warning: number; note: number } => ({
   error: ms.filter((m) => m.level === "error").length,
@@ -1028,7 +1067,7 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
     }
     if (command.startsWith("-")) return finish(r, 2, [msg("cli.usage", `unknown option ${command}`, "run refract --help")]);
     if (CORE_COMMANDS.includes(command) && (rest.includes("--help") || rest.includes("-h"))) {
-      o.stdout.write(command === "import" ? IMPORT_HELP : command === "export" ? EXPORT_HELP : HELP);
+      o.stdout.write(command === "import" ? IMPORT_HELP : command === "export" ? EXPORT_HELP : COMMAND_HELP[command] ?? HELP);
       return 0;
     }
     if (command === "build") {
@@ -1071,7 +1110,7 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
     return await dispatch(p.bin, command, rest, o);
   } catch (e) {
     const text = e instanceof Error ? (e.stack ?? e.message) : String(e);
-    o.stderr.write(`${text}\nrefract hit an internal error: please report it at https://github.com/theme-registry/refract/issues\n`);
+    o.stderr.write(`${text}\nrefract hit an internal error: please report it at https://github.com/refractkit/refract/issues\n`);
     if (r.json) return finish(r, 70, [msg("cli.internal", e instanceof Error ? e.message : String(e), "please report it")]);
     return 70;
   }

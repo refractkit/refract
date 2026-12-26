@@ -143,7 +143,7 @@ derivations: derivations.js, 20696 bytes (7596 gzip)
 css: 2.9 kB, 0.7 kB gzip, 0.6 kB brotli, 7 rules
 floor (Refract's output): Chrome 111, Safari 15.4, Firefox 113
 token types: theme.tokens.d.ts
-wrote 14 files to ./refract (153 ms)
+wrote 13 files to ./refract (153 ms)
 variable names: npx refract check --list=variables (or "tokens" in ./refract/manifest.json)
 0 errors, 3 notes
 ```
@@ -175,7 +175,7 @@ refract 0.2.0 build  theme.ts → ./refract  (no config file: defaults)
       colors.brand.200 and 4 more); expected for a ladder's lightest and darkest steps
       (`refract check --list=mapped` to show)
 
-  Done  wrote 14 files in 157 ms · 0 errors · 2 notes
+  Done  wrote 13 files in 157 ms · 0 errors · 2 notes
         variable names → npx refract check --list=variables (or "tokens" in ./refract/manifest.json)
 ```
 
@@ -223,7 +223,7 @@ theme that builds it, since a scoped child has no output of its own.
 
 <a id="rule-build-watch"></a>
 `--watch`: rebuild when the theme, the config, a file they read or an include changes. An invalid theme logs its
-messages and keeps the last output; the next valid change shows. A rewrite of the same content writes nothing.
+messages and keeps the last output; the next valid change shows. A rewrite of the same content writes nothing, and so does a log you redirect into the project (`refract build --watch > watch.log`): the watch never rebuilds on its own output.
 `--watch` with `--check` is a usage error.
 
 <a id="rule-build-check"></a>
@@ -272,7 +272,7 @@ rule, and a `var(--acme-…)` in your CSS that no build prints, with the nearest
 derivations: derivations.js, 20696 bytes (7596 gzip)
 css: 2.9 kB, 0.7 kB gzip, 0.6 kB brotli, 7 rules
 floor (Refract's output): Chrome 111, Safari 15.4, Firefox 113
-checked 14 files for refract/ (nothing written)
+checked 13 files for refract/ (nothing written)
 scanned 0 .scss/.sass files
 content: default, no variable read in 2 files, every token printed (walk)
 0 errors, 3 notes
@@ -455,7 +455,7 @@ refract import <file> [--with <kind>] [--out <path>]
 `--format <f>`: `json` or `ts` ([Values](values.md#values-cli-import-format)). `--format ts` writes the raw theme as TypeScript instead of JSON.
 
 <a id="rule-import-out"></a>
-`--out <path>`: the file to write; its extension (`.json` or `.ts`) is the format and must agree with `--format`. The default is `theme.json`, or `theme.ts` with `--format ts`, the names `build` reads.
+`--out <path>`: the file to write; its extension (`.json` or `.ts`) is the format and must agree with `--format`. The default is `theme.json`, or `theme.ts` with `--format ts`, the names `build` reads; it is refused when a theme file is already there (two would fail the build with `config.two-files`), so write `--out` another file.
 
 <a id="rule-import-force"></a>
 `--force`: replace an existing output.
