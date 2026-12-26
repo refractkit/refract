@@ -26,7 +26,7 @@ A small badge on each section says which reader it suits. [Who is Refract for?](
 | [Containers](containers.md) | size a part against another part, not the window |
 | [Modes](modes.md) | switch values with light and dark, a mode of your own such as density, or the OS |
 | [States](states.md) | style hover, focus, disabled and the rest, and states of your own |
-| [Components](components.md) | build parts, choices a component offers as attributes, mixins, one component inside another |
+| [Components](components.md) | build parts, axes a component offers as attributes, mixins, one component inside another |
 | [Globals](globals.md) | style plain elements: the reset, the page colours, links and headings, any selector |
 | [Brands](brands.md) | repaint a section with a few values and one attribute |
 | [Child themes](child-themes.md) | extend another theme and state only what changes |

@@ -20,9 +20,7 @@ export default {
 } satisfies RefractConfig;
 ```
 
-What `use` takes: [Values](../reference/values.md#values-adapters-use).
-
-`refract build` now also writes `theme.json` into `./refract/`. The Theme pages show it too: the JSON tab under each theme example is this file's token part.
+With `json` in the list ([the adapter names](../reference/values.md#values-adapters-use)), `refract build` now also writes `theme.json` into `./refract/`. The Theme pages show it too: the JSON tab under each theme example is this file's token part.
 
 <a id="rule-json-prints"></a>
 It prints `theme.json` in the folder of the build (`refract/`). A second JSON instance prints into `<name>/` (`refract/j2/theme.json`), or into the folder its `out` names (`refract/data/theme.json`). With `brands: "island"` ([Values](../reference/values.md#values-brands)) each island also gets `scopes/<name>.json` with only the tokens it changes (its keys are `version`, `route`, `name`, `depth`, `rootSize`, `modes` and `tokens`: no `registry` and no `rules`), and a second instance has its own `scopes/`. It writes no CSS, no helpers and no class names; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([What every build writes](every-build.md)).
@@ -43,12 +41,12 @@ One object with up to seven keys (`fonts` is there only when the theme has font 
 | `rules` | every owner's rules (a component's parts, the globals) as data: conditions, declarations and the token each one reads, with no class names |
 
 <a id="rule-json-tokens"></a>
-A token prints its default value and nothing else (a token with a breakpoint entry also lists them in `responsive`, as `[{ condition, value }]`, each value resolved like the default), in the shapes of DTCG 2025.10: a colour is `{ colorSpace, components, alpha, hex }`, a length is `{ value, unit }`. For a theme with `colors: { brand: "#4c6ef5" }` and `layout: { spacing: { sm: 8 } }`, the `tokens` key is:
+A token prints its default value and nothing else (a token with a breakpoint entry also lists them in `responsive`, as `[{ condition, value }]`, each value resolved like the default), in the shapes of DTCG 2025.10: a colour is `{ colorSpace, components, alpha, hex }`, a length is `{ value, unit }`. For a theme with `colors: { brand: "#3b5bdb" }` and `layout: { spacing: { sm: 8 } }`, the `tokens` key is:
 
 ```json
 {
   "colors.brand": {
-    "value": { "colorSpace": "srgb", "components": [0.298, 0.4314, 0.9608], "alpha": 1, "hex": "#4c6ef5" }
+    "value": { "colorSpace": "srgb", "components": [0.2314, 0.3569, 0.8588], "alpha": 1, "hex": "#3b5bdb" }
   },
   "layout.spacing.sm": {
     "value": { "value": 8, "unit": "px" }

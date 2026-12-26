@@ -25,7 +25,7 @@ const plain = defineAdapter({
 });
 
 const result = await build(
-  { format: 2, colors: { brand: "#4c6ef5", surface: ["#ffffff", "#0e1117"] } },
+  { format: 2, colors: { brand: "#3b5bdb", surface: ["#ffffff", "#0e1117"] } },
   { prefix: "acme", adapters: ["refract-plain"] },
   { adapters: { "refract-plain": plain } },
 );
@@ -37,7 +37,7 @@ console.log(empty.messages.map((m) => m.code));
 ```
 
 ```txt
-colors.brand = #4c6ef5
+colors.brand = #3b5bdb
 colors.surface = #ffffff
 
 [ 'build.implied' ]

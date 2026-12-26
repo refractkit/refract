@@ -71,6 +71,15 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```html preview caption="sm, base and lg, bold and tight, and wide upper case"
+<div style="padding:12px 16px; background:#fff; color:#1f2937; font-family:var(--acme-font)">
+  <p style="margin:0 0 6px; font-size:var(--acme-text-sm)">sm: 0.875rem</p>
+  <p style="margin:0 0 6px; font-size:var(--acme-text); line-height:var(--acme-leading)">base: 1rem, leading 1.5</p>
+  <p style="margin:0 0 6px; font-size:var(--acme-text-lg); font-weight:var(--acme-font-weight-bold); line-height:var(--acme-leading-tight); letter-spacing:var(--acme-tracking-tight)">lg: bold, tight</p>
+  <p style="margin:0; font-size:var(--acme-text-sm); letter-spacing:var(--acme-tracking-wide); text-transform:var(--acme-text-transform-caps)">wide, in caps</p>
+</div>
+```
+
 ```css output
 :root {
   --acme-font: system-ui, sans-serif;
@@ -375,7 +384,7 @@ Change the unit the sizes print in, re-value them under a mode, or give a brand 
 
 ### Units
 
-A number is px. `rootSize` says what `1rem` is on your page, once, at the top: a page whose `html` is 62.5% has `rootSize: 10`, and 16 prints as `1.6rem`. A px string in a size follows the slot's unit like a number: `"12px"` prints `0.75rem` (`1.2rem` at `rootSize: 10`); a `{ literal: "12px" }` prints as written, `12px`. A string in any other unit (`rem`, `em`, `%`) or a function such as `clamp()` prints as written. To print a px size, set the slot's `unit` to `"px"`, which changes the whole slot: `"px"` or `"rem"` for a size (default `rem`), `"em"` or `"px"` for letter spacing (default `em`) ([Values](../reference/values.md#values-typography-fontSize-unit)).
+A number is px. `rootSize` says what `1rem` is on your page, once, at the top: a page whose `html` is 62.5% has `rootSize: 10`, and 16 prints as `1.6rem`. A px string in a size follows the slot's unit like a number: `"12px"` prints `0.75rem` (`1.2rem` at `rootSize: 10`); a `{ literal: "12px" }` prints as written, `12px`. A string in any other unit (`rem`, `em`, `%`) or a function such as `clamp()` prints as written. To print a px size, set the slot's [`unit`](../reference/values.md#values-typography-letterSpacing-unit) to `"px"`, which changes the whole slot: `"px"` or `"rem"` for a size (default `rem`), `"em"` or `"px"` for letter spacing (default `em`) ([Values](../reference/values.md#values-typography-fontSize-unit)).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -392,8 +401,6 @@ export default {
   },
 } satisfies RawThemeInput;
 ```
-
-What `unit` takes: [Values](../reference/values.md#values-typography-letterSpacing-unit).
 
 ```css output
 :root {

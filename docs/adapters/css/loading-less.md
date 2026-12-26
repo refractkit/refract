@@ -4,7 +4,7 @@ By default the adapter prints the theme into `theme.css` and your app loads that
 
 ## Quick start
 
-With `files: "components"` on the CSS adapter each component gets its own file, and a page imports the ones it uses (`@refract-theme` is the alias `refract init` adds in Next.js and Vite apps; elsewhere use `./refract/theme.css` by its relative path, [Your framework](../../start/your-framework.md) has each line):
+With [`files: "components"`](../../reference/values.md#values-adapters-files) on the CSS adapter (`use: "css"`, one of the [adapter names](../../reference/values.md#values-adapters-use)) each component gets its own file, and a page imports the ones it uses (`@refract-theme` is the alias `refract init` adds in Next.js and Vite apps; elsewhere use `./refract/theme.css` by its relative path, [Your framework](../../start/your-framework.md) has each line):
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -13,10 +13,6 @@ export default {
   adapters: [{ use: "css", files: "components" }],
 } satisfies RefractConfig;
 ```
-
-What `files` takes: [Values](../../reference/values.md#values-adapters-files).
-
-What `use` takes: [Values](../../reference/values.md#values-adapters-use).
 
 ```txt
 import "@refract-theme/theme.css";

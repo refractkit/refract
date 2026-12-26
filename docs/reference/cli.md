@@ -9,7 +9,7 @@ import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: { ladder: "#4c6ef5" }, text: "#1f2937", surface: ["#ffffff", "#0e1117"] },
+  colors: { brand: { ladder: "#3b5bdb" }, text: "#1f2937", surface: ["#ffffff", "#0e1117"] },
   typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
   layout: { spacing: 4 },
   components: {
@@ -369,7 +369,7 @@ For a TypeScript theme the edits are placed with the `typescript` package (an op
 modes
   theme  light (default), dark  flips
 seeds
-  colors.brand  #4c6ef5
+  colors.brand  #3b5bdb
 ```
 
 <a id="rule-check-list-variables"></a>
@@ -524,7 +524,7 @@ refract export dtcg [--json] [--strict] [--check]
 ```
 
 <a id="rule-export-dtcg"></a>
-`refract export dtcg` builds the adapter instances of the config that print DTCG, as `refract build --only <them>`: `resolver.json` and the token files, into `<out>/dtcg/` (or the instance's own folder). It needs one in the config, and takes `--json`, `--strict` and `--check`, and no `--only` or `--watch`. Without a `dtcg` instance it is a usage error (exit 2) that says to add `"dtcg"` to `adapters`. There is no flag for the profile: the files are plain DTCG unless the config's instance sets it, `{ use: "dtcg", profile: true }`, which a later `refract import <out>/dtcg/resolver.json` needs to give the same raw theme back.
+`refract export dtcg` builds the adapter instances of the config that print DTCG, as `refract build --only <them>`: `resolver.json` and the token files, into `<out>/dtcg/` (or the instance's own folder). It needs one in the config, and takes `--json`, `--strict` and `--check`, and no `--only` or `--watch`. Without a `dtcg` instance it is a usage error (exit 2) that says to add [`"dtcg"`](../reference/values.md#values-adapters-use) to `adapters`. There is no flag for the profile: the files are plain DTCG unless the config's instance sets it, `{ use: "dtcg", profile: true }`, which a later `refract import <out>/dtcg/resolver.json` needs to give the same raw theme back.
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -533,8 +533,6 @@ export default {
   adapters: ["css", "dtcg"],
 } satisfies RefractConfig;
 ```
-
-What `use` takes: [Values](../reference/values.md#values-adapters-use).
 
 ## `refract audit`
 
@@ -586,7 +584,7 @@ A name is written with or without the prefix, the dot or the `--` (`acme-button`
 `--mode <name>=<value>` (repeatable) adds a mode to the context, and `--state <name>` (repeatable) adds a state. `--property <name>` shows only the declarations of that property, and `--theme <name>` limits the run to one theme or island.
 
 ```txt
---acme-color-brand = #4c6ef5 (defaults)  from colors.brand.base
+--acme-color-brand = #3b5bdb (defaults)  from colors.brand.base
 read by
   button.root  color  band base  [kind=soft]
   button.root  background  band base  [kind=solid]

@@ -12,7 +12,7 @@ One build prints one theme in every adapter you name:
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#4c6ef5" },
+  colors: { brand: "#3b5bdb" },
 } satisfies RawThemeInput;
 ```
 
@@ -24,14 +24,12 @@ export default {
 } satisfies RefractConfig;
 ```
 
-What `use` takes: [Values](../reference/values.md#values-adapters-use).
-
-`json` and `dtcg` are [their own packages](#install-the-package-of-an-adapter); `refract build` then writes the colour into each file, as the same value in that file's format:
+`json` and `dtcg` ([adapter names](../reference/values.md#values-adapters-use)) are [their own packages](#install-the-package-of-an-adapter); `refract build` then writes the colour into each file, as the same value in that file's format:
 
 ```txt
-theme.css         --acme-color-brand: oklch(0.5896 0.2054 268.6184);
-theme.json        "colors.brand": { "value": { …, "hex": "#4c6ef5" } }
-dtcg/tokens.json  "brand": { "$value": { …, "hex": "#4c6ef5" } }
+theme.css         --acme-color-brand: oklch(0.5256 0.1988 268.0378);
+theme.json        "colors.brand": { "value": { …, "hex": "#3b5bdb" } }
+dtcg/tokens.json  "brand": { "$value": { …, "hex": "#3b5bdb" } }
 ```
 
 ## Pick an adapter
@@ -99,7 +97,7 @@ refract/theme.css
 <a id="rule-file-more"></a>
 The JSON adapter writes `theme.json` ([JSON](json.md)); the DTCG adapter writes `dtcg/` ([DTCG](dtcg/export.md)). Neither writes helpers or CSS, because the helpers belong to the class-based adapter. A second instance of any adapter writes into `<name>/`. The `scss/`, `styled/` and `native/` outputs are not in 0.2.0.
 
-The files every build has are in [What every build writes](every-build.md); the CSS adapter's, and which of them an app loads, are in [CSS › Start](css/start.md#the-files-it-writes); the JSON and DTCG adapters' on their pages.
+The files every build has are in [What every build writes](every-build.md); the CSS adapter's, and which of them an app loads, are in [CSS › Add it to your app](css/start.md#the-files-it-writes); the JSON and DTCG adapters' on their pages.
 
 <a id="rule-folder-alias"></a>
 App code imports the folder through one alias, `@refract-theme` (`alias` in the config): `@refract-theme/theme.css`,

@@ -138,6 +138,13 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```html preview caption="the banner: two columns from md up, one centred column below it"
+<div class="acme-banner" style="background:#fff; font:13px system-ui; color:#374151">
+  <div style="padding:12px; background:#ede9fe">One</div>
+  <div style="padding:12px; background:#ddd6fe">Two</div>
+</div>
+```
+
 ```css output
 .acme-banner {
   display: grid;
@@ -191,7 +198,7 @@ export default {
 
 ### Change an axis by width
 
-An [axis](../start/glossary.md#rule-glossary-axis) is a component's own variation. Write `$responsive: true` on it and markup can set it per breakpoint, with the attribute and a width suffix: `data-acme-actions-direction="column"` at every width and `data-acme-actions-direction-md="row"` from `md` up. Without `$responsive` the axis has one attribute.
+An [axis](../start/glossary.md#rule-glossary-axis) is a choice a component offers. Write `$responsive: true` on it and markup can set it per breakpoint, with the attribute and a width suffix: `data-acme-actions-direction="column"` at every width and `data-acme-actions-direction-md="row"` from `md` up. Without `$responsive` the axis has one attribute.
 
 ```ts theme
 import { ref } from "@refractkit/core";

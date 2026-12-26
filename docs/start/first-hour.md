@@ -34,6 +34,10 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```txt preview=swatches caption="the brand, text and surface colours"
+--acme-color-*
+```
+
 ### Add a colour with shades
 
 <a id="rule-ladder"></a>
@@ -53,6 +57,10 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```txt preview=swatches caption="the eleven shades of the brand, 50 to 950"
+--acme-color-brand-*
+```
+
 ### Give a token a dark value
 
 <a id="rule-dark-pair"></a>
@@ -68,6 +76,10 @@ export default {
     text: ["#1f2937", "#f4f4f5"],
   },
 } satisfies RawThemeInput;
+```
+
+```txt preview=swatches caption="surface and text, in light and in dark"
+--acme-color-*
 ```
 
 <a id="rule-theme-attribute"></a>
@@ -168,6 +180,10 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```txt preview=swatches caption="the accent role: base, hover, subtle and on"
+--acme-color-accent*
+```
+
 A brand or a child theme moves the role with one line: `accent: { palette: "blue" }`.
 
 ### Refer to a token
@@ -193,7 +209,7 @@ very dark brand `800` can be the seed itself and the hover would not show: then 
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
+  colors: { brand: { ladder: "#3b5bdb" }, surface: "#ffffff" },
   layout: { spacing: { sm: 8, md: 16 } },
   components: {
     button: {
@@ -229,7 +245,7 @@ import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
+  colors: { brand: { ladder: "#3b5bdb" }, surface: "#ffffff" },
   layout: { spacing: { sm: 8, md: 16 } },
   components: {
     button: {
@@ -271,7 +287,7 @@ import { shift } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: { ladder: "#4c6ef5" }, brandHover: shift("colors.brand", -8), surface: "#ffffff" },
+  colors: { brand: { ladder: "#3b5bdb" }, brandHover: shift("colors.brand", -8), surface: "#ffffff" },
   layout: { spacing: { sm: 8, md: 16 } },
   components: {
     button: {
@@ -346,9 +362,7 @@ export default {
 } satisfies RefractConfig;
 ```
 
-What `use` takes: [Values](../reference/values.md#values-adapters-use).
-
-The JSON adapter is its own package: `npm install -D @refractkit/json` ([JSON](../adapters/json.md) says what the file holds).
+The JSON adapter (`json`, one of the [adapter names](../reference/values.md#values-adapters-use)) is its own package: `npm install -D @refractkit/json` ([JSON](../adapters/json.md) says what the file holds).
 
 <a id="rule-config-rows"></a>
 The keys a first project meets (every one has a default; [Config](../reference/config.md) lists them all):
@@ -486,10 +500,17 @@ export default {
   format: 2,
   extends: starter,
   colors: {
-    brand: "#4c6ef5",
+    brand: "#3b5bdb",
     // a dark value is the second of a pair: surface: ["#ffffff", "#0b0b0f"],
   },
 } satisfies RawThemeInput;
+```
+
+```txt preview=swatches caption="the accent role the starter makes from the brand seed, light and dark"
+--acme-color-accent
+--acme-color-accent-hover
+--acme-color-accent-subtle
+--acme-color-accent-on
 ```
 
 The starter holds the foundations: colours from the brand seed (a shade ladder, a neutral tint, a danger red, and roles
@@ -634,7 +655,7 @@ import starter from "@refractkit/starter";
 export default {
   format: 2,
   extends: starter,
-  colors: { brand: "#4c6ef5" },
+  colors: { brand: "#3b5bdb" },
   layout: { spacing: { base: 8, modes: { density: { compact: { base: 6 } } } } },
 } satisfies RawThemeInput;
 ```
@@ -676,7 +697,7 @@ A part's class is the component name, then `-` and the part's name; the root has
 
 <a id="rule-output-artifact"></a>
 `./refract/` is a build artifact: regenerated on every build, gitignored, never edited. A fresh clone builds it in
-`prepare`, `prebuild` and `refract dev`. The files in it, and which of them your app loads, are in [How adapters work](../adapters/how-adapters-work.md) and [CSS › Start](../adapters/css/start.md#the-files-it-writes). To publish the output as a versioned package for other projects, set
+`prepare`, `prebuild` and `refract dev`. The files in it, and which of them your app loads, are in [How adapters work](../adapters/how-adapters-work.md) and [CSS › Add it to your app](../adapters/css/start.md#the-files-it-writes). To publish the output as a versioned package for other projects, set
 `package: "@acme/theme"` in the config: the build writes a publishable package under `theme/out/manifest/`, and
 warns until you set its version ([Ship the output as a package](../adapters/ship-a-package.md)). To commit the output, deploy two files, or print into another folder, see [Outputs](../adapters/how-adapters-work.md#outputs). The check of each change against semver over its public names (classes,
 attributes, variables) comes later, with `refract diff`.
@@ -698,7 +719,7 @@ Each section is one example that builds on its own; merge its keys into your `th
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
+  colors: { brand: { ladder: "#3b5bdb" }, surface: "#ffffff" },
   layout: { spacing: { sm: 8, md: 16 } },
   components: {
     button: {
@@ -714,13 +735,13 @@ The implied `solid` is added only when the part sets no outline style anywhere: 
 ### Two axes together
 
 <a id="rule-when-compound"></a>
-`when` is a list of rules, each with an `if` and the paint to add when it holds. An `if` with two axes holds when both values are chosen, and `axis` can sit beside `state` in the same `if`:
+`when` is a list of rules, each with an `if` and the paint to add when it holds. An `if` with two axes holds when both values are chosen, and `axis` can sit beside `state` ([the state names](../reference/values.md#values-states-as)) in the same `if`:
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
+  colors: { brand: { ladder: "#3b5bdb" }, surface: "#ffffff" },
   layout: { spacing: { sm: 8, md: 16, lg: 24 } },
   components: {
     button: {
@@ -738,7 +759,13 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-What `as` takes: [Values](../reference/values.md#values-states-as).
+```html preview caption="solid and soft, medium and large: the solid large one has more padding"
+<div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:16px; background:#f3f4f6">
+  <button class="acme-button" data-acme-button-kind="solid" data-acme-button-size="md">Solid md</button>
+  <button class="acme-button" data-acme-button-kind="solid" data-acme-button-size="lg">Solid lg</button>
+  <button class="acme-button" data-acme-button-kind="soft" data-acme-button-size="md">Soft md</button>
+</div>
+```
 
 ### Style a part by its parent's state
 
@@ -749,7 +776,7 @@ A part reads the state of another part of the same component with `within`: `par
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
+  colors: { brand: { ladder: "#3b5bdb" }, surface: "#ffffff" },
   layout: { spacing: { sm: 8, md: 16 } },
   components: {
     card: {
@@ -777,7 +804,7 @@ A list of states in one key means all of them at once: `state: ["hover", "focusW
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: { ladder: "#4c6ef5" }, surface: "#ffffff" },
+  colors: { brand: { ladder: "#3b5bdb" }, surface: "#ffffff" },
   layout: { spacing: { sm: 8, md: 16, lg: 32 } },
   components: {
     card: {
@@ -840,7 +867,7 @@ A media query in a CSS file cannot read a variable: write the width there (`md` 
 
 ## Next steps
 
-- [CSS › Start](../adapters/css/start.md): Load the build's files in your app, and see what each one is for.
+- [CSS › Add it to your app](../adapters/css/start.md): Load the build's files in your app, and see what each one is for.
 - [Writing a theme](../theme/README.md): Read every key of the theme file, one page each, with a badge on every section.
 - [Helpers and switching themes](../adapters/css/helpers.md): Use the typed helpers, `scope()`, brands and `retheme` in your code.
 

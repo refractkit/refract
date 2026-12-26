@@ -1,4 +1,4 @@
-# CSS: Start
+# CSS: Add it to your app
 
 The CSS adapter prints your theme as a stylesheet: variables for your tokens, a reset and one class per part of every component. It is the stable adapter and the one most apps load.
 
@@ -6,13 +6,13 @@ Import one file and write the class in your markup: the look follows the tokens,
 
 ## Quick start
 
-Every part of a component is one class, and each axis (a variation of the component, such as its `kind`) is an attribute on it. This is the button of [Getting started](../../start/getting-started.md#2-add-a-button): `apply` takes words that read your tokens (`py-sm` is the block padding from `layout.spacing.sm`, [the words](../../theme/utilities.md)), and the same rules can be [written with `css` and `ref()`](../../theme/components.md#rule-css-and-ref), which prints the same stylesheet.
+Every part of a component is one class, and each [axis](../../start/glossary.md#rule-glossary-axis) (a choice the component offers, such as its `kind`) is an attribute on it. This is the button of [Getting started](../../start/getting-started.md#2-add-a-button): `apply` takes words that read your tokens (`py-sm` is the block padding from `layout.spacing.sm`, [the words](../../theme/utilities.md)), and the same rules can be [written with `css` and `ref()`](../../theme/components.md#rule-css-and-ref), which prints the same stylesheet.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#4c6ef5", text: "#1f2937", surface: "#ffffff" },
+  colors: { brand: "#3b5bdb", text: "#1f2937", surface: "#ffffff" },
   typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
   layout: { spacing: { sm: 8, md: 16 } },
   components: {
@@ -144,7 +144,7 @@ The JavaScript the packages ship (the typed helpers, `derivations.js`) is ES2020
 
 ```ts theme fails
 export default {
-  colors: { brand: "#4c6ef5" },
+  colors: { brand: "#3b5bdb" },
   layout: { spacing: { sm: 8, md: 16 } },
   components: {
     button: { apply: "py-xl bg-brand" },
@@ -162,7 +162,7 @@ theme.ts: error[value.unknown-utility] components.button.apply: py-xl: "py-xl" i
 import { ref } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#4c6ef5" },
+  colors: { brand: "#3b5bdb" },
   components: {
     button: { css: { background: ref("colors.brnd") } },
   },

@@ -15,7 +15,7 @@ You need no config to start: this theme builds as it is. `npx @refractkit/core i
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#4c6ef5", text: "#1f2937", surface: "#ffffff" },
+  colors: { brand: "#3b5bdb", text: "#1f2937", surface: "#ffffff" },
   typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
   layout: { spacing: 4 },
 } satisfies RawThemeInput;
@@ -93,7 +93,7 @@ The build now writes `./styles/theme/` (with `theme.css` in it). The wiring that
 
 ### Add a second output
 
-The CSS adapter is the default; add `json` for the tokens as data, which a docs site or a custom renderer reads.
+The CSS adapter is the default; add `json` ([the adapter names](../reference/values.md#values-adapters-use)) for the tokens as data, which a docs site or a custom renderer reads.
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -103,13 +103,11 @@ export default {
 } satisfies RefractConfig;
 ```
 
-What `use` takes: [Values](../reference/values.md#values-adapters-use).
-
 The JSON adapter is its own package: `npm install -D @refractkit/json`. The build then also writes `theme.json` into the folder ([JSON](../adapters/json.md)). The DTCG output is `"dtcg"`, from `@refractkit/dtcg` ([DTCG](../adapters/dtcg/export.md)).
 
 ### Print a CSS file per component
 
-By default the CSS is one file, `theme.css`. With `files: "components"` on the CSS adapter, each component also gets its own file, `components/<name>.css`, and `theme.css` keeps the tokens, the reset and the page rules. An app loads only the components it uses.
+By default the CSS is one file, `theme.css`. With [`files: "components"`](../reference/values.md#values-adapters-files) on the CSS adapter, each component also gets its own file, `components/<name>.css`, and `theme.css` keeps the tokens, the reset and the page rules. An app loads only the components it uses.
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -118,8 +116,6 @@ export default {
   adapters: [{ use: "css", files: "components" }],
 } satisfies RefractConfig;
 ```
-
-What `files` takes: [Values](../reference/values.md#values-adapters-files).
 
 An adapter written as `{ use, … }` is an instance with options. For a theme with a `button` and a `card`, the folder holds `theme.css`, `components/button.css` and `components/card.css`, and an app imports `@refract-theme/components/button.css` after `theme.css`. Every file starts with the same layer order, so the order does not depend on which file loads first.
 

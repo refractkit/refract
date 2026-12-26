@@ -115,6 +115,14 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```html preview caption="the same text in light, dark and dim, each set by one attribute"
+<div style="display:flex; gap:8px; flex-wrap:wrap; padding:12px; background:#f3f4f6; font:13px system-ui">
+  <div data-acme-theme="light" style="padding:12px 16px; border-radius:8px; color:var(--acme-color-ink); background:var(--acme-color-surface)">light</div>
+  <div data-acme-theme="dark" style="padding:12px 16px; border-radius:8px; color:var(--acme-color-ink); background:var(--acme-color-surface)">dark</div>
+  <div data-acme-theme="dim" style="padding:12px 16px; border-radius:8px; color:var(--acme-color-ink); background:var(--acme-color-surface)">dim</div>
+</div>
+```
+
 The OS still decides between light and dark when no attribute is set. `dim` is reached by its attribute only (`<section data-acme-theme="dim">`).
 
 ```css output

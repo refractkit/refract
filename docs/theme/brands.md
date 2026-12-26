@@ -100,6 +100,13 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```html preview caption="the same card in the default brand and in forest"
+<div style="display:flex; gap:12px; flex-wrap:wrap; padding:16px; background:#f3f4f6; font-size:13px">
+  <div class="acme-card" style="background:#fff; color:#1f2937; border-width:2px; border-style:solid">Default</div>
+  <div data-acme-brand="forest"><div class="acme-card" style="background:#fff; color:#1f2937; border-width:2px; border-style:solid">Forest</div></div>
+</div>
+```
+
 ```css output
 [data-acme-brand="forest"] {
   --acme-color-brand: oklch(0.5081 0.1049 165.6121);
@@ -225,7 +232,7 @@ export default {
 
 ### A seed far from the middle
 
-A brand's seed takes the shade the theme's seed has: the shade nearest the theme seed's own lightness (700 here, the shade nearest `#6d28d9`), or the `anchor` the theme set. A seed far from the lightness of that shade, such as a pale yellow, squeezes the shades around it, and the build warns and names the fix: tell the ladder which shade the seed is. `{ base, ladder: { anchor: 200 } }` makes the seed `brand-200`, and the shades spread around it.
+A brand's seed takes the shade the theme's seed has: the shade nearest the theme seed's own lightness (700 here, the shade nearest `#6d28d9`), or the [`anchor`](../reference/values.md#values-colors-ladder-anchor) the theme set. A seed far from the lightness of that shade, such as a pale yellow, squeezes the shades around it, and the build warns and names the fix: tell the ladder which shade the seed is. `{ base, ladder: { anchor: 200 } }` makes the seed `brand-200`, and the shades spread around it.
 
 ```ts theme expect=value.far-seed
 import { ref, contrast } from "@refractkit/core";
@@ -245,8 +252,6 @@ export default {
   },
 } satisfies RawThemeInput;
 ```
-
-What `anchor` takes: [Values](../reference/values.md#values-colors-ladder-anchor).
 
 With a bare seed, `sunrise`'s 700 shade is the light yellow and the text colour on it is dark ink:
 
@@ -459,7 +464,7 @@ To print every brand as an island, set `brands: "island"` (the other value is `"
 
 ### Write a rule for one brand
 
-A brand holds values and never a rule. A look that needs a different rule is a child theme in a file of its own, listed under `themes` in the config with a `route`. `"island"` is the file as above, and `"mode"` prints into `theme.css` and takes a `selector`, so existing markup with `class="partner"` needs no change.
+A brand holds values and never a rule. A look that needs a different rule is a child theme in a file of its own, listed under `themes` in the config with a [`route`](../reference/values.md#values-themes-route). `"island"` is the file as above, and `"mode"` prints into `theme.css` and takes a `selector`, so existing markup with `class="partner"` needs no change.
 
 <!-- docs-check: skip a child file imports its parent theme file, which a page block has no file for -->
 ```ts
@@ -482,8 +487,6 @@ export default {
   ],
 } satisfies RefractConfig;
 ```
-
-What `route` takes: [Values](../reference/values.md#values-themes-route).
 
 In this release the build prints such a child's token values only. A rule the child changes (a component's declaration or a global) is accepted but printed nowhere yet: the build gives a `warning[build.not-yet]` that names the paths, `refract check --strict` fails on it, and the parent's rule applies inside the child. A child that adds a token, a component, a part, an axis, a mode or a state is refused with `merge.scoped-structure`, and so is one that writes `breakpoints`, `rootSize` or `queryUnit`. A child that must do any of these is a [theme of its own](#build-a-theme-of-its-own-per-client) instead, with no `route`.
 

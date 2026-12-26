@@ -16,13 +16,11 @@ export default {
 } satisfies RefractConfig;
 ```
 
-What `use` takes: [Values](../reference/values.md#values-adapters-use).
-
 ## Name an adapter: `use`
 
 <a id="rule-adapters-key"></a>
 <a id="rule-install-use"></a>
-An entry is a short name (`"css"`), a package or a path, or an object with options: `{ use: "css", files: "components" }`. `use` names the adapter and core loads it from the project; it is one of:
+An entry is a short name (`"css"`), a package or a path, or an object with options: `{ use: "css", files: "components" }`. `use` names the adapter and core loads it from the project; it is one of ([every value](../reference/values.md#values-adapters-use)):
 
 | `use` | Loads |
 | --- | --- |

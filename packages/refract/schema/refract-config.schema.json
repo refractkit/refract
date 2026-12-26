@@ -30,7 +30,7 @@
         "out": {
           "type": "string",
           "pattern": "\\S",
-          "description": "The first unscoped theme's output folder. Default: refract."
+          "description": "The first unscoped theme's output folder. Default: refract. Under package or link the folder is theme/out and the package is written to <out>/manifest."
         },
         "alias": {
           "type": "string",
@@ -64,7 +64,7 @@
               ]
             }
           },
-          "description": "Write the output as a linked package: true for @refractkit/manifest, or the package's name. No continuity checks. Not with package."
+          "description": "Write the output as a linked package: true for @refractkit/manifest, or the package's name. Not with package."
         },
         "raw": {
           "type": "boolean",
@@ -73,7 +73,7 @@
         "package": {
           "type": "string",
           "pattern": "\\S",
-          "description": "Write the output as a published, versioned package under this name, with continuity checks. Not with link."
+          "description": "Write the output as a published, versioned package under this name. Not with link."
         },
         "fontsBase": {
           "type": "string",
@@ -294,7 +294,7 @@
             "pattern": "\\S",
             "description": "an include path"
           },
-          "description": "Paths and globs of include files (components and domain mixins), merged into the theme before the build. A `!` entry leaves files out; node_modules, dist, build, .next, out and the output folders are never searched by a glob. Order: the entries as written, the files of one entry in path order (codepoint); that is the CSS order of their components. refract build --json lists the files read in summary.themes[].includes."
+          "description": "Paths and globs of include files (components and domain mixins), merged into the theme before the build. A `!` entry leaves files out; node_modules, dist, build, .next, out and the output folders are never searched by a glob. Order: the entries as written, the files of one entry in path order (codepoint); that is the CSS order of their components. refract build --json lists the files read in summary.themes[].includes. Default: [\"src/**/*.theme.ts\"] on the first unscoped theme."
         },
         "out": {
           "type": "string",
@@ -370,7 +370,7 @@
         "theme": {
           "type": "string",
           "pattern": "\\S",
-          "description": "The name of the themes entry this instance builds from. Default: the first."
+          "description": "The name of the themes entry this instance builds from. Default: every theme that has an output folder, each into its own."
         },
         "out": {
           "type": "string",
@@ -488,7 +488,7 @@
               ]
             }
           },
-          "description": "css: used prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (* one segment, ** any depth). Default: used in an app build with content, all with package or link, or with no content."
+          "description": "css: used prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (* one segment, ** any depth). Under package or link, or with no scan (content: []), every token is printed. Default: used."
         },
         "banner": {
           "type": "string",

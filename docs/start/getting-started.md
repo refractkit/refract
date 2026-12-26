@@ -1,7 +1,7 @@
 # Getting started
 
 Refract turns one theme file into CSS: variables for your tokens, one class per component, and attributes for a
-component's variations. You write values and component rules once, in `theme.ts`, and the build prints the stylesheet,
+component's axes, the choices it offers. You write values and component rules once, in `theme.ts`, and the build prints the stylesheet,
 the names and the types for your editor, instead of you keeping a stylesheet, a token list and a type file in step by
 hand. This page takes you from nothing to a styled button in three steps. The [first hour](first-hour.md) goes on from
 there.
@@ -36,7 +36,7 @@ The `theme.ts` it wrote holds plain values: a brand colour, a text and a surface
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#4c6ef5", text: "#1f2937", surface: "#ffffff" },
+  colors: { brand: "#3b5bdb", text: "#1f2937", surface: "#ffffff" },
   typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
   layout: { spacing: 4 },
 } satisfies RawThemeInput;
@@ -69,7 +69,7 @@ A component is a name under `components`. Give `spacing` two steps, because a ut
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#4c6ef5", text: "#1f2937", surface: "#ffffff" },
+  colors: { brand: "#3b5bdb", text: "#1f2937", surface: "#ffffff" },
   typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
   layout: { spacing: { sm: 8, md: 16 } },
   components: {
@@ -92,7 +92,7 @@ export default {
 theme does not have is an error that suggests the nearest word ([all the words](../reference/values.md#the-apply-words)).
 
 <a id="rule-axes-value-map"></a>
-`axes` lists the component's own variations; the first value, `solid`, is the default. The same button can be written
+`axes` lists the component's own axes, the choices it offers; the first value, `solid`, is the default. The same button can be written
 with `css` and `ref()` instead of words, for a property no word covers
 ([the second form](../theme/components.md#rule-css-and-ref)).
 
@@ -161,6 +161,14 @@ The `soft` kind is one more rule, under its attribute:
 }
 ```
 
+<a id="rule-getting-started-audit"></a>
+Each kind is text on a background, and `npx refract audit` (add it with `npm install -D @refractkit/tools`) checks every such pair against the WCAG contrast ratio. The brand `#3b5bdb` is chosen so this button passes, with white on it and it on white:
+
+```txt
+theme theme (WCAG 2)
+2 pairings in 1 part: 0 problems (0 contexts), 0 disabled exempt, 0 not measurable
+```
+
 <a id="rule-variable-list"></a>
 The default value, `solid`, also applies when the attribute is absent (the `:where(:not([data-acme-button-kind]), …)` in its selector). Change `sm` and `md` in `layout.spacing` and the padding follows. `npx refract check --list=variables`
 lists every variable the build printed and the token it comes from (`--list=tokens` adds the values), and the [files in `./refract/`](../adapters/how-adapters-work.md)
@@ -172,4 +180,4 @@ are described under Adapters. A page with no bundler links them itself:
 - [The first hour](first-hour.md): Grow the theme with shades, a dark value, type and spacing steps, and a config.
 - [Who is Refract for?](who-is-it-for.md): Find the pages and sections that fit you, from a solo developer to a design-system team.
 - [Anatomy of a theme](../theme/anatomy.md): See the keys of the file, and how the variable names are made.
-- [CSS › Start](../adapters/css/start.md): Load the build's files in your app, and add the alias by hand where `init` did not.
+- [CSS › Add it to your app](../adapters/css/start.md): Load the build's files in your app, and add the alias by hand where `init` did not.

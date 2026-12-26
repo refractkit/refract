@@ -4,7 +4,7 @@
 
 Your own pieces of interface, a badge, a button, a card, written once from your tokens and printed as classes for your markup.
 
-Describe a [component](../start/glossary.md#rule-glossary-component) from the tokens above it, and Refract prints a class for it (`acme-badge`), a class for each of its parts (`acme-card-header`) and an attribute for each choice it offers (`data-acme-badge-tone="danger"`). Change a token and every component that reads it follows.
+Describe a [component](../start/glossary.md#rule-glossary-component) from the tokens above it, and Refract prints a class for it (`acme-badge`), a class for each of its parts (`acme-card-header`) and an attribute for each [axis](../start/glossary.md#rule-glossary-axis) it offers (`data-acme-badge-tone="danger"`). Change a token and every component that reads it follows.
 
 **Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
 
@@ -61,10 +61,10 @@ export default {
 | You write | You get | Level |
 | --- | --- | --- |
 | `css`, `parts`, `pseudo` | [a class for a part, for each of several parts, with a `::before` or `::after`](#parts) | Start |
-| `axes`, `$default`, `$responsive`, `$part` | [a choice the markup sets with an attribute, per width, on several parts; two choices together; on and off](#choices) | Team |
-| `use`, `vars`, `components.mixins` | [rules and variables shared with the foundation, between parts and between components](#shared-rules) | Team |
 | `states`, `if: { mode }`, `at`, `has`, `within`, `nests` | [a part that reacts to a state, a mode, a width or a part near it; a component inside itself](#a-part-that-reacts) | Start |
-| `instance` | [another component used as a part](#make-a-part-out-of-another-component) | Advanced |
+| `axes`, `$default`, `$responsive`, `$part` | [an axis the markup sets with an attribute, per width, on several parts; two axes together; on and off](#choices) | Team |
+| `use`, `vars`, `components.mixins` | [rules and variables shared with the foundation, between parts and between components](#shared-rules) | Team |
+| `instance` | [another component used as a part](#make-a-part-out-of-another-component) | Start |
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
@@ -81,7 +81,7 @@ import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#4c6ef5", text: "#1f2937", surface: "#ffffff" },
+  colors: { brand: "#3b5bdb", text: "#1f2937", surface: "#ffffff" },
   typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
   layout: { spacing: { sm: 8, md: 16 } },
   components: {
@@ -96,6 +96,13 @@ export default {
     },
   },
 } satisfies RawThemeInput;
+```
+
+```html preview caption="the button: solid by default, soft with its attribute"
+<div style="display:flex; gap:12px; padding:16px; background:#f3f4f6">
+  <button class="acme-button">Save</button>
+  <button class="acme-button" data-acme-button-kind="soft">Cancel</button>
+</div>
 ```
 
 ### Write the value of a declaration
@@ -196,6 +203,12 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```html preview caption="the button darkens on hover (try it here)"
+<div style="padding:16px; background:#f3f4f6">
+  <button class="acme-button" style="color:#fff; border:0">Hover me</button>
+</div>
+```
+
 ```css output
 .acme-rail-action {
   margin-block-start: auto;
@@ -252,14 +265,127 @@ export default {
 }
 ```
 
+<!-- level: start personas=1 -->
+## A part that reacts
+
+### Style a state or a width
+
+A part's `states` give it hover, focus and disabled, and `at` changes it from a width up. Both print in their own rule, after the part's own.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  colors: { brand: "#6d28d9", "brand-dark": "#4c1d95" },
+  layout: { spacing: { base: 4, scale: { sm: 2, md: 4, lg: 6 } } },
+  components: {
+    button: {
+      element: "button",
+      css: { paddingInline: ref("layout.spacing.md"), background: ref("colors.brand") },
+      states: { hover: { css: { background: ref("colors.brand-dark") } } },
+      at: { md: { css: { paddingInline: ref("layout.spacing.lg") } } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+.acme-button {
+  padding-inline: var(--acme-spacing-md);
+  background: var(--acme-color-brand);
+}
+
+@media (width >= 768px) {
+  .acme-button {
+    padding-inline: var(--acme-spacing-lg);
+  }
+}
+```
+
+Every state, with the states of your own, is in [States](states.md); widths are in [Breakpoints](breakpoints.md), and a size of a container, `at: { "@card/md": … }`, is in [Containers](containers.md).
+
+### Style a mode
+
+Change a part in a mode with `if: { mode: { density: "compact" } }`, or fix a mode for what is inside it with `sets` ([Modes](modes.md)).
+
+### Style for the visitor's setting or print
+
+`if: { env }` holds for a setting of the visitor or of the output. Each name is a media query:
+
+| `env` | Holds when | Prints |
+| --- | --- | --- |
+| `"reduced-motion"` | the visitor asks for less motion | `@media (prefers-reduced-motion: reduce)` |
+| `"motion-safe"` | the visitor has not asked for less motion | `@media (prefers-reduced-motion: no-preference)` |
+| `"forced-colors"` | the system replaces the page's colours | `@media (forced-colors: active)` |
+| `"more-contrast"` | the visitor asks for more contrast | `@media (prefers-contrast: more)` |
+| `"print"` | the page is printed | `@media print` |
+| `{ dir: "rtl" }`, `{ dir: "ltr" }` | the text runs right to left, or left to right ([Values](../reference/values.md#values-colors-mixins-when-if-env-dir)) | `:dir(rtl)`, `:dir(ltr)` |
+
+The same entries are in [Values](../reference/values.md#values-colors-mixins-when-if-env).
+
+### Read a part inside or above
+
+`has` reads a state of a part inside and `within` a part above ([States](states.md#react-to-a-state-inside-or-above) has every key). Conditions can also be written with the helpers `state`, `mode`, `at`, `axis`, `env`, `aria`, `has`, `within` and `and`, imported from `@refractkit/core`: `if: state("hover")` and `if: and(state("hover"), at("md"))` give the same data, and [Functions](../reference/functions.md#condition-helpers) gives each helper's form. `has` and `within` take the part first: `has("icon", { state: "hover" })`.
+
+### Nest a component in itself
+
+A menu holds a submenu, and the submenu is a menu. Mark the component `nests: true`, and a `within` read follows only the nearest menu: `within: { part: "root", state: "hover", depth: 1 }` is the hover of the menu this item is directly in, not of an outer one (`depth` counts levels up and is allowed only in a `nests` component, else `condition.nests-only`). `has: { part: "icon", state: "hover" }` reads a part inside; in a nesting component it also matches through an inner menu, and the build says so (`cascade.has-nesting`) and suggests putting the state on the part itself.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#6d28d9", ink: "#111111" },
+  components: {
+    menu: {
+      nests: true,
+      parts: {
+        root: { css: { color: ref("colors.ink") } },
+        icon: {},
+        item: {
+          css: { color: ref("colors.ink") },
+          when: [
+            // the hover of the menu this item is directly in
+            { if: { within: { part: "root", state: "hover", depth: 1 } }, css: { color: ref("colors.brand") } },
+            { if: { has: { part: "icon", state: "hover" } }, css: { fontWeight: 700 } },
+          ],
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+@media (hover: hover) {
+  .acme-menu-item:where(:has(.acme-menu-icon:hover)) {
+    font-weight: 700;
+  }
+}
+
+@media (hover: hover) {
+  :where(.acme-menu:hover) > .acme-menu-item,
+  :where(.acme-menu:hover) .acme-menu-item:where(:not(.acme-menu > .acme-menu-item)) {
+    color: var(--acme-color-brand);
+  }
+}
+```
+
+> **Good to know:** A `has` read lifts the browser floor the build reports to Firefox 121 (Chrome and Safari already read `:has()`).
+
+A brand that restyles a component does it through the tokens the component reads ([Colors](colors.md#put-brands-on-one-page)). A [child theme](child-themes.md) states only the tokens it changes, and the components that read them follow. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it. [DTCG import and export](../adapters/dtcg/export.md) reads and writes the tokens a component reads.
+
 <!-- level: team personas=3,4 -->
 ## Choices
 
-A component says which choices it offers, and a new person reads them in the theme and sets them in the markup.
+A component says which axes it offers (its choices), and a new person reads them in the theme and sets them in the markup.
 
 ### Offer a choice with an axis
 
-A choice a component offers is an [axis](../start/glossary.md#rule-glossary-axis), and each value of it is a block of the declarations that value changes. The markup sets the axis with an attribute. The first value is the default: a badge with no `tone` is neutral.
+A choice a component offers is an [axis](../start/glossary.md#rule-glossary-axis) (the docs call it an axis from here on), and each value of it is a block of the declarations that value changes. The markup sets the axis with an attribute. The first value is the default: a badge with no `tone` is neutral.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -290,6 +416,14 @@ export default {
     },
   },
 } satisfies RawThemeInput;
+```
+
+```html preview caption="the three tones of one badge, each a value of one attribute"
+<div style="display:flex; gap:12px; padding:16px; background:#f3f4f6; font:13px system-ui">
+  <span class="acme-badge" data-acme-badge-tone="neutral">neutral</span>
+  <span class="acme-badge" data-acme-badge-tone="brand">brand</span>
+  <span class="acme-badge" data-acme-badge-tone="danger">danger</span>
+</div>
 ```
 
 The default value matches an element with no attribute, as well as its own:
@@ -373,7 +507,7 @@ export default {
 
 ### Style two choices together
 
-A rule that holds only for one combination of choices is a `when` entry with `if: { axis: { kind: "solid", size: "lg" } }`; adding a `state` to the same `if` makes it hold for the combination in that state. This is the way out of a tie, and the way to write a "large solid" button.
+A rule that holds only for one combination of axis values is a `when` entry with `if: { axis: { kind: "solid", size: "lg" } }`; adding a `state` to the same `if` makes it hold for the combination in that state. This is the way out of a tie, and the way to write a "large solid" button.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -413,8 +547,8 @@ An axis is written in the form that fits what it does:
 
 | Form | You write | Use it for |
 | --- | --- | --- |
-| a value map | `tone: { neutral: { css }, brand: { css } }` | a choice whose values each carry rules; the first is the default, `$default` picks another |
-| a list | `tone: ["neutral", "danger"]` | a choice with no rules of its own, which only a mixin or a `when` reads |
+| a value map | `tone: { neutral: { css }, brand: { css } }` | an axis whose values each carry rules; the first is the default, `$default` picks another |
+| a list | `tone: ["neutral", "danger"]` | an axis with no rules of its own, which only a mixin or a `when` reads |
 | on and off | `raised: { true: { css } }` or `dense: [true]` | a yes or no: the attribute is present or absent, `="false"` counts as off, and there is no `false` key (the off look is the part's own declaration) |
 | the long form | `tone: { values: [...], default, part, responsive }` | a list with a default, a carrier part and widths in one object |
 | numbers | `level: [1, 2, 3]` | values that are numbers |
@@ -729,119 +863,6 @@ Each component that uses the mixin gets the declarations, and its own `tone` axi
   --acme-components-mixins-control-box-line: var(--acme-color-line-danger);
 }
 ```
-
-<!-- level: start personas=1 -->
-## A part that reacts
-
-### Style a state or a width
-
-A part's `states` give it hover, focus and disabled, and `at` changes it from a width up. Both print in their own rule, after the part's own.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  breakpoints: { md: 768 },
-  colors: { brand: "#6d28d9", "brand-dark": "#4c1d95" },
-  layout: { spacing: { base: 4, scale: { sm: 2, md: 4, lg: 6 } } },
-  components: {
-    button: {
-      element: "button",
-      css: { paddingInline: ref("layout.spacing.md"), background: ref("colors.brand") },
-      states: { hover: { css: { background: ref("colors.brand-dark") } } },
-      at: { md: { css: { paddingInline: ref("layout.spacing.lg") } } },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-.acme-button {
-  padding-inline: var(--acme-spacing-md);
-  background: var(--acme-color-brand);
-}
-
-@media (width >= 768px) {
-  .acme-button {
-    padding-inline: var(--acme-spacing-lg);
-  }
-}
-```
-
-Every state, with the states of your own, is in [States](states.md); widths are in [Breakpoints](breakpoints.md), and a size of a container, `at: { "@card/md": … }`, is in [Containers](containers.md).
-
-### Style a mode
-
-Change a part in a mode with `if: { mode: { density: "compact" } }`, or fix a mode for what is inside it with `sets` ([Modes](modes.md)).
-
-### Style for the visitor's setting or print
-
-`if: { env }` holds for a setting of the visitor or of the output. Each name is a media query:
-
-| `env` | Holds when | Prints |
-| --- | --- | --- |
-| `"reduced-motion"` | the visitor asks for less motion | `@media (prefers-reduced-motion: reduce)` |
-| `"motion-safe"` | the visitor has not asked for less motion | `@media (prefers-reduced-motion: no-preference)` |
-| `"forced-colors"` | the system replaces the page's colours | `@media (forced-colors: active)` |
-| `"more-contrast"` | the visitor asks for more contrast | `@media (prefers-contrast: more)` |
-| `"print"` | the page is printed | `@media print` |
-| `{ dir: "rtl" }`, `{ dir: "ltr" }` | the text runs right to left, or left to right ([Values](../reference/values.md#values-colors-mixins-when-if-env-dir)) | `:dir(rtl)`, `:dir(ltr)` |
-
-The same entries are in [Values](../reference/values.md#values-colors-mixins-when-if-env).
-
-### Read a part inside or above
-
-`has` reads a state of a part inside and `within` a part above ([States](states.md#react-to-a-state-inside-or-above) has every key). Conditions can also be written with the helpers `state`, `mode`, `at`, `axis`, `env`, `aria`, `has`, `within` and `and`, imported from `@refractkit/core`: `if: state("hover")` and `if: and(state("hover"), at("md"))` give the same data, and [Functions](../reference/functions.md#condition-helpers) gives each helper's form. `has` and `within` take the part first: `has("icon", { state: "hover" })`.
-
-### Nest a component in itself
-
-A menu holds a submenu, and the submenu is a menu. Mark the component `nests: true`, and a `within` read follows only the nearest menu: `within: { part: "root", state: "hover", depth: 1 }` is the hover of the menu this item is directly in, not of an outer one (`depth` counts levels up and is allowed only in a `nests` component, else `condition.nests-only`). `has: { part: "icon", state: "hover" }` reads a part inside; in a nesting component it also matches through an inner menu, and the build says so (`cascade.has-nesting`) and suggests putting the state on the part itself.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: { brand: "#6d28d9", ink: "#111111" },
-  components: {
-    menu: {
-      nests: true,
-      parts: {
-        root: { css: { color: ref("colors.ink") } },
-        icon: {},
-        item: {
-          css: { color: ref("colors.ink") },
-          when: [
-            // the hover of the menu this item is directly in
-            { if: { within: { part: "root", state: "hover", depth: 1 } }, css: { color: ref("colors.brand") } },
-            { if: { has: { part: "icon", state: "hover" } }, css: { fontWeight: 700 } },
-          ],
-        },
-      },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-@media (hover: hover) {
-  .acme-menu-item:where(:has(.acme-menu-icon:hover)) {
-    font-weight: 700;
-  }
-}
-
-@media (hover: hover) {
-  :where(.acme-menu:hover) > .acme-menu-item,
-  :where(.acme-menu:hover) .acme-menu-item:where(:not(.acme-menu > .acme-menu-item)) {
-    color: var(--acme-color-brand);
-  }
-}
-```
-
-> **Good to know:** A `has` read lifts the browser floor the build reports to Firefox 121 (Chrome and Safari already read `:has()`).
-
-A brand that restyles a component does it through the tokens the component reads ([Colors](colors.md#put-brands-on-one-page)). A [child theme](child-themes.md) states only the tokens it changes, and the components that read them follow. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it. [DTCG import and export](../adapters/dtcg/export.md) reads and writes the tokens a component reads.
 
 ## Common mistakes
 

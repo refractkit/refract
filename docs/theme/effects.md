@@ -137,6 +137,14 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```html preview caption="the shadows sm, md and lg"
+<div style="display:flex; gap:24px; flex-wrap:wrap; padding:24px 16px; background:#f3f4f6">
+  <div style="width:80px; height:52px; border-radius:8px; background:#fff; color:#374151; font:12px system-ui; padding:6px; box-sizing:border-box; box-shadow:var(--acme-shadow-sm)">sm</div>
+  <div style="width:80px; height:52px; border-radius:8px; background:#fff; color:#374151; font:12px system-ui; padding:6px; box-sizing:border-box; box-shadow:var(--acme-shadow-md)">md</div>
+  <div style="width:80px; height:52px; border-radius:8px; background:#fff; color:#374151; font:12px system-ui; padding:6px; box-sizing:border-box; box-shadow:var(--acme-shadow-lg)">lg</div>
+</div>
+```
+
 ```css output
 :root {
   --acme-color-ink: oklch(0.1773 0.0133 264.1497);
@@ -376,7 +384,7 @@ A gradient is written as its parts: an angle (or `type: "radial"` and a shape) a
 | `stops` | a list of two or more | each stop has a `color` and a `position` from 0 to 1, in order, printed as a percent (`0.5` is `50%`) |
 | a stop's `color` | a `ref()` to a colour, or `"transparent"` or `"currentColor"` | the colour at that stop (`"inherit"` is refused: a CSS-wide keyword, not a colour) |
 
-Each is in [Values](../reference/values.md#values-effects-gradient-type). A whole gradient or shadow may be `"none"`, which prints as `none` ([Values](../reference/values.md#values-effects-shadow)).
+Each is in [Values](../reference/values.md#values-effects-gradient-type); a radial gradient's [`shape`](../reference/values.md#values-effects-gradient-shape) is `"circle"` or `"ellipse"`. A whole gradient or shadow may be `"none"`, which prints as `none` ([Values](../reference/values.md#values-effects-shadow)).
 
 ```ts theme
 import { ref, alpha } from "@refractkit/core";
@@ -399,8 +407,6 @@ export default {
   },
 } satisfies RawThemeInput;
 ```
-
-What `shape` takes: [Values](../reference/values.md#values-effects-gradient-shape).
 
 ```css output
 :root {

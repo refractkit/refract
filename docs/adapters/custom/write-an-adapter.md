@@ -15,7 +15,7 @@ The walkthrough prints this theme, for an app named `acme-web`:
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#4c6ef5", surface: ["#ffffff", "#0e1117"] },
+  colors: { brand: "#3b5bdb", surface: ["#ffffff", "#0e1117"] },
   layout: { spacing: { sm: 8, md: 16 } },
 } satisfies RawThemeInput;
 ```
@@ -53,7 +53,7 @@ export default plain;
 
 ### 2. Name it in the config and build
 
-Name the file in `adapters`, with a `name` of its own. The first instance of an adapter writes at the top of the output folder:
+Name the file in `adapters` (a [path is a `use` value](../../reference/values.md#values-adapters-use)), with a `name` of its own. The first instance of an adapter writes at the top of the output folder:
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -63,13 +63,11 @@ export default {
 } satisfies RefractConfig;
 ```
 
-What `use` takes: [Values](../../reference/values.md#values-adapters-use).
-
 <a id="rule-contract-minimal-output"></a>
 `npx refract build` now also writes `refract/tokens.txt`, beside the CSS:
 
 ```txt
-colors.brand = #4c6ef5
+colors.brand = #3b5bdb
 colors.surface = #ffffff
 layout.spacing.sm = 8px
 layout.spacing.md = 16px
@@ -103,7 +101,7 @@ naming only the modes it depends on); `core.valueAt(model, path, { theme: "dark"
 The file now has the dark value too:
 
 ```txt
-colors.brand = #4c6ef5
+colors.brand = #3b5bdb
 colors.surface = #ffffff
 colors.surface [theme=light] = #ffffff
 colors.surface [theme=dark] = #0e1117

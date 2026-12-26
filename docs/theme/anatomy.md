@@ -11,7 +11,7 @@ Write each value once and Refract prints it as a CSS [variable](../start/glossar
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#4c6ef5", text: "#1f2937", surface: "#ffffff" },
+  colors: { brand: "#3b5bdb", text: "#1f2937", surface: "#ffffff" },
   typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
   layout: { spacing: 4 },
 } satisfies RawThemeInput;
@@ -23,7 +23,7 @@ export default {
 
 ```css output
 :root {
-  --acme-color-brand: oklch(0.5896 0.2054 268.6184);
+  --acme-color-brand: oklch(0.5256 0.1988 268.0378);
   --acme-color-text: oklch(0.2781 0.0296 256.848);
   --acme-color-surface: oklch(1 0 0);
   --acme-font: system-ui, sans-serif;
@@ -97,6 +97,12 @@ export default {
     },
   },
 } satisfies RawThemeInput;
+```
+
+```html preview caption="the button that reads four tokens"
+<div style="padding:16px; background:#f3f4f6">
+  <button class="acme-button">Save</button>
+</div>
 ```
 
 The button reads four tokens, and prints them as variables, so a change to the brand reaches it (`<button class="acme-button">`):
@@ -261,7 +267,7 @@ The build stops with a message that names the key and says what to write instead
 
 ```ts theme fails
 export default {
-  color: { brand: "#4c6ef5" },
+  color: { brand: "#3b5bdb" },
 };
 ```
 
@@ -275,7 +281,7 @@ theme.ts: error[shape.unknown-key] color: unknown key in the top level; did you 
 import { ref } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#4c6ef5" },
+  colors: { brand: "#3b5bdb" },
   components: { button: { css: { color: ref("colors.brnad") } } },
 };
 ```
@@ -302,7 +308,7 @@ theme.ts: error[name.clash] colors.brand.hover: colors.brandHover (--acme-color-
 import { ref } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#4c6ef5" },
+  colors: { brand: "#3b5bdb" },
   components: { card: { css: { border: "1px solid var(--other)", color: ref("colors.brand") } } },
 };
 ```

@@ -9,7 +9,7 @@ Reach for one when the defaults are not what your app wants: a smaller file, a f
 The adapter is the package `@refractkit/css`, and the one a build prints when the config names none. Name it in `adapters` to give it options: `{ use: "css", files: "components" }`.
 
 <a id="rule-css-options"></a>
-Write the adapter as an object to set an option. The keys every adapter takes (`name`, `theme`, `out`, `skip`, `minify`, `banner`) are in the [config reference](../../reference/config.md#keys-of-every-adapter); these are the CSS adapter's own. The words `tokens` (`"used"`, `"all"`), `files` (`"components"`), `values` (`"baked"`) and `shadow` (`"inherit"`, `"isolated"`) take, and what each does, are in [Values](../../reference/values.md#values-adapters-tokens):
+Write the adapter as an object, `{ use, … }` ([the values `use` takes](../../reference/values.md#values-adapters-use)), to set an option. The keys every adapter takes (`name`, `theme`, `out`, `skip`, `minify`, `banner`) are in the [config reference](../../reference/config.md#keys-of-every-adapter); these are the CSS adapter's own. The words `tokens` (`"used"`, `"all"`), `files` (`"components"`), `values` (`"baked"`) and `shadow` (`"inherit"`, `"isolated"`) take, and what each does, are in [Values](../../reference/values.md#values-adapters-tokens):
 
 <!-- config-docs: adapter:css -->
 | Key | Values | Default | What it does |
@@ -33,7 +33,7 @@ The examples use this theme, a button with two kinds:
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#4c6ef5", text: "#1f2937", surface: "#ffffff" },
+  colors: { brand: "#3b5bdb", text: "#1f2937", surface: "#ffffff" },
   typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
   layout: { spacing: { sm: 8, md: 16 } },
   components: {
@@ -52,7 +52,7 @@ export default {
 
 ### `files`
 
-`files: "components"` prints a file per component beside `theme.css`:
+[`files: "components"`](../../reference/values.md#values-adapters-files) prints a file per component beside `theme.css`:
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -61,10 +61,6 @@ export default {
   adapters: [{ use: "css", files: "components" }],
 } satisfies RefractConfig;
 ```
-
-What `files` takes: [Values](../../reference/values.md#values-adapters-files).
-
-What `use` takes: [Values](../../reference/values.md#values-adapters-use).
 
 The build writes `refract/components/button.css` and keeps the tokens, the reset and the page rules in `refract/theme.css`. How an app loads them is in [Loading less](loading-less.md#load-a-file-per-component).
 

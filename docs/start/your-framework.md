@@ -83,7 +83,7 @@ A TypeScript config needs neither: `satisfies RefractConfig` does the same. The 
 ## Next steps
 
 - [Getting started](getting-started.md): Run `init` and style a button, in three steps.
-- [CSS › Start](../adapters/css/start.md): See the files the build writes and what each is for.
+- [CSS › Add it to your app](../adapters/css/start.md): See the files the build writes and what each is for.
 - [Loading less](../adapters/css/loading-less.md): Load a page with no bundler, a file per component, or the fonts on their own.
 
 ### Reference

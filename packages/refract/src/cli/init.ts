@@ -276,7 +276,7 @@ export function themeText(core: string): string {
   return `import type { RawThemeInput } from "${core}";
 
 export default {
-  colors: { brand: "#4c6ef5", text: "#1f2937", surface: "#ffffff" },
+  colors: { brand: "#3b5bdb", text: "#1f2937", surface: "#ffffff" },
   typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
   layout: { spacing: 4 },
 } satisfies RawThemeInput;
@@ -293,7 +293,7 @@ export default {
   format: 2,
   extends: starter,
   colors: {
-    brand: "#4c6ef5",
+    brand: "#3b5bdb",
     // a dark value is the second of a pair: surface: ["#ffffff", "#0b0b0f"],
   },
 } satisfies RawThemeInput;

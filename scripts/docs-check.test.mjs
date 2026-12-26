@@ -74,6 +74,13 @@ describe("docs:check", () => {
     assert.equal(r.lines.filter((l) => l.includes("  rule  ")).length, 2, r.out);
   });
 
+  it("an orphan \"What `key` takes\" lead-in fails at its line; the same words inside a sentence or a code block pass", () => {
+    const bad = check({ "start/a.md": "# A\n\nText.\n\nWhat `use` takes: [Values](../reference/values.md#values-adapters-use).\n", "reference/values.md": "# Values\n\n<a id=\"values-adapters-use\"></a>\n" });
+    assert.ok(failureAt(bad, "docs/start/a.md", 5, "lead-in"), bad.out);
+    const ok = check({ "start/a.md": "# A\n\nWhat `use` takes is in [Values](../reference/values.md#values-adapters-use).\n\n" + fence("txt", "What `use` takes: [Values](x).") });
+    assert.ok(!ok.lines.some((l) => l.includes("  lead-in  ")), ok.out);
+  });
+
   it("a ts theme block with a type error fails at the offending line", () => {
     const r = check({ "start/a.md": "# A\n\n" + fence("ts theme", THEME.replace('base: 4,', 'base: "wide" as unknown as never, bogus: ')) });
     assert.equal(r.code, 1);

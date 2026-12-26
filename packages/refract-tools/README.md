@@ -12,7 +12,7 @@ For this theme (`theme.ts`, prefix `acme`), run them in the project folder:
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#4c6ef5" },
+  colors: { brand: "#3b5bdb" },
   typography: { fontFamily: "system-ui, sans-serif", fontSize: { base: 16, sm: 14, lg: 20 } },
   layout: { spacing: { base: 4, sm: 8, md: 16 } },
   components: {

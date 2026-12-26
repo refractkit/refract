@@ -114,6 +114,13 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```html preview caption="the same item in a narrow and a wide gallery: roomier from 360px"
+<div style="padding:12px; background:#e5e7eb; color:#1f2937; font:13px system-ui; overflow-x:auto">
+  <div class="acme-photos" style="width:300px; margin-bottom:12px"><div class="acme-photos-item" style="background:#fff">Narrow: 300px</div></div>
+  <div class="acme-photos" style="width:420px"><div class="acme-photos-item" style="background:#fff">Wide: 420px</div></div>
+</div>
+```
+
 ```css output
 .acme-cq-gallery {
   container: acme-gallery / inline-size;

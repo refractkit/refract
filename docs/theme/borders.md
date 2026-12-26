@@ -257,6 +257,16 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```html preview caption="three widths, a circle and a full radius"
+<div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding:16px; background:#f3f4f6">
+  <div style="width:56px; height:36px; background:#fff; border:var(--acme-border-width) var(--acme-border-style) #6d28d9"></div>
+  <div style="width:56px; height:36px; background:#fff; border:var(--acme-border-width-thick) var(--acme-border-style) #6d28d9"></div>
+  <div style="width:56px; height:36px; background:#fff; border:var(--acme-border-width-heavy) var(--acme-border-style) #6d28d9"></div>
+  <div style="width:36px; height:36px; background:#6d28d9; border-radius:var(--acme-radius-circle)"></div>
+  <div style="width:72px; height:32px; background:#6d28d9; border-radius:var(--acme-radius-full)"></div>
+</div>
+```
+
 ```css output
 :root {
   --acme-border-width: 1px;

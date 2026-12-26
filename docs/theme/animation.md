@@ -31,15 +31,13 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-What `iterationCount` takes: [Values](../reference/values.md#values-animation-animations-iterationCount).
-
 ```html preview caption="the fade-in animation, looping"
 <div style="padding:16px">
   <div style="width:120px; height:56px; border-radius:8px; background:#6d28d9; color:#ffffff; font:12px system-ui; padding:6px; box-sizing:border-box; animation:var(--acme-animate-fade-in)">fade-in</div>
 </div>
 ```
 
-Put each example in your `theme.ts`; the CSS under it is what the build prints. Read a value in your own CSS by its variable: `transition: transform var(--acme-duration-normal)` or `animation: var(--acme-animate-fade-in)`.
+The preview loops because the animation sets [`iterationCount: "infinite"`](../reference/values.md#values-animation-animations-iterationCount). Put each example in your `theme.ts`; the CSS under it is what the build prints. Read a value in your own CSS by its variable: `transition: transform var(--acme-duration-normal)` or `animation: var(--acme-animate-fade-in)`.
 
 > **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it.
 
@@ -73,6 +71,19 @@ export default {
     delay: { short: 50, long: 150 },
   },
 } satisfies RawThemeInput;
+```
+
+```html preview caption="the same slide at the fast, normal and slow durations"
+<style>
+  @keyframes slide { from { transform: translateX(0) } to { transform: translateX(180px) } }
+  i { display:block; width:20px; height:20px; border-radius:50%; background:#6d28d9; animation:slide var(--d) ease-in-out infinite alternate }
+  b { width:56px; font-weight:500 }
+</style>
+<div style="padding:12px 16px; background:#f3f4f6; font:12px system-ui; color:#374151">
+  <div style="display:flex; align-items:center; gap:12px; margin:8px 0"><b>fast</b><i style="--d:var(--acme-duration-fast)"></i></div>
+  <div style="display:flex; align-items:center; gap:12px; margin:8px 0"><b>normal</b><i style="--d:var(--acme-duration-normal)"></i></div>
+  <div style="display:flex; align-items:center; gap:12px; margin:8px 0"><b>slow</b><i style="--d:var(--acme-duration-slow)"></i></div>
+</div>
 ```
 
 ```css output
@@ -405,7 +416,7 @@ export default {
 
 ### One part under reduced motion
 
-A part's `env` entry sits after the floor, so it wins over it. A spinner frozen at almost nothing would be worse than a gentle fade, so under reduced motion this one swaps the spin for a fade. `motion-safe` is the opposite environment: the dot pulses only when the visitor has not asked for less motion.
+A part's [`env`](../reference/values.md#values-colors-mixins-when-if-env) entry sits after the floor, so it wins over it. A spinner frozen at almost nothing would be worse than a gentle fade, so under reduced motion this one swaps the spin for a fade. `motion-safe` is the opposite environment: the dot pulses only when the visitor has not asked for less motion.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -437,8 +448,6 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-What `env` takes: [Values](../reference/values.md#values-colors-mixins-when-if-env).
-
 ```css output
 @media (prefers-reduced-motion: reduce) {
   .acme-spinner {
@@ -455,7 +464,7 @@ What `env` takes: [Values](../reference/values.md#values-colors-mixins-when-if-e
 
 ### Durations that follow the OS
 
-A [mode](../start/glossary.md#rule-glossary-mode) of your own can be bound to the reduced-motion setting, and a duration then holds a value for each of its values. Here every animation that reads `animation.duration` or `slow` gets shorter while the OS asks for less motion, and markup can still choose with an attribute. This is the route for values theme-wide; the floor is for everything, and an `env` entry is for one part. The output repeats the values for the OS rule and for each attribute. The `--acme-motion-full` and `--acme-motion-reduced` lines and the `--acme-_pad-…` line are [mode switches](../adapters/css/your-css.md#the-mode-switches) and [mode padding](../adapters/css/your-css.md#mode-padding) that Refract adds; you never write them.
+A [mode](../start/glossary.md#rule-glossary-mode) of your own can be [bound](../reference/values.md#values-modes-bind) to the reduced-motion setting, and a duration then holds a value for each of its values. Here every animation that reads `animation.duration` or `slow` gets shorter while the OS asks for less motion, and markup can still choose with an attribute. This is the route for values theme-wide; the floor is for everything, and an `env` entry is for one part. The output repeats the values for the OS rule and for each attribute. The `--acme-motion-full` and `--acme-motion-reduced` lines and the `--acme-_pad-…` line are [mode switches](../adapters/css/your-css.md#the-mode-switches) and [mode padding](../adapters/css/your-css.md#mode-padding) that Refract adds; you never write them.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -475,8 +484,6 @@ export default {
   components: { toast: { css: { animation: ref("animation.animations.fade-in-slow") } } },
 } satisfies RawThemeInput;
 ```
-
-What `bind` takes: [Values](../reference/values.md#values-modes-bind).
 
 The OS rule holds the reduced values:
 

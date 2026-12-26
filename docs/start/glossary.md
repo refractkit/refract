@@ -15,8 +15,8 @@ The words the docs use, one spelling each.
 theme's tokens; it builds the same rules as `css`. See [With the starter](first-hour.md#5-with-the-starter).
 
 <a id="rule-glossary-axis"></a>
-**Axis.** A component's own variation (`kind` on a button), set in markup by an attribute
-(`data-acme-button-kind="soft"`). Its first value is the default ([Components](../theme/components.md)).
+**Axis.** A choice a component offers (`kind` on a button), set in markup by an attribute
+(`data-acme-button-kind="soft"`); each choice has values, and the first value is the default ([Components](../theme/components.md)). The docs say "axis" and "value of an axis"; a heading may say "choice" for the same thing.
 
 <a id="rule-glossary-axis-map"></a>
 **Axis map.** The file (`axes.json`) that tells `refract migrate` which 0.1 variants form which axis of a component; without one a map is drafted and each guess is listed in the report ([`refract migrate`](../reference/migrate.md#rule-migrate-axis-map)).

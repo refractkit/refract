@@ -1,15 +1,17 @@
 # Refract docs
 
-Write one theme file and get CSS variables, a class per component and attributes for their variations, plus JSON and DTCG when you ask. These are the pages for it, in five folders; [Getting started](start/getting-started.md) takes you from nothing to a styled button in three steps.
+Write one theme file and get CSS variables, a class per component and attributes for their axes (the choices a component offers), plus JSON and DTCG when you ask. These are the pages for it, in five folders; [Getting started](start/getting-started.md) takes you from nothing to a styled button in three steps.
 
 ## Start
 
 - [Getting started](start/getting-started.md) — from nothing to a styled button, in three steps.
+- [The first hour](start/first-hour.md) — from the button to shades, dark values, a config and a second brand.
 - [Your framework](start/your-framework.md) — what `init` sets up for Next.js, Vite, Astro, Nuxt, SvelteKit, Remix, Angular and plain HTML.
 - [Who is Refract for?](start/who-is-it-for.md) — find the pages and sections that fit you.
-- [The first hour](start/first-hour.md) — from the button to shades, dark values, a config and a second brand.
 - [Packages and versions](start/packages-and-versions.md) — the nine packages, what each is, and what to pin.
 - [Glossary](start/glossary.md) — the words the docs use.
+
+Coming from 0.1? [Migrate from 0.1](guides/migrate-from-0.1.md) lists what changed and moves a theme in one command.
 
 Refract needs Node 22.18 or later to run `refract`, and a browser with Chrome 111, Safari 15.4 or Firefox 113 for the CSS it prints (ES2020 for the JavaScript the packages ship). [What 0.2.0 does not build yet](reference/cli.md#rule-cli-not-yet) lists the commands, adapters and keys that are 0.1 only or later, and the [changelog](https://github.com/refractkit/refract/blob/main/CHANGELOG.md#020) lists what changed.
 
@@ -27,7 +29,7 @@ Refract needs Node 22.18 or later to run `refract`, and a browser with Chrome 11
   - [Containers](theme/containers.md) — size a part against another part, not the window.
   - [Modes](theme/modes.md) — light and dark, a mode of your own, the OS.
   - [States](theme/states.md) — hover, focus, disabled and states of your own.
-  - [Components](theme/components.md) — parts, choices as attributes, mixins.
+  - [Components](theme/components.md) — parts, axes as attributes, mixins.
   - [Globals](theme/globals.md) — style plain elements: the reset, links, headings.
   - [Brands](theme/brands.md) — repaint a section with a few values and one attribute.
   - [Child themes](theme/child-themes.md) — extend another theme and state only what changes.
@@ -36,7 +38,7 @@ Refract needs Node 22.18 or later to run `refract`, and a browser with Chrome 11
 
 ## Adapters
 
-What a build prints, by adapter, and how you use it. [CSS › Start](adapters/css/start.md) is the shortest way to a styled page.
+What a build prints, by adapter, and how you use it. [CSS › Add it to your app](adapters/css/start.md) is the shortest way to a styled page.
 
 - Setup
   - [How adapters work](adapters/how-adapters-work.md) — themes in, files out: the adapters that are built, the output folder, the alias and the build step.
@@ -44,7 +46,7 @@ What a build prints, by adapter, and how you use it. [CSS › Start](adapters/cs
   - [What every build writes](adapters/every-build.md) — the manifest, the raw theme, the diagnostics and the token types.
   - [Ship the output as a package](adapters/ship-a-package.md) — `link` and `package`, the generated `package.json`, versions and how an app imports it.
 - CSS (stable)
-  - [Start](adapters/css/start.md) — what you get, the one import, a class, one variable.
+  - [Add it to your app](adapters/css/start.md) — what you get, the one import, a class, one variable.
   - [Your CSS and the theme](adapters/css/your-css.md) — cascade layers from zero, and your rules over or under the theme's.
   - [Loading less](adapters/css/loading-less.md) — a file per component, fonts, a page with no bundler.
   - [Helpers and switching themes](adapters/css/helpers.md) — the typed helpers, `scope()`, brands and `retheme`.
@@ -63,7 +65,7 @@ What a build prints, by adapter, and how you use it. [CSS › Start](adapters/cs
 - [CLI](reference/cli.md) — the commands and their flags.
 - [Config](reference/config.md) — every key of `refract.config.ts` and every adapter's options.
 - [Functions](reference/functions.md) — `ref`, `alpha`, `shift`, `adjust`, `contrast`, `multiply`, `add`, `pow`, `round`, `tokens`, `local` and the condition helpers: what each takes, its ranges, an example and its JSON form.
-- [Messages](reference/messages.md) — every message code: when it appears, the fix, and the page that teaches it. Written from the library's code registry by `pnpm docs:messages`; `pnpm docs:check` (`messages`) fails when it is out of date, or a code has no text or no page.
+- [Messages](reference/messages.md) — every message code: when it appears, the fix, and the page that teaches it.
 - [`refract migrate`](reference/migrate.md) — the command that converts a 0.1 theme.
 - [Values](reference/values.md) — every key that takes a fixed set of values, with what each value does, the `apply` words and the pseudo-element names.
 - Formats: the [manifest format](adapters/every-build.md#the-manifest).
@@ -97,7 +99,7 @@ Every page has one shape, like a user guide: a reader who has seen one page know
 
 **Long pages in chapters.** A page whose sections are numbered chapters (`## 1. …`) can put `<!-- chapters: folded -->` right after its title: on the site each chapter becomes a section you open and close, chapter 1 open and the rest closed, and "On this page" lists the chapters. A link to anything inside a closed chapter opens it. Without script every chapter shows, and the Markdown is unchanged.
 
-**Fixed values.** A key with a fixed set of values shows them where it is taught and links its row in [Values](reference/values.md). `pnpm docs:check` (`values`) fails a page that writes a value of such a key, in a theme or config block or in inline code as `key: "value"`, and neither lists the key's values nor links its entry; `<!-- docs-check: values-ok <reason> -->` on a page leaves it out, and the reason is listed. The Values page is written from the theme's schema by `pnpm docs:values`.
+**Fixed values.** A key with a fixed set of values shows them where it is taught and links its row in [Values](reference/values.md). `pnpm docs:check` (`values`) fails a page that writes a value of such a key, in a theme or config block or in inline code as `key: "value"`, and neither lists the key's values nor links its entry; `<!-- docs-check: values-ok <reason> -->` on a page leaves it out, and the reason is listed. Put the link in the sentence that names the key; a line of its own that only says "What `key` takes" fails (`lead-in`). The Values page is written from the theme's schema by `pnpm docs:values`.
 
 **Voice: specify and sell.** The page is a specification and an invitation. The opening says what the reader gets and why it beats doing it by hand, in plain words, and only then how it works. Every claim is true and was built, never an adjective that promises ("powerful", "seamless").
 

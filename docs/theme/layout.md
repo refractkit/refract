@@ -113,7 +113,7 @@ Also:
 
 ### Pin one step
 
-The long form of `scale` is `{ curve: "multiples", factors: { … } }`, and `at` lives in it: `at` sets one step by hand and the rest stay generated. A pin is a value, not a factor, so a change of `base` does not move it.
+The long form of `scale` is `{ curve: "multiples", factors: { … } }` ([`curve`](../reference/values.md#values-typography-fontSize-scale-curve)), and `at` lives in it: `at` sets one step by hand and the rest stay generated. A pin is a value, not a factor, so a change of `base` does not move it.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -127,8 +127,6 @@ export default {
   },
 } satisfies RawThemeInput;
 ```
-
-What `curve` takes: [Values](../reference/values.md#values-typography-fontSize-scale-curve).
 
 ```css output
 :root {
@@ -154,6 +152,10 @@ export default {
     aspectRatio: { video: "16 / 9" },
   },
 } satisfies RawThemeInput;
+```
+
+```txt preview=bars caption="the three gutters"
+--acme-gutter-*
 ```
 
 ```css output

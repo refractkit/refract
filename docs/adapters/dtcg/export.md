@@ -25,10 +25,8 @@ export default {
 } satisfies RefractConfig;
 ```
 
-What `use` takes: [Values](../../reference/values.md#values-adapters-use).
-
 <a id="rule-dtcg-prints"></a>
-The export is a folder, `refract/dtcg/`: a base token file, one file for each mode value that changes a token, and a resolver that ties them together ([the files](#rule-dtcg-files)). It writes no CSS and no helpers; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([What every build writes](../every-build.md)). The import goes the other way, from a design tool's file to a raw theme, and is its own command ([Import](import.md)).
+The `dtcg` export ([adapter names](../../reference/values.md#values-adapters-use)) is a folder, `refract/dtcg/`: a base token file, one file for each mode value that changes a token, and a resolver that ties them together ([the files](#rule-dtcg-files)). It writes no CSS and no helpers; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([What every build writes](../every-build.md)). The import goes the other way, from a design tool's file to a raw theme, and is its own command ([Import](import.md)).
 
 <a id="rule-dtcg-files"></a>
 The files of that theme, in the instance's folder:

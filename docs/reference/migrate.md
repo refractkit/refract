@@ -14,7 +14,7 @@ A small 0.1 theme, `old.json`, and the run:
 
 ```json
 {
-  "colors": { "ink": "#111111", "brand": { "base": "#4c6ef5", "text": "#fff", "modes": [{ "mode": "dark", "base": "#91a7ff" }] } },
+  "colors": { "ink": "#111111", "brand": { "base": "#3b5bdb", "text": "#fff", "modes": [{ "mode": "dark", "base": "#91a7ff" }] } },
   "layout": { "spacing": { "base": 16, "variants": { "sm": 8, "md": 16 } } },
   "components": { "recipes": { "dropdownMenu": { "item": { "css": { "display": "block" } } } } }
 }

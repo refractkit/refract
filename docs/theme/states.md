@@ -164,6 +164,14 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```html preview caption="an empty field, a value that is not an email, and a read-only field"
+<div style="display:flex; gap:12px; flex-wrap:wrap; padding:16px; background:#f3f4f6; color-scheme:light">
+  <input class="acme-input" type="email" placeholder="you@example.com">
+  <input class="acme-input" type="email" value="not an email">
+  <input class="acme-input" value="read only" readonly>
+</div>
+```
+
 `invalid` matches `:invalid` and `aria-invalid`, and `readOnly` matches `readonly` and `aria-readonly`, so a state written by script works as well as the browser's own.
 
 ```css output
@@ -599,9 +607,9 @@ The keys of the two reads:
 | Read | Key | Takes |
 | --- | --- | --- |
 | `has` | `part` | the part inside (left out: any descendant) |
-| `has` | `state`, `aria`, `axis` | the state, attribute or choice the part inside holds |
+| `has` | `state`, `aria`, `axis` | the state, attribute or axis value the part inside holds |
 | `within` | `part` | the part above, required |
-| `within` | `state`, `aria`, `axis`, `has` | the state, attribute, choice or inner read the part above holds |
+| `within` | `state`, `aria`, `axis`, `has` | the state, attribute, axis value or inner read the part above holds |
 | `within` | `depth` | levels up, in a [component that nests](components.md#nest-a-component-in-itself) only |
 | `within` | `disabled` | `true` keeps the read on a disabled element; by default a disabled one is left out |
 

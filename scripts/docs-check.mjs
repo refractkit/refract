@@ -411,6 +411,15 @@ for (const f of pages) {
   }
 }
 
+// A "What `x` takes: [Values](…)." line on its own, after an example, is an orphan lead-in: the link belongs in the sentence that names the key.
+for (const f of pages) {
+  let fenced = false;
+  pageOf(f).lines.forEach((t, i) => {
+    if (/^\s*```/.test(t)) fenced = !fenced;
+    else if (!fenced && /^What `[^`]+` takes:\s*\[/.test(t)) fail(f, i + 1, "lead-in", "a line that only says \"What `key` takes\" after an example: put the link in the sentence that names the key, or leave it out");
+  });
+}
+
 // ---------------------------------------------------------------------------------------------------- code blocks
 
 /** The fence info: `<lang> [theme|config] [continues] [expect=a,b]`. Returns the parts, or a message. */

@@ -228,6 +228,10 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```html preview caption="plain paragraphs in the theme's font and line height"
+<p style="margin:0; padding:12px 16px; background:#fff; color:#1f2937">A paragraph with no class: the <code>body</code> rule gives it the font and the line height of the theme, so a long paragraph keeps the same rhythm as the rest of the page and wraps onto a second line here.</p>
+```
+
 ```css output
 body {
   font-family: var(--acme-font);

@@ -83,6 +83,12 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+```html preview caption="the card the words describe"
+<div style="padding:16px; background:#f3f4f6">
+  <div class="acme-card">Padding, size, radius and shadow, all from words</div>
+</div>
+```
+
 ```css output
 .acme-card {
   display: flex;
@@ -247,7 +253,7 @@ This is the form that is not built, as in `utilities: { spacing: true, colors: {
 The key is for markup that wants a class per token, such as `p-md` in a template, in place of a part's own class. What builds today instead:
 
 - The tokens are CSS variables, so your own CSS can use them: `padding: var(--acme-spacing-md)`.
-- A part's class carries its whole look, and its choices are attributes ([Components](components.md)).
+- A part's class carries its whole look, and its axes are attributes ([Components](components.md)).
 - `apply` writes a part's look as utility words, and prints the same rules as `css` would: every section above.
 
 What the key will hold:
@@ -288,7 +294,7 @@ theme.ts: error[condition.duplicate] components.button.apply: p-sm sets padding,
 
 ## Next steps
 
-- [Components](components.md): The parts, choices and mixins that build today, with `css` or `apply`.
+- [Components](components.md): The parts, axes and mixins that build today, with `css` or `apply`.
 - [States](states.md): The states a `hover:` or `disabled:` word is printed under.
 - [Layout](layout.md): The spacing and size steps that the `p-`, `m-` and `gap-` words read.
 - [Colors](colors.md): The shades that `bg-` and `text-` words read.

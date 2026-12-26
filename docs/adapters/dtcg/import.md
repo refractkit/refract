@@ -7,7 +7,7 @@ A file exported by the [DTCG adapter](export.md) with the profile comes back as 
 ## Quick start
 
 <a id="rule-import-roundtrip"></a>
-A round trip, exported and imported back into the project. Export with the profile, which keeps the authoring form (a ladder, a derivation), so the import returns the theme you wrote:
+A round trip, exported and imported back into the project. Export with the `dtcg` adapter ([its name](../../reference/values.md#values-adapters-use)) and the profile, which keeps the authoring form (a ladder, a derivation), so the import returns the theme you wrote:
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -16,8 +16,6 @@ export default {
   adapters: ["css", { use: "dtcg", profile: true }],
 } satisfies RefractConfig;
 ```
-
-What `use` takes: [Values](../../reference/values.md#values-adapters-use).
 
 `theme.ts` and `theme.json` side by side are `config.two-files`
 (exit 2 on the next build), so give `--out` a file of its own and name it in `themes`, or delete the old theme:
@@ -106,7 +104,7 @@ lost. A foreign file, `figma.tokens.json`:
 
 ```json
 {
-  "color": { "primary": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.298, 0.431, 0.961], "hex": "#4c6ef5" } } },
+  "color": { "primary": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.231, 0.357, 0.859], "hex": "#3b5bdb" } } },
   "spacing": { "sm": { "$type": "dimension", "$value": { "value": 8, "unit": "px" } } },
   "misc": { "radius": { "$type": "dimension", "$value": { "value": 4, "unit": "px" } } }
 }
@@ -143,7 +141,7 @@ Refract writes DTCG 2025.10 and reads it back; a design tool is in the loop when
 | --- | --- | --- |
 | DTCG 2025.10 with the profile (Refract's own export) | the raw theme it was exported from, edits pinned | `import.edited`, `import.pinned` |
 | DTCG 2025.10 from any producer | tokens only, placed by path hints; modifiers become modes | `import.summary` (`placed 3, unplaced 0`), `import.renamed` |
-| An older DTCG draft: colours as `"#4c6ef5"`, dimensions as `"8px"` | read as 2025.10 values | note `import.legacy-values`, listing the tokens |
+| An older DTCG draft: colours as `"#3b5bdb"`, dimensions as `"8px"` | read as 2025.10 values | note `import.legacy-values`, listing the tokens |
 | `{ value, type }` tokens (Tokens Studio, Style Dictionary 3) | not read | warning `import.legacy-format`, then the error `import.no-tokens`; nothing is written and the exit code is 1: preprocess with `@tokens-studio/sd-transforms`, or let Style Dictionary 4 write `$value` and `$type`, then import again |
 
 ### A file with another name
@@ -197,7 +195,7 @@ The call is the whole contract. The package's default export is the function (th
 ```js
 // node_modules/acme-colors-import/index.js
 export default function fromColors(input, options) {
-  const doc = JSON.parse(input.resolver); // { "brand": "#4c6ef5", "text": "#1f2937" }
+  const doc = JSON.parse(input.resolver); // { "brand": "#3b5bdb", "text": "#1f2937" }
   const messages = [];
   const colors = {};
   for (const [name, value] of Object.entries(doc)) {

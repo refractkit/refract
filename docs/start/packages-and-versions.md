@@ -2,6 +2,8 @@
 
 Refract is nine packages that version on their own. This page says what each is, how settled it is, and what to pin.
 
+Coming from 0.1? The scope changed from `@theme-registry/refract` to `@refractkit/*`: [Migrate from 0.1](../guides/migrate-from-0.1.md) lists what moved and converts a theme in one command.
+
 <a id="rule-packages-table"></a>
 You install `@refractkit/core` (it has the `refract` command) and the adapter you print with; `refract init` installs both. The rest you add when you use them.
 

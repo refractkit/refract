@@ -3,7 +3,7 @@
 
 Every key of a theme, the config or the command line that takes a fixed set of values, with what each value does.
 
-A key such as `scale: "major-third"` takes a name from a short list. The list is here, with the number or the CSS behind each name, so you never guess one; the page that teaches a key shows its values too, and links its entry here. The tables are written from the theme's own schema, so a value that the build accepts is in them.
+A key such as `scale: "major-third"` takes a name from a short list. The list is here, with the number or the CSS behind each name, so you never guess one; the page that teaches a key shows its values too, and links its entry here. The tables are generated from the theme's schema.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";

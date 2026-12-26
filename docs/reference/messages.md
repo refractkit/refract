@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 300 codes: 229 of the core, 0 more the command line prints, and 71 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 300 codes: 229 of the core and 71 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and only of those: an error stays an error, and the codes marked † and the codes of the packages (`css`, `dtcg`, `import`, `migrate`) are refused there today.
 
@@ -18,7 +18,7 @@ export default {
 theme.ts: error[shape.unknown-key] colour: unknown key in the top level; did you mean "colors"?
 ```
 
-The page is written from the library's registry and from the sources of the tools, so a code the tools print is on it. A `+fix` mark means the command can write the fix itself.
+Generated from the library's code registry and the tools' sources. A `+fix` mark means the command can write the fix itself.
 
 ## Find it by task
 
@@ -33,7 +33,7 @@ The page is written from the library's registry and from the sources of the tool
 | Column | Meaning |
 | --- | --- |
 | Code | the area, a dot and the name; the area says which part of the build found it |
-| Level | `error` stops the build, `warning` and `note` do not; a `+fix` mark means `refract check --fix` writes the fix; two levels (`warning or note`) mean the code is printed at both, by the case the next column names; † means the core prints the code but its registry does not list it, so `messages` cannot set it |
+| Level | `error` stops the build, `warning` and `note` do not; a `+fix` mark means `refract check --fix` writes the fix; two levels (`warning or note`) mean the code is printed at both, by the case the next column names; † means the `messages` key cannot set the level of the code |
 | When it appears | the case that prints it |
 | The fix | what to write instead |
 | Learn it | the page that teaches the feature |

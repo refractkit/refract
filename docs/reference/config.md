@@ -1,7 +1,7 @@
 # Config
 <!-- template: reference -->
 
-Every key of `refract.config.ts`: what it takes, its default, what it does, and the options of each adapter. The tables below are written from the config's own source, so they cannot say anything the build does not. For when a setting is worth making and which level of a project it belongs to, read [Build config](../theme/build-config.md); this page is the lookup.
+Every key of `refract.config.ts`: what it takes, its default, what it does, and the options of each adapter. The tables below are generated from the config's source. For when a setting is worth making and which level of a project it belongs to, read [Build config](../theme/build-config.md); this page is the lookup.
 
 The JSON and DTCG adapters are their own packages, so this example needs `npm install -D @refractkit/json @refractkit/dtcg` (the `css` adapter is `@refractkit/css`; the table under [Adapters](#adapters) names each package).
 
