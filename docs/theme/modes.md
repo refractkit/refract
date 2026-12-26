@@ -408,7 +408,7 @@ The bound rule applies while no `data-acme-contrast` is set, so "follow the OS" 
 
 A bound mode changes the tokens of the whole theme, wherever the OS asks. To change one part only, use a condition on that part instead, such as the [thicker line for high contrast](borders.md#share-a-border-between-a-card-and-a-button).
 
-### The keys of a mode
+### Set the keys of a mode
 
 A mode you declare is a list of values, `density: ["cozy", "compact"]`, or an object with these keys:
 
@@ -418,7 +418,7 @@ A mode you declare is a list of values, `density: ["cozy", "compact"]`, or an ob
 | `default` | one of the values | the value the page has with no attribute (the first, unless you say) |
 | `bind` | a value to a media query, or `false` | the value a setting of the visitor's system selects ([above](#bind-a-mode-to-a-media-query)); `false` stops following it |
 | `scheme` | a value to `"light"` or `"dark"` | what the browser should draw for a value (form controls, scrollbars); needed for a value other than `light` and `dark` of `theme` |
-| `pad` | `false` | leave out the `--acme-_pad-<mode>-1` padding lines; the theme mode itself is never padded, and `pad: true` on it is an error (`build.mode-pad-theme`) |
+| `pad` | `true` or `false` | `false` leaves out the `--acme-_pad-<mode>-1` padding lines; the theme mode itself is never padded, and `pad: true` on it is an error (`build.mode-pad-theme`) |
 | `flip` | `false` | marks a mode only your build or a part's `sets` changes, never a visitor: it is not padded, and a [live](colors.md#a-seed-the-page-changes) seed may have a table on it |
 
 ```ts theme

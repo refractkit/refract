@@ -61,7 +61,7 @@ Write a colour under `colors`; it prints as one variable, as `oklch()` whatever 
 
 ### Write a colour in any syntax
 
-A colour is a hex value (`"#0a5"`, `"#00aa55"`, or with alpha, `"#00aa5580"`), `rgb()`, `hsl()`, `oklch()`, a CSS name (`"rebeccapurple"`) or `"transparent"`. Anything else is refused: `color()` and `color-mix()` are not read as a colour (write a mix with [`tokens`](../reference/functions.md#tokens)), and `"currentColor"` is not a token value, so write it in a part's `css`. Colours are printed inside sRGB: an `oklch()` outside it has its chroma lowered, with a warning (`value.colour-mapped`) that gives the value to write instead.
+A colour is a hex value (`"#0a5"`, `"#00aa55"`, or with alpha, `"#00aa5580"`), `rgb()`, `hsl()`, `oklch()`, a CSS name (`"rebeccapurple"`) or `"transparent"`. Anything else is refused: `color()` and `color-mix()` are not read as a colour (write a mix with [`tokens`](../reference/functions.md#tokens)), and `"currentColor"` is left out of the build with a warning (`css.no-form`), so write it in a part's `css`. Colours are printed inside sRGB: an `oklch()` outside it has its chroma lowered, with a warning (`value.colour-mapped`) that gives the value to write instead.
 
 ```txt
 theme.ts: warning[value.colour-mapped] colors.ok: the seed oklch(60% 0.3 30) is outside sRGB; the build lowers its chroma from 0.3 to 0.2406 (lightness and hue kept); write oklch(0.6 0.2406 30) to keep the seed inside sRGB, or accept the lowered chroma
@@ -322,12 +322,39 @@ export default {
 }
 ```
 
-The price is the browser: relative colours need Chrome 131, Safari 18 or Firefox 133, and the build's floor line says so. The build also warns `value.live-drift` when the browser would clip a shade that the build would have fitted to sRGB. Four things a live seed cannot do, each an error with the fix in its message:
+The price is the browser: relative colours need Chrome 131, Safari 18 or Firefox 133, and the build's floor line says so. The build also warns `value.live-drift` when the browser would clip a shade that the build would have fitted to sRGB. Three things a live seed cannot do, each an error with the fix in its message:
 
-- A pair or a table on a mode the user flips (`brand: { ladder: ["#0d9488", "#5eead4"], live: true }`): `value.live-table`. Set the seed per [brand](brands.md) instead, or put `flip: false` on a mode only your code sets ([Modes](modes.md#the-keys-of-a-mode)).
+- A pair or a table on a mode the user flips (`brand: { ladder: ["#0d9488", "#5eead4"], live: true }`): `value.live-table`. Set the seed per [brand](brands.md) instead, or put `flip: false` on a mode only your code sets ([Modes](modes.md#set-the-keys-of-a-mode)).
 - `contrast()` over the seed (`on: contrast("colors.brand", …)`): `value.function-live`, because the pick needs colours the build knows. Write the text colour as a plain colour, or drop `live`.
 - `live` on a token that reads another one: `value.live-not-literal`. Put `live` on the literal seed.
 - A seed written by a function: the same rule; the seed is a literal colour.
+
+### Keep dark mode on a live palette
+
+A live seed has no pair for dark, but the roles you build on it can: a colour that takes a pair of shades of the palette stays live and still changes with the theme mode.
+
+```ts theme expect=value.live-drift
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    brand: { ladder: "#0d9488", live: true },
+    // shade 600 in light, shade 300 in dark
+    accent: { palette: "brand", base: [600, 300] },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+[data-acme-theme="dark"] {
+  --acme-color-accent: var(--acme-color-brand-300);
+  --acme-theme-light: var(--_,);
+  --acme-theme-dark: initial;
+  color-scheme: dark;
+}
+```
+
+Change `--acme-color-brand` from a script and `accent` follows in both modes.
 
 <!-- level: generated personas=2 -->
 ## Related hues
@@ -492,7 +519,7 @@ A colour token takes the same extra forms as any other token, each taught where 
 
 - **By width.** `brand: { base: "#111111", at: { md: "#222222" } }`, or `when: [{ if: { at: { max: "md" } }, value: "#333333" }]`, prints the base and a media rule ([Breakpoints](breakpoints.md#change-a-token-at-a-width)).
 - **Another system's variable.** `{ external: "colors.brand" }` reads a variable a parent system prints, and `{ var: "--os-accent", fallback: "#00f" }` any other ([Child themes](child-themes.md#read-another-systems-variables)).
-- **A mix the browser works out.** ``tokens`color-mix(in oklch, ${ref("colors.brand")}, white)` `` prints `color-mix(in oklch, var(--acme-color-brand), white)`, and the colour is then a `live` one that raises the browser floor like a live seed ([Functions](../reference/functions.md#tokens)). `alpha` and `shift` over it are printed as relative colours; `contrast` cannot read it.
+- **A mix the browser works out.** ``tokens`color-mix(in oklch, ${ref("colors.brand")}, white)` `` prints `color-mix(in oklch, var(--acme-color-brand), white)`, and the browser mixes it, with no change to the floor ([Functions](../reference/functions.md#tokens)). `alpha` and `shift` over it are printed as relative colours, which do raise the floor to Chrome 131, Safari 18, Firefox 133; `contrast` cannot read it (`css.no-form`).
 
 <!-- level: team personas=3,4 -->
 ## Roles

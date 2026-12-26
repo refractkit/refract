@@ -1008,7 +1008,8 @@ The kind is the name of an installed importer package; the command names the ins
 
 ## The `apply` words
 
-`apply` on a part writes utility words, as in `apply: "p-sm rounded-md shadow-md text-brand"` ([Utilities](../theme/utilities.md)). The tables are written from the library's catalogue, so a word that works is in them and a word that is not (`border-2`, `w-12`, `bg-gradient-x`) is an error that names the closest. A token name after a short is a step or a key of the token's domain (`p-sm`, `border-thick`, `text-brand`); a keyword is only the ones listed. A prefix before a word puts it under a condition: see [Utilities](../theme/utilities.md#write-a-word-under-a-state-or-a-width).
+`apply` on a part writes utility words, as in `apply: "p-sm rounded-md shadow-md text-brand"` ([Utilities](../theme/utilities.md)). The tables are written from the library's catalogue, so a word that works is in them and a word that is not (`border-2`, `w-12`, `bg-gradient-x`) is an error that names the closest. A token name after a short is a step or a key of the token's domain (`p-sm`, `border-thick`, `text-brand`); a keyword is only the ones listed. A prefix before a word puts it under a condition: see [Utilities](../theme/utilities.md#write-a-word-under-a-state-or-a-width). A short alone reads the token named `base` of its domain (`border`, `rounded` and `shadow` read `borders.width.base`, `borders.radius.base` and `effects.shadow.base`). The CSS property column shows the camelCase key you would write in `css`. **Not built yet:** `blur-…`, `backdrop-blur-…` and `drop-shadow-…` are listed but print a declaration a browser ignores; do not use them until that is fixed.
+<!-- PENDING-287: the filter words print invalid CSS; drop the sentence above when the library step fixes it -->
 
 <!-- values-docs: apply -->
 ### Words that read a token

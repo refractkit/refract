@@ -4,17 +4,21 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] components.card: …`: the file, the level, the code in brackets, the place, the problem, and a fix on the same line after a semicolon. This page lists all 271 codes: the 217 of the core and the 54 the adapter packages print. A code is stable: you can write it in `messages` of the config to change its level, in a `theme fails` test, or in a search.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 297 codes: 217 of the core, 4 more the command line prints, and 76 of the adapter and importer packages.
 
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
+A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and only of those: an error stays an error, and the codes marked † and the codes of the packages (`css`, `dtcg`, `import`, `migrate`) are refused there today.
 
+```ts theme fails
 export default {
-  colors: { brand: "#6d28d9" },
-} satisfies RawThemeInput;
+  colour: { brand: "#6d28d9" },
+};
 ```
 
-The page is written from the library's registry, so a code that exists is on it. `--fix` marks the codes whose fix the command can write itself.
+```txt
+theme.ts: error[shape.unknown-key] colour: unknown key in the top level; did you mean "colors"?
+```
+
+The page is written from the library's registry and from the sources of the tools, so a code the tools print is on it. A `+fix` mark means the command can write the fix itself.
 
 ## Find it by task
 
@@ -29,7 +33,7 @@ The page is written from the library's registry, so a code that exists is on it.
 | Column | Meaning |
 | --- | --- |
 | Code | the area, a dot and the name; the area says which part of the build found it |
-| Level | `error` stops the build, `warning` and `note` do not; a `+fix` mark means `refract check --fix` writes the fix |
+| Level | `error` stops the build, `warning` and `note` do not; a `+fix` mark means `refract check --fix` writes the fix; two levels (`warning or note`) mean the code is printed at both, by the case the next column names; † means the core prints the code but its registry does not list it, so `messages` cannot set it |
 | When it appears | the case that prints it |
 | The fix | what to write instead |
 | Learn it | the page that teaches the feature |
@@ -50,11 +54,11 @@ The page is written from the library's registry, so a code that exists is on it.
 | [config](#config-the-config-file-and-the-theme-list) | The config file and the theme list | 27 |
 | [project](#project-the-committed-output) | The committed output | 7 |
 | [check](#check-the-check-command) | The check command | 3 |
-| [cli](#cli-the-command-line) | The command line | 17 |
+| [cli](#cli-the-command-line) | The command line | 21 |
 | [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 4 |
 | [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 7 |
-| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 39 |
-| [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 4 |
+| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 44 |
+| [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 21 |
 
 ## shape: The form of a key or a value
 
@@ -93,7 +97,7 @@ The page is written from the library's registry, so a code that exists is on it.
 | <a id="ref.group"></a>`ref.group` | error | a reference names a group with no value of its own | read one of its children, or give the group a `base` | [anatomy](../theme/anatomy.md) |
 | <a id="ref.unknown-mixin"></a>`ref.unknown-mixin` | error | `use` names a mixin the theme does not have | write the path of a mixin (`colors.mixins.solid`) | [components](../theme/components.md#share-rules-from-the-foundation) |
 | <a id="ref.unknown-state"></a>`ref.unknown-state` | error | a part uses a state that is neither core nor declared | declare it under `states`, or write a core state | [states](../theme/states.md#states-of-your-own) |
-| <a id="ref.local-unset"></a>`ref.local-unset` | error | `local()` is read outside a component, or no part sets the variable | set it in a part's `vars`, or use `ref()` for a token | [functions](../reference/functions.md#local) |
+| <a id="ref.local-unset"></a>`ref.local-unset` | error | a component reads a `local()` variable that none of its parts sets | set it in a part's `vars` | [functions](../reference/functions.md#local) |
 | <a id="ref.unknown-variable"></a>`ref.unknown-variable` | error | a mixin variable is read by a path the mixin does not have | write the full path of a variable the mixin reads | [components](../theme/components.md#share-a-variable-between-the-parts-of-a-component) |
 | <a id="ref.cycle"></a>`ref.cycle` | error | tokens read each other in a ring | break the ring: one of them must stop reading the next | [anatomy](../theme/anatomy.md) |
 
@@ -106,16 +110,16 @@ The page is written from the library's registry, so a code that exists is on it.
 | <a id="name.clash"></a>`name.clash` | error | two names print the same CSS name (`brandHover` and `brand.hover`; two breakpoints with one width) | rename one of them | [anatomy](../theme/anatomy.md#names) |
 | <a id="name.hash-collision"></a>`name.hash-collision` | error | two selectors of `globals.elements` hash to the same 12 characters | change one selector by a harmless difference | [globals](../theme/globals.md) |
 | <a id="name.hash-lengthened"></a>`name.hash-lengthened` | note | a global element's mode variable takes a longer hash because another selector's hash starts the same | nothing: it is a note | [globals](../theme/globals.md) |
-| <a id="name.kebab-property"></a>`name.kebab-property` | error +fix | a `css` key is written in kebab-case (`padding-top`) | write it in camelCase (`paddingTop`); `--fix` renames it | [components](../theme/components.md#the-values-of-a-declaration) |
-| <a id="name.css-case"></a>`name.css-case` | error | a `css` key starts with a capital that is not a vendor prefix | start it in lower case, or use `Webkit`, `Moz`, `O`, `ms` | [components](../theme/components.md#the-values-of-a-declaration) |
-| <a id="name.custom-property"></a>`name.custom-property` | error | a `css` key is a custom property (`--x`) | declare it under the part's `vars` and read it with `local()` | [components](../theme/components.md#the-values-of-a-declaration) |
+| <a id="name.kebab-property"></a>`name.kebab-property` | error +fix | a `css` key is written in kebab-case (`padding-top`) | write it in camelCase (`paddingTop`); `--fix` renames it | [components](../theme/components.md#write-the-value-of-a-declaration) |
+| <a id="name.css-case"></a>`name.css-case` | error | a `css` key starts with a capital that is not a vendor prefix | start it in lower case, or use `Webkit`, `Moz`, `O`, `ms` | [components](../theme/components.md#write-the-value-of-a-declaration) |
+| <a id="name.custom-property"></a>`name.custom-property` | error | a `css` key is a custom property (`--x`) | declare it under the part's `vars` and read it with `local()` | [components](../theme/components.md#write-the-value-of-a-declaration) |
 
 ## condition: Conditions
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
 | <a id="condition.one-spelling"></a>`condition.one-spelling` | error | a state or condition is written in a way the grammar spells another way (`focus-visible` for `focusVisible`) | write the spelling the message gives | [states](../theme/states.md) |
-| <a id="condition.place"></a>`condition.place` | error | a token's `when` entry holds a condition other than a width or a container (`mode`, `state`) | condition the part that reads the token, or write the value in the token's modes table | [components](../theme/components.md) |
+| <a id="condition.place"></a>`condition.place` | error | a token's `when` entry holds a condition other than a width (`container`, `mode`, `state`), or `data` is read inside `has` or `within` | condition the part that reads the token, or write the value in the token's modes table | [components](../theme/components.md) |
 | <a id="condition.repeated"></a>`condition.repeated` | error | the same condition is set twice on one path, or a second `within` is added to a block | move it to a `when` entry of the part with one `within` holding both reads | [components](../theme/components.md) |
 | <a id="condition.contradicts"></a>`condition.contradicts` | error | a nested condition contradicts the one around it, so the entry never matches | drop the entry, or move it out of the enclosing condition | [components](../theme/components.md) |
 | <a id="condition.nests-only"></a>`condition.nests-only` | error | `depth` is read in a component that is not `nests: true` | add `nests: true`, or drop `depth` | [components](../theme/components.md#nest-a-component-in-itself) |
@@ -129,7 +133,7 @@ The page is written from the library's registry, so a code that exists is on it.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
-| <a id="cascade.axis-tie"></a>`cascade.axis-tie` | note | two axes set one property and neither sorts after the other; the later axis wins | add an entry for the pair, or reorder `axes` | [components](../theme/components.md#the-forms-of-an-axis) |
+| <a id="cascade.axis-tie"></a>`cascade.axis-tie` | note | two axes set one property and neither sorts after the other; the later axis wins | add an entry for the pair, or reorder `axes` | [components](../theme/components.md#style-two-choices-together) |
 | <a id="cascade.overlap"></a>`cascade.overlap` | error | two conditions of one place set one property to different values and neither sorts after the other | add the entry that names both, or set the property in one | [states](../theme/states.md) |
 | <a id="cascade.container-order"></a>`cascade.container-order` | note | two container entries set one property and both can hold | the entry for the larger container size wins; add the entry that names both, or set the property once | [containers](../theme/containers.md) |
 | <a id="cascade.own-container"></a>`cascade.own-container` | warning | a part establishes a container and queries it: an element never matches its own container, so the query reads the nearest outer one | query it from an inner part, or establish the container on an outer component | [containers](../theme/containers.md) |
@@ -147,8 +151,8 @@ The page is written from the library's registry, so a code that exists is on it.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
-| <a id="value.kind-mismatch"></a>`value.kind-mismatch` | error | a number or token of one kind is used where another goes (a number for an angle, a colour for a length) | write the value in the kind the property takes | [components](../theme/components.md#the-values-of-a-declaration) |
-| <a id="value.unitless-var"></a>`value.unitless-var` | error | a component variable is a bare number read by a length property | give the variable a unit (`"4px"`) | [components](../theme/components.md#the-values-of-a-declaration) |
+| <a id="value.kind-mismatch"></a>`value.kind-mismatch` | error | a number or token of one kind is used where another goes (a number for an angle, a colour for a length) | write the value in the kind the property takes | [components](../theme/components.md#write-the-value-of-a-declaration) |
+| <a id="value.unitless-var"></a>`value.unitless-var` | error | a component variable is a bare number read by a length property | give the variable a unit (`"4px"`) | [components](../theme/components.md#write-the-value-of-a-declaration) |
 | <a id="value.time-small"></a>`value.time-small` | note | a time number is below 10, so it reads as a few milliseconds | write seconds as a string (`"0.2s"`) or the milliseconds you mean | [animation](../theme/animation.md) |
 | <a id="value.derivation-place"></a>`value.derivation-place` | error | a function such as `alpha` is written where only a reference goes | write it as a colour token and read that | [functions](../reference/functions.md) |
 | <a id="value.colour-mapped"></a>`value.colour-mapped` | warning | a colour seed is outside sRGB; its chroma is lowered | write the value the message gives, or accept the lowered chroma | [colors](../theme/colors.md#write-a-colour-in-any-syntax) |
@@ -164,8 +168,8 @@ The page is written from the library's registry, so a code that exists is on it.
 | <a id="value.live-not-literal"></a>`value.live-not-literal` | error | `live` is on a token that reads another token | put `live` on the literal seed | [colors](../theme/colors.md#a-seed-the-page-changes) |
 | <a id="value.external-no-prefix"></a>`value.external-no-prefix` | error | `{ external }` is used and the theme sets no `external.prefix` | set `external: { prefix: "…" }` in the theme | [child themes](../theme/child-themes.md#read-another-systems-variables) |
 | <a id="value.alternatives"></a>`value.alternatives` | warning | a token prints more alternatives in one mode block than the limit (one for each combination of the values of the other modes) | make it depend on fewer modes, or fewer values | [utilities](../theme/utilities.md) |
-| <a id="value.far-seed"></a>`value.far-seed` | warning | a seed for a mode or brand is far from the lightness of the step it replaces | write `ladder: { anchor: … }` for the step the seed should be | [colors](../theme/colors.md#control-the-steps) |
-| <a id="value.shadow-pair"></a>`value.shadow-pair` | warning | a shadow written as two layers that differ only in colour (a list draws both) | write a colour pair or a `theme` table | [effects](../theme/effects.md#write-a-shadow) |
+| <a id="value.far-seed"></a>`value.far-seed` | warning or note | a seed for a mode or brand is far from the lightness of the step it replaces | write `ladder: { anchor: … }` for the step the seed should be | [colors](../theme/colors.md#control-the-steps) |
+| <a id="value.shadow-pair"></a>`value.shadow-pair` | warning | a shadow written as two layers that differ only in colour (a list draws both) | write a colour pair or a `theme` table | [effects](../theme/effects.md#name-a-shadow-for-its-use-and-darken-it-in-dark) |
 | <a id="value.unprintable"></a>`value.unprintable` | error | a property reads a shadow or gradient in a place it cannot be printed (a shadow with a spread in a `filter`) | read a shadow without that field, or write the declaration by hand | [effects](../theme/effects.md) |
 | <a id="value.animation-default-missing"></a>`value.animation-default-missing` | error | an animation names no `duration` and `animation.duration` has no `base` | write a `duration` on the animation or a `base` on the group | [animation](../theme/animation.md#write-keyframes-and-an-animation) |
 | <a id="value.contrast-near-tie"></a>`value.contrast-near-tie` | note | two candidates of `contrast` read almost equally well | nothing, or choose the pick yourself | [functions](../reference/functions.md#contrast) |
@@ -174,7 +178,7 @@ The page is written from the library's registry, so a code that exists is on it.
 | <a id="value.face-unnamed"></a>`value.face-unnamed` | warning | a family in `fontFaces` is named by no `fontFamily` token | name it in a font stack, or remove the faces | [typography](../theme/typography.md#fonts-you-host) |
 | <a id="value.weight-outside-face"></a>`value.weight-outside-face` | warning | a `fontWeight` is used with a hosted family whose faces do not cover it | give the face its `weight` range, or add the file | [typography](../theme/typography.md#fonts-you-host) |
 | <a id="value.relative-src"></a>`value.relative-src` | error | a font file path has no leading slash | write a path from the root (`/fonts/inter.woff2`) or a full URL | [typography](../theme/typography.md#fonts-you-host) |
-| <a id="value.local-place"></a>`value.local-place` | error | `local()` is written where only a component's declarations go | write it inside a part's `css` | [functions](../reference/functions.md#local) |
+| <a id="value.local-place"></a>`value.local-place` | error | `local()` is written outside a component's declarations (a token, a global) | write it inside a part's `css`; a token reads another token with `ref()` | [functions](../reference/functions.md#local) |
 | <a id="value.unknown-utility"></a>`value.unknown-utility` | error | an `apply` word names nothing the theme has | write a word of the list, or the token the message suggests | [values](../reference/values.md#the-apply-words) |
 
 ## merge: Child themes
@@ -208,18 +212,18 @@ The page is written from the library's registry, so a code that exists is on it.
 | <a id="build.reset-headings"></a>`build.reset-headings` | warning | the reset has no heading sizes because the theme has no font size steps | give `fontSize` a scale, or map the headings with `globals.elements` | [globals](../theme/globals.md) |
 | <a id="build.part-unknown"></a>`build.part-unknown` | error | a condition or `$part` names a part the component does not have | write a part the component declares | [components](../theme/components.md) |
 | <a id="build.mixin-cycle"></a>`build.mixin-cycle` | error | mixins `use` each other in a ring | break the ring | [components](../theme/components.md#share-rules-from-the-foundation) |
-| <a id="build.axis-unknown"></a>`build.axis-unknown` | error | a condition reads an axis the component does not have | write an axis of the component | [components](../theme/components.md#the-forms-of-an-axis) |
+| <a id="build.axis-unknown"></a>`build.axis-unknown` | error | a condition reads an axis the component does not have | write an axis of the component | [components](../theme/components.md#choose-the-form-of-an-axis) |
 | <a id="build.pseudo-content"></a>`build.pseudo-content` | error | a `before` or `after` pseudo-element sets no `content` | write `content: '""'` for a decorative box | [components](../theme/components.md#add-a-pseudo-element) |
-| <a id="build.mode-bind-default"></a>`build.mode-bind-default` | error | a mode's `default` is a value that `bind` also selects | choose one of them | [modes](../theme/modes.md#the-keys-of-a-mode) |
+| <a id="build.mode-bind-default"></a>`build.mode-bind-default` | error | a mode's `default` is a value that `bind` also selects | choose one of them | [modes](../theme/modes.md#set-the-keys-of-a-mode) |
 | <a id="build.mode-bind-overlap"></a>`build.mode-bind-overlap` | note | two values of a mode are bound to the same query; the later one in `values` wins | bind one of them to another query, or reorder `values` | [modes](../theme/modes.md#bind-a-mode-to-a-media-query) |
 | <a id="build.mode-bind-query"></a>`build.mode-bind-query` | error | a `bind` query is not one the grammar supports | write one of the five features | [modes](../theme/modes.md#bind-a-mode-to-a-media-query) |
-| <a id="build.mode-default-unknown"></a>`build.mode-default-unknown` | error | a mode's `default` is not one of its values | write one of the values | [modes](../theme/modes.md#the-keys-of-a-mode) |
+| <a id="build.mode-default-unknown"></a>`build.mode-default-unknown` | error | a mode's `default` is not one of its values | write one of the values | [modes](../theme/modes.md#set-the-keys-of-a-mode) |
 | <a id="build.mode-on-off-mixed"></a>`build.mode-on-off-mixed` | error | `true` is mixed with value names in one mode | write `values: [true]` alone, or name every value | [modes](../theme/modes.md#make-a-mode-that-is-on-or-off) |
-| <a id="build.mode-scheme-twice"></a>`build.mode-scheme-twice` | error | a mode has `scheme` written twice, in the entry and in a token table | write it once | [modes](../theme/modes.md#the-keys-of-a-mode) |
+| <a id="build.mode-scheme-twice"></a>`build.mode-scheme-twice` | error | a mode has `scheme` written twice, in the entry and in a token table | write it once | [modes](../theme/modes.md#set-the-keys-of-a-mode) |
 | <a id="build.mode-scheme-value"></a>`build.mode-scheme-value` | error | a third value of the `theme` mode has no `scheme` | write `scheme: { dim: "dark" }` | [modes](../theme/modes.md) |
-| <a id="build.mode-values-missing"></a>`build.mode-values-missing` | error | a mode entry has no `values` | write the values list | [modes](../theme/modes.md#the-keys-of-a-mode) |
+| <a id="build.mode-values-missing"></a>`build.mode-values-missing` | error | a mode entry has no `values` | write the values list | [modes](../theme/modes.md#set-the-keys-of-a-mode) |
 | <a id="build.mode-on-off-key"></a>`build.mode-on-off-key` | error | an on/off mode or axis has a `false` key | write `true` alone: off is the default | [modes](../theme/modes.md#make-a-mode-that-is-on-or-off) |
-| <a id="build.mode-pad-theme"></a>`build.mode-pad-theme` | error | `pad: true` is written on the `theme` mode, which is never padded | remove `pad` from it | [modes](../theme/modes.md#the-keys-of-a-mode) |
+| <a id="build.mode-pad-theme"></a>`build.mode-pad-theme` | error | `pad: true` is written on the `theme` mode, which is never padded | remove `pad` from it | [modes](../theme/modes.md#set-the-keys-of-a-mode) |
 | <a id="build.state-member"></a>`build.state-member` | error | a member of a state is neither a core state nor an alias | name a core state or an alias declared in `states` | [states](../theme/states.md#states-of-your-own) |
 | <a id="build.state-cycle"></a>`build.state-cycle` | error | states are made of each other in a ring | break the ring | [states](../theme/states.md#states-of-your-own) |
 | <a id="build.mode-value-unknown"></a>`build.mode-value-unknown` | error | a table names a value the mode does not declare | write one of the mode's values, or add the value to `modes` | [modes](../theme/modes.md) |
@@ -237,7 +241,7 @@ The page is written from the library's registry, so a code that exists is on it.
 | <a id="build.token-base-missing"></a>`build.token-base-missing` | error | a token with a table or generator has no `base` | write the `base` | [breakpoints](../theme/breakpoints.md#change-a-token-at-a-width) |
 | <a id="build.token-cell-twice"></a>`build.token-cell-twice` | error | one cell of a mode table is written twice | write it once | [modes](../theme/modes.md#combine-two-modes) |
 | <a id="build.token-combination"></a>`build.token-combination` | error | two modes have values and none for both together | write the combination under either entry | [modes](../theme/modes.md#combine-two-modes) |
-| <a id="build.token-mode-adds"></a>`build.token-mode-adds` | error | a mode writes a child the token does not have | add the child to the token itself first | [modes](../theme/modes.md) |
+| <a id="build.token-mode-adds"></a>`build.token-mode-adds` | error | a mode writes a child the token does not have | add the child to the token itself first | [modes](../theme/modes.md#a-value-for-a-child-the-token-does-not-have) |
 | <a id="build.token-pair"></a>`build.token-pair` | error | a `[light, dark]` pair has a number of values other than two | write exactly two | [colors](../theme/colors.md) |
 | <a id="build.token-width-tie"></a>`build.token-width-tie` | error | two width entries of a token overlap with neither inside the other | make the ranges exclusive | [breakpoints](../theme/breakpoints.md#change-a-token-at-a-width) |
 | <a id="build.not-yet"></a>`build.not-yet` | warning | a key is accepted but not built (`utilities`, `presets`, `fluid`, shadow roots) | remove it; the page of the key says what to use today | [anatomy](../theme/anatomy.md) |
@@ -259,7 +263,7 @@ The page is written from the library's registry, so a code that exists is on it.
 | <a id="adapter.not-installed"></a>`adapter.not-installed` | error | a configured adapter's package is not installed | install it (`npm install -D @refractkit/css`), or remove the instance | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="adapter.failed"></a>`adapter.failed` | error | an adapter could not be loaded or threw | fix the adapter; the message gives its error | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="adapter.capability"></a>`adapter.capability` | error | a theme needs something the adapter cannot print | use another adapter, or remove the feature | [contract](../adapters/custom/contract.md) |
-| <a id="adapter.unknowable"></a>`adapter.unknowable` | warning | a fact about the adapter's output cannot be known at build time | nothing: it is a note on the check | [how adapters work](../adapters/how-adapters-work.md) |
+| <a id="adapter.unknowable"></a>`adapter.unknowable` | warning | a fact about the adapter's output cannot be known at build time, so a check is skipped | nothing to do: the message says what was not checked | [how adapters work](../adapters/how-adapters-work.md) |
 | <a id="adapter.skip-supported"></a>`adapter.skip-supported` | warning | `skip` names something the adapter prints | remove it from `skip`, or leave it if the gap is intended | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="adapter.skip-unknown"></a>`adapter.skip-unknown` | error | `skip` names no token kind, condition kind or feature | write a name the message lists | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="adapter.skipped"></a>`adapter.skipped` | note | an instance leaves out what its `skip` names | nothing: it is a note of what was left | [configure adapters](../adapters/configure-adapters.md) |
@@ -280,9 +284,9 @@ The page is written from the library's registry, so a code that exists is on it.
 | <a id="config.link-package"></a>`config.link-package` | error | `link` and `package` are both set | keep one | [build config](../theme/build-config.md) |
 | <a id="config.atomic-files"></a>`config.atomic-files` | error | an atomic instance is given a per-component `files` option | remove `files` | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="config.unknown-theme"></a>`config.unknown-theme` | error | an instance names a theme the config does not list | write a name from `themes` | [build config](../theme/build-config.md) |
-| <a id="config.message-code"></a>`config.message-code` | error | `messages` names a code this version does not have | write a code of this page | [build config](../theme/build-config.md#checks-in-ci) |
-| <a id="config.message-level"></a>`config.message-level` | error | `messages` gives a level that is not `error`, `warning`, `note` or `off` | write one of them | [build config](../theme/build-config.md#checks-in-ci) |
-| <a id="config.message-unknown"></a>`config.message-unknown` | warning | `messages` names a code this version does not have | check the spelling against the codes of this page | [build config](../theme/build-config.md#checks-in-ci) |
+| <a id="config.message-code"></a>`config.message-code` | error | the part before the dot in `messages` is not a message area | write a code of an area: shape, ref, name, condition, cascade, value, merge, build, adapter, config, project, check, lint, cli | [build config](../theme/build-config.md#checks-in-ci) |
+| <a id="config.message-level"></a>`config.message-level` | error | `messages` lowers a code that is registered as an error | remove the entry, or write error | [build config](../theme/build-config.md#checks-in-ci) |
+| <a id="config.message-unknown"></a>`config.message-unknown` | warning | `messages` names a code of a known area that this version does not have | write the code the message suggests; only the codes of the core areas can be set | [build config](../theme/build-config.md#checks-in-ci) |
 | <a id="config.prefix-fallback"></a>`config.prefix-fallback` | note | no prefix is set, so the build takes the package name | set `prefix` in the config | [build config](../theme/build-config.md) |
 | <a id="config.prefix-needed"></a>`config.prefix-needed` | error | the package name is not a usable prefix | write `prefix` in the config | [build config](../theme/build-config.md) |
 | <a id="config.theme-name-needed"></a>`config.theme-name-needed` | error | a theme given as an object has no name | write the long form with `name` | [build config](../theme/build-config.md) |
@@ -301,7 +305,7 @@ The page is written from the library's registry, so a code that exists is on it.
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
 | <a id="project.stale"></a>`project.stale` | error | the committed output differs from what a build writes | run `refract build` and commit the folder | [build config](../theme/build-config.md#checks-in-ci) |
-| <a id="project.folder-missing"></a>`project.folder-missing` | error | the output folder is not there | run `refract build` and commit it | [monorepo deploy docker](../guides/monorepo-deploy-docker.md) |
+| <a id="project.folder-missing"></a>`project.folder-missing` | error or warning | the output folder is not there | run `refract build` and commit it | [monorepo deploy docker](../guides/monorepo-deploy-docker.md) |
 | <a id="project.folder-ignored"></a>`project.folder-ignored` | error | git ignores the output folder, so a clone has no output to check | stop ignoring it | [monorepo deploy docker](../guides/monorepo-deploy-docker.md) |
 | <a id="project.dockerignore"></a>`project.dockerignore` | warning | a `.dockerignore` pattern hides the output from an image | remove the pattern | [monorepo deploy docker](../guides/monorepo-deploy-docker.md) |
 | <a id="project.line-endings"></a>`project.line-endings` | error | output files have CRLF where the build writes LF | set `.gitattributes` to keep LF | [monorepo deploy docker](../guides/monorepo-deploy-docker.md) |
@@ -320,7 +324,7 @@ The page is written from the library's registry, so a code that exists is on it.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
-| <a id="cli.content-partial-name"></a>`cli.content-partial-name` | warning | a file holds text that ends like a variable name but is cut short | write the full variable name | [cli](../reference/cli.md) |
+| <a id="cli.content-partial-name"></a>`cli.content-partial-name` | warning or note | a file holds text that ends like a variable name but is cut short | write the full variable name | [cli](../reference/cli.md) |
 | <a id="cli.content-unknown-var"></a>`cli.content-unknown-var` | warning | a content file reads a variable the build did not print | write a variable the build prints | [cli](../reference/cli.md) |
 | <a id="cli.content-no-files"></a>`cli.content-no-files` | warning | `content` globs match no files | check the globs | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="cli.content-no-match"></a>`cli.content-no-match` | warning | one content glob matches no file | check the glob | [configure adapters](../adapters/configure-adapters.md) |
@@ -337,21 +341,25 @@ The page is written from the library's registry, so a code that exists is on it.
 | <a id="cli.init-workspace-root"></a>`cli.init-workspace-root` | error | `init` was pointed at a workspace root | name a package of the workspace | [cli](../reference/cli.md#refract-init) |
 | <a id="cli.init-write-failed"></a>`cli.init-write-failed` | error | `init` could not write a file | check the folder | [cli](../reference/cli.md#refract-init) |
 | <a id="cli.init-starter-missing"></a>`cli.init-starter-missing` | error | `init --starter` cannot find the starter package | install it, then run again | [cli](../reference/cli.md#refract-init) |
+| <a id="cli.fonts-import-kept"></a>`cli.fonts-import-kept` | note † | a font import the theme already has was kept | nothing to do | [typography](../theme/typography.md#fonts-you-host) |
+| <a id="cli.init-different-drives"></a>`cli.init-different-drives` | error † | `refract init` cannot write a relative path between two drives | put the theme and the app on one drive | [cli](../reference/cli.md#refract-init) |
+| <a id="cli.init-no-theme-package"></a>`cli.init-no-theme-package` | error † | `refract init --app` names no theme package | name the package that holds the theme | [cli](../reference/cli.md#refract-init) |
+| <a id="cli.init-not-in-workspace"></a>`cli.init-not-in-workspace` | error † | `refract init` was pointed at a folder that is not a package of the workspace | name a package of the workspace | [cli](../reference/cli.md#refract-init) |
 
 ## css: The CSS adapter
 
-Printed by `@refractkit/css`.
+Printed by `@refractkit/css`. `messages` in the config cannot set these codes today.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
 | <a id="css.brand-selector"></a>`css.brand-selector` | note | a brand also prints as its own rule (it has a `selector`), repeating its block in theme.css | nothing to do; remove the `selector` to apply the brand by its attribute only | [start](../adapters/css/start.md) |
 | <a id="css.fonts-base-doubled"></a>`css.fonts-base-doubled` | warning | a font `src` repeats a folder that `fontsBase` already names | drop the folder from `fontsBase` or from the `src` | [loading less](../adapters/css/loading-less.md#load-the-fonts) |
 | <a id="css.no-form"></a>`css.no-form` | warning | a token uses a function or expression the CSS printer has no form for, so it is left out of the file | give it a value the adapter can write, or remove the token | [options](../adapters/css/options.md) |
-| <a id="css.not-yet"></a>`css.not-yet` | warning | a token kind, a rule or a brand file the CSS adapter does not print yet is left out (a brand with no island prints no file) | write what the adapter prints, or remove the item to silence it | [start](../adapters/css/start.md) |
+| <a id="css.not-yet"></a>`css.not-yet` | warning or note | a token kind, a rule or a brand file the CSS adapter does not print yet is left out (a brand with no island prints no file) | write what the adapter prints, or remove the item to silence it | [start](../adapters/css/start.md) |
 
 ## dtcg: The DTCG export
 
-Printed by `@refractkit/dtcg`.
+Printed by `@refractkit/dtcg`. `messages` in the config cannot set these codes today.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
@@ -365,7 +373,7 @@ Printed by `@refractkit/dtcg`.
 
 ## import: The DTCG import
 
-Printed by `@refractkit/dtcg-import`.
+Printed by `@refractkit/dtcg-import` and by the command `refract import`. `messages` in the config cannot set these codes today.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
@@ -373,37 +381,42 @@ Printed by `@refractkit/dtcg-import`.
 | <a id="import.alias-inlined"></a>`import.alias-inlined` | note | a design tool replaced an alias with the value it resolves to | nothing to do; to detach a token from its alias, write the value in the raw theme | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.alias-unplaced"></a>`import.alias-unplaced` | warning | a token aliases a token that is not placed | place the target (see `import.unplaced`) | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.bad-file"></a>`import.bad-file` | error | a file is not a JSON object | pass a DTCG document: an object of groups and tokens | [import](../adapters/dtcg/import.md#run-refract-import) |
-| <a id="import.bad-json"></a>`import.bad-json` | error | a file is not valid JSON | pass the file's text as it was written, or the parsed object | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.bad-json"></a>`import.bad-json` | error | a token file is not valid JSON | fix the JSON syntax at the place the message names | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.bad-path"></a>`import.bad-path` | error | a file or the profile names a path through `__proto__`, `constructor` or `prototype` | remove the key; the file was not written by Refract's exporter, or was edited | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.bad-result"></a>`import.bad-result` | error † | an importer returned something other than `{ raw, messages }` | update the importer, or report it to its authors | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.colour-lifted"></a>`import.colour-lifted` | note | a colour inside a shadow or gradient is written as a colour token | name the colour as its own token in the source to choose where it goes | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.composite-modes"></a>`import.composite-modes` | warning | a composite has a different value in a mode, which a mixin cannot hold | write the mixin's fields as tokens that have modes | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.context-only"></a>`import.context-only` | note | a token exists only in a context that is not the default, so it is the base | add it to the default context or a set | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.context-unmatched"></a>`import.context-unmatched` | warning | a modifier context is not one the profile wrote a value for, so its files are not compared | keep the names the export wrote, or add the values to the raw theme | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.deleted"></a>`import.deleted` | note | cells of the profile are gone from the files | nothing to do; to remove a token, remove it from the raw theme | [import](../adapters/dtcg/import.md#run-refract-import) |
-| <a id="import.edited"></a>`import.edited` | note | a value in the files differs from the profile (a design-tool edit); a warning when the edit is not applied | change the raw theme where the message says | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.edited"></a>`import.edited` | note or warning | a value in the files differs from the profile (a design-tool edit); a warning when the edit is not applied | change the raw theme where the message says | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.edits"></a>`import.edits` | note | the count of edits found, applied and not applied | change the raw theme for each edit not applied | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.extends-imported"></a>`import.extends-imported` | warning | a theme extended an object, not a named theme or package, so there is no `extends` to write | add `extends` naming the parent's file or package | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.failed"></a>`import.failed` | error † | an importer threw on a file, or the raw theme it returned fails the check | check the file, or run another importer with `--with` | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.group-mapping"></a>`import.group-mapping` | warning | `groupMapping` names a slot the slots table does not have; the entry is ignored | use a slot the message lists | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.legacy-format"></a>`import.legacy-format` | warning | tokens written `{ value, type }` (an older format) are not read | write `$value` and `$type`, then import again | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.legacy-values"></a>`import.legacy-values` | note | values written as older DTCG drafts do (hex strings, `"16px"`) were read as 2025.10 values | write colours and dimensions as 2025.10 objects when you can | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.line-height-px"></a>`import.line-height-px` | note | a line height above 4 is read as px | write a dimension, or a ratio below 4 | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
-| <a id="import.missing-file"></a>`import.missing-file` | error | the resolver names a file the input does not have | pass the file in `files` | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.missing-file"></a>`import.missing-file` | error | the resolver names a token file that is not there | put the file there, or correct the `$ref` that names it | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.no-base"></a>`import.no-base` | error | the resolver has no `sets.base` | pass the resolver Refract's export wrote | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.no-resolver"></a>`import.no-resolver` | error | the input has no resolver document | pass `resolver.json` with its files, or one token file alone | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.no-source"></a>`import.no-source` | warning | a token sits under an entry the profile carries (a generator's group), which is rebuilt from that entry | add the value to the raw theme by hand, in the group's entry | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.no-tokens"></a>`import.no-tokens` | warning | no token with a `$value` was found in the files | pass the DTCG token files (and the resolver that names them) | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.opacity-percent"></a>`import.opacity-percent` | note | opacities above 1 are read as percentages | write opacities as 0 to 1 | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.order-ignored"></a>`import.order-ignored` | note | the profile's `order` is neither a map nor a list, so keys keep the files' order | nothing to do unless the order matters | [import](../adapters/dtcg/import.md#run-refract-import) |
-| <a id="import.pinned"></a>`import.pinned` | note | an edit was kept in the raw theme (a warning when it replaced what was there) | the message gives the sentence that undoes it | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.outside-project"></a>`import.outside-project` | note † | `refract import --out` writes outside the project folder | nothing to do, or write inside the project | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.pinned"></a>`import.pinned` | note or warning | an edit was kept in the raw theme (a warning when it replaced what was there) | the message gives the sentence that undoes it | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.prefix-dropped"></a>`import.prefix-dropped` | note | a prefix before the path hint was dropped | add a `groupMapping` entry to place the group under another name | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.prefix-kept"></a>`import.prefix-kept` | note | a prefix stays in the name because dropping it would clash with another token | add a `groupMapping` entry to choose the names | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.profile-version"></a>`import.profile-version` | error | the file carries a profile version this importer does not read | run `refract migrate <file>` on a version 1 file | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.ref-refused"></a>`import.ref-refused` | error † | a token file's `$ref` is refused (it reaches outside the file's folder) | keep the referenced files beside the token file | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.renamed"></a>`import.renamed` | note | names were written as the name rule needs them | rename in the source, or add a `groupMapping` entry | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.resolver-skipped"></a>`import.resolver-skipped` | warning | a part of the resolver is not read | the message names it; write it as a set or a modifier | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.scheme-guessed"></a>`import.scheme-guessed` | note | the theme mode needs a colour scheme for each value and the importer guessed it from the name | write `modes.theme.scheme.<value>` in the raw theme | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.summary"></a>`import.summary` | note | the counts: placed, unplaced, renamed | nothing to do unless a count is not what you expected | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.tokens-studio"></a>`import.tokens-studio` | warning | tokens use Tokens Studio's own `$type`s, kept under `unplaced` | convert the file with `@tokens-studio/sd-transforms`, or write DTCG types | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.tokens-studio-sets"></a>`import.tokens-studio-sets` | warning | a Tokens Studio single-file export holds its sets as top-level keys, so aliases that name no set cannot resolve | export one file per set and name them in a resolver | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
+| <a id="import.too-big"></a>`import.too-big` | error † | a token file is larger than 50 MB | split the tokens into smaller files | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.unbuildable"></a>`import.unbuildable` | warning | the value of a token in the files does not build | write a value the build takes in the token file or the raw theme | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.unit-changed"></a>`import.unit-changed` | note | a length is written in rem for px, or px for rem | nothing to do | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.unplaced"></a>`import.unplaced` | warning | tokens are not placed in a slot and are kept under `unplaced` | add a `groupMapping` entry placing the prefix in a slot | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
@@ -411,11 +424,28 @@ Printed by `@refractkit/dtcg-import`.
 
 ## migrate: refract migrate
 
-Printed by `@refractkit/migrate`.
+Printed by `@refractkit/migrate`. `messages` in the config cannot set these codes today.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
-| <a id="migrate.axes-reserved"></a>`migrate.axes-reserved` | warning | a 0.1 axis has a name 0.2 keeps | name the axis in the axis map | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-ambiguous-variant"></a>`migrate.axes-ambiguous-variant` | error | a variant name could mean two recipes | name the recipe too | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-axis-twice"></a>`migrate.axes-axis-twice` | error | an axis is written twice | write it once | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-default-in-axis"></a>`migrate.axes-default-in-axis` | error | the default is also written as an axis value | remove it from the axis values | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-default-not-in-axis"></a>`migrate.axes-default-not-in-axis` | error | the default is not one of the axis values | write a default that is one of the values | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-duplicate"></a>`migrate.axes-duplicate` | error | a recipe or a value appears twice in the map | write it once | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-modifier-role"></a>`migrate.axes-modifier-role` | error | a modifier is given a role it cannot have | write the role the message lists | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-needs-default"></a>`migrate.axes-needs-default` | error | an axis has no default value | write a default | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-reserved"></a>`migrate.axes-reserved` | error | an axis name is a word 0.2 keeps | name the axis for what it is | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-root-and-axis"></a>`migrate.axes-root-and-axis` | error | a recipe is both the component root and in an axis | put it in one place | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-shape"></a>`migrate.axes-shape` | error | the axis map has the wrong shape in some place | write the shape the message gives | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-two-parts"></a>`migrate.axes-two-parts` | error | one recipe is mapped to two parts | map it to one part | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-unknown-axis"></a>`migrate.axes-unknown-axis` | error | a condition names an axis the map does not have | write an axis of the map | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-unknown-child"></a>`migrate.axes-unknown-child` | error | a map entry names a child the recipe does not have | write a child of the recipe | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-unknown-component"></a>`migrate.axes-unknown-component` | error | the map names a component the 0.1 theme does not have | write a component of the theme | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-unknown-key"></a>`migrate.axes-unknown-key` | error | the map has a key it does not take | write a key the message lists | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-unknown-mode"></a>`migrate.axes-unknown-mode` | error | a map entry names a mode the 0.1 theme does not have | write a mode of the theme | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-unknown-recipe"></a>`migrate.axes-unknown-recipe` | error | a recipe named in the map is not in the 0.1 theme | write a recipe of the component | [migrate](../reference/migrate.md) |
+| <a id="migrate.axes-unknown-variant"></a>`migrate.axes-unknown-variant` | error | an axis value names a variant the 0.1 theme does not have | write a variant of the recipe | [migrate](../reference/migrate.md) |
 | <a id="migrate.check-failed"></a>`migrate.check-failed` | error | the converted theme fails the 0.2 build | report it with the file | [migrate](../reference/migrate.md#the-report) |
 | <a id="migrate.outside-project"></a>`migrate.outside-project` | note | the output path is outside the project folder | nothing to do, or write inside the project | [migrate](../reference/migrate.md) |
 | <a id="migrate.scan-empty"></a>`migrate.scan-empty` | warning | the call-site scan found no files | check the glob; it is read from the current folder | [migrate](../reference/migrate.md#the-report) |

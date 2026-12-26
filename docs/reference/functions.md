@@ -516,11 +516,11 @@ export default {
 }
 ```
 
-A colour written this way is read by the browser, not by the build, so the build cannot derive from it or judge its contrast (it is printed as a `live` colour, with a note). In a JSON theme the same value is a `join`: `{ "join": ["color-mix(in oklch, ", { "ref": "colors.brand" }, ", white)"] }`. A string with `var(` in it is not a way to do this: it is an error, `ref.literal-var` ([Messages](messages.md#ref.literal-var)).
+A colour written this way is read by the browser, not by the build, so the build cannot judge its contrast: `contrast` over it leaves the token out with `css.no-form`. `alpha` and `shift` over it are printed as relative colours, which raise the browser floor. In a JSON theme the same value is a `join`: `{ "join": ["color-mix(in oklch, ", { "ref": "colors.brand" }, ", white)"] }`. A string with `var(` in it is not a way to do this: it is an error, `ref.literal-var` ([Messages](messages.md#ref.literal-var)).
 
 ## `local`
 
-Reads a variable the component sets in a part's `vars`. It is written inside a component's `css` (and in a `tokens` text there); anywhere else it is an error (`ref.local-unset`).
+Reads a variable the component sets in a part's `vars`. It is written inside a component's `css` (and in a `tokens` text there); anywhere else it is an error (`value.local-place`); a name that no part of the component sets is `ref.local-unset`.
 
 ```txt
 local(name)

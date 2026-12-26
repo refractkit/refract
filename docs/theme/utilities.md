@@ -46,7 +46,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `apply: "px-md bg-brand-600"` | [the rules `css` would print, from words](#utility-words-on-a-part) | Start |
 | `flex`, `px-[10px]` | [words that need no token](#words-with-no-token) | Start |
 | `hover:`, `md:`, `disabled:` | [a word that holds under a state or a width](#write-a-word-under-a-state-or-a-width) | Team |
-| `max-md:`, `print:`, `@card/md:`, `density=compact:` | [a word under a width below, a print, a container or a mode](#write-a-word-under-a-width-below-a-range-a-print-a-container-or-a-mode) | Team |
+| `max-md:`, `print:`, `@card/md:`, `density=compact:` | [a word under a width below, a print, a container or a mode](#write-a-word-under-another-condition) | Team |
 | `dark:` | [a word that holds in one mode](#write-a-word-for-dark) | Team |
 | `apply` beside `css`, in an axis | [words next to the rest of a part](#words-beside-css-and-in-a-choice) | Advanced |
 | `utilities: { … }` | [a class per token, not built yet](#the-utilities-key) | Advanced |
@@ -56,7 +56,7 @@ Each section has a small badge for the level it suits; [Who is Refract for?](../
 <!-- level: start personas=1 -->
 ## Utility words on a part
 
-A word is a property and a token: a name from your theme. A word that names nothing is an error that says so (the first mistake below). The words that read a token start with the property: `p`, `m` and `gap` for spacing, `bg` and `text` for colours, `text` and `font` for type, `rounded` and `border` for borders, `shadow` and `opacity` for effects, `duration` and `ease` for motion. Every word that exists, with the property it sets and what it reads, is in [the words](../reference/values.md#the-apply-words); it is written from the library, so it is always the list the build checks against. A word you know from another framework may not exist here: `border-2` and `w-12` are errors, because a width is a name of your theme (`border-thick`, `w-1-2`) or a value in brackets (`border-[2px]`).
+A word is a property and a token: a name from your theme. A word that names nothing is an error that says so (the first mistake below). The words that read a token start with the property: `p`, `m` and `gap` for spacing, `bg` and `text` for colours, `text` and `font` for type, `rounded` and `border` for borders, `shadow` and `opacity` for effects, `duration` and `ease` for motion. Every word that exists, with the property it sets and what it reads, is in [the words](../reference/values.md#the-apply-words); it is written from the library, so it is always the list the build checks against. A word you know from another framework may not exist here: `border-2` and `w-12` are errors, because a width is a name of your theme (`border-thick`) or a value in brackets (`border-[2px]`); `w-1-2` is a fraction, which the word list has built in.
 
 In the Quick start, the `hover:` word became a rule of its own, in the layer of the interactive states, under `@media (hover: hover)`; the CSS tab shows it.
 
@@ -143,7 +143,7 @@ The width and the disabled word print where those conditions print. The hover ru
 }
 ```
 
-### Write a word under a width below, a range, a print, a container or a mode
+### Write a word under another condition
 
 More prefixes work the same way, each printing the condition it names:
 

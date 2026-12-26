@@ -242,7 +242,7 @@ There are four kinds of value: `width`, `style`, `offset` and `radius` (above). 
 | `"inset"`, `"outset"` | the box looks pressed in, or raised |
 | `"none"`, `"hidden"` | no line (`hidden` wins over a neighbour in a table) |
 
-The same ten words are in [Values](../reference/values.md#values-borders-style). A radius, a width and an offset take a number (px, or rem with `unit`), a CSS length string or a CSS keyword such as `thin`, `medium` or `thick`. A radius, a width and an offset start at 0 (a negative one is an error), except an outline `offset`, which may be negative.
+The same ten words are in [Values](../reference/values.md#values-borders-style). A radius, a width and an offset take a number (px, or rem with `unit`), a CSS length string or a CSS keyword such as `thin`, `medium` or `thick`. A radius and a width start at 0 (a negative one is an error); an outline `offset` may be negative.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
