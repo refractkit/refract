@@ -94,7 +94,7 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-The open trigger prints with the selected states, and the disabled item with the strongest [band](states.md#a-buttons-states):
+The open trigger prints with the selected states, and the disabled item with the strongest [band](states.md#make-a-stronger-state-win):
 
 ```css output
 .acme-menu-trigger:where([open], :popover-open, [data-state="open"], [data-state="delayed-open"]) {
@@ -120,7 +120,7 @@ The theme names what the library calls a state, and what plays when an element l
 
 ### A name of the library's own
 
-A library may mark a state that has no core name, such as `data-highlighted` on the item under the keyboard. Give it an alias: `as` places it with a core state, so it takes that state's band and position ([a state in a core state's place](states.md#a-state-in-a-core-states-place)). `highlighted` sits with `focusVisible`, in the interactive band.
+A library may mark a state that has no core name, such as `data-highlighted` on the item under the keyboard. Give it an alias: `as` places it with a core state, so it takes that state's band and position ([a state in a core state's place](states.md#rank-a-state-like-a-core-one)). `highlighted` sits with `focusVisible`, in the interactive band.
 
 ```ts theme
 import { ref } from "@refractkit/core";

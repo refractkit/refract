@@ -1,26 +1,15 @@
 # Containers
+<!-- template: concept -->
 
-A container is a part that other parts size themselves against, in place of the screen. A card in a narrow sidebar and the same card in a wide column can then look right in both, whatever the window is. You declare each container once under `containers`, with the widths that matter, and a part names it. Each container prints a CSS `container` rule, and each rule that reads it prints an `@container` query. You need this page when a part should change with the room it has, not with the page. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+Parts that size themselves against the room they are in, not against the window.
 
-Containers are not the page container of [Layout](layout.md#the-page-container), which centres your content at a maximum width. They are also not [breakpoints](breakpoints.md), which read the window; a part may read both.
+A card in a narrow sidebar and the same card in a wide column look right in both, whatever the window is. Declare each container once, with the widths that matter, and a part names it: the build prints the CSS `container` rule and every `@container` query that reads it.
 
-| Level | For | You get |
-| --- | --- | --- |
-| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | one container with shared sizes, and a container with sizes of its own |
-| Generated | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | none: a size is a width you choose |
-| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | a container read from another component, ranges of sizes, a part that reads a container and a breakpoint |
-| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | a container that also contains height, the anchor class for hand-written markup, sizes in rem |
+**Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses). Containers are not the page container of [Layout](layout.md#the-page-container), which centres your content at a maximum width. They are also not [breakpoints](breakpoints.md), which read the window; a part may read both.
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+## Quick start
 
-<!-- level: start personas=1 -->
-## Start
-
-You write the widths. The spacing steps in the examples come from a seed ([Layout](layout.md#generate-a-scale-from-one-seed)); written by hand they work the same.
-
-### One container
-
-`$sizes` is a scale of widths that every container shares: here `sm` is 280 px, `md` is 440 px and `lg` is 640 px. `card: {}` declares a container named `card` that takes it. A part becomes that container with `container: true` (it takes the name of its component), and another part reads it with a key in `at`: `"@card/md"` holds from `md` up, when the card is at least 440 px wide.
+`$sizes` is a scale of widths that every container shares: here `sm` is 280 px, `md` is 440 px and `lg` is 640 px.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -29,7 +18,7 @@ import type { RawThemeInput } from "@refractkit/core";
 export default {
   containers: { $sizes: { sm: 280, md: 440, lg: 640 }, card: {} },
   colors: { ink: "#0e1117", surface: "#ffffff" },
-  layout: { spacing: { base: 4, scale: { sm: 2, md: 4, lg: 6 } } },
+  layout: { spacing: { sm: 8, md: 16, lg: 24 } },
   components: {
     card: {
       parts: {
@@ -44,7 +33,14 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-The card part is the container, and the body reads it. A container does not size itself to its content, so give it a width, or put it in a parent that does. The `.acme-cq-card` rule is the container's anchor class: it makes any element a container, for markup the theme does not own (see [Advanced](#the-anchor-class)). You can ignore it here.
+```html preview caption="the same card in a narrow and a wide place: more padding from 440px"
+<div style="padding:12px; background:#e5e7eb; font:13px system-ui">
+  <div class="acme-card" style="width:300px; margin-bottom:12px"><div class="acme-card-body">Narrow: 300px, small padding.</div></div>
+  <div class="acme-card" style="width:500px"><div class="acme-card-body">Wide: 500px, roomy padding.</div></div>
+</div>
+```
+
+`card: {}` declares a container named `card` that takes the shared sizes. A part becomes that container with `container: true` (it takes the name of its component), and another part reads it with a key in `at`: `"@card/md"` holds from `md` up, when the card is at least 440 px wide. A container does not size itself to its content, so give it a width, or put it in a parent that does.
 
 ```css output
 .acme-cq-card {
@@ -68,13 +64,26 @@ The card part is the container, and the body reads it. A container does not size
 }
 ```
 
-```html
-<div class="acme-card">
-  <div class="acme-card-body">Roomy when the card is 440px wide or more.</div>
-</div>
-```
+The `.acme-cq-card` rule is the container's anchor class, for markup the theme does not own (see [Make hand-written markup a container](#make-hand-written-markup-a-container)). You can ignore it here.
 
-### A container with its own sizes
+> **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it.
+
+## At a glance
+
+| You write | You get | Level |
+| --- | --- | --- |
+| `containers: { card: {} }`, `container: true`, `"@card/md"`, `sizes`, `"44rem"` | [a part that changes with the room its container has: shared sizes, sizes of its own, sizes in rem](#container-sizes) | Start |
+| `container: "page"`, `when` with `container` | [a part that reads another component's container, below a size, in a range, or beside a breakpoint](#reading-a-container) | Team |
+| `type: "size"`, the `cq-` class | [a container that contains height, and hand-written markup that becomes one](#making-an-element-a-container) | Advanced |
+
+Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+
+<!-- level: start personas=1 -->
+## Container sizes
+
+A size is a width you choose; nothing is generated. `$sizes` is the scale every container shares, and a container written `card: {}` takes it.
+
+### Give a container sizes of its own
 
 A container with `sizes` of its own does not use `$sizes`. When the component and the container have different names, the part writes the container's name: `container: "gallery"`. The part reads it as `"@gallery/md"`, which is 360 px here, not 440.
 
@@ -126,12 +135,58 @@ export default {
 }
 ```
 
+### Write a size in rem
+
+A size is a number of px, or a length string in `px` or `rem`. Every container threshold prints in px, so `"44rem"` is read at the theme's `rootSize`, which is what `1rem` is on your page in px (10 here, so 440 px). An `em` size is an error, since in a container query an `em` is the container's own font size, not a fixed length. The `queryUnit` setting changes the unit of the media queries only: the breakpoint prints in `em`, and the container prints in `px`.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  rootSize: 10,
+  queryUnit: "em",
+  breakpoints: { wide: 1024 },
+  containers: { card: { sizes: { sm: 280, md: "44rem", lg: "640px" } } },
+  layout: { spacing: { base: 4, scale: { sm: 2, lg: 6 } } },
+  components: {
+    card: {
+      parts: {
+        root: { container: true },
+        body: {
+          css: { padding: ref("layout.spacing.sm") },
+          at: { "@card/md": { css: { padding: ref("layout.spacing.lg") } }, wide: { css: { margin: ref("layout.spacing.sm") } } },
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+@media (width >= 64em) {
+  .acme-card-body {
+    margin: var(--acme-spacing-sm);
+  }
+}
+
+@container acme-card (width >= 440px) {
+  .acme-card-body {
+    padding: var(--acme-spacing-lg);
+  }
+}
+```
+
+[DTCG import and export](../adapters/dtcg/export.md) reads and writes the tokens; the DTCG output does not carry a container's sizes, so they stay in your theme.
+
+> **Warning:** A [brand](brands.md#what-a-brand-may-hold) or an island cannot change a container size, because a threshold cannot read a variable. A theme of its own, a [child theme](child-themes.md) with no `route`, may change a size value; it states only the values it changes, and every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+
 <!-- level: team personas=3,4 -->
-## Team
+## Reading a container
 
 The theme says which container a part reads, across components, in ranges, and next to a breakpoint.
 
-### A part reads a container of another component
+### Read a container of another component
 
 A part may read any container above it, not only its own component's. Here `shell` is the `page` container, with sizes of its own (720 and 960 px), and the card reads it: the card's root caps its width from `@page/md`, and its body reads the card itself and the page, each for a different property. A read resolves to the nearest container of that name above the element, as CSS does.
 
@@ -183,17 +238,9 @@ The queries print in the order of the containers, then by size:
 }
 ```
 
-An element never matches its own container. A part that reads the container it establishes, such as the card's root with `"@card/md"`, reads the card around it, and the build warns of that.
+An element never matches its own container. A part that reads the container it establishes, such as the card's root with `"@card/md"`, reads the card around it, and the build warns of that. When a part reads two different containers for one property, the one later in `containers` wins, and the build notes it.
 
-```html
-<div class="acme-shell">
-  <div class="acme-card">
-    <div class="acme-card-body">Reads the card and the page.</div>
-  </div>
-</div>
-```
-
-### Below a size, and ranges
+### Read below a size, or a range
 
 A size name alone is a minimum: from that size up. The longer forms are for the rest, and a part lists them in `when`, with the container in the condition. `{ max: "md" }` is below `md`, `{ only: "sm" }` is from `sm` up to the next size, and `{ min: "md", max: "lg" }` is a range, narrow to wide. Two entries that set one property are an error when they cover widths that partly overlap, such as `"md"` and `{ max: "lg" }`. Entries that share no width, `"md"` against `{ max: "md" }`, split one property between narrow and wide, and a range inside another is fine: the narrower one comes last and wins where both hold. The entries here set different properties.
 
@@ -250,7 +297,7 @@ export default {
 }
 ```
 
-### A container and a breakpoint together
+### Read a container and a breakpoint together
 
 A part may read the window and a container for one property. The container query sorts after the breakpoint, so where both hold, the container wins. Here the body is `lg` of padding from the `md` breakpoint up, and `xl` once the card is at least `md` wide.
 
@@ -293,12 +340,14 @@ export default {
 }
 ```
 
+> **Not built yet:** A container condition on a stack or a grid: the `when` of a structure reads breakpoints only ([Layout](layout.md)). Container prefixes on generated utility classes (`utilities`) are not built in this release; the `@card/md:` prefix in a part's `apply` works today ([Utilities](utilities.md)).
+
 <!-- level: advanced personas=5,6 -->
-## Advanced
+## Making an element a container
 
-A container can also contain height, markup you write can become a container, and sizes can be written in rem.
+A part becomes a container with `container: true` (the component's name) or `container: "gallery"` (another name); the two ways below are for height and for markup the theme does not own.
 
-### A container that contains height
+### Contain height too
 
 `type` is `"inline-size"` unless you say otherwise: the container is measured by its width. `type: "size"` measures width and height, which has a cost: the part collapses to no height unless it sets one, and the build warns when it does not. In return the part's children can use container-height units such as `cqb`, written as plain CSS. No condition reads height; a condition names a size of a container and nothing else.
 
@@ -345,90 +394,75 @@ export default {
 }
 ```
 
-### The anchor class
+### Make hand-written markup a container
 
-Every container prints a class named `<prefix>-cq-<name>` that makes any element that container. Use it in markup you write by hand, and a part's rule reads the container it establishes. Here the `note` part names no container, and the page puts the card's anchor class on a wrapper.
+Every container prints a class named `<prefix>-cq-<name>` that makes any element that container. Use it in markup you write by hand, and a part's rule reads the container it establishes.
 
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
+A `note` part with no `container` of its own can read the card by `at: { "@card/md": { css: { padding: ref("layout.spacing.lg") } } }`; the build then prints only the `@container acme-card (width >= 440px)` rule, and the container itself is the markup: `<div class="acme-cq-card"><div class="acme-note-body">…</div></div>`.
 
+## Common mistakes
+
+The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
+
+### A size the container does not have
+
+```ts theme fails
 export default {
-  containers: { $sizes: { sm: 280, md: 440, lg: 640 }, card: {} },
-  colors: { surface: "#ffffff" },
-  layout: { spacing: { base: 4, scale: { sm: 2, md: 4, lg: 6 } } },
-  components: {
-    note: {
-      parts: {
-        root: { css: { background: ref("colors.surface") } },
-        body: { css: { padding: ref("layout.spacing.sm") }, at: { "@card/md": { css: { padding: ref("layout.spacing.lg") } } } },
-      },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-.acme-cq-card {
-  container: acme-card / inline-size;
-}
-```
-
-```html
-<div class="acme-cq-card">
-  <div class="acme-note-body">Wider than 440px: more padding.</div>
-</div>
-```
-
-### Sizes in rem
-
-A size is a number of px, or a length string in `px` or `rem`. Every container threshold prints in px, so `"44rem"` is read at the theme's `rootSize`, which is what `1rem` is on your page in px (10 here, so 440 px). An `em` size is an error, since in a container query an `em` is the container's own font size, not a fixed length. The `queryUnit` setting changes the unit of the media queries only: the breakpoint prints in `em`, and the container prints in `px`.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  rootSize: 10,
-  queryUnit: "em",
-  breakpoints: { wide: 1024 },
-  containers: { card: { sizes: { sm: 280, md: "44rem", lg: "640px" } } },
-  layout: { spacing: { base: 4, scale: { sm: 2, lg: 6 } } },
+  containers: { $sizes: { sm: 280, md: 440 }, card: {} },
   components: {
     card: {
       parts: {
         root: { container: true },
-        body: {
-          css: { padding: ref("layout.spacing.sm") },
-          at: { "@card/md": { css: { padding: ref("layout.spacing.lg") } }, wide: { css: { margin: ref("layout.spacing.sm") } } },
-        },
+        body: { css: { display: "block" }, at: { "@card/huge": { css: { display: "grid" } } } },
       },
     },
   },
-} satisfies RawThemeInput;
+};
 ```
 
-```css output
-@media (width >= 64em) {
-  .acme-card-body {
-    margin: var(--acme-spacing-sm);
-  }
-}
-
-@container acme-card (width >= 440px) {
-  .acme-card-body {
-    padding: var(--acme-spacing-lg);
-  }
-}
+```txt
+theme.ts: error[build.container-unknown] components.card.parts.body.at.@card/huge: the container "card" has no size "huge" ("sm", "md"); use one of its sizes, or add "huge" to containers.$sizes (also: containers.card)
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) reads and writes the tokens; the DTCG output does not carry a container's sizes, so they stay in your theme. A [child theme](child-themes.md) states only the values it changes. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
+### A container that is not declared
 
-## More
+```ts theme fails
+export default {
+  containers: { $sizes: { sm: 280, md: 440 }, card: {} },
+  components: {
+    card: {
+      parts: {
+        root: { css: { display: "block" } },
+        body: { css: { display: "block" }, at: { "@crad/md": { css: { display: "grid" } } } },
+      },
+    },
+  },
+};
+```
 
-What this page leaves out:
+```txt
+theme.ts: error[build.container-unknown] components.card.parts.body.at.@crad/md: the container "crad" is not declared: a container is never implied, its sizes would be unknown; did you mean "card"? Or declare it (containers: { crad: { sizes: { sm: 280, md: 440 } } })
+```
 
-- Container classes for utilities, `@card/md:p-lg` ([Utilities](utilities.md); not built in this release).
-- A container condition on a stack or a grid: the `when` of a structure reads breakpoints only ([Layout](layout.md)).
-- Two different containers read for one property: the one later in `containers` wins, and the build notes it.
-- A [brand](brands.md#what-a-brand-may-hold) or an island that changes a container size: not allowed, because a threshold cannot read a variable. A theme of its own, a [child theme](child-themes.md) with no `route`, may change a size value.
+### A size in em
+
+```ts theme fails
+export default {
+  containers: { card: { sizes: { sm: 280, md: "30em" } } },
+};
+```
+
+```txt
+theme.ts: error[shape.pattern] containers.card.sizes.md: "30em" is in em; write px or rem: in @container, em reads the container's own font size, so the threshold would not be a fixed width ("30rem" reads the root's)
+```
+
+## Next steps
+
+- [Breakpoints](breakpoints.md): Change a rule at a window width, where a container is not the right tool.
+- [Layout](layout.md): Set the page container, columns and stacks that sit around your containers.
+- [Components](components.md): Put the parts that become and read a container into a component.
+- [Child themes](child-themes.md): Change a container size for one app without touching the parent.
+
+### Reference
+
+- [Glossary](../start/glossary.md): Container, breakpoint and the other words this page uses.

@@ -1,22 +1,13 @@
 # States
+<!-- template: concept -->
 
-A [state](../start/glossary.md#rule-glossary-state) is a condition an element can be in: hovered, focused, disabled, open, the first in its list. A part lists the states it styles, and each prints a rule with the right selector, so you write no selector yourself. You need this page when a part should look different while something is true of it. The examples are for an app named `acme-web`, so every name starts with the [prefix](../start/glossary.md#rule-glossary-prefix) `acme`.
+Names for the conditions a part can be in, so it looks different while something is true of it.
 
-| Level | For | You get |
-| --- | --- | --- |
-| [Start](#start) | [you, writing a theme by hand](../start/who-is-it-for.md#writing-a-theme-by-hand) | the states Refract already knows, on a button and a form field |
-| Generated | [you, starting from a few colours and sizes](../start/who-is-it-for.md#starting-from-a-few-colours-and-sizes) | none: a state has no seed to make values from |
-| [Team](#team) | [a team sharing one theme](../start/who-is-it-for.md#a-small-team) | states of your own that read an attribute, positions in a list, states together, at a width, inside and above |
-| [Advanced](#advanced) | [a design-system or UI-library team](../start/who-is-it-for.md#a-design-system-team) | a state that takes the place of a core one, and a core state widened |
+A part lists the [states](../start/glossary.md#rule-glossary-state) it styles, and each prints a rule with the right selector: no `:hover:not(:disabled)` to write, no stuck hover on a touch screen, and a disabled button stays disabled under the pointer.
 
-Read down to the level that fits and stop there; [Which level is mine?](../start/who-is-it-for.md) says which that is. Each level builds on the one before. Put the code of a step in your `theme.ts` ([Getting started](../start/getting-started.md)); the CSS under it is what the build prints. The output sits in CSS layers, so your own unlayered CSS always wins over it.
+**Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
 
-<!-- level: start personas=1 -->
-## Start
-
-You use the states Refract already has. There is nothing to declare.
-
-### A button's states
+## Quick start
 
 A part's `states` group lists the states it styles. The names are camelCase: `focusVisible`, not `focus-visible`. A state is the name of what is true of the element, and Refract prints its CSS pseudo-class, and the matching ARIA attribute where there is one.
 
@@ -47,9 +38,12 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-The hover rule skips a disabled button, because the part styles `disabled`. The states sit in four bands, from the weakest to the strongest: plain conditions of the element, interactive (hover, focus, active), selected (checked, open, pressed) and invalid or disabled. A stronger band beats a weaker one whatever order you write the keys in, so a disabled button stays disabled under the pointer.
-
-The button itself prints first, with no state:
+```html preview caption="a button and a disabled button"
+<div style="display:flex; gap:12px; padding:16px">
+  <button class="acme-button">Save</button>
+  <button class="acme-button" disabled>Saving</button>
+</div>
+```
 
 ```css output
 .acme-button {
@@ -60,7 +54,29 @@ The button itself prints first, with no state:
 }
 ```
 
-Hover and focus come next. Hover sits inside `@media (hover: hover)`, so a touch screen, which cannot hover, never gets a stuck hover colour. Every state selector is wrapped in `:where()`, which adds no weight, so your own CSS is never beaten by it.
+> **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it.
+
+## At a glance
+
+| You write | You get | Level |
+| --- | --- | --- |
+| `states: { hover: … }` on a part | [rules for the states Refract knows: hover, focus, disabled, a form field, a place in a list](#core-states) | Start |
+| `states: { busy: [{ aria: "busy" }] }` | [a state of your own that an attribute or a class turns on](#states-of-your-own) | Team |
+| `if: { state: [...] }`, `at`, `has`, `within` | [states together, from a width up, inside and above](#combining-states) | Team |
+| `as`, a core name | [a state that ranks like a core one, a core state with more ways](#rank-and-extend-core-states) | Advanced |
+
+Each section has a small badge for the level it suits; [Which level is mine?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+
+<!-- level: start personas=1 -->
+## Core states
+
+You use the states Refract already has. There is nothing to declare. The other core states are used exactly as `hover` is: `focus`, `active`, `link`, `visited`, `required`, `optional`, `autofill`, `current`, `checked`, `indeterminate`, `selected`, `expanded`, `pressed` and `userInvalid`.
+
+### Make a stronger state win
+
+In the Quick start the hover rule skips a disabled button, because the part styles `disabled`. The states sit in four bands, from the weakest to the strongest: plain conditions of the element, interactive (hover, focus, active), selected (checked, open, pressed) and invalid or disabled. A stronger band beats a weaker one whatever order you write the keys in, so a disabled button stays disabled under the pointer.
+
+The CSS tab of the Quick start shows the button with no state. Hover and focus come next. Hover sits inside `@media (hover: hover)`, so a touch screen, which cannot hover, never gets a stuck hover colour. Every state selector is wrapped in `:where()`, which adds no weight, so your own CSS is never beaten by it.
 
 ```css output
 @media (hover: hover) {
@@ -85,12 +101,7 @@ Disabled comes last, in the strongest band:
 }
 ```
 
-```html
-<button class="acme-button">Save</button>
-<button class="acme-button" disabled>Saving</button>
-```
-
-### A form field's states
+### Style a form field
 
 The same group works on an input and on the box around it. `focusWithin` is true while something inside is focused, so the box can show it.
 
@@ -143,115 +154,7 @@ export default {
 }
 ```
 
-```html
-<div class="acme-field">
-  <input class="acme-input" placeholder="Email" />
-</div>
-```
-
-<!-- level: team personas=3,4 -->
-## Team
-
-You give a state a name your app uses, and say which attribute makes it true.
-
-### A state of your own
-
-A top-level `states` key declares a state by the attribute that turns it on. `aria: "busy"` reads `aria-busy="true"`. Then any part lists it like a core state.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: { brand: "#6d28d9", "brand-dark": "#4c1d95", white: "#ffffff" },
-  layout: { spacing: { base: 4, scale: { xs: 1, md: 4 } } },
-  states: {
-    busy: [{ aria: "busy" }],
-  },
-  components: {
-    button: {
-      element: "button",
-      css: {
-        paddingBlock: ref("layout.spacing.xs"),
-        paddingInline: ref("layout.spacing.md"),
-        background: ref("colors.brand"),
-        color: ref("colors.white"),
-      },
-      states: {
-        hover: { css: { background: ref("colors.brand-dark") } },
-        busy: { css: { cursor: "progress" } },
-      },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-A state of your own sits in the first band, below `hover`, so a hovered busy button still takes the hover colour. To rank it higher, see `as` on the Advanced level.
-
-```css output
-.acme-button:where([aria-busy="true"]) {
-  cursor: progress;
-}
-```
-
-```html
-<button class="acme-button" aria-busy="true">Saving</button>
-```
-
-### Attribute, ARIA and class forms
-
-A state is a list of ways to be true, and any of them turns it on. A way is an `aria` attribute, a `data` attribute or a `class`. An `aria` object gives a value (`{ sort: "ascending" }` reads `aria-sort="ascending"`), and a `data` name reads a `data-` attribute that is present.
-
-```ts theme
-import { ref } from "@refractkit/core";
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  colors: { soft: "#f1f5f9", accent: "#ede9fe", white: "#ffffff" },
-  layout: { spacing: { base: 4, scale: { sm: 2 } } },
-  effects: { opacity: { stale: 0.6 } },
-  states: {
-    // busy is true with aria-busy or with a data-loading attribute
-    busy: [{ aria: "busy" }, { data: "loading" }],
-    ascending: [{ aria: { sort: "ascending" } }],
-    stale: [{ class: "is-stale" }],
-  },
-  components: {
-    "sort-header": {
-      css: { paddingInline: ref("layout.spacing.sm"), background: ref("colors.soft") },
-      states: { ascending: { css: { background: ref("colors.accent") } } },
-    },
-    card: {
-      css: { paddingBlock: ref("layout.spacing.sm"), background: ref("colors.white") },
-      states: {
-        busy: { css: { cursor: "progress" } },
-        stale: { css: { opacity: ref("effects.opacity.stale") } },
-      },
-    },
-  },
-} satisfies RawThemeInput;
-```
-
-```css output
-.acme-sort-header:where([aria-sort="ascending"]) {
-  background: var(--acme-color-accent);
-}
-
-.acme-card:where([aria-busy="true"], [data-loading]) {
-  cursor: progress;
-}
-
-.acme-card:where(.is-stale) {
-  opacity: var(--acme-opacity-stale);
-}
-```
-
-```html
-<div class="acme-card" data-loading>Loading</div>
-<div class="acme-card is-stale">Out of date</div>
-```
-
-### Places in a list
+### Style a place in a list
 
 `first`, `last`, `only`, `odd`, `even` and `empty` are the element's place among its siblings, and `target` is the element a link points at. They are core states too, with no selector to write.
 
@@ -299,7 +202,115 @@ A first row can also be an odd row. Two states of one place that set the same pr
 }
 ```
 
-### Two states together
+`only` and `even` work as `odd` does.
+
+### Style a plain element
+
+`globals.elements.a.states` takes `hover`, `busy` and the rest, and prints a rule on the tag.
+
+<!-- level: team personas=3,4 -->
+## States of your own
+
+You give a state a name your app uses, and say which attribute makes it true.
+
+### Declare a state from an attribute
+
+A top-level `states` key declares a state by the attribute that turns it on. `aria: "busy"` reads `aria-busy="true"`. Then any part lists it like a core state.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#6d28d9", "brand-dark": "#4c1d95", white: "#ffffff" },
+  layout: { spacing: { base: 4, scale: { xs: 1, md: 4 } } },
+  states: {
+    busy: [{ aria: "busy" }],
+  },
+  components: {
+    button: {
+      element: "button",
+      css: {
+        paddingBlock: ref("layout.spacing.xs"),
+        paddingInline: ref("layout.spacing.md"),
+        background: ref("colors.brand"),
+        color: ref("colors.white"),
+      },
+      states: {
+        hover: { css: { background: ref("colors.brand-dark") } },
+        busy: { css: { cursor: "progress" } },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+A state of your own sits in the first band, below `hover`, so a hovered busy button still takes the hover colour. To rank it higher, see [Rank a state like a core one](#rank-a-state-like-a-core-one).
+
+```css output
+.acme-button:where([aria-busy="true"]) {
+  cursor: progress;
+}
+```
+
+### Write a state as an attribute, an ARIA value or a class
+
+A state is a list of ways to be true, and any of them turns it on. A way is an `aria` attribute, a `data` attribute or a `class`. An `aria` object gives a value (`{ sort: "ascending" }` reads `aria-sort="ascending"`), and a `data` name reads a `data-` attribute that is present.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { soft: "#f1f5f9", accent: "#ede9fe", white: "#ffffff" },
+  layout: { spacing: { base: 4, scale: { sm: 2 } } },
+  effects: { opacity: { stale: 0.6 } },
+  states: {
+    // busy is true with aria-busy or with a data-loading attribute
+    busy: [{ aria: "busy" }, { data: "loading" }],
+    ascending: [{ aria: { sort: "ascending" } }],
+    stale: [{ class: "is-stale" }],
+  },
+  components: {
+    "sort-header": {
+      css: { paddingInline: ref("layout.spacing.sm"), background: ref("colors.soft") },
+      states: { ascending: { css: { background: ref("colors.accent") } } },
+    },
+    card: {
+      css: { paddingBlock: ref("layout.spacing.sm"), background: ref("colors.white") },
+      states: {
+        busy: { css: { cursor: "progress" } },
+        stale: { css: { opacity: ref("effects.opacity.stale") } },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+.acme-sort-header:where([aria-sort="ascending"]) {
+  background: var(--acme-color-accent);
+}
+
+.acme-card:where([aria-busy="true"], [data-loading]) {
+  cursor: progress;
+}
+
+.acme-card:where(.is-stale) {
+  opacity: var(--acme-opacity-stale);
+}
+```
+
+A [child theme](child-themes.md) can add a way to a state, `busy: [{ data: "working" }]`, or remove one, `busy: [{ data: "loading", remove: true }]`. A condition may also read an attribute with no state declared: `if: { aria: "haspopup" }` or `if: { data: "pinned" }`.
+
+[DTCG import and export](../adapters/dtcg/export.md) keeps a declared state in the profile, with the rest of the registry (the adapter written as `{ use: "dtcg", profile: true }`). A state prints a selector and no variable, so there is nothing of it for your app's CSS to override: a state is changed in the theme, or by a [child theme](child-themes.md).
+
+> **Not built yet:** State prefixes on a utility (`utilities: { colors: { states: ["hover", "busy"] } }`); the build warns and skips the `utilities` key.
+
+<!-- level: team personas=3,4 -->
+## Combining states
+
+### Style two states together
 
 A `when` entry with `if: { state: [...] }` is true when all the states hold: a busy button that is also hovered. Write `{ any: [...] }` for a rule that is true when one of them holds.
 
@@ -355,7 +366,7 @@ Then the one that needs either, as one rule for each state:
 }
 ```
 
-### A state at a width
+### Style a state from a width up
 
 Add `at` to the condition and the rule prints inside the media query of that [breakpoint](breakpoints.md).
 
@@ -389,7 +400,7 @@ export default {
 }
 ```
 
-### A state of a part inside or above
+### React to a state inside or above
 
 `has` reads a state of a part inside this one, and `within` reads a state of a part this one sits in. The form dims while something in it is busy, and the card's footer dims while the card is.
 
@@ -435,11 +446,11 @@ export default {
 ```
 
 <!-- level: advanced personas=5,6 -->
-## Advanced
+## Rank and extend core states
 
 You decide how a state ranks, and what a core state matches.
 
-### A state in a core state's place
+### Rank a state like a core one
 
 `as` makes a state of your own take the place of a core one. Its rule sits in that state's band, so it ranks as that state does. A library's own attribute for the item the keyboard is on, or the one that is picked, can then rank like `focusVisible` and `selected`, not like a state with no place.
 
@@ -488,7 +499,7 @@ export default {
 }
 ```
 
-### A core state with more ways
+### Add a way to a core state
 
 Declaring a core state's name adds your way to what it already matches. `open` matches `[open]` and `:popover-open`; here it also matches a `data-state` attribute, so a library that writes `data-state="open"` works with no part of yours changing.
 
@@ -514,14 +525,53 @@ export default {
 }
 ```
 
-Moving from a design tool or another system? [DTCG import and export](../adapters/dtcg/export.md) keeps a declared state in the profile, with the rest of the registry (the adapter written as `{ use: "dtcg", profile: true }`). A [child theme](child-themes.md) can add a way to a state or remove one. A state prints a selector and no variable, so there is nothing of it for your app's CSS to override: a state is changed in the theme.
+## Common mistakes
 
-## More
+The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
 
-What this page leaves out:
+### A state name with a dash
 
-- The rest of the core states: `only`, `even`, `link`, `visited`, `required`, `optional`, `autofill`, `focus`, `active`, `current`, `checked`, `indeterminate`, `selected`, `expanded`, `pressed` and `userInvalid`. They are used exactly as `hover` is.
-- A condition on an attribute with no state declared, `if: { aria: "haspopup" }` or `if: { data: "pinned" }`.
-- States on a plain element: `globals.elements.a.states` takes `hover`, `busy` and the rest, and prints a rule on the tag.
-- Not built in this release: state prefixes on a utility (`utilities: { colors: { states: ["hover", "busy"] } }`); the build warns and skips the `utilities` key.
-- A child theme that adds a way to a state, `busy: [{ data: "working" }]`, or removes one, `busy: [{ data: "loading", remove: true }]`.
+```ts theme fails
+export default {
+  components: { button: { element: "button", states: { "focus-visible": { css: { outlineWidth: 2 } } } } },
+};
+```
+
+```txt
+theme.ts: error[condition.one-spelling] components.button.states.focus-visible: state names are camelCase: "focus-visible"; write "focusVisible"
+```
+
+### Two states of one place that set one property
+
+```ts theme fails
+export default {
+  components: { row: { css: { padding: 0 }, states: { first: { css: { padding: 4 } }, odd: { css: { padding: 8 } } } } },
+};
+```
+
+```txt
+theme.ts: error[cascade.overlap] components.row.states.odd: odd and first (components.row.states.first) both set padding on row.root to different values, and neither sorts after the other; add the entry first:odd setting padding, or set padding in only one of them (also: components.row.states.first)
+```
+
+### A state that is not declared
+
+```ts theme fails
+export default {
+  components: { button: { element: "button", states: { busy: { css: { cursor: "progress" } } } } },
+};
+```
+
+```txt
+theme.ts: error[ref.unknown-state] components.button.states.busy: unknown state "busy"; this theme's aliases: none; core states: "first", "last", "only", "odd", "even", "empty", "link", "visited", "target", "placeholderShown", "required", "optional", "autofill", "hover", "focus", "focusVisible", "focusWithin", "active", "current", "checked", "indeterminate", "selected", "expanded", "open", "pressed", "invalid", "userInvalid", "readOnly", "disabled"
+```
+
+## Next steps
+
+- [Components](components.md): Put states beside axes and parts in one component.
+- [Presets](presets.md): Give a library's own state, such as an open menu item, a name and a rank.
+- [Breakpoints](breakpoints.md): Change a state's rule from a width up.
+- [Modes](modes.md): Switch a whole set of values, where a state changes one part.
+
+### Reference
+
+- [Glossary](../start/glossary.md): State and the other words this page uses.
