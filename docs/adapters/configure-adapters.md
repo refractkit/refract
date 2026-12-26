@@ -27,15 +27,22 @@ An entry is a short name (`"css"`), a package or a path, or an object with optio
 | `use` | Loads |
 | --- | --- |
 | `"css"`, `"json"`, `"dtcg"` | the first-party package of that name: `@refractkit/css`, `@refractkit/json`, `@refractkit/dtcg` |
-| a package name, written `@scope/name` or as a name with a dash, such as `"@acme/refract-less"` or `"acme-plain"` (a bare `"plain"` is refused: `shape.pattern`) | that installed package: its default export, else the export that is the `use` string in camel case (`acme-plain` reads `acmePlain`; a `plain` export is not read), so export the adapter as the default |
+| a package name, such as `"@acme/refract-less"` or `"acme-plain"` | that installed package: its default export |
 | a path, such as `"./adapters/plain.ts"` | that file, relative to the project: its default export |
+
+<a id="rule-install-export"></a>
+A package name is `@scope/name` or a name with a dash; a bare `"plain"` is refused with `shape.pattern`. Export the adapter as the default: a named export is read only when it is the `use` string in camel case (`acme-plain` reads `acmePlain`; an export named `plain` is not read).
 
 <a id="rule-install-config"></a>
 In `refract.config.ts` write a name, a package or a path, with the instance's options beside it. The config is plain data, so it holds no adapter object.
 
 <a id="rule-install-not-installed"></a>
 A `use` that is not installed fails that adapter instance alone, with `adapter.not-installed` naming the package to
-install; the other instances still print and the build exits 1. The same message is given for a package that is installed but has neither a default export nor the camel-case export, and for a path with no file; the message then still says "not installed" and gives an `npm install` line, so look at the export (pending: the message is to say which export it looked for). A package that throws while it loads is `adapter.failed`.
+install; the other instances still print and the build exits 1. The same message is given for a package that is installed but has neither a default export nor the camel-case export, and for a path with no file; the message then still says "not installed" and gives an `npm install` line, so look at the export.
+
+> **Not built yet:** a message that says which export it looked for; today the text is the one above.
+
+A package that throws while it loads is `adapter.failed`.
 
 ## Give an instance options
 
@@ -58,13 +65,7 @@ The Quick start config is such a pair: `lite` prints into `refract/lite/`.
 <a id="rule-adapters-where"></a>
 The first CSS or JSON instance prints at the top of the folder, a second CSS instance in the folder of its `name` (`refract/lite/`), and the DTCG adapter in `dtcg/` (or the folder of its `name`). `out` puts an instance under that folder instead: for CSS it moves `theme.css`, `css-data.json` and `fonts.css` (the helpers stay at the top), for JSON the file, for DTCG the whole set. The trees, for one instance each:
 
-| The instance | Writes |
-| --- | --- |
-| `{ use: "css", out: "web" }` | `refract/web/theme.css`, `refract/web/css-data.json`, `refract/web/fonts.css`; `refract/index.js` stays |
-| `{ use: "json", out: "data" }` | `refract/data/theme.json` |
-| `{ use: "dtcg", out: "tok" }` | `refract/tok/dtcg/resolver.json`, `tokens.json` and the mode files |
-| `{ use: "dtcg", name: "figma" }` | `refract/figma/resolver.json` … |
-| `{ use: "dtcg", name: "figma", out: "tok" }` | `refract/tok/figma/resolver.json` … |
+For example `{ use: "css", out: "web" }` writes `refract/web/theme.css` and `refract/web/css-data.json` (and `fonts.css` with font faces; `refract/index.js` stays), `{ use: "json", out: "data" }` writes `refract/data/theme.json`, `{ use: "dtcg", out: "tok" }` writes `refract/tok/dtcg/`, and a DTCG instance with `name: "figma"` writes `refract/figma/` (`refract/tok/figma/` with that `out`).
 
 <a id="rule-instances-isolation"></a>
 Two instances writing one file, or one writing under another's folder, fail the later instance with
@@ -89,12 +90,9 @@ export default {
 } satisfies RefractConfig;
 ```
 
-```txt
-refract/theme.css, refract/theme.json, refract/manifest.json …
-refract-admin/theme.css, refract-admin/manifest.json …
-```
+The build writes `refract/theme.css` and `refract/theme.json` for `main`, and `refract-admin/theme.css` for `admin`.
 
-An instance that names a theme with no folder of its own (a `themes` entry with no `out`) is not built: the build warns with `build.not-yet`, "give the theme an out, or remove the instance for now". A name that is no entry is `config.unknown-theme`.
+An instance for a theme with no folder of its own (no `out`) is not built: `build.not-yet` says to give the theme an `out`.
 
 ## Leave out what an adapter cannot print: `skip`
 
@@ -109,37 +107,14 @@ export default {
 } satisfies RefractConfig;
 ```
 
-```txt
-note[adapter.skipped] adapters[0]: the instance css leaves out what its skip names: 2 rules (axis); nothing to do: it is the gap skip accepts; remove an entry to print it (also: components.button.axes.kind.solid, components.button.axes.kind.soft)
-```
+The build notes what it left out with `adapter.skipped` (`2 rules (axis)`).
 
-A name the adapter does print is a warning, because tokens that other tokens read would dangle (`skip: ["shadow"]` on the CSS adapter):
-
-```txt
-warning[adapter.skip-supported] adapters[0]: the instance css skips shadow, which the adapter prints: its shadow tokens are left out and anything that references them dangles; remove shadow from skip, or leave it if the gap is intended
-```
-
-and a name that is no kind, condition or feature is the error `adapter.skip-unknown`, which lists the names. The JSON adapter takes `skip: ["rules"]` to print tokens only.
+A name the adapter does print is the warning `adapter.skip-supported` (tokens that other tokens read would dangle), and a name that is no kind, condition or feature is the error `adapter.skip-unknown`, which lists the names. `skip: ["rules"]` on the JSON adapter prints tokens only.
 
 ## Messages
 
 <a id="rule-adapters-messages"></a>
-The messages the `adapters` list gives, each linked to [Messages](../reference/messages.md).
-
-| Code | Level | When | What to do |
-| --- | --- | --- | --- |
-| [`adapter.not-installed`](../reference/messages.md#adapter.not-installed) | error | `use` names a package or path that cannot be loaded | install it, or fix the export (above) |
-| [`adapter.failed`](../reference/messages.md#adapter.failed) | error | an adapter threw, or returned a bad file path | read the message; the other instances still print |
-| [`adapter.capability`](../reference/messages.md#adapter.capability) | error | the theme has a kind or feature the adapter does not print | use an adapter that prints it, or [`skip`](#rule-adapters-skip) it |
-| [`adapter.skipped`](../reference/messages.md#adapter.skipped) | note | `skip` left something out | nothing to do |
-| [`adapter.skip-supported`](../reference/messages.md#adapter.skip-supported) | warning | `skip` names a kind the adapter does print | remove the entry, or keep it if the gap is meant |
-| [`adapter.skip-unknown`](../reference/messages.md#adapter.skip-unknown) | error | `skip` names something that is no kind, condition or feature | use one of the names in the message |
-| [`adapter.unknowable`](../reference/messages.md#adapter.unknowable) | warning | a token over `{ var }` or `{ external }` has a value the build cannot know, so a token adapter leaves it out | write a literal or a derivation of known values, or `skip` the kind |
-| [`config.adapter-option`](../reference/messages.md#config.adapter-option) | error | an option the built adapter does not take | use a key from the list in the message |
-| [`config.adapter-unchecked`](../reference/messages.md#config.adapter-unchecked) | note | the options of an adapter of your own are not checked | expected: see [the contract](custom/contract.md#rule-spec-options) |
-| [`config.shared-output`](../reference/messages.md#config.shared-output) | error | two instances write one file | give each its own `name` or `out` |
-| [`config.unknown-theme`](../reference/messages.md#config.unknown-theme) | error | an instance's `theme` names no entry | use a name from the message |
-| [`name.clash`](../reference/messages.md#name.clash), [`name.reserved`](../reference/messages.md#name.reserved) | error | a name used twice, or one the output already has | give the instance another `name` |
+The `adapters` list gives the `adapter.*` messages (an instance that cannot load, print or print everything, and what `skip` left out; [`adapter.unknowable`](../reference/messages.md#adapter.unknowable) when a token over `{ var }` or `{ external }` has a value the build cannot know), the `config.*` ones for options, themes and shared files, and `name.clash` and `name.reserved`. [Messages](../reference/messages.md) explains each and what to do; a capability gap is answered by [`skip`](#rule-adapters-skip) or another adapter.
 
 ## Common mistakes
 

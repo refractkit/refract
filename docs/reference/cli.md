@@ -89,9 +89,9 @@ a `cli.usage` error that names the package. An unknown command names the package
 Not in 0.2.0: the commands `lint`, `diff`, `names`, `add`, `requires`, `skills` and `serve`, the MCP server, `init
 --from` and `init --commit`, the adapters `scss`, `styled-components`, `react-native`, `swift` and `kotlin`, and the
 theme and config keys `utilities`, `presets`, `fluid`, `root: ":host"`, the `shadow` option, `budget.classAtoms`,
-`sourceMap`, `values: "baked"` and `strategy: "atomic"` ([the values of these keys](values.md#values-strategy)). A key not built yet is skipped with a warning that names it
+`sourceMap` and `strategy: "atomic"` ([the values of these keys](values.md#values-strategy)). A key not built yet is skipped with a warning that names it
 ([`--strict`](#rule-check-strict) makes that warning an error). A command in that list is a usage error (exit 2) that says
-"`refract lint` is not in 0.2.0: it arrives in a later release of `@refractkit/tools`"; no package runs it yet, so there is nothing to install. ([Values](../reference/values.md#values-adapters-values))
+"`refract lint` is not in 0.2.0: it arrives in a later release of `@refractkit/tools`"; no package runs it yet, so there is nothing to install. The adapter option `values: "baked"` ([its word](values.md#values-adapters-values); the generated text there says "warns and skips", which today is wrong) is the exception to the skipped-with-a-warning rule: it fails its instance with `adapter.not-yet` and the build exits 1 (remove the option).
 
 ## Flags at a glance
 

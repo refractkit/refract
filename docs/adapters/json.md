@@ -59,7 +59,7 @@ A token prints its default value and nothing else, in the shapes of DTCG 2025.10
 (The file itself is indented one value to a line; the lists are folded here.)
 
 <a id="rule-json-unknown"></a>
-A token whose value the build cannot know (written `{ var }` or `{ external }`) has no value to print. It prints `{ "unknown": "var" }` (or `"external"`, or `"keyword"`) in place of `value`, and the build warns with `adapter.unknowable` naming the token and the instance. A theme that reads a variable owned by another system gets these; `skip` the kind to silence the warning.
+A token whose value the build cannot know (written `{ var }` or `{ external }`) has no value to print. It prints `{ "unknown": "var" }` (or `"external"`, or `"keyword"`) in place of `value`, and the build warns with `adapter.unknowable` naming the token and the instance. A theme that reads a variable owned by another system gets these. To silence the warning, set `messages: { "adapter.unknowable": "off" }` in the config ([Config](../reference/config.md#rule-config-messages)) or write a literal; `skip` is not a way to quiet it, because it leaves out every token of the kind, the known ones too.
 
 <a id="rule-json-brand-mode"></a>
 A brand that switches like a mode (the default) is a mode named `brand`, with the values `default` and the brand names, so with `modes: true` a token a brand changes lists its value per brand:
@@ -94,7 +94,7 @@ console.log(tokenAt("colors.surface").hex); // "#ffffff", the default
 With `modes: true`, the surface of the Quick start theme (`["#ffffff", "#0e1117"]`) is `{ "value": { …"#ffffff" }, "values": [{ "value": { …"#0e1117" }, "in": [{ "theme": "dark" }] }] }`. The default of each mode is in `modes.<name>.default`. A colour is `{ colorSpace, components, alpha, hex }`, a length `{ value, unit }`; a native app takes `hex` or `components` and the number of `unit`.
 
 <a id="rule-json-rules"></a>
-`rules` is for a tool that wants the styles as data. It holds each owner (`components.button`), its parts, and for each part its rules in cascade order: the condition (`{}` for the base, `{ "axis": { "kind": "soft" } }`), its `band` and `order`, and the declarations, each with the property, the value (a literal, or `{ "ref": "layout.spacing.sm" }` for a token) and the `source` path in your theme:
+`rules` is for a tool that wants the styles as data. This sample is the `button` of [the CLI page](../reference/cli.md) (written with `css` and `ref()`). It holds each owner (`components.button`), its parts, and for each part its rules in cascade order: the condition (`{}` for the base, `{ "axis": { "kind": "soft" } }`), its `band` and `order`, and the declarations, each with the property, the value (a literal, or `{ "ref": "layout.spacing.sm" }` for a token) and the `source` path in your theme:
 
 ```json
 "rules": {
@@ -118,9 +118,9 @@ With `modes: true`, the surface of the Quick start theme (`["#ffffff", "#0e1117"
 ### What is not in the file yet
 
 <a id="rule-json-not-yet"></a>
-- A responsive value is printed as its base only: a token written `{ base: 16, at: { md: 24 } }` prints `16` and no value for `md`, with no message (pending: the adapter is to print them, or warn).
-- A value the build cannot know prints `{ "unknown": … }` (above).
-- `minify` and `banner` change nothing: the file is always indented and JSON has no comments.
+> **Not built yet:** responsive values. A token written `{ base: 16, at: { md: 24 } }` prints `16` and no value for `md`, with no message; the file holds the base only.
+
+`minify` and `banner` change nothing: the file is always indented and JSON has no comments.
 
 ## Options
 

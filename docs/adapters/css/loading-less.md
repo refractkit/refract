@@ -1,6 +1,6 @@
 # CSS: Loading less
 
-By default the adapter prints the theme into `theme.css` and your app loads that one file. This page loads less of it: a file per component, the font faces on their own, and a plain page with no bundler. Use it when the stylesheet is bigger than a page needs, or when your app has no bundler to import it. Three more ways to ship less are on [Options](options.md): [print fewer tokens](#print-fewer-tokens), [`minify`](options.md#print-the-theme-twice) (3.0 kB to 2.6 kB for the button theme of Start) and [`derivations: false`](options.md#derivations) (about 20 kB of JavaScript, if you never call `retheme`).
+By default the adapter prints the theme into `theme.css` and your app loads that one file. This page loads less of it: a file per component, the font faces on their own, and a plain page with no bundler. Use it when the stylesheet is bigger than a page needs, or when your app has no bundler to import it. Three more ways: [print fewer tokens](#print-fewer-tokens) (below), and on [Options](options.md) [`minify`](options.md#print-the-theme-twice) (3.0 kB to 2.6 kB for the button theme of Start) and [`derivations: false`](options.md#derivations) (about 20 kB of JavaScript, if you never call `retheme`).
 
 ## Quick start
 
@@ -42,7 +42,7 @@ tokens: 4 of 18 printed (14 unread; content scan: walk, 3 files; tokens: "all" k
 Three settings change it ([Values](../../reference/values.md#values-adapters-tokens) has the words `tokens` takes):
 
 - `content: []` in the config turns the scan off, and every token prints. So does a project the scan found no file in. `content: ["./src/**/*.css"]` names the files to read instead of the whole project.
-- `tokens: "all"` on the instance prints every token, whatever is read. It is the default with `package` or `link`, which print for apps you do not see ([Ship the output as a package](../every-build.md#ship-the-output-as-a-package)).
+- `tokens: "all"` on the instance prints every token, whatever is read. It is the default with `package` or `link`, which print for apps you do not see ([Ship the output as a package](../ship-a-package.md)).
 - `tokens: { keep: ["colors.text", "layout.spacing.*"] }` keeps those paths or globs on top of the used ones.
 
 ```ts config
@@ -54,7 +54,7 @@ export default {
 ```
 
 <a id="rule-css-trim-run-time"></a>
-> **Note:** the scan reads text, so it cannot see a variable name that is put together at run time, comes from a CMS or is read by another package. `refract check --list=trimmed` names every token a build left out; keep the ones you need with `keep`, or print them all with `tokens: "all"`. [`manifest.json`](../every-build.md#rule-manifest-tokens) still lists a token the trim left out, with its variable name, though `theme.css` has no declaration of it; a script that reads a variable through the manifest must keep it (pending: the manifest is to follow the trim in a later release).
+> **Note:** the scan reads text, so it cannot see a variable name that is put together at run time, comes from a CMS or is read by another package. `refract check --list=trimmed` names every token a build left out; keep the ones you need with `keep`, or print them all with `tokens: "all"`. [`manifest.json`](../every-build.md#rule-manifest-tokens) still lists a token the trim left out, with its variable name, though `theme.css` has no declaration of it; a script that reads a variable through the manifest must keep it.
 
 ## Load the fonts
 
@@ -103,7 +103,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <head>
         {manifest.fonts.map((f) => (
-          <link key={f.href} rel="preload" href={f.href} as="font" type={f.type} crossOrigin="anonymous" />
+          <link key={f.href} rel="preload" href={f.href} as="font" type={f.type} crossOrigin={f.crossorigin} />
         ))}
       </head>
       <body>{children}</body>

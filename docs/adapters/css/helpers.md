@@ -249,12 +249,37 @@ export const html = paint.serverAttribute("dark");
 data-acme-theme="dark"
 ```
 
+In React and Next.js a string cannot go into `<head>`, so use the parts: `script` (the source with no tags) and `attribute` (the name). In the root layout, a server component, with the choice read from a cookie:
+
+<!-- docs-check: skip a Next.js root layout; the docs check does not resolve next or the @refractkit/css subpath -->
+```tsx
+import { cookies, headers } from "next/headers";
+import { firstPaint } from "@refractkit/css/first-paint";
+
+const paint = firstPaint({ prefix: "acme", values: ["light", "dark"] });
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const choice = (await cookies()).get("acme-theme")?.value;
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  return (
+    <html lang="en" {...(choice === "light" || choice === "dark" ? { [paint.attribute]: choice } : {})}>
+      <head>
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: paint.script }} />
+      </head>
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+The script writes `data-acme-theme` from `localStorage` before the first paint; the attribute on `<html>` is the server's answer when a cookie knows the choice. A page with no server uses the script alone.
+
 | `firstPaint` takes | |
 | --- | --- |
 | `values` | the values the mode has, as the manifest lists them; a stored value outside the list is ignored, and `serverAttribute` throws on one |
 | `prefix` | the theme's prefix; `""` writes `data-theme` |
 | `mode` | the mode the visitor chooses, `theme` by default |
-| `storageKey` | the `localStorage` key, `<prefix>-<mode>` by default (`acme-theme`) |
+| `storageKey` | the `localStorage` key, `<prefix>-<mode>` by default (`acme-theme`; `refract-<mode>` with an empty prefix) |
 | `nonce` | a CSP nonce, written into `scriptTag`; leave it out without a CSP |
 
 It returns `attribute`, `script` (the source with no tags, for a file or a hash-based CSP), `scriptTag` and `serverAttribute(value)`, which gives an empty string for `undefined` (the system choice). Your switch must write the same storage key; the three-way switch (light, dark, system) is in [Modes: a switch in your app](../../theme/modes.md#a-switch-in-your-app). A brand set at build time, with no script, is in [Brands](../../theme/brands.md#set-a-brand-from-your-app). What the attribute does in the CSS is in [the mode switches](your-css.md#the-mode-switches).

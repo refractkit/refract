@@ -47,7 +47,9 @@ These are optional:
 | `options` | reserved for the options schema the build would check an instance's options with; see [below](#rule-spec-options) |
 
 <a id="rule-spec-options"></a>
-`options` is in the public type, but 0.2.0 has no public builder for the schema it takes, so an adapter of your own leaves it out. The build then notes `config.adapter-unchecked` twice per build (once at the config, once at the theme): "the adapter gave no options schema, so its options are not checked". The notes are expected, and an option of yours is read from `ctx.options` as written (pending: the note's advice to "give defineAdapter an options schema" is to change). `defaults` still lists your options' defaults in the manifest.
+`options` is in the public type, but there is no public builder for the schema it takes, so an adapter of your own leaves it out. The build then notes `config.adapter-unchecked` twice per build, "the adapter gave no options schema, so its options are not checked": the notes are expected, and an option of yours is read from `ctx.options` as written. `defaults` still lists your options' defaults in the manifest.
+
+> **Not built yet:** a way to give `defineAdapter` an options schema. The note's advice to "give defineAdapter an options schema" cannot be followed today; a later release changes the message.
 
 An adapter that declares them shows them in `manifest.json`: [`exports`, `defaults` and `contract` in the `outputs` entry](../every-build.md#rule-manifest-outputs-example). `floor(files)` returns `{ chrome, safari, firefox, by, features }` (the lowest version of each browser, the feature that sets it and every feature found), and the build summary prints it as the CSS adapter's does; a `floor` that throws or returns a bad shape gives the warning `build.floor-failed` and the summary has no floor line.
 
@@ -171,17 +173,52 @@ button.root {"axis":{"kind":"solid"}}: 2 declarations
 ```
 
 <a id="rule-model-shape"></a>
-A model has five keys: `version`, `context`, `tokens`, `rules` and `derivations`. `context` is the registry (`breakpoints`, `containers`, `modes`, `vocabulary`, `kinds`, `axes`, `fontFaces`, `rootSize`, `queryUnit`); `tokens` the token entries (`path`, `kind`, `value`, `overrides`, `source`, `rawPath`, `generators`, `reads`, `vary`, `dep`, `form`, `computed`); `rules` the rules (`owner`, `part`, `condition`, `band`, `order`, `tier`, `declarations`, `source`); `derivations` the data `retheme` runs (`seeds`, `tokens`, `resolved`, `ladders`, `scales`, `functions`). Read them through the helpers below; the shape is typed and read-only.
+A model has five keys: `version`, `context`, `tokens`, `rules` and `derivations`. `context` is the registry (`breakpoints`, `containers`, `modes`, `vocabulary`, `kinds`, `axes`, `fontFaces`, `rootSize`, `queryUnit`); `derivations` is the data `retheme` runs (`seeds`, `tokens`, `resolved`, `ladders`, `scales`, `functions`). A token has `path`, `kind`, `value`, `computed`, `overrides`, `reads`, `vary`, `dep`, `cells`, `form`, `unit`, `live`, `description`, `extensions`, `generators`, `source` and `rawPath`. All of it is read-only, and experimental until the freeze like the rest of the contract.
+
+<a id="rule-model-rules"></a>
+A rule has an `owner`, an optional `part`, a `condition`, a `band`, an `order`, a `tier` and its `declarations`. The shapes you meet when you print one:
+
+- `owner` is an object, `{ kind: "part" | "mixin" | "global" | "structural", path }`, such as `{ kind: "part", path: "components.button" }`; with `part` (`root`) it names the part.
+- A declaration is `{ property, value, source }`: the property as written in the theme (`paddingBlock`), its `source` path in the theme, and `value`, an expression node.
+- An expression node has a `kind`: `literal` (`value`, a typed value), `ref` (`path` of a token), `local` (`path` of a component variable), `external` (`name`), `var` (`name`, optional `fallback`), `derive` (`fn`, `args`, optional `params`) and `struct` (`valueKind`, `layers`, each field an expression).
+
+An adapter that prints rules takes `core.compose(model)` (the rules with each part's `use` folded in), orders them by `core.cascadeKey` and names each condition with `core.conditionOf`. This one writes the first declaration of every rule, in the order a stylesheet would print them:
+
+```ts
+import { FIRST_PARTY_KINDS, defineAdapter } from "@refractkit/core/adapter";
+
+export default defineAdapter({
+  name: "rules",
+  capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers", rules: true, pseudoElements: false, utilities: false },
+  print(model, core) {
+    const cmp = (a: readonly number[], b: readonly number[]) => {
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
+      return 0;
+    };
+    const rules = [...core.compose(model)].sort((a, b) => cmp(core.cascadeKey(model, a), core.cascadeKey(model, b)));
+    const lines = rules.map((r) => `${JSON.stringify(r.owner)}.${r.part} [${core.conditionOf(model, r).key}] ${r.band} ${JSON.stringify(r.declarations[0])}`);
+    return [{ path: "rules.txt", contents: `${lines.join("\n")}\n` }];
+  },
+});
+```
+
+For the theme of the [CLI page](../../reference/cli.md) it writes `rules.txt` (the lines are long; each is one rule):
+
+```txt
+{"kind":"part","path":"components.button"}.root [base] base {"property":"paddingBlock","value":{"kind":"ref","path":"layout.spacing.sm"},"source":"components.button.css.paddingBlock"}
+{"kind":"part","path":"components.button"}.root [kind=soft] base {"property":"background","value":{"kind":"ref","path":"colors.surface"},"source":"components.button.axes.kind.soft.css.background"}
+{"kind":"part","path":"components.button"}.root [kind=solid] base {"property":"background","value":{"kind":"ref","path":"colors.brand"},"source":"components.button.axes.kind.solid.css.background"}
+```
 
 <a id="rule-core-members"></a>
-`core` has 38 members. Tier 1 is what a token adapter needs; tier 2 what an adapter that prints rules adds. Members marked experimental follow the contract's freeze rule.
+`core` has 38 members. Tier 1 is what a token adapter needs; tier 2 what an adapter that prints rules adds. 
 
 | Member | Returns | Tier |
 | --- | --- | --- |
 | `values(model)` | one entry per token: path, value, per-mode values, aliases, derivation | 1 |
 | `valueAt(model, path, modes?)`, `entryAt(model, path, modes?)` | a token's value, or its whole entry, in any combination of modes | 1 |
 | `spell(value, form)` | a colour as `"hex"`, `"rgb"` or `"oklch"` | 1 |
-| `tokenInfo(model, path)` | a token for a tool: source, values per combination, reads, dependents | 1 (experimental) |
+| `tokenInfo(model, path)` | a token for a tool: source, values per combination, reads, dependents | 1 |
 | `parts(model)` | every part, qualified (`button.root`) | 2 |
 | `entries(model, part)` | a part's ordered entries, for an adapter with no cascade | 2 |
 | `resolve(model, part, context?)`, `contexts(model, part)` | the winners in a context; every context the part tells apart | 2 |
@@ -206,7 +243,7 @@ The naming helpers return the build's own spelling, so two adapters agree:
 | `componentVarName(component, name)`, `mixinVarName(mixin, name)`, `partVarName(component, part, property)` | a component's own variable, a mixin's, a part's |
 | `keyframesName(name)`, `containerAnchorName(name)` | a keyframes name, a container's anchor class |
 
-`./adapter` also exports these values besides `defineAdapter`, the type guards and `FIRST_PARTY_KINDS`: `BANDS` (the cascade bands in order), `CORE_STATE_MEMBERS` (the core states with their selectors), `layerNames(depth?)` (the cascade layer names in order), `boundPx(bound, context)` (a width or a breakpoint name in px) and `rangePx(range, context)` (a breakpoint range as the px interval it covers), and the naming helpers above as plain functions. The last three are experimental.
+`./adapter` also exports these values besides `defineAdapter`, the type guards and `FIRST_PARTY_KINDS`: `BANDS` (the cascade bands in order), `CORE_STATE_MEMBERS` (the core states with their selectors), `layerNames(depth?)` (the cascade layer names in order), `boundPx(bound, context)` (a width or a breakpoint name in px) and `rangePx(range, context)` (a breakpoint range as the px interval it covers), and 14 of the 17 naming helpers as plain functions (`variableName`, `padName` and `pxSeedName` are on `core` only).
 
 <a id="rule-package-exports"></a>
 The first-party packages' own exports are not part of the contract: `@refractkit/css` exports `floorOf`, `FLOOR_FEATURES`, `layerStatement`, `selector`, `fontsFile`, `forcedColorsFixes` and more, and `@refractkit/dtcg` exports `dtcgShape`, `dtcgValue`, `fromDTCGValue` and `DTCG_TYPES`. They are internal until the freeze and can change in a 0.2.x patch; an adapter of yours reads the model through `core`.
