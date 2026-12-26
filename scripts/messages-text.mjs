@@ -372,7 +372,7 @@ export const PACKAGE_TEXT = {
   "import.no-base": ["error", "the resolver has no `sets.base`", "pass the resolver Refract's export wrote", "imprun"],
   "import.no-resolver": ["error", "the input has no resolver document", "pass `resolver.json` with its files, or one token file alone", "imprun"],
   "import.no-source": ["warning", "a token sits under an entry the profile carries (a generator's group), which is rebuilt from that entry", "add the value to the raw theme by hand, in the group's entry", "imprun"],
-  "import.no-tokens": ["warning", "no token with a `$value` was found in the files", "pass the DTCG token files (and the resolver that names them)", "impdesign"],
+  "import.no-tokens": ["error", "no token with a `$value` was found in the files", "pass the DTCG token files (and the resolver that names them)", "impdesign"],
   "import.opacity-percent": ["note", "opacities above 1 are read as percentages", "write opacities as 0 to 1", "impdesign"],
   "import.order-ignored": ["note", "the profile's `order` is neither a map nor a list, so keys keep the files' order", "nothing to do unless the order matters", "imprun"],
   "import.pinned": ["note or warning", "an edit was kept in the raw theme (a warning when it replaced what was there)", "the message gives the sentence that undoes it", "imprun"],

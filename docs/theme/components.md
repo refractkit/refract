@@ -108,7 +108,7 @@ A value in `css` takes every form a token value takes ([Anatomy](anatomy.md#the-
 | `gap: local("gap")` | `var(--acme-card-gap)`: a variable of the component, set in `vars` |
 | `content: { literal: '"x"' }` | the text as written |
 
-A property takes one string. Five properties are meant to take a list (`boxShadow`, `textShadow`, `backgroundImage`, `transition`, `animation`), but the CSS adapter does not print a list yet: the rule is dropped with `css.not-yet`, so write one string. The key is camelCase (`paddingTop`, and `WebkitLineClamp` for a vendor prefix), and `"padding-top"` is an error that says so (`name.kebab-property`). A custom property is not a `css` key: declare it under the part's `vars` and read it with `local()` (`name.custom-property`). A variable that holds a bare number and is read by a length needs its unit, `gap: "4px"` (`value.unitless-var`).
+A property takes one string, or a list for the properties that repeat (`boxShadow`, `textShadow`, `backgroundImage`, `transition`, `animation`): `transition: ["color 1s", "opacity 2s"]` prints `transition: color 1s, opacity 2s`. The key is camelCase (`paddingTop`, and `WebkitLineClamp` for a vendor prefix), and `"padding-top"` is an error that says so (`name.kebab-property`). A custom property is not a `css` key: declare it under the part's `vars` and read it with `local()` (`name.custom-property`). A variable that holds a bare number and is read by a length needs its unit, `gap: "4px"` (`value.unitless-var`).
 
 ### Write a component of several parts
 

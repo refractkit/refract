@@ -212,7 +212,7 @@ A theme may be `theme.json`. It holds the same keys with four differences:
 }
 ```
 
-Without `format` the build stops with `shape.missing-key` and `--fix` adds it. The site shows every example in TS, JS and JSON tabs, and [Functions](../reference/functions.md) gives each function's JSON form. Once the schema file ships, a JSON theme is checked as you type through its `$schema` (see [Settings](#settings)).
+Without `format` the build stops with `shape.missing-key` and `--fix` adds it. The site shows every example in TS, JS and JSON tabs, and [Functions](../reference/functions.md) gives each function's JSON form. A JSON theme is checked as you type through its `$schema` (see [Settings](#settings)).
 
 <!-- level: advanced personas=5,6 -->
 ## Settings
@@ -226,10 +226,8 @@ Settings are keys that say how the file is read, not what the design is. `extend
 | `extends` | the parent of a [child theme](child-themes.md), which states only what it changes |
 | `format` | `2`, for a JSON theme |
 | `external` | the prefix of variables another system prints outside this theme, for a value that reads one (`{ external: "colors.surface" }`) |
-| `$schema` | in a JSON theme, the path of the schema your editor checks the theme against, `"$schema": "./node_modules/@refractkit/core/schema/theme.schema.json"`, completing keys and flagging a wrong one before the build does. **Not built yet:** the schema file is not shipped; the build accepts the key today and ignores it |
+| `$schema` | in a JSON theme, the path of the schema your editor checks the theme against, `"$schema": "./node_modules/@refractkit/core/schema/theme.schema.json"`, completing keys and flagging a wrong one before the build does. |
 | `$description`, `$extensions` | notes on the theme, kept in the build's files (below); neither changes the CSS |
-
-<!-- PENDING-287: $schema value and the path of the shipped schema file; confirm after the library step, test in one editor, then drop "Not built yet" here and in "A theme in JSON" -->
 
 ### Add a note to a token
 
