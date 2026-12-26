@@ -39,6 +39,8 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+A theme can be TypeScript, JavaScript or JSON. Every theme example on this site has TS · JS · JSON tabs showing the same theme as `theme.ts`, `theme.js` or `theme.json`; pick the one your project uses, and the choice is kept.
+
 <a id="rule-prefix"></a>
 The prefix comes from the `name` in your app's `package.json` (`acme-web` → `acme`); `init` prints it. Every class,
 attribute and variable starts with it. Each token is already a CSS variable you can use in your own CSS:

@@ -37,6 +37,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { syncTables } from "./config-docs.mjs";
+import { themeForms } from "./theme-forms.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -454,6 +455,31 @@ const buildTheme = (dir) => {
   return { messages: env.messages ?? [], broke: undefined, ok: env.ok };
 };
 
+/**
+ * The JS and JSON forms of a `ts theme` block (the site shows them as tabs beside TS) must build to what the TS form builds: the same
+ * `theme.css` and `manifest.json`. A form that cannot be made, or builds differently, fails at the block's line (kind `forms`).
+ */
+const checkForms = (f, block, id, text, tsDir, tsBuild) => {
+  const sig = (messages) => messages.map((m) => `${m.level} ${m.code} ${m.path ?? ""}`).sort().join("\n");
+  const forms = themeForms(text, PKG);
+  if (forms.json === null && !forms.exempt) return void fail(f, block.line, "forms", `the JSON form cannot be made: ${forms.why}`);
+  if (forms.exempt) skipped.push({ file: rel(f), line: block.line, reason: `no JSON form: ${forms.why}` });
+  const read = (d, n) => (existsSync(join(d, "refract", n)) ? readFileSync(join(d, "refract", n), "utf8") : null);
+  for (const [name, file, body] of [["JS", "theme.js", forms.js], ["JSON", "theme.json", forms.json]]) {
+    if (body === null) continue;
+    const dir = project(`theme-${id}-${name.toLowerCase()}`);
+    writeFileSync(join(dir, "package.json"), '{"name":"acme-web","type":"module"}');
+    writeFileSync(join(dir, file), body);
+    writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ themes: [{ name: "docs", theme: `./${file}` }], adapters: [{ use: "css" }] }));
+    const r = buildTheme(dir);
+    if (r.broke) { fail(f, block.line, "forms", `the ${name} form does not build: ${r.broke}`); continue; }
+    const bad = r.messages.find((m) => m.level === "error");
+    if (r.ok === false || bad) { fail(f, block.line, "forms", `the ${name} form's build fails: ${bad ? `${bad.code}${bad.path ? ` at ${bad.path}` : ""}: ${bad.problem}` : "no output"}`); continue; }
+    if (sig(r.messages) !== sig(tsBuild.messages)) { fail(f, block.line, "forms", `the ${name} form builds with other messages than the TS form (errors, warnings, notes: ${[...new Set([...sig(r.messages).split("\n"), ...sig(tsBuild.messages).split("\n")])].filter((x) => sig(r.messages).split("\n").includes(x) !== sig(tsBuild.messages).split("\n").includes(x)).join("; ")})`); continue; }
+    for (const out of ["theme.css", "manifest.json"]) if (read(dir, out) !== read(tsDir, out)) { fail(f, block.line, "forms", `the ${name} form builds a different ${out} than the TS form`); break; }
+  }
+};
+
 /** The txt block after a `ts theme fails` block must show every error the build printed: code, path, problem and fix (the theme's name is left out). */
 const checkMessage = (f, block, text, errors) => {
   const flat = (t) => t.replace(/\s+/g, " ").replace(/ in [\w-]+:/g, ":");
@@ -674,6 +700,7 @@ for (const f of pages) {
         else pendingFail = { line: block.line, errors };
       } else judge(page, block, r.messages, info.expect, "build");
       lastTheme = existsSync(join(dir, "refract", "manifest.json")) ? { dir, label: `the theme at line ${block.line}` } : null;
+      if (!json && !info.fails && !r.broke) checkForms(f, block, id, text, dir, r);
       page.themeLines = [...(page.themeLines ?? []), block.line];
     } else if (info.lang === "ts" && info.kind === "config") {
       ensureDist();

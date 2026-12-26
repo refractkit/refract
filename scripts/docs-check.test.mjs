@@ -189,6 +189,45 @@ describe("docs:check", () => {
     assert.ok(failureAt(check({ "start/a.md": "# A\n\n" + fence("json theme", "{ nope") }), "docs/start/a.md", 3, "build"));
   });
 
+  it("a ts theme block's JS and JSON forms are built too (a pass lists no failure); an object preset has no JSON form and is listed", () => {
+    const preset = THEME.replace("colors:", 'presets: { radix: { name: "radix", version: "1.0.0", library: { "radix-ui": "^1.4.0" }, states: { open: [{ data: { state: "open" } }] } } },\n  colors:');
+    const r = check({ "start/a.md": "# A\n\n" + fence("ts theme expect=build.not-yet", preset) });
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /docs\/start\/a\.md:3 {2}skipped {2}no JSON form: a preset written as an object/);
+  });
+
+  it("the JS form drops only type syntax; the JSON form is the evaluated theme, format first", async () => {
+    const { toJs, themeForms } = await import(pathToFileURL(join(REPO, "scripts", "theme-forms.mjs")).href);
+    const js = toJs(THEME + "\n");
+    assert.ok(!/import type|satisfies/.test(js), js);
+    assert.ok(js.startsWith('import { ref } from "@refractkit/core";\n\nexport default {'), js);
+    assert.ok(js.trimEnd().endsWith("};"), js);
+    assert.equal(toJs('import type { A } from "x";\nconst a: A = { b: 1 } as const;\nexport default a satisfies A;'), "const a = { b: 1 };\nexport default a;");
+    const { json } = themeForms(THEME, join(REPO, "packages"));
+    assert.ok(json.startsWith('{\n  "format": 2,\n  "colors"'), json);
+    assert.ok(json.includes('"paddingBlock": "{layout.spacing.xs}"'), json); // a bare ref is the string form
+    assert.ok(!json.includes('"ref": "layout.spacing.xs"'), json);
+    const mod = themeForms('import { ref, alpha } from "@refractkit/core";\nexport default { colors: { brand: "#6d28d9", a: alpha("colors.brand", 0.5), b: ref("colors.brand") } };', join(REPO, "packages")).json;
+    assert.match(mod, /"b": "\{colors\.brand\}"/);
+    assert.match(mod, /"ref": "colors\.brand",\n\s+"modifiers": \[\{ "alpha": 0.5 \}\]/); // a derivation keeps the object form
+    // an object with two or more nested values breaks; one with leaves only stays on a line
+    assert.match(themeForms('export default { colors: { brand: { ladder: "#6d28d9" }, surface: ["#ffffff", "#111827"] } };', join(REPO, "packages")).json, /"colors": \{\n {4}"brand": \{ "ladder": "#6d28d9" \},\n {4}"surface": \["#ffffff", "#111827"\]\n {2}\}/);
+  });
+
+  it("a form that builds differently from the TS form fails with kind forms", () => {
+    // the stack names the file the theme runs from: theme.ts for the TS form, theme.js for the JS form
+    const src = THEME.replace('ladder: "#6d28d9"', 'ladder: new Error().stack.includes("theme.ts") ? "#6d28d9" : "#166534"');
+    const r = check({ "start/a.md": "# A\n\n" + fence("ts theme", src) });
+    assert.ok(r.lines.some((l) => l.startsWith("docs/start/a.md:3  forms  ")), r.out);
+    assert.equal(r.code, 1);
+  });
+
+  it("a theme that cannot be written as JSON fails with kind forms, naming the reason", () => {
+    const src = THEME.replace("colors:", "tag: () => 1,\n  colors:");
+    const r = check({ "start/a.md": "# A\n\n" + fence("ts theme", src) });
+    assert.ok(r.lines.some((l) => /^docs\/start\/a\.md:3 {2}forms {2}the JSON form cannot be made: .*function/.test(l)), r.out);
+  });
+
   it("the build is the app acme-web: the prefix is acme", () => {
     const r = check({ "start/a.md": "# A\n\n" + fence("ts theme", THEME) + "\n" + fence("html", '<span class="acme-badge">x</span>') });
     assert.equal(r.code, 0, r.out);
