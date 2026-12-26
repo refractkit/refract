@@ -47,9 +47,9 @@ These are optional:
 | `options` | reserved for the options schema the build would check an instance's options with; see [below](#rule-spec-options) |
 
 <a id="rule-spec-options"></a>
-`options` is in the public type, but there is no public builder for the schema it takes, so an adapter of your own leaves it out. The build then notes `config.adapter-unchecked` twice per build, "the adapter gave no options schema, so its options are not checked": the notes are expected, and an option of yours is read from `ctx.options` as written. `defaults` still lists your options' defaults in the manifest.
+`options` is in the public type, but there is no public builder for the schema it takes, so an adapter of your own leaves it out. The build then notes `config.adapter-unchecked` twice per build ("the adapter gave no options schema, so its options are not checked; check them against the adapter's documentation"): the notes are expected, and an option of yours is read from `ctx.options` as written. `defaults` still lists your options' defaults in the manifest.
 
-> **Not built yet:** a way to give `defineAdapter` an options schema. The note's advice to "give defineAdapter an options schema" cannot be followed today; a later release changes the message.
+> **Not built yet:** a way to give `defineAdapter` an options schema.
 
 An adapter that declares them shows them in `manifest.json`: [`exports`, `defaults` and `contract` in the `outputs` entry](../every-build.md#rule-manifest-outputs-example). `floor(files)` returns `{ chrome, safari, firefox, by, features }` (the lowest version of each browser, the feature that sets it and every feature found), and the build summary prints it as the CSS adapter's does; a `floor` that throws or returns a bad shape gives the warning `build.floor-failed` and the summary has no floor line.
 

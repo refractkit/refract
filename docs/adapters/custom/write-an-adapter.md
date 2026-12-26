@@ -75,7 +75,7 @@ layout.spacing.sm = 8px
 layout.spacing.md = 16px
 ```
 
-The build prints two notes that it cannot check the options of an adapter of your own (`config.adapter-unchecked`, one from the config and one from the adapter, which gave no options schema). They are notes, not errors, and 0.2.0 has no public options schema to silence them with.
+The build prints two notes that it cannot check the options of an adapter of your own (`config.adapter-unchecked`, one from the config and one from the adapter, which gave no options schema). They are notes, not errors, and there is no public options schema to silence them with yet.
 
 A theme with a kind the adapter does not list, such as a shadow, fails that instance and writes nothing of it, with the fix in the message: `effects.shadow.card is a shadow token, and the adapter prints color, length, number, string (the instance plain); list shadow in the instance's skip to leave these tokens out, or use an adapter that prints shadow`. `{ use: "./adapters/plain.ts", name: "plain", skip: ["shadow"] }` leaves them out and the build says so in a note; the other instances still print either way.
 
@@ -187,7 +187,7 @@ A published adapter is an ordinary package whose default export is the value `de
 
 - **The name** is `@scope/name` or an unscoped name with a dash (`acme-plain`): a bare `plain` is read as a built-in name and refused. The first-party packages carry the keyword `refract-adapter`; use it, so a search for adapters finds yours.
 - **The export** is the default. A named export is read only when it is the package's name in camel case (`acmePlain`), so export the adapter as the default (`export default plain;`, as the walkthrough does).
-- **The notes** your users see: `config.adapter-unchecked` twice per build, because there is no public options schema in 0.2.0 ([the spec](contract.md#rule-spec-options)). Document your options in your own README: the config does not check them.
+- **The notes** your users see: `config.adapter-unchecked` twice per build, because there is no public options schema yet ([the spec](contract.md#rule-spec-options)). Document your options in your own README: the config does not check them.
 
 ## Common mistakes
 

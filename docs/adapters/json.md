@@ -115,11 +115,9 @@ With `modes: true`, the surface of the Quick start theme (`["#ffffff", "#0e1117"
 <a id="rule-json-schema"></a>
 `@refractkit/json/theme.schema.json` is the JSON Schema of the file, theme file and island file alike, for validation in a pipeline or types in a generator.
 
-### What is not in the file yet
+### What is not in the file
 
 <a id="rule-json-not-yet"></a>
-> **Not built yet:** responsive values. A token written `{ base: 16, at: { md: 24 } }` prints `16` and no value for `md`, with no message; the file holds the base only.
-
 `minify` and `banner` change nothing: the file is always indented and JSON has no comments.
 
 ## Options

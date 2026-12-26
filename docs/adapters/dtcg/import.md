@@ -144,7 +144,7 @@ Refract writes DTCG 2025.10 and reads it back; a design tool is in the loop when
 | DTCG 2025.10 with the profile (Refract's own export) | the raw theme it was exported from, edits pinned | `import.edited`, `import.pinned` |
 | DTCG 2025.10 from any producer | tokens only, placed by path hints; modifiers become modes | `import.summary` (`placed 3, unplaced 0`), `import.renamed` |
 | An older DTCG draft: colours as `"#4c6ef5"`, dimensions as `"8px"` | read as 2025.10 values | note `import.legacy-values`, listing the tokens |
-| `{ value, type }` tokens (Tokens Studio, Style Dictionary 3) | not read | warnings `import.legacy-format` and `import.no-tokens`: preprocess with `@tokens-studio/sd-transforms`, or let Style Dictionary 4 write `$value` and `$type`, then import again |
+| `{ value, type }` tokens (Tokens Studio, Style Dictionary 3) | not read | warning `import.legacy-format`, then the error `import.no-tokens`; nothing is written and the exit code is 1: preprocess with `@tokens-studio/sd-transforms`, or let Style Dictionary 4 write `$value` and `$type`, then import again |
 
 ### A file with another name
 
@@ -156,7 +156,7 @@ refract import figma-variables.json --with dtcg --out imported/theme.json
 ```
 
 <a id="rule-import-legacy-today"></a>
-> **Not built yet:** failing on a refused file. Today a `{ value, type }` file still writes an empty raw theme (18 bytes) and exits 0, with the two warnings above, so read the warnings and not the exit code. The older-draft case is only a note and writes the theme.
+A refused `{ value, type }` file writes no raw theme and the command exits 1, with `import.legacy-format` naming the tokens and `import.no-tokens` as the error. The older-draft case is only a note and writes the theme.
 
 ### Place a group by hand
 

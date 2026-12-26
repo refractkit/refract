@@ -54,7 +54,7 @@ export default {
 ```
 
 <a id="rule-css-trim-run-time"></a>
-> **Note:** the scan reads text, so it cannot see a variable name that is put together at run time, comes from a CMS or is read by another package. `refract check --list=trimmed` names every token a build left out; keep the ones you need with `keep`, or print them all with `tokens: "all"`. [`manifest.json`](../every-build.md#rule-manifest-tokens) still lists a token the trim left out, with its variable name, though `theme.css` has no declaration of it; a script that reads a variable through the manifest must keep it.
+> **Note:** the scan reads text, so it cannot see a variable name that is put together at run time, comes from a CMS or is read by another package. `refract check --list=trimmed` names every token a build left out; keep the ones you need with `keep`, or print them all with `tokens: "all"`. [`manifest.json`](../every-build.md#rule-manifest-tokens) still lists a token the trim left out, marked `"trimmed": true`, though `theme.css` has no declaration of it; a script that reads a variable through the manifest must keep it.
 
 ## Load the fonts
 

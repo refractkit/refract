@@ -140,9 +140,7 @@ shape as a part: `anchor`, `className`, `attributes`, `axes`.
 whatever adapters are configured.
 
 <a id="rule-manifest-trim"></a>
-For now the manifest lists every token's name whether or not this build printed it: a token a [default build trimmed](css/loading-less.md#print-fewer-tokens) is still here with its variable name, though `theme.css` has no declaration of it. `refract check --list=trimmed` names the ones left out; `tokens: { keep }` on the CSS instance keeps one.
-
-> **Not built yet:** a manifest that follows the trim, so that a trimmed token is marked or absent.
+The manifest lists every token's name whether or not this build printed it. A token a [default build trimmed](css/loading-less.md#print-fewer-tokens) is still here with its variable name, marked `"trimmed": true` (`"colors.brand.50": { "variable": "--acme-color-brand-50", "kind": "color", "trimmed": true }`), though `theme.css` has no declaration of it. A script that reads variables through the manifest should skip the marked ones; `refract check --list=trimmed` names them, and `tokens: { keep }` on the CSS instance keeps one.
 
 <a id="rule-manifest-variables"></a>
 `variables`: every variable the build prints that is not a token (a generated part variable, a component's own variable, a
