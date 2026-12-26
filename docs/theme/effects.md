@@ -138,7 +138,7 @@ export default {
 ```
 
 ```html preview caption="the shadows sm, md and lg"
-<div style="display:flex; gap:24px; flex-wrap:wrap; padding:24px 16px; background:#f3f4f6">
+<div style="display:flex; gap:24px; flex-wrap:wrap; padding:24px 24px 80px; background:#f3f4f6">
   <div style="width:80px; height:52px; border-radius:8px; background:#fff; color:#374151; font:12px system-ui; padding:6px; box-sizing:border-box; box-shadow:var(--acme-shadow-sm)">sm</div>
   <div style="width:80px; height:52px; border-radius:8px; background:#fff; color:#374151; font:12px system-ui; padding:6px; box-sizing:border-box; box-shadow:var(--acme-shadow-md)">md</div>
   <div style="width:80px; height:52px; border-radius:8px; background:#fff; color:#374151; font:12px system-ui; padding:6px; box-sizing:border-box; box-shadow:var(--acme-shadow-lg)">lg</div>

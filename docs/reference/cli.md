@@ -560,8 +560,9 @@ A text size core cannot know is judged as other text: that is the "size unknown"
 
 ```txt
 theme theme (WCAG 2)
-4 pairings in 1 part: 4 problems (4 contexts), 0 disabled exempt, 0 not measurable
-#4c6ef5 on #ffffff  4.32:1 (needs 4.5, size unknown)  text colors.brand  background colors.surface[theme=light]  — button.root, 1 context, e.g. [theme=light,kind=soft]
+4 pairings in 1 part: 2 problems (2 contexts), 0 disabled exempt, 0 not measurable
+#3b5bdb on #0e1117  3.33:1 (needs 4.5, size unknown)  text colors.brand  background colors.surface[theme=dark]  — button.root, 1 context, e.g. [theme=dark,kind=soft]
+#0e1117 on #3b5bdb  3.33:1 (needs 4.5, size unknown)  text colors.surface[theme=dark]  background colors.brand  — button.root, 1 context, e.g. [theme=dark,kind=solid]
 ```
 
 ## `refract explain`

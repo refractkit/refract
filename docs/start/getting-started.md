@@ -162,7 +162,7 @@ The `soft` kind is one more rule, under its attribute:
 ```
 
 <a id="rule-getting-started-audit"></a>
-Each kind is text on a background, and `npx refract audit` (add it with `npm install -D @refractkit/tools`) checks every such pair against the WCAG contrast ratio. The brand `#3b5bdb` is chosen so this button passes, with white on it and it on white:
+Each kind is text on a background, and `npx refract audit` (add it with `npm install -D @refractkit/tools`) checks every such pair against the WCAG contrast ratio. The brand `#3b5bdb` is chosen so this button passes, as white text on the brand and as brand text on white:
 
 ```txt
 theme theme (WCAG 2)

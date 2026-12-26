@@ -119,13 +119,13 @@ export default {
 
 ### Change a rule below a width
 
-A name is a minimum, so a rule for small screens is written `{ max }`: below that width. `{ max: "md" }` is below 768 px and `"md"` begins at 768 px, so no width matches both and they never overlap. In an `at` group the short forms are the keys `"max-md"` and `"max-[700px]"` (a literal width in brackets): `at: { "max-md": { css: { … } } }` prints `@media (width < 768px)`.
+A name is a minimum, so a rule for small screens is written `{ max }`: below that width. `{ max: "md" }` is below `md` and `"md"` begins at `md`, so no width matches both and they never overlap. In an `at` group the short forms are the keys `"max-md"` and `"max-[700px]"` (a literal width in brackets): `at: { "max-md": { css: { … } } }` prints `@media (width < 768px)` with the default `md`. The example below sets `md` to 600 px so the preview can show both layouts.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  breakpoints: { md: 768 },
+  breakpoints: { md: 600 },
   components: {
     banner: {
       css: { display: "grid", gridTemplateColumns: "1fr 1fr" },
@@ -138,7 +138,7 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-```html preview caption="the banner: two columns from md up, one centred column below it"
+```html preview caption="the banner: two columns from md (600 px here) up, one centred column below it"
 <div class="acme-banner" style="background:#fff; font:13px system-ui; color:#374151">
   <div style="padding:12px; background:#ede9fe">One</div>
   <div style="padding:12px; background:#ddd6fe">Two</div>
@@ -151,7 +151,7 @@ export default {
   grid-template-columns: 1fr 1fr;
 }
 
-@media (width < 768px) {
+@media (width < 600px) {
   .acme-banner {
     grid-template-columns: 1fr;
     text-align: center;

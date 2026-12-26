@@ -11,7 +11,7 @@ try an example, merge its keys into your `theme.ts` (keep the tokens your button
 
 1. [Foundations](#1-foundations): a seed, shades, a dark value, steps, a second mode, roles.
 2. [Your first component, a little further](#2-your-first-component-a-little-further): hover, disabled, any brand, a width.
-3. [The config](#3-the-config): the file you only need for a choice.
+3. [The config](#3-the-config): the file you only need for a setting.
 4. [Brands and changing colours](#4-brands-and-changing-colours): a section in another colour, and colours at run time.
 5. [With the starter](#5-with-the-starter): a ready system you move by its seeds.
 6. [The output](#6-the-output): what the build writes and publishes.
