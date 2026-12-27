@@ -718,6 +718,11 @@ function mergeNodeIn(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx)
         return clone(c);
       }
       if (ap && hasBase(unwrap(bc)) && isPlain(c) && !Array.isArray(p)) return mergeNode(bc, { base: clone(p) }, c, path, ctx);
+      // a [light, dark] pair over a token form re-seeds it as a bare value does: the token's settings (its ladder, its harmony) stay and the pair is its base
+      if (Array.isArray(c) && isPair(unwrap(bc)) && isPlain(p)) {
+        const pu = unwrap(bp);
+        if (pu.tag === "obj" && hasBase(pu)) return reseed(pu, p, c);
+      }
       return copyNew(c, path, ctx);
     }
     case "obj":
