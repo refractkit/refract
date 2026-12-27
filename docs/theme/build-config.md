@@ -293,7 +293,7 @@ export default {
 ```
 
 ```txt
-theme.ts: error[shape.unknown-key] prefix: unknown key in the top level; allowed: $schema, format, extends, external, brands, modes, states, presets, breakpoints, containers, rootSize, queryUnit, colors, typography, layout, borders, effects, animation, components, globals, utilities, $description, $extensions
+theme.ts: error[shape.unknown-key] prefix: prefix is a key of refract.config.ts, not of the theme; move it to refract.config.ts: prefix: "ds" (the prefix of tokens from outside the theme is external: { prefix })
 ```
 
 ### A query unit that is not one

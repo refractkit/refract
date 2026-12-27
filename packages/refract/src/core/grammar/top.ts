@@ -81,12 +81,18 @@ const compose = (source: Source, subsystems: readonly Subsystem[]) => {
       utilities: opt(utilities()),
       ...META,
     },
-    { where: "the top level", what: "a raw theme", keep: ["format"], tsKeep: ["extends"] },
+    { where: "the top level", what: "a raw theme", keep: ["format"], tsKeep: ["extends"], deny: CONFIG_KEYS_IN_THEME, tsDeny: ["prefix", "adapters", "themes", "out"] },
   ),
   );
   return withHints(root, table.structured);
 };
 
+/** Keys of refract.config.ts written in the theme: the build says where they go (the theme's own keys of the same name, `brands`, stay theme keys). */
+const CONFIG_KEYS_IN_THEME: Readonly<Record<string, { problem: string; fix: string }>> = Object.fromEntries(
+  ["prefix", "strategy", "root", "out", "alias", "link", "raw", "package", "fontsBase", "content", "additions", "themes", "adapters", "budget", "messages", "strictTokens", "forcedColors", "readable", "strict"].map((k) => [k, {
+    problem: `${k} is a key of refract.config.ts, not of the theme`,
+    fix: k === "prefix" ? 'move it to refract.config.ts: prefix: "ds" (the prefix of tokens from outside the theme is external: { prefix })' : `move it to refract.config.ts`,
+  }]));
 /** A root that carries the composed slices' hint data (`hints`, read by the shape check); its child-theme form carries it too. */
 function withHints<T extends AnyNode>(root: T, hints: readonly unknown[]): T {
   const carried = { ...root, hints } as T;

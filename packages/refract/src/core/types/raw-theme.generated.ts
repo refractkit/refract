@@ -77,6 +77,14 @@ export type RawTheme = {
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
+  /** prefix is a key of refract.config.ts, not of the theme; move it to refract.config.ts: prefix: "ds" (the prefix of tokens from outside the theme is external: { prefix }) */
+  readonly prefix?: never;
+  /** out is a key of refract.config.ts, not of the theme; move it to refract.config.ts */
+  readonly out?: never;
+  /** themes is a key of refract.config.ts, not of the theme; move it to refract.config.ts */
+  readonly themes?: never;
+  /** adapters is a key of refract.config.ts, not of the theme; move it to refract.config.ts */
+  readonly adapters?: never;
 };
 export type RawThemeInput = {
   $schema?: string;
@@ -149,6 +157,14 @@ export type RawThemeInput = {
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
+  /** prefix is a key of refract.config.ts, not of the theme; move it to refract.config.ts: prefix: "ds" (the prefix of tokens from outside the theme is external: { prefix }) */
+  readonly prefix?: never;
+  /** out is a key of refract.config.ts, not of the theme; move it to refract.config.ts */
+  readonly out?: never;
+  /** themes is a key of refract.config.ts, not of the theme; move it to refract.config.ts */
+  readonly themes?: never;
+  /** adapters is a key of refract.config.ts, not of the theme; move it to refract.config.ts */
+  readonly adapters?: never;
 };
 /**
  * brands (name → brand)
@@ -7527,6 +7543,14 @@ export type RawThemePartial = {
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
+  /** prefix is a key of refract.config.ts, not of the theme; move it to refract.config.ts: prefix: "ds" (the prefix of tokens from outside the theme is external: { prefix }) */
+  readonly prefix?: never;
+  /** out is a key of refract.config.ts, not of the theme; move it to refract.config.ts */
+  readonly out?: never;
+  /** themes is a key of refract.config.ts, not of the theme; move it to refract.config.ts */
+  readonly themes?: never;
+  /** adapters is a key of refract.config.ts, not of the theme; move it to refract.config.ts */
+  readonly adapters?: never;
 };
 export type RawThemePartialInput = {
   $schema?: string;
@@ -7599,6 +7623,14 @@ export type RawThemePartialInput = {
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
+  /** prefix is a key of refract.config.ts, not of the theme; move it to refract.config.ts: prefix: "ds" (the prefix of tokens from outside the theme is external: { prefix }) */
+  readonly prefix?: never;
+  /** out is a key of refract.config.ts, not of the theme; move it to refract.config.ts */
+  readonly out?: never;
+  /** themes is a key of refract.config.ts, not of the theme; move it to refract.config.ts */
+  readonly themes?: never;
+  /** adapters is a key of refract.config.ts, not of the theme; move it to refract.config.ts */
+  readonly adapters?: never;
 };
 /**
  * brands (name → brand)

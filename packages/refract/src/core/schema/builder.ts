@@ -497,6 +497,17 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
 export function obj<P extends Record<string, AnyNode | AnyProp>, V extends AnyNode = never>(propsIn: P, o: ObjOptions<V> = {}): ObjNode<ObjType<P, V>> {
   return objImpl(propsIn, o) as ObjNode<ObjType<P, V>>;
 }
+/** The keys an object node (through its choices and definitions) accepts: for the "did you mean <key>.<child>" hint. */
+function keysOf(n: AnyNode, seen: Set<AnyNode> = new Set()): ReadonlySet<string> {
+  if (seen.has(n)) return new Set();
+  seen.add(n);
+  if (n.tag === "obj") return new Set(Object.keys(n.props).filter((k) => !k.startsWith("$")));
+  if (n.tag === "def") return keysOf(n.get(), seen);
+  if (n.tag === "choice") return new Set(n.cases.flatMap(([, c]) => [...keysOf(c, seen)]));
+  return new Set();
+}
+/** A written value, short, for a fix line: strings quoted, objects and long values as "…". */
+const shortValue = (x: unknown): string => typeof x === "string" ? JSON.stringify(x).slice(0, 40) : typeof x === "number" || typeof x === "boolean" ? String(x) : "…";
 /** The grammar keys a rest key is checked against for the near-key warning: those of 4 or more characters (Q535, Q546). */
 export function nearKeysOf(n: ObjNode): readonly string[] {
   const near = n.opts.rest?.near === true ? Object.keys(n.props) : (n.opts.rest?.near ?? []);
@@ -563,7 +574,16 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
           push(e, [...p, k], "unknown-key", `${k} is not a key of ${o.what ?? "this object"}`, MARKER_PLACES);
         } else {
           const near = nearest(k, Object.keys(props));
-          push(e, [...p, k], "unknown-key", `unknown key${o.where ? ` in ${o.where}` : ""}`, near ? `did you mean "${near}"?` : `allowed: ${Object.keys(props).join(", ")}`);
+          // a key that belongs one level down (`typography.scale` for `typography.fontSize.scale`): name the one place it fits
+          const kids = near ? [] : Object.keys(props).filter((q) => !q.startsWith("$")).map((q) => [q, keysOf(props[q]!.node)] as const);
+          let owners = kids.filter(([, ks]) => ks.has(k)).map(([q]) => `${q}.${k}`);
+          if (!owners.length) owners = kids.flatMap(([q, ks]) => { const m = nearest(k, [...ks]); return m ? [`${q}.${m}`] : []; });
+          const [o1, c1] = owners.length === 1 ? owners[0]!.split(".") as [string, string] : ["", ""];
+          const fix = near ? `did you mean "${near}"?`
+            : owners.length === 1 ? `did you mean "${owners[0]}"? write ${o1}: { ${c1}: ${shortValue(x)} }`
+            : owners.length > 1 && owners.length <= 4 ? `did you mean ${owners.map((w) => `"${w}"`).join(" or ")}? it is a key one level down`
+            : o.where?.includes("(keys: ") ? "remove it, or rename it to one of the keys listed" : `allowed: ${Object.keys(props).join(", ")}`;
+          push(e, [...p, k], "unknown-key", `unknown key${o.where ? ` in ${o.where}` : ""}`, fix);
         }
       }
       if (o.refine) {

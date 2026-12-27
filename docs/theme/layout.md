@@ -40,7 +40,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `container` | [a page container](#the-page-container) | Team |
 | `stacks`, `grids` | [named stacks and grids](#build-stacks-and-grids) | Team |
 | `mixins` | [padding and a stack a part pulls in](#share-padding-and-a-stack-between-parts) | Team |
-| `scale: { at }` | [a pinned step](#pin-one-step) | Advanced |
+| `spacing: { scale: { at } }` | [a pinned step](#pin-one-step) | Advanced |
 | `unit`, `rootSize` | [other units](#units) | Advanced |
 | `modes: { density }` | [a density mode](#add-a-density-mode) | Advanced |
 | `brands` | [a brand with its own rhythm](#give-brands-their-own-rhythm) | Advanced |

@@ -41,10 +41,10 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `fontWeight`, `lineHeight`, `letterSpacing` | [weights, line heights and letter spacing](#a-font-sizes-and-weights) | Start |
 | `fontFaces` | [the `@font-face` rules for fonts you host](#fonts-you-host) | Start |
 | `fontSize: { base, scale }` | [steps `xs` to `2xl` from one base](#a-scale-from-one-base) | Generated |
-| `scale: 1.2` | [a ratio of your own](#a-scale-from-one-base) | Generated |
+| `fontSize: { scale: 1.2 }` | [a ratio of your own](#a-scale-from-one-base) | Generated |
 | a role: `title: ref(...)` | [sizes and fonts named for their use](#roles) | Team |
 | `mixins` | [text styles a component pulls in](#text-styles-you-reuse) | Team |
-| `scale: { steps, anchor }` | [your own steps and anchor](#control-the-scale) | Advanced |
+| `fontSize: { scale: { steps, anchor } }` | [your own steps and anchor](#control-the-scale) | Advanced |
 | `rootSize`, `unit` | [other units](#units) | Advanced |
 | `modes: { density }` | [a size that changes by mode](#add-a-density-mode) | Advanced |
 | `brands` | [a brand with its own type](#give-brands-their-own-type) | Advanced |
