@@ -1,9 +1,10 @@
 # Refract docs
 
-Write one theme file and get CSS variables, a class per component and attributes for their axes (the choices a component offers), plus JSON and DTCG when you ask. These are the pages for it, in five folders; [Getting started](start/getting-started.md) takes you from nothing to a styled button in three steps.
+Write one theme file and get it in any format: CSS variables, a class per component and attributes for their axes (the choices a component offers), plus JSON and DTCG when you ask, and any other format through an adapter. [What is Refract?](start/what-is-refract.md) explains it end to end. These are the pages for it, in five folders; [Getting started](start/getting-started.md) takes you from nothing to a styled button in three steps.
 
 ## Start
 
+- [What is Refract?](start/what-is-refract.md) — one theme, any format: the idea, the parts and where it stands.
 - [Getting started](start/getting-started.md) — from nothing to a styled button, in three steps.
 - [The first hour](start/first-hour.md) — from the button to shades, dark values, a config and a second brand.
 - [Your framework](start/your-framework.md) — what `init` sets up for Next.js, Vite, Astro, Nuxt, SvelteKit, Remix, Angular and plain HTML.

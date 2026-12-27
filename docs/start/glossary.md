@@ -172,6 +172,9 @@ extends it and five components to edit ([With the starter](first-hour.md#5-with-
 <a id="rule-glossary-state"></a>
 **State.** What a part looks like on `hover`, `active`, `focusVisible`, `disabled` and the others, in a fixed order ([States](../theme/states.md)).
 
+<a id="rule-glossary-theme-model"></a>
+**Theme model.** The theme after the build has checked it and resolved every value: what every adapter reads. The raw theme is what you write; the model is what the build makes of it ([What is Refract?](what-is-refract.md)).
+
 <a id="rule-glossary-theme-package"></a>
 **Theme package.** A theme built into a package other apps import by one name, with `package` or `link` in the config ([Ship the output as a package](../adapters/ship-a-package.md)).
 

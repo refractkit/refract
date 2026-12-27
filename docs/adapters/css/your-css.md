@@ -109,6 +109,24 @@ A CSS variable the theme prints is yours to set, on `:root` or on any element. W
 
 ## The layer list at the top
 
+<a id="rule-css-layer-stack"></a>
+The list is the layer stack in print. From the weakest to the strongest the groups are `refract.tokens`, `refract.reset`, `refract.globals`, `refract.base`, `refract.interactive`, `refract.selected`, `refract.invalid-disabled`, `refract.scopes` and `refract.env`. Your CSS in a layer named before `refract` is weaker than all of them; your CSS in a layer named after `refract` is stronger; your CSS in no layer beats every layer. In that order, from the strongest down:
+
+- your CSS in no layer: always wins;
+- your CSS in a layer named after `refract`: beats the theme;
+- `refract.env.*`: reduced motion, forced colors, more contrast;
+- `refract.scopes.*`: an island's own values, and `retheme`;
+- `refract.invalid-disabled.*`: invalid, disabled;
+- `refract.selected.*`: checked, open, pressed;
+- `refract.interactive.*`: hover, focus, active;
+- `refract.base.*`: the parts of a component, plain state;
+- `refract.globals.*`: rules on elements, such as body and headings;
+- `refract.reset`: the reset;
+- `refract.tokens`: the variables;
+- your CSS in a layer named before `refract`: loses to the theme.
+
+<!-- diagram: css-layers -->
+
 <a id="rule-css-layer-list"></a>
 Open `theme.css` and the first thing in it is one `@layer` statement, before any rule, even for a theme with two colours. It is the theme's layer list: every layer the theme can print into, weakest first, 32 names (wrapped here; the build prints it on fewer lines). This is the whole statement for this theme, with its first rule below it:
 

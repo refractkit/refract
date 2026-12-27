@@ -3,7 +3,7 @@
 
 A build prints your theme in the formats you ask for, and each format is an adapter: CSS for an app, JSON and DTCG as data, or one you [write yourself](custom/write-an-adapter.md).
 
-Every adapter reads the same finished theme, so a token has one value in your stylesheet, your data files and your design tool's file, and you keep nothing in step by hand.
+Every adapter reads the same [theme model](../start/glossary.md#rule-glossary-theme-model), the finished theme, so a token has one value in your stylesheet, your data files and your design tool's file, and you keep nothing in step by hand.
 
 ## Quick start
 

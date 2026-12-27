@@ -115,7 +115,11 @@ export default {
 <!-- level: start personas=1 -->
 ## A part at a width
 
-`at: { md: … }` is the short form of `when: [{ if: { at: "md" }, css: … }]`; they are one entry. A width with no name works too, for a rule that needs one odd width: `at: { "700px": { css: { … } } }` prints `@media (width >= 700px)`.
+`at: { md: … }` is the short form of `when: [{ if: { at: "md" }, css: … }]`; they are one entry. A breakpoint reads the width of the window; to read the room a part is in instead, use a [container](containers.md). A hero with `at: { md: … }` prints `@media (width >= 768px)` and follows the window; a card whose body has `"@card/md"` prints `@container acme-card (width >= 440px)` and follows the width of the card.
+
+<!-- diagram: breakpoints-containers -->
+
+A width with no name works too, for a rule that needs one odd width: `at: { "700px": { css: { … } } }` prints `@media (width >= 700px)`.
 
 ### Change a rule below a width
 

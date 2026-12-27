@@ -72,7 +72,9 @@ Each section has a small badge for the level it suits; [Who is Refract for?](../
 
 ### Force light or dark
 
-With no attribute, the page follows the OS. An attribute on any element forces a value for that element and everything inside it, and it always beats the OS: `<html data-acme-theme="dark">` is dark whatever the OS prefers.
+With no attribute, the page follows the OS. An attribute on any element forces a value for that element and everything inside it, and it always beats the OS: `<html data-acme-theme="dark">` is dark whatever the OS prefers. Scopes nest: an attribute on a section changes everything inside it, and an attribute on a box inside that section wins again, so a light box in a dark section is light.
+
+<!-- diagram: modes -->
 
 ```css output
 [data-acme-theme="light"] {

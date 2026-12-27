@@ -172,7 +172,9 @@ export default {
 
 ### More than one theme
 
-`themes` lists the theme files. An entry is `{ name?, theme, … }`; the short form is a list of paths, and the name is then the file name. The first theme takes the top-level `out` and `alias`. Every further theme has a folder of its own, `./refract-<name>/`, and an alias of its own, `@refract-<name>`, unless it sets them, or sets a `package`, which writes a publishable package under that name.
+`themes` lists the theme files. An entry is `{ name?, theme, … }`; the short form is a list of paths, and the name is then the file name. The first theme takes the top-level `out` and `alias`. Every further theme has a folder of its own, `./refract-<name>/`, and an alias of its own, `@refract-<name>`, unless it sets them, or sets a `package`, which writes a publishable package under that name. With two themes, `main` and `admin`, and the adapters `css` and `json`, the build writes `./refract/` and `./refract-admin/`, each with its own `theme.css` and `theme.json`.
+
+<!-- diagram: build-config -->
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";

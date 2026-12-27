@@ -8,7 +8,11 @@ A file exported by the [DTCG adapter](export.md) with the profile comes back as 
 ## Quick start
 
 <a id="rule-import-roundtrip"></a>
-A round trip, exported and imported back into the project. Export with the `dtcg` adapter ([its name](../../reference/values.md#values-adapters-use)) and the profile, which keeps the authoring form (a ladder, a derivation), so the import returns the theme you wrote:
+A round trip, exported and imported back into the project. Export with the `dtcg` adapter ([its name](../../reference/values.md#values-adapters-use)) and the profile, which keeps the authoring form (a ladder, a derivation), so the import returns the theme you wrote. The raw theme is built with the `dtcg` adapter and `profile: true`, the design tool works on that file, and `refract import` reads it back; because the file carries the profile, the raw theme comes back as you wrote it. A design tool's own file, written without the profile, imports as tokens only.
+
+<!-- diagram: dtcg-round-trip -->
+
+The config that exports with the profile:
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";

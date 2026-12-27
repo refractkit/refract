@@ -77,7 +77,9 @@ How the theme is printed (prefix, folder, outputs) is in the [build config](buil
 <!-- level: start personas=1 -->
 ## One value reads another
 
-A plain string or number is a literal. To read a token, write `ref("<path>")`, where the path is the token's place in the file: `colors.brand`, or `colors.brand.600` for a shade of a palette. A step is a value Refract makes (`brand.600` comes from a [ladder](../start/glossary.md#rule-glossary-ladder)), and a role or a part reads it like any other token. The build checks every path: a typo is an error that names the closest token.
+A plain string or number is a literal. To read a token, write `ref("<path>")`, where the path is the token's place in the file: `colors.brand`, or `colors.brand.600` for a shade of a palette. A step is a value Refract makes (`brand.600` comes from a [ladder](../start/glossary.md#rule-glossary-ladder)), and a role or a part reads it like any other token. The build checks every path: a typo is an error that names the closest token. In the example below the button reads four tokens: `colors.brand.600`, `colors.surface`, `layout.spacing.sm` and `layout.spacing.md`.
+
+<!-- diagram: anatomy -->
 
 ```ts theme
 import { ref } from "@refractkit/core";

@@ -124,6 +124,8 @@ The brand is one attribute, on any element: everything inside it reads the brand
 
 The Quick start markup shows it: the first button is violet, and the one inside `data-acme-brand="ocean"` is blue.
 
+<!-- diagram: brands -->
+
 ### Set a brand from your app
 
 `scope()` writes the attribute for you and is typed by your brands, so a misspelt brand is an error in your editor. It also takes a mode when the theme has one, so one object sets both: `scope({ brand: "forest", theme: "dark" })`.

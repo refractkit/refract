@@ -56,7 +56,11 @@ Each section has a small badge for the level it suits; [Who is Refract for?](../
 <!-- level: start personas=1 -->
 ## Change a value of another theme
 
-`extends` names the parent, and the child writes the one colour it changes. The button, which reads the brand colour, follows. Nothing else is written. The Quick start prints the child's value and the parent's rule as it was:
+`extends` names the parent, and the child writes the one colour it changes. The button, which reads the brand colour, follows. Nothing else is written: the built theme has the child's colour, and the parent's white and button.
+
+<!-- diagram: child-themes -->
+
+The Quick start prints the child's value and the parent's rule as it was:
 
 ```css output
 :root {

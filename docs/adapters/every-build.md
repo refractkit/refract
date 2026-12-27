@@ -1,11 +1,15 @@
 # What every build writes
 <!-- template: guide -->
 
-Whatever adapters a build prints, it also writes the same few files: the manifest, the diagnostics, the token types and a `package.json` (the raw theme too, with `package` or `link`).
+Whatever adapters a build prints, it also writes the same few files: the manifest, the diagnostics and the token types, plus a `package.json` whenever it writes any `.js` file (and the raw theme, with `package` or `link`).
 
 They belong to the build, not to an adapter, so they exist even when the only adapter is JSON or DTCG, and a tool reads one contract whatever was printed. This page lists them and then reads `manifest.json` key by key; the files of one adapter are on its own pages, and [How adapters work](how-adapters-work.md) shows the whole folder.
 
 The examples are for an app named `acme-web` (prefix `acme`) whose theme has a brand ladder, a text colour, a light and dark surface, a 16 px font, a spacing of 4 and one `button` component with a `kind` axis of `solid` and `soft`.
+
+Beside those, each adapter adds its own files: `css` adds `theme.css`, `index.js`, `components/<name>.js` (the typed helpers, with `.d.ts` files), `_runtime.js` (what the helpers share) and `css-data.json`; `json` adds `theme.json`; `dtcg` adds `dtcg/tokens.json`, `dtcg/resolver.json` and, for each mode value that changes a token, `dtcg/theme.dark.json`. The picture groups them.
+
+<!-- diagram: every-build -->
 
 | File | Load it | More |
 | --- | --- | --- |

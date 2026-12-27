@@ -87,7 +87,11 @@ Put it in your own stylesheet, after the import. A rule of yours outside any lay
 ## The files it writes
 
 <a id="rule-files-load"></a>
-Only the CSS adapter writes files a page or a bundle loads; the other adapters write files for tools. These are the CSS adapter's, and which of them you load:
+Only the CSS adapter writes files a page or a bundle loads; the other adapters write files for tools. These are the CSS adapter's, and which of them you load. The picture shows the folder of a default build, and the same build with `files: "components"`; a note in italics says when a file is written only sometimes.
+
+<!-- diagram: css-files -->
+
+The table lists the files you load or read in code, with where each is loaded. The others are the build's own, written whatever the adapter (`manifest.json`, `diagnostics.json`, `package.json`, `_runtime.js` with its `.d.ts` and `.refract-files`; [What every build writes](../every-build.md)), and `raw.js` with `raw.d.ts` only with `package`, `link` or `raw: true`:
 
 | File | Load it | More |
 | --- | --- | --- |

@@ -1,7 +1,9 @@
 # Migrate from 0.1
 <!-- template: guide -->
 
-Move a Refract 0.1 theme to 0.2 in one command, then read its report.
+Move a Refract 0.1 theme to 0.2 in one command, then read its report. A 0.1 `theme.config.ts` goes in; `theme.json`, `refract.config.ts` and `migrate-report.md` come out beside it.
+
+<!-- diagram: migrate -->
 
 <a id="rule-migrate-what-changed"></a>
 **What changed.**

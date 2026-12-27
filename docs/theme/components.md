@@ -385,7 +385,9 @@ A component says which axes it offers (its choices), and a new person reads them
 
 ### Offer a choice with an axis
 
-A choice a component offers is an [axis](../start/glossary.md#rule-glossary-axis) (the docs call it an axis from here on), and each value of it is a block of the declarations that value changes. The markup sets the axis with an attribute. The first value is the default: a badge with no `tone` is neutral.
+A choice a component offers is an [axis](../start/glossary.md#rule-glossary-axis) (the docs call it an axis from here on), and each value of it is a block of the declarations that value changes. The markup sets the axis with an attribute. The first value is the default: a badge with no `tone` is neutral. The theme names the axis and its values; the markup sets one attribute; the build prints a rule for each value.
+
+<!-- diagram: components -->
 
 ```ts theme
 import { ref } from "@refractkit/core";

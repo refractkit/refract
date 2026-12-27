@@ -190,7 +190,9 @@ export default {
 <!-- level: generated personas=2 -->
 ## A palette from a seed
 
-Give `ladder` a seed and Refract makes the [ladder](../start/glossary.md#rule-glossary-ladder): the [shades](../start/glossary.md#rule-glossary-shade) `brand.50` to `brand.950`, instead of eleven hex values chosen by hand.
+Give `ladder` a seed and Refract makes the [ladder](../start/glossary.md#rule-glossary-ladder): the [shades](../start/glossary.md#rule-glossary-shade) `brand.50` to `brand.950`, instead of eleven hex values chosen by hand. For the seed `#6d28d9` the ladder is `50` `#f7f5ff`, `100` `#edeaff`, `200` `#dcd6ff`, `300` `#c8bbff`, `400` `#ae98ff`, `500` `#9870ff`, `600` `#8247f4`, `700` `#6d28d9` (the seed), `800` `#5500b3`, `900` `#3b0081` and `950` `#230052`.
+
+<!-- diagram: colors-ladder -->
 
 ### Generate a palette
 
@@ -451,7 +453,9 @@ Every function, with its options and ranges: [Functions](../reference/functions.
 <!-- level: team personas=3,4 -->
 ## Roles
 
-A role names a colour by its use, so a new person reads `accent.hover`, not a shade. It names its [palette](../start/glossary.md#rule-glossary-palette) once, and each key is a shade of it.
+A role names a colour by its use, so a new person reads `accent.hover`, not a shade. It names its [palette](../start/glossary.md#rule-glossary-palette) once, and each key is a shade of it. In the example below `accent` reads shades of `violet`: `base` is 600, `hover` 700, `subtle` 100, `banana` 200, `text` 700 in light and 300 in dark, and `on` is white or ink, whichever `contrast()` finds more readable over the role.
+
+<!-- diagram: colors-roles -->
 
 ### Anatomy of a role
 

@@ -40,7 +40,9 @@ export default {
 </div>
 ```
 
-A part becomes a container with `container: true`: it is named after its component (`card`) and takes the shared `$sizes`, with no entry of its own. Write `card: {}` (or `card: { sizes }`) only to give it sizes or a `type` of its own, or to use the `cq-` class without a part. Another part reads the container with a key in `at`: `"@card/md"` holds from `md` up, when the card is at least 440 px wide. A container does not size itself to its content, so give it a width, or put it in a parent that does.
+A part becomes a container with `container: true`: it is named after its component (`card`) and takes the shared `$sizes`, with no entry of its own. Write `card: {}` (or `card: { sizes }`) only to give it sizes or a `type` of its own, or to use the `cq-` class without a part. Another part reads the container with a key in `at`: `"@card/md"` holds from `md` up, when the card is at least 440 px wide. A container does not size itself to its content, so give it a width, or put it in a parent that does. A card 300px wide keeps `padding: var(--acme-spacing-sm)` on its body; a card 500px wide matches `@container acme-card (width >= 440px)` and gets `var(--acme-spacing-lg)`.
+
+<!-- diagram: containers -->
 
 > **Good to know:** A container query lifts the browser floor the build reports to Safari 16 (Chrome and Firefox already read it).
 
