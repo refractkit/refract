@@ -47,7 +47,7 @@ describe("the size report", () => {
   });
   it("the sheet facts (brand rebuild, island depth, padding) are data in the report", async () => {
     const { size } = await run([{ use: "css" }]);
-    expect(size["sheetFacts"]["deepestDepth"]).toEqual({ depth: expect.any(Number), islands: ["blue"] });
+    expect(size["rebuildCosts"]["deepestDepth"]).toEqual({ depth: expect.any(Number), islands: ["blue"] });
   });
   it("a file per component: each component's rules and bytes; the total is theme.css plus every component file", async () => {
     const { size } = await run([{ use: "css", files: "components" }]);

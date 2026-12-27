@@ -53,7 +53,7 @@ One file is written outside the folder: `theme.tokens.d.ts`, the types of the th
 | `diagnostics` | the format version, `1` |
 | `rules` | the rules each part and token owner has, with their conditions and sources |
 | `noRules` | the parts, axis values and utilities that have none |
-| `size` | what `budget` reads, in `size.instances.<name>` for each adapter instance: `files`, `layers` and `components` (bytes and rules of each), a `total`, and `tokens`, one entry per token block (`{ "file": "theme.css", "selector": ":root", "declarations": 21, "raw": 1016 }`); `alternatives` and `sheetFacts` beside it are the build's own checks |
+| `size` | what `budget` reads, in `size.instances.<name>` for each adapter instance: `files`, `layers` and `components` (bytes and rules of each), a `total`, and `tokens`, one entry per token block (`{ "file": "theme.css", "selector": ":root", "declarations": 21, "raw": 1016 }`); `alternatives` and `rebuildCosts` beside it are the build's own checks. `rebuildCosts` holds, each only when it applies: `brandRebuildsMain` (`{ brands }`: a brand change rebuilds the main sheet, because every brand's values are folded into it), `deepestDepth` (`{ depth, islands }`: how deep the island layers nest, and which islands) and `paddingRenumbers` (a list of `{ mode, padLines, values }`: the padded modes, with the padding lines each prints) |
 
 <a id="rule-file-ledger"></a>
 `.refract-files`: the list of the files the last build wrote, one path a line.

@@ -48,7 +48,7 @@ export interface SizeReport {
   /** The tokens layer's alternatives per declaration (ADR 0003 decision 4): the worst block of each token that has more than one, most first, at most 20 listed. */
   alternatives: { limit: number; count: number; max: number; tokens: { token: string; mode: string; alternatives: number }[] };
   /** Goal 6's three exceptions, in one place. They are standing facts about this theme (data, true on every build that has the feature), not events of this build. */
-  sheetFacts: { brandRebuildsMain?: { brands: number }; deepestDepth?: { depth: number; islands: string[] }; paddingRenumbers?: { mode: string; padLines: number; values: number }[] };
+  rebuildCosts: { brandRebuildsMain?: { brands: number }; deepestDepth?: { depth: number; islands: string[] }; paddingRenumbers?: { mode: string; padLines: number; values: number }[] };
 }
 
 interface Block {
@@ -250,12 +250,12 @@ export function sizeReport(outputs: Readonly<Record<string, Readonly<Record<stri
   per.sort((a, b) => b.alternatives - a.alternatives || (a.token < b.token ? -1 : 1));
   const islands = summary?.scopes ?? [];
   const padded = Object.entries(summary?.modes ?? {}).filter(([, r]) => r.padded);
-  const sheetFacts: SizeReport["sheetFacts"] = {
+  const rebuildCosts: SizeReport["rebuildCosts"] = {
     ...(summary?.brandRebuildsMain === true && { brandRebuildsMain: { brands: summary.brands.length } }),
     ...(islands.length > 0 && { deepestDepth: { depth: Math.max(...islands.map((x) => x.depth)), islands: islands.map((x) => x.name) } }),
     ...(padded.length > 0 && { paddingRenumbers: padded.map(([mode, r]) => ({ mode, padLines: r.padLines, values: count(model.context)(mode) })) }),
   };
-  return { report: { instances, alternatives: { limit: MAX_ALTERNATIVES, count: per.length, max: per[0]?.alternatives ?? 0, tokens: per.slice(0, 20) }, sheetFacts }, css, rank };
+  return { report: { instances, alternatives: { limit: MAX_ALTERNATIVES, count: per.length, max: per[0]?.alternatives ?? 0, tokens: per.slice(0, 20) }, rebuildCosts }, css, rank };
 }
 
 const bytesText = (n: number): string => `${n.toLocaleString("en-US")} B`;

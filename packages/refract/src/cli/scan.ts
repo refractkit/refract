@@ -242,37 +242,29 @@ function walk(dir: string, skip: readonly string[]): { files: string[]; folders:
   return { files: files.sort(), folders };
 }
 
-/** Whether the head of a file is what the build writes as `manifest.json` (`"manifest": 1`) or `css-data.json` (VS Code's custom data: a `version` and a `properties` list of `--` names). */
-const OUTPUT_HEAD = { "manifest.json": /"manifest"\s*:\s*\d/, "css-data.json": /"version"\s*:[\s\S]*"properties"\s*:\s*\[\s*\{\s*"name"\s*:\s*"--/ } as const;
+/** The ledger a build keeps in its folder: the paths it wrote, one a line. */
+const LEDGER = ".refract-files";
 /**
- * The folders (relative, never the project's own) that hold a Refract output, whatever the config says now: one with a `manifest.json` or `css-data.json` the build wrote. An old `out` is one, so
- * its `css-data.json` is never read as an app that names variables.
+ * The files a Refract build wrote, by the ledger in their folder (`.refract-files`): an old `out` keeps its ledger, so its files are no app reading variable names. Only the files the ledger lists are left out, never
+ * the folder: a file of yours beside them is read.
  */
-function outputFoldersIn(dir: string, files: readonly string[]): string[] {
-  const found = new Set<string>();
-  for (const f of files) {
-    const i = f.lastIndexOf("/");
-    const name = f.slice(i + 1);
-    if (i <= 0 || !(name in OUTPUT_HEAD)) continue;
+function written(dir: string, files: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  for (const folder of new Set(files.map((f) => f.slice(0, Math.max(0, f.lastIndexOf("/")))))) {
+    let text: string;
     try {
-      const fd = openSync(resolve(dir, f), "r");
-      try {
-        const buf = Buffer.alloc(4096);
-        const n = readSync(fd, buf, 0, buf.length, 0);
-        if (OUTPUT_HEAD[name as keyof typeof OUTPUT_HEAD].test(buf.subarray(0, n).toString("utf8"))) found.add(f.slice(0, i));
-      } finally {
-        closeSync(fd);
-      }
+      text = readFileSync(resolve(dir, folder, LEDGER), "utf8");
     } catch {
-      // unreadable: read as any other file
+      continue;
     }
+    for (const p of text.split("\n").map((l) => l.replace(/\r$/, ""))) if (p !== "" && p !== LEDGER && !p.startsWith("/") && !p.split("/").some((x) => x === ".." || x === "." || x === "")) out.add(folder === "" ? p : `${folder}/${p}`);
   }
-  return [...found];
+  return out;
 }
-/** `files` without those under a folder that holds a Refract output. */
-const withoutOutputs = (dir: string, files: string[]): string[] => {
-  const folders = outputFoldersIn(dir, files);
-  return folders.length === 0 ? files : files.filter((f) => !inOutput(f, folders));
+/** `files` without the ones a build's ledger lists. */
+const withoutWritten = (dir: string, files: string[]): string[] => {
+  const own = written(dir, files);
+  return own.size === 0 ? files : files.filter((f) => !own.has(f));
 };
 
 /** The project's files and what listed them. `git ls-files -co --exclude-standard -z` in a git work tree (paths below the folder), else a walk. */
@@ -281,9 +273,9 @@ export function projectFiles(dir: string, skip: readonly string[] = []): { files
   try {
     const text = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: dir, stdio: ["ignore", "pipe", "ignore"], maxBuffer: 512 * 1024 * 1024 }).toString("utf8");
     const files = [...new Set(text.split("\0").filter((f) => f !== ""))].filter((f) => !skipped(f) && !inOutput(f, out)).sort();
-    return { files: withoutOutputs(dir, files), lister: "git" };
+    return { files: withoutWritten(dir, files), lister: "git" };
   } catch {
-    return { files: withoutOutputs(dir, walk(dir, skip).files), lister: "walk" };
+    return { files: withoutWritten(dir, walk(dir, skip).files), lister: "walk" };
   }
 }
 

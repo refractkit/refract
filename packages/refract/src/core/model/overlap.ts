@@ -5,7 +5,7 @@
 import { CODES } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import { cutCondition } from "./components.js";
-import { conditionKey, conditionText, conditionWriteForm } from "./condition.js";
+import { conditionKey, conditionText, type TextOptions } from "./condition.js";
 import { authored, breakpointEdges, containerEdges, rangeInterval, refine } from "./order.js";
 import type { OrderContext, Ordered, Sortable } from "./order.js";
 import { textOptions } from "./places.js";
@@ -188,4 +188,13 @@ export function findOverlaps<E extends Sortable & { readonly declarations: Place
         if (any) options.reported?.(first, later);
       }
   return out;
+}
+
+/** The form to write for a condition made of states alone (`state: ["first", "odd"]`, states in state order); the short string for any other. */
+function conditionWriteForm(c: Condition, o: TextOptions = {}): string {
+  const st = c.state;
+  const stateOnly = st?.all !== undefined && st.all.length > 1 && !st.any && !st.not?.length && c.pseudo === undefined && conditionText(c) === conditionText({ state: st } as Condition);
+  if (!stateOnly) return conditionText(c, o);
+  const names = [...st.all!].sort((a, b) => (o.rank ? o.rank(a) - o.rank(b) : 0) || (a < b ? -1 : a > b ? 1 : 0));
+  return `state: [${names.map((n) => JSON.stringify(n)).join(", ")}]`;
 }

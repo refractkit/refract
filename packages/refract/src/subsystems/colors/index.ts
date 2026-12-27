@@ -39,7 +39,7 @@ export const colors = defineSubsystem({
         ladder: opt(LADDER(source)),
         palette: opt(
           name({
-            invalid: (v) => (v.includes(".") ? { problem: `a palette is named by its name, not a path (${JSON.stringify(v)})`, fix: `write ${JSON.stringify(v.slice(v.lastIndexOf(".") + 1))}`, code: "name.invalid" } : undefined),
+            invalid: (v) => (v.includes(".") ? { problem: `a palette is named by its name, not a path (${JSON.stringify(v)})`, fix: `write ${JSON.stringify(v.replace(/[{}]/g, "").slice(v.replace(/[{}]/g, "").lastIndexOf(".") + 1))}`, code: "name.invalid" } : undefined),
           }),
         ),
         harmony: opt(HARMONY_NODE),

@@ -57,6 +57,18 @@ describe("no plan id in the strings of the source (step 305)", () => {
     }
     expect(found).toEqual([]);
   });
+  it("no package's published schema (schema/*.json) names an ADR, decision, Q-number or goal", () => {
+    const found: string[] = [];
+    for (const pkg of readdirSync("..")) {
+      const dir = join("..", pkg, "schema");
+      if (!existsSync(dir)) continue;
+      for (const f of readdirSync(dir).filter((x) => x.endsWith(".json")))
+        readFileSync(join(dir, f), "utf8").replace(/,/g, ",\n").split("\n").forEach((l, i) => {
+          if (SRC_ID.test(l)) found.push(`${pkg}/schema/${f}:${i + 1}: ${l.trim().slice(0, 120)}`);
+        });
+    }
+    expect(found).toEqual([]);
+  });
   it("the mode-padding comment points at a heading the docs have", () => {
     const text = readFileSync("src/tokens.ts", "utf8");
     const m = /section "([^"]+)"/.exec(text.split("\n").find((l) => l.includes("padding: unread on purpose")) ?? "");

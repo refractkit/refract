@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "manifest.v1.schema.json",
   "title": "Refract manifest.json (version 1)",
-  "description": "The markup contract every build writes beside its outputs (ADR 0005 decision 2): the theme, its modes, components, elements, scopes, structures and tokens, and the outputs the build printed. Every top-level key is always present; `{}` and `[]` are valid. Closed objects refuse unknown keys: a new key is a new manifest version.",
+  "description": "The markup contract every build writes beside its outputs: the theme, its modes, components, elements, scopes, structures and tokens, and the outputs the build printed. Every top-level key is always present; `{}` and `[]` are valid. Closed objects refuse unknown keys: a new key is a new manifest version.",
   "$defs": {
     "extensions": {
       "type": "object",
@@ -34,7 +34,7 @@
         "com.refractkit.profile"
       ],
       "additionalProperties": true,
-      "description": "The entry's `$extensions`: its source id under `com.refractkit.profile` (ADR 0002 decision 4); other vendors' keys pass through."
+      "description": "The entry's `$extensions`: its source id under `com.refractkit.profile`; other vendors' keys pass through."
     },
     "axis": {
       "type": "object",
@@ -213,7 +213,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "The element the part renders: a tag, null, or a library component (`{ import, export, component }`, ADR 0012)."
+      "description": "The element the part renders: a tag, null, or a library component (`{ import, export, component }`)."
     },
     "part": {
       "type": "object",

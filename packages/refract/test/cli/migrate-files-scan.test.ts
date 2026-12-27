@@ -97,7 +97,7 @@ describe("step 261a: an adapter is the 0.2 package or nothing", () => {
   });
 });
 
-describe("step 305 item 7: the scan skips every folder that holds a Refract output, not only the current out", () => {
+describe("step 305 item 7: the scan skips the files a build wrote (its ledger), in every output folder, never a folder", () => {
   it("after out changes, the old folder's css-data.json and manifest.json are not read (no cli.content-unknown-var on them)", async () => {
     const dir = project({});
     const writeConfig = (out: string): void => writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ out, adapters: [{ use: "css" }] }));
@@ -112,6 +112,17 @@ describe("step 305 item 7: the scan skips every folder that holds a Refract outp
     expect(second.code).toBe(0);
     expect(second.err).not.toContain("css-data.json");
     expect(second.err).not.toContain("--app-spacing-gone");
+  });
+  it("a user's own css-data.json and manifest.json beside src/app.css are read: the tokens they name are printed", async () => {
+    const data = JSON.stringify({ version: 1.1, properties: [{ name: "--app-color-ink" }] });
+    const dir = project({ "src/css-data.json": data, "src/manifest.json": JSON.stringify({ manifest: 2, note: "var(--app-color-ink)" }) });
+    const r = await build(dir);
+    expect(r.code).toBe(0);
+    expect(Object.values(printed(dir)).join("\n")).toContain("--app-color-ink");
+    // the same folder without those files does not print the token
+    const bare = project({});
+    await build(bare);
+    expect(Object.values(printed(bare)).join("\n")).not.toContain("--app-color-ink");
   });
   it("a file of the project that only looks like one (an app's own manifest.json) is still read", async () => {
     const dir = project({ "public/manifest.json": JSON.stringify({ name: "app", note: "var(--app-zzzzzzzzzzzz)" }) });

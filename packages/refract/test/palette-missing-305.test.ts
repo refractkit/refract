@@ -21,8 +21,18 @@ describe("a role's palette that does not exist", () => {
     const m = await run({ brand: { ladder: "#2563eb" }, sand: { 500: "#aa9" }, accent: { palette: "brand", base: 500 }, calm: { palette: "sand" } });
     expect(m.filter((x) => x.level === "error")).toEqual([]);
   });
-  it("a missing palette with shade numbers keeps the step error that names it (one error, not two)", async () => {
-    const m = await run({ accent: { palette: "blue", base: 500 } });
-    expect(m.filter((x) => x.level === "error")).toHaveLength(1);
+  it("a missing palette with shade numbers with shade numbers (base, hover) is told once at the palette key, not once per step", async () => {
+    const m = await run({ accent: { palette: "blue", base: 500, hover: 600 } });
+    const e = m.filter((x) => x.level === "error");
+    expect(e).toHaveLength(1);
+    expect(e[0]!.path).toBe("colors.accent.palette");
+    expect(e[0]!.problem).toBe('"colors.accent" names the palette "blue", and colors has no palette of that name');
+  });
+});
+
+describe("a palette written as a reference", () => {
+  it('"{colors.blue}" is told to write "blue"', async () => {
+    const m = await run({ accent: { palette: "{colors.blue}", base: 500 } });
+    expect(m.filter((x) => x.level === "error").some((x) => (x.fix ?? "").includes('write "blue"') && !(x.fix ?? "").includes("}"))).toBe(true);
   });
 });

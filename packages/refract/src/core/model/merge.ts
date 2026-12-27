@@ -1303,7 +1303,7 @@ export async function resolveExtends(theme: object, options: ResolveOptions): Pr
     try {
       loaded = await options.load(target);
     } catch (e) {
-      return fail("merge.extends-unresolved", `extends ${JSON.stringify(ext)} could not be read: ${e instanceof Error ? e.message : String(e)}`, "check the path or the package name");
+      return fail("merge.extends-unresolved", `extends ${JSON.stringify(ext)} could not be read: ${e instanceof Error ? e.message : String(e)}`, /unsupported for files under node_modules/i.test(e instanceof Error ? e.message : String(e)) ? "Node does not run a .ts file from node_modules: have the theme package ship a built .js or .json entry, and name that file in extends; see the Monorepo, deploy and Docker guide, section Deploy" : "check the path or the package name");
     }
     // a module: its default export is the theme (a raw theme has no key named default)
     if (isPlain(loaded) && "default" in loaded) loaded = loaded["default"];

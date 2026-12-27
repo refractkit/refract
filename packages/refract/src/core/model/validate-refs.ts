@@ -268,9 +268,8 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
     return `write the path of a token this theme has${paths[0] ? ` (${paths[0]})` : ""}`;
   };
 
-  // the palettes a role names that nothing makes: told after the walk, unless a step of one was told already (`ref.unknown-token` at the token that writes the step)
+  // the palettes a role names that nothing makes: told once at the role's `palette` key; the steps that read it are not told again
   const missingPalettes = new Set<string>();
-  const palettesTold = new Set<string>();
   const missingFor: { path: string; key: string; name: string; palette: string; domain: string }[] = [];
   for (const [path, slot] of slots) {
     const key = slot.steps?.needs;
@@ -285,7 +284,7 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
   }
 
   const unknownToken = (target: string, at: string): void => {
-    if (missingPalettes.has(parentOf(target))) palettesTold.add(parentOf(target));
+    if (missingPalettes.has(parentOf(target))) return; // told once, at the role's `palette`
     const owner = only.get(target);
     if (owner !== undefined)
       out.push(msg("ref.unknown-token", at, `${q(target)} is made only by the generator of ${owner}, not by the base`, `the base makes ${list(childrenOf(parentOf(target)))}; read one of those, or write ${q(lastOf(target))} in the base's generator`));
@@ -447,7 +446,6 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
     for (const o of t.overrides) walk(o.value, t, o.source, false, false);
   }
   for (const { path, key, name, palette, domain } of missingFor) {
-    if (palettesTold.has(`${domain}.${palette}`)) continue;
     const palettes = childrenOf(domain).filter((c) => c !== name && (generating.has(`${domain}.${c}`) || childrenOf(`${domain}.${c}`).length > 0));
     const close = near(palette, palettes);
     out.push(

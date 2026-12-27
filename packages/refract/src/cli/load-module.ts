@@ -43,7 +43,7 @@ function hint(e: unknown, file: string): string | undefined {
   const msg = e instanceof Error ? e.message : String(e);
   const code = (e as { code?: unknown }).code;
   if (code === "ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING" || /stripping types is currently unsupported for files under node_modules/i.test(msg))
-    return "Node does not run a .ts file from node_modules: ship the theme package with a built .js or .json entry and name that file in themes (the guide \"Monorepo, deploy and Docker\", section \"Deploy\", docs/guides/monorepo-deploy-docker.md)";
+    return "Node does not run a .ts file from node_modules: have the theme package ship a built .js or .json entry, and name that file where you name the theme (in themes, or in extends when another theme reaches it); see the Monorepo, deploy and Docker guide, section Deploy";
   if (code === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX" || /strip-only|not supported in strip/i.test(msg)) {
     if (/\benum\b/i.test(msg)) return "write a union of strings, not an enum: a config loads with Node's type stripping, which takes erasable syntax only";
     if (/parameter propert/i.test(msg)) return "write the property and assign it in the constructor body: a parameter property is not erasable syntax";

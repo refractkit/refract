@@ -332,8 +332,9 @@ describe("kinds, component variables, one message per source (acceptance 3)", ()
   it("a palette that does not exist, and a step the palette lacks, are told at the token that writes them", () => {
     const roles = { colors: { sun: { ladder: "#f59e0b" }, good: { palette: "sun", base: 600 }, a: { palette: "sunn", base: 600 }, b: { palette: "sun", base: 650 } } };
     const m = check(sample(roles));
-    expect(summary(m)).toEqual(["ref.unknown-token colors.a", "ref.unknown-token colors.b"]);
-    expect(m[0]!.fix).toBe('did you mean "colors.sun.600"?');
+    expect(summary(m)).toEqual(["ref.unknown-token colors.a.palette", "ref.unknown-token colors.b"]);
+    expect(m[0]!.problem).toBe('"colors.a" names the palette "sunn", and colors has no palette of that name');
+    expect(m[0]!.fix).toMatch(/^did you mean "sun"\? the palettes there are: /);
     expect(m[1]!.problem).toBe('unknown token "colors.sun.650"');
   });
   it("a reference inside a structured value is found once", () => {

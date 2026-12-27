@@ -86,7 +86,7 @@
       }
     },
     "expr": {
-      "description": "A value as data (ADR 0010 decision 5): a literal leaf bare, or one of the tagged forms. A rule's literals are typed as the model holds them: a colour or a time written in a declaration may be a string (`\"#111111\"`, `\"0ms\"`), not the token notation's colour object or `{ value, unit }`.",
+      "description": "A value as data: a literal leaf bare, or one of the tagged forms. A rule's literals are typed as the model holds them: a colour or a time written in a declaration may be a string (`\"#111111\"`, `\"0ms\"`), not the token notation's colour object or `{ value, unit }`.",
       "anyOf": [
         {
           "anyOf": [
@@ -555,7 +555,7 @@
       ]
     },
     "condition": {
-      "description": "The canonical condition (ADR 0001 decision 2), keys in the model's order, without the disabled negation (that is `negatesDisabled`).",
+      "description": "The canonical condition, keys in the model's order, without the disabled negation (that is `negatesDisabled`).",
       "type": "object",
       "additionalProperties": false,
       "properties": {

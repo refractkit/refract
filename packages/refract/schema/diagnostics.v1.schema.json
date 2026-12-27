@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "diagnostics.v1.schema.json",
   "title": "Refract diagnostics.json (version 1)",
-  "description": "What the manifest leaves out (ADR 0005 decision 2): rule identities by owner path, and the parts, axis values and utilities no rule names. Selectors are an adapter's print and are not here.",
+  "description": "What the manifest leaves out: rule identities by owner path, and the parts, axis values and utilities no rule names. Selectors are an adapter's print and are not here.",
   "type": "object",
   "properties": {
     "$schema": {
@@ -301,7 +301,7 @@
           ],
           "additionalProperties": false
         },
-        "sheetFacts": {
+        "rebuildCosts": {
           "type": "object",
           "properties": {
             "brandRebuildsMain": {
@@ -366,7 +366,7 @@
       "required": [
         "instances",
         "alternatives",
-        "sheetFacts"
+        "rebuildCosts"
       ],
       "additionalProperties": false
     }
