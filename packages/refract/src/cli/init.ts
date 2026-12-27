@@ -57,7 +57,7 @@ import type { Message } from "../config.js";
 import { CONFIG_FILES, loadConfig } from "./config.js";
 import { planThemePackage, planWiring, workspaceSpec } from "./wire.js";
 import type { WireInput, WirePlan } from "./wire.js";
-import { outInfo, planMore } from "./wire-more.js";
+import { outInfo, planDeployFiles, planLinkOnly, planMore } from "./wire-more.js";
 import { listCommand } from "./nearest.js";
 
 /** The wiring of an app: step 197's plan, then step 198b's (Jest, unlayered rules, `.dockerignore`, `link: true`) built on it. */
@@ -572,7 +572,7 @@ interface InstallPlan {
 interface PackagePlan {
   /** The folder as the user reads it. */
   path: string;
-  role: "theme" | "app";
+  role: "theme" | "app" | "library";
   framework?: Framework;
   packageManager: Manager;
   prefix?: string;
@@ -718,6 +718,25 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
       wired(w.items, changes);
       for (const [k, v] of w.files) writes.set(k, v);
       out.push({ path: pathIn(cwd, dir), role: "theme", packageManager: m.manager, prefix: await themePrefix(dir), changes, writes, ...(install !== undefined && { install }) });
+      // `link: true` in the theme package: every other package of the workspace that depends on it (a library the apps import in place, `workspace:*`) resolves `@refractkit/manifest` from its own node_modules, which is the stub, so each links the manifest itself
+      const info = await outInfo(dir, pkg);
+      const wsRoot = workspaceRootAbove(dir);
+      if (info.link !== undefined && name !== undefined && wsRoot !== undefined) {
+        for (const f of workspaceFolders(wsRoot)) {
+          const ldir = join(wsRoot, f);
+          if (ldir === dir || appArgs.some((a) => a.dir === ldir)) continue;
+          const lpkg = readJson(join(ldir, "package.json"));
+          const dependsOn = lpkg !== undefined && ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"].some((k) => typeof lpkg[k] === "object" && lpkg[k] !== null && name in (lpkg[k] as object));
+          if (lpkg === undefined || !dependsOn || marks(ldir).workspace) continue;
+          const lm = room(ldir);
+          const rel = posixRelative(ldir, join(dir, info.link.dir));
+          if (rel === undefined) continue;
+          const lw = planLinkOnly({ cwd: ldir, pkg: lpkg, framework: "library", manager: lm.manager, exec: execOf(lm.manager), link: { name: info.link.name, dir: rel } });
+          const lchanges: Change[] = [];
+          wired(lw.items, lchanges);
+          out.push({ path: pathIn(cwd, ldir), role: "library", packageManager: lm.manager, changes: lchanges, writes: new Map(lw.files) });
+        }
+      }
     }
     for (const a of appArgs) {
       const m = room(a.dir);
@@ -760,6 +779,12 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
       const w = await planApp({ cwd: a.dir, pkg: a.pkg, framework, ...(router !== undefined && { router }), manager: m.manager, exec: execOf(m.manager), ...(m.root !== undefined && { root: m.root }), ...(hooks.noTypescript === true && { noTypescript: true }), ...(sharedTheme && { sharedTheme: true }), ...(themeDep !== undefined && { themeDep }), buildInputs });
       wired(w.items, changes);
       for (const [k, v] of w.files) writes.set(k, v);
+      // `pnpm deploy` drops the gitignored output unless the app's `files` lists it
+      if (m.manager === "pnpm" && m.root !== undefined) {
+        const d = planDeployFiles({ cwd: a.dir, pkg: a.pkg }, (await outInfo(a.dir, a.pkg)).outDir ?? "refract", writes);
+        wired(d.items, changes);
+        for (const [k, v] of d.files) writes.set(k, v);
+      }
       out.push({ path: pathIn(cwd, a.dir), role: "app", framework, packageManager: m.manager, prefix, changes, writes, ...(install !== undefined && { install }) });
     }
     groupInstalls(out);
@@ -788,7 +813,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
     ...(nothingToDo && warnings === 0 && { nothingToDo: true }),
     ...(warnings > 0 && { warnings }),
   };
-  const heading = (p: PackagePlan): string => `${p.path}  (${p.role === "theme" ? "theme package" : `app: ${p.framework === "next" ? "Next.js" : (NAMES[p.framework!] ?? (p.framework === "vite" ? "Vite" : "a plain project"))}`}, ${p.packageManager}${p.prefix !== undefined ? `, prefix: ${p.prefix}` : ""})`;
+  const heading = (p: PackagePlan): string => `${p.path}  (${p.role === "theme" ? "theme package" : p.role === "library" ? "library" : `app: ${p.framework === "next" ? "Next.js" : (NAMES[p.framework!] ?? (p.framework === "vite" ? "Vite" : "a plain project"))}`}, ${p.packageManager}${p.prefix !== undefined ? `, prefix: ${p.prefix}` : ""})`;
   if (!ctx.json) {
     io.stdout.write(`refract init: ${nothingToDo ? `nothing to ${warnings > 0 ? "change" : "do"}: everything is present\n` : "a monorepo\n"}${plans.map((p) => `${heading(p)}\n${shown(p).map((c) => `  ${describe(c)}`).join("\n")}\n`).join("")}${extra.map((c) => `${describe(c)}\n`).join("")}`);
     if (flags.dryRun) io.stdout.write("dry run: nothing installed or written\n");

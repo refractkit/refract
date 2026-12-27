@@ -482,7 +482,7 @@ replaces a config. Without `--force` a second run keeps the theme and says so.
 `--theme <folder>` and `--app <folder>`, for a workspace monorepo. `--theme packages/ui` wires the theme package: it writes
 `theme.ts` there with Refract and the adapters as that package's dev dependencies. `--app apps/web` wires an app and
 writes its config with the theme package's prefix and `themes: [{ theme: "../../packages/ui/theme.ts" }]`; repeat it
-for each app. A bare `--theme` is `packages/ui`. See the [monorepo guide](../guides/monorepo-deploy-docker.md).
+for each app. A bare `--theme` is `packages/ui`. With `link` in the theme package's config, every other workspace package that depends on the theme package also gets the `link:` line; under pnpm an app's `files` list gets `"refract"` (see [Deploy](../guides/monorepo-deploy-docker.md#rule-deploy-default)). See the [monorepo guide](../guides/monorepo-deploy-docker.md).
 
 <a id="rule-init-refusals"></a>
 `--starter`, `--force` and `--adapter` are not available with `--theme` or `--app` yet: each is `cli.usage` (exit 2) that says to run it in the package's own folder, without `--theme` or `--app`. `refract init` with no flag at a workspace root is `cli.init-workspace-root` (exit 2): it names the folders it found and the command for each (`cd packages/ui && refract init`, or `refract init --theme packages/ui --app packages/web`). Every `cli.init-*` code is in [Messages](messages.md#cli.init-workspace-root).

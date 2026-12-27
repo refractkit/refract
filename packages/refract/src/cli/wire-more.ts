@@ -19,7 +19,7 @@
 //    line, shown from that file's folder: the theme file, the config (also one `init` is about to write), and for an app of a monorepo the theme package's theme file (`buildInputs`); a pattern that hides a whole
 //    other package gets `!<package folder>`.
 //  - `link: true` or `link: "<name>"` in the app's config: the package the build writes at `<out>/manifest` (name and folder from `resolveConfig`: `@refractkit/manifest`, `theme/out` by default) is added to the app's
-//    devDependencies by the relative path (`file:` on npm and Bun, `link:` on pnpm and Yarn), unless a dependency list names it; a line says to run `<manager> install` once the first build has written the folder
+//    devDependencies by the relative path (`file:` on npm, `link:` on pnpm, Yarn and Bun: Bun installs `file:` as a copy), unless a dependency list names it; a line says to run `<manager> install` once the first build has written the folder
 //    (init does not install it). The helper lines for the bundlers found (Next, Vite, Storybook, Jest `moduleDirectories`, Metro) are printed, never written.
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -322,11 +322,47 @@ export async function outInfo(cwd: string, pkg: Record<string, unknown>): Promis
   return theme.out !== undefined ? { outDir: clean(theme.out) } : {};
 }
 
+/** The link of `link: true` alone, for a workspace package that depends on the theme package (a library the apps import in place): only the linked devDependency and its install line. */
+export function planLinkOnly(i: WireInput): WirePlan {
+  const files = new Map<string, string>();
+  const items: WireItem[] = [];
+  wireLink({ ...i, pkg: i.pkg }, (rel) => files.get(rel) ?? read(i.cwd, rel), files, items);
+  return { items: items.filter((x) => !(x.kind === "not-yet" && /^(Next|Vite|Jest|Storybook|Metro)/.test(x.what))), files };
+}
+
+/** `pnpm deploy` copies what the app would publish, and the gitignored output is not in it: when the app has a `files` list, `refract` (its output folder) is added to it; without a list a line names what to add. */
+export function planDeployFiles(i: Pick<WireInput, "cwd" | "pkg">, out: string, base: Map<string, string>): WirePlan {
+  const files = new Map<string, string>();
+  const items: WireItem[] = [];
+  const text = base.get("package.json") ?? read(i.cwd, "package.json");
+  const root = text === undefined ? undefined : jsonRoot(text);
+  const list = root === undefined ? undefined : jprop(root, "files");
+  const same = (e: string): boolean => e.replace(/^\.\//, "").replace(/\/+(\*\*)?$/, "") === out;
+  if (text === undefined || root === undefined) return { items, files };
+  if (list === undefined) {
+    items.push({ kind: "not-yet", what: `package.json: \`pnpm deploy\` copies only the files the app would publish, and ${out}/ is gitignored: if the app reads it at run time instead of bundling it, add "files": [..., ${quote(out)}]` });
+    return { items, files };
+  }
+  if (list.value.kind !== "arr") {
+    items.push({ kind: "not-yet", what: `package.json: files is not a list: add ${quote(out)} to it so \`pnpm deploy\` keeps the gitignored output` });
+    return { items, files };
+  }
+  if (list.value.items.some((x) => x.kind === "str" && same(x.value))) {
+    items.push({ kind: "keep", path: "package.json", reason: `files lists ${out}` });
+    return { items, files };
+  }
+  const next = insertMember(text, jbox(list.value), () => quote(out), jsonStyle(text).unit);
+  files.set("package.json", next);
+  items.push({ kind: "edit", path: "package.json", what: `files: the output folder, which \`pnpm deploy\` drops while it is gitignored`, lines: [quote(out)] });
+  return { items, files };
+}
+
 function wireLink(i: WireInput, cur: (rel: string) => string | undefined, files: Map<string, string>, items: WireItem[]): void {
   const { cwd } = i;
   if (i.link === undefined) return;
   const { name, dir } = i.link;
-  const verb = i.manager === "npm" || i.manager === "bun" ? "file" : "link";
+  // Bun installs a `file:` folder as a copy (a later build is not seen), so Bun takes `link:` like pnpm and Yarn; npm keeps `file:`
+  const verb = i.manager === "npm" ? "file" : "link";
   const spec = `${verb}:${dir}`;
   const pkgText = cur("package.json")!;
   const sections = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];

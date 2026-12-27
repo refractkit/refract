@@ -21,6 +21,12 @@ Move a Refract 0.1 theme to 0.2 in one command, then read its report. A 0.1 `the
 npx @refractkit/migrate theme.config.ts
 ```
 
+Yarn's `dlx` installs no peers, so name both packages (`-p` adds a package to the temporary install, `yarn dlx -p <package> <binary>`):
+
+```sh
+yarn dlx -p @refractkit/core -p @refractkit/migrate refract-migrate theme.config.ts
+```
+
 or install the packages the config names and run it through the `refract` command:
 
 ```sh

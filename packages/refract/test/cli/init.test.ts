@@ -1465,7 +1465,11 @@ describe("10. more wiring (step 198b): Jest, unlayered app rules, .dockerignore,
       expect(devDeps(named)["@acme/theme"]).toBe("link:theme/out/manifest");
       expect(devDeps(named)["@refractkit/manifest"]).toBeUndefined();
       const bun = withConfig('export default { link: "@acme/theme" };\n', "bun");
-      expect((await run(bun, ["init", "--dry-run"])).out).toContain('+ "@acme/theme": "file:theme/out/manifest"');
+      expect((await run(bun, ["init", "--dry-run"])).out).toContain('+ "@acme/theme": "link:theme/out/manifest"');
+      // Bun installs a `file:` folder as a copy: only npm keeps `file:`
+      const bunDefault = withConfig("export default { link: true };\n", "bun");
+      expect((await run(bunDefault, ["init"])).code).toBe(0);
+      expect(devDeps(bunDefault)["@refractkit/manifest"]).toBe("link:theme/out/manifest");
     });
     it("a version range under the link name (the published stub installed by itself) is replaced by the link spec with an edit item; a link spec is kept; --dry-run writes nothing", async () => {
       const dir = withConfig("export default { link: true };\n", "pnpm");
@@ -1633,5 +1637,45 @@ describe("9. fonts.css beside the theme sheet (step 265; ADR 0002 decision 9 \"F
     const r = await run(dir, ["build"]);
     expect(r.code, r.out + r.err).toBe(0);
     expect(existsSync(join(dir, "refract", "fonts.css"))).toBe(false);
+  });
+});
+
+// ---- step 306 (M1.T9.S73): install paths of the go-live sweep: a library of a pnpm workspace links the manifest, `pnpm deploy` keeps the output ----
+describe("11. install paths (step 306)", () => {
+  const LIB = JSON.stringify({ name: "acme-lib", version: "0.0.0", dependencies: { "acme-ui": "workspace:*" }, devDependencies: { "@refractkit/manifest": "^0.2.0" } }, null, 2) + "\n";
+  const WS = (extra: Record<string, string> = {}): string => project({ "packages/ui/refract.config.ts": "export default { adapters: [], link: true };\n", "packages/lib/package.json": LIB, "packages/other/package.json": '{"name":"acme-other","version":"0.0.0"}\n', ...extra }, { fixture: "monorepo-pnpm", link: true });
+  it("init --theme with link: true links every workspace package that depends on the theme (the stub of its own node_modules is replaced), and none that does not", async () => {
+    const dir = WS();
+    const before = rd(dir, "packages/lib/package.json");
+    const d = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web", "--dry-run", "--json"]);
+    expect(d.code, d.out + d.err).toBe(0);
+    expect(JSON.parse(d.out).result.packages.map((p: R) => `${p.path}:${p.role}`)).toEqual(["packages/ui:theme", "packages/lib:library", "apps/web:app"]);
+    expect(rd(dir, "packages/lib/package.json")).toBe(before);
+    const r = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect((JSON.parse(rd(dir, "packages/lib/package.json")) as R)["devDependencies"]["@refractkit/manifest"]).toBe("link:../ui/theme/out/manifest");
+    expect(rd(dir, "packages/other/package.json")).toBe('{"name":"acme-other","version":"0.0.0"}\n');
+    // a second run changes nothing
+    const lib = rd(dir, "packages/lib/package.json");
+    expect((await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web"])).code).toBe(0);
+    expect(rd(dir, "packages/lib/package.json")).toBe(lib);
+  });
+  it("without link: true in the theme package no library is touched", async () => {
+    const dir = project({ "packages/lib/package.json": LIB }, { fixture: "monorepo-pnpm", link: true });
+    const r = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(rd(dir, "packages/lib/package.json")).toBe(LIB);
+  });
+  it("pnpm: an app with a files list gets the output folder added once; an app without one gets a line naming it", async () => {
+    const web = JSON.stringify({ name: "acme-web", private: true, files: ["dist"], dependencies: { next: "15.0.0", react: "19.0.0" } }, null, 2) + "\n";
+    const dir = project({ "apps/web/package.json": web }, { fixture: "monorepo-pnpm", link: true });
+    const r = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web", "--app", "apps/admin"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect((JSON.parse(rd(dir, "apps/web/package.json")) as R)["files"]).toEqual(["dist", "refract"]);
+    expect((JSON.parse(rd(dir, "apps/admin/package.json")) as R)["files"]).toBeUndefined();
+    expect(todoLines(r.out).some((l) => l.includes("pnpm deploy") && l.includes('"files"') && l.includes('"refract"'))).toBe(true);
+    const again = rd(dir, "apps/web/package.json");
+    expect((await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web", "--app", "apps/admin"])).code).toBe(0);
+    expect(rd(dir, "apps/web/package.json")).toBe(again);
   });
 });
