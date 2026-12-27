@@ -394,7 +394,8 @@ trimmed
 ## `refract init`
 
 ```txt
-refract init [--adapter <name>] [--starter] [--force] [--dry-run]
+refract init [--theme-format ts|js|json] [--config-format ts|js|json]
+             [--adapter <names>] [--starter] [--force] [--dry-run] [--yes]
              [--theme <folder>] [--app <folder>] [--json]
 ```
 
@@ -410,6 +411,7 @@ packages and their versions, is left out:
 refract init: Vite, npm
 prefix: acme (from the package name "acme-web")
 changes:
+  write     refract.config.ts  (themes ./theme.ts, adapters css)
   write     theme.ts  (values only)
   edit      package.json  (script prepare)
             + "prepare": "refract build --soft || exit 0"
@@ -445,10 +447,10 @@ same list: each entry has a `kind` (`install`, `write`, `edit`, `keep`, `build`,
 `init` also:
 
 - installs `@refractkit/core` and the CSS adapter `@refractkit/css` as dev dependencies;
-- writes `theme.ts`, the one file you edit;
+- writes `theme.ts` (or the format `--theme-format` names), the file you edit, and `refract.config.ts` (or the format `--config-format` names), which lists that theme and the adapters you chose; an existing config is kept;
 - runs the first build into `./refract/`;
-- adds `refract build` before your app's scripts (`prebuild`, and `prepare` for a fresh clone) and wraps `dev` as
-  `refract dev -- <your dev command>` when that command is a plain one;
+- adds one script per job (the table below) and wraps `dev` as `refract dev -- <your dev command>` when that command
+  is a plain one;
 - adds the theme's CSS import to your root layout or entry: `import "@refract-theme/theme.css"` (and
   `import "@refract-theme/fonts.css"` after it when the theme has font faces);
 - adds `/refract/` and `*.tokens.d.ts` to `.gitignore`;
@@ -459,15 +461,32 @@ Running `init` again keeps your theme and finishes whatever is missing, so a run
 clone, is repaired by running it again.
 
 <a id="rule-init-prepare"></a>
-`init` writes `"prepare": "refract build --soft || exit 0"`, `"prebuild": "refract build"`, `"pretypecheck"` where the
-project has a `typecheck` script, and `"theme:build": "refract build"`. It wraps `dev` as `refract dev -- <command>`
-only when it is a single known command with its flags, else it prints `refract build --watch` to run beside it.
+`init` writes one script per job, and the closing text prints one line for each script it wrote:
+
+| Script | Value | When | Job |
+| --- | --- | --- | --- |
+| `prepare` | `refract build --soft \|\| exit 0` | always | builds the theme after an install and never fails the install |
+| `prebuild` | `refract build` | the project has a `build` script | builds the theme strictly before your build |
+| `pretypecheck` | `refract build` | the project has a `typecheck` script | builds the theme strictly before your typecheck |
+| `theme:build` | `refract build` | always | builds the theme once |
+| `theme:dev` | `refract build --watch` | the project has no `dev` script | rebuilds the theme on every change |
+| `dev` | `refract dev -- <command>` | your `dev` is a single known command with its flags | rebuilds the theme on every change, then runs your command |
+
+When `dev` is not one command refract can wrap, it is left alone and the closing text prints `refract build --watch` to run beside it.
 
 ### Flags of `init`
 
 <a id="rule-init-adapter"></a>
-`--adapter <name>`: install that adapter instead of the CSS one (default `css`; [Values](values.md#values-cli-init-adapter)). In 0.2.0 the names `css` and
-`json` work; `scss`, `styled-components` and `react-native` are not built yet and end with exit 2. For `--adapter json` it installs `@refractkit/json`, writes a `refract.config.ts` that names it, writes `theme.ts` and runs the build; it wires nothing else: no scripts, no `.gitignore`, no alias and no import, because a JSON file has none. Those lines are printed as "do this yourself" and are yours. The line it prints says what the JSON build writes (`refract/theme.json`, no stylesheet) and that you read it from your code.
+`--adapter <names>`: the adapters to install and list in the config (default `css`; [Values](values.md#values-cli-init-adapter)). Repeat the flag or separate the names with commas: `--adapter css,json,dtcg`. In 0.2.0 the names `css`, `json` and `dtcg` work; any other name (`scss`, `styled-components`, `react-native`) ends with exit 2 naming the three. Each name is installed (`@refractkit/css`, `@refractkit/json`, `@refractkit/dtcg`) and written to the config's `adapters`. Without `css` in the list `init` wires no stylesheet: no import, no alias, no `.gitignore` lines, because the other adapters print no stylesheet; those lines are printed as "do this yourself" and are yours, and the line says what the build writes (`refract/theme.json`, `refract/dtcg/`) and that you read it from your code.
+
+<a id="rule-init-theme-format"></a>
+`--theme-format <ts|js|json>` (default `ts`): the theme file, `theme.ts`, `theme.js` (`export default {…}` with a JSDoc `@type` of `RawThemeInput`) or `theme.json` (the same values, with `format: 2` and a `$schema` line for the editor). With `--starter` a ts or js theme imports the starter; a json theme writes `"extends": "@refractkit/starter"`. A wrong value is `cli.usage` (exit 2) naming `ts`, `js` and `json`.
+
+<a id="rule-init-config-format"></a>
+`--config-format <ts|js|json>` (default `ts`): the config file, `refract.config.ts`, `.js` or `.json` (with a `$schema` line). It lists `themes`, `adapters`, and `prefix` when the package name gives none.
+
+<a id="rule-init-yes"></a>
+`--yes` is accepted and ignored: `init` never prompts, and the flag is there so a script that passes it keeps working if a prompt is added later.
 
 <a id="rule-init-starter"></a>
 `--starter`: write `extends: starter` and a brand seed instead of the values-only theme, and the starter's five components into `src/components/`. What it writes and how to work with it: [With the starter](../start/first-hour.md#5-with-the-starter).
@@ -486,7 +505,7 @@ writes its config with the theme package's prefix and `themes: [{ theme: "../../
 for each app. A bare `--theme` is `packages/ui`. With `link` in the theme package's config, every other workspace package that depends on the theme package also gets the `link:` line; under pnpm an app's `files` list gets `"refract"` (see [Deploy](../guides/monorepo-deploy-docker.md#rule-deploy-default)). See the [monorepo guide](../guides/monorepo-deploy-docker.md).
 
 <a id="rule-init-refusals"></a>
-`--starter`, `--force` and `--adapter` are not available with `--theme` or `--app` yet: each is `cli.usage` (exit 2) that says to run it in the package's own folder, without `--theme` or `--app`. `refract init` with no flag at a workspace root is `cli.init-workspace-root` (exit 2): it names the folders it found and the command for each (`cd packages/ui && refract init`, or `refract init --theme packages/ui --app packages/web`). Every `cli.init-*` code is in [Messages](messages.md#cli.init-workspace-root).
+`--starter`, `--force`, `--adapter` (other than `css`), `--theme-format` and `--config-format` are not available with `--theme` or `--app` yet: each is `cli.usage` (exit 2) that says to run it in the package's own folder, without `--theme` or `--app`. `refract init` with no flag at a workspace root is `cli.init-workspace-root` (exit 2): it names the folders it found and the command for each (`cd packages/ui && refract init`, or `refract init --theme packages/ui --app packages/web`). Every `cli.init-*` code is in [Messages](messages.md#cli.init-workspace-root).
 
 <a id="rule-init-from"></a>
 `--from <package>` and `--commit` are not in 0.2.0: `init` answers that they are not available yet and exits 2.

@@ -353,8 +353,7 @@ export default {
 **Goal:** know what the config holds, and add one when a choice needs it.
 
 <a id="rule-config-optional"></a>
-With one theme printed to CSS, you need no config: every setting has a default. Add `refract.config.ts` when a
-choice needs it:
+`init` writes a small `refract.config.ts` that lists your theme and adapters, so there is a file to find and edit. A config is optional: with one theme printed to CSS every setting has a default, and a project with no config builds. Add a setting to `refract.config.ts` when a choice needs it:
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -492,6 +491,8 @@ and how to work with it.
 
 ### What `init --starter` writes
 
+`init --starter --theme-format js` writes `theme.js` the same way; `--theme-format json` writes `theme.json` with `"extends": "@refractkit/starter"`. Formats and adapters: `npx @refractkit/core init --help`.
+
 <a id="rule-starter-files"></a>
 `theme.ts` extends the starter and sets one seed, the brand colour:
 
@@ -574,7 +575,7 @@ It is the button of [getting started](getting-started.md#2-add-a-button), over t
 The markup is the same as before: `<button class="acme-button" data-acme-button-kind="soft">`.
 
 <a id="rule-starter-forced-colors"></a>
-`init --starter` writes no config. The five templates carry their own forced-colors rules (Windows high-contrast mode), so `forcedColors: true` adds nothing to them as shipped: the same build prints the same CSS with and without it. Set it so the components you add get the same treatment, because the option prints a forced-colors fix derived from each part's rules:
+`init --starter` writes the same small config as `init`. The five templates carry their own forced-colors rules (Windows high-contrast mode), so `forcedColors: true` adds nothing to them as shipped: the same build prints the same CSS with and without it. Set it so the components you add get the same treatment, because the option prints a forced-colors fix derived from each part's rules:
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";

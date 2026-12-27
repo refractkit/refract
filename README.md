@@ -19,8 +19,9 @@ You need Node 22.18 or later. Run one command in your app's folder (Next.js, Vit
 npx @refractkit/core init
 ```
 
-It installs `@refractkit/core` and the CSS adapter `@refractkit/css`, writes `theme.ts`, the one file you edit, runs the
-first build into `./refract/`, and links `theme.css` from your layout or entry:
+It installs `@refractkit/core` and the CSS adapter `@refractkit/css`, writes `theme.ts`, the file you edit, and a small
+`refract.config.ts`, adds one script per job (`prepare`, `theme:build`, a `theme:dev` watch), runs the first build into
+`./refract/`, and links `theme.css` from your layout or entry:
 
 ```ts
 import type { RawThemeInput } from "@refractkit/core";
@@ -31,6 +32,8 @@ export default {
   layout: { spacing: 4 },
 } satisfies RawThemeInput;
 ```
+
+`--theme-format`, `--config-format` and `--adapter` choose the file formats and the adapters, for example `npx @refractkit/core init --theme-format json --adapter css,dtcg`; `init --help` lists every flag.
 
 Each token is a CSS variable, with the prefix from your `package.json` name (`acme-web` → `acme`):
 

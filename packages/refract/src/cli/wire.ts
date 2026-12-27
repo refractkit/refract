@@ -75,6 +75,8 @@ export interface WireInput {
   link?: { name: string; dir: string };
   /** `init` is about to write a config here (it is a build input of the image too). */
   writesConfig?: boolean;
+  /** Single-app `init`: one script per job (R67): `prebuild` only where the package has a `build` script, and `theme:dev` (a watch) where there is no `dev` script to wrap. */
+  jobScripts?: boolean;
 }
 
 const ALIAS = "@refract-theme";
@@ -367,7 +369,7 @@ function scriptItems(i: WireInput): { edits: ScriptEdit[]; items: WireItem[] } {
     else edits.push({ key, value: before === undefined ? "refract build" : `refract build && ${before}`, ...(before !== undefined && { was: before }) });
   };
   if (policy.pre) {
-    strict("prebuild", get("prebuild"));
+    if (i.jobScripts !== true || get("build") !== undefined || get("prebuild") !== undefined) strict("prebuild", get("prebuild"));
     if (get("typecheck") !== undefined) strict("pretypecheck", get("pretypecheck"));
   } else {
     // no pre* scripts here: the build runs inside the script itself
@@ -383,6 +385,12 @@ function scriptItems(i: WireInput): { edits: ScriptEdit[]; items: WireItem[] } {
   if (tb === undefined) edits.push({ key: "theme:build", value: "refract build" });
   else keep(RUNS_BUILD.test(tb) ? "script theme:build present" : "script theme:build exists: kept");
   const dev = get("dev");
+  if (dev === undefined && i.jobScripts === true) {
+    // no dev script to wrap: a watch of its own (`refract dev` needs a command to run, so the watch is `build --watch`)
+    const td = get("theme:dev");
+    if (td === undefined) edits.push({ key: "theme:dev", value: "refract build --watch" });
+    else keep("script theme:dev present");
+  }
   if (dev !== undefined) {
     if (/^\s*refract\s+dev\b/.test(dev)) keep("script dev present");
     else {

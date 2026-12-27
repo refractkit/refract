@@ -122,7 +122,7 @@ commands:
   build        print the theme with the adapters of refract.config.* into ./refract/ (or the config's out)
   dev          rebuild on every change of the theme and run a command: refract dev -- <command>
   check        build every theme in memory, print the messages and the project findings; write nothing
-  init         detect the project, install the core and the CSS adapter, write theme.ts and run the first build (--dry-run, --starter, --force, --adapter <name>); in a monorepo --theme <folder> and --app <folder> (repeatable)
+  init         detect the project, install the core and the CSS adapter, write the theme and a config and run the first build (--dry-run, --starter, --force, --theme-format, --config-format, --adapter <names>); in a monorepo --theme <folder> and --app <folder> (repeatable)
   import       write the raw theme an installed importer reads from a file (refract import refract/dtcg/resolver.json): theme.json, or --format ts; --out <path>, --with <kind>, --force
   export       refract export dtcg: build the project's dtcg adapter instance (refract build --only dtcg), into <out>/dtcg/
   other commands come from installed packages that declare them (for example @refractkit/tools: audit)
@@ -172,14 +172,21 @@ ${OPT_JSON}  --only <n>   build only the named themes or adapter instances (comm
 `,
   init: `usage: refract init [options]
 
-Detects the project, installs the core and the CSS adapter, writes theme.ts, wires the app and runs the first build.
-  --dry-run        print the changes and write nothing
-  --starter        start from the starter theme package
-  --force          repair or replace what init wrote before
-  --adapter <name> the adapter to wire: css (default) or json
-  --theme [folder] monorepo: wire the theme package (default packages/ui)
-  --app <folder>   monorepo: wire an app (repeatable)
-  --json           one JSON envelope on stdout
+Detects the project, installs the core and the CSS adapter, writes the theme and refract.config.*, wires the app (one package.json script per job) and runs the first build.
+  --dry-run                  print the changes and write nothing
+  --starter                  start from the starter theme package (a ts or js theme, or json with "extends")
+  --force                    repair or replace what init wrote before
+  --theme-format <ts|js|json>   the theme file: theme.ts (default), theme.js or theme.json
+  --config-format <ts|js|json>  the config file: refract.config.ts (default), .js or .json
+  --adapter <names>          the adapters to install and list in the config: css (default), json, dtcg; repeat the flag or separate with commas
+  --yes                      accepted and ignored (init never prompts)
+  --theme [folder]           monorepo: wire the theme package (default packages/ui)
+  --app <folder>             monorepo: wire an app (repeatable)
+  --json                     one JSON envelope on stdout
+
+examples:
+  refract init --theme-format json --adapter css,dtcg
+  refract init --starter
 `,
 };
 

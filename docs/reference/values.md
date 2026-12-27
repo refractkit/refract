@@ -82,7 +82,7 @@ export default {
 - [`config link`](#values-link): `true`. Key: `link`.
 - [`--list`](#values-refract-check-list): `"modes"`, `"seeds"`, `"tokens"`, `"mapped"` and 4 more. Key: `refract check --list`.
 - [`--format`](#values-refract-import-format): `"json"`, `"ts"`. Key: `refract import --format` and 1 more.
-- [`--adapter`](#values-refract-init-adapter): `"css"`, `"json"`. Key: `refract init --adapter`.
+- [`--adapter`](#values-refract-init-adapter): `"css"`, `"json"`, `"dtcg"`. Key: `refract init --adapter`.
 - [`--with`](#values-refract-import-with): `"dtcg"`. Key: `refract import --with`.
 <!-- /values-docs -->
 
@@ -1000,11 +1000,12 @@ Keys: `refract init --adapter`.
 | Value | What it does |
 | --- | --- |
 | `"css"` | installs the CSS adapter: `@refractkit/css` |
-| `"json"` | installs the JSON adapter and writes a config that lists it |
+| `"json"` | installs the JSON adapter: `@refractkit/json` |
+| `"dtcg"` | installs the DTCG adapter: `@refractkit/dtcg` |
 
 **Default:** `css`.
 
-The other adapters are not built yet: the command stops with exit code 2.
+Every chosen adapter is installed and listed in the config; repeat the flag or separate the names with commas (`--adapter css,json,dtcg`). The other adapters are not built yet: the command stops with exit code 2.
 
 <a id="values-refract-import-with"></a><a id="values-cli-import-with"></a>
 

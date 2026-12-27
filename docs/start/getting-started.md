@@ -25,7 +25,7 @@ npx @refractkit/core init
 Under pnpm or Yarn PnP, use `pnpm dlx` or `yarn dlx` instead of `npx`.
 
 `init` lists every change before it writes it (`--dry-run` writes nothing), then installs `@refractkit/core` and the CSS
-adapter, writes `theme.ts`, wires the build into your scripts, adds the theme's CSS import to your entry and runs the
+adapter, writes `theme.ts` and a `refract.config.ts` that lists it, wires the build into your scripts (`prepare`, `theme:build`, a `theme:dev` watch, and `prebuild` when you have a `build` script), adds the theme's CSS import to your entry and runs the
 first build into `./refract/`. [What it changes, in full](../reference/cli.md#rule-init-change-list), is in the CLI
 reference; run it again at any time and it keeps your theme and finishes whatever is missing.
 
@@ -43,6 +43,9 @@ export default {
 ```
 
 A theme can be TypeScript, JavaScript or JSON. Every theme example on this site has TS · JS · JSON tabs showing the same theme as `theme.ts`, `theme.js` or `theme.json`; pick the one your project uses, and the choice is kept.
+
+<a id="rule-init-choose"></a>
+**Choose formats and adapters.** `init` writes TypeScript files and the CSS adapter unless you say otherwise: `--theme-format ts|js|json` picks the theme file, `--config-format ts|js|json` the config file, `--adapter css,json,dtcg` the adapters to install and list, and `--starter` starts from the starter theme. For example `npx @refractkit/core init --theme-format json --adapter css,dtcg`. `npx @refractkit/core init --help` lists every flag with its values and default; [the CLI reference](../reference/cli.md#rule-init-adapter) has the rules.
 
 <a id="rule-prefix"></a>
 The prefix comes from the `name` in your app's `package.json` (`acme-web` → `acme`); `init` prints it. Every class,
@@ -119,12 +122,12 @@ export function Save() {
 > **Good to know:** `@refract-theme` is an alias `refract init` adds in Next.js and Vite apps; elsewhere import `./refract/theme.css` by its relative path, and the helper from `./refract/components/button` the same way. [Your framework](your-framework.md) has each framework's line.
 
 <a id="rule-build-artifact"></a>
-`npm run dev` (the script `init` wrapped) rebuilds the theme on every save; where `init` did not wrap it, run
-`npx refract dev -- <your dev command>`. `npm run build` runs `refract build` first. The output goes to `./refract/`,
+`npm run dev` (the script `init` wrapped) rebuilds the theme on every save; where there is no `dev` script, `npm run theme:dev` is the same watch, and where `init` could not wrap yours, run
+`npx refract dev -- <your dev command>`. `npm run build` runs `refract build` first, and `npm run theme:build` builds once. The output goes to `./refract/`,
 regenerated on every build and never committed:
 
 ```txt
-refract 0.2.0 build  theme.ts → ./refract  (no config file: defaults)
+refract 0.2.0 build  theme.ts → ./refract
 
   ✓ CSS       theme.css  1.7 kB · 0.5 kB gzip · 0.4 kB brotli · 4 rules
     Browsers  works in Chrome 111 · Safari 15.4 · Firefox 113
@@ -135,7 +138,7 @@ refract 0.2.0 build  theme.ts → ./refract  (no config file: defaults)
         ./refract/manifest.json)
 ```
 
-The sizes and the file count are those of a clean build here; yours differ a little. The header says `no config file: defaults`: the build ran with the defaults, because there is no config yet. (Piped into a file or a CI log, the same build prints one plain line per fact; [the CLI reference](../reference/cli.md#rule-output-forms) shows both.)
+The sizes and the file count are those of a clean build here; yours differ a little. The header names no config note because `init` wrote `refract.config.ts`, which lists `./theme.ts` and the `css` adapter: open it when you want to add an adapter, a prefix or another theme. A config is optional: delete it and the build runs with the defaults and says `no config file: defaults`. (Piped into a file or a CI log, the same build prints one plain line per fact; [the CLI reference](../reference/cli.md#rule-output-forms) shows both.)
 
 The button's rules, in `refract/theme.css` inside the theme's layers: the base rule, and the rule for the default kind, `solid`:
 
