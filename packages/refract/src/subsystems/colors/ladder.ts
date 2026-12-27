@@ -316,30 +316,36 @@ const labelsOf = (d: Record<string, unknown>): number[] =>
   [...new Set([...(Array.isArray(d["labels"]) ? (d["labels"] as number[]) : LADDER_LABELS), ...(isPlain(d["at"]) ? Object.keys(d["at"]).map(Number) : [])])].sort((a, b) => a - b);
 
 /** The value of a seed's operand for the evaluator: a number or length literal as it is, anything else as the colour it holds. */
-function operandValue(e: Expr, from: GeneratorSeed, depth: number): FnValue | undefined {
+function operandValue(e: Expr, from: GeneratorSeed, depth: number, cell?: unknown): FnValue | undefined {
   if (e.kind === "literal" && e.value.kind !== "color") {
     const v = e.value as { kind: string; value: unknown; unit?: string };
     return { kind: v.kind, value: v.value, ...(v.unit !== undefined && { unit: v.unit }) };
   }
-  const c = seedColour(e, from, depth + 1);
+  const c = seedColour(e, from, depth + 1, cell);
   return c ? { kind: "color", value: c } : undefined;
+}
+/** A token's value under a cell (a mode condition): its override of that condition when it has one (a harmony member's cell reads its source there), else its own value. */
+function cellValue(t: { value: Expr; overrides: readonly { condition: unknown; value: Expr }[] }, cell: unknown): Expr {
+  if (cell === undefined) return t.value;
+  const key = JSON.stringify(cell);
+  return t.overrides.find((o) => JSON.stringify(o.condition) === key)?.value ?? t.value;
 }
 /**
  * The mapped colour a seed expression holds: a colour literal, a reference followed down to one (the token's own value; its mode values are cells, below), or a derivation
  * (`adjust`, `shift`, `alpha` of a seed, a ref to a generated step) evaluated by the one evaluator over the values of the tokens it reads (Q667).
  */
-export function seedColour(e: Expr, from: GeneratorSeed, depth = 0): ColourValue | undefined {
+export function seedColour(e: Expr, from: GeneratorSeed, depth = 0, cell?: unknown): ColourValue | undefined {
   if (depth > 16) return undefined;
   if (e.kind === "ref") {
     const t = from.lookup?.(e.path);
-    return t ? seedColour(t.value, from, depth + 1) : undefined;
+    return t ? seedColour(cellValue(t, cell), from, depth + 1, cell) : undefined;
   }
   if (e.kind === "derive") {
     const values: Record<string, FnValue> = {};
     const reads = (x: Expr): void => {
       if (x.kind === "ref") {
         const t = from.lookup?.(x.path);
-        const v = t && operandValue(t.value, from, depth + 1);
+        const v = t && operandValue(cellValue(t, cell), from, depth + 1, cell);
         if (v) values[x.path] = v;
       } else if (x.kind === "derive") x.args.forEach(reads);
     };
@@ -420,8 +426,8 @@ export const expandLadder =
     const pinsOf = (d: Record<string, unknown>): Record<string, unknown> => (isPlain(d["at"]) ? d["at"] : {});
     /** The seed's colour for a cell, or undefined with the error said once (`table` reads it; `linear` does not). */
     const said = new Set<string>();
-    const colourAt = (e: Expr, source: string): ColourValue | undefined => {
-      const c = seedColour(e, from);
+    const colourAt = (e: Expr, source: string, cell?: unknown): ColourValue | undefined => {
+      const c = seedColour(e, from, 0, cell);
       if (!c && !said.has(source)) {
         said.add(source);
         const ring = seedRing(seed, from);
@@ -517,7 +523,7 @@ export const expandLadder =
       if (u) for (const l of labelsOf(d)) if (!labels.includes(l)) report(u.source, `${l} is a label the entry adds, and a mode never adds a token`, `write ${seed}.ladder with ${l} first, then its pin for this mode`, "build.token-mode-adds");
       const explicit = typeof entry["anchor"] === "number" ? entry["anchor"] : undefined;
       if (curve === "table") checkAnchor(explicit, d, `${source}.anchor`, false);
-      const colour = curve === "table" ? colourAt(o.value, source) : undefined;
+      const colour = curve === "table" ? colourAt(o.value, source, o.condition) : undefined;
       const k = explicit ?? anchor;
       // said once, at the key written: an inherited cell of a seed that is a ladder is that ladder's to say, one of a plain seed is said at this ladder (not at the seed's own `.base`)
       if (curve === "table" && colour && k !== undefined && !member && inherited !== "ladder") farSeed(colour, k, inherited === undefined ? source : where, "note", "in this mode's entry (modes.<mode>.<value>.ladder)");

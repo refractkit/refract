@@ -67,7 +67,8 @@ export function expandHarmony(data: unknown, seed: string, context: HookContext,
     const own = ladder && { key: "ladder", data: carried, source: ladder.source };
     const overrides: Override[] = cells.map((c) => {
       const entry = ladder ? c.generators?.find((g) => g.key === "ladder") : undefined;
-      return { condition: c.condition, value: turned(c.value, row.deg), source: c.source, ...(entry && { generators: [{ key: "ladder", data: carriedLadder(entry.data), source: entry.source }] }) };
+      // the cell turns the source as it is under that condition (a ref, read per mode and per brand), not the cell's value as written: a brand that re-seeds the source's dark value moves the member's dark value too
+      return { condition: c.condition, value: turned({ kind: "ref", path: seed }, row.deg), source: c.source, ...(entry && { generators: [{ key: "ladder", data: carriedLadder(entry.data), source: entry.source }] }) };
     });
     const token: Token = {
       path,
@@ -89,7 +90,7 @@ export function expandHarmony(data: unknown, seed: string, context: HookContext,
     };
     check(sourceColour, seedColour(token.value, from));
     for (const o of overrides) {
-      check(sourceOfCell(o.value, from), seedColour(o.value, from), o.source);
+      check(sourceOfCell(o.value, from, o.condition), seedColour(o.value, from, 0, o.condition), o.source);
     }
     if (lowered.length > 0) {
       const base = sourceColour && seedColour(token.value, from);
@@ -105,6 +106,6 @@ export function expandHarmony(data: unknown, seed: string, context: HookContext,
 }
 
 /** The mapped colour of a cell's operand (the source's mode value the member turns): what the member was asked to hold. */
-function sourceOfCell(e: Expr, from: GeneratorSeed) {
-  return e.kind === "derive" && e.args[0] ? seedColour(e.args[0], from) : undefined;
+function sourceOfCell(e: Expr, from: GeneratorSeed, cell: unknown) {
+  return e.kind === "derive" && e.args[0] ? seedColour(e.args[0], from, 0, cell) : undefined;
 }
