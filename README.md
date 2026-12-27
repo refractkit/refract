@@ -20,7 +20,7 @@ npx @refractkit/core init
 ```
 
 It installs `@refractkit/core` and the CSS adapter `@refractkit/css`, writes `theme.ts`, the file you edit, and a small
-`refract.config.ts`, adds one script per job (`prepare`, `theme:build`, a `theme:dev` watch), runs the first build into
+`refract.config.ts`, adds one script per job (`prepare`, `theme:build`, and a `theme:dev` watch where there is no `dev` script to wrap), runs the first build into
 `./refract/`, and links `theme.css` from your layout or entry:
 
 ```ts

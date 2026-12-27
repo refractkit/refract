@@ -140,7 +140,7 @@ options for build and check:
   --help       this text
   --version    the version
 
-run it in the project folder: the one with refract.config.* (optional) and theme.ts or theme.json
+run it in the project folder: the one with refract.config.* (optional) and theme.ts, theme.js or theme.json
 `;
 
 const OPT_JSON = "  --json       one JSON envelope on stdout\n";
@@ -173,16 +173,16 @@ ${OPT_JSON}  --only <n>   build only the named themes or adapter instances (comm
   init: `usage: refract init [options]
 
 Detects the project, installs the core and the CSS adapter, writes the theme and refract.config.*, wires the app (one package.json script per job) and runs the first build.
-  --dry-run                  print the changes and write nothing
-  --starter                  start from the starter theme package (a ts or js theme, or json with "extends")
-  --force                    repair or replace what init wrote before
+  --dry-run                     print the changes and write nothing
+  --starter                     start from the starter theme package (a ts or js theme, or json with "extends"); its component partials are TypeScript files whatever the theme format
+  --force                       repair or replace what init wrote before
   --theme-format <ts|js|json>   the theme file: theme.ts (default), theme.js or theme.json
   --config-format <ts|js|json>  the config file: refract.config.ts (default), .js or .json
-  --adapter <names>          the adapters to install and list in the config: css (default), json, dtcg; repeat the flag or separate with commas
-  --yes                      accepted and ignored (init never prompts)
-  --theme [folder]           monorepo: wire the theme package (default packages/ui)
-  --app <folder>             monorepo: wire an app (repeatable)
-  --json                     one JSON envelope on stdout
+  --adapter <names>             the adapters to install and list in the config: css (default), json, dtcg; repeat the flag or separate with commas
+  --yes                         accepted and ignored (init never prompts)
+  --theme [folder]              monorepo: wire the theme package (default packages/ui)
+  --app <folder>                monorepo: wire an app (repeatable)
+  --json                        one JSON envelope on stdout
 
 examples:
   refract init --theme-format json --adapter css,dtcg

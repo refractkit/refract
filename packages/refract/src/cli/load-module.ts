@@ -76,7 +76,7 @@ export function failureOf(e: unknown, file: string): ImportFailure {
   const elsewhere = at !== undefined && realpathSync(at.file) !== realpathSync(file);
   return {
     problem: `${name} could not be loaded: ${first(e)}${elsewhere ? ` (in ${at.file}:${at.line})` : ""}`,
-    fix: hint(e, file) ?? "fix the error in the file (a TS config needs Node 22.18 or later)",
+    fix: hint(e, file) ?? (/\.[cm]?js$/.test(file) && /SyntaxError|Unexpected token/.test(first(e)) ? 'fix the syntax in the file; a .js file that writes `export default` needs "type": "module" in package.json, or write `module.exports = { … }`' : "fix the error in the file (a TS config needs Node 22.18 or later)"),
     ...(at && { file: at.file, line: at.line, ...(at.col !== undefined && { col: at.col }) }),
   };
 }

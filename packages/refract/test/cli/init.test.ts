@@ -216,8 +216,7 @@ export default {
     expect(readFileSync(join(dir, "refract.config.ts"), "utf8")).toContain('themes: ["./theme.ts"]');
     expect(readFileSync(join(dir, "refract", "theme.css"), "utf8")).toMatch(/--acme-color-brand\s*:/);
     expect(r.out).toContain("prefix: acme");
-    expect(r.out).toContain("refract dev");
-    expect(r.out).toContain("run `npx refract dev`");
+    expect(r.out).toContain("run `npm run theme:dev` to keep");
     // step 201: the closing lines say where the variable names (--acme-…) are listed
     expect(r.out).toContain("the variable names (--acme-…) are listed by `npx refract check --list=variables` and in the \"tokens\" of the manifest.json beside the output");
     expect(r.out).toContain("do this yourself for now:");
@@ -416,11 +415,11 @@ describe("6. the closing lines and the failure paths", () => {
     expect([execOf("npm"), execOf("pnpm"), execOf("yarn"), execOf("bun")]).toEqual(["npx", "pnpm exec", "yarn", "bunx"]);
   });
   it("each manager's closing line and the exact CSS line for a file that exists", async () => {
-    for (const [lock, exec] of [["pnpm-lock.yaml", "pnpm exec"], ["yarn.lock", "yarn"], ["bun.lock", "bunx"], ["package-lock.json", "npx"]]) {
+    for (const [lock, exec, watch] of [["pnpm-lock.yaml", "pnpm exec", "pnpm run theme:dev"], ["yarn.lock", "yarn", "yarn theme:dev"], ["bun.lock", "bunx", "bun run theme:dev"], ["package-lock.json", "npx", "npm run theme:dev"]]) {
       const dir = project({ "package.json": '{"name":"acme-web","dependencies":{"next":"15.0.0"}}', [lock!]: "", "src/app/layout.tsx": "export default null;\n" }, { link: true });
       const r = await run(dir, ["init"]);
       expect(r.code, r.out + r.err).toBe(0);
-      expect(r.out).toContain(`run \`${exec} refract dev\` (or \`${exec} refract build --watch\`)`);
+      expect(r.out, exec).toContain(`run \`${watch}\` to keep`);
       // step 197: the import is wired, not printed (no tsconfig here, so the relative path, which always works)
       expect(r.out).toContain('edit      src/app/layout.tsx');
       expect(readFileSync(join(dir, "src/app/layout.tsx"), "utf8")).toBe('import "../../refract/theme.css";\n\nexport default null;\n');
@@ -1778,28 +1777,40 @@ describe("S76: config file, one script per job, format and adapter flags (R66-R6
     const dir = bare();
     const r = await run(dir, ["init", "--theme-format=js", "--config-format=js", "--adapter", "css", "--adapter=json,dtcg"]);
     expect(r.code, r.out + r.err).toBe(0);
-    expect(readFileSync(join(dir, "theme.js"), "utf8")).toContain('/** @type {import("@refractkit/core").RawThemeInput} */\nexport default {');
-    expect(readFileSync(join(dir, "refract.config.js"), "utf8")).toBe('/** @type {import("@refractkit/core/config").RefractConfig} */\nexport default {\n  themes: ["./theme.js"],\n  adapters: ["css","json","dtcg"],\n};\n');
+    // a package with no "type" is CommonJS: module.exports, never export default
+    expect(readFileSync(join(dir, "theme.js"), "utf8")).toContain('/** @type {import("@refractkit/core").RawThemeInput} */\nmodule.exports = {');
+    expect(readFileSync(join(dir, "refract.config.js"), "utf8")).toBe('/** @type {import("@refractkit/core/config").RefractConfig} */\nmodule.exports = {\n  themes: ["./theme.js"],\n  adapters: ["css","json","dtcg"],\n};\n');
     expect(existsSync(join(dir, "refract", "theme.css"))).toBe(true);
     expect(existsSync(join(dir, "refract", "theme.json"))).toBe(true);
+    expect(readdirSync(join(dir, "refract")).filter((f) => /dtcg/.test(f))).not.toEqual([]);
+    expect(r.out + r.err).toContain("0 errors");
   });
   it("without css no stylesheet is wired, and the closing lines say so", async () => {
     const dir = bare();
     const r = await run(dir, ["init", "--adapter", "json,dtcg"]);
     expect(r.code, r.out + r.err).toBe(0);
     expect(r.out).toContain("no css adapter, so no stylesheet is built or linked");
+    expect(r.out).not.toContain("before your build script");
     expect(existsSync(join(dir, "refract", "theme.css"))).toBe(false);
+    // M2: the scripts and the ignores are written for every adapter set
+    expect(scripts(dir)).toEqual({ prepare: SOFT, "theme:build": "refract build", "theme:dev": "refract build --watch" });
+    expect(readFileSync(join(dir, ".gitignore"), "utf8")).toContain("/refract/");
+    expect(r.out).toContain("run `npm run theme:dev` to keep");
+    expect(r.out).not.toContain("builds twice");
   });
-  it("--starter with a js theme builds; with a json theme it extends the package by name", async () => {
+  it("--starter with a js theme builds and a starter rule reaches the CSS; with a json theme it extends the package by name", async () => {
     for (const fmt of ["js", "json"]) {
       const dir = bare();
       const r = await run(dir, ["init", "--starter", "--theme-format", fmt]);
       expect(r.code, `${fmt}: ${r.out}${r.err}`).toBe(0);
-      expect(existsSync(join(dir, `theme.${fmt}`))).toBe(true);
-      expect(r.out + r.err).not.toMatch(/\b[1-9]\d* errors?\b/);
-      expect(existsSync(join(dir, "refract.config.ts"))).toBe(true);
+      expect(r.out + r.err).toContain("0 errors");
+      const text = readFileSync(join(dir, `theme.${fmt}`), "utf8");
+      if (fmt === "json") expect(JSON.parse(text)).toMatchObject({ format: 2, extends: "@refractkit/starter" });
+      else expect(text).toContain('const { starter } = require("@refractkit/starter");');
+      expect(readFileSync(join(dir, "refract.config.ts"), "utf8")).toContain(`themes: ["./theme.${fmt}"]`);
+      expect(readFileSync(join(dir, "refract", "theme.css"), "utf8")).toMatch(/\.acme-button\b/);
+      expect(existsSync(join(dir, "src", "components", "button.theme.ts"))).toBe(true);
     }
-    expect(readFileSync(join(bare(), "package.json"), "utf8")).toBeDefined();
   });
   it("bad values are exit 2 naming the allowed ones, and nothing is written", async () => {
     const dir = bare();
@@ -1812,6 +1823,9 @@ describe("S76: config file, one script per job, format and adapter flags (R66-R6
     const a = await run(dir, ["init", "--adapter", "scss"]);
     expect(a.code).toBe(2);
     expect(a.err).toContain("css, json, dtcg");
+    expect(a.err).not.toContain("wait for");
+    const u = await run(dir, ["init", "--nope"]);
+    expect(u.err).toContain("refract init --help");
     const m = await run(dir, ["init", "--adapter", "css,nope"]);
     expect(m.code).toBe(2);
     expect(readdirSync(dir).sort()).toEqual(files);
@@ -1823,5 +1837,94 @@ describe("S76: config file, one script per job, format and adapter flags (R66-R6
     for (const f of ["--theme-format", "--config-format", "--adapter"]) expect(top.out, f).toContain(f);
     const y = await run(bare(), ["init", "--yes", "--dry-run"]);
     expect(y.code).toBe(0);
+  });
+});
+
+describe("S76 fix round: package type, closing line, re-runs, every adapter set", () => {
+  const BIN = join(PKG, "dist", "cli", "bin.cjs");
+  const withType = (type: string | undefined): string => project({ "package.json": JSON.stringify({ name: "acme-web", ...(type !== undefined && { type }) }) }, { link: true });
+  const scripts = (dir: string): Record<string, string> => (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { scripts?: Record<string, string> }).scripts ?? {};
+  /** What a user sees: a real node process builds the folder, and its stderr is read. */
+  const realBuild = (dir: string): { code: number | null; out: string; err: string } => {
+    const r = spawnSync(process.execPath, [BIN, "build"], { cwd: dir, encoding: "utf8" });
+    return { code: r.status, out: r.stdout, err: r.stderr };
+  };
+  for (const type of [undefined, "commonjs", "module"]) {
+    it(`js theme and js config in a package with type ${type ?? "(none)"}: 0 errors, no Node warning`, async () => {
+      const dir = withType(type);
+      const r = await run(dir, ["init", "--theme-format", "js", "--config-format", "js", "--adapter", "css,json,dtcg"]);
+      expect(r.code, r.out + r.err).toBe(0);
+      const theme = readFileSync(join(dir, "theme.js"), "utf8");
+      expect(theme).toContain(type === "module" ? "export default {" : "module.exports = {");
+      expect(theme).toContain('@type {import("@refractkit/core").RawThemeInput}');
+      const b = realBuild(dir);
+      expect(b.code, b.out + b.err).toBe(0);
+      expect(b.err).not.toMatch(/MODULE_TYPELESS|ExperimentalWarning|Warning/);
+      expect(b.out).toContain("0 errors");
+      expect(readFileSync(join(dir, "refract", "theme.css"), "utf8")).toMatch(/--acme-color-brand\s*:/);
+      expect(readdirSync(join(dir, "refract")).filter((f) => /dtcg/.test(f))).not.toEqual([]);
+    });
+    it(`--starter with a js theme in a package with type ${type ?? "(none)"} builds clean`, async () => {
+      const dir = withType(type);
+      const r = await run(dir, ["init", "--starter", "--theme-format", "js", "--config-format", "js"]);
+      expect(r.code, r.out + r.err).toBe(0);
+      const b = realBuild(dir);
+      expect(b.code, b.out + b.err).toBe(0);
+      expect(b.err).not.toMatch(/MODULE_TYPELESS|ExperimentalWarning|Warning/);
+      expect(readFileSync(join(dir, "refract", "theme.css"), "utf8")).toMatch(/\.acme-button\b/);
+    });
+  }
+  it("a syntax error in a .js config does not say the file needs Node 22.18", async () => {
+    const dir = project({ "package.json": '{"name":"acme-web","type":"commonjs"}', "refract.config.js": "export default {};\n", "theme.ts": "export default {};\n" }, { link: true });
+    const b = realBuild(dir);
+    expect(b.code).not.toBe(0);
+    expect(b.out + b.err).toContain("module.exports");
+    expect(b.out + b.err).not.toContain("needs Node 22.18");
+  });
+  it("the closing line names what was written: theme:dev, the wrapped dev, else the watch", async () => {
+    const bare = await run(project({ "package.json": '{"name":"acme-web"}' }, { link: true }), ["init"]);
+    expect(bare.out).toContain("run `npm run theme:dev` to keep");
+    const wrapped = await run(project({ "package.json": '{"name":"acme-web","dependencies":{"vite":"6.0.0"},"scripts":{"dev":"vite","build":"vite build"}}' }, { link: true }), ["init"]);
+    expect(wrapped.out).toContain("run `npm run dev` to keep");
+    const odd = await run(project({ "package.json": '{"name":"acme-web","dependencies":{"vite":"6.0.0"},"scripts":{"dev":"vite & other"}}' }, { link: true }), ["init"]);
+    expect(odd.out).toContain("run `npx refract build --watch` to keep");
+  });
+  it("the builds-twice note appears only where a build runs the theme first", async () => {
+    const none = await run(project({ "package.json": '{"name":"acme-web"}' }, { link: true }), ["init"]);
+    expect(none.out).not.toContain("builds twice");
+    const some = await run(project({ "package.json": '{"name":"acme-web","scripts":{"build":"tsc"}}' }, { link: true }), ["init"]);
+    expect(some.out).toContain("builds twice");
+  });
+  it("a re-run with flags that differ from the kept files prints one line per flag not applied and exits 0", async () => {
+    const dir = withType(undefined);
+    expect((await run(dir, ["init"])).code).toBe(0);
+    const before = listing(dir);
+    const r = await run(dir, ["init", "--theme-format", "json", "--config-format", "json", "--adapter", "css,dtcg", "--starter"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(r.out).toContain("--theme-format json not applied: theme.ts exists");
+    expect(r.out).toContain("--config-format json not applied: refract.config.ts exists");
+    expect(r.out).toContain('--adapter dtcg not applied to refract.config.ts');
+    expect(r.out).toContain('add "dtcg" to its `adapters`');
+    expect(r.out).toContain("--starter not applied");
+    expect(existsSync(join(dir, "theme.json"))).toBe(false);
+    expect(existsSync(join(dir, "refract.config.json"))).toBe(false);
+    expect(listing(dir).filter((l) => !/package\.json|node_modules/.test(l))).toEqual(before.filter((l) => !/package\.json|node_modules/.test(l)));
+    // the same flags as the files hold: no line
+    const same = await run(dir, ["init", "--adapter", "css"]);
+    expect(same.out).not.toContain("not applied");
+  });
+  it("a kept theme.json is named by the new config, and --adapter json alone writes the scripts and the ignores", async () => {
+    const dir = project({ "package.json": '{"name":"acme-web"}', "theme.json": JSON.stringify({ format: 2, colors: { brand: "#3b5bdb" } }) }, { link: true });
+    const r = await run(dir, ["init", "--adapter", "json"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(readFileSync(join(dir, "refract.config.ts"), "utf8")).toContain('themes: ["./theme.json"]');
+    expect(existsSync(join(dir, "theme.ts"))).toBe(false);
+    expect(Object.keys(scripts(dir)).sort()).toEqual(["prepare", "theme:build", "theme:dev"]);
+    expect(readFileSync(join(dir, ".gitignore"), "utf8")).toContain("/refract/");
+    expect(existsSync(join(dir, "refract", "theme.json"))).toBe(true);
+  });
+  it("a headless library with no build script does not say to run refract build before it", async () => {
+    const r = await run(project({ "package.json": '{"name":"acme-web","exports":"./x.js"}' }, { link: true }), ["init", "--dry-run"]);
+    expect(r.out).not.toContain("before your build script");
   });
 });

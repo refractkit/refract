@@ -458,7 +458,7 @@ same list: each entry has a `kind` (`install`, `write`, `edit`, `keep`, `build`,
 
 <a id="rule-init-rerun"></a>
 Running `init` again keeps your theme and finishes whatever is missing, so a run that stopped halfway, or a fresh
-clone, is repaired by running it again.
+clone, is repaired by running it again. A flag that asks for something the kept files do not hold (`--theme-format json` over an existing `theme.ts`, `--adapter dtcg` when the config lists no `dtcg`) is not applied: `init` prints one `warning` line per such flag with the edit to make, and exits 0.
 
 <a id="rule-init-prepare"></a>
 `init` writes one script per job, and the closing text prints one line for each script it wrote:
@@ -477,13 +477,13 @@ When `dev` is not one command refract can wrap, it is left alone and the closing
 ### Flags of `init`
 
 <a id="rule-init-adapter"></a>
-`--adapter <names>`: the adapters to install and list in the config (default `css`; [Values](values.md#values-cli-init-adapter)). Repeat the flag or separate the names with commas: `--adapter css,json,dtcg`. In 0.2.0 the names `css`, `json` and `dtcg` work; any other name (`scss`, `styled-components`, `react-native`) ends with exit 2 naming the three. Each name is installed (`@refractkit/css`, `@refractkit/json`, `@refractkit/dtcg`) and written to the config's `adapters`. Without `css` in the list `init` wires no stylesheet: no import, no alias, no `.gitignore` lines, because the other adapters print no stylesheet; those lines are printed as "do this yourself" and are yours, and the line says what the build writes (`refract/theme.json`, `refract/dtcg/`) and that you read it from your code.
+`--adapter <names>`: the adapters to install and list in the config (default `css`; [Values](values.md#values-cli-init-adapter)). Repeat the flag or separate the names with commas: `--adapter css,json,dtcg`. In 0.2.0 the names `css`, `json` and `dtcg` work; any other name (`scss`, `styled-components`, `react-native`) ends with exit 2 naming the three. Each name is installed (`@refractkit/css`, `@refractkit/json`, `@refractkit/dtcg`) and written to the config's `adapters`. Without `css` in the list `init` still writes the scripts and the `.gitignore` lines but wires no stylesheet: no import and no alias, because the other adapters print no stylesheet; a closing line says what the build writes (`refract/theme.json`, `refract/dtcg/`) and that you read it from your code.
 
 <a id="rule-init-theme-format"></a>
-`--theme-format <ts|js|json>` (default `ts`): the theme file, `theme.ts`, `theme.js` (`export default {…}` with a JSDoc `@type` of `RawThemeInput`) or `theme.json` (the same values, with `format: 2` and a `$schema` line for the editor). With `--starter` a ts or js theme imports the starter; a json theme writes `"extends": "@refractkit/starter"`. A wrong value is `cli.usage` (exit 2) naming `ts`, `js` and `json`.
+`--theme-format <ts|js|json>` (default `ts`): the theme file, `theme.ts`, `theme.js` (`export default {…}` with a JSDoc `@type` of `RawThemeInput`) or `theme.json` (the same values, with `format: 2` and a `$schema` line for the editor). With `--starter` a ts or js theme imports the starter; a json theme writes `"extends": "@refractkit/starter"`. A `js` theme is ESM (`export default {…}`) when `package.json` has `"type": "module"`, and CommonJS (`module.exports = {…}`, the starter by `require`) otherwise, so Node loads it without a warning in either kind of package. The starter's five component partials in `src/components/` are TypeScript files whatever the theme format. A wrong value is `cli.usage` (exit 2) naming `ts`, `js` and `json`.
 
 <a id="rule-init-config-format"></a>
-`--config-format <ts|js|json>` (default `ts`): the config file, `refract.config.ts`, `.js` or `.json` (with a `$schema` line). It lists `themes`, `adapters`, and `prefix` when the package name gives none.
+`--config-format <ts|js|json>` (default `ts`): the config file, `refract.config.ts`, `.js` or `.json` (with a `$schema` line). It lists `themes`, `adapters`, and `prefix` when the package name gives none. A `js` config follows the package type the same way as a `js` theme. The `$schema` line of a json theme or config is a path into `node_modules/@refractkit/core/schema/`: under Yarn PnP, which has no `node_modules`, remove the line.
 
 <a id="rule-init-yes"></a>
 `--yes` is accepted and ignored: `init` never prompts, and the flag is there so a script that passes it keeps working if a prompt is added later.

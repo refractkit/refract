@@ -77,6 +77,8 @@ export interface WireInput {
   writesConfig?: boolean;
   /** Single-app `init`: one script per job (R67): `prebuild` only where the package has a `build` script, and `theme:dev` (a watch) where there is no `dev` script to wrap. */
   jobScripts?: boolean;
+  /** `init` without the css adapter: the scripts and the ignores only (no alias, no token-type wiring of the tsconfig, no stylesheet import). */
+  noCss?: boolean;
 }
 
 const ALIAS = "@refract-theme";
@@ -1137,7 +1139,7 @@ export async function planWiring(i: WireInput): Promise<WirePlan> {
 
   // the alias and the token types: Next and Vite; the other frameworks are printed with their entry
   let aliasRead = false;
-  if (i.framework === "next" || i.framework === "vite") {
+  if (i.noCss !== true && (i.framework === "next" || i.framework === "vite")) {
     const manual = `map ${ALIAS} in its paths and add ${TOKENS} to its include`;
     const tsconfig = part("tsconfig", manual, () => findTsconfig(cwd, i.framework));
     if (tsconfig === undefined) items.push({ kind: "keep", path: "tsconfig.json", reason: `none found (a plain JS app): the ${ALIAS} alias and the token types are not wired` });
@@ -1145,7 +1147,7 @@ export async function planWiring(i: WireInput): Promise<WirePlan> {
     if (i.framework === "vite") aliasRead = part("vite.config", `add resolve.alias["${ALIAS}"]`, (f, it) => wireVite(ts, cwd, f, it, i.outDir)) ?? false;
   }
 
-  part("entry", "import the theme's CSS", (f, it) => wireEntry(i, aliasRead, f, it));
+  if (i.noCss !== true) part("entry", "import the theme's CSS", (f, it) => wireEntry(i, aliasRead, f, it));
 
   // ignores
   const scope: Scope = { refract: true, tokens: i.sharedTheme !== true };

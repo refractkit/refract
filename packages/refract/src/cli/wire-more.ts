@@ -61,6 +61,7 @@ const posix = (p: string): string => p.split(sep).join("/");
 
 /** What `init` adds to a project after `planWiring`: Jest, the unlayered-rules warning, the `.dockerignore` warnings and `link: true`. The returned plan holds the first plan's items and files plus these. */
 export async function planMore(i: WireInput, base: WirePlan): Promise<WirePlan> {
+  if (i.noCss === true) return base;
   const { cwd } = i;
   const files = new Map(base.files);
   const items: WireItem[] = [...base.items];

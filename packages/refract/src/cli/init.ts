@@ -136,6 +136,7 @@ const SCRIPT_JOBS: Record<string, string> = {
   "theme:dev": "rebuilds the theme on every change (a watch)",
   dev: "rebuilds the theme on every change, then runs your dev command",
 };
+const hasScript = (pkg: Record<string, unknown>, name: string): boolean => typeof pkg["scripts"] === "object" && pkg["scripts"] !== null && typeof (pkg["scripts"] as Record<string, unknown>)[name] === "string";
 const LEDGER = join("refract", ".refract-files");
 const STEP = "M1.T8.S15";
 
@@ -290,20 +291,20 @@ function installedOk(cwd: string, name: string, wanted: string): boolean {
 }
 
 /** ADR 0006 decision 2's block, as a `ts` theme (default), a `js` one (a JSDoc type) or a `json` one (the schema). */
-export function themeText(core: string, format: Format = "ts"): string {
+export function themeText(core: string, format: Format = "ts", esm = true): string {
   const body = `export default {
   colors: { brand: "#3b5bdb", text: "#1f2937", surface: "#ffffff" },
   typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
   layout: { spacing: 4 },
 }`;
-  if (format === "js") return `/** @type {import("${core}").RawThemeInput} */\n${body};\n`;
+  if (format === "js") return `/** @type {import("${core}").RawThemeInput} */\n${esm ? body : body.replace("export default", "module.exports =")};\n`;
   if (format === "json") return `${JSON.stringify({ $schema: THEME_SCHEMA, format: 2, ...THEME_VALUES }, null, 2)}\n`;
   return `import type { RawThemeInput } from "${core}";\n\n${body} satisfies RawThemeInput;\n`;
 }
 const STARTER_NOTE = `// The starter derives its colours, type and spacing from a few seeds: change the brand and every role follows.
 // \`refract check --list\` prints the starter's other seeds and its modes.`;
 /** `--starter`: the starter, a brand seed, one commented dark value. A `json` theme names the starter's package in `extends`. */
-export function starterThemeText(core: string, format: Format = "ts"): string {
+export function starterThemeText(core: string, format: Format = "ts", esm = true): string {
   const body = `export default {
   format: 2,
   extends: starter,
@@ -313,15 +314,18 @@ export function starterThemeText(core: string, format: Format = "ts"): string {
   },
 }`;
   if (format === "json") return `${JSON.stringify({ $schema: THEME_SCHEMA, format: 2, extends: STARTER, colors: { brand: "#3b5bdb" } }, null, 2)}\n`;
-  if (format === "js") return `import starter from "${STARTER}";\n\n${STARTER_NOTE}\n/** @type {import("${core}").RawThemeInput} */\n${body};\n`;
+  if (format === "js")
+    return esm
+      ? `import starter from "${STARTER}";\n\n${STARTER_NOTE}\n/** @type {import("${core}").RawThemeInput} */\n${body};\n`
+      : `const { starter } = require("${STARTER}");\n\n${STARTER_NOTE}\n/** @type {import("${core}").RawThemeInput} */\n${body.replace("export default", "module.exports =")};\n`;
   return `import type { RawThemeInput } from "${core}";\nimport starter from "${STARTER}";\n\n${STARTER_NOTE}\n${body} satisfies RawThemeInput;\n`;
 }
 /** The config init writes (R66): the prefix when the package name gives none, the theme file, the adapters (a name each). */
-export function configText(core: string, format: Format, themeFile: string, adapters: readonly string[], prefix: string | undefined): string {
+export function configText(core: string, format: Format, themeFile: string, adapters: readonly string[], prefix: string | undefined, esm = true): string {
   const fields: [string, unknown][] = [...(prefix !== undefined ? [["prefix", prefix] as [string, unknown]] : []), ["themes", [`./${themeFile}`]], ["adapters", [...adapters]]];
   if (format === "json") return `${JSON.stringify({ $schema: CONFIG_SCHEMA, ...Object.fromEntries(fields) }, null, 2)}\n`;
   const body = `export default {\n${fields.map(([k, v]) => `  ${k}: ${JSON.stringify(v)},`).join("\n")}\n}`;
-  if (format === "js") return `/** @type {import("${core}/config").RefractConfig} */\n${body};\n`;
+  if (format === "js") return `/** @type {import("${core}/config").RefractConfig} */\n${esm ? body : body.replace("export default", "module.exports =")};\n`;
   return `import type { RefractConfig } from "${core}/config";\n\n${body} satisfies RefractConfig;\n`;
 }
 
@@ -396,11 +400,11 @@ const cssPath = (file: string): string => {
 const NAMES: Partial<Record<Framework, string>> = { astro: "Astro", nuxt: "Nuxt", sveltekit: "SvelteKit", remix: "Remix", angular: "Angular" };
 
 /** What the app still needs (M1.T8.S15's wiring): the exact line to paste for the CSS, checked against the files that exist, and the rest. */
-function notYet(framework: Framework, router: "app" | "pages" | undefined, cwd: string, adapters: readonly string[] = ["css"], outFolder = "refract"): Change[] {
+function notYet(framework: Framework, router: "app" | "pages" | undefined, cwd: string, adapters: readonly string[] = ["css"], outFolder = "refract", hasBuild = true): Change[] {
   const out: Change[] = [];
   if (!adapters.includes("css")) {
     const files = adapters.map((a) => (a === "json" ? `${outFolder}/theme.json` : `${outFolder}/${a}/`)).join(", ");
-    return [{ kind: "not-yet", what: `no css adapter, so no stylesheet is built or linked: the build writes ${files}: read it from your code, and add \`${outFolder}/\` to .gitignore and \`refract build\` before your build script`, step: STEP }];
+    return [{ kind: "not-yet", what: `no css adapter, so no stylesheet is built or linked: the build writes ${files}: read it from your code${framework === "library" ? `, and add \`${outFolder}/\` to .gitignore${hasBuild ? " and `refract build` before your build script" : ""}` : ""}`, step: STEP }];
   }
   const entry = (names: string[]): string | undefined => firstExisting(cwd, names);
   const importIn = (file: string | undefined): string => (file !== undefined ? `add \`import "${cssPath(file)}";\` to \`${file}\`` : `import "./refract/theme.css" in your app's entry (the path is relative to that file)`);
@@ -411,7 +415,7 @@ function notYet(framework: Framework, router: "app" | "pages" | undefined, cwd: 
   else if (framework === "library") out.push({ kind: "not-yet", what: "a library's own wiring is not available yet: the theme is written and built", step: "M3.1" });
   else if (framework === "plain") out.push({ kind: "not-yet", what: existsSync(join(cwd, "index.html")) ? 'add `<link rel="stylesheet" href="/refract/theme.css">` to `index.html` (serve the refract folder as static files)' : 'link `/refract/theme.css` from your page\'s <head>: `<link rel="stylesheet" href="/refract/theme.css">`', step: STEP });
   else out.push({ kind: "not-yet", what: `${NAMES[framework]}: add the import yourself: ${importIn(undefined)}`, step: STEP });
-  out.push({ kind: "not-yet", what: "add `refract/` to .gitignore, run `refract build` before your build script, and map `@refract-theme` in your tsconfig `paths` if you want that import name", step: STEP });
+  out.push({ kind: "not-yet", what: `add \`refract/\` to .gitignore, ${hasBuild ? "run `refract build` before your build script, " : ""}and map \`@refract-theme\` in your tsconfig \`paths\` if you want that import name`, step: STEP });
   return out;
 }
 
@@ -936,14 +940,14 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
 
 export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx): Promise<number> {
   const flags = parseFlags(args);
-  if (typeof flags === "string") return ctx.finish(2, [msg("cli.usage", flags, "run refract --help for the options")]);
+  if (typeof flags === "string") return ctx.finish(2, [msg("cli.usage", flags, "run refract init --help for the options")]);
   const { cwd } = io;
   const hooks = io.init ?? {};
   const own = ownPackage();
   if (flags.theme !== undefined || flags.apps.length > 0) return runMonorepo(flags, io, ctx, own, hooks);
   const unknown = flags.adapters.filter((a) => ADAPTERS[a] === undefined);
   if (unknown.length > 0)
-    return ctx.finish(2, [msg("cli.init-adapter", `no package for the adapter ${unknown.map((a) => JSON.stringify(a)).join(", ")} in this version (usable now: ${Object.keys(ADAPTERS).join(", ")}; scss, styled-components and the rest wait for their own steps)`, "run refract init --adapter css,json,dtcg with the ones you want, and add another adapter when its package exists")]);
+    return ctx.finish(2, [msg("cli.init-adapter", `no package for the adapter ${unknown.map((a) => JSON.stringify(a)).join(", ")} in this version (usable now: ${Object.keys(ADAPTERS).join(", ")}; scss, styled-components and the rest are not built yet)`, "run refract init --adapter css,json,dtcg with the ones you want, and add another adapter when its package exists")]);
   const adapterPkgs = flags.adapters.map((a) => ADAPTERS[a]!);
   const withCss = flags.adapters.includes("css");
   const pkgFile = join(cwd, "package.json");
@@ -961,7 +965,8 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   if ((await linkedTheme(cwd)) !== undefined) return runMonorepo({ ...flags, apps: ["."] }, io, ctx, own, hooks);
   const exec = execOf(manager);
   const themeFile = `theme.${flags.themeFormat}` as (typeof THEME_FILES)[number];
-  const theme = flags.starter ? starterThemeText(own.name, flags.themeFormat) : themeText(own.name, flags.themeFormat);
+  const esm = pkg["type"] === "module";
+  const theme = flags.starter ? starterThemeText(own.name, flags.themeFormat, esm) : themeText(own.name, flags.themeFormat, esm);
 
   // the prefix, as the build derives it (ADR 0006 decision 1, Q608); a name that gives none comes back as a suggestion to write to a config
   const pkgName = typeof pkg["name"] === "string" ? pkg["name"] : undefined;
@@ -983,7 +988,9 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
 
   // the change list
   const changes: Change[] = [];
-  const wanted = [own.name, ...adapterPkgs, ...(flags.starter ? [STARTER] : [])];
+  // a kept theme is not rewritten, so the starter is not started from (its partials would not build against a theme that does not extend it): a line says so below
+  const starterOn = flags.starter && !themeKept;
+  const wanted = [own.name, ...adapterPkgs, ...(starterOn ? [STARTER] : [])];
   const have = deps(pkg);
   const missing: string[] = [];
   for (const n of wanted) {
@@ -1009,8 +1016,8 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     }
     changes.push({ kind: "write", path: themeFile, what: (flags.starter ? "extends the starter, a brand seed" : "values only") + (replace ? ", replaces the existing file" : "") });
   }
-  let starter = flags.starter ? loadStarter(cwd) : undefined;
-  if (flags.starter) {
+  let starter = starterOn ? loadStarter(cwd) : undefined;
+  if (starterOn) {
     if (starter === undefined) changes.push({ kind: "write", path: "src/components/*.theme.ts", what: "the starter's components, listed once the package is installed" });
     else
       for (const t of starter.templates) {
@@ -1026,8 +1033,8 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   let wiredFiles = new Map<string, string>();
   let wired = false;
   const todo: Change[] = [];
-  if (withCss && framework !== "library") {
-    const plan = await planApp({ cwd, pkg, framework, jobScripts: true, ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }), ...(configs.length === 0 && { writesConfig: true }) });
+  if (framework !== "library") {
+    const plan = await planApp({ cwd, pkg, framework, jobScripts: true, ...(!withCss && { noCss: true }), ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }), ...(configs.length === 0 && { writesConfig: true }) });
     wiredFiles = plan.files;
     wired = true;
     for (const it of plan.items) {
@@ -1035,7 +1042,25 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
       else if (it.kind === "warn") todo.push(it);
       else changes.push(it);
     }
-  } else todo.push(...notYet(framework, router, cwd, flags.adapters, ((await readFoundConfig(cwd))?.out ?? "refract").replace(/^\.\//, "")));
+    if (!withCss) todo.push(...notYet(framework, router, cwd, flags.adapters, ((await readFoundConfig(cwd))?.out ?? "refract").replace(/^\.\//, ""), hasScript(pkg, "build")));
+  } else todo.push(...notYet(framework, router, cwd, flags.adapters, ((await readFoundConfig(cwd))?.out ?? "refract").replace(/^\.\//, ""), hasScript(pkg, "build")));
+  // a re-run with a flag that differs from what exists: the file is kept, so each flag not applied is a line saying the edit to make
+  let existing: string[] = [];
+  if (configs.length > 0) {
+    try {
+      const c = (await loadConfig(cwd)).config;
+      if (Array.isArray(c?.adapters)) existing = c.adapters.map((x: unknown) => (typeof x === "string" ? x : typeof x === "object" && x !== null && typeof (x as { use?: unknown }).use === "string" ? (x as { use: string }).use : ""));
+    } catch {
+      /* a config that cannot be loaded says nothing */
+    }
+  }
+  if (themeKept && flags.themeFormatGiven && themes[0] !== themeFile) todo.push({ kind: "warn", what: `--theme-format ${flags.themeFormat} not applied: ${themes[0]} exists and is kept; to change the format, move it to ${themeFile} and point \`themes\` in ${configs[0] ?? configFile} at it` });
+  if (themeKept && flags.starter) todo.push({ kind: "warn", what: `--starter not applied: ${themes[0]} exists and is kept; to start from the starter add \`extends\` (the starter's package ${STARTER}) to it, or run refract init --starter --force` });
+  if (configs.length > 0 && flags.configFormatGiven && configs[0] !== configFile) todo.push({ kind: "warn", what: `--config-format ${flags.configFormat} not applied: ${configs[0]} exists and is kept; to change the format, rewrite it as ${configFile} and delete it` });
+  if (configs.length > 0 && flags.adapterGiven) {
+    const absent = flags.adapters.filter((a) => !existing.includes(a));
+    if (absent.length > 0) todo.push({ kind: "warn", what: `--adapter ${absent.join(",")} not applied to ${configs[0]}: it exists and is kept; add ${absent.map((a) => JSON.stringify(a)).join(", ")} to its \`adapters\`` });
+  }
   const nothingToDo = !flags.force && themeKept && built && changes.every((c) => c.kind === "keep");
   const warnings = todo.filter((c) => c.kind === "warn").length;
   if (nothingToDo) {
@@ -1066,7 +1091,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     if (code !== 0) return ctx.finish(1, [msg("cli.init-install-failed", `${install.display} failed (exit ${code})`, `run it by hand: ${install.display}, then run refract init again; nothing was written`)], result);
   }
   // the starter's templates, read from the package (this CLI's copy or the installed one)
-  if (flags.starter) {
+  if (starterOn) {
     starter = loadStarter(cwd);
     if (starter === undefined) return ctx.finish(1, [msg("cli.init-starter-missing", `${STARTER} is not resolvable from this project or from refract: its component templates cannot be copied`, `install ${STARTER}, then run refract init --starter again; nothing was written`)], result);
   }
@@ -1082,7 +1107,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
       copyFileSync(join(cwd, themeFile), join(cwd, backup));
       written.push(backup);
     }
-    if (configs.length === 0) put(configFile, configText(own.name, flags.configFormat, themeInConfig, flags.adapters, configPrefix));
+    if (configs.length === 0) put(configFile, configText(own.name, flags.configFormat, themeInConfig, flags.adapters, configPrefix, esm));
     if (!themeKept) put(themeFile, theme);
     if (starter !== undefined)
       for (const t of starter.templates) {
@@ -1090,7 +1115,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
         if (!existsSync(join(cwd, rel))) put(rel, readFileSync(join(starter.dir, basename(t)), "utf8"));
       }
     // planned again from the files now: the install changed package.json since the plan above
-    if (wiredFiles.size > 0 && withCss && framework !== "library") wiredFiles = (await planApp({ cwd, pkg: readJson(pkgFile) ?? pkg, framework, jobScripts: true, ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }) })).files;
+    if (wiredFiles.size > 0 && framework !== "library") wiredFiles = (await planApp({ cwd, pkg: readJson(pkgFile) ?? pkg, framework, jobScripts: true, ...(!withCss && { noCss: true }), ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }) })).files;
     for (const [rel, text] of wiredFiles) put(rel, text);
   } catch (e) {
     return ctx.finish(1, [msg("cli.init-write-failed", `could not write: ${e instanceof Error ? e.message : String(e)}${written.length > 0 ? ` (written before it: ${written.join(", ")})` : " (nothing was written)"}`, "fix the folder or its permissions, then run refract init again: it keeps what exists")], result);
@@ -1106,8 +1131,8 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     return 1;
   }
   // the build says whether the theme has font faces (`fonts.css`, ADR 0002 decision 9): a theme kept from before has them, a new one has none. The wiring is planned again from the files now, so it links the fonts beside the theme's sheet
-  if (wiredFiles.size > 0 && withCss && framework !== "library") {
-    const again = (await planApp({ cwd, pkg: readJson(pkgFile) ?? pkg, framework, jobScripts: true, ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }) })).files;
+  if (wiredFiles.size > 0 && framework !== "library") {
+    const again = (await planApp({ cwd, pkg: readJson(pkgFile) ?? pkg, framework, jobScripts: true, ...(!withCss && { noCss: true }), ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }) })).files;
     const more = [...again].filter(([rel, text]) => readFileSync(join(cwd, rel), "utf8") !== text);
     for (const [rel, text] of more) {
       writeFileSync(join(cwd, rel), text);
@@ -1115,12 +1140,20 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     }
     if (!ctx.json && more.length > 0) io.stdout.write(`wrote ${more.map(([rel]) => rel).join(", ")} (the theme's font faces, fonts.css)\n`);
   }
+  // the command that keeps the output fresh is one init wrote: the wrapped dev, else theme:dev, else the watch itself
+  const finalScripts = ((): Record<string, unknown> => {
+    const sc = readJson(pkgFile)?.["scripts"];
+    return typeof sc === "object" && sc !== null ? (sc as Record<string, unknown>) : {};
+  })();
+  const runScript = (n: string): string => (manager === "yarn" ? `yarn ${n}` : `${manager} run ${n}`);
+  const watchCmd = typeof finalScripts["dev"] === "string" && /^\s*refract\s+dev\b/.test(finalScripts["dev"]) ? runScript("dev") : typeof finalScripts["theme:dev"] === "string" ? runScript("theme:dev") : `${exec} refract build --watch`;
+  const buildsBefore = [finalScripts["prebuild"], finalScripts["build"]].some((v) => typeof v === "string" && /\brefract\s+build\b/.test(v));
   if (!ctx.json) {
-    io.stdout.write(`${prefixLine}\nrun \`${exec} refract dev\` (or \`${exec} refract build --watch\`) to keep the output and token types fresh\nthe variable names (--${prefix.value}-…) are listed by \`${listCommand(exec)}\` and in the "tokens" of the manifest.json beside the output; an unknown one in your CSS is a \`check.unknown-variable\` warning with the nearest name\n`);
+    io.stdout.write(`${prefixLine}\nrun \`${watchCmd}\` to keep the output and token types fresh\nthe variable names (--${prefix.value}-…) are listed by \`${listCommand(exec)}\` and in the "tokens" of the manifest.json beside the output; an unknown one in your CSS is a \`check.unknown-variable\` warning with the nearest name\n`);
     const jobs = changes.filter((c): c is Extract<Change, { kind: "edit" }> => c.kind === "edit" && c.path === "package.json" && c.what.startsWith("script "));
     for (const c of jobs) io.stdout.write(`script ${c.what.slice(7)}: ${SCRIPT_JOBS[c.what.slice(7)] ?? "added"}\n`);
     for (const c of changes) if (c.kind === "not-yet") io.stdout.write(`${describe(c)}\n`);
-    if (wired) io.stdout.write(`note: \`${manager} ${manager === "npm" ? "ci && npm run build" : "install && " + manager + " run build"}\` builds twice, once from the install script and once before the build script; the second is cheap (nothing changed, nothing written)\n`);
+    if (wired && buildsBefore) io.stdout.write(`note: \`${manager} ${manager === "npm" ? "ci && npm run build" : "install && " + manager + " run build"}\` builds twice, once from the install script and once before the build script; the second is cheap (nothing changed, nothing written)\n`);
     // the build printed its own counts line: init adds none
     return 0;
   }
