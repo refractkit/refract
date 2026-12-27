@@ -290,8 +290,10 @@ It returns `attribute`, `script` (the source with no tags, for a file or a hash-
 <a id="rule-retheme"></a>
 `retheme(seeds, { selector? })`, from `@refract-theme/derivations`, re-declares seeds at runtime with no compiler. `seeds`
 is a partial raw theme nested as a child theme writes it, and a path that is not a seed is an error that names `extends`
-as the fix. It returns `{ css, vars }`: `css` is one `@layer refract.scopes.runtime` rule for the selector (the theme root
+as the fix. It returns `{ css, vars }`: `css` is an `@layer refract.scopes.runtime` rule for the selector (the theme root
 by default), which must load after `theme.css`, and `vars` holds the seeds marked `live: true`, for an inline `style`.
+In a theme with brands, the values are the default brand's: `css` also re-declares the default brand's block, so an
+element under `data-acme-brand="default"` takes the new seeds too. Another brand keeps its own values.
 
 ```ts
 import { retheme } from "@refract-theme/derivations";
