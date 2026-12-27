@@ -7,7 +7,7 @@ import { defineSubsystem, token } from "../../core/subsystem.js";
 import { COLOUR_CHECKS } from "./checks.js";
 import { COLOUR_FUNCTIONS } from "./functions.js";
 import { expandHarmony, harmonyClash } from "./harmony.js";
-import { expandLadder, HARMONY_NODE, LADDER, LADDER_ENTRY, ladderAnchorFor, ladderCurve } from "./ladder.js";
+import { expandLadder, HARMONY_NODE, LADDER, LADDER_ENTRY, ladderAnchorFor, ladderCurve, SEED_KEEP } from "./ladder.js";
 
 export const colors = defineSubsystem({
   key: "colors",
@@ -33,7 +33,7 @@ export const colors = defineSubsystem({
       },
       asChild: ["on"],
       seed: "ladder",
-      seedKeep: "anchorFrom",
+      seedKeep: SEED_KEEP,
       seedKeepWith: ladderAnchorFor,
       extras: (source) => ({
         ladder: opt(LADDER(source)),

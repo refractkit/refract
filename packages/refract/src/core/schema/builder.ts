@@ -34,9 +34,13 @@ export type Path = readonly PathSegment[];
 /** The list a check pushes its issues to, with the composed grammar's data a hint may use (`hints`: set by `checkSink`, read by a `typeHint`). */
 export interface CheckSink extends Array<Issue> {
   readonly hints?: unknown;
+  /** The theme checked is the author's own file (not a merged one, a loaded parent or a brand): a key a merge writes (`seedKeep`) is not theirs to write. */
+  readonly authored?: boolean;
 }
+/** The fix for an `internal` key written in the author's own file. */
+export const INTERNAL_FIX = "remove it: Refract sets this key itself when a child theme changes a parent's seed; to build on a published theme, write extends";
 /** A sink for one check run over a grammar whose root carries `hints`. */
-export const checkSink = (hints?: unknown): CheckSink => Object.assign([] as Issue[], hints === undefined ? {} : { hints });
+export const checkSink = (hints?: unknown, authored?: boolean): CheckSink => Object.assign([] as Issue[], hints === undefined ? {} : { hints }, authored ? { authored } : {});
 
 export interface RefineIssue {
   path?: PathSegment[];
@@ -418,6 +422,8 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   seedKeep?: string;
   /** More data a merge writes beside `seedKeep` (see `TokenOptions.seedKeepWith`). */
   seedKeepWith?: (parentSettings: unknown, parentSeed: string) => Readonly<Record<string, unknown>> | undefined;
+  /** Keys a merge writes that the author does not: read when the theme is merged or loaded, `shape.unknown-key` in the author's own file (the check's `authored`), and left out of the published schema and types. The seed settings object lists the `seedKeep` key. */
+  internal?: readonly string[];
   /** A bare value written over this object in a child theme is the value of this key, so the rest of the parent's object stays (a scale: `scale: 1.25` sets `ratio`, ADR 0002 decision 9, Q356). */
   shorthand?: string;
   /** A bare value written over this object (the parent's data is given) in a child theme or a brand is an error with the text returned (its `code` names the merge code): a factor map has no key a bare ratio could set, and replacing the map would drop its steps. */
@@ -535,7 +541,8 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
       for (const [k, x] of Object.entries(v)) {
         if (x === undefined) continue;
         if (once && strays.includes(k)) continue;
-        if (has(props, k)) props[k]!.node.check(x, [...p, k], e);
+        if (o.internal?.includes(k) && (e as CheckSink).authored === true) push(e, [...p, k], "unknown-key", `unknown key${o.where ? ` in ${o.where}` : ""}`, INTERNAL_FIX);
+        else if (has(props, k)) props[k]!.node.check(x, [...p, k], e);
         else if (o.deny && has(o.deny, k)) pushMessage(e, [...p, k], "unknown-key", o.deny[k]!, "remove it");
         else if (o.rest) {
           const before = e.length;

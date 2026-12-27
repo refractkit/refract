@@ -93,9 +93,9 @@ function sortKey(path: PathSegment[], pos: Map<string, number>): [number, number
 
 const under = (path: PathSegment[], root: PathSegment[]): boolean => root.length <= path.length && root.every((s, i) => path[i] === s);
 
-export function checkShape(schema: AnyNode, data: unknown): Message[] {
+export function checkShape(schema: AnyNode, data: unknown, opts?: { authored?: boolean }): Message[] {
   const { pos, found, clean } = walk(data);
-  const issues = checkSink(schema.hints);
+  const issues = checkSink(schema.hints, opts?.authored);
   schema.check(clean, [], issues);
   const rows: { m: Message; key: [number, number]; order: number }[] = [];
   const add = (path: PathSegment[], code: Code, problem: string, fix: string | undefined, order: number, extra?: Pick<Issue, "edit" | "sources">): void => {

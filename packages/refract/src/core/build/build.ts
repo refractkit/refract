@@ -413,12 +413,12 @@ function shapeStage(grammarOf: (s: State) => { full: AnyNode; partial: AnyNode }
     const own = !isPlain(s.input) || s.options.json === true || s.input["format"] !== undefined ? s.input : { format: 2, ...s.input };
     // a raw theme that is not an object (undefined, a string, a list) is one shape message, never a throw
     if (!isPlain(s.input)) {
-      s.shape = checkShape(g.full, s.input);
+      s.shape = checkShape(g.full, s.input, { authored: true });
       emit(s, s.shape);
       s.stopped = true;
       return "ran";
     }
-    s.shape = checkShape(hasExtends(s.input) ? g.partial : g.full, own);
+    s.shape = checkShape(hasExtends(s.input) ? g.partial : g.full, own, { authored: true });
     const added = emit(s, s.shape);
     if (added.some(isError)) s.stopped = true;
     return "ran";
@@ -918,7 +918,7 @@ const valuesStage: StageFn = (s) => {
   scopes.sort((x, y) => islands.findIndex((b) => b.name === x.name) - islands.findIndex((b) => b.name === y.name));
   if (s.model !== undefined) {
     // the derivation data the derivations module is printed from (ADR 0008 decision 6): read off the finished models, the islands' too; each island's model also sits on its scope entry (Q821)
-    const made = derivationData(s.model, new Map(islands.map((b) => [b.name, own.get(b)!] as const)), tablesOf(s.grammars.subsystems).functions);
+    const made = derivationData(s.model, new Map(islands.map((b) => [b.name, own.get(b)!] as const)), tablesOf(s.grammars.subsystems).functions, seedKeepsOf(s.grammars.subsystems));
     emit(s, made.problems.map((p) => msg(p.code, p.path, p.problem, p.fix)));
     const withModels = scopes.map((sc) => ({ ...sc, model: own.get(islands.find((b) => b.name === sc.name)!)! }));
     s.model = { ...s.model, ...(scopes.length > 0 && { scopes: withModels }), derivations: made.derivations };
@@ -1048,6 +1048,8 @@ const packageOf = (use: string): string => (["css", "scss", "styled-components",
  * caller's objects, so freezing it can't reach the raw theme; an adapter that writes to it throws where it did. Always on: no environment is read.
  */
 /** Whether a kind's references print its name, no variable (`keyframes`): such a token takes no variable name, so the clash pass leaves it out. */
+/** The `seedKeep` keys of the subsystems' token slots: the key a merge writes into a seed's settings (core names none). */
+const seedKeepsOf = (subs: readonly Subsystem[]): string[] => [...new Set(subs.flatMap((x) => Object.values(x.schema as Record<string, unknown>).flatMap((v) => (isPlain(v) && typeof v["seedKeep"] === "string" ? [v["seedKeep"] as string] : []))))];
 const namedKind = (subs: readonly Subsystem[]) => (k: string): boolean => subs.some((x) => kindEntry(x, k)?.reference === "name");
 
 export function frozenCopy<T>(value: T, seen: Map<object, unknown> = new Map()): T {

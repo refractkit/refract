@@ -54,7 +54,7 @@ function chainOf(e: Expr): { source: string; steps: DerivationStep[] } | undefin
 
 type Bare = DerivationResolved extends infer R ? (R extends unknown ? Omit<R, "cells"> : never) : never;
 
-export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, sources: Readonly<Record<string, { readonly source?: string } | undefined>> = {}): { derivations: Derivations; problems: DerivationProblem[] } {
+export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, sources: Readonly<Record<string, { readonly source?: string } | undefined>> = {}, seedKeep: readonly string[] = []): { derivations: Derivations; problems: DerivationProblem[] } {
   const tokens = model.tokens;
   const tokenOf = new Map(tokens.map((t) => [t.path, t] as const));
   /** The seed token a generated token comes from, and which generator made it: the token's `source` is the generator's (`colors.violet.ladder`). */
@@ -145,12 +145,13 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
       problems.push({ code: "build.derivation-missing", path: t.source ?? t.path, problem: `${t.path} prints as a resolved colour and the derivations module has no entry for it (its chain does not start at a token)`, fix: "start the derivation at a token reference, or set the token live so the browser computes it" });
   }
 
-  // a table ladder's curve inputs: the anchor (the step that is the seed) and the row of the table, read where the palette is defined (the seed, or the parent's seed a child names with `anchorFrom`)
+  // a table ladder's curve inputs: the anchor (the step that is the seed) and the row of the table, read where the palette is defined (the seed, or the parent's seed a child names, kept under the slot's `seedKeep` key)
   for (const [path, l] of Object.entries(ladders)) {
     if (l.curve !== "table") continue;
     const anchor = tokens.find((x) => madeBy(x)?.parent.path === path && resolved[x.path] !== undefined && "anchor" in resolved[x.path]!);
     const from = (tokenOf.get(path)?.generators ?? []).find((g) => g.key === "ladder")?.data;
-    const named = isObj(from) && typeof from["anchorFrom"] === "string" ? parseColour(from["anchorFrom"]) : undefined;
+    const keptKey = isObj(from) ? seedKeep.find((k) => typeof from[k] === "string") : undefined;
+    const named = isObj(from) && keptKey !== undefined ? parseColour(from[keptKey] as string) : undefined;
     const chroma = named?.kind === "colour" ? named.colour.c : colourOf(tokenOf.get(path)?.computed)?.c ?? 1;
     ladders[path] = { ...l, ...(anchor !== undefined && { anchor: Number(anchor.path.slice(path.length + 1)) }), row: chroma < 0.05 ? "neutral" : "chromatic" };
   }

@@ -756,3 +756,57 @@ describe("onModel (step 202): the CLI's hook for the finished model", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("anchorFrom is the merge's key, not the author's (R63, M1.T9.S70)", () => {
+  const FIX = "remove it: Refract sets this key itself when a child theme changes a parent's seed; to build on a published theme, write extends";
+  it("1. the author's own file may not write ladder.anchorFrom: shape.unknown-key, and the keys list does not offer it", async () => {
+    const r = await build({ colors: { teal: { base: "#0d9488", ladder: { anchorFrom: "#000" } } } }, NONE);
+    const m = r.messages.find((x) => x.code === "shape.unknown-key");
+    expect(m?.path).toBe("colors.teal.ladder.anchorFrom");
+    expect(m?.problem).toBe("unknown key in a ladder (keys: curve, labels, at, anchor, lightness)");
+    expect(m?.fix).toBe(FIX);
+    expect(errors(r)).toEqual(["error[shape.unknown-key] colors.teal.ladder.anchorFrom"]);
+    // a child's own file is the author's too
+    const child = await build({ extends: theme(), colors: { brand: { ladder: { anchorFrom: "#000" } } } }, NONE);
+    expect(errors(child)).toEqual(["error[shape.unknown-key] colors.brand.ladder.anchorFrom"]);
+  });
+
+  it("1b. the same in a brand, in a mode entry's ladder, and in a JSON theme", async () => {
+    const brand = await build(theme({ brands: { b: { colors: { brand: { ladder: { anchorFrom: "#000" } } } } } }), NONE);
+    expect(errors(brand)).toEqual(["error[shape.unknown-key] brands.b.colors.brand.ladder.anchorFrom"]);
+    const entry = await build({ modes: { theme: ["light", "dark"] }, colors: { c: { base: "#0d9488", ladder: true, modes: { theme: { dark: { base: "#042f2e", ladder: { anchorFrom: "#000" } } } } } } }, NONE);
+    expect(errors(entry)).toEqual(["error[shape.unknown-key] colors.c.modes.theme.dark.ladder.anchorFrom"]);
+    const json = await build({ format: 2, colors: { teal: { base: "#0d9488", ladder: { anchorFrom: "#000" } } } }, NONE, { json: true });
+    expect(errors(json)).toEqual(["error[shape.unknown-key] colors.teal.ladder.anchorFrom"]);
+  });
+
+  it("1c. a parent that is the author's own file is refused too, at its path in that file; a package or an inline parent is not", async () => {
+    const withKey = { format: 2, colors: { ink: "#111111", brand: { base: "#166534", ladder: { anchor: 700, anchorFrom: "#6d28d9" } } } };
+    const file = await build({ extends: "./parent.ts", colors: { ink: "#222222" } }, NONE, { file: "/app/theme.ts", load: () => withKey });
+    expect(errors(file)).toEqual(["error[shape.unknown-key] colors.brand.ladder.anchorFrom"]);
+    expect(file.messages.find((m) => m.code === "shape.unknown-key")?.theme).toBe("/app/parent.ts");
+    const inline = await build({ extends: withKey, colors: { ink: "#222222" } }, NONE, { file: "/app/theme.ts" });
+    expect(errors(inline)).toEqual([]);
+  });
+
+  // 2 and 3 are guards: they pass before the change as well (the merge and a published raw theme keep working).
+  it("2. (guard) a child that re-seeds a parent's ladder still gets anchorFrom in the merged theme", async () => {
+    const r = await build({ extends: theme(), colors: { brand: "#166534" } }, NONE);
+    expect(errors(r)).toEqual([]);
+    expect((r.raw as R)["colors"].brand.ladder.anchorFrom).toBe("#6d28d9");
+  });
+
+  it("3. (guard) a theme that extends a published raw theme holding anchorFrom builds", async () => {
+    const published = { format: 2, colors: { ink: "#111111", brand: { base: "#166534", ladder: { anchor: 700, anchorFrom: "#6d28d9" } } } }; // the raw.js of a child package
+    const child = { extends: "@acme/ds/raw", colors: { ink: "#222222" } };
+    const r = await build(child, NONE, { load: (t) => (t.kind === "package" && t.name === "@acme/ds/raw" ? { default: published } : undefined) });
+    expect(errors(r)).toEqual([]);
+    expect(r.model).toBeDefined();
+  });
+
+  it("4. the published schema and types do not offer anchorFrom", () => {
+    const dir = fileURLToPath(new URL("..", import.meta.url));
+    expect(readFileSync(join(dir, "schema/theme.schema.json"), "utf8")).not.toContain("anchorFrom");
+    expect(readFileSync(join(dir, "src/core/types/raw-theme.generated.ts"), "utf8")).not.toContain("anchorFrom");
+  });
+});

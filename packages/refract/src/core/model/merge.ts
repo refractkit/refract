@@ -20,7 +20,7 @@ import { and } from "../helpers/conditions.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
-import { checkShape, formatPath, isPlain, testHolds } from "../schema/index.js";
+import { checkShape, formatPath, INTERNAL_FIX, isPlain, testHolds } from "../schema/index.js";
 import type { AnyNode, ArrNode, ChoiceNode, ObjNode, PathSegment } from "../schema/index.js";
 import type { Locator } from "../build/json-positions.js";
 import { conditionKey, parseIf } from "./condition.js";
@@ -1287,6 +1287,11 @@ export async function resolveExtends(theme: object, options: ResolveOptions): Pr
   const grammar = options.jsonGrammar !== undefined && ordered.some((l) => l.format === "json") ? options.jsonGrammar : options.grammar;
   let acc: Dict = ordered[0]!.theme;
   const messages: Message[] = [];
+  // a parent that is the author's own file is the author's text as much as the entry: a key the merge writes is refused there too (the entry's own check is the build's shape stage); a package or an inline parent is not
+  for (const layer of ordered.slice(0, -1)) {
+    if (layer.kind !== "file") continue;
+    for (const m of checkShape(grammar, layer.theme, { authored: true })) if (m.fix === INTERNAL_FIX) messages.push({ ...m, theme: layer.label });
+  }
   const markers: Marker[] = [];
   const emptied: Record<string, string[]> = {};
   const fresh: string[] = [];

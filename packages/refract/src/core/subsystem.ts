@@ -19,7 +19,7 @@ import type { Computed, Context, Expr, Rule, ThemeModel, Token } from "./model/t
 import type { Message } from "./messages/index.js";
 import type { Code } from "./messages/codes.js";
 import { bool, choice, nearest, nil, obj, oneOf, opt } from "./schema/builder.js";
-import type { AnyNode, Case, DefNode, IssueText, Path, Prop } from "./schema/builder.js";
+import type { AnyNode, Case, DefNode, IssueText, ObjNode, Path, Prop } from "./schema/builder.js";
 import { hasOwn, isObj } from "./is-obj.js";
 
 /** A problem with a value, in the words of a message: what is wrong and what to write. */
@@ -603,6 +603,22 @@ export function kindOf(sub: Subsystem, kind: string, where: string): KindSpec {
   throw new Error(`${where}: unknown kind ${JSON.stringify(kind)}${near ? ` (did you mean ${JSON.stringify(near)}?)` : ""}; declare it in the subsystem's kinds, or use one of core's: ${Object.keys(BASE_KINDS).join(", ")}`);
 }
 
+/** Every object a node can be, through choices and definitions (not into an object's keys): the seed's settings object is one of them. */
+function objectsOf(n: AnyNode, seen = new Set<AnyNode>()): ObjNode[] {
+  if (seen.has(n)) return [];
+  seen.add(n);
+  if (n.tag === "obj") return [n];
+  if (n.tag === "def") return objectsOf(n.get(), seen);
+  if (n.tag === "choice") return n.cases.flatMap(([, c]) => objectsOf(c, seen));
+  return [];
+}
+/** A slot whose merge writes `seedKeep` into its seed's settings must list that key as `internal` there: the author's file refuses it and the schema leaves it out. A programming error, found when the slot is resolved. */
+function assertSeedKeepInternal(spec: TokenSlot, extras: unknown, where: string): void {
+  const seed = spec.seed !== undefined && isObj(extras) ? (extras as Record<string, unknown>)[spec.seed] : undefined;
+  const node = isObj(seed) && "node" in (seed as object) ? ((seed as { node: AnyNode }).node) : (seed as AnyNode | undefined);
+  if (!node || !objectsOf(node).some((o) => o.opts.internal?.includes(spec.seedKeep!))) throw new Error(`${where}: seedKeep ${JSON.stringify(spec.seedKeep)} must be listed in the \`internal\` keys of the settings object of the seed ${JSON.stringify(spec.seed)}, so the author's file refuses it and the published schema leaves it out`);
+}
+
 const same = (a: TokenSlot, b: TokenSlot): boolean => a.kind === b.kind && a.extras === b.extras && a.childExtras === b.childExtras && a.entryExtras === b.entryExtras && a.steps === b.steps && a.asChild === b.asChild && a.reserved === b.reserved && a.seed === b.seed && a.seedKeep === b.seedKeep && a.seedKeepWith === b.seedKeepWith;
 
 interface Variant {
@@ -657,6 +673,7 @@ export class SlotTable {
     if (key === "*") this.stars.add(domain);
     if (!slot) {
       const extras = spec.extras?.(source, kind);
+      if (spec.seedKeep !== undefined) assertSeedKeepInternal(spec, extras, where);
       slot = {
         name: hit.name,
         kind: spec.kind,

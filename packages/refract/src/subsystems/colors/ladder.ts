@@ -16,6 +16,8 @@ import type { Expr, Override, Token } from "../../core/model/types.js";
 import type { FnValue, GeneratorSeed, HookContext } from "../../core/subsystem.js";
 
 /** The labels of the default (`table`) ladder, and the labels an `anchor` may name. */
+/** The key a merge writes into a ladder (the parent's seed: Q317); the author never writes it (`internal`). */
+export const SEED_KEEP = "anchorFrom" as const;
 export const LADDER_LABELS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
 
 const label = num({ int: true, min: 0, max: 1000, rangeMsg: (v) => ({ problem: `the label ${v} is outside 0–1000`, fix: "write a whole number label (table: 1–999, linear: 0–1000)" }) });
@@ -98,12 +100,13 @@ const ladderNode = (entry: boolean, source: Source) => generates({ names: ladder
             at: opt(rec(labelKey, colorAt, { what: "a map of labels to pins" })),
             anchor: opt(oneOf(LADDER_LABELS)),
             // set by a child merge, not written by hand: the seed the parent's palette had before the child re-seeded it, so the anchor is read from that seed (Q317)
-            anchorFrom: opt(str({ what: "the parent's seed colour" })),
+            [SEED_KEEP]: opt(str({ what: "the parent's seed colour" })),
             lightness: opt(arr(num({ min: 0, max: 100 }), { minItems: { n: 2, msg: LIGHTNESS_TWO }, maxItems: { n: 2, msg: LIGHTNESS_TWO } })),
           },
           {
             what: "a ladder",
-            where: "a ladder (keys: curve, labels, at, anchor, anchorFrom, lightness)",
+            internal: [SEED_KEEP],
+            where: "a ladder (keys: curve, labels, at, anchor, lightness)",
             minProps: { n: 1, msg: { problem: "an empty ladder", fix: "write ladder: true for the default ladder (50–950)", code: "shape.empty" } },
             // Each rule reads only its own keys, so a bad pin and a bad label are reported in one run.
             refine: [
@@ -468,7 +471,7 @@ export const expandLadder =
     let row: Row = TABLE;
     if (curve === "table") {
       const parent = typeof base["anchorFrom"] === "string" ? parseColour(base["anchorFrom"]) : undefined;
-      if (parent && parent.kind !== "colour") report(`${where}.anchorFrom`, `anchorFrom ${JSON.stringify(base["anchorFrom"])} is not a colour`, "write the parent's seed as a colour, or remove anchorFrom");
+      if (parent && parent.kind !== "colour") report(`${where}.anchorFrom`, `anchorFrom ${JSON.stringify(base["anchorFrom"])} is not a colour`, "remove it: Refract sets this key itself when a child theme changes a parent's seed");
       const defined = parent?.kind === "colour" ? normalizeColour(parent.colour, { seed: false }).colour : colourAt(from.token.value, where);
       if (!defined) return [];
       ({ anchor, row } = anchorOf(base, defined));

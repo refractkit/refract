@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- cases mutate a plain theme object by path */
 import { describe, expect, expectTypeOf, it } from "vitest";
+import { emitJsonSchema, emitTs, INTERNAL_FIX } from "../src/core/schema/index";
+import { checkSink } from "../src/core/schema/builder";
 import { arr, atomic, bool, choice, def, formatPath, keysAt, lit, nearest, nil, num, obj, opt, rec, req, str, unknown } from "../src/core/schema/index";
 import type { Infer, Issue, PathSegment, SchemaNode } from "../src/core/schema/index";
 import { schema as coreSchema } from "../src/core/index";
@@ -353,5 +355,28 @@ describe("5. typed builder (63c)", () => {
     expect(wrong).toBeDefined();
     const part: Infer<typeof RawThemePartial> = { format: 2, colors: { red: null } };
     expect(part.format).toBe(2);
+  });
+});
+
+describe("internal keys (R63): written by a merge, refused in the author's file, left out of the schema and the types", () => {
+  const settings = obj({ a: opt(str()), from: opt(str()) }, { what: "settings", where: "the settings (keys: a)", internal: ["from"] });
+  const root = obj({ s: opt(settings) }, { what: "a theme" });
+  const named = def("Toy", () => root);
+  const authored = (v: unknown): Issue[] => {
+    const issues = checkSink(undefined, true);
+    root.check(v, [], issues);
+    return [...issues];
+  };
+  it("check: read when not authored, unknown-key with the shared fix when authored (and the rest of the object still checks)", () => {
+    expect(run(root, { s: { a: "x", from: "y" } })).toEqual([]);
+    expect(authored({ s: { a: "x", from: "y" } })).toEqual([{ path: ["s", "from"], kind: "unknown-key", problem: "unknown key in the settings (keys: a)", fix: INTERNAL_FIX }]);
+    expect(authored({ s: { a: 3, from: "y" } }).map((i) => i.path.join("."))).toEqual(["s.a", "s.from"]);
+  });
+  it("emitters leave the key out", () => {
+    expect(JSON.stringify(emitJsonSchema(named))).not.toContain('"from"');
+    expect(JSON.stringify(emitJsonSchema(named))).toContain('"a"');
+    const dts = emitTs([named]);
+    expect(dts).not.toMatch(/\bfrom\b/);
+    expect(dts).toMatch(/\ba\?:/);
   });
 });

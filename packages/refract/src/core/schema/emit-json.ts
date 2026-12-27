@@ -47,6 +47,7 @@ export function emitJsonSchema(root: DefNode, o: { id?: string } = {}): JsonSche
     const properties: Record<string, JsonSchema> = {};
     const required: string[] = [];
     for (const [k, p] of Object.entries(n.props)) {
+      if (n.opts.internal?.includes(k)) continue;
       const s = schema(p.node);
       if (!p.optional) {
         required.push(k);

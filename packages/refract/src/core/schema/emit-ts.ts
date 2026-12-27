@@ -100,7 +100,7 @@ export function emitTs(roots: readonly DefNode[], o: EmitTsOptions = {}): string
   }
 
   function object(n: ObjNode, path: string, top: boolean, asInput: boolean, ind: string, never: readonly string[] = []): string {
-    const props = Object.entries(n.props);
+    const props = Object.entries(n.props).filter(([k]) => !n.opts.internal?.includes(k));
     const rest = n.opts.rest;
     // A retired or denied key the object declares as a prop (a partial's own `remove`) is the prop: written once, as the prop.
     const retired = [...Object.entries(n.opts.retired ?? {}), ...Object.entries(n.opts.deny ?? {}).filter(([k]) => !n.opts.tsDeny || n.opts.tsDeny.includes(k))].filter(([k]) => !(k in n.props));

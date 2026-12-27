@@ -530,7 +530,6 @@ export type LadderEntryPartial = true | string | Derivation | {
     [k: string]: null | LadderPinPartial;
   };
   anchor?: 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
-  anchorFrom?: string;
   lightness?: readonly [number, number];
   ref?: never;
 };
@@ -592,7 +591,6 @@ export type LadderPartial = true | string | Derivation | readonly [(string | Der
     [k: string]: null | LadderPinPartial;
   };
   anchor?: 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
-  anchorFrom?: string;
   lightness?: readonly [number, number];
   ref?: never;
 };
@@ -3928,7 +3926,6 @@ export type LadderEntry = true | string | Derivation | {
     [k: string]: LadderPin;
   };
   anchor?: 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
-  anchorFrom?: string;
   lightness?: readonly [number, number];
   ref?: never;
 };
@@ -3990,7 +3987,6 @@ export type Ladder = true | string | Derivation | readonly [(string | Derivation
     [k: string]: LadderPin;
   };
   anchor?: 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
-  anchorFrom?: string;
   lightness?: readonly [number, number];
   ref?: never;
 };

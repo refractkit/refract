@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { golden } from "@theme-registry/theme-fixtures";
 import { defineSubsystem, grammar, keys, rawThemeOf, token } from "../src/core/index";
-import { checkShape, emitJsonSchema, emitTs } from "../src/core/schema/index";
+import { checkShape, emitJsonSchema, emitTs, obj, opt, str } from "../src/core/schema/index";
 import { RawTheme, RawThemeJson, SUBSYSTEMS } from "../src/subsystems/index";
 
 /** Source files the no-branch rule reads: `.ts` and `.tsx`, not declaration files. */
@@ -142,6 +142,12 @@ describe("4. the hook", () => {
   it("two slots with one explicit name and different keys throw", () => {
     const a = defineSubsystem({ key: "one", schema: { a: token("number", { name: "N" }), b: token("number", { name: "N", extras: keys({ live: true }) }) } });
     expect(() => rawThemeOf("ts", [a])).toThrow(/distinct name/);
+  });
+  it("a slot with seedKeep must list that key as internal in its seed's settings object: a developer error otherwise", () => {
+    const toy = (internal: string[]) =>
+      defineSubsystem({ key: "toy", schema: { "*": token("colour", { seed: "ladder", seedKeep: "from", extras: () => ({ ladder: opt(obj({ a: opt(str()), from: opt(str()) }, { what: "a ladder", internal })) }) }) } });
+    expect(() => rawThemeOf("ts", [...SUBSYSTEMS, toy([])])).toThrow(/seedKeep "from" must be listed in the `internal` keys of the settings object of the seed "ladder"/);
+    expect(() => rawThemeOf("ts", [...SUBSYSTEMS, toy(["from"])])).not.toThrow();
   });
   it("a test subsystem composed beside the six adds its slot to the check, the .d.ts and the JSON Schema", () => {
     const motion = defineSubsystem({ key: "motion", schema: { speed: token("number") } });
