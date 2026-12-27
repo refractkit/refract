@@ -13,8 +13,8 @@ export interface Names {
   unit?: string;
   /** The unit of the token a scale step hangs under (`px`, `rem`), for a step whose own value is a bare number. */
   seedUnit?: (path: string) => string | undefined;
-  /** The paths of the tokens of the `name` reference form (keyframes, ADR 0008 decision 3): a reference to one prints the token's name (`df-fade-in`), not `var()`. */
-  nameForm?: ReadonlySet<string>;
+  /** The tokens of the `name` reference form (keyframes, ADR 0008 decision 3), each with the path whose name it prints (an alias of a keyframes token: the one it aliases): a reference prints that name (`df-fade-in`), not `var()`. */
+  nameForm?: ReadonlyMap<string, string>;
   /** The instance's `readable` option (never with `minify`): a rule's declarations that are expressions are followed by a comment with the value they resolve to. */
   readable?: boolean;
   /** The token being printed is a time: a literal part of a `join` written in seconds is converted to ms (ADR 0008 decision 3, Q1140). */
@@ -60,7 +60,7 @@ export function exprText(e: Expr, n: Names): string {
     case "literal":
       return literalText(e.value, n);
     case "ref":
-      if (n.nameForm?.has(e.path)) return n.core.keyframesName(e.path.split(".").slice(2).join("-"), { prefix: n.prefix });
+      if (n.nameForm?.has(e.path)) return n.core.keyframesName(n.nameForm.get(e.path)!.split(".").slice(2).join("-"), { prefix: n.prefix });
       return `var(${n.core.variableName(e.path, { prefix: n.prefix })})`;
     case "external":
       // a written variable (`--x`) prints as written; a path prints under the parent's prefix, named as every variable is

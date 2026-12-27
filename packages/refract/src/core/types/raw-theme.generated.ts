@@ -315,7 +315,7 @@ export type Modifier = {
 };
 /** one operand: a number or a ref */
 export type MultiplyArg = number | Derivation;
-/** one operand: a number, a length string or a ref */
+/** one operand: a number, a length string, a time string or a ref */
 export type AddArg = number | string | Derivation;
 /** an exponent: a number or a ref */
 export type PowArg = number | PowReference;

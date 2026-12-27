@@ -75,7 +75,7 @@ function transition(e: ValueEntry, n: Names): string {
 
 /** The name an animation or an `animation-name` reads: a reference to a keyframes token (or a written name) as `<prefix>-<name>`. */
 export function keyframesRef(f: Expr, n: Names): string | undefined {
-  if (f.kind === "ref" && n.nameForm?.has(f.path)) return keyframesName(f.path.split(".").slice(2).join("-"), { prefix: n.prefix });
+  if (f.kind === "ref" && n.nameForm?.has(f.path)) return keyframesName(n.nameForm.get(f.path)!.split(".").slice(2).join("-"), { prefix: n.prefix });
   const v = plain(f);
   return typeof v === "string" ? keyframesName(v, { prefix: n.prefix }) : undefined;
 }

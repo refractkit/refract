@@ -28,7 +28,7 @@ export type TypedValue =
   /** `"#rrggbb"` or `"rgb(r g b / a)"`, resolved and mapped by the build. */
   | { readonly kind: "color"; readonly value: string }
   /** Keywords, angles and other strings. */
-  | { readonly kind: "string"; readonly value: string }
+  | { readonly kind: "string"; readonly value: string; readonly from?: "literal" }
   /**
    * Opaque CSS text the build never parses (`clamp(...)`, `min(...)`, `calc(...)`, `cubic-bezier(...)`, `linear(...)`, `steps(...)`, a
    * keyframe's `rotate(...)`, a join's text parts): CSS-family adapters print it as written, the others report it (Q593). It is

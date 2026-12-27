@@ -16,7 +16,7 @@ import { CORE_SUBSYSTEM } from "../registry.js";
 import { componentVarName, kebab, mixinVarName, toggleName, variableName } from "../names/index.js";
 import { padName } from "../names/pad.js";
 import type { CheckQuery, GeneratorSeed, HookContext, Slice, Subsystem, ValuesQuery } from "../subsystem.js";
-import { slotData } from "../subsystem.js";
+import { checkSettings, slotData } from "../subsystem.js";
 import { evaluateExpr } from "../functions/expression.js";
 import { tablesOf } from "../functions/tables.js";
 
@@ -268,7 +268,7 @@ function expandGenerators(subsystems: readonly Subsystem[], merged: Readonly<Rec
         return found && frozenCopy(found);
       },
       ...(k?.rounding && { roundTo: k.rounding.step }),
-      ...(k?.check && { check: (v: unknown) => k.check!(v, { ...(slot?.min !== undefined && { min: slot.min }) }) }),
+      ...(k?.check && { check: (v: unknown) => k.check!(v, checkSettings(slot)) }),
       evaluate: (expr, values) => evaluateExpr(expr, { path: t.path, functions, kinds: kindTable, rootSize: env.context.rootSize, resolve: (p) => values[p] }),
     };
   };

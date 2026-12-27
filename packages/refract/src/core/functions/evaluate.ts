@@ -29,6 +29,10 @@ export interface EvalContext {
    * `{ external }` or `{ var }` (then the source value may have no `value`: the chain can only be an expression).
    */
   readonly live?: boolean;
+  /** The kind the token the chain is on names (`time`), where its computed source value (a number) has forgotten it. */
+  readonly sourceKind?: string;
+  /** A token's kind by path, for a nested derivation's source. */
+  readonly kindOf?: (path: string) => string | undefined;
 }
 
 export interface ChainResult {
@@ -50,10 +54,14 @@ export interface ChainResult {
 
 const LENGTH = new RegExp(`^([+-]?(?:\\d+\\.?\\d*|\\.\\d+))(${[...LENGTH_UNITS].sort((a, b) => b.length - a.length).join("|")})$`, "i");
 
+const TIME = /^([+-]?(?:\d+\.?\d*|\.\d+))(ms|s)$/i;
+
 /** A literal operand: a number, a length string (`"8px"`) or any other string (`kind: "string"`; a function that takes colours reads it by the kind's `parse`). */
 export function literalOperand(v: unknown): FnValue | undefined {
   if (typeof v === "number" && Number.isFinite(v)) return { kind: "number", value: v };
   if (typeof v !== "string") return undefined;
+  const t = TIME.exec(v.trim());
+  if (t) return { kind: "time", value: Math.round(Number(t[1]) * (t[2]!.toLowerCase() === "s" ? 1000 : 1) * 1e6) / 1e6 };
   const m = LENGTH.exec(v.trim());
   if (m) return { kind: "length", value: Number(m[1]), unit: m[2]!.toLowerCase() };
   return { kind: "string", value: v };
@@ -89,6 +97,7 @@ export function evaluateChain(source: FnValue, modifiers: unknown, context: Eval
   if (!Array.isArray(modifiers)) return done({ messages: [mk("value.function-entry", `${context.path}.modifiers`, "the modifiers are a list of entries", "write a list: modifiers: [{ alpha: 0.5 }]")] });
   const kinds = context.kinds;
   let kind = baseKind(kinds, source.kind);
+  let named = context.sourceKind ?? source.kind; // the kind as the token names it (`time`), which `kind` (its base) forgets
   let cur: FnValue | undefined = source.value === undefined ? undefined : { ...source, kind };
   let reason: string | undefined = source.value === undefined ? "the source has no value here (an external or var source): only the expression prints it" : undefined;
   const root = context.rootSize ?? 16;
@@ -113,7 +122,7 @@ export function evaluateChain(source: FnValue, modifiers: unknown, context: Eval
     if (context.live && spec.live === false) {
       return fail(mk("value.function-live", here, `${name} has no live form: it needs the mapped colours, and a live tree's colours are the browser's`, spec.liveFix ?? `${name} is not available in a live tree`));
     }
-    const step = argument(spec, name, entry[name], { kind, unit: cur?.unit ?? source.unit }, here, context);
+    const step = argument(spec, name, entry[name], { kind, unit: cur?.unit ?? source.unit, named }, here, context);
     if (!step.ok) return fail(step.message);
     messages.push(...step.messages);
     const returns = spec.returns === "same" ? kind : spec.returns;
@@ -144,6 +153,7 @@ export function evaluateChain(source: FnValue, modifiers: unknown, context: Eval
       } else reason ??= blocked;
     } else reason ??= "an operand has no value here: only the expression prints it";
     cur = next;
+    if (spec.returns !== "same") named = returns;
     kind = returns;
   }
   // the chain's result is brought into the kind's range once, at the end (the steps between run unmapped)
@@ -181,7 +191,7 @@ interface Checked {
 }
 
 /** Checks and resolves one entry's argument by the function's schema. */
-function argument(spec: FunctionSpec, name: string, arg: unknown, source: { kind: string; unit: string | undefined }, at: string, context: EvalContext): Checked | { ok: false; message: Message } {
+function argument(spec: FunctionSpec, name: string, arg: unknown, source: { kind: string; unit: string | undefined; named?: string }, at: string, context: EvalContext): Checked | { ok: false; message: Message } {
   const schema = spec.argument;
   const bad = (problem: string, fix: string, code: "value.function-argument" | "value.function-kind" = "value.function-argument", path = at) => ({ ok: false as const, message: mk(code, path, problem, fix) });
   if (!schema) return { ok: true, value: arg, messages: [] };
@@ -208,7 +218,7 @@ function argument(spec: FunctionSpec, name: string, arg: unknown, source: { kind
 type OperandOk = { ok: true; value: FnValue; pending?: true; messages: readonly Message[] };
 
 /** One operand: a literal, a `{ ref }` or alias, or a nested derivation, as the schema allows; its kind and range checked. */
-function operand(schema: Extract<ArgumentSpec, { form: "operand" }>, name: string, arg: unknown, source: { kind: string; unit: string | undefined }, at: string, context: EvalContext): OperandOk | { ok: false; message: Message } {
+function operand(schema: Extract<ArgumentSpec, { form: "operand" }>, name: string, arg: unknown, source: { kind: string; unit: string | undefined; named?: string }, at: string, context: EvalContext): OperandOk | { ok: false; message: Message } {
   const want = schema.kind === "same" ? source.kind : baseKind(context.kinds, schema.kind);
   const bad = (problem: string, fix: string, code: "value.function-argument" | "value.function-kind" = "value.function-argument") => ({ ok: false as const, message: mk(code, at, problem, fix) });
   let value: FnValue | undefined;
@@ -225,7 +235,7 @@ function operand(schema: Extract<ArgumentSpec, { form: "operand" }>, name: strin
     if (!schema.derivation) return bad(`${name} takes ${schema.describe}, not a derivation${schema.derived ? `: ${schema.derived} gets its own token` : ""}`, `give the derived value its own token, and write { ref } to it`);
     const base = context.resolve(arg.ref);
     if (!base) return bad(`${show(arg.ref)} is not a token`, `read a token that exists`);
-    const r = evaluateChain(base, arg.modifiers, { ...context, path: `${at}` });
+    const r = evaluateChain(base, arg.modifiers, { ...context, path: `${at}`, sourceKind: context.kindOf?.(arg.ref) });
     const firstError = r.messages.find((m) => m.level === "error");
     if (firstError) return { ok: false, message: firstError };
     messages = r.messages;
@@ -236,7 +246,17 @@ function operand(schema: Extract<ArgumentSpec, { form: "operand" }>, name: strin
   } else {
     value = literalOperand(arg);
     literal = true;
+    // a time is a time string (`"50ms"`, `"0.1s"`) beside a time, and a bare number there has no unit: `calc(var(--d) + 50)` is invalid CSS
+    if (schema.kind === "same" && source.named === "time") {
+      if (value?.kind === "number") return bad(`${name} takes a time, and ${show(arg)} is a number with no unit`, `write a time with its unit: ${name}(…, "${arg}ms")`, "value.function-kind");
+    } else if (value?.kind === "time") return bad(`${name} takes ${schema.describe}, and ${show(arg)} is a time`, schema.fix, "value.function-kind");
     if (value === undefined || (value.kind === "string" && want !== "string")) return bad(`${name} takes ${schema.describe}, ${show(arg)} is not`, schema.fix);
+  }
+  // a time takes times: a token that is a number (or any other kind) has no unit to add, as a bare number has none
+  if (!literal && schema.kind === "same" && source.named === "time") {
+    const from = path ?? (isDerivation(arg) ? arg.ref : undefined);
+    const k = from === undefined ? undefined : context.kindOf?.(from);
+    if (k !== undefined && k !== "time") return bad(`${name} takes a time, and ${show(from)} is ${a(k)} with no unit`, `read a time token, or write a time with its unit: ${name}(…, "50ms")`, "value.function-kind");
   }
   value = { ...value, kind: baseKind(context.kinds, value.kind) };
   // a bare number written where a length is wanted has no unit: the expression would print `calc(10px + 4)`, which CSS rejects (R36), so it is an error with the fix

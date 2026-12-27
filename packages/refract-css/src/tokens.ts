@@ -90,7 +90,15 @@ function shadowFromFields(e: ValueEntry, n: Names): string {
 }
 
 /** The paths of the tokens whose references print as a name, not `var()` (the keyframes kind, ADR 0008 decision 3 "Reference form"). */
-export const nameFormOf = (entries: readonly ValueEntry[]): ReadonlySet<string> => new Set(entries.filter((e) => e.kind === "keyframes").map((e) => e.path));
+export const nameFormOf = (entries: readonly ValueEntry[]): ReadonlyMap<string, string> => {
+  const by = new Map(entries.map((e) => [e.path, e] as const));
+  // an alias of a keyframes token is the same animation: its name is the aliased token's (the chain's end), and it prints no `@keyframes` block of its own
+  const end = (p: string, depth = 0): string => {
+    const a = by.get(p)?.alias;
+    return a !== undefined && depth < 16 && by.get(a)?.kind === "keyframes" ? end(a, depth + 1) : p;
+  };
+  return new Map(entries.filter((e) => e.kind === "keyframes").map((e) => [e.path, end(e.path)] as const));
+};
 
 /** An `@layer` block (pretty: closed by a newline, so blocks follow one another after a blank line). */
 export const layerText = (out: Emit, name: string, blocks: readonly string[]): string => `${out.at(`@layer ${name}`, blocks, 0)}${out.min ? "" : "\n"}`;
@@ -380,7 +388,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   for (const e of entries) {
     const t = tokenOf.get(e.path)!;
     if (e.kind === "keyframes") {
-      frames.push(e);
+      if (n.nameForm?.get(e.path) === e.path) frames.push(e);
       continue;
     }
     if (wanted !== undefined && !wanted.has(e.path)) continue;

@@ -46,6 +46,10 @@ export interface NormalizeResult {
 /** What a kind's `check` is given beside the value: the slot's own limits. */
 export interface KindCheckSettings {
   readonly min?: number;
+  /** Keywords the slot's CSS property cannot take (a slot that takes only lengths): a string among them is a problem. */
+  readonly refuses?: readonly string[];
+  /** The slot's CSS property takes up to four lengths, and a slash with up to four more (`{ literal: "50% / 10%" }`). */
+  readonly multi?: true;
 }
 
 /** A printed structured value (ADR 0008 d3): text and token references, which every printer prints its own way. */
@@ -146,6 +150,10 @@ export interface TokenOptions {
   unit?: string;
   /** The lowest a bare number of the slot may be (`0` where CSS forbids negatives: fontSize, blur, widths, radius, sizes; Q631). Data for the kind's `check`; never part of the types. */
   min?: number;
+  /** Length keywords (`thin`, `auto`, …) the slot's CSS property cannot take: a literal that is one is an error. Data for the kind's `check`; never part of the types. */
+  refuses?: readonly string[];
+  /** The slot's CSS property takes up to four lengths, and a slash with up to four more: a `{ literal }` of that form passes the length check. Data for the kind's `check`; never part of the types. */
+  multi?: true;
   /** The slot's variable namespace: Tailwind v4's (`color`, `font`, `text`, `spacing`, ...), kebab (ADR 0010 decision 6, Q1013). A token prints `--<prefix>-<namespace>-<rest>`; absent: the path (`<subsystem>-<slot>`). */
   namespace?: string;
   /** Path hints (ADR 0008): synonyms an importer reads to place a foreign token in this slot, each one or more whole path segments, lower-case, dot-joined (`radius`, `border-width`, `border.width`). Neutral data: core checks them at start-up (lower-case segments, none shared by two slots of one kind) and does nothing else with them. */
@@ -478,14 +486,18 @@ const slotName = (k: string, nameNode = name({ reserved: [RESERVED.mixins] })): 
 export interface SlotData {
   unit?: string;
   min?: number;
+  refuses?: readonly string[];
+  multi?: true;
 }
+/** What a kind's `check` is given of its slot: the lower bound and the refused keywords, where the slot says them. */
+export const checkSettings = (slot: SlotData | undefined): KindCheckSettings => ({ ...(slot?.min !== undefined && { min: slot.min }), ...(slot?.refuses !== undefined && { refuses: slot.refuses }), ...(slot?.multi !== undefined && { multi: slot.multi }) });
 export function slotData(subsystems: readonly Subsystem[]): Record<string, SlotData> {
   const out: Record<string, SlotData> = {};
   for (const sub of subsystems)
     for (const [k, sp] of Object.entries(sub.schema)) {
-      if (sp.tag !== "token" || (sp.unit === undefined && sp.min === undefined)) continue;
+      if (sp.tag !== "token" || (sp.unit === undefined && sp.min === undefined && sp.refuses === undefined && sp.multi === undefined)) continue;
       if (k === "*") throw new Error(`${sub.key}.*: a "*" slot takes no unit or min (its tokens are named by the theme)`);
-      out[`${sub.key}.${k}`] = { ...(sp.unit !== undefined && { unit: sp.unit }), ...(sp.min !== undefined && { min: sp.min }) };
+      out[`${sub.key}.${k}`] = { ...(sp.unit !== undefined && { unit: sp.unit }), ...(sp.min !== undefined && { min: sp.min }), ...(sp.refuses !== undefined && { refuses: sp.refuses }), ...(sp.multi !== undefined && { multi: sp.multi }) };
     }
   return out;
 }

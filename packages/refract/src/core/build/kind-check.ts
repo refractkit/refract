@@ -8,7 +8,7 @@ import type { Message } from "../messages/index.js";
 import type { Context, Expr, Token } from "../model/types.js";
 import { isPlain } from "../schema/builder.js";
 import { BASE_KINDS } from "../kinds.js";
-import { slotData } from "../subsystem.js";
+import { checkSettings, slotData } from "../subsystem.js";
 import { keyframesName } from "../names/index.js";
 import type { KindProblem, KindSpec, Subsystem } from "../subsystem.js";
 import { hasOwn } from "../is-obj.js";
@@ -40,7 +40,7 @@ export function checkKinds(subsystems: readonly Subsystem[], merged: Readonly<Re
     for (const [expr, path] of cells) {
       // a literal is checked by its value, a structured value (the model's `struct`) as the whole expression
       if ((expr.kind !== "literal" && expr.kind !== "struct") || !entry?.check) continue;
-      const bad = asProblem(entry.check(expr.kind === "literal" ? expr.value : expr, { ...(slot?.min !== undefined && { min: slot.min }) }));
+      const bad = asProblem(entry.check(expr.kind === "literal" ? expr.value : expr, checkSettings(slot)));
       if (bad) out.push(msg(bad.code ?? "shape.out-of-range", path, bad.problem, bad.fix));
       // a literal that passed brings itself into range: the colour kind maps (a seed outside sRGB is a warning at the token's path; every literal is an authored one here)
       else if (expr.kind === "literal" && entry.normalize)

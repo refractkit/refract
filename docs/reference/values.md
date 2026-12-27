@@ -368,6 +368,8 @@ Keys: `layout.spacing.<name>`, `layout.gutters.<name>`, `layout.sizes.<name>`, `
 | `"revert"` | the value the browser's own styles give |
 | `"revert-layer"` | the value the layer below gives |
 
+`"auto"`, `"none"`, `"normal"`, `"stretch"`, `"thin"`, `"medium"`, `"thick"`, `"fit-content"`, `"min-content"`, `"max-content"` are not taken on `borders.radius.<name>`, `borders.offset.<name>`: the property takes a length.
+
 A number is px (or rem with `unit`); a length string such as `"2.5rem"` and any other CSS text prints as written. A keyword is a CSS value, so the property it prints in decides whether it is valid.
 
 ## Borders

@@ -71,13 +71,13 @@ const NUMBER_IN_QUOTES = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/;
 const MIN_ZERO = (what: string, v: unknown): KindProblem => ({ problem: `${q(v)} is below 0: ${what} cannot be negative in CSS`, fix: "write 0 or more" });
 
 /** The plain value of a model literal or a written one: a number, a string, or `"css"` for opaque CSS text (never checked: the browser's). */
-function plain(v: unknown): { n?: number; s?: string; opaque?: true; length?: Typed } {
+function plain(v: unknown): { n?: number; s?: string; opaque?: true; length?: Typed; written?: true } {
   const t = typed(v);
   if (!t) return typeof v === "number" ? { n: v } : typeof v === "string" ? { s: v } : {};
   if (t.kind === "css") return { opaque: true };
   if (t.kind === "length") return { length: t };
   if (t.kind === "number") return typeof t.value === "number" ? { n: t.value } : {};
-  return typeof t.value === "string" ? { s: t.value } : {};
+  return typeof t.value === "string" ? { s: t.value, ...(t.from === "literal" && { written: true as const }) } : {};
 }
 
 /** The number case of a row, with its message: for `check` and the grammar alike. */
@@ -105,7 +105,23 @@ export function numberOptions(d: SubKindData): NumOptions {
 }
 
 /** Why a value is not a length (a number, a length string, a function, a keyword, CSS text, or the model's length), or undefined. `min` is the slot's lower bound for a bare number (Q631). */
-function lengthProblem(v: unknown, d: SubKindData | undefined, min?: number): KindProblem | undefined {
+const REFUSED = (w: string): KindProblem => ({ problem: `${q(w)} is a keyword this value cannot be`, fix: 'write a length, or { var: "--x" } for a value set elsewhere' });
+/** The words of a written literal that holds up to four lengths, a slash and up to four more (`"50% / 10%"`): each is a length and none a refused keyword; the first problem, or undefined. */
+function multiProblem(text: string, refuses: readonly string[] | undefined): KindProblem | undefined | "no" {
+  const sides = text.split("/");
+  if (sides.length > 2) return "no";
+  for (const side of sides) {
+    const words = side.trim().split(/\s+/);
+    if (words.length > 4 || words[0] === "") return "no";
+    for (const w of words) {
+      if (refuses?.includes(w)) return REFUSED(w);
+      if (!passes(LENGTH_NODE, w)) return "no";
+    }
+  }
+  return undefined;
+}
+
+function lengthProblem(v: unknown, d: SubKindData | undefined, min?: number, refuses?: readonly string[], multi?: boolean): KindProblem | undefined {
   const p = plain(v);
   if (p.opaque) return undefined;
   const label = d?.what ?? "a length";
@@ -116,14 +132,20 @@ function lengthProblem(v: unknown, d: SubKindData | undefined, min?: number): Ki
   }
   if (p.n !== undefined) return !isNum(p.n) ? { problem: `${q(p.n)} is not ${label}`, fix: "write a finite number" } : min !== undefined && p.n < min ? MIN_ZERO(label, p.n) : undefined;
   if (p.s !== undefined) {
+    if (refuses?.includes(p.s.trim())) return REFUSED(p.s.trim());
     if (passes(LENGTH_NODE, p.s)) return undefined;
+    if (p.written && multi) {
+      const m = multiProblem(p.s, refuses);
+      if (m !== "no") return m;
+    }
     if (NUMBER_IN_QUOTES.test(p.s.trim())) return { problem: `${q(p.s)} is a number in quotes, not ${label}`, fix: `write the number ${p.s.trim()}, or "${p.s.trim()}px" with a unit` };
   }
+  if (p.written) return { problem: `{ literal: ${q(p.s)} } is not ${label}`, fix: `a literal on a length is one length or a CSS function, written as CSS${multi ? ' (or up to four lengths, a slash and up to four more: "50% / 10%")' : ""}; for a value set elsewhere write { var: "--x" }` };
   return { problem: `${q(v)} is not ${label}`, fix: 'write a number (px), a string with a unit ("1.5rem"), a function (calc(), clamp()), or { literal: "…" } to print it as written' };
 }
 
 /** Why a value is not of the base kind `kind` or its sub-kind row, or undefined when it is. Every kind takes `{ literal }`. `min` is the slot's own lower bound. */
-export function kindProblem(kind: "colour" | "length" | "number" | "string", v: unknown, sub?: SubKindData, min?: number): KindProblem | undefined {
+export function kindProblem(kind: "colour" | "length" | "number" | "string", v: unknown, sub?: SubKindData, min?: number, refuses?: readonly string[], multi?: boolean): KindProblem | undefined {
   if (escaped(v)) return undefined;
   const p = plain(v);
   if (kind === "colour") {
@@ -141,7 +163,7 @@ export function kindProblem(kind: "colour" | "length" | "number" | "string", v: 
     if (p.opaque && d.orLength) return undefined;
     return numberProblem(p.n, d);
   }
-  return lengthProblem(v, sub, min);
+  return lengthProblem(v, sub, min, refuses, multi);
 }
 
 /** A number as digits only: never `1e-7` or `1e+21`, never zeroed (F11). */
@@ -322,7 +344,7 @@ export const BASE_KINDS = {
     parse: parseColourValue,
   },
   // A length string is a number with a CSS unit, 0, a function form or a keyword (M1.T1.S15); a number is px (or the slot's unit).
-  length: { literal: literalOf({ string: lengthString, anyText: true, number: {} }), join: true, check: (v, s) => kindProblem("length", v, undefined, s?.min), print: (v, s) => printLength(v, s as PrintSettings) },
+  length: { literal: literalOf({ string: lengthString, anyText: true, number: {} }), join: true, check: (v, s) => kindProblem("length", v, undefined, s?.min, s?.refuses, s?.multi), print: (v, s) => printLength(v, s as PrintSettings) },
   number: { literal: literalOf({ string: (s) => noString(s, "a number", "write a number"), number: {} }), check: (v) => kindProblem("number", v), print: (v) => printNumber(v) },
   string: { join: true, check: (v) => kindProblem("string", v), print: (v) => printText(v) },
 } as const satisfies Record<string, KindSpec>;

@@ -142,7 +142,7 @@ const withUnit = (v: string): { n: string; unit: string; spaced: boolean } | und
   return m ? { n: m[1]!, unit: m[3]!, spaced: m[2] !== "" } : undefined;
 };
 const sentence = (parts: string[]): string => (parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} or ${parts[parts.length - 1]!}`);
-const dimension = (units: readonly string[], what: string, o: { zero: boolean; keywords: readonly string[]; number: string; quoted: (n: string) => string }) =>
+const dimension = (units: readonly string[], what: string, o: { zero: boolean; keywords: readonly string[]; number: string; quoted: (n: string) => string; /** Keywords the pattern takes but the message does not suggest (a slot may refuse them). */ unlisted?: readonly string[] }) =>
   memo((source: Source) => {
     const body = [`${DIM}(?:${alt(units)})`, ...(o.zero ? ["[+-]?0"] : []), FUNCTION_BODY, ...(o.keywords.length > 0 ? [alt(o.keywords)] : [])].join("|");
     const unitList = `${units.slice(0, 7).join(" ")}${units.length > 7 ? " …" : ""}`;
@@ -162,7 +162,7 @@ const dimension = (units: readonly string[], what: string, o: { zero: boolean; k
           `write a number with a unit (${unitList})`,
           ...(o.zero ? ["0"] : []),
           `a function (${["calc()", "clamp()", "min()", "max()", "var()", "env()"].join(", ")}, any name(…))`,
-          ...(o.keywords.length > 0 ? [`a keyword (${o.keywords.slice(0, 4).join(", ")}, …)`] : []),
+          ...(o.keywords.length > 0 ? [`a keyword (${o.keywords.filter((k) => !o.unlisted?.includes(k)).slice(0, 4).join(", ")}, …)`] : []),
           escape,
         ]);
         return { problem: `${JSON.stringify(v)} is not ${what}`, fix: near && bad ? `did you mean "${bad.n}${near}"? (${write})` : write };
@@ -171,7 +171,7 @@ const dimension = (units: readonly string[], what: string, o: { zero: boolean; k
   });
 
 /** A length string: a number with a CSS length unit, `0`, a function form (`calc(`, `clamp(`, …) or a keyword (`auto`, `none`, …). */
-export const lengthString = dimension(LENGTH_UNITS, "a length", { zero: true, keywords: LENGTH_KEYWORDS, number: "length", quoted: (n) => `write the number ${n}, or "${n}px" with a unit` });
+export const lengthString = dimension(LENGTH_UNITS, "a length", { zero: true, keywords: LENGTH_KEYWORDS, unlisted: ["auto", "none", "normal", "stretch", "thin", "medium", "thick", "fit-content", "min-content", "max-content"], number: "length", quoted: (n) => `write the number ${n}, or "${n}px" with a unit` });
 /** A line height string: a length or `normal`; a bare number is a number, not a string. */
 export const lineHeightString = dimension(LENGTH_UNITS, "a line height", { zero: true, keywords: ["normal"], number: "line height", quoted: (n) => `write the number ${n} (printed bare), or a number with a unit ("${n}rem")` });
 /** A time string: a number with `ms` or `s`, or a function form. */

@@ -9,6 +9,8 @@ const strokeStyle = literalOf({ string: (s) => keywordString(s, STYLES, "a borde
 
 const TL = "borderTopLeftRadius";
 const RADIUS = { kind: "length", domains: ["borders.radius"], family: "radii", keywords: kw("none=0 full=9999px") } as const;
+// border-radius and outline-offset take a length, and no keyword but the CSS-wide ones: `thin` is a border-width word
+const NO_WORDS = ["auto", "none", "normal", "stretch", "thin", "medium", "thick", "fit-content", "min-content", "max-content"] as const;
 const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true }), entryExtras: keys({ scale: "length", fluid: "entry" }) };
 
 export const borders = defineSubsystem({
@@ -34,8 +36,8 @@ export const borders = defineSubsystem({
   kinds: { strokeStyle: { literal: strokeStyle, check: (v) => keywordProblem(v, STYLES, "a border style"), print: (v) => printText(v) } },
   schema: {
     width: token("length", { hints: ["border-width", "border-widths", "border.width", "stroke-width", "stroke-widths", "stroke.width", "stroke.weight", "stroke-weight", "stroke", "outline-width", "outline.width", "ring-width", "ring.width"], ...length, min: 0, namespace: "border-width" }),
-    radius: token("length", { hints: ["radius", "radii", "rounded", "corner", "corners", "border-radius", "border-radii", "border.radius", "border.radii"], ...length, min: 0, namespace: "radius" }),
-    offset: token("length", { hints: ["outline-offset", "outline.offset", "ring-offset", "ring.offset"], weakHints: ["offset"], ...length, namespace: "outline-offset" }),
+    radius: token("length", { hints: ["radius", "radii", "rounded", "corner", "corners", "border-radius", "border-radii", "border.radius", "border.radii"], ...length, min: 0, refuses: NO_WORDS, multi: true, namespace: "radius" }),
+    offset: token("length", { hints: ["outline-offset", "outline.offset", "ring-offset", "ring.offset"], weakHints: ["offset"], ...length, refuses: NO_WORDS, namespace: "outline-offset" }),
     style: token("strokeStyle", { hints: ["border-style", "border-styles", "border.style", "stroke-style", "stroke.style"], weakHints: ["style"], namespace: "border-style" }),
   },
 });

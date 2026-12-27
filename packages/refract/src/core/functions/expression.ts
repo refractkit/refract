@@ -14,6 +14,7 @@ export function operandExpr(v: unknown, functions: FunctionTable): Expr {
   if (isObj(v) && typeof v["ref"] === "string") return chainExpression({ kind: "ref", path: v["ref"] }, v["modifiers"], functions);
   const lit = literalOperand(v);
   if (lit?.kind === "number") return { kind: "literal", value: { kind: "number", value: lit.value as number } };
+  if (lit?.kind === "time") return { kind: "literal", value: { kind: "css", text: String(v).trim() } };
   if (lit?.kind === "length") return { kind: "literal", value: { kind: "length", value: lit.value as number, unit: lit.unit as never, from: "string" } };
   return { kind: "literal", value: { kind: "color", value: String(v) } };
 }

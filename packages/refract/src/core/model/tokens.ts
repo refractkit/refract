@@ -168,6 +168,8 @@ function typedString(tk: Tk, v: string, asWritten = false): Expr {
     if (m && (m[2] === "" ? Number(m[1]) === 0 : LENGTH_UNITS.has(m[2]!)))
       return literal({ kind: "length", value: Number(m[1]), unit: (m[2] === "" ? "px" : m[2]) as LengthUnit, from: asWritten ? ("literal" as const) : ("string" as const) });
   }
+  // `{ literal }` on a length slot keeps its mark, so the length check can read a several-length form (`50% / 10%`) as written
+  if (asWritten && tk.kind === "length" && !v.includes("(")) return literal({ kind: "string", value: v, from: "literal" });
   return v.includes("(") ? css(v) : literal({ kind: "string", value: v });
 }
 /** A number in a length slot is px (F15: `base: 16` under `unit: "rem"` is 16px, printed `1rem` by `rootSize`), except in an `em` slot, where it is em. */

@@ -348,7 +348,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       if (!isFn(e)) return undefined;
       const refs = refsOf(e);
       if (refs.some((p) => !map.has(p))) return undefined; // an unknown token is `ref.unknown-token`'s, once
-      const context = { path, functions: tables.functions, kinds: tables.kinds, rootSize, resolve: (p: string) => val(p, combo), live: refs.some(live[li]!) };
+      const context = { path, functions: tables.functions, kinds: tables.kinds, rootSize, resolve: (p: string) => val(p, combo), live: refs.some(live[li]!), sourceKind: t.kind, kindOf: (p: string) => map.get(p)?.kind };
       const { root, entries, problem } = chainOf(e, tables.functions, context);
       if (problem !== undefined) {
         report(message("value.function-entry", path, problem, "write the operands the function takes: one for an operand, none for keys, a list for candidates"));

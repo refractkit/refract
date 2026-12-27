@@ -64,6 +64,8 @@ async function loadSources() {
     const text = (rel) => readFileSync(join(src, rel), "utf8");
     return {
       RawTheme: subsystems.RawTheme,
+      // the keywords each token slot's CSS property cannot take (`refuses` on the slot), by `<subsystem>.<slot>`: the page says it under the set's table
+      REFUSES: Object.fromEntries(subsystems.SUBSYSTEMS.flatMap((sub) => Object.entries(sub.schema).filter(([, sp]) => sp.tag === "token" && sp.refuses).map(([k, sp]) => [`${sub.key}.${k}`, sp.refuses]))),
       CATALOGUE: registry.catalogueOf(subsystems.SUBSYSTEMS),
       PSEUDOS: [...componentGrammar.PSEUDOS],
       VALUE_DOCS: docs.VALUE_DOCS,
@@ -226,7 +228,10 @@ export async function buildModel() {
       values = [...S.KINDS, ...S.CONDITIONS, ...S.SKIP_FEATURES];
       columns = { kinds: S.KINDS, conditions: S.CONDITIONS, features: S.SKIP_FEATURES };
     } else values = Object.keys(e.values);
-    return { ...e, valueList: values, columns, anchors: [...new Set([...e.keys.map(anchorOf), anchorOf(e.id)])] };
+    // the keys of the set that refuse some of its values, from the slots: `borders.radius.<name>` is the slot `borders.radius`
+    const refused = {};
+    for (const key of e.keys) for (const v of S.REFUSES[key.replace(/\.<[^>]*>$/, "")] ?? []) if (values.includes(v)) (refused[v] ??= []).push(key);
+    return { ...e, valueList: values, columns, ...(Object.keys(refused).length > 0 && { refused }), anchors: [...new Set([...e.keys.map(anchorOf), anchorOf(e.id)])] };
   });
 
   // every value has a text (a sourced set: the set's text where the table gives the rest)
@@ -396,6 +401,10 @@ function entryText(e, model) {
   } else {
     lines.push("| Value | What it does |", "| --- | --- |");
     for (const v of e.valueList) lines.push(`| ${code(shown(v))} | ${safe(e.values[v])} |`);
+    // one sentence per group of values that the same keys refuse
+    const groups = new Map();
+    for (const [v, ks] of Object.entries(e.refused ?? {})) groups.set(ks.join("\0"), [...(groups.get(ks.join("\0")) ?? []), v]);
+    for (const [ks, vs] of groups) lines.push("", `${vs.map((v) => code(shown(v))).join(", ")} ${vs.length === 1 ? "is" : "are"} not taken on ${ks.split("\0").map(code).join(", ")}: the property takes a length.`);
   }
   lines.push("");
   if (e.defaults) lines.push(`**Default:** ${safe(e.defaults)}.`, "");

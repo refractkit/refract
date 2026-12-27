@@ -141,7 +141,9 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
       const chain = chainOf(v);
       if (chain !== undefined) resolved[t.path] = chain.steps.length === 1 ? { fn: chain.steps[0]!.fn, source: chain.source, args: chain.steps[0]!.args } : { fn: "chain", source: chain.source, steps: chain.steps };
     }
-    if (!(t.path in resolved) && v.kind !== "literal" && v.kind !== "ref" && t.form?.css === "resolved" && (t.dep ?? []).length > 0)
+    // a join of literals only (tokens`Canvas`, a system colour) is text the pair's cell holds, as the dark cell does: nothing derives from a token, so there is nothing for the module to compute
+    const text = v.kind === "derive" && v.fn === "join" && v.args.every((a) => a.kind === "literal");
+    if (!(t.path in resolved) && !text && v.kind !== "literal" && v.kind !== "ref" && t.form?.css === "resolved" && (t.dep ?? []).length > 0)
       problems.push({ code: "build.derivation-missing", path: t.source ?? t.path, problem: `${t.path} prints as a resolved colour and the derivations module has no entry for it (its chain does not start at a token)`, fix: "start the derivation at a token reference, or set the token live so the browser computes it" });
   }
 

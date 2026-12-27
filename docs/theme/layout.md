@@ -766,7 +766,7 @@ export default {
 ```
 
 ```txt
-theme.ts: error[shape.pattern] layout.spacing.md: "wide" is not a length; write a number with a unit (px rem em % vw vh vi …), 0, a function (calc(), clamp(), min(), max(), var(), env(), any name(…)), a keyword (auto, none, normal, stretch, …) or write { literal: "wide" } to print it as written
+theme.ts: error[shape.pattern] layout.spacing.md: "wide" is not a length; write a number with a unit (px rem em % vw vh vi …), 0, a function (calc(), clamp(), min(), max(), var(), env(), any name(…)), a keyword (inherit, initial, unset, revert, …) or write { literal: "wide" } to print it as written
 ```
 
 ### A column count that is not a number

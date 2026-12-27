@@ -33,10 +33,10 @@ export default {
 | [`shift`](#shift) | colours | lightness points, -100 to 100 | a lighter or darker colour |
 | [`adjust`](#adjust) | colours | `l`, `c` and `h` | the colour with its lightness, chroma or hue changed |
 | [`contrast`](#contrast) | colours | two or more candidates | the candidate that reads best on the colour |
-| [`multiply`](#multiply) | numbers, lengths | a number | the value times it |
-| [`add`](#add) | numbers, lengths | a number or a length | the value plus it |
+| [`multiply`](#multiply) | numbers, lengths, times | a number | the value times it |
+| [`add`](#add) | numbers, lengths, times | a number, a length or a time | the value plus it |
 | [`pow`](#pow) | numbers | an exponent | the value to that power |
-| [`round`](#round) | numbers, lengths | a step above 0 | the value to the nearest step |
+| [`round`](#round) | numbers, lengths, times | a step above 0 | the value to the nearest step |
 | [`tokens`](#tokens) | any value | text with `ref()` parts | a value that mixes text and tokens (`calc()`, `color-mix()`) |
 | [`local`](#local) | a component's `css` | a variable's name | a read of the component's own variable |
 | [Condition helpers](#condition-helpers) | `when` and `if` | a state, a width, an axis … | the condition as data, checked by your editor |
@@ -309,7 +309,7 @@ export default {
 
 ## `multiply`
 
-Multiplies a number, or a length by a number. A length times a length is not defined.
+Multiplies a number, a time or a length by a number. A length times a length is not defined.
 
 ```txt
 multiply(source, factor)
@@ -355,7 +355,7 @@ export default {
 
 ## `add`
 
-Adds to a number, or to a length.
+Adds to a number, a length or a time.
 
 ```txt
 add(source, term)
@@ -363,10 +363,10 @@ add(source, term)
 
 | Argument | Takes |
 | --- | --- |
-| `source` | a number or a length token, or another function's result |
-| `term` | a number for a number token, a length string (`"2rem"`) for a length, or a `ref()` to a token of the same kind |
+| `source` | a number, length or time token, or another function's result |
+| `term` | a number for a number token, a length string (`"2rem"`) for a length, a time string (`"50ms"`, `"0.1s"`) for a time, or a `ref()` to a token of the same kind |
 
-> **Warning:** Add a length to a length written with its unit, `"4px"`. A bare number added to a length, `add("layout.sizes.card", 4)`, is an error (`value.function-kind`) and nothing is written.
+> **Warning:** Add a length to a length written with its unit, `"4px"`. A bare number added to a length, `add("layout.sizes.card", 4)`, is an error (`value.function-kind`) and nothing is written; so is a bare number added to a time (`add("animation.duration", 50)`): write `"50ms"`.
 
 ```ts theme
 import { add } from "@refractkit/core";
@@ -441,7 +441,7 @@ export default {
 
 ## `round`
 
-Rounds to the nearest multiple of a step.
+Rounds to the nearest multiple of a step; a time rounds in milliseconds.
 
 ```txt
 round(source, step)
