@@ -8,7 +8,7 @@ emits TS/JS theme modules: a literal `theme` object, tree-shakeable `css` recipe
 
 **Docs, live playground & API:** <https://refractkit.com/0.1/>
 
-> **Status:** Stable and supported through 1.x. styled-components itself has been in maintenance mode since
+> **Status:** stable in 0.1, which gets no new releases. styled-components itself has been in maintenance mode since
 > 2025, so for a new project the CSS adapter (`@theme-registry/refract-css`) is the default choice; this one is
 > for apps already on styled-components.
 

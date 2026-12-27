@@ -128,7 +128,7 @@ Two tiers, signalled by npm **dist-tag** (not by divergent versions):
 a minor/patch), and emitted output is a stable contract (same theme → byte-identical CSS — same
 variable names, class names, and rule order; a change to an emitted name is a breaking release). **Still
 moving:** the SCSS/JSON adapter shapes, and the planned work listed under "What's next" on the
-[status page](https://theme-registry.github.io/refract/status).
+[status page](https://refractkit.com/0.1/reference/status).
 
 **At `1.0`** the `fixed` group splits into independent lines (core on its own `1.x`), and the public
 contract — the `RawTheme` grammar, the `REFRACT_E_*` error codes, the manifest schema, and the

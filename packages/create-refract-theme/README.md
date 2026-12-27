@@ -1,5 +1,7 @@
 # create-refract-theme
 
+> 0.1 only: it writes a `theme.config.ts` for `@theme-registry/refract@^0.1` and is not part of the 0.2 packages (`@refractkit/*`); in 0.2, `npx @refractkit/core init --starter` sets a project up.
+
 Scaffold a **publishable design-system package** from one seed colour.
 
 ```sh

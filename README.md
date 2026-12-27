@@ -13,7 +13,7 @@ experimental in 0.2), and any other format comes through an adapter. You write t
 
 ## Quick start
 
-You need Node 22.18 or later. Run one command in your app's folder (Next.js, Vite or a plain HTML page; under pnpm or Yarn PnP use `pnpm dlx` or `yarn dlx` instead of `npx`):
+You need Node 22.18 or later. Run one command in your app's folder (Next.js, Vite or a plain HTML page; under pnpm use `pnpm dlx`, under Yarn 2 or newer `yarn dlx`, instead of `npx`; Yarn 1 uses `npx`):
 
 ```sh
 npx @refractkit/core init
