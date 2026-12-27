@@ -498,21 +498,30 @@ export function isWorkspaceMember(root: string, dir: string): boolean {
 /** Every folder of the workspace that holds a package.json (the patterns' `dir/*` children and literal paths), as paths relative to the root. */
 function workspaceFolders(root: string): string[] {
   const out: string[] = [];
+  /** Every folder under `base` that holds a package.json, to `depth` levels (`**`: no limit); `node_modules` and dot folders are skipped. */
+  const walk = (base: string, depth: number): void => {
+    let entries;
+    try {
+      entries = readdirSync(join(root, base), { withFileTypes: true });
+    } catch {
+      return; // the folder is not there
+    }
+    for (const e of entries) {
+      if (!e.isDirectory() || e.name === "node_modules" || e.name.startsWith(".")) continue;
+      const rel = `${base}/${e.name}`;
+      if (existsSync(join(root, rel, "package.json"))) out.push(rel);
+      if (depth > 1) walk(rel, depth - 1);
+    }
+  };
   for (const p of workspacePatterns(root).patterns) {
     if (p.startsWith("!")) continue;
-    const star = /^(.*)\/\*\*?$/.exec(p);
-    const base = star !== null ? star[1]! : p;
-    if (star === null) {
-      if (existsSync(join(root, base, "package.json"))) out.push(base);
-      continue;
-    }
-    try {
-      for (const e of readdirSync(join(root, base), { withFileTypes: true })) if (e.isDirectory() && existsSync(join(root, base, e.name, "package.json"))) out.push(`${base}/${e.name}`);
-    } catch {
-      /* the folder is not there */
-    }
+    const deep = /^(.*?)\/\*\*(?:\/\*)?$/.exec(p);
+    const star = /^(.*)\/\*$/.exec(p);
+    if (deep !== null) walk(deep[1]!, Number.MAX_SAFE_INTEGER);
+    else if (star !== null) walk(star[1]!, 1);
+    else if (existsSync(join(root, p, "package.json"))) out.push(p);
   }
-  return out;
+  return [...new Set(out)];
 }
 
 /** The nearest folder above `dir` that is a workspace root. */
@@ -572,7 +581,7 @@ interface InstallPlan {
 interface PackagePlan {
   /** The folder as the user reads it. */
   path: string;
-  role: "theme" | "app" | "library";
+  role: "theme" | "app" | "dependent";
   framework?: Framework;
   packageManager: Manager;
   prefix?: string;
@@ -718,7 +727,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
       wired(w.items, changes);
       for (const [k, v] of w.files) writes.set(k, v);
       out.push({ path: pathIn(cwd, dir), role: "theme", packageManager: m.manager, prefix: await themePrefix(dir), changes, writes, ...(install !== undefined && { install }) });
-      // `link: true` in the theme package: every other package of the workspace that depends on it (a library the apps import in place, `workspace:*`) resolves `@refractkit/manifest` from its own node_modules, which is the stub, so each links the manifest itself
+      // `link: true` in the theme package: every other package of the workspace that depends on it (a library the apps import in place, `workspace:*`; reported as a "dependent package", since an app that depends on the theme is linked the same way) resolves `@refractkit/manifest` from its own node_modules, which is the stub, so each links the manifest itself
       const info = await outInfo(dir, pkg);
       const wsRoot = workspaceRootAbove(dir);
       if (info.link !== undefined && name !== undefined && wsRoot !== undefined) {
@@ -734,7 +743,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
           const lw = planLinkOnly({ cwd: ldir, pkg: lpkg, framework: "library", manager: lm.manager, exec: execOf(lm.manager), link: { name: info.link.name, dir: rel } });
           const lchanges: Change[] = [];
           wired(lw.items, lchanges);
-          out.push({ path: pathIn(cwd, ldir), role: "library", packageManager: lm.manager, changes: lchanges, writes: new Map(lw.files) });
+          out.push({ path: pathIn(cwd, ldir), role: "dependent", packageManager: lm.manager, changes: lchanges, writes: new Map(lw.files) });
         }
       }
     }
@@ -781,7 +790,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
       for (const [k, v] of w.files) writes.set(k, v);
       // `pnpm deploy` drops the gitignored output unless the app's `files` lists it
       if (m.manager === "pnpm" && m.root !== undefined) {
-        const d = planDeployFiles({ cwd: a.dir, pkg: a.pkg }, (await outInfo(a.dir, a.pkg)).outDir ?? "refract", writes);
+        const d = planDeployFiles({ cwd: a.dir, pkg: a.pkg }, (await outInfo(a.dir, a.pkg)).outDir ?? "refract", writes, writes.has("refract.config.ts"));
         wired(d.items, changes);
         for (const [k, v] of d.files) writes.set(k, v);
       }
@@ -813,7 +822,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
     ...(nothingToDo && warnings === 0 && { nothingToDo: true }),
     ...(warnings > 0 && { warnings }),
   };
-  const heading = (p: PackagePlan): string => `${p.path}  (${p.role === "theme" ? "theme package" : p.role === "library" ? "library" : `app: ${p.framework === "next" ? "Next.js" : (NAMES[p.framework!] ?? (p.framework === "vite" ? "Vite" : "a plain project"))}`}, ${p.packageManager}${p.prefix !== undefined ? `, prefix: ${p.prefix}` : ""})`;
+  const heading = (p: PackagePlan): string => `${p.path}  (${p.role === "theme" ? "theme package" : p.role === "dependent" ? "dependent package" : `app: ${p.framework === "next" ? "Next.js" : (NAMES[p.framework!] ?? (p.framework === "vite" ? "Vite" : "a plain project"))}`}, ${p.packageManager}${p.prefix !== undefined ? `, prefix: ${p.prefix}` : ""})`;
   if (!ctx.json) {
     io.stdout.write(`refract init: ${nothingToDo ? `nothing to ${warnings > 0 ? "change" : "do"}: everything is present\n` : "a monorepo\n"}${plans.map((p) => `${heading(p)}\n${shown(p).map((c) => `  ${describe(c)}`).join("\n")}\n`).join("")}${extra.map((c) => `${describe(c)}\n`).join("")}`);
     if (flags.dryRun) io.stdout.write("dry run: nothing installed or written\n");

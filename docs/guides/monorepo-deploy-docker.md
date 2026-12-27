@@ -140,14 +140,14 @@ leaves the import to the app's bundler, or uses `link: true` (next).
 
 <a id="rule-mono-link"></a>
 `link: true` is a config setting for one shared, linked output. The build then writes `<out>/manifest` as a package and
-`init` links it by a relative path (`link:` on pnpm, Yarn and Bun, `file:` on npm), so every app imports the same
+`init` links it by a relative path (`link:` on pnpm, Yarn and Bun 1.5 or newer, `file:` on npm and on older Bun), so every app imports the same
 name. Because that package's real folder lies outside the app, its peers (react, styled-components) resolve from there,
 and `init` adds the bundler lines that need. You would want it for a UI package built ahead of time that several apps
 share. The default setup needs none of this. When the theme package's config sets `link`, `refract init --theme` writes the same `link:` line (a relative path
 to the theme package's `manifest` folder) into every other workspace package that depends on the theme package, such as a
 library the apps import in place, so it resolves the real manifest. A workspace package that has the stub installed instead
 resolves the stub, which throws; one that does not depend on the theme package, or whose theme config has no `link`, is
-linked with `refract init --app <dir>`. Bun installs a `file:` folder as a copy, so `init` writes `link:` for it.
+linked with `refract init --app <dir>`. Bun 1.5 and newer link a `link:` folder; older Bun refuses `link:` and copies a `file:` folder, so with an older Bun (read from `packageManager`, else `bun --version`) `init` writes `file:` and you run `bun install` again after a build that changes the manifest.
 
 <a id="rule-mono-peer-range"></a>
 A shared library that imports the manifest lists it as a peer written `"@refractkit/manifest": "*"`. The linked package has no published version, so a range such as `^0.2.0` fails to resolve (`ERESOLVE`).
@@ -163,8 +163,10 @@ gitignored output, so a filtered install, `turbo prune` and `pnpm deploy` need n
 deployed: build the app, then deploy what it built. A build inside the deployed folder cannot reach a theme by its
 workspace path, and Node will not load a `.ts` file from `node_modules`, so a theme package the app reads from there needs a built `.js` or
 `.json` entry. `pnpm deploy` copies the files the app would publish, and `refract/` is
-gitignored: if the app reads it at run time instead of bundling it, list it in the app's `files`. In a pnpm workspace,
-`refract init --app` adds `"refract"` to the `files` list when the app's `package.json` has one, and otherwise prints the line to add.
+gitignored: if the app reads it at run time instead of bundling it, keep it in the deploy. An app with a `files` list gets
+`"refract"` added to it by `refract init --app` in a pnpm workspace. An app without one is left without: a `files` list would drop every
+file it does not name from the deploy, so add a `.npmignore` to the app (even an empty one: it replaces `.gitignore` when packing, so
+`refract/` is kept) or set pnpm's `deployAllFiles`. `init` prints this once, when it first wires the app.
 
 <a id="rule-deploy-link"></a>
 With `link: true`, older pnpm fails `pnpm deploy` on the linked manifest with `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`;

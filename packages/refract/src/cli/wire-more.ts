@@ -21,6 +21,7 @@
 //  - `link: true` or `link: "<name>"` in the app's config: the package the build writes at `<out>/manifest` (name and folder from `resolveConfig`: `@refractkit/manifest`, `theme/out` by default) is added to the app's
 //    devDependencies by the relative path (`file:` on npm, `link:` on pnpm, Yarn and Bun: Bun installs `file:` as a copy), unless a dependency list names it; a line says to run `<manager> install` once the first build has written the folder
 //    (init does not install it). The helper lines for the bundlers found (Next, Vite, Storybook, Jest `moduleDirectories`, Metro) are printed, never written.
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { resolveConfig } from "../config.js";
@@ -326,21 +327,56 @@ export async function outInfo(cwd: string, pkg: Record<string, unknown>): Promis
 export function planLinkOnly(i: WireInput): WirePlan {
   const files = new Map<string, string>();
   const items: WireItem[] = [];
-  wireLink({ ...i, pkg: i.pkg }, (rel) => files.get(rel) ?? read(i.cwd, rel), files, items);
+  // only the devDependency is added or replaced: a peer written `"*"` (the form a shared library publishes) and the other sections stay as they are
+  const dev = i.pkg["devDependencies"];
+  wireLink({ ...i, pkg: { ...(dev !== undefined && { devDependencies: dev }) } }, (rel) => files.get(rel) ?? read(i.cwd, rel), files, items);
   return { items: items.filter((x) => !(x.kind === "not-yet" && /^(Next|Vite|Jest|Storybook|Metro)/.test(x.what))), files };
 }
 
-/** `pnpm deploy` copies what the app would publish, and the gitignored output is not in it: when the app has a `files` list, `refract` (its output folder) is added to it; without a list a line names what to add. */
-export function planDeployFiles(i: Pick<WireInput, "cwd" | "pkg">, out: string, base: Map<string, string>): WirePlan {
+/** The Bun a project uses: `packageManager` of its package.json or of the workspace root (`bun@1.5.2`), else `bun --version` when Bun is on the PATH. A test replaces `read`. */
+export const bunVersion = {
+  read: (i: Pick<WireInput, "cwd" | "pkg" | "root">): string | undefined => {
+    const named = (pkg: unknown): string | undefined => (typeof pkg === "object" && pkg !== null && typeof (pkg as Record<string, unknown>)["packageManager"] === "string" ? /^bun@(\d+\.\d+\.\d+)/.exec((pkg as Record<string, string>)["packageManager"]!)?.[1] : undefined);
+    const own = named(i.pkg);
+    if (own !== undefined) return own;
+    if (i.root !== undefined) {
+      try {
+        const v = named(JSON.parse(read(i.root, "package.json") ?? "null"));
+        if (v !== undefined) return v;
+      } catch {
+        /* no readable root package.json */
+      }
+    }
+    try {
+      const r = spawnSync("bun", ["--version"], { cwd: i.cwd, encoding: "utf8", timeout: 5000 });
+      return r.status === 0 ? /^(\d+\.\d+\.\d+)/.exec(r.stdout.trim())?.[1] : undefined;
+    } catch {
+      return undefined;
+    }
+  },
+};
+/** Bun links a `link:<path>` folder from 1.5 on; older Bun refuses it ("not linked") and installs `file:` as a copy. */
+const bunLinks = (i: Pick<WireInput, "cwd" | "pkg" | "root">): boolean => {
+  const v = bunVersion.read(i);
+  if (v === undefined) return false;
+  const [maj, min] = v.split(".").map(Number) as [number, number];
+  return maj > 1 || (maj === 1 && min >= 5);
+};
+
+/** `pnpm deploy` copies what the app would publish, and the gitignored output is not in it: when the app has a `files` list, its output folder is added to it. Without a list nothing is created (a list would drop every other file from the deploy); when `first` (the app is wired now) a line recommends an `.npmignore` or pnpm's `deployAllFiles`. */
+export function planDeployFiles(i: Pick<WireInput, "cwd" | "pkg">, out: string, base: Map<string, string>, first = false): WirePlan {
   const files = new Map<string, string>();
   const items: WireItem[] = [];
   const text = base.get("package.json") ?? read(i.cwd, "package.json");
   const root = text === undefined ? undefined : jsonRoot(text);
   const list = root === undefined ? undefined : jprop(root, "files");
-  const same = (e: string): boolean => e.replace(/^\.\//, "").replace(/\/+(\*\*)?$/, "") === out;
+  const same = (e: string): boolean => {
+    const n = e.replace(/^\.?\//, "").replace(/(\/\*\*)?(\/\*)?\/*$/, "");
+    return n === out || out.startsWith(`${n}/`);
+  };
   if (text === undefined || root === undefined) return { items, files };
   if (list === undefined) {
-    items.push({ kind: "not-yet", what: `package.json: \`pnpm deploy\` copies only the files the app would publish, and ${out}/ is gitignored: if the app reads it at run time instead of bundling it, add "files": [..., ${quote(out)}]` });
+    if (first && !existsSync(join(i.cwd, ".npmignore"))) items.push({ kind: "not-yet", what: `\`pnpm deploy\` leaves out ${out}/ while it is gitignored: if the app reads it at run time instead of bundling it, add a \`.npmignore\` to the app (even an empty one: it replaces .gitignore when packing, so ${out}/ is kept) or set pnpm's \`deployAllFiles\`; do not add a \`files\` list for it, which would drop every file it does not name` });
     return { items, files };
   }
   if (list.value.kind !== "arr") {
@@ -361,8 +397,9 @@ function wireLink(i: WireInput, cur: (rel: string) => string | undefined, files:
   const { cwd } = i;
   if (i.link === undefined) return;
   const { name, dir } = i.link;
-  // Bun installs a `file:` folder as a copy (a later build is not seen), so Bun takes `link:` like pnpm and Yarn; npm keeps `file:`
-  const verb = i.manager === "npm" ? "file" : "link";
+  // Bun 1.5+ links a `link:` folder, like pnpm and Yarn; older Bun installs `file:` as a copy (a rebuild is not seen) and refuses `link:`; npm keeps `file:`
+  const oldBun = i.manager === "bun" && !bunLinks(i);
+  const verb = i.manager === "npm" || oldBun ? "file" : "link";
   const spec = `${verb}:${dir}`;
   const pkgText = cur("package.json")!;
   const sections = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
@@ -388,7 +425,7 @@ function wireLink(i: WireInput, cur: (rel: string) => string | undefined, files:
       for (const sp of spots.sort((a, b) => b.start - a.start)) next = next.slice(0, sp.start) + quote(spec) + next.slice(sp.end);
       files.set("package.json", next);
       items.push({ kind: "edit", path: "package.json", what: `${name} replaces the stub's version range with the link (link: the build writes the package at ${dir})`, lines: [`${quote(name)}: ${quote(spec)}`] });
-      items.push({ kind: "not-yet", what: `run \`${i.manager} install\` once ${dir} is built (the first build writes it; \`${verb}:\` to a folder that does not exist yet fails an install), so ${name} resolves` });
+      items.push({ kind: "not-yet", what: `run \`${i.manager} install\` once ${dir} is built (the first build writes it; \`${verb}:\` to a folder that does not exist yet fails an install), so ${name} resolves${oldBun ? `; Bun before 1.5 copies a \`file:\` folder, so run \`bun install\` again after a build that changes it` : ""}` });
     }
   } else {
     const next = ensureIn(pkgText, ["devDependencies"], name, spec, jsonStyle(pkgText));
@@ -396,7 +433,7 @@ function wireLink(i: WireInput, cur: (rel: string) => string | undefined, files:
     else {
       files.set("package.json", next);
       items.push({ kind: "edit", path: "package.json", what: `devDependencies: the linked package (link: the build writes it at ${dir})`, lines: [`${quote(name)}: ${quote(spec)}`] });
-      items.push({ kind: "not-yet", what: `run \`${i.manager} install\` once ${dir} is built (the first build writes it; \`${verb}:\` to a folder that does not exist yet fails an install), so ${name} resolves` });
+      items.push({ kind: "not-yet", what: `run \`${i.manager} install\` once ${dir} is built (the first build writes it; \`${verb}:\` to a folder that does not exist yet fails an install), so ${name} resolves${oldBun ? `; Bun before 1.5 copies a \`file:\` folder, so run \`bun install\` again after a build that changes it` : ""}` });
     }
   }
   // the helper lines, for the bundlers found: printed, never written
