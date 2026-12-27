@@ -316,7 +316,7 @@ const labelsOf = (d: Record<string, unknown>): number[] =>
   [...new Set([...(Array.isArray(d["labels"]) ? (d["labels"] as number[]) : LADDER_LABELS), ...(isPlain(d["at"]) ? Object.keys(d["at"]).map(Number) : [])])].sort((a, b) => a - b);
 
 /** The value of a seed's operand for the evaluator: a number or length literal as it is, anything else as the colour it holds. */
-function operandValue(e: Expr, from: GeneratorSeed, depth: number, cell?: unknown): FnValue | undefined {
+function operandValue(e: Expr, from: GeneratorSeed, depth: number, cell?: Override["condition"]): FnValue | undefined {
   if (e.kind === "literal" && e.value.kind !== "color") {
     const v = e.value as { kind: string; value: unknown; unit?: string };
     return { kind: v.kind, value: v.value, ...(v.unit !== undefined && { unit: v.unit }) };
@@ -324,17 +324,34 @@ function operandValue(e: Expr, from: GeneratorSeed, depth: number, cell?: unknow
   const c = seedColour(e, from, depth + 1, cell);
   return c ? { kind: "color", value: c } : undefined;
 }
-/** A token's value under a cell (a mode condition): its override of that condition when it has one (a harmony member's cell reads its source there), else its own value. */
-function cellValue(t: { value: Expr; overrides: readonly { condition: unknown; value: Expr }[] }, cell: unknown): Expr {
+/**
+ * A token's value under a cell (an override's condition), picked as the evaluator picks: under a mode-only cell, the mode entry with the most keys whose modes all hold there (a width or
+ * container entry is not a mode value), else the token's own value; under a width or container cell, the entry written for that exact condition, else as for its modes.
+ */
+function cellValue(t: { value: Expr; overrides: readonly Override[] }, cell: Override["condition"] | undefined): Expr {
   if (cell === undefined) return t.value;
-  const key = JSON.stringify(cell);
-  return t.overrides.find((o) => JSON.stringify(o.condition) === key)?.value ?? t.value;
+  if (cell.at !== undefined || cell.container !== undefined) {
+    const key = JSON.stringify(cell);
+    const exact = t.overrides.find((o) => JSON.stringify(o.condition) === key);
+    if (exact) return exact.value;
+  }
+  const holds = cell.mode ?? {};
+  let best: Expr = t.value;
+  let width = 0;
+  for (const o of t.overrides) {
+    const c = o.condition;
+    const keys = Object.entries(c.mode ?? {});
+    if (c.at !== undefined || c.container !== undefined || keys.length <= width || !keys.every(([m, v]) => (holds as Record<string, unknown>)[m] === v)) continue;
+    width = keys.length;
+    best = o.value;
+  }
+  return best;
 }
 /**
  * The mapped colour a seed expression holds: a colour literal, a reference followed down to one (the token's own value; its mode values are cells, below), or a derivation
  * (`adjust`, `shift`, `alpha` of a seed, a ref to a generated step) evaluated by the one evaluator over the values of the tokens it reads (Q667).
  */
-export function seedColour(e: Expr, from: GeneratorSeed, depth = 0, cell?: unknown): ColourValue | undefined {
+export function seedColour(e: Expr, from: GeneratorSeed, depth = 0, cell?: Override["condition"]): ColourValue | undefined {
   if (depth > 16) return undefined;
   if (e.kind === "ref") {
     const t = from.lookup?.(e.path);
@@ -426,7 +443,7 @@ export const expandLadder =
     const pinsOf = (d: Record<string, unknown>): Record<string, unknown> => (isPlain(d["at"]) ? d["at"] : {});
     /** The seed's colour for a cell, or undefined with the error said once (`table` reads it; `linear` does not). */
     const said = new Set<string>();
-    const colourAt = (e: Expr, source: string, cell?: unknown): ColourValue | undefined => {
+    const colourAt = (e: Expr, source: string, cell?: Override["condition"]): ColourValue | undefined => {
       const c = seedColour(e, from, 0, cell);
       if (!c && !said.has(source)) {
         said.add(source);
