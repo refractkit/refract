@@ -139,7 +139,7 @@ The JavaScript the packages ship (the typed helpers, `derivations.js`) is ES2020
 | a `live` modular scale | `pow()` (with `round()`, so the line is the `round()` one) | 120 | base | 118 |
 | a `live` ladder: shades that follow a live seed | `oklch(from var(--…) …)` (relative colour) | 131 | 18 | 133 |
 
-"base" is the base line above. The env conditions are in [Values](../../reference/values.md#values-colors-mixins-when-if-env). A breakpoint that no part uses, and a `live` seed with no ladder, raise nothing. Below the line Refract promises nothing: a browser drops a rule it cannot parse, and the page loads without it. The table lists what Refract prints for tokens, rules and the reset: the text of a `css` field of yours is not scanned, so a `css` value that needs a newer browser is yours to check. SCSS and styled-components print the same CSS and read the same table.
+"base" is the base line above. The env conditions are in [Values](../../reference/values.md#values-colors-mixins-when-if-env). A breakpoint that no part uses raises nothing, and nor does a `live` seed with no ladder, unless a colour made from it with `alpha`, `shift` or `adjust` reads it: that colour is a relative colour, the `live` ladder's line. Below the line Refract promises nothing: a browser drops a rule it cannot parse, and the page loads without it. The table lists what Refract prints for tokens, rules and the reset: the text of a `css` field of yours is not scanned, so a `css` value that needs a newer browser is yours to check. SCSS and styled-components print the same CSS and read the same table.
 
 ## Common mistakes
 

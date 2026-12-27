@@ -50,7 +50,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `mixins` | [a surface and text colour pair a part pulls in](#share-a-surface-and-its-text-colour) | Team |
 | `labels`, `anchor`, `at`, `curve`, `lightness` | [control over the generated steps](#control-the-steps) | Advanced |
 | `live: true` | [a palette that follows a variable you set in CSS](#a-seed-the-page-changes) | Advanced |
-| `at`, `when`, `{ var }`, `{ external }`, ``tokens`…` `` | [a colour that changes by width, reads a variable of another system or is mixed by the browser](#a-colour-that-changes-by-width-or-reads-a-variable) | Advanced |
+| `at`, `when`, `{ var }`, `{ external }`, ``tokens`…` `` | [a colour that changes by width, reads a variable of another system, is mixed by the browser or is a system colour](#a-colour-that-changes-by-width-or-reads-a-variable) | Advanced |
 | `modes`, `brands` | [a mode of your own, a few values switched by one attribute](#modes-and-brands) | Advanced |
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
@@ -62,7 +62,7 @@ Write a colour under `colors`; it prints as one variable, as `oklch()` whatever 
 
 ### Write a colour in any syntax
 
-A colour is a hex value (`"#0a5"`, `"#00aa55"`, or with alpha, `"#00aa5580"`), `rgb()`, `hsl()`, `oklch()`, a CSS name (`"rebeccapurple"`) or `"transparent"`. Anything else is refused: `color()` and `color-mix()` are not read as a colour (write a mix with [`tokens`](../reference/functions.md#tokens)), and `"currentColor"` is left out of the build with a warning (`css.no-form`), so write it in a part's `css`. Colours are printed inside sRGB: an `oklch()` outside it has its chroma lowered, with a warning (`value.colour-mapped`) that gives the value to write instead.
+A colour is a hex value (`"#0a5"`, `"#00aa55"`, or with alpha, `"#00aa5580"`), `rgb()`, `hsl()`, `oklch()`, a CSS name (`"rebeccapurple"`) or `"transparent"`. Anything else is refused: `color()` and `color-mix()` are not read as a colour (write a mix with [`tokens`](../reference/functions.md#tokens)), and `"currentColor"` is left out of the build with a warning (`css.no-form`), so write it in a part's `css`. Angles take `deg`, `turn`, `grad` or `rad`, `%` in `oklch()` is of a chroma of 0.4 (`oklch(60% 25% 290)`), `none` is 0, and `rgba()` with commas is read. Colours are printed inside sRGB: an `oklch()` outside it has its chroma lowered, with a warning (`value.colour-mapped`) that gives the value to write instead.
 
 ```txt
 theme.ts: warning[value.colour-mapped] colors.ok: the seed oklch(60% 0.3 30) is outside sRGB; the build lowers its chroma from 0.3 to 0.2406 (lightness and hue kept); write oklch(0.6 0.2406 30) to keep the seed inside sRGB, or accept the lowered chroma
@@ -169,6 +169,12 @@ Set `data-acme-theme` to `light` or `dark` on any element to choose for that par
 </section>
 ```
 
+Write the pair as an array. An object with the keys `light` and `dark` is two colours, `surface-light` and `surface-dark`, and not one colour with a dark value: the build warns `shape.mode-pair` and names the fix.
+
+```txt
+theme.ts: warning[shape.mode-pair] colors.surface: colors.surface: its children light, dark are the theme mode's values: two tokens, not one token with a dark value; write surface: [<light>, <dark>] (the pair), or rename the children if they are shades
+```
+
 ### Put a group's dark values in one place
 
 A `modes` table gives a group other values for a [mode](../start/glossary.md#rule-glossary-mode); `theme` has `dark`, and one table keeps all of a group's dark values together. It prints the same dark block as a pair.
@@ -188,6 +194,14 @@ export default {
 } satisfies RawThemeInput;
 ```
 
+**Also works here:**
+
+- Functions: [`alpha`](../reference/functions.md#alpha), [`shift`](../reference/functions.md#shift), [`adjust`](../reference/functions.md#adjust) and [`contrast`](../reference/functions.md#contrast) ([the list](../reference/functions.md)); `contrast` not over a [live](#a-seed-the-page-changes) seed or a ``tokens`…` `` colour.
+- Forms of a value ([the list](anatomy.md#the-forms-of-a-value)): `{ var }`, `{ external }` (needs `external.prefix`), ``tokens`…` `` on a colour or in the dark cell of a pair, `{ step }` in a [role](#anatomy-of-a-role).
+- Modes and widths: a pair, a [`modes` table](modes.md), an [`at` entry](breakpoints.md#change-a-token-at-a-width) and a `when` of widths only.
+- [Mixins](#mixins), and `when` on a part that reads a colour.
+- Notes: `$description` on a colour written in the base form ([Add a note to a token](anatomy.md#add-a-note-to-a-token)).
+
 <!-- level: generated personas=2 -->
 ## A palette from a seed
 
@@ -200,6 +214,8 @@ Give `ladder` a seed and Refract makes the [ladder](../start/glossary.md#rule-gl
 `brand: { ladder: "#6d28d9" }` makes `brand.50` to `brand.950`, with the seed as the shade nearest its own lightness. The seed can be hex, `rgb()`, `hsl()` or `oklch()`.
 
 > **Note:** The build may print a note that some of the lightest and darkest shades were fitted to what screens can show. That is expected.
+
+The three lightest shades keep only part of the seed's chroma (30 %, 50 % and 75 % for 50, 100 and 200), so the pale end is not tinted as strongly as the seed. A seed with almost no chroma (below 0.05, a grey) is stepped by a table with a darker end: 800, 900 and 950 have 33, 21 and 13 in it in place of 39, 31 and 23 (the printed lightness also depends on the seed).
 
 > **Warning:** A seed is written once: `ladder` and `base` together are an error. Write `ladder: <seed>` alone, or `base: <seed>` with `ladder: true`; a ladder that takes options, such as `ladder: { labels: [...] }`, keeps its seed in `base`.
 
@@ -228,6 +244,53 @@ export default {
     },
   },
 } satisfies RawThemeInput;
+```
+
+The entry for one value of a mode takes `anchor` and `at` as well, so a dark ladder may keep its seed on a step and pin a shade; a [brand](brands.md#pin-a-shade-in-a-brand) takes them the same way. A label the token does not have is an error (`build.token-mode-adds`), and so is a `curve`.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    primary: {
+      base: "#6d28d9",
+      ladder: { labels: [300, 700] },
+      modes: {
+        theme: {
+          // the dark seed, kept on its step, with one shade pinned for dark only
+          dark: { base: "#c4b5fd", ladder: { anchor: 300, at: { 700: "#4c1d95" } } },
+        },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-color-primary: oklch(0.4907 0.2412 292.5809);
+  --acme-color-primary-300: oklch(0.8263 0.095 292.5809);
+  --acme-color-primary-700: oklch(0.4907 0.2412 292.5809);
+  --acme-theme-light: initial;
+  --acme-theme-dark: var(--_,);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(:where([data-acme-theme])) {
+    --acme-color-primary: oklch(0.8112 0.1013 293.5712);
+    --acme-color-primary-300: oklch(0.8112 0.1013 293.5712);
+    --acme-color-primary-700: oklch(0.3796 0.1783 293.7446);
+    --acme-theme-light: var(--_,);
+    --acme-theme-dark: initial;
+    color-scheme: dark;
+  }
+}
+```
+
+```txt
+theme.ts: error[build.token-mode-adds] colors.primary.modes.theme.dark.ladder: 750 is a label the entry adds, and a mode never adds a token; write colors.primary.ladder with 750 first, then its pin for this mode
+theme.ts: error[build.generator-invalid] colors.primary.modes.theme.dark.ladder: a mode entry cannot change the ladder's curve (table); write the curve on the token
 ```
 
 ### Make a palette from another colour
@@ -293,6 +356,58 @@ export default {
   --acme-color-teal-100: oklch(0.95 0.0721 184.704);
   --acme-color-teal-500: oklch(0.6002 0.1038 184.704);
 }
+```
+
+A pin may also add a shade outside the eleven: `at: { 750: "#5b21b6" }` makes `brand-750`; any other label in `labels` needs a pin. A colour pin is fixed; an object pin follows its seed, and `{ l, c, h }` reads as lightness, a multiplier of the seed's chroma and a number added to its hue. A palette made from the seed by [`harmony`](#related-hues) keeps its own steps where the source has a colour pin, and makes an object pin again from its own seed.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    brand: {
+      base: "#6d28d9",
+      ladder: {
+        labels: [100, 700, 900],
+        at: {
+          // a label outside the eleven: pin it, and the ladder makes it
+          750: "#5b21b6",
+          // an object pin follows the seed: l is the lightness, c multiplies its chroma, h adds to its hue
+          850: { l: 35, c: 0.5, h: 20 },
+        },
+      },
+    },
+    // a colour pin stays on its palette; an object pin is made again for every palette from the seed
+    sky: {
+      base: "#0ea5e9",
+      ladder: { labels: [500, 900], at: { 200: { l: 90 }, 900: "#0c4a6e" } },
+      harmony: "complement",
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-color-brand: oklch(0.4907 0.2412 292.5809);
+  --acme-color-brand-100: oklch(0.9462 0.028 292.5809);
+  --acme-color-brand-700: oklch(0.4907 0.2412 292.5809);
+  --acme-color-brand-750: oklch(0.432 0.2106 292.7591);
+  --acme-color-brand-850: oklch(0.35 0.1206 312.5809);
+  --acme-color-brand-900: oklch(0.3169 0.1765 292.5809);
+  --acme-color-sky: oklch(0.6847 0.1479 237.3225);
+  --acme-color-sky-200: oklch(0.9 0.0557 237.3225);
+  --acme-color-sky-500: oklch(0.6847 0.1479 237.3225);
+  --acme-color-sky-900: oklch(0.3912 0.0845 240.8759);
+  --acme-color-sky-complement: oklch(0.6847 0.1479 57.3225);
+  --acme-color-sky-complement-200: oklch(0.9 0.0627 57.3225);
+  --acme-color-sky-complement-500: oklch(0.6847 0.1479 57.3225);
+  --acme-color-sky-complement-900: oklch(0.3187 0.0769 57.3225);
+}
+```
+
+```txt
+theme.ts: error[build.generator-invalid] colors.brand.ladder.labels: the label 750 is not in the table curve (50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950) and has no pin; pin it in at (at: { 750: "#…" }), or use curve: "linear"
 ```
 
 <!-- level: generated personas=2 -->
@@ -365,6 +480,51 @@ colors.brand complement analogous split-complement triadic tetradic
 ```
 
 To name the palettes yourself, write the scheme as a key and list one name per palette: `harmony: { triadic: ["violet", "amber"] }` makes `brand-violet` and `brand-amber`. The list is as long as the scheme.
+
+### What the new palettes follow
+
+A member is made from its source's seed, so it follows the source: the dark seed of a pair gives the member its own dark value, and a [brand](brands.md) that gives the source a new seed turns the hue of the new seed. Where the source's chroma does not fit sRGB at the turned hue, the member is duller, and the build notes it (`value.mapped-srgb`) with the way to keep the chroma.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    // brand-complement is made from both seeds, light and dark
+    brand: { base: ["#0d9488", "#5eead4"], ladder: { labels: [500] }, harmony: "complement" },
+  },
+} satisfies RawThemeInput;
+```
+
+```txt
+theme.ts: note[value.mapped-srgb] colors.brand-complement: chroma lowered to fit sRGB in colors.brand.base: 0.1251 → 0.0847: the member is duller than its source there; fine if intended; for a member that keeps its chroma, lower the source's chroma or set the member by hand
+```
+
+```css output
+:root {
+  --acme-color-brand: oklch(0.6002 0.1038 184.704);
+  --acme-color-brand-500: oklch(0.6002 0.1038 184.704);
+  --acme-color-brand-complement: oklch(0.6002 0.1038 4.704);
+  --acme-color-brand-complement-500: oklch(0.6002 0.1038 4.704);
+  --acme-theme-light: initial;
+  --acme-theme-dark: var(--_,);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:where([data-acme-theme])) {
+    --acme-color-brand: oklch(0.8549 0.1251 181.0707);
+    --acme-color-brand-500: oklch(0.8549 0.1251 181.0707);
+    --acme-color-brand-complement: oklch(0.8549 0.0847 1.0707);
+    --acme-color-brand-complement-500: oklch(0.8549 0.0847 1.0707);
+    --acme-theme-light: var(--_,);
+    --acme-theme-dark: initial;
+    color-scheme: dark;
+  }
+}
+```
+
+The scheme and the names are the theme's. A brand that repeats the theme's `harmony` builds; one that writes another scheme is refused, because the members it would add are tokens the theme does not have (`merge.scoped-structure`, once for each); write the scheme on the theme.
 
 <!-- level: generated personas=2 -->
 ## Colours from colours
@@ -460,16 +620,64 @@ A role names a colour by its use, so a new person reads `accent.hover`, not a sh
 
 ### Anatomy of a role
 
-Only `palette` and `base` are special; every other key is a name you pick, and `hover`, `subtle` and `on` are conventions, not keywords.
+Only `palette`, `base` and `on` are special; every other key is a name you pick, and `hover`, `subtle` and `text` are conventions, not keywords. `on` is reserved: a key named `on` is the text colour over the role.
 
 | Part | What it gives | Example |
 | --- | --- | --- |
 | `palette` | the palette the numbers come from (special) | `palette: "violet"` |
 | `base` | the role's own variable, `--acme-color-accent` (special) | `base: 600` |
-| any other name | `--acme-color-accent-<name>`; `hover`, `subtle`, `text` and `on` are the usual ones | `banana: 200` |
+| `on` | the text colour over the role, `--acme-color-accent-on` (reserved) | `on: contrast(…)` |
+| any other name | `--acme-color-accent-<name>`; `hover`, `subtle` and `text` are the usual ones | `banana: 200` |
 
 A value is a shade number, a `[light, dark]` pair of shade numbers or colours, a colour, a `ref()` or a function ([Functions](../reference/functions.md)).
 
+A key may also be written as a token, with a `base` and the keys any token has: `$description`, a `modes` table, `at` or `when` (widths). A shade whose label is not a plain number is `{ step: "750a" }`. A key has no keys of its own: `hover: { deeper: 600 }` is an error (`shape.too-deep`), so write `hover-deeper` on the role.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  colors: {
+    violet: { 100: "#ede9fe", 600: "#7c3aed", 700: "#6d28d9", "750a": "#5b21b6" },
+    accent: {
+      palette: "violet",
+      base: 600,
+      // a child written as a token: a base, with a note, a width or a mode of its own
+      hover: { base: 700, $description: "the pressed shade", at: { md: 600 } },
+      soft: { base: 100, modes: { theme: { dark: 700 } } },
+      // a shade whose label is not a plain number
+      line: { step: "750a" },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-color-violet-100: oklch(0.9433 0.0284 294.5878);
+  --acme-color-violet-600: oklch(0.5413 0.2466 293.009);
+  --acme-color-violet-700: oklch(0.4907 0.2412 292.5809);
+  --acme-color-violet-750a: oklch(0.432 0.2106 292.7591);
+  --acme-color-accent: var(--acme-color-violet-600);
+  --acme-color-accent-hover: var(--acme-color-violet-700);
+  --acme-color-accent-soft: var(--acme-color-violet-100);
+  --acme-color-accent-line: var(--acme-color-violet-750a);
+  --acme-theme-light: initial;
+  --acme-theme-dark: var(--_,);
+  color-scheme: light;
+}
+
+@media (width >= 768px) {
+  :root {
+    --acme-color-accent-hover: var(--acme-color-violet-600);
+  }
+}
+```
+
+```txt
+theme.ts: error[shape.too-deep] colors.accent.hover: "hover" holds a name (deeper): a child has no children of its own (depth is token → child); write them on the token as "hover-deeper", or give "hover" a base
+```
 
 ```ts theme
 import { ref, contrast } from "@refractkit/core";
@@ -533,7 +741,7 @@ To move the role to another palette, add `blue: { ladder: "#2563eb" }` to `color
 on: contrast("colors.accent", [ref("colors.white"), ref("colors.ink")])
 ```
 
-`contrast` picks the more readable of two or more colours over the role, in each mode, so `on` is chosen by the build and not by eye: in the role above it gave white on `violet-600`. It is a convention for the text colour over the role; the example's `on` is the one to copy. [Functions › contrast](../reference/functions.md#contrast) has the options: a list of backgrounds, the APCA method, and what the build says when no candidate reads well.
+`contrast` picks the more readable of two or more colours over the role, in each mode, so `on` is chosen by the build and not by eye: in the role above it gave white on `violet-600`. `on` is the one reserved key of a role, and it is written as the example shows. [Functions › contrast](../reference/functions.md#contrast) has the options: a list of backgrounds, the APCA method, and what the build says when no candidate reads well. To check every text and background pairing of your parts at once, run [`refract audit`](../reference/cli.md#refract-audit); it comes with `@refractkit/tools`.
 
 <!-- level: team personas=3,4 -->
 ## Mixins
@@ -610,7 +818,29 @@ export default {
 }
 ```
 
-The price is the browser: relative colours need Chrome 131, Safari 18 or Firefox 133, and the build's floor line says so. The build also warns `value.live-drift` when the browser would clip a shade that the build would have fitted to sRGB. Three things a live seed cannot do, each an error with the fix in its message:
+`live` works on a plain colour too, with no ladder: the colours made from it with `alpha`, `shift` or `adjust` are printed as relative colours of the variable, so they follow it.
+
+```ts theme
+import { alpha } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    // a plain colour the page can change; a colour made from it reads the variable
+    accent: { base: "#0d9488", live: true },
+    overlay: alpha("colors.accent", 0.5),
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-color-accent: oklch(0.6002 0.1038 184.704);
+  --acme-color-overlay: oklch(from var(--acme-color-accent) l c h / 0.5);
+}
+```
+
+The price is the browser: relative colours need Chrome 131, Safari 18 or Firefox 133, and the build's floor line says so. The build also warns `value.live-drift` when the browser would clip a shade that the build would have fitted to sRGB. Four things a live seed cannot do, each an error with the fix in its message:
 
 - A pair or a table on a mode the user flips (`brand: { ladder: ["#0d9488", "#5eead4"], live: true }`): `value.live-table`. Set the seed per [brand](brands.md) instead, or put `flip: false` on a mode only your code sets ([Modes](modes.md#set-the-keys-of-a-mode)).
 - `contrast()` over the seed (`on: contrast("colors.brand", …)`): `value.function-live`, because the pick needs colours the build knows. Write the text colour as a plain colour, or drop `live`.
@@ -653,6 +883,46 @@ A colour token takes the same extra forms as any other token, each taught where 
 - **Another system's variable.** `{ external: "colors.brand" }` reads a variable a parent system prints, and `{ var: "--os-accent", fallback: "#00f" }` any other ([Child themes](child-themes.md#read-another-systems-variables)).
 - **A mix the browser works out.** ``tokens`color-mix(in oklch, ${ref("colors.brand")}, white)` `` prints `color-mix(in oklch, var(--acme-color-brand), white)`, and the browser mixes it, with no change to the floor ([Functions](../reference/functions.md#tokens)). `alpha` and `shift` over it are printed as relative colours, which do raise the floor to Chrome 131, Safari 18, Firefox 133; `contrast` cannot read it (`css.no-form`).
 
+### Use the browser's own colours
+
+A CSS system colour (`Canvas`, `CanvasText`, `LinkText`) and `light-dark()` are colours only the browser can work out, so a plain `"Canvas"` is refused: the build cannot map it into sRGB, and another output (a JSON file, a design tool) could not know its value. The message names the fix:
+
+```txt
+theme.ts: error[shape.out-of-range] colors.page: "Canvas" is a CSS system colour: the browser and the user's settings pick its value, so Refract cannot map it; write a colour literal, or tokens`Canvas` ({ join: ["Canvas"] } in JSON) to print it as written
+```
+
+Write it with [`tokens`](../reference/functions.md#tokens) and it prints as written. `light-dark()` follows the element's `color-scheme`, which a theme with a light and dark pair sets.
+
+```ts theme
+import { tokens } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    // the browser's own colours, printed as written
+    page: tokens`Canvas`,
+    "page-text": tokens`CanvasText`,
+    // the browser picks one by the colour scheme, which the pair below sets
+    edge: tokens`light-dark(#e5e7eb, #374151)`,
+    surface: ["white", "black"],
+  },
+} satisfies RawThemeInput;
+```
+
+The colours print in `:root`, and the pair adds the dark rules as usual:
+
+```css output
+:root {
+  --acme-color-page: Canvas;
+  --acme-color-page-text: CanvasText;
+  --acme-color-edge: light-dark(#e5e7eb, #374151);
+  --acme-color-surface: oklch(1 0 0);
+  --acme-theme-light: initial;
+  --acme-theme-dark: var(--_,);
+  color-scheme: light;
+}
+```
+
 <!-- level: advanced personas=5,6 -->
 ## Modes and brands
 
@@ -660,7 +930,7 @@ One theme serves several modes and brands: a mode switches values by an attribut
 
 ### Add a mode of your own
 
-Name a mode of your own, here `tone`, and give a colour its values for each; the base values are the default. A third `theme` value (such as `dim`) also needs the mode declared, with a `scheme` that says whether it is light or dark; see [Modes](modes.md#add-a-third-theme-value).
+Name a mode of your own, here `tone`, and give a colour its values for each; the base values are the default. A third `theme` value (such as `dim`) also needs the mode declared, with a `scheme` that says whether it is light or dark; see [Modes](modes.md#add-a-third-theme-value). The mode that declares a `scheme` is the theme mode, whatever it is called ([Modes](modes.md#name-the-theme-mode-yourself)).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";

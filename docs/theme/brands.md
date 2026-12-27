@@ -52,6 +52,15 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
+**Also works here:**
+
+- Functions ([the list](../reference/functions.md)): any function on a token the theme has (`alpha`, `shift`, `adjust`, `contrast` on a colour; `multiply`, `add` on a number or a length), and ``tokens`…` `` ([What a brand may hold](#what-a-brand-may-hold)).
+- Forms of a value ([the list](anatomy.md#the-forms-of-a-value)): a plain value, a pair, `{ var }`, and `{ external }` when the theme sets an `external.prefix`; a role's `{ palette }`, to read another palette.
+- Modes and widths: a pair, a cell of a mode's table, an `at` entry and a token's `when` of widths ([Dark values and modes in a brand](#dark-values-and-modes-in-a-brand)).
+- Ladder options in a brand: `anchor` and `at` ([Pin a shade in a brand](#pin-a-shade-in-a-brand)); a brand may change the curve, but not add a label.
+- A brand holds no mixin, part or rule: those are a [child theme](#write-a-rule-for-one-brand).
+- Notes: `$description` on a brand's token, as on the theme's.
+
 <!-- level: start personas=1 -->
 ## Write a brand
 
@@ -295,6 +304,31 @@ With the anchor, `honey`'s 700 shade is a deeper gold, so `brand-on` is white, a
 }
 ```
 
+### Pin a shade in a brand
+
+A brand's ladder takes `anchor` and `at`, as the theme's does ([Control the steps](colors.md#control-the-steps)): the seed is kept on a step, and a shade is pinned in this brand only. A brand may also write `curve` and the ladder is stepped again; only a label the theme's ladder does not make is refused (`merge.scoped-structure`).
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: { base: "#6d28d9", ladder: { labels: [200, 700, 900] } } },
+  brands: {
+    // the pale seed is the 200 shade, and the 900 shade is pinned in this brand only
+    honey: { colors: { brand: { base: "#facc15", ladder: { anchor: 200, at: { 900: { l: 30 } } } } } },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+[data-acme-brand="honey"] {
+  --acme-color-brand: oklch(0.8606 0.1731 91.9357);
+  --acme-color-brand-200: oklch(0.8606 0.1731 91.9357);
+  --acme-color-brand-700: oklch(0.4593 0.0939 91.9357);
+  --acme-color-brand-900: oklch(0.3 0.0614 91.9357);
+}
+```
+
 <!-- level: team personas=3,4 -->
 ## Dark values and modes in a brand
 
@@ -410,11 +444,63 @@ A brand is values only. These are the forms the build accepts and refuses, each 
 | A brand writes | Result |
 | --- | --- |
 | a seed, a plain value, a pair, a table cell, an `at` entry of a token the theme has | allowed |
+| a token's `when` of widths (`when: [{ if: { at: "md" }, value: … }]`) | allowed; a mode is not a width: write it as a table cell |
+| `{ palette: "blue" }` on a role the theme has | allowed: every key of the role reads the other palette |
+| `{ var }`, ``tokens`…` ``, and `{ external }` | allowed; `{ external }` needs the theme's `external.prefix` (`value.external-no-prefix`) |
+| `anchor`, `at` or `curve` in a ladder | allowed ([above](#pin-a-shade-in-a-brand)); a new label is an error (`merge.scoped-structure`) |
+| `fluid: null` on a spacing or sizes scale | allowed, the one `null` a brand may write; fluid steps are not built yet, so it changes nothing |
 | `route: "island"` | allowed: the brand prints as an island |
 | a token the theme does not have, or `null` on one | error: add it to the theme first (a font family is the one exception) |
 | `components`, `modes`, `states`, `utilities`, `globals` | error: a brand holds values only; make it a child theme file with no `route` |
 | `breakpoints`, `containers`, `rootSize`, `queryUnit` | error: a query cannot read a variable; make it a child theme file with no `route` |
 | `extends`, the name `default` | error: a brand extends its theme already, and `default` is the theme's own values |
+| `presets` | error: `shape.unknown-key`, a brand holds values only |
+| a brand with nothing in it, `ocean: {}` | error: `shape.empty`, write what the brand changes or remove it |
+| two names that print the same, `Ocean` and `ocean` | error: `name.clash`, rename one |
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  colors: {
+    violet: { 100: "#ede9fe", 600: "#7c3aed" },
+    blue: { 100: "#dbeafe", 600: "#2563eb" },
+    accent: { palette: "violet", base: 600, subtle: 100 },
+    edge: "#d4d4d8",
+  },
+  brands: {
+    ocean: {
+      colors: {
+        // the role reads another palette: every key of it follows
+        accent: { palette: "blue" },
+        // a width, in the brand's own colour (a token's `when` takes widths only)
+        edge: { base: "#bae6fd", when: [{ if: { at: "md" }, value: "#7dd3fc" }] },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+[data-acme-brand="default"] {
+  --acme-color-accent: var(--acme-color-violet-600);
+  --acme-color-accent-subtle: var(--acme-color-violet-100);
+  --acme-color-edge: oklch(0.8711 0.0055 286.286);
+}
+
+[data-acme-brand="ocean"] {
+  --acme-color-accent: var(--acme-color-blue-600);
+  --acme-color-accent-subtle: var(--acme-color-blue-100);
+  --acme-color-edge: oklch(0.9014 0.0555 230.9024);
+}
+
+@media (width >= 768px) {
+  [data-acme-brand="ocean"] {
+    --acme-color-edge: oklch(0.8276 0.1013 230.3179);
+  }
+}
+```
 
 Moving from a design tool? [DTCG import and export](../adapters/dtcg/export.md#rule-dtcg-brand) carries a brand as one more modifier, so a design tool reads it.
 

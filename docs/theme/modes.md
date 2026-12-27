@@ -67,6 +67,13 @@ The build notes once that the `theme` mode is implied by the pair. That is expec
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
+**Also works here:**
+
+- Values of a mode: a cell of a `modes` table takes the forms of the token it sits on (a colour: a [function](../reference/functions.md) such as [`shift`](../reference/functions.md#shift) or [`alpha`](../reference/functions.md#alpha), `{ var }`, `{ external }`, a `[light, dark]` pair for the other mode; a [`ref()`](anatomy.md#the-forms-of-a-value) on any token).
+- Widths: a cell has its own `at` or `when` (`loud: { base: …, at: { md: … } }`, [below](#give-a-mode-value-its-own-widths)). A token's own `when` holds widths only, never a mode.
+- A part reads a mode with `when` and `if: { mode }`, or fixes one with `sets` ([Parts in a mode](#parts-in-a-mode)).
+- Modes values: `values`, `default`, `bind`, `scheme`, `pad` and `flip` ([Set the keys of a mode](#set-the-keys-of-a-mode)); an on/off mode with `values: [true]`.
+
 <!-- level: start personas=1 -->
 ## Light and dark
 
@@ -208,7 +215,7 @@ Set the mode on any element (`<section data-acme-density="compact">`); `default`
 
 ### Make a mode that is on or off
 
-A table keyed by `true` is a mode that is either on or off. You write no line under `modes` for it. A part reads it with `if: { mode: { dense: true } }`.
+A table keyed by `true` is a mode that is either on or off. You write no line under `modes` for it unless it should follow the OS ([below](#let-an-on-or-off-mode-follow-the-os)). A part reads it with `if: { mode: { dense: true } }`.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -247,6 +254,100 @@ The bare attribute is on (`<div data-acme-dense>`), and `data-acme-dense="false"
 ```
 
 The `--acme-dense-…` lines are [mode switches](../adapters/css/your-css.md#the-mode-switches) and `--acme-_pad-dense-1` is [mode padding](../adapters/css/your-css.md#mode-padding) that Refract adds, and you never write it.
+
+### Let an on or off mode follow the OS
+
+Declare the mode with `values: [true]` and bind `true` to a query: the mode is on while the query holds and no attribute of the mode is set. An attribute always beats the OS, and `data-acme-contrast="false"` turns it off. Only `true` can be bound. `scheme` is an error on an on/off mode (`build.mode-on-off-key`), and so is `default: true` (`shape.wrong-form`).
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  // an on/off mode in the registry: on while the OS asks for more contrast
+  modes: { contrast: { values: [true], bind: { true: "(prefers-contrast: more)" } } },
+  colors: { border: { base: "#d4d4d8", modes: { contrast: { true: "#000000" } } } },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-color-border: oklch(0.8711 0.0055 286.286);
+  --acme-contrast-on: var(--_,);
+  --acme-contrast-off: initial;
+}
+
+@media (prefers-contrast: more) {
+  :root:not(:where([data-acme-contrast])) {
+    --acme-color-border: oklch(0 0 0);
+    --acme-contrast-on: initial;
+    --acme-contrast-off: var(--_,);
+  }
+}
+
+[data-acme-contrast="false"] {
+  --acme-color-border: oklch(0.8711 0.0055 286.286);
+  --acme-contrast-on: var(--_,);
+  --acme-contrast-off: initial;
+}
+
+[data-acme-contrast]:not(:where([data-acme-contrast="false"])) {
+  --acme-color-border: oklch(0 0 0);
+  --acme-contrast-on: initial;
+  --acme-contrast-off: var(--_,);
+}
+```
+
+### Give a mode value its own widths
+
+A cell of a table may be written as a token with its own `at`, so one value of a mode changes again from a width. A token's own `when` cannot name a mode; the value for a mode goes in the `modes` table, and the width goes inside it. The build says so:
+
+```txt
+theme.ts: error[condition.place] colors.bg.when[0].if.mode: a token's when holds breakpoints only (at); mode is not one; write the value in the token's modes table (modes: { theme: { dark: … } }); a breakpoint under a mode is a when inside that mode's entry
+```
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  modes: { tone: ["calm", "loud"] },
+  colors: {
+    banner: {
+      base: "#e5e7eb",
+      modes: {
+        // the value for a mode may have its own widths
+        tone: { loud: { base: "#fecaca", at: { md: "#fca5a5" } } },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-color-banner: oklch(0.9276 0.0058 264.5313);
+  --acme-tone-calm: initial;
+  --acme-tone-loud: var(--_,);
+}
+
+[data-acme-tone="calm"] {
+  --acme-color-banner: oklch(0.9276 0.0058 264.5313);
+  --acme-tone-calm: initial;
+  --acme-tone-loud: var(--_,);
+}
+
+[data-acme-tone="loud"] {
+  --acme-color-banner: oklch(0.8845 0.0593 18.3341);
+  --acme-tone-calm: var(--_,);
+  --acme-tone-loud: initial;
+}
+
+@media (width >= 768px) {
+  [data-acme-tone="loud"] {
+    --acme-color-banner: oklch(0.8077 0.1035 19.5706);
+  }
+}
+```
 
 ### Combine two modes
 
@@ -419,8 +520,8 @@ A mode you declare is a list of values, `density: ["cozy", "compact"]`, or an ob
 | --- | --- | --- |
 | `values` | a list of names | the values, the first being the base; a value cannot be called `default` |
 | `default` | one of the values | the value the page has with no attribute (the first, unless you say) |
-| `bind` | a value to a media query, or `false` | the value a setting of the visitor's system selects ([above](#bind-a-mode-to-a-media-query)); `false` stops following it |
-| `scheme` | a value to `"light"` or `"dark"` | what the browser should draw for a value (form controls, scrollbars); needed for a value other than `light` and `dark` of `theme` |
+| `bind` | a value to a media query, or `false` | the value a setting of the visitor's system selects ([above](#bind-a-mode-to-a-media-query)); `false` stops following it; on an on/off mode, `{ true: "(query)" }` ([above](#let-an-on-or-off-mode-follow-the-os)) |
+| `scheme` | a value to `"light"` or `"dark"` | what the browser should draw for a value (form controls, scrollbars); needed for a value other than `light` and `dark` of `theme`. The mode that writes it is the theme mode, under any name ([Name the theme mode yourself](#name-the-theme-mode-yourself)) |
 | `pad` | `true` or `false` | `false` leaves out the `--acme-_pad-<mode>-1` padding lines; the theme mode itself is never padded, and `pad: true` on it is an error (`build.mode-pad-theme`) |
 | `flip` | `false` | marks a mode only your build or a part's `sets` changes, never a visitor: it is not padded, and a [live](colors.md#a-seed-the-page-changes) seed may have a table on it |
 
@@ -443,6 +544,70 @@ The density rules print as in [Modes of your own](#modes-of-your-own) with no pa
 `default: "dark"` on the `theme` entry, `modes: { theme: { values: ["light", "dark"], default: "dark", bind: false } }`, makes the page dark until an attribute says otherwise (with `default` alone, a system set to light still gets light), and `bind: false` stops it following the OS: the `:root` rule then holds the dark values and there is no `@media (prefers-color-scheme: dark)` rule.
 
 Your app's CSS can override the token variables shown here (`--acme-color-…`, `--acme-spacing-…`). A value a mode changes is set again inside that mode's rule, so a value on `:root` does not reach an element that carries the mode's attribute: set it on a selector as specific as the mode's rule. The `--acme-theme-…`, `--acme-density-…` and `--acme-_pad-…` lines are Refract's own switches and padding; leave them alone. A [child theme](child-themes.md) states only the values it changes. [DTCG import and export](../adapters/dtcg/export.md) reads and writes the mode values. Changing a colour or a ratio at run time is not a mode; it goes through [`retheme`](../start/glossary.md#rule-glossary-retheme).
+
+### Name the theme mode yourself
+
+The mode that writes `scheme` is the theme mode, under any name. A pair on a colour (`[light, dark]`) is read by `scheme`: the first colour goes to every value whose scheme is `light`, the second to every value whose scheme is `dark`, whatever the values are called. A name other than `light` and `dark` does not follow the OS by itself, so add a `bind` for the value the OS selects; without it the first value is the page's own until an attribute says otherwise.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  modes: {
+    // the mode that declares scheme is the theme mode, whatever its name
+    time: {
+      values: ["day", "night"],
+      scheme: { day: "light", night: "dark" },
+      // follow the OS: a name other than light and dark is not bound by itself
+      bind: { night: "(prefers-color-scheme: dark)" },
+    },
+  },
+  // a pair is [light, dark]: the first colour is for day, the second for night
+  colors: { surface: ["white", "black"] },
+} satisfies RawThemeInput;
+```
+
+The attribute is the mode's own, `data-acme-time="night"`:
+
+```css output
+:root {
+  --acme-color-surface: oklch(1 0 0);
+  --acme-time-day: initial;
+  --acme-time-night: var(--_,);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:where([data-acme-time])) {
+    --acme-color-surface: oklch(0 0 0);
+    --acme-time-day: var(--_,);
+    --acme-time-night: initial;
+    color-scheme: dark;
+  }
+}
+
+[data-acme-time="day"] {
+  --acme-color-surface: oklch(1 0 0);
+  --acme-time-day: initial;
+  --acme-time-night: var(--_,);
+  color-scheme: light;
+}
+
+[data-acme-time="night"] {
+  --acme-color-surface: oklch(0 0 0);
+  --acme-time-day: var(--_,);
+  --acme-time-night: initial;
+  color-scheme: dark;
+}
+```
+
+Only one mode is the theme mode. A second mode with `scheme` is an error:
+
+```txt
+theme.ts: error[build.mode-scheme-twice] modes.tone.scheme: modes "time" and "tone" both declare scheme; one mode is the theme mode: keep scheme on one and remove it from the other
+```
+
+A mode named `theme` beside it is refused too (`name.reserved`).
 
 > **Not built yet:** Mode prefixes on utilities, `utilities: { colors: { modes: ["dark"] } }`: the build warns and skips the `utilities` key.
 
