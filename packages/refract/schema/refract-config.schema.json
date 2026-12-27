@@ -87,7 +87,7 @@
             "pattern": "\\S",
             "description": "a file glob"
           },
-          "description": "Files the build scans for var(--<prefix>-…) (a CSS build prints only the tokens something reads). Not written: every text file of the project (git-ignored files, node_modules, dot-folders outside git, the output folders and binaries left out). Written globs ADD to that and may point into node_modules or a sibling package (\"../ui/src/**\"); a \"!glob\" entry leaves files out; [] turns the scan off."
+          "description": "Files the build scans for var(--<prefix>-…) (a CSS build prints only the tokens something reads). Not written: every text file of the project (git-ignored files, node_modules, dot-folders outside git, every folder that holds a Refract output, binaries and logs left out). Written globs ADD to that and may point into node_modules or a sibling package (\"../ui/src/**\"); a \"!glob\" entry leaves files out; [] turns the scan off."
         },
         "additions": {
           "enum": [

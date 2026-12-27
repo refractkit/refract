@@ -32,7 +32,7 @@ Every file starts with the same layer order ([the layer list](your-css.md#the-la
 ## Print fewer tokens
 
 <a id="rule-css-trim"></a>
-A default build already prints fewer tokens than the theme has. It scans every text file of the project, except the folders `refract` writes, `node_modules` and `dist`, and keeps the tokens that a rule of the theme, an alias, a structure or a scanned file reads, with what they read. The rest is left out of `theme.css`, and the build says so:
+A default build already prints fewer tokens than the theme has. It scans every text file of the project, except the folders a Refract build wrote (an old `out` too), `node_modules`, `dist` and log files, and keeps the tokens that a rule of the theme, an alias, a structure or a scanned file reads, with what they read. The rest is left out of `theme.css`, and the build says so:
 
 ```txt
 tokens: 4 of 18 printed (14 unread; content scan: walk, 3 files; tokens: "all" keeps them, tokens: { keep } keeps some; refract check --list=trimmed names them)

@@ -1,4 +1,4 @@
-// The raw theme this package was built from, so an app can `extends` it (ADR 0010 decision 12).
+// The raw theme this package was built from, so an app can `extends` it.
 export default {
   "format": 2,
   "modes": {

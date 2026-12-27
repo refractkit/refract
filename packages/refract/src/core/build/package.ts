@@ -19,7 +19,7 @@ export interface PackageOptions {
   keep?: ReadonlySet<string>;
 }
 
-const RAW_HEADER = "// The raw theme this package was built from, so an app can `extends` it (ADR 0010 decision 12).\n";
+const RAW_HEADER = "// The raw theme this package was built from, so an app can `extends` it.\n";
 const RAW_TYPES = "/** The raw theme as data (format 2). The build writes the schema's `RawTheme` type here; this stand-in is loose. */\ndeclare const raw: { readonly format: 2; readonly [domain: string]: unknown };\nexport default raw;\n";
 
 const join = (...parts: string[]): string => parts.flatMap((p) => p.split("/")).filter((p) => p !== "" && p !== ".").join("/");

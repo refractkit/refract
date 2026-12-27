@@ -38,9 +38,9 @@ const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const GLOB = /[*?[\]{}()!]/;
 const slash = (p: string): string => p.replace(/\\/g, "/");
 export const BUILD_FOLDERS = ["dist", "build", ".next", "out"];
-/** Files that are not text whatever their first bytes: not read at all. */
-const BINARY = /\.(?:png|jpe?g|gif|webp|avif|ico|icns|bmp|tiff?|psd|woff2?|ttf|otf|eot|zip|gz|tgz|bz2|xz|7z|rar|jar|pdf|mp[34]|m4[av]|mov|avi|webm|wav|ogg|flac|wasm|exe|dll|so|dylib|node|class|sqlite3?|db|lock|lockb|tsbuildinfo|map)$|(?:^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|npm-shrinkwrap\.json)$|\.timestamp-\d+/i;
-/** A path (relative to the folder) the project scan never reads, and the watcher never counts as a new file: a known binary or a build's temporary file. */
+/** Files that are not project sources whatever their first bytes (binaries, and logs a tool writes while the build runs): not read at all. */
+const BINARY = /\.(?:png|jpe?g|gif|webp|avif|ico|icns|bmp|tiff?|psd|woff2?|ttf|otf|eot|zip|gz|tgz|bz2|xz|7z|rar|jar|pdf|mp[34]|m4[av]|mov|avi|webm|wav|ogg|flac|wasm|exe|dll|so|dylib|node|class|sqlite3?|db|lock|lockb|tsbuildinfo|map)$|\.log(?:\.\d+)?$|(?:^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|npm-shrinkwrap\.json)$|\.timestamp-\d+/i;
+/** A path (relative to the folder) the project scan never reads, and the watcher never counts as a new file: a known binary, a log or a build's temporary file. */
 export const binaryPath = (p: string): boolean => BINARY.test(slash(p));
 
 /** `content` as globs: an entry that is a folder is the folder's files (`src` is `src/**\/*`). */
@@ -242,15 +242,48 @@ function walk(dir: string, skip: readonly string[]): { files: string[]; folders:
   return { files: files.sort(), folders };
 }
 
+/** Whether the head of a file is what the build writes as `manifest.json` (`"manifest": 1`) or `css-data.json` (VS Code's custom data: a `version` and a `properties` list of `--` names). */
+const OUTPUT_HEAD = { "manifest.json": /"manifest"\s*:\s*\d/, "css-data.json": /"version"\s*:[\s\S]*"properties"\s*:\s*\[\s*\{\s*"name"\s*:\s*"--/ } as const;
+/**
+ * The folders (relative, never the project's own) that hold a Refract output, whatever the config says now: one with a `manifest.json` or `css-data.json` the build wrote. An old `out` is one, so
+ * its `css-data.json` is never read as an app that names variables.
+ */
+function outputFoldersIn(dir: string, files: readonly string[]): string[] {
+  const found = new Set<string>();
+  for (const f of files) {
+    const i = f.lastIndexOf("/");
+    const name = f.slice(i + 1);
+    if (i <= 0 || !(name in OUTPUT_HEAD)) continue;
+    try {
+      const fd = openSync(resolve(dir, f), "r");
+      try {
+        const buf = Buffer.alloc(4096);
+        const n = readSync(fd, buf, 0, buf.length, 0);
+        if (OUTPUT_HEAD[name as keyof typeof OUTPUT_HEAD].test(buf.subarray(0, n).toString("utf8"))) found.add(f.slice(0, i));
+      } finally {
+        closeSync(fd);
+      }
+    } catch {
+      // unreadable: read as any other file
+    }
+  }
+  return [...found];
+}
+/** `files` without those under a folder that holds a Refract output. */
+const withoutOutputs = (dir: string, files: string[]): string[] => {
+  const folders = outputFoldersIn(dir, files);
+  return folders.length === 0 ? files : files.filter((f) => !inOutput(f, folders));
+};
+
 /** The project's files and what listed them. `git ls-files -co --exclude-standard -z` in a git work tree (paths below the folder), else a walk. */
 export function projectFiles(dir: string, skip: readonly string[] = []): { files: string[]; lister: "git" | "walk" } {
   const out = outputs(skip);
   try {
     const text = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: dir, stdio: ["ignore", "pipe", "ignore"], maxBuffer: 512 * 1024 * 1024 }).toString("utf8");
     const files = [...new Set(text.split("\0").filter((f) => f !== ""))].filter((f) => !skipped(f) && !inOutput(f, out)).sort();
-    return { files, lister: "git" };
+    return { files: withoutOutputs(dir, files), lister: "git" };
   } catch {
-    return { files: walk(dir, skip).files, lister: "walk" };
+    return { files: withoutOutputs(dir, walk(dir, skip).files), lister: "walk" };
   }
 }
 

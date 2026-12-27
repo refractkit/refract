@@ -96,3 +96,26 @@ describe("step 261a: an adapter is the 0.2 package or nothing", () => {
     expect(m.fix).toContain("npm install -D @refractkit/css");
   });
 });
+
+describe("step 305 item 7: the scan skips every folder that holds a Refract output, not only the current out", () => {
+  it("after out changes, the old folder's css-data.json and manifest.json are not read (no cli.content-unknown-var on them)", async () => {
+    const dir = project({});
+    const writeConfig = (out: string): void => writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ out, adapters: [{ use: "css" }] }));
+    writeConfig("gen");
+    const first = await build(dir);
+    expect(first.code).toBe(0);
+    expect(readdirSync(join(dir, "gen"))).toContain("css-data.json");
+    // an old variable the new theme no longer has, named by the old output (its css-data.json is a property list)
+    writeFileSync(join(dir, "gen", "css-data.json"), readFileSync(join(dir, "gen", "css-data.json"), "utf8").replace("--app-spacing-md", "--app-spacing-gone"));
+    writeConfig("gen3");
+    const second = await build(dir);
+    expect(second.code).toBe(0);
+    expect(second.err).not.toContain("css-data.json");
+    expect(second.err).not.toContain("--app-spacing-gone");
+  });
+  it("a file of the project that only looks like one (an app's own manifest.json) is still read", async () => {
+    const dir = project({ "public/manifest.json": JSON.stringify({ name: "app", note: "var(--app-zzzzzzzzzzzz)" }) });
+    const r = await build(dir);
+    expect(r.err).toContain("--app-zzzzzzzzzzzz");
+  });
+});

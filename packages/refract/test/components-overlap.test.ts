@@ -46,6 +46,10 @@ describe("S0 §4.4: overlap errors (one property, different values)", () => {
     expect(m!.sources?.map((s) => s.path)).toHaveLength(1);
     expect(m!.fix).toMatch(/^add the entry .*a=1.*b=1.* setting color, or set color in only one of them$/);
   });
+  it("the fix writes the entry as state: [...], not the short first:odd form", async () => {
+    const [m] = await run({ components: { row: { css: { padding: 0 }, states: { first: { css: { padding: 4 } }, odd: { css: { padding: 8 } } } } } });
+    expect(m!.fix).toMatch(/^add the entry state: \["first", "odd"\] setting padding, or set padding in only one of them/);
+  });
   it("two within of different parts: the alias fix text (Q868)", async () => {
     const m = await run({ components: { b: { parts: { root: {}, input: {}, label: { when: [{ if: { within: { part: "root", state: "hover" } }, css: { color: "red" } }, { if: { within: { part: "input", state: "hover" } }, css: { color: "blue" } }] } } } } });
     expect(m.map((x) => x.fix?.includes("through a state alias"))).toEqual([true]);

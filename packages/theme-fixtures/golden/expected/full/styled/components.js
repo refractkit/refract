@@ -497,7 +497,7 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
       --df-spacing-control-y: var(--df-spacing-xs);
       --df-sizes-control: var(--df-sizes-control-sm);
       --df-radius-control: var(--df-radius-sm);
-      /* padding: unread on purpose, see refract docs "Mode padding" */
+      /* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */
       --df-_pad-size-1: 0;
     }
 
@@ -507,7 +507,7 @@ export const GlobalStyle = /*#__PURE__*/ createGlobalStyle`
       --df-spacing-control-y: var(--df-spacing-sm);
       --df-sizes-control: var(--df-sizes-control-lg);
       --df-radius-control: var(--df-radius-md);
-      /* padding: unread on purpose, see refract docs "Mode padding" */
+      /* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */
       --df-_pad-size-1: 0;
       --df-_pad-size-2: 0;
     }

@@ -45,9 +45,9 @@ describe("the size report", () => {
     expect(a.r.files["diagnostics.json"]).toBe(b.r.files["diagnostics.json"]);
     expect(b.r.messages.some((m: R) => m.code === "build.size")).toBe(false);
   });
-  it("goal 6's facts are data in the report", async () => {
+  it("the sheet facts (brand rebuild, island depth, padding) are data in the report", async () => {
     const { size } = await run([{ use: "css" }]);
-    expect(size["goal6"]["deepestDepth"]).toEqual({ depth: expect.any(Number), islands: ["blue"] });
+    expect(size["sheetFacts"]["deepestDepth"]).toEqual({ depth: expect.any(Number), islands: ["blue"] });
   });
   it("a file per component: each component's rules and bytes; the total is theme.css plus every component file", async () => {
     const { size } = await run([{ use: "css", files: "components" }]);

@@ -53,7 +53,7 @@ One file is written outside the folder: `theme.tokens.d.ts`, the types of the th
 | `diagnostics` | the format version, `1` |
 | `rules` | the rules each part and token owner has, with their conditions and sources |
 | `noRules` | the parts, axis values and utilities that have none |
-| `size` | what `budget` reads, in `size.instances.<name>` for each adapter instance: `files`, `layers` and `components` (bytes and rules of each), a `total`, and `tokens`, one entry per token block (`{ "file": "theme.css", "selector": ":root", "declarations": 21, "raw": 1016 }`); `alternatives` and `goal6` beside it are the build's own checks |
+| `size` | what `budget` reads, in `size.instances.<name>` for each adapter instance: `files`, `layers` and `components` (bytes and rules of each), a `total`, and `tokens`, one entry per token block (`{ "file": "theme.css", "selector": ":root", "declarations": 21, "raw": 1016 }`); `alternatives` and `sheetFacts` beside it are the build's own checks |
 
 <a id="rule-file-ledger"></a>
 `.refract-files`: the list of the files the last build wrote, one path a line.

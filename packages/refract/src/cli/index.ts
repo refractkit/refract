@@ -239,7 +239,7 @@ function liveLines(summary: BuildSummary, prefix = ""): string[] {
 /** The text form of the brand-mode brands: one line per brand (the tokens it changes), then the rebuild note once. */
 function brandLines(summary: BuildSummary, prefix = ""): string[] {
   if (summary.brands.length === 0) return [];
-  return [...summary.brands.map((b) => `${prefix}brand ${b.name}: changes ${plural(b.tokens.length, "token")}`), ...(summary.brandRebuildsMain === true ? [`${prefix}a brand change rebuilds the main sheet: every brand's values are folded into it (goal 6's exception); use islands where each brand needs its own file`] : [])];
+  return [...summary.brands.map((b) => `${prefix}brand ${b.name}: changes ${plural(b.tokens.length, "token")}`), ...(summary.brandRebuildsMain === true ? [`${prefix}a brand change rebuilds the main sheet: every brand's values are folded into it; use islands where each brand needs its own file`] : [])];
 }
 
 /** The text form of the islands: one line each (its depth and tokens), then one line on the deepest depth, which sets every file's layer statement (Q812). What an island does not extend stays data for the lint. */

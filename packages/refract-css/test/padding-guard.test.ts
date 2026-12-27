@@ -10,7 +10,7 @@ import { css } from "../src/index.ts";
 const SETS: Record<string, Record<string, string[]>> = Object.fromEntries(Object.entries(PADDING_SETS).map(([n, set]) => [n, Object.fromEntries(Object.entries(set).map(([m, v]) => [m, [...v]]))]));
 const LADDER = SETS["ladder"]!;
 
-const PADDING_COMMENT = '/* padding: unread on purpose, see refract docs "Mode padding" */';
+const PADDING_COMMENT = '/* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */';
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** A theme over the modes: the theme mode (when there is one) has colour tables only; every other mode has one length token its values change, which makes the mode padded by default (a non-colour token on a user-flipped mode, Q793). */

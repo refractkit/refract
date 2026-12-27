@@ -13,7 +13,7 @@ const TOP: Record<string, string> = {
   raw: "Write raw.js and raw.d.ts (the raw theme, for an app that extends it). Default: true with package or link, false in an app build.",
   package: "Write the output as a published, versioned package under this name. Not with link.",
   fontsBase: "The deploy root put before every root-absolute font URL.",
-  content: "Files the build scans for var(--<prefix>-…) (a CSS build prints only the tokens something reads). Not written: every text file of the project (git-ignored files, node_modules, dot-folders outside git, the output folders and binaries left out). Written globs ADD to that and may point into node_modules or a sibling package (\"../ui/src/**\"); a \"!glob\" entry leaves files out; [] turns the scan off.",
+  content: "Files the build scans for var(--<prefix>-…) (a CSS build prints only the tokens something reads). Not written: every text file of the project (git-ignored files, node_modules, dot-folders outside git, every folder that holds a Refract output, binaries and logs left out). Written globs ADD to that and may point into node_modules or a sibling package (\"../ui/src/**\"); a \"!glob\" entry leaves files out; [] turns the scan off.",
   additions: "What an unscoped child's addition not marked $new: true is: a note (default) or an error.",
   brands: "How a theme's brands print: as a mode in the main sheet (default) or as islands.",
   themes: "The themes to build: theme file paths or package names, or entries. The first unscoped entry takes out and alias.",

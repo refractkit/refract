@@ -1,5 +1,6 @@
 // Step 295 guard: no internal id (ADR n, a Q-number, a plan id such as M1.T8) reaches a user in anything the build writes, or in the published schema.
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
@@ -22,5 +23,44 @@ describe("no plan id in what a build writes", () => {
     }
     for (const h of hits(readFileSync("../refract/schema/theme.schema.json", "utf8").replace(/,/g, ",\n"))) found.push(`theme.schema.json: ${h}`);
     expect(found).toEqual([]);
+  });
+});
+
+// Step 305: the same ids in the words the code says (a note, a message, a comment or header it prints, the CLI's lines): found in the strings of every package's source.
+const SRC_ID = /\b(ADR \d|Q\d{3,4}\b|decisions? \d|goal \d)/;
+const sources = (dir: string): string[] =>
+  readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    if (statSync(p).isDirectory()) return sources(p);
+    return /\.(ts|mjs|js)$/.test(f) && !/printed-min/.test(f) ? [p] : [];
+  });
+/** A line's code part: a comment line is nothing, and a trailing `// …` (outside a string) is cut. */
+const code = (line: string): string => {
+  if (/^\s*(\/\/|\*|\/\*)/.test(line)) return "";
+  for (let i = line.indexOf("//"); i >= 0; i = line.indexOf("//", i + 1)) {
+    const before = line.slice(0, i);
+    const open = (q: string): boolean => (before.split(q).length - 1) % 2 === 1;
+    if (!open('"') && !open("`") && !open("'") && before.at(-1) !== ":") return before;
+  }
+  return line;
+};
+describe("no plan id in the strings of the source (step 305)", () => {
+  it("every package's src has no ADR / decision / Q-number / goal in a string", () => {
+    const found: string[] = [];
+    for (const pkg of readdirSync("..")) {
+      const src = join("..", pkg, "src");
+      if (!existsSync(src)) continue;
+      for (const file of sources(src))
+        readFileSync(file, "utf8").split("\n").forEach((l, i) => {
+          if (SRC_ID.test(code(l))) found.push(`${file}:${i + 1}: ${l.trim().slice(0, 120)}`);
+        });
+    }
+    expect(found).toEqual([]);
+  });
+  it("the mode-padding comment points at a heading the docs have", () => {
+    const text = readFileSync("src/tokens.ts", "utf8");
+    const m = /section "([^"]+)"/.exec(text.split("\n").find((l) => l.includes("padding: unread on purpose")) ?? "");
+    expect(m).not.toBeNull();
+    expect(readFileSync("../../docs/adapters/css/your-css.md", "utf8")).toContain(`### ${m![1]}`);
   });
 });

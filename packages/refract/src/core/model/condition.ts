@@ -302,6 +302,14 @@ export interface TextOptions {
   /** The axes registry: an on/off axis (`values: [true]`) prints its name alone (`elevated`); without it every axis prints `name=value`. */
   readonly axes?: Readonly<Record<string, Readonly<Record<string, { readonly values: readonly unknown[] }>>>>;
 }
+/** The form to write for a condition made of states alone (`state: ["first", "odd"]`, states in state order); the short string for any other. */
+export function conditionWriteForm(c: Condition, o: TextOptions = {}): string {
+  const st = c.state;
+  const stateOnly = st?.all !== undefined && st.all.length > 1 && !st.any && !st.not?.length && c.pseudo === undefined && conditionText(c) === conditionText({ state: st } as Condition);
+  if (!stateOnly) return conditionText(c, o);
+  const names = [...st.all!].sort((a, b) => (o.rank ? o.rank(a) - o.rank(b) : 0) || (a < b ? -1 : a > b ? 1 : 0));
+  return `state: [${names.map((n) => JSON.stringify(n)).join(", ")}]`;
+}
 /**
  * A condition as its C13 short string, keys in C10 order joined by `:` (`kind=soft:hover`, `within(root/hover)`, `md-to-lg`,
  * `any(hover,focus-within)`, `hover::before`); `base` for no condition. For messages and the manifest, never an identity (C12).

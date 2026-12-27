@@ -78,7 +78,8 @@ export const brands = (domains: Readonly<Record<string, DefNode>>, suffix: strin
         jsonRules: [{ properties: Object.fromEntries(domainKeys.map((k) => [k, { $ref: noMarksOf(k) }])) }],
         partialJsonRules: [{ properties: Object.fromEntries(domainKeys.map((k) => [k, { $ref: noMarksOf(k) }])) }],
         refine: [
-          { reads: domainKeys, rule: (v) => (Object.keys(v).filter((k) => v[k] !== undefined).length > 0 && !domainKeys.some((k) => nonEmpty(v[k])) ? [{ kind: "missing" as const, text: EMPTY }] : []) },
+          // a brand holding only a key it may not hold is told that refusal and nothing more: it is not "empty" as well
+          { reads: domainKeys, rule: (v) => { const held = Object.keys(v).filter((k) => v[k] !== undefined); return held.length > 0 && held.every((k) => domainKeys.includes(k) || k === "route" || k in META) && !domainKeys.some((k) => nonEmpty(v[k])) ? [{ kind: "missing" as const, text: EMPTY }] : []; } },
           {
             reads: domainKeys,
             rule: (v) => {

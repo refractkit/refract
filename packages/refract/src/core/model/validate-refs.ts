@@ -268,7 +268,24 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
     return `write the path of a token this theme has${paths[0] ? ` (${paths[0]})` : ""}`;
   };
 
+  // the palettes a role names that nothing makes: told after the walk, unless a step of one was told already (`ref.unknown-token` at the token that writes the step)
+  const missingPalettes = new Set<string>();
+  const palettesTold = new Set<string>();
+  const missingFor: { path: string; key: string; name: string; palette: string; domain: string }[] = [];
+  for (const [path, slot] of slots) {
+    const key = slot.steps?.needs;
+    const [domain, name] = path.split(".") as [string, string];
+    const role = isPlain(theme[domain]) ? (theme[domain] as Dict)[name] : undefined;
+    const palette = key !== undefined && isPlain(role) ? role[key] : undefined;
+    if (typeof palette !== "string" || palette.includes(".")) continue;
+    const target = `${domain}.${palette}`;
+    if (exists(target) || childrenOf(target).length > 0) continue;
+    missingPalettes.add(target);
+    missingFor.push({ path, key: key!, name, palette, domain });
+  }
+
   const unknownToken = (target: string, at: string): void => {
+    if (missingPalettes.has(parentOf(target))) palettesTold.add(parentOf(target));
     const owner = only.get(target);
     if (owner !== undefined)
       out.push(msg("ref.unknown-token", at, `${q(target)} is made only by the generator of ${owner}, not by the base`, `the base makes ${list(childrenOf(parentOf(target)))}; read one of those, or write ${q(lastOf(target))} in the base's generator`));
@@ -428,6 +445,19 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
   for (const t of built.tokens) {
     walk(t.value, t, t.source ?? t.path, false, false);
     for (const o of t.overrides) walk(o.value, t, o.source, false, false);
+  }
+  for (const { path, key, name, palette, domain } of missingFor) {
+    if (palettesTold.has(`${domain}.${palette}`)) continue;
+    const palettes = childrenOf(domain).filter((c) => c !== name && (generating.has(`${domain}.${c}`) || childrenOf(`${domain}.${c}`).length > 0));
+    const close = near(palette, palettes);
+    out.push(
+      msg(
+        "ref.unknown-token",
+        `${path}.${key}`,
+        `${q(path)} names the palette ${q(palette)}, and ${domain} has no palette of that name`,
+        `${close.length > 0 ? `${didYouMean(close)} ` : ""}the palettes there are: ${palettes.length > 0 ? list(palettes) : "none (write one, as brand: { ladder: \"#2563eb\" })"}`,
+      ),
+    );
   }
 
   // ---- a token read in `css`: its kind against the property's, and the layers of a shadow a property cannot print

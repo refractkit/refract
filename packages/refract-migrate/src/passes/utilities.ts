@@ -571,7 +571,7 @@ export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
     item(undefined, `stack: true (${stackCats.join(", ")}) made every breakpoint and state together as a class of its own (md-hover-background-accent); 0.2 has no such setting: a class with two prefixes (md:hover:bg-accent) prints when the build's content scan finds it or utilities.keep names it`, "name the stacked classes you use in utilities.keep, or let the content scan find them", stackCats.map((c) => `${c}: stack: true`));
   const both = stateCats.filter((c) => bpCats.includes(c));
   if (both.length > 0)
-    item(undefined, `${both.join(", ")} put a state (hover:) and a breakpoint (md:) on the one category: they now sort the other way round: 0.1 printed breakpoints after states, so md: beat hover:; 0.2 prints state before breakpoint, so hover: beats md: (ADR 0007 decision 6)`, "check a class that sets one property under both; write the rule that should win in a part if it matters", both.map((c) => `${c}: states and breakpoints`));
+    item(undefined, `${both.join(", ")} put a state (hover:) and a breakpoint (md:) on the one category: they now sort the other way round: 0.1 printed breakpoints after states, so md: beat hover:; 0.2 prints state before breakpoint, so hover: beats md:`, "check a class that sets one property under both; write the rule that should win in a part if it matters", both.map((c) => `${c}: states and breakpoints`));
 }
 
 const kebabOf = (s: string): string => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();

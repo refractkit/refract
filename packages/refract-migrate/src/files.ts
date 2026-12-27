@@ -35,7 +35,7 @@ export interface TargetFlags {
 export function fileMoves(use: string, emit: unknown, options: Dict, filesComponents: boolean, target: TargetFlags = {}): FileMove[] {
   const out = adapterMoves(use, emit, options, filesComponents);
   if (target.preview === true && use === "css") out.push({ was: "preview.html", now: "(none)", note: "0.2 writes no preview page" });
-  if (target.guide === true) out.push({ was: "llms.txt", now: "(none)", note: "0.2 writes no llms.txt" }, { was: "manifest.json", now: "manifest.json", note: "0.2's manifest is the build's own, in the theme folder (ADR 0005), with another shape" });
+  if (target.guide === true) out.push({ was: "llms.txt", now: "(none)", note: "0.2 writes no llms.txt" }, { was: "manifest.json", now: "manifest.json", note: "0.2's manifest is the build's own, in the theme folder, with another shape" });
   return out;
 }
 

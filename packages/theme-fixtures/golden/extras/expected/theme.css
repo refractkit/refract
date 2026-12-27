@@ -38,7 +38,7 @@
     --ex-spacing-gap: var(--ex-spacing-sm);
     --ex-density-comfortable: var(--_,);
     --ex-density-compact: initial;
-    /* padding: unread on purpose, see refract docs "Mode padding" */
+    /* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */
     --ex-_pad-density-1: 0;
   }
 
@@ -52,7 +52,7 @@
     --ex-spacing-gap: var(--ex-spacing-sm);
     --ex-density-comfortable: var(--_,);
     --ex-density-compact: initial;
-    /* padding: unread on purpose, see refract docs "Mode padding" */
+    /* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */
     --ex-_pad-density-1: 0;
   }
 

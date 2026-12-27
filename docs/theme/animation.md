@@ -480,7 +480,7 @@ The `--acme-motion-…` lines and the `--acme-_pad-…` line are [mode switches]
     --acme-animate-calm: none;
     --acme-motion-full: var(--_,);
     --acme-motion-reduced: initial;
-    /* padding: unread on purpose, see refract docs "Mode padding" */
+    /* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */
     --acme-_pad-motion-1: 0;
   }
 }
@@ -608,7 +608,7 @@ The OS rule holds the reduced values:
     --acme-animate-fade-in-slow: var(--acme-duration-slow) acme-fade-in;
     --acme-motion-full: var(--_,);
     --acme-motion-reduced: initial;
-    /* padding: unread on purpose, see refract docs "Mode padding" */
+    /* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */
     --acme-_pad-motion-1: 0;
   }
 }

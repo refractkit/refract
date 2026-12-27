@@ -29,7 +29,7 @@ export const INVENTORY: readonly InventoryRow[] = [
   { key: "ColumnsConfig.size", emits: "written", form: "the same key" },
   { key: "ColumnsConfig.gap", emits: "written", form: "gap: ref(\"layout.gutters.<name>\") (\"base\" is ref(\"layout.gutters\")) for a string (both axes), { x, y } each a ref" },
   { key: "ColumnsConfig.gutter", emits: "written:gap", form: "gap: { x: ref(...) } (0.1: the column gap only)" },
-  { key: "ColumnsConfig.inset", emits: "dropped", form: "dropped: 0.2's row has no padding (Q369); the container keeps its own inset (or spacing's base) and the row's is listed" },
+  { key: "ColumnsConfig.inset", emits: "dropped", form: "dropped: 0.2's row has no padding; the container keeps its own inset (or spacing's base) and the row's is listed" },
   { key: "ColumnsConfig (no gap, no gutter)", emits: "done", form: "gap: { x: ref(\"layout.gutters\") } written, with a done line (0.1 implied the column gap)" },
   { key: "GridDefinition.templateColumns", emits: "written", form: "the same key" },
   { key: "GridDefinition.templateRows", emits: "written", form: "the same key" },
@@ -296,7 +296,7 @@ export const structures: Pass = {
         item("done", ["layout", "container", "inset"], "0.1 padded a container with no inset by spacing's base", "Written as inset: ref(\"layout.spacing\")");
       }
       // 0.2's row has no padding (Q369): the container keeps its own inset (or spacing's base), and the row's is listed
-      if (columnsInset !== undefined) item("dropped", ["layout", "columns", "inset"], "0.2's column row has no padding (the inset belongs to the container, Q369), and 0.1 padded the row by this inset as well as the container by its own", "the container's inset is kept; add the row's padding by hand if the layout needs it");
+      if (columnsInset !== undefined) item("dropped", ["layout", "columns", "inset"], "0.2's column row has no padding (the inset belongs to the container), and 0.1 padded the row by this inset as well as the container by its own", "the container's inset is kept; add the row's padding by hand if the layout needs it");
       const main = one(["layout", "container"], withInset, undefined);
       const out = main.out;
       const parent: Parent = { base: main.base, max: main.authoredMax, written: main.written, direction: main.direction };

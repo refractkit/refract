@@ -629,6 +629,28 @@ describe("1g4. a watch piped through tee into the project (review of step 289, M
   });
 });
 
+describe("1g5. a log file in the project (step 305)", () => {
+  it("a log another process writes (dev.log, existing or new) starts no run; a real edit still does", async () => {
+    const dir = project(base({ "src/app.css": ".a { color: var(--x-color-ink); }\n", "dev.log": "started\n" }));
+    const w = watching(dir);
+    try {
+      await w.runs(1);
+      await settle();
+      writeFileSync(join(dir, "dev.log"), "started\nmore output\n");
+      writeFileSync(join(dir, "other.log"), "new\n");
+      writeFileSync(join(dir, "other.log"), "new\nagain\n");
+      await settle();
+      expect(w.runCount()).toBe(1);
+      expect(w.out).not.toMatch(/\.log changed/);
+      writeFileSync(join(dir, "theme.json"), theme("#222222"));
+      await w.runs(2);
+      expect(w.out).toContain("theme.json changed");
+    } finally {
+      await w.stop();
+    }
+  });
+});
+
 describe("1f. the writes", () => {
   it("a file keeps its mode, and a rebuild leaves no temporary file behind", async () => {
     const dir = project(base());

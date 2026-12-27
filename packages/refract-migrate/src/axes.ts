@@ -505,7 +505,7 @@ export function draftAxes(raw01: unknown, options: DraftOptions = {}): Draft {
           const to = fresh(taken);
           taken.add(to);
           (entry.rename ??= {})[m] = to;
-          guess("7 (rename)", [...compPath, "parts", "root"], recipeFrom(m), `the alternative ${JSON.stringify(m)} is renamed ${to} (ADR 0002 decision 12)${to === "plain" ? "" : "; plain was taken"}`, edit(`rename.${m}`));
+          guess("7 (rename)", [...compPath, "parts", "root"], recipeFrom(m), `the alternative ${JSON.stringify(m)} is renamed ${to}${to === "plain" ? "" : "; plain was taken"}`, edit(`rename.${m}`));
         }
       }
     }
@@ -673,7 +673,7 @@ export function draftAxes(raw01: unknown, options: DraftOptions = {}): Draft {
       if (bare) continue;
       guess("5 (variants)", [...compPath, "parts", part], recipeFrom(r.name), `${how} (${values.join(", ")})`, edit(`axes.${axis}`));
       guess("6 (default)", [...compPath, "parts", part], recipeFrom(r.name), `the base class of ${JSON.stringify(r.name)} becomes the value ${JSON.stringify(def)} of the axis ${axis}${missingScale ? " (the one member of the scale the variants leave out)" : def === "plain" ? "" : "; plain was taken"}`, edit(`defaults.${axis}`));
-      for (const rn of renames) guess("7 (rename)", [...compPath, "parts", part], recipeFrom(r.name), `the variant ${rn} (ADR 0002 decision 12)${rn.endsWith("plain") ? "" : "; plain was taken"}`, edit(`rename`));
+      for (const rn of renames) guess("7 (rename)", [...compPath, "parts", part], recipeFrom(r.name), `the variant ${rn}${rn.endsWith("plain") ? "" : "; plain was taken"}`, edit(`rename`));
     }
     // Q1357: a variant the draft wrote as `<recipe>.<variant>` (another part declares the name too) names the pair of every root alternative that declares it, and a rename written for one pair goes to each of them;
     // a bare name already covers every recipe that declares it, so it is left as it is

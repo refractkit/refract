@@ -173,7 +173,7 @@
     --st-spacing-4xl: 48px;
     --st-density-comfortable: var(--_,);
     --st-density-compact: initial;
-    /* padding: unread on purpose, see refract docs "Mode padding" */
+    /* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */
     --st-_pad-density-1: 0;
   }
 

@@ -5,7 +5,7 @@
 import { CODES } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import { cutCondition } from "./components.js";
-import { conditionKey, conditionText } from "./condition.js";
+import { conditionKey, conditionText, conditionWriteForm } from "./condition.js";
 import { authored, breakpointEdges, containerEdges, rangeInterval, refine } from "./order.js";
 import type { OrderContext, Ordered, Sortable } from "./order.js";
 import { textOptions } from "./places.js";
@@ -172,7 +172,7 @@ export function findOverlaps<E extends Sortable & { readonly declarations: Place
           const [sa, sb] = [lone(first.condition), lone(later.condition)];
           const chain = sa && sb && sa.as === sb.as ? `, or order the two states: give ${sb.name} as: "${sa.name}"` : "";
           const fix = combo
-            ? `add the entry ${conditionText(combo, texts)} setting ${p}, or set ${p} in only one of them${chain}`
+            ? `add the entry ${conditionWriteForm(combo, texts)} setting ${p}, or set ${p} in only one of them${chain}`
             : typeof cut === "object" && "clash" in cut && first.condition.within && later.condition.within && first.condition.within.part !== later.condition.within.part
               ? `set ${p} in only one of them, or read one of the two subjects through a state alias, so one entry can hold both`
               : `set ${p} in only one of them`;

@@ -820,7 +820,7 @@ export default {
 ```
 
 ```txt
-theme.ts: error[cascade.overlap] components.row.states.odd: odd and first (components.row.states.first) both set padding on row.root to different values, and neither sorts after the other; add the entry first:odd setting padding, or set padding in only one of them (also: components.row.states.first)
+theme.ts: error[cascade.overlap] components.row.states.odd: odd and first (components.row.states.first) both set padding on row.root to different values, and neither sorts after the other; add the entry state: ["first", "odd"] setting padding, or set padding in only one of them (also: components.row.states.first)
 ```
 
 ### A state that is not declared

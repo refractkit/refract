@@ -119,7 +119,7 @@
     },
     "size": {
       "type": "object",
-      "description": "Optional (added to version 1 by the size report): the printed CSS by instance, file, layer and component (rules and raw bytes only, so a committed folder does not churn; the compressed sizes are on the CLI line), the tokens layer's alternatives per declaration, and goal 6's facts. Absent when no instance printed CSS.",
+      "description": "Optional (added to version 1 by the size report): the printed CSS by instance, file, layer and component (rules and raw bytes only, so a committed folder does not churn; the compressed sizes are on the CLI line), the tokens layer's alternatives per declaration, and the facts about what brands, islands and padded modes do to the sheet. Absent when no instance printed CSS.",
       "properties": {
         "instances": {
           "type": "object",
@@ -301,7 +301,7 @@
           ],
           "additionalProperties": false
         },
-        "goal6": {
+        "sheetFacts": {
           "type": "object",
           "properties": {
             "brandRebuildsMain": {
@@ -366,7 +366,7 @@
       "required": [
         "instances",
         "alternatives",
-        "goal6"
+        "sheetFacts"
       ],
       "additionalProperties": false
     }

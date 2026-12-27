@@ -7,6 +7,6 @@
     --df-size-sm: initial;
     --df-size-md: var(--_,);
     --df-size-lg: var(--_,);
-    /* padding: unread on purpose, see refract docs "Mode padding" */
+    /* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */
     --df-_pad-size-1: 0;
   }

@@ -14,7 +14,7 @@ import { exprText, NoForm } from "../src/expression.ts";
 import { layerNames, layerStatement } from "../src/layers.ts";
 import { bindingSelector, modeSelector, tokenBlock } from "../src/tokens.ts";
 
-const PADDING_COMMENT = '/* padding: unread on purpose, see refract docs "Mode padding" */';
+const PADDING_COMMENT = '/* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */';
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const expected = readFileSync(golden("expected", "css-only", "theme.css"), "utf8");
 const worked = async (): Promise<R> => (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
@@ -555,7 +555,7 @@ describe("padding (M1.T4.S5)", () => {
   it("a binding's block carries its value's padding, after the declarations", async () => {
     const { file } = await run({ format: 2, modes: { size: { values: ["md", "sm"], bind: { sm: "(prefers-reduced-motion: reduce)" } } }, layout: { spacing: { base: 4, modes: { size: { sm: 2 } } } } });
     const media = postcss.parse(file).toString().match(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\n {4}\}/)![0];
-    expect(media).toMatch(/--df-spacing: 2px;\s+--df-size-md: var\(--_,\);\s+--df-size-sm: initial;\s+\/\* padding: unread on purpose, see refract docs "Mode padding" \*\/\s+--df-_pad-size-1: 0;/);
+    expect(media).toMatch(/--df-spacing: 2px;\s+--df-size-md: var\(--_,\);\s+--df-size-sm: initial;\s+\/\* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" \*\/\s+--df-_pad-size-1: 0;/);
   });
   it("an on/off mode counts true as index 1", async () => {
     const { file } = await run({ format: 2, modes: { dense: [true] }, layout: { spacing: { base: 4, modes: { dense: { true: 2 } } } } });

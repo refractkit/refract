@@ -101,7 +101,7 @@ export const nameFormOf = (entries: readonly ValueEntry[]): ReadonlyMap<string, 
 };
 
 /** An `@layer` block (pretty: closed by a newline, so blocks follow one another after a blank line). */
-export const layerText = (out: Emit, name: string, blocks: readonly string[]): string => `${out.at(`@layer ${name}`, blocks, 0)}${out.min ? "" : "\n"}`;
+export const layerText = (out: Emit, name: string, blocks: readonly string[]): string => blocks.length === 0 ? "" : `${out.at(`@layer ${name}`, blocks, 0)}${out.min ? "" : "\n"}`;
 
 /** The unit of the token a scale step hangs under (`layout.sizes.xl` -> `layout.sizes`): `px` or `rem`, or undefined when that token has no length value. */
 export function seedUnitOf(model: ThemeModel, core: Core, path: string): string | undefined {
@@ -435,7 +435,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   const padding = (mode: ModeRef, value: Mode): string[] => {
     const k = mode.info.padded === true ? blockValues(mode.info).indexOf(value) : 0;
     if (k <= 0) return [];
-    return ['/* padding: unread on purpose, see refract docs "Mode padding" */', ...Array.from({ length: k }, (_, i) => `${core.padName(mode.name, i + 1, { prefix })}: 0;`)];
+    return ['/* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */', ...Array.from({ length: k }, (_, i) => `${core.padName(mode.name, i + 1, { prefix })}: 0;`)];
   };
   const rule = (selector: string | readonly string[], decls: readonly string[], depth: number): string => out.rule(selector, decls, depth);
   /** A mode value's declarations: the tokens the mode can change (its table's, or what reads them: `pruneInsensitive`), the toggle lines, the colour scheme. */
@@ -447,7 +447,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   ];
 
   const rootDecls = [...[...plan.values()].map((p) => p.root.text), ...ordered.flatMap((m) => toggles(m, defaultOf(m.info))), ...(schemeMode !== undefined ? scheme(schemeMode, defaultOf(schemeMode.info)) : [])];
-  const parts: string[] = [rule(assertTokenSelector(":root"), rootDecls, 1)];
+  const parts: string[] = rootDecls.length > 0 ? [rule(assertTokenSelector(":root"), rootDecls, 1)] : []; // no empty rule for a theme with no tokens
   // the breakpoint values (ADR 0002 decision 5): a token's own right after the root, so every binding and mode block (the same specificity, later) wins over them
   // a token that depends on more than one mode prints its windows whole, below: one rule per selector cannot give every combination its value
   const multi = (path: string): boolean => dependsOnSeveral(tokenOf.get(path)!);

@@ -132,7 +132,7 @@ The build then writes no `derivations.js` or `derivations.d.ts`, and `@refract-t
 
 ### `tokens`
 
-A default build trims the tokens. It scans every text file of the project (not `node_modules`, `dist` or the folders `refract` writes), and the CSS prints only the tokens a rule, an alias or one of those files reads, with what they read, and says how many it left out. `tokens: "all"` prints every token, and `tokens: { keep: […] }` keeps the paths or globs you name on top of the used ones (`*` is one segment, `**` any depth). Only `content: []` turns the scan off, and then every token prints. A stylesheet that reads only `--acme-color-brand`, with the button above:
+A default build trims the tokens. It scans every text file of the project (not `node_modules`, `dist`, logs, or any folder a Refract build wrote, the old ones too), and the CSS prints only the tokens a rule, an alias or one of those files reads, with what they read, and says how many it left out. `tokens: "all"` prints every token, and `tokens: { keep: […] }` keeps the paths or globs you name on top of the used ones (`*` is one segment, `**` any depth). Only `content: []` turns the scan off, and then every token prints. A stylesheet that reads only `--acme-color-brand`, with the button above:
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";

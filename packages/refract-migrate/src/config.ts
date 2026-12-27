@@ -459,7 +459,7 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   // 0.1 stamped each output folder with the build's id; 0.2 has none (ADR 0005 decision 5)
   const stamped = instances.filter((x) => x.outDirText !== undefined);
   if (stamped.length > 0)
-    items.push(item("rename", "config.out.stamp", file, "0.1 wrote .refract-build.json (the build's stamp) into each output folder; 0.2 writes no such file: there is no build id, and refract build --check is the freshness test (ADR 0005 decision 5)", "delete any script, ignore rule or check that reads .refract-build.json, and use refract build --check where a stale output must fail", stamped.map((x) => `${x.outDirText!.replace(/\/$/, "")}/.refract-build.json → no file`)));
+    items.push(item("rename", "config.out.stamp", file, "0.1 wrote .refract-build.json (the build's stamp) into each output folder; 0.2 writes no such file: there is no build id, and refract build --check is the freshness test", "delete any script, ignore rule or check that reads .refract-build.json, and use refract build --check where a stale output must fail", stamped.map((x) => `${x.outDirText!.replace(/\/$/, "")}/.refract-build.json → no file`)));
 
   // prefix: the top level when every target that takes one agrees, else the CSS instances' own; a target that set none printed 0.1's default, `dt`, so it is written
   let prefix: string | undefined;
