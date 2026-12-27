@@ -80,6 +80,8 @@ The `.acme-cq-card` rule is the container's anchor class, for markup the theme d
 | `container: "page"`, `when` with `container` | [a part that reads another component's container, below a size, in a range, or beside a breakpoint](#reading-a-container) | Team |
 | `type: "size"`, the `cq-` class | [a container that contains height, and hand-written markup that becomes one](#making-an-element-a-container) | Advanced |
 
+**Also works here:** a note, `$description`, on a container (`card: { $description: "the card's box" }`) and a breakpoint beside a container in one part's `at` ([below](#read-a-container-and-a-breakpoint-together)). A container's sizes are numbers or `px` and `rem` strings: no function, mode or `at` changes them.
+
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
@@ -249,7 +251,7 @@ The queries print in the order of the containers, then by size:
 }
 ```
 
-An element never matches its own container. A part that reads the container it establishes, such as the card's root with `"@card/md"`, reads the card around it, and the build warns of that. When a part reads two different containers for one property, the one later in `containers` wins, and the build notes it.
+An element never matches its own container. A part that reads the container it establishes, such as the card's root with `"@card/md"`, reads the card around it, and the build warns of that (`cascade.own-container`: "query it from a part inside root, or establish it on an outer part"). When a part reads two different containers for one property, the one later in `containers` wins, and the build notes it (`cascade.container-order`: "set gap in only one of them, or add the entry @card/md:@page/md setting it, or reorder containers").
 
 ### Read below a size, or a range
 
@@ -360,7 +362,7 @@ A part becomes a container with `container: true` (the component's name) or `con
 
 ### Contain height too
 
-`type` is `"inline-size"` unless you say otherwise: the container is measured by its width. `type: "size"` measures width and height ([Values](../reference/values.md#values-containers-type)), which has a cost: the part collapses to no height unless it sets one, and the build warns when it does not. In return the part's children can use container-height units such as `cqb`, written as plain CSS. No condition reads height; a condition names a size of a container and nothing else.
+`type` is `"inline-size"` unless you say otherwise: the container is measured by its width. `type: "size"` measures width and height ([Values](../reference/values.md#values-containers-type)), which has a cost: the part collapses to no height unless it sets one, and the build warns when it does not (`cascade.container-height`; to silence it, set a height on the part, use the `inline-size` type, or silence the code with [`messages`](../reference/config.md#rule-config-messages) in the config). In return the part's children can use container-height units such as `cqb`, written as plain CSS. No condition reads height; a condition names a size of a container and nothing else.
 
 ```ts theme
 import { ref } from "@refractkit/core";

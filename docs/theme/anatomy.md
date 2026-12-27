@@ -207,7 +207,7 @@ A name you choose (a colour, a step, a component, an axis, a mode) is letters, d
 ### Keep two names apart
 
 <a id="rule-names-clash"></a>
-Two names that print the same are a clash: `colors.brandHover` and the child `colors.brand.hover` both print `--acme-color-brand-hover`, and the build stops on the second. A name with a dot is refused (`name.invalid`), and so is a breakpoint named like a width (`"700px"`).
+Two names that print the same are a clash: `colors.brandHover` and the child `colors.brand.hover` both print `--acme-color-brand-hover`, and the build stops on the second. A name with a dot is refused (`name.invalid`), and so is a breakpoint named like a width (`"700px"`). A component that prints the class of a layout structure the theme has is a clash too: `row` and `col` with `layout.columns`, `container` with `layout.columns` or `layout.container`, and `stack-<name>` or `grid-<name>` for a stack or grid it has (`name.clash`, [Layout](layout.md#build-stacks-and-grids)).
 
 ### Avoid the reserved words
 
@@ -218,6 +218,8 @@ Some words are keys of the grammar, so they cannot be names where a key could be
 | --- | --- |
 | a token or a child in any domain | `base`, `default`, `modes`, `when`, `at`, `scale`, and the value keys `ref`, `join`, `var`, `local`, `literal` |
 | a colour token | `palette`, `step`, `harmony`; a child named `on` is the text colour |
+| a size, spacing, gutter or width token (`fontSize`, `spacing`, `gutters`, `sizes`) | `ratio` and `px`, which a live scale makes ([Typography](typography.md#a-scale-from-one-base), [Layout](layout.md#generate-a-scale-from-one-seed)) |
+| a step of a scale | `curve`, `ratio`, `factors`, `steps`, `anchor`, `precision`, `at`, `px`, `fluid` |
 | an axis of a component | `theme`, `as`, `className`, `style`, `children`, `ref`, `key` (props of a component's helper) |
 | a mode | `brand` (the generated brand mode) |
 

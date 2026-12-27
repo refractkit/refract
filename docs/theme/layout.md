@@ -45,6 +45,14 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `modes: { density }` | [a density mode](#add-a-density-mode) | Advanced |
 | `brands` | [a brand with its own rhythm](#give-brands-their-own-rhythm) | Advanced |
 
+**Also works here:**
+
+- Functions ([Functions](../reference/functions.md)): [`multiply`](../reference/functions.md#multiply) and [`round`](../reference/functions.md#round) on a step, a gutter or a width; [`add`](../reference/functions.md#add) takes a length (`"2px"`) there. An aspect ratio that is a number takes `multiply`, `round`, `pow` and `add` with a plain number, never a ratio string such as `"16 / 9"`; `pow` works on nothing else here ([a length worked out from another](#work-out-a-length-from-another)).
+- Forms of a value ([the list](anatomy.md#the-forms-of-a-value)): a light and dark pair (`[16, 24]`), `{ var, fallback }`, ``tokens`calc(…)` `` and `{ literal }` on a step, a gutter or a width; on an aspect ratio a pair and `{ var }` only.
+- Modes and widths: a [`modes` table](#add-a-density-mode) and an [`at` entry](breakpoints.md#change-a-token-at-a-width) on any token here.
+- [Mixins](#share-padding-and-a-stack-between-parts), and the typed helpers of the structures ([`structures/layout`](#use-the-structures-from-code)).
+- Notes: `$description` on a token, on `layout`, on `columns`, on a stack, a grid and the container ([Add a note to a token](anatomy.md#add-a-note-to-a-token)).
+
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
@@ -108,7 +116,9 @@ export default {
 Also:
 
 - A live scale: `spacing: { base: 4, scale: { … }, live: true }` prints every step as `calc(var(--acme-spacing) * 4)`, so setting `--acme-spacing` in CSS moves every step with no build (see [live](../start/glossary.md#rule-glossary-live)). A live scale may not have a `modes` table on a mode a visitor can flip.
-- Steps of your own beside a scale: `touch: 44`, `none: 0` or `pull: -4` are steps the scale does not make.
+- Steps of your own beside a scale: `touch: 44`, `none: 0` or `pull: -4` are steps the scale does not make. No step is named `ratio` or `px`, nor `curve`, `factors`, `steps`, `anchor`, `precision`, `fluid` or `at` ([the reserved words](anatomy.md#avoid-the-reserved-words)).
+- A seed from another token: `base` may be a reference, `spacing: { base: ref("layout.sizes.seed"), scale: { sm: 1, md: 2 } }` prints `--acme-spacing: var(--acme-sizes-seed)`. It must be a number or a length: a text such as `"clamp(1rem, 2vw, 2rem)"` cannot grow a scale (`build.generator-invalid`: a scale grows from a number).
+- A [mode](#add-a-density-mode) changes a step's value, or the seed or the factors, but never adds a step the scale does not have (`build.token-mode-adds`).
 
 > **Not built yet:** fluid steps, `fluid: { to: "xl", base: 5 }` beside `base` and `scale`: the build warns and skips the key.
 
@@ -141,7 +151,7 @@ export default {
 <!-- level: start personas=1 -->
 ## Gutters, widths and aspect ratios
 
-A number is px. A px string follows the slot's unit like a number (a rem slot prints `"24px"` as `1.5rem`), and a string in any other unit, or a function, prints as written. An aspect ratio is a string with no unit. The variable names are `--acme-gutter-…`, `--acme-sizes-…` and `--acme-aspect-…`.
+A number is px. A px string follows the slot's unit like a number (a rem slot prints `"24px"` as `1.5rem`), and a string in any other unit, or a function, prints as written. An aspect ratio is a number above 0 (`1.5`) or a string of two numbers above 0 around a slash (`"16 / 9"`), never a unit and not a keyword such as `auto`. A width cannot be below 0 (`shape.out-of-range`), and 0 or less is refused for an aspect ratio; a spacing step and a gutter can (`pull: -4` under [Generate a scale](#generate-a-scale-from-one-seed)). The variable names are `--acme-gutter-…`, `--acme-sizes-…` and `--acme-aspect-…`.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -174,6 +184,32 @@ export default {
 Also:
 
 - A scale for widths: `sizes: { base: 240, scale: { curve: "modular", ratio: "perfect-fifth", steps: ["xs", "sm", "md", "lg", "xl"], anchor: "md" } }`.
+- A live scale over a ratio (`live: true`, with `curve: "modular"`) prints the base, `--acme-sizes-ratio` and `--acme-sizes-px`, and each step as `round()` and `pow()` over them, so setting the two in CSS resizes every step with no build. It raises the browser floor the build reports to Chrome 125 and Firefox 118, and it takes no `modes` table on a mode a visitor can flip (`value.live-table`).
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  layout: {
+    sizes: {
+      base: 240,
+      scale: { curve: "modular", ratio: "perfect-fifth", steps: ["sm", "md", "lg"], anchor: "md" },
+      live: true,
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-sizes: 240px;
+  --acme-sizes-ratio: 1.5;
+  --acme-sizes-px: 240;
+  --acme-sizes-sm: calc(round(calc(var(--acme-sizes-px) * pow(var(--acme-sizes-ratio), -1)), 1) * 1px);
+  --acme-sizes-md: calc(round(calc(var(--acme-sizes-px) * pow(var(--acme-sizes-ratio), 0)), 1) * 1px);
+  --acme-sizes-lg: calc(round(calc(var(--acme-sizes-px) * pow(var(--acme-sizes-ratio), 1)), 1) * 1px);
+}
+```
 
 <!-- level: generated personas=2 -->
 ## Columns from a count
@@ -260,6 +296,40 @@ export default {
 
 To give controls more room, change `control-x` to `ref("layout.spacing.lg")`; every use of `--acme-spacing-control-x` follows.
 
+### Work out a length from another
+
+A step, a gutter or a width may be worked out from another token, so a change to the source follows. `multiply(source, factor)` and `add(source, length)` print a `calc()` over the source's variable; `add` takes a length, so write `"2px"`, not `2`. `round` works here too, and `pow` only on a numeric aspect ratio (all in [Functions](../reference/functions.md)).
+
+```ts theme
+import { add, multiply } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  layout: {
+    spacing: {
+      base: 4,
+      scale: { sm: 2, md: 4, lg: 6 },
+      gap: multiply("layout.spacing.md", 1.5), // 1.5 times md
+      nudge: add("layout.spacing.sm", "2px"), // 2px more than sm
+    },
+    gutters: { base: 16, wide: multiply("layout.gutters", 2) },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-spacing: 4px;
+  --acme-spacing-sm: 8px;
+  --acme-spacing-md: 16px;
+  --acme-spacing-lg: 24px;
+  --acme-spacing-gap: calc(var(--acme-spacing-md) * 1.5);
+  --acme-spacing-nudge: calc(var(--acme-spacing-sm) + 2px);
+  --acme-gutter: 16px;
+  --acme-gutter-wide: calc(var(--acme-gutter) * 2);
+}
+```
+
 <!-- level: team personas=3,4 -->
 ## The page container
 
@@ -307,7 +377,55 @@ Also:
 
 - More container forms: `base` is `"fixed"` (steps through the breakpoint widths) or `"fluid"` (full width up to `maxWidth`) ([Values](../reference/values.md#values-layout-container-base)), `maxWidth: "none"` lifts a cap, and `direction` (`"row"` or `"column"`), `align` and `justify` make a flex bar.
 - <a id="rule-container-max-width"></a>A fluid container's `maxWidth` is a token, any length, `none` or a breakpoint name; any other word is an error that names the declared breakpoints (`build.structure-max-width`). A `fixed` container's is a breakpoint name or a px number (`maxWidth: "xl"`, `1200`), never a token: `maxWidth: ref("layout.sizes.page")` on a fixed container is an error (`build.structure-max-width`). A name that is both a breakpoint and a `sizes` step is refused for the same reason.
-- A container that changes at a width: `when: [{ if: { at: "md" }, inset: 32 }]` prints a media rule that sets the inset from `md` up. A `when` entry cannot change a fixed container's `maxWidth`.
+- A container that changes at a width: `when: [{ if: { at: "md" }, inset: 32 }]` prints a media rule that sets the inset from `md` up. A `when` entry takes `inset`, `maxWidth` (fluid only: it cannot change a fixed container's) and the flex keys `direction`, `align` and `justify`, and its `if` takes a breakpoint, or `{ max }`, `{ only }` or `{ min, max }`. A literal width (`"700px"`) is refused there (`name.invalid`: declare it as a breakpoint first).
+- A variant's keys are `base`, `inset`, `maxWidth`, `direction`, `align` and `justify`, and it holds only what it writes: the rest comes from the container. A `"fluid"` variant of a `"fixed"` container with no `maxWidth` of its own lifts the cap (`max-inline-size: none`), and a variant with a `maxWidth` of its own sets that.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  layout: {
+    gutters: { sm: 12, lg: 24 },
+    container: {
+      base: "fixed",
+      maxWidth: "md",
+      inset: ref("layout.gutters.sm"),
+      full: { base: "fluid" }, // lifts the cap
+      bar: { direction: "row", align: "center", inset: ref("layout.gutters.lg") },
+      when: [{ if: { at: "md" }, inset: ref("layout.gutters.lg") }], // the inset grows from md up
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+.acme-container {
+  box-sizing: border-box;
+  inline-size: 100%;
+  margin-inline: auto;
+  padding-inline: var(--acme-gutter-sm);
+}
+
+@media (width >= 768px) {
+  .acme-container {
+    max-inline-size: 768px;
+    padding-inline: var(--acme-gutter-lg);
+  }
+}
+
+.acme-container:where([data-acme-container-variant="full"]) {
+  max-inline-size: none;
+}
+
+.acme-container:where([data-acme-container-variant="bar"]) {
+  padding-inline: var(--acme-gutter-lg);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+```
 
 <!-- level: team personas=3,4 -->
 ## Build stacks and grids
@@ -381,7 +499,79 @@ A `gap` is a `ref()` to a step, a number (px) or a length string.
 
 Also:
 
-- A stack or grid that changes at a width: its `when: [{ if: { at: "md" }, direction: "row" }]` entry (see [Breakpoints](breakpoints.md)).
+- A stack or grid that changes at a width: its `when: [{ if: { at: "md" }, direction: "row" }]` entry (see [Breakpoints](breakpoints.md)). An entry may set any key of the stack or grid (a stack's `inline` too), and its `if` takes a breakpoint, `{ max }`, `{ only }` or `{ min, max }`; a literal width (`"700px"`) is refused (`name.invalid`).
+- The names the structures print are taken: a [component](components.md) named `row`, `col`, `container`, `stack-<name>` or `grid-<name>`, for a structure the theme has, would print the same class, and the build stops: `error[name.clash] components.row: the component row prints the class of the structure layout.columns; rename the component`.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { sm: 640, md: 768, lg: 1024 },
+  layout: {
+    spacing: { sm: 8, md: 16 },
+    stacks: {
+      bar: {
+        direction: "column",
+        gap: ref("layout.spacing.sm"),
+        when: [
+          { if: { at: { only: "sm" } }, gap: ref("layout.spacing.md"), wrap: "wrap" },
+          { if: { at: { min: "md", max: "lg" } }, direction: "row", inline: true },
+        ],
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+.acme-stack-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--acme-spacing-sm);
+}
+
+@media (640px <= width < 768px) {
+  .acme-stack-bar {
+    flex-wrap: wrap;
+    gap: var(--acme-spacing-md);
+  }
+}
+
+@media (768px <= width < 1024px) {
+  .acme-stack-bar {
+    display: inline-flex;
+    flex-direction: row;
+  }
+}
+```
+
+### Use the structures from code
+
+The build writes a typed helper for the structures, `refract/structures/layout.js` with its `.d.ts`, which returns the class and the attributes of a structure so markup does not spell them: `layout.columns.row()`, `layout.columns.col({ span: { base: 6, md: 4 } })`, `layout.stacks.bar()`, `layout.grids.cards()` and `layout.container({ variant: "prose" })`. The span, the offset and a variant are checked by your editor. (`@refract-theme` is the alias of the `refract/` folder the build writes, which [Getting started](../start/getting-started.md) sets up; without the alias, import it by its relative path.) [Helpers](../adapters/css/helpers.md#rule-helper-structure) says how to spread the result into markup.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: true,
+  layout: {
+    spacing: { sm: 8 },
+    columns: 12,
+    stacks: { bar: { direction: "row", gap: ref("layout.spacing.sm") } },
+    container: { base: "fluid", wide: { maxWidth: 1600 } },
+  },
+} satisfies RawThemeInput;
+```
+
+```ts
+import layout from "@refract-theme/structures/layout";
+
+export const col = layout.columns.col({ span: { base: 12, md: 6 } }); // { className: "acme-col", "data-acme-col-span": "12", … }
+export const bar = layout.stacks.bar(); // { className: "acme-stack-bar" }
+export const wide = layout.container({ variant: "wide" }); // { className: "acme-container", "data-acme-container-variant": "wide" }
+```
 
 <!-- level: team personas=3,4 -->
 ## Mixins
@@ -495,6 +685,37 @@ The rule for the compact values. The `--acme-density-…` lines are [mode switch
 ```
 
 Set `data-acme-density="compact"` on any element to use the compact values there. Under a mode or a brand a factor scale takes new factors (`scale: { md: 3 }`) or a new `base`, never a ratio, and never a new step.
+
+A length you write by hand takes a `modes` table too, on the length itself: write it as an object with `base`, and give a mode value a number, a reference, or an object with its own `base` and its own width (`at`). Two modes on one length nest as on [Modes](modes.md#combine-two-modes).
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  layout: {
+    spacing: { sm: { base: 8, modes: { density: { compact: 6 } } } },
+    // under compact: 16px, and 20px from md up
+    gutters: { page: { base: 24, modes: { density: { compact: { base: 16, at: { md: 20 } } } } } },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+[data-acme-density="compact"] {
+  --acme-spacing-sm: 6px;
+  --acme-gutter-page: 16px;
+  --acme-density-default: var(--_,);
+  --acme-density-compact: initial;
+  --acme-_pad-density-1: 0;
+}
+
+@media (width >= 768px) {
+  [data-acme-density="compact"] {
+    --acme-gutter-page: 20px;
+  }
+}
+```
 
 ### Give brands their own rhythm
 

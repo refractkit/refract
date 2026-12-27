@@ -62,6 +62,8 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `container`, `columns`, `at` on a token | [a container, column spans and tokens that follow the widths](#layout-and-tokens-at-a-width) | Generated |
 | the manifest | [the widths in a script](#the-widths-in-a-script-and-other-tools) | Advanced |
 
+**Also works here:** a breakpoint's name is a key wherever a width is read: `at` and `when` on a part, an axis value or a state ([Components](components.md)), `at` on a token ([Change a token at a width](#change-a-token-at-a-width)), the `md:` prefix of [`apply`](utilities.md), and the structures of [Layout](layout.md) (columns, stacks, grids and the container). The widths have no `$description`, no function and no `modes` of their own: they are numbers or length strings.
+
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
@@ -119,7 +121,7 @@ export default {
 
 <!-- diagram: breakpoints-containers -->
 
-A width with no name works too, for a rule that needs one odd width: `at: { "700px": { css: { … } } }` prints `@media (width >= 700px)`.
+A width with no name works too, for a rule that needs one odd width: `at: { "700px": { css: { … } } }` prints `@media (width >= 700px)`. The literal may be in `px`, `rem` or `em` (`"40em"`, and `"max-[30rem]"` in the short key), and `rem` and `em` count 16 px each, as in [a width as a length](#write-a-width-as-a-length-and-print-the-query-in-em). Two notes guard it. A literal that is the width of a breakpoint (`"768px"` with `md` at 768) says to write the name (`condition.literal-width-is-breakpoint`), and a literal of 0 as a minimum holds at every width, so the note says to write the declarations in `css` instead (`condition.literal-width-zero`).
 
 ### Change a rule below a width
 

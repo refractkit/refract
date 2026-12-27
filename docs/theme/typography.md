@@ -49,12 +49,20 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `modes: { density }` | [a size that changes by mode](#add-a-density-mode) | Advanced |
 | `brands` | [a brand with its own type](#give-brands-their-own-type) | Advanced |
 
+**Also works here:**
+
+- Functions ([Functions](../reference/functions.md)): [`multiply`](../reference/functions.md#multiply) and [`round`](../reference/functions.md#round) on a size, a line height or letter spacing; [`add`](../reference/functions.md#add) takes a length (`"2px"`) on a size or letter spacing, and a plain number on a line height; [`pow`](../reference/functions.md#pow) on a line height only ([a size worked out from another](#work-out-a-size-from-another)).
+- Forms of a value ([the list](anatomy.md#the-forms-of-a-value)): a light and dark pair (`[14, 18]`), ``tokens`calc(…)` ``, `{ var, fallback }` and `{ literal }` on a size, a line height or letter spacing.
+- Modes and widths: a [`modes` table](#add-a-density-mode) and an [`at` entry](breakpoints.md#change-a-token-at-a-width) on any token here.
+- [Mixins](#text-styles-you-reuse).
+- Notes: `$description` on a token, on `typography` and on `fontFaces` ([Add a note to a token](anatomy.md#add-a-note-to-a-token)).
+
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
 <!-- level: start personas=1 -->
 ## A font, sizes and weights
 
-Write a family and the sizes you use. A number is px, and a size prints in `rem`, so 16 px is `1rem` and a visitor's larger browser font still scales it. `base` is the size with no name: it prints as `--acme-text`. A weight is a number or a word (`normal`, `bold`, `lighter` or `bolder`: [Values](../reference/values.md#values-typography-fontWeight)). A line height is a number or `normal` ([Values](../reference/values.md#values-typography-lineHeight)). Letter spacing is a number of `em`. `textTransform` is a CSS word (`none`, `capitalize`, `uppercase`, `lowercase`, `full-width` or `full-size-kana`: [Values](../reference/values.md#values-typography-textTransform)). All print as written. Read them in your CSS: `font-family: var(--acme-font)`, `font-size: var(--acme-text-sm)`.
+Write a family and the sizes you use. A number is px, and a size prints in `rem`, so 16 px is `1rem` and a visitor's larger browser font still scales it. `base` is the size with no name: it prints as `--acme-text`. A weight is a number or a word (`normal`, `bold`, `lighter` or `bolder`: [Values](../reference/values.md#values-typography-fontWeight)), a line height is a number or `normal`, letter spacing is a number of `em`, and `textTransform` is a CSS word ([Values](../reference/values.md#values-typography-textTransform)). All print as written. Read them in your CSS: `font-family: var(--acme-font)`, `font-size: var(--acme-text-sm)`.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -95,6 +103,12 @@ export default {
   --acme-text-transform-caps: uppercase;
 }
 ```
+
+Also:
+
+- A line height may be a length (`"24px"`, `"1.5rem"`, `calc(…)`), and letter spacing a string in another unit (`"1px"`); both print as written ([Values](../reference/values.md#values-typography-lineHeight)). A size cannot be below 0 (`shape.out-of-range`); letter spacing can, as `tight` is here.
+- A family with a word that is not a plain name, such as a digit, needs quotes inside the string: `fontFamily: "'Source Sans 3', sans-serif"` (the first mistake below shows what the build says without them).
+- A number under 4 as the base of a size is nearly always a slip for rem: a number is px, so `fontSize: { base: 1.5 }` would print `0.0938rem`, and the build warns (`build.unit-small`) and asks if you meant `24`.
 
 ### Fonts you host
 
@@ -190,6 +204,57 @@ A face's path starts at the root (`/fonts/…`) or is a full URL; `fontsBase` in
 
 Two warnings guard the files. A family named in `fontFaces` that no `fontFamily` token names prints faces nothing uses (`value.face-unnamed`). A `fontWeight` of 700 on a family whose faces stop at 400 makes the browser invent a bold (`value.weight-outside-face`): give the face its range, or add the 700 file.
 
+### More about faces
+
+A family with no `fallback` may be written as the list itself, with no `faces` key. A face's `style` is `normal`, `italic` or `oblique` with an angle (`"oblique 10deg"`), and its `src` may be a `data:` URL for a font you embed (`data:font/woff2;base64,…`, the format read from the MIME type). `preload: true` also lists the face in the `fonts` of `refract/manifest.json`, for the `<link rel="preload">` your framework writes ([Load less: the fonts](../adapters/css/loading-less.md#rule-css-preload)).
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  typography: {
+    fontFamily: "Inter, system-ui, sans-serif",
+    fontFaces: {
+      Inter: [
+        { src: "/fonts/inter-400.woff2", weight: 400, preload: true },
+        { src: "/fonts/inter-400-italic.woff2", weight: 400, style: "italic" },
+        { src: "data:font/woff2;base64,d09GMgABAAAAAAAA", weight: 700 },
+      ],
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-font: Inter, system-ui, sans-serif;
+}
+```
+
+```css
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("data:font/woff2;base64,d09GMgABAAAAAAAA") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+```
+
 <!-- level: generated personas=2 -->
 ## A scale from one base
 
@@ -234,6 +299,7 @@ export default {
 Also:
 
 - A live scale: `fontSize: { base: 16, scale: "major-third", live: true }` prints every step as an expression over `--acme-text-ratio` and `--acme-text-px`, so setting them in CSS resizes the steps with no build (see [live](../start/glossary.md#rule-glossary-live)). A live scale may not have a `modes` table on a mode a visitor can flip, and it raises the browser floor the build reports to Chrome 125 and Firefox 118 (`round()`).
+- A live scale makes the tokens `--acme-text-ratio` and `--acme-text-px`, so no size of yours is named `ratio` or `px` ([the reserved words](anatomy.md#avoid-the-reserved-words) lists these and the names a scale step cannot take).
 
 > **Not built yet:** fluid sizes, `fluid: { to: "xl", base: 20 }` beside `base` and `scale`: the build warns and skips the key.
 
@@ -275,6 +341,10 @@ export default {
   --acme-text-hero: 4.5rem;
 }
 ```
+
+The `base` may be a reference, so one token seeds the scale: `fontSize: { base: ref("typography.fontSize.root"), root: 16, scale: "major-third" }` prints `--acme-text: var(--acme-text-root)`. It must be a number or a length: a text such as `"clamp(1rem, 2vw, 2rem)"` cannot grow a scale (`build.generator-invalid`: a scale grows from a number).
+
+A [mode](#add-a-density-mode) may change a step's value and the scale's `base` and `scale`, but never add a step the scale does not have (`build.token-mode-adds`: a mode never adds a token).
 
 <!-- level: team personas=3,4 -->
 ## Roles
@@ -331,6 +401,43 @@ Also:
 
 - A size at a width: put the width on the part that reads the size (`at: { md: { css: { fontSize: ref("typography.fontSize.xl") } } }`, see [Breakpoints](breakpoints.md)). A token's own `at` prints a media block for its variable too: `display: { base: ref("typography.fontSize.xl"), at: { md: ref("typography.fontSize.2xl") } }`.
 
+### Work out a size from another
+
+A size, a line height or letter spacing may be worked out from another token, so a change to the source follows. `multiply(source, factor)` and `add(source, amount)` print a `calc()` over the source's variable. What `add` takes follows the source: a length on a size or letter spacing (`"2px"`), a plain number on a line height (`0.1`). `round` works on all three, and `pow` on a line height only (all in [Functions](../reference/functions.md)).
+
+```ts theme
+import { add, multiply } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  typography: {
+    fontSize: {
+      base: 16,
+      scale: "major-third",
+      display: multiply("typography.fontSize.2xl", 1.5), // 1.5 times the 2xl step
+      snug: add("typography.fontSize.sm", "2px"), // 2px more than sm
+    },
+    lineHeight: { base: 1.5, loose: multiply("typography.lineHeight", 1.2) },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-text: 1rem;
+  --acme-text-xs: 0.625rem;
+  --acme-text-sm: 0.8125rem;
+  --acme-text-md: 1rem;
+  --acme-text-lg: 1.25rem;
+  --acme-text-xl: 1.5625rem;
+  --acme-text-2xl: 1.9375rem;
+  --acme-text-display: calc(var(--acme-text-2xl) * 1.5);
+  --acme-text-snug: calc(var(--acme-text-sm) + 0.125rem);
+  --acme-leading: 1.5;
+  --acme-leading-loose: calc(var(--acme-leading) * 1.2);
+}
+```
+
 <!-- level: team personas=3,4 -->
 ## Text styles you reuse
 
@@ -373,9 +480,68 @@ The two components print the styles they use:
 
 The markup is `<h1 class="acme-headline">` and `<p class="acme-intro">`. The mixins print nothing of their own; only the components that use them do. `intro` took the family from `body` and the larger size from `lead`.
 
-Also:
+A text style may be a group of styles, a name that holds several: `typography.mixins.heading.h1` and `.h2` are two mixins, used as `use: ["typography.mixins.heading.h1"]`. A style takes what a part takes beside `css`: `at` (a width), `states` (`hover`), `pseudo` (`before`), `apply` (utility words) and `use`. A note, `$description`, goes on a style that has settings, not on a group (the group's own `$description` is refused as an unknown key).
 
-- A text style that changes at a width: a mixin takes `when: [{ if: { at: "md" }, css: { … } }]`.
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  typography: {
+    fontSize: { base: 16, scale: "major-third" },
+    mixins: {
+      heading: {
+        h1: {
+          css: { fontSize: ref("typography.fontSize.2xl"), fontWeight: 700 },
+          at: { md: { css: { fontSize: ref("typography.fontSize.xl") } } },
+        },
+        h2: { css: { fontSize: ref("typography.fontSize.xl") } },
+      },
+      link: {
+        css: { textDecoration: "underline" },
+        states: { hover: { css: { textDecoration: "none" } } },
+        pseudo: { before: { css: { content: '"→ "' } } },
+      },
+    },
+  },
+  components: {
+    title: { use: ["typography.mixins.heading.h1"] },
+    anchor: { use: ["typography.mixins.link"] },
+  },
+} satisfies RawThemeInput;
+```
+
+The widths, the hover and the pseudo-element print in the rules of the parts that use the styles:
+
+```css output
+.acme-title {
+  font-size: var(--acme-text-2xl);
+  font-weight: 700;
+}
+
+.acme-anchor {
+  text-decoration: underline;
+}
+
+.acme-anchor::before {
+  content: "→ ";
+}
+
+@media (width >= 768px) {
+  .acme-title {
+    font-size: var(--acme-text-xl);
+  }
+}
+
+@media (hover: hover) {
+  .acme-anchor:where(:hover) {
+    text-decoration: none;
+  }
+}
+```
+
+A style used by a part may also change at a width through `when: [{ if: { at: "md" }, css: { … } }]`. A mode condition in a style (`if: { mode: … }`) is not built yet: the build skips the entry and warns (`build.not-yet`), so put the mode entry on the part that uses the style.
 
 <!-- level: advanced personas=5,6 -->
 ## Units, modes and brands
@@ -455,6 +621,40 @@ The rule for the compact values. The `--acme-density-…` lines are [mode switch
 
 Set `data-acme-density="compact"` on any element to use the compact values there.
 
+A size you write by hand takes a `modes` table too, on the size itself, with the value of each mode value. Write the size as an object with `base`, and give a mode value a number, a reference, or an object with its own `base` and its own width (`at`). Two modes on one size nest as on [Modes](modes.md#combine-two-modes). The table may change a size the theme has; a size it does not have is an error (`build.token-mode-adds`).
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  typography: {
+    fontSize: {
+      base: 16,
+      title: { base: 24, modes: { density: { compact: 20 } } },
+      // under compact: 11px, and 12px from md up
+      caption: { base: 12, modes: { density: { compact: { base: 11, at: { md: 12 } } } } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+[data-acme-density="compact"] {
+  --acme-text-title: 1.25rem;
+  --acme-text-caption: 0.6875rem;
+  --acme-density-default: var(--_,);
+  --acme-density-compact: initial;
+  --acme-_pad-density-1: 0;
+}
+
+@media (width >= 768px) {
+  [data-acme-density="compact"] {
+    --acme-text-caption: 0.75rem;
+  }
+}
+```
+
 Also:
 
 - A single size on a mode of its own: `control: { base: ref("typography.fontSize.md"), modes: { size: { sm: ref("typography.fontSize.sm"), lg: ref("typography.fontSize.lg") } } }` (the mode `size` is registered in `modes`, with `default: "md"`).
@@ -506,6 +706,18 @@ Moving from a design tool or another system? [DTCG import and export](../adapter
 ## Common mistakes
 
 The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
+
+### A family that needs quotes
+
+```ts theme fails
+export default {
+  typography: { fontFamily: "Source Sans 3, sans-serif" },
+};
+```
+
+```txt
+theme.ts: error[shape.out-of-range] typography.fontFamily: the family "Source Sans 3" has "3", which is not an identifier, so it needs quotes; write "'Source Sans 3'" in quotes
+```
 
 ### A ratio that is not a name
 
