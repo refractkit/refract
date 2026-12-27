@@ -30,7 +30,7 @@ It prints `theme.json` in the folder of the build (`refract/`). A second JSON in
 ## What is in it
 
 <a id="rule-json-keys"></a>
-One object with up to seven keys (`fonts` is there only when the theme has font faces), in this order:
+One object with up to seven keys (`fonts` is there only when the theme has font faces). The picture shows the five main ones; the table lists all of them, in this order:
 
 <!-- diagram: json-shape -->
 
