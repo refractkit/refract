@@ -98,7 +98,7 @@ so the same model. A child theme imports to the child, with its `extends` and it
 <a id="rule-import-no-profile"></a>
 A file without the profile, from any DTCG producer, imports as tokens only. Each resolver modifier becomes a registry
 mode and its contexts become the tokens' `modes` values. Composites become foundation mixins. Values are literals: no
-generator or derivation is guessed. The modifier `brand` of a plain export of a theme with brands is no mode: its `default` context is the base values and each other context is a brand, written under `brands` with only the values it changes. A token with no `$type` takes the nearest group's, and a colour with no `alpha` is opaque.
+generator or derivation is guessed. The modifier `brand` of a plain export of a theme with brands is no mode: its `default` context is the base values and each other context is a brand, written under `brands` with only the values it changes. Brands keep the resolver's order; one note names the brands read, and a brand the files give no value for (its dark value of a pair is not in a plain export) is left out and named. A token with no `$type` takes the nearest group's, and a colour with no `alpha` is opaque.
 The plain default export imports this way.
 
 <a id="rule-import-hints"></a>

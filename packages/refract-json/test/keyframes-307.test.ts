@@ -13,3 +13,12 @@ it("carries the transform string as { css }, with no unknowable warning, in JSON
   expect(t.value[0]).toEqual({ selector: "from", declarations: [{ transform: { css: "rotate(0deg)" }, opacity: 0 }] });
   expect(t.value[1].declarations[0]).toEqual({ transform: { css: "rotate(45deg)" }, color: expect.objectContaining({ hex: "#112233" }) });
 });
+
+it("an alias of the keyframes and an animation that plays them carry the frames, with no warning", async () => {
+  const kf = { from: { transform: "rotate(0deg)" }, to: { transform: "rotate(45deg)" } };
+  const theme = { format: 2, animation: { keyframes: { spin: kf, again: { ref: "animation.keyframes.spin" } }, animations: { go: { keyframes: { ref: "animation.keyframes.spin" }, duration: 200 } } } };
+  const r = await build(theme as never, { prefix: "ft", adapters: ["json"] } as never, { adapters: { json } } as never);
+  expect(r.messages.map((m) => m.code)).not.toContain("adapter.unknowable");
+  const tokens = JSON.parse((r.outputs as Record<string, Record<string, string>>)["json"]!["theme.json"]!).tokens;
+  for (const k of ["animation.keyframes.again", "animation.animations.go"]) expect(JSON.stringify(tokens[k])).toContain("rotate(45deg)");
+});

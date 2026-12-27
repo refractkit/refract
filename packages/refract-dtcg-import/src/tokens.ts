@@ -446,7 +446,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
   for (const c of combos) (combosOf.get(c.tok.path) ?? combosOf.set(c.tok.path, []).get(c.tok.path)!).push(c);
   const drop = (path: string, mode: string, ctx: string, tok: Tok): void => void ((((dropped.get(path) ?? dropped.set(path, {}).get(path)!)[mode] ??= {}) as Json)[ctx] = tok.token["$value"]);
   const extra: [string, unknown][] = [];
-  const brandCells: { ctx: string; address: string; value: unknown }[] = []; // a brand's value for a token (a brand set of a plain export)
+  const brandCells: { ctx: string; address: string; value: unknown; path?: string }[] = []; // a brand's value for a token (a brand set of a plain export)
 
   /** A literal colour inside a shadow or a gradient is a colour token in Refract (a structured field holds a reference): one token per field, with the cells' colours as its modes. */
   const lift = (p: Placed, value: unknown, cells: { mode: string; ctx: string; value: unknown }[]): unknown => {
@@ -520,11 +520,14 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
       }
       // the cells are compared before a colour is lifted, and a lifted colour takes the cells' colours as its own modes
       const brandMode = new Set(mods.filter((m) => m.brands !== undefined).map((m) => m.mode));
-      for (const c of cells) if (brandMode.has(c.mode) && !same(c.value, value)) brandCells.push({ ctx: c.ctx, address: p.address, value: c.value });
-      const differing = cells.filter((c) => !brandMode.has(c.mode) && !same(c.value, value));
+      const differing = cells.filter((c) => !same(c.value, value));
       value = lift(p, value, differing);
       const tables: Json = {};
-      for (const c of differing) if (!same(c.value, value)) ((tables[c.mode] ??= {}) as Json)[c.ctx] = c.value;
+      for (const c of differing) {
+        if (same(c.value, value)) continue;
+        if (brandMode.has(c.mode)) brandCells.push({ ctx: c.ctx, address: p.address, value: c.value, path });
+        else ((tables[c.mode] ??= {}) as Json)[c.ctx] = c.value;
+      }
       for (const c of combosOf.get(path) ?? []) {
         const cellOk = { value: true };
         const cellType = c.tok.type ?? t.type!;
@@ -570,10 +573,28 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     put(raw, e.address, e.value);
   }
   for (const [address, value] of extra) put(raw, address, value);
-  if (brandCells.length > 0) {
+  // the brand set of a plain export: every non-default context is a brand, in the resolver's order (empty when it changes nothing the export carries); a colour lifted out of a shadow takes its brand values the same way
+  const brandMods = mods.filter((m) => m.brands !== undefined);
+  if (brandMods.length > 0) {
+    const modeOf = new Set(brandMods.map((m) => m.mode));
+    for (const [address, value] of extra) {
+      const table = isObj(value) && isObj(value["modes"]) ? (value["modes"] as Json) : undefined;
+      if (table === undefined) continue;
+      for (const m of modeOf) for (const [ctx, v] of Object.entries((table[m] ?? {}) as Json)) brandCells.push({ ctx, address, value: v });
+      for (const m of modeOf) delete table[m];
+      if (Object.keys(table).length === 0) delete (value as Json)["modes"];
+    }
     const brands: Json = {};
+    const all: string[] = [];
+    for (const m of brandMods) for (const c of m.contexts) if (c.name !== m.def) { brands[c.key] = {}; all.push(c.key); }
     for (const c of brandCells) put((brands[c.ctx] ??= {}) as Json, c.address, c.value);
-    raw["brands"] = brands;
+    const empty = all.filter((k) => Object.keys(brands[k] as Json).length === 0);
+    for (const k of empty) delete brands[k]; // the model refuses an empty brand
+    if (Object.keys(brands).length > 0) raw["brands"] = brands;
+    note("import.brands", "the modifier `brand` of a plain export is the brand set: its `default` context is the base values and each other context is a brand, written under `brands` with the values it changes", empty.length > 0 ? `${empty.join(", ")} change${empty.length === 1 ? "s" : ""} no value the export carries (a brand's dark value of a pair is not in the files), so ${empty.length === 1 ? "it is" : "they are"} not written: add the brand's values in the raw theme` : "nothing to do", `brands read: ${Object.keys(brands).join(", ") || "none"}${empty.length > 0 ? `; left out, no values: ${empty.join(", ")}` : ""}`);
+    const modal = new Set<string>();
+    for (const c of brandCells) if (c.path !== undefined && (cellsOf.get(c.path) ?? []).some((x) => !modeOf.has(x.mode))) modal.add(`${c.path} (brand ${c.ctx})`);
+    for (const item of modal) note("import.brand-modes", "a brand sets a token that also has a value in a mode, and a plain export has no brand value for that mode (the brand's own dark value of a pair is not in the files)", "write the brand's value for the mode in the raw theme", item);
   }
   const kept: Json = {};
   for (const [path, u] of unplaced) {

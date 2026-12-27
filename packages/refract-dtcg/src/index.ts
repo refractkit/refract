@@ -619,18 +619,19 @@ export const dtcg = defineAdapter({
     for (const e of entries) {
       const why = left.get(e.path);
       if (why === undefined) continue;
+      const viaLeft = reads(e.path).find((p) => left.has(p));
       const fix = why.startsWith("reads ") ? `it reads ${why.slice(6)}, which is left out too; fix that token and this one prints` : why.startsWith("invalid ") ? `its value is not valid for the DTCG type ${why.slice(8)} (px and rem dimensions only, a colour object not a keyword, a weight from DTCG's list, a cubic-bezier with x in 0 to 1); write a value DTCG accepts` : (FIXES(withProfile)[why] ?? "nothing to do");
-      ctx.report({ code: "dtcg.left-out", path: e.source, level: "note", problem: `${e.path} is left out of the DTCG token files (${why})`, fix });
+      ctx.report({ code: "dtcg.left-out", path: e.source, level: "note", problem: `${e.path} is left out of the DTCG token files (${why}${why === "no $type" && viaLeft !== undefined ? `; it reads ${viaLeft}, which is left out too` : ""})`, fix });
     }
     // a composite that has its shape and cannot be written counts as a token left out; a near one is said once, with what it lacks
     for (const c of composites.left) ctx.report({ code: "dtcg.left-out", path: c.path, level: "note", problem: `${c.path} is left out of the DTCG token files (${c.why})`, fix: c.fix });
     for (const c of composites.near) ctx.report({ code: "dtcg.near-composite", path: c.path, level: "note", problem: `${c.path} sets part of a ${c.type} and lacks ${c.missing.join(", ")}, so it is not exported as one`, fix: `set ${c.missing.join(", ")} to export it as a DTCG ${c.type}` });
-    // plain DTCG 2025.10's gradient is its stops only: the angle (and a radial's shape and position) ride in the profile, so a plain file says once per token what it does not carry
+    // plain DTCG 2025.10's gradient is its stops only: the type, angle, shape and position ride in the profile, so a plain file says once per token what it does not carry
     if (!withProfile)
       for (const e of printed) {
         if (e.kind !== "gradient") continue;
         const dropped = new Set<string>();
-        for (const c of [base.get(e.path), ...(single.get(e.path)?.values() ?? [])]) for (const k of ["angle", "shape", "position"]) if (c?.profile?.[k] !== undefined) dropped.add(k);
+        for (const c of [base.get(e.path), ...(single.get(e.path)?.values() ?? [])]) for (const k of ["type", "angle", "shape", "position"]) if (c?.profile?.[k] !== undefined && !(k === "type" && c.profile[k] === "linear")) dropped.add(k);
         if (dropped.size > 0) ctx.report({ code: "dtcg.field-dropped", path: e.source, level: "note", problem: `${e.path} is a gradient with ${[...dropped].join(", ")}, which DTCG 2025.10's gradient (stops only) cannot carry: the plain file holds its stops`, fix: "export with `profile: true` so the profile carries it, or leave it if the stops are enough" });
       }
     const total = left.size + composites.left.length;

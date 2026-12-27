@@ -22,6 +22,21 @@ describe("a gradient's angle", () => {
   });
 });
 
+describe("a radial gradient's type (F5)", () => {
+  it("is named in the note", async () => {
+    const t = { ...theme, effects: { gradient: { rad: { type: "radial", stops: [{ color: { ref: "colors.a" }, position: 0 }, { color: { ref: "colors.b" }, position: 1 }] } } } };
+    const r = await build(t as never, { prefix: "df", adapters: [{ use: "dtcg" }] } as never, { adapters: { dtcg } } as never);
+    const n = r.messages.filter((m) => m.code === "dtcg.field-dropped");
+    expect(n).toHaveLength(1);
+    expect(n[0]!.problem).toContain("type");
+  });
+  it("an animation that reads the left-out keyframes says so", async () => {
+    const kf = { from: { transform: "rotate(0deg)" }, to: { transform: "rotate(45deg)" } };
+    const r = await build({ format: 2, animation: { keyframes: { spin: kf }, animations: { go: { keyframes: { ref: "animation.keyframes.spin" }, duration: 200 } } } } as never, { prefix: "df", adapters: ["dtcg"] } as never, { adapters: { dtcg } } as never);
+    expect(r.messages.find((m) => m.code === "dtcg.left-out" && m.path === "animation.animations.go")!.problem).toContain("reads animation.keyframes.spin");
+  });
+});
+
 describe("keyframes with a CSS string (item 1)", () => {
   it("are left out with the usual notes and no unknowable warning", async () => {
     const r = await build({ format: 2, animation: { keyframes: { spin: { from: { transform: "rotate(0deg)" }, to: { transform: "rotate(45deg)" } } } } } as never, { prefix: "df", adapters: ["dtcg"] } as never, { adapters: { dtcg } } as never);

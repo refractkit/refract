@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 301 codes: 229 of the core and 72 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 303 codes: 229 of the core and 74 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and only of those: an error stays an error, and the codes marked † and the codes of the packages (`css`, `dtcg`, `import`, `migrate`) are refused there today.
 
@@ -57,7 +57,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | [cli](#cli-the-command-line) | The command line | 21 |
 | [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 4 |
 | [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 8 |
-| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 39 |
+| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 41 |
 | [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 21 |
 
 ## shape: The form of a key or a value
@@ -367,7 +367,7 @@ Printed by `@refractkit/dtcg`. `messages` in the config cannot set these codes t
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
 | <a id="dtcg.combination"></a>`dtcg.combination` | note | a token has a value for a combination of modes that a resolver reader does not see | export with `profile: true` so a profile reader restores it, or read it from the raw theme | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
-| <a id="dtcg.field-dropped"></a>`dtcg.field-dropped` | note | a plain DTCG file leaves out a field its type cannot carry (a gradient's angle, shape or position) | export with `profile: true` so the profile carries it, or leave it if the stops are enough | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
+| <a id="dtcg.field-dropped"></a>`dtcg.field-dropped` | note | a plain DTCG file leaves out a field its type cannot carry (a gradient's type, angle, shape or position) | export with `profile: true` so the profile carries it, or leave it if the stops are enough | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
 | <a id="dtcg.left-out"></a>`dtcg.left-out` | note | a token has no DTCG form and is left out of the token files | nothing to do; the message names the reason and the fix per token | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
 | <a id="dtcg.left-out-count"></a>`dtcg.left-out-count` | note | the total of the tokens left out of the files (each is listed as `dtcg.left-out`) | nothing to do | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
 | <a id="dtcg.near-composite"></a>`dtcg.near-composite` | note | a token sets part of a composite (a shadow, a border) and lacks a member, so it is not exported as one | set the missing members to export it as a DTCG composite | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
@@ -387,6 +387,8 @@ Printed by `@refractkit/dtcg-import` and by the command `refract import`. `messa
 | <a id="import.bad-file"></a>`import.bad-file` | error | a file is not a JSON object | pass a DTCG document: an object of groups and tokens | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.bad-json"></a>`import.bad-json` | error | a token file is not valid JSON | fix the JSON syntax at the place the message names | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.bad-path"></a>`import.bad-path` | error | a file or the profile names a path through `__proto__`, `constructor` or `prototype` | remove the key; the file was not written by Refract's exporter, or was edited | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.brand-modes"></a>`import.brand-modes` | note | a brand sets a token that also has a mode value, and a plain export has no brand value for that mode | write the brand's value for the mode in the raw theme | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.brands"></a>`import.brands` | note | the brands a plain export's `brand` modifier holds were read as `brands` of the raw theme | nothing to do; a brand the files give no value for is left out (the model refuses an empty brand), add its values in the raw theme | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.colour-lifted"></a>`import.colour-lifted` | note | a colour inside a shadow or gradient is written as a colour token | name the colour as its own token in the source to choose where it goes | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.composite-modes"></a>`import.composite-modes` | warning | a composite has a different value in a mode, which a mixin cannot hold | write the mixin's fields as tokens that have modes | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.context-only"></a>`import.context-only` | note | a token exists only in a context that is not the default, so it is the base | add it to the default context or a set | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |

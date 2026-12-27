@@ -437,14 +437,14 @@ const readJson = (file: string): Record<string, unknown> | undefined => {
     return undefined;
   }
 };
-/** A build that names instances (`--only`, `export dtcg`) prints some of the CSS only, so its `diagnostics.json` has no `size` (or a part of it): it keeps the `size` the folder already holds, as a full build's file is, so the next `build --check` sees the same bytes. */
+/** A build that names instances (`--only`, `export dtcg`) sizes the CSS of those instances only, so a `size` it wrote would differ from a full build's: it keeps the `size` the folder's `diagnostics.json` holds, whole (none when the file has none), so the next `build --check` sees the same bytes. With no file in the folder yet, its own stays. */
 function keepSize(dir: string, files: Record<string, string | Uint8Array>): void {
   const text = files["diagnostics.json"];
   if (typeof text !== "string") return;
-  const doc = JSON.parse(text) as Record<string, unknown>;
-  if ("size" in doc) return;
   const disk = readJson(join(dir, "diagnostics.json"));
-  if (disk?.["size"] !== undefined) files["diagnostics.json"] = `${JSON.stringify({ ...doc, size: disk["size"] }, null, 2)}\n`;
+  if (disk === undefined) return;
+  const { size: _own, ...doc } = JSON.parse(text) as Record<string, unknown>;
+  files["diagnostics.json"] = `${JSON.stringify({ ...doc, ...(disk["size"] !== undefined && { size: disk["size"] }) }, null, 2)}\n`;
 }
 /** The file a build keeps in its folder: the paths it wrote, one a line (Q990). */
 const LEDGER = ".refract-files";

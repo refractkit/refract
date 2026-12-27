@@ -37,7 +37,7 @@ const run = async (cwd: string, ...argv: string[]) => {
   return { code, out, err };
 };
 const THEME = { format: 2, colors: { ink: "#111111", brand: "#4c6ef5" }, layout: { spacing: { base: 4, scale: { md: 4 } } } };
-const WITH_BRANDS = { ...THEME, brands: { acme: { colors: { brand: "#d6336c" } }, zed: { colors: { brand: "#2b8a3e" } } } };
+const WITH_BRANDS = { ...THEME, brands: { zed: { colors: { brand: "#2b8a3e" } }, acme: { colors: { brand: "#d6336c" } } } };
 const files = (theme: object, dtcg: object = {}): Record<string, string> => ({ "refract.config.json": JSON.stringify({ adapters: ["css", { use: "dtcg", ...dtcg }], themes: [{ name: "main", theme: "./base.json" }] }), "base.json": JSON.stringify(theme) });
 
 describe("build, export dtcg, build --check (item 3)", () => {
@@ -65,12 +65,52 @@ describe("export dtcg (plain) of a theme with brands, import, build (item 4)", (
     expect(imp.err + imp.out).not.toContain("name.reserved");
     expect(imp.code).toBe(0);
     const raw = JSON.parse(readFileSync(join(dir, "imported.json"), "utf8")) as { brands?: Record<string, unknown>; modes?: Record<string, unknown> };
-    expect(Object.keys(raw.brands ?? {}).sort()).toEqual(["acme", "zed"]);
+    expect(Object.keys(raw.brands ?? {})).toEqual(["zed", "acme"]); // the resolver's order, not sorted
     expect(raw.modes?.["brand_"]).toBeUndefined();
     expect(JSON.stringify(raw.brands)).toContain("#d6336c");
     const dir2 = project({ "refract.config.json": JSON.stringify({ adapters: ["css"], themes: [{ name: "main", theme: "./imported.json" }] }), "imported.json": JSON.stringify(raw) });
     const b = await run(dir2, "build", "--json");
     expect(JSON.parse(b.out).messages.filter((m: { level: string }) => m.level === "error")).toEqual([]);
     expect(b.code).toBe(0);
+  });
+});
+
+describe("review fixes (step 307)", () => {
+  const back = async (theme: object, modes = false) => {
+    const dir = project(files(theme));
+    expect((await run(dir, "export", "dtcg")).code).toBe(0);
+    const imp = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "imported.json");
+    const raw = JSON.parse(readFileSync(join(dir, "imported.json"), "utf8")) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    void modes;
+    return { imp, raw, dir };
+  };
+  it("F1: a brand's shadow with a derived colour imports, and builds", async () => {
+    const theme = { format: 2, colors: { ink: "#111111", glow: "#4c6ef5" }, effects: { shadow: { card: { offsetY: 2, blur: 4, color: { ref: "colors.ink" } } } }, brands: { acme: { colors: { glow: "#d6336c" }, effects: { shadow: { card: { offsetY: 2, blur: 4, color: { ref: "colors.glow", modifiers: [{ alpha: 0.5 }] } } } } } } };
+    const { imp, raw, dir } = await back(theme);
+    expect(imp.err + imp.out).not.toContain("shape.wrong-form");
+    expect(imp.code).toBe(0);
+    expect(Object.keys(raw.brands)).toEqual(["acme"]);
+    const dir2 = project({ "refract.config.json": JSON.stringify({ adapters: ["css"], themes: [{ name: "main", theme: "./imported.json" }] }), "imported.json": readFileSync(join(dir, "imported.json"), "utf8") });
+    const b = await run(dir2, "build", "--json");
+    expect(JSON.parse(b.out).messages.filter((m: { level: string }) => m.level === "error")).toEqual([]);
+  });
+  it("F3: the import names the brands read and the one the files give no value for (an empty brand is no brand)", async () => {
+    const theme = { format: 2, modes: { theme: ["light", "dark"] }, colors: { ink: "#111111", brand: { base: "#4c6ef5", modes: { theme: { dark: "#99aaff" } } } }, brands: { acme: { colors: { brand: ["#d6336c", "#ff88aa"] } }, quiet: { colors: { brand: ["#4c6ef5", "#bbccff"] } } } };
+    const { imp, raw } = await back(theme);
+    expect(Object.keys(raw.brands)).toEqual(["acme"]);
+    expect(imp.err + imp.out).toContain("left out, no values: quiet");
+    expect(imp.err + imp.out).toContain("import.brands");
+    expect(imp.err + imp.out).toContain("import.brand-modes"); // acme sets a token that has a dark value the files do not give the brand
+  });
+});
+
+describe("export dtcg with two CSS instances (F6)", () => {
+  it("--only css2 then build --check exits 0", async () => {
+    const dir = project({ "refract.config.json": JSON.stringify({ adapters: ["css", { use: "css", name: "css2" }, "dtcg"], themes: [{ name: "main", theme: "./base.json" }] }), "base.json": JSON.stringify(THEME) });
+    expect((await run(dir, "build")).code).toBe(0);
+    expect((await run(dir, "build", "--only", "css2")).code).toBe(0);
+    const c = await run(dir, "build", "--check");
+    expect(c.err + c.out).not.toContain("diagnostics.json");
+    expect(c.code).toBe(0);
   });
 });

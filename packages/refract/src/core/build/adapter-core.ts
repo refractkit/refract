@@ -31,12 +31,15 @@ export function walkExpr(e: Expr, visit: Visitor): void {
   else if (e.kind === "var" && e.fallback) walkExpr(e.fallback, visit);
 }
 
-const hasCss = (v: unknown): boolean => (v !== null && typeof v === "object" ? (v as { kind?: unknown }).kind === "css" || Object.values(v).some(hasCss) : false);
+/** CSS text anywhere in a computed value, but under a node holding both a `selector` and `declarations` (a block of frames: data an adapter carries as written, the corpus animation/05). */
+const hasCss = (v: unknown): boolean => {
+  if (v === null || typeof v !== "object") return false;
+  const o = v as Record<string, unknown>;
+  if ("selector" in o && "declarations" in o) return false;
+  return o["kind"] === "css" || Object.values(o).some(hasCss);
+};
 const EASING = /^(?:ease|ease-in|ease-out|ease-in-out|linear|step-start|step-end|(?:cubic-bezier|steps|linear)\(.*\))$/;
 const round4 = (n: number): number => Math.round(n * 1e4) / 1e4 || n;
-
-/** A value of layers that each name a selector and hold declarations (the corpus animation/05: frames travel as data). */
-const selectorBlock = (e: Expr): boolean => e.kind === "struct" && e.layers.length > 0 && e.layers.every((l) => l["selector"] !== undefined);
 
 /**
  * What an adapter is given as a token's value (Q748, Q750): the computed value with its unit (a length in its slot's unit, a time in ms), an easing the easing kind parses as an
@@ -48,8 +51,7 @@ function shaped(t: Token, c: Computed | undefined, css: boolean, rootSize: numbe
   if (v.kind === "length" && t.unit === "rem" && v.unit === "px" && (v as { from?: string }).from !== "literal") return { kind: "length", value: round4((v.value as number) / rootSize), unit: "rem" };
   if (v.kind === "number" && t.kind === "time") return { kind: "time", value: v.value as number, unit: "ms" } as EntryValue;
   if (t.kind === "easing" && (v.kind === "css" || v.kind === "string") && EASING.test(String(v.text ?? v.value).trim())) return { kind: "easing", value: String(v.text ?? v.value).trim() } as EntryValue;
-  // a block of declarations under selectors (`{ selector, declarations }` layers) is data an adapter carries as written, css text in it included (ADR 0008 d1): it is not unknowable
-  return !css && !selectorBlock(t.value) && hasCss(c) ? undefined : c;
+  return !css && hasCss(c) ? undefined : c;
 }
 
 const valuesOfMode = (context: Context, m: string): readonly (string | boolean)[] => {
