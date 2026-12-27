@@ -44,8 +44,13 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints.
 | `extends` and one value | [a theme that changes one value of another](#change-a-value-of-another-theme) | Start |
 | `extends: "./parent.json"`, `extends: "@acme/ds/raw"` | [a parent named by a path or a package](#name-the-parent-by-path-or-package), the only form a JSON theme has | Start |
 | a new colour, a new component | [something of your own on top of the parent](#add-something-of-your-own) | Start |
-| `$new: true`, `null`, `remove: true`, `$replace: true` | [what a child adds on purpose, takes away or replaces whole](#add-remove-and-replace) | Start |
+| `$new: true` | [an addition marked on purpose](#say-what-is-new) | Start |
+| `null` on a token, a declaration or a state | [something taken away](#take-something-away) | Start |
+| `remove: true` on a `when` entry | [one rule taken away](#remove-one-when-entry) | Start |
+| `null` on a component, part, axis or axis value | [a whole node taken away, and the rules that read it](#remove-a-component-part-axis-or-value) | Start |
+| `$replace: true` | [a node replaced whole](#replace-a-part-whole) | Start |
 | a bare seed | [a palette or a scale made again](#new-seeds-in-a-child) | Generated |
+| `harmony: "triadic"`, `ladder: null` | [a harmony changed, a ladder taken away](#change-a-ladder-or-a-harmony) | Generated |
 | `extends` a system's `./raw` | [an app over a published system](#an-app-over-a-published-system) | Team |
 | the merge rules | [what merges, what is replaced, what a child hides](#what-the-merge-does) | Advanced |
 | a `route` in the config | [what a scoped child may change](#what-a-scoped-child-may-change) | Advanced |
@@ -182,7 +187,7 @@ export default {
 
 ### Take something away
 
-`null` removes a token or one declaration, and `remove: true` removes one member of a [state](states.md) that has several. Here the child drops a colour, the button's `textTransform`, and the `data-loading` way of being busy. `aria-busy` stays.
+`null` removes a token, a declaration or a [state of your own](states.md#states-of-your-own), and `remove: true` removes one member of a state that has several. Here the child drops a colour, the button's `textTransform`, and the `data-loading` way of being busy. `aria-busy` stays.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -218,11 +223,117 @@ export default {
 }
 ```
 
-Removing something that another rule still reads is an error that names the reader, because the reader would have nothing to print. The child must change or remove the reader too (the first mistake below).
+Removing a token that another rule still reads is an error that names the reader, because the reader would have nothing to print. The child must change or remove the reader too ([the first mistake below](#removing-a-token-another-rule-reads)).
+
+### Remove one `when` entry
+
+A `when` entry is found by its condition: `{ if, remove: true }` removes the entry with that `if` and leaves the others (the state names are in [Values](../reference/values.md#values-states-as)). Here the rule for a busy button that is also hovered goes, and the entry for busy or hovered stays.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
+
+const parent = {
+  colors: { brand: "#6d28d9", white: "#ffffff" },
+  states: { busy: [{ aria: "busy" }] },
+  components: {
+    button: {
+      css: { background: ref("colors.brand"), color: ref("colors.white") },
+      states: { hover: { css: { opacity: 0.9 } } },
+      when: [
+        { if: { state: ["busy", "hover"] }, css: { cursor: "wait" } },
+        { if: { state: { any: ["busy", "hover"] } }, css: { fontWeight: 600 } },
+      ],
+    },
+  },
+} satisfies RawThemeInput;
+
+export default {
+  extends: parent,
+  components: { button: { when: [{ if: { state: ["busy", "hover"] }, remove: true }] } },
+} satisfies RawThemePartialInput;
+```
+
+The `cursor: wait` rule is gone, and the one for busy or hovered prints:
+
+```css output
+@media (hover: hover) {
+  .acme-button:where(:hover) {
+    opacity: 0.9;
+  }
+}
+
+@media (hover: hover) {
+  .acme-button:where(:hover) {
+    font-weight: 600;
+  }
+}
+
+.acme-button:where([aria-busy="true"]) {
+  font-weight: 600;
+}
+```
+
+### Remove a component, part, axis or value
+
+`null` also removes whole nodes of a component: the component, a part (the root too), an axis, an axis value, and a breakpoint's block in `at` (`at: { md: null }`). Here the badge goes, and the button loses its `icon` part, its `tone` axis and its large size. The rules that read what was removed are dropped with a note, not an error: the `busy` block of the button's root and its `when` entry that read the `tone` axis. The build names each one.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
+
+const parent = {
+  colors: { brand: "#6d28d9", white: "#ffffff" },
+  states: { busy: [{ aria: "busy" }] },
+  components: {
+    badge: { css: { background: ref("colors.brand") } },
+    button: {
+      axes: {
+        tone: { plain: { css: { background: ref("colors.white") } }, brand: { css: { background: ref("colors.brand") } } },
+        size: { sm: { css: { fontSize: 12 } }, lg: { css: { fontSize: 18 } } },
+      },
+      parts: {
+        root: {
+          css: { color: ref("colors.white") },
+          states: { busy: { css: { cursor: "progress" } } },
+          when: [{ if: { axis: { tone: "brand" } }, css: { fontWeight: 600 } }],
+        },
+        icon: { css: { marginInlineEnd: 4 } },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+
+export default {
+  extends: parent,
+  // the busy state goes with the badge, the tone axis, the large size and the icon
+  states: { busy: null },
+  components: { badge: null, button: { axes: { tone: null, size: { lg: null } }, parts: { icon: null } } },
+} satisfies RawThemePartialInput;
+```
+
+```txt
+note[merge.removed-condition] components.button.parts.root.states.busy: this state block read the state "busy", which the child removes, so it is dropped; keep the state in the child, or write the block again for another state
+note[merge.removed-condition] components.button.parts.root.when[0]: this entry read the axis tone, which the child removes, so it is dropped; keep the axis value in the child, or write the entry again for another axis value
+```
+
+The button keeps its root and the small size, which is now the default:
+
+```css output
+.acme-button {
+  color: var(--acme-color-white);
+}
+
+.acme-button:where(:not([data-acme-button-size]), [data-acme-button-size="sm"]) {
+  font-size: 0.75rem;
+}
+```
+
+What `null` does not remove is a block that groups or styles one thing: the `states`, `pseudo` and `at` groups of a part, a state's block and a pseudo-element's block. `states: null`, `states: { hover: null }`, `pseudo: { before: null }` and `at: null` are `shape.wrong-form`. Write the declarations to change, or replace the node whole (the next section). A rule in another component that reads a part you removed (`has: { part: "button.icon" }`) stops the build with `build.part-unknown`: change that rule in the child too.
 
 ### Replace a part whole
 
-A child merges into its parent's component, so it can change the button but not drop a part or an axis. `$replace: true` on a node replaces the parent's node instead. The child's button below has one part, `root`: the parent's `icon` part and `tone` axis are gone, so no rule and no attribute is printed for them.
+A child merges into its parent's component, so it can change the button and, with `null` above, drop a part or an axis. `$replace: true` on a node replaces the parent's node instead: write the whole node again and nothing of the parent's stays. The child's button below has one part, `root`: the parent's `icon` part and `tone` axis are gone, so no rule and no attribute is printed for them.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -340,6 +451,66 @@ export default {
   --acme-spacing-sm: 10px;
   --acme-spacing-md: 20px;
   --acme-spacing-lg: 30px;
+}
+```
+
+### Change a ladder or a harmony
+
+A child may change what a colour makes beside its seed. `harmony` written again with another scheme (`harmony: "triadic"`) or with names (`harmony: { triadic: ["plum", "gold"] }`) replaces the parent's: the palettes of the old scheme are gone and the new ones are made from the same colour. `harmony: null` takes the related palettes away and keeps the colour. `ladder: null` takes the ladder away. The schemes ([Values](../reference/values.md#values-colors-harmony)) and the names are the ones on [Colors](colors.md#related-hues).
+
+```ts theme
+import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
+
+const parent = {
+  colors: { brand: { base: "#0d9488", harmony: "complement" } },
+} satisfies RawThemeInput;
+
+export default {
+  extends: parent,
+  // three colours, named by the child, instead of one complement
+  colors: { brand: { harmony: { triadic: ["plum", "gold"] } } },
+} satisfies RawThemePartialInput;
+```
+
+```css output
+:root {
+  --acme-color-brand: oklch(0.6002 0.1038 184.704);
+  --acme-color-brand-plum: oklch(0.6002 0.1038 304.704);
+  --acme-color-brand-gold: oklch(0.6002 0.1038 64.704);
+}
+```
+
+Take care with `ladder: null`. What is left depends on what the parent wrote:
+
+- A parent that wrote the seed as the ladder, `teal: { ladder: "#0d9488" }`, has no other value, so `ladder: null` removes the whole colour, with no message. A rule that reads `colors.teal` stops the build (`merge.removed-read`).
+- A parent that wrote a `base` and `ladder: true`, `sand: { base: "#d6c7a1", ladder: true }`, keeps its base: `ladder: null` drops the eleven steps and `colors.sand` stays.
+- A colour that has `harmony` and no `base` of its own cannot lose its ladder alone: `ladder: null` leaves a `harmony` with nothing to turn, which is `build.token-base-missing`. Write `harmony: null` with it, which removes the colour too.
+
+Here `teal` goes, `sand` keeps its one colour, and `sky` loses its complement:
+
+```ts theme
+import type { RawThemeInput, RawThemePartialInput } from "@refractkit/core";
+
+const parent = {
+  colors: {
+    ink: "#0e1117",
+    teal: { ladder: "#0d9488" },
+    sand: { base: "#d6c7a1", ladder: true },
+    sky: { base: "#38bdf8", harmony: "complement" },
+  },
+} satisfies RawThemeInput;
+
+export default {
+  extends: parent,
+  colors: { teal: { ladder: null }, sand: { ladder: null }, sky: { harmony: null } },
+} satisfies RawThemePartialInput;
+```
+
+```css output
+:root {
+  --acme-color-ink: oklch(0.1773 0.0133 264.1497);
+  --acme-color-sand: oklch(0.8324 0.0534 89.0409);
+  --acme-color-sky: oklch(0.7535 0.139 232.6615);
 }
 ```
 
@@ -589,7 +760,7 @@ export default {
 
 The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.
 
-### Removing something another rule reads
+### Removing a token another rule reads
 
 ```ts theme fails
 import { ref } from "@refractkit/core";

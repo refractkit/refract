@@ -68,6 +68,14 @@ export default {
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
+**Also works here:**
+
+- Functions: none in a declaration. A colour or number made from another is written as a token, and `css` reads that token with `ref()` (a function written in a declaration is `value.derivation-place`; [Functions](../reference/functions.md)). [`tokens`](../reference/functions.md#tokens) and [`local`](../reference/functions.md#local) work.
+- Forms of a value ([the list](anatomy.md#the-forms-of-a-value)): `ref()`, `tokens`, `local()`, `{ var }`, `{ external }` and `{ literal }` in `css`.
+- Modes and widths: `if: { mode }` and `at` on a part, an axis value or a state ([Modes](modes.md), [Breakpoints](breakpoints.md)); `if: { env }` and states ([States](states.md)).
+- [Mixins](anatomy.md#mixins-how-a-foundation-reaches-a-component) of a foundation with `use`, and `components.mixins`.
+- Notes: `$description` and `$extensions` on the component and on a part ([Add a note to a token](anatomy.md#add-a-note-to-a-token)).
+
 <!-- level: start personas=1 -->
 ## Parts
 
@@ -119,7 +127,7 @@ A property takes one string, or a list for the properties that repeat (`boxShado
 
 ### Write a component of several parts
 
-A component of several elements lists them under `parts`; each part may name its `element`. The `root` part is the component's own element, and a component with a `css` group, as above, is a root with nothing else. A part other than the root gets the component's name, a dash and its own: `acme-card-header`.
+A component of several elements lists them under `parts`; each part may name its `element`, the tag the markup uses. The CSS is the same with or without it: `element` is a hint that goes to `manifest.json`, for tools. It takes a tag, or `{ import, export, component }` for a library's component ([Presets](presets.md#a-part-tied-to-a-library-component)). The `root` part is the component's own element, and a component with a `css` group, as above, is a root with nothing else. A part other than the root gets the component's name, a dash and its own: `acme-card-header`.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -308,7 +316,7 @@ Every state, with the states of your own, is in [States](states.md); widths are 
 
 ### Style a mode
 
-Change a part in a mode with `if: { mode: { density: "compact" } }`, or fix a mode for what is inside it with `sets` ([Modes](modes.md)).
+Change a part in a mode with `if: { mode: { density: "compact" } }`, or fix a mode for what is inside it with `sets` ([Modes](modes.md)). `sets` goes on a part, in an axis value or in a `when` entry that reads a part above (`within`) with no state in it. It is refused under a state, because the mode would change on every pointer move: `states.hover.sets` is `shape.unknown-key`.
 
 ### Style for the visitor's setting or print
 
@@ -327,11 +335,11 @@ The same entries are in [Values](../reference/values.md#values-colors-mixins-whe
 
 ### Read a part inside or above
 
-`has` reads a state of a part inside and `within` a part above ([States](states.md#react-to-a-state-inside-or-above) has every key). Conditions can also be written with the helpers `state`, `mode`, `at`, `axis`, `env`, `aria`, `has`, `within` and `and`, imported from `@refractkit/core`: `if: state("hover")` and `if: and(state("hover"), at("md"))` give the same data, and [Functions](../reference/functions.md#condition-helpers) gives each helper's form. `has` and `within` take the part first: `has("icon", { state: "hover" })`.
+`has` reads a state of a part inside and `within` a part above, in this component or in another one (`part: "card.root"`; [States](states.md#react-to-a-state-inside-or-above) has every key and an example). Conditions can also be written with the helpers `state`, `mode`, `at`, `axis`, `env`, `aria`, `has`, `within` and `and`, imported from `@refractkit/core`: `if: state("hover")` and `if: and(state("hover"), at("md"))` give the same data, and [Functions](../reference/functions.md#condition-helpers) gives each helper's form. `has` and `within` take the part first: `has("icon", { state: "hover" })`.
 
 ### Nest a component in itself
 
-A menu holds a submenu, and the submenu is a menu. Mark the component `nests: true`, and a `within` read follows only the nearest menu: `within: { part: "root", state: "hover", depth: 1 }` is the hover of the menu this item is directly in, not of an outer one (`depth` counts levels up and is allowed only in a `nests` component, else `condition.nests-only`). `has: { part: "icon", state: "hover" }` reads a part inside; in a nesting component it also matches through an inner menu, and the build says so (`cascade.has-nesting`) and suggests putting the state on the part itself.
+A menu holds a submenu, and the submenu is a menu. Mark the component `nests: true`, and a `within` read follows only the nearest menu: `within: { part: "root", state: "hover", depth: 1 }` is the hover of the menu this item is directly in, not of an outer one (`depth` counts levels up, is 2 when you leave it out, and is allowed only in a `nests` component, else `condition.nests-only`). `has: { part: "icon", state: "hover" }` reads a part inside; in a nesting component it also matches through an inner menu, and the build says so (`cascade.has-nesting`) and suggests putting the state on the part itself.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -596,6 +604,73 @@ export default {
 }
 ```
 
+A component with no `root` part has to say which part carries each axis: `$part: "input"` in the value map, or `part: "input"` in the long form. Without it the build stops:
+
+```ts theme fails
+export default {
+  components: {
+    field: {
+      axes: { tone: { plain: { parts: { input: { css: { color: "red" } } } } } },
+      parts: { wrap: { css: { color: "red" } }, input: { element: "input", css: { color: "red" } } },
+    },
+  },
+};
+```
+
+```txt
+theme.ts: error[shape.wrong-form] components.field.axes.tone: this component has no root part, so the axis tone has no carrier (parts: wrap, input); name the carrier: tone: { $part: "wrap", … }; or add a root part
+```
+
+### Use numbers as the values of an axis
+
+An axis whose values are whole numbers written as the keys of a value map needs `$default: "2"`, because object keys have no first value. A list (`level: [1, 2, 3]`) and the long form (`{ values: [1, 2, 3] }`) take the first value as the default, and `default: 2` picks another. The attribute is `data-acme-heading-level="1"`, and a `when` entry reads a value as `axis: { level: 1 }`.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  typography: { fontSize: { base: 16, scale: { lg: 1.25, xl: 1.5 } } },
+  components: {
+    heading: {
+      // one attribute, three whole-number values; 2 when the markup sets none
+      axes: { level: { values: [1, 2, 3], default: 2 } },
+      css: { fontWeight: 600 },
+      when: [
+        { if: { axis: { level: 1 } }, css: { fontSize: ref("typography.fontSize.xl") } },
+        { if: { axis: { level: 2 } }, css: { fontSize: ref("typography.fontSize.lg") } },
+      ],
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+.acme-heading {
+  font-weight: 600;
+}
+
+.acme-heading:where([data-acme-heading-level="1"]) {
+  font-size: var(--acme-text-xl);
+}
+
+.acme-heading:where(:not([data-acme-heading-level]), [data-acme-heading-level="2"]) {
+  font-size: var(--acme-text-lg);
+}
+```
+
+Leave the default out and the build stops:
+
+```ts theme fails
+export default {
+  components: { heading: { css: { fontWeight: 600 }, axes: { level: { 1: { css: { fontSize: 32 } }, 2: { css: { fontSize: 24 } } } } } },
+};
+```
+
+```txt
+theme.ts: error[shape.wrong-form] components.heading.axes.level: an axis with whole-number values (1) has no $default; write $default: "1"
+```
+
 ### Let the markup choose per width
 
 `$responsive: true` on an axis lets the markup set it for each [breakpoint](breakpoints.md), with an attribute that ends in the width: `data-acme-actions-direction-md="row"`.
@@ -751,6 +826,20 @@ The ring prints under `focus-visible`, in the part's state rule:
   outline-style: var(--acme-border-style);
   outline-color: var(--acme-color-brand);
 }
+```
+
+`use` sits on a part, in an axis value (or a `when` entry whose condition reads only axis values), and under a state. It is refused in a `when` entry that reads a width (`at`), a mode (`if: { mode }`) or the environment (`if: { env }`), and directly in a breakpoint's block. Put it under a state inside the block, or on the part.
+
+```ts theme fails
+export default {
+  breakpoints: { md: 768 },
+  borders: { mixins: { rule: { css: { borderStyle: "solid" } } } },
+  components: { card: { css: { color: "red" }, at: { md: { use: ["borders.mixins.rule"] } } } },
+};
+```
+
+```txt
+theme.ts: error[shape.unknown-key] components.card.at.md.use: use sits under a state, not directly under a breakpoint; put the mixin on the part, or under a state (at: { md: { states: { hover: { use: [...] } } } })
 ```
 
 ### Share a variable between the parts of a component

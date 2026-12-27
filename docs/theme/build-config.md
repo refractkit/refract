@@ -32,12 +32,13 @@ It prints the values as variables. The font family is `--acme-font` and the size
 | `prefix` | from the `name` in your `package.json`: a scoped name gives its scope, any other gives the part before the first `-` (`@acme/web`, `acme-web` and `acme-ui-kit` all give `acme`); `rf` when there is no `package.json` |
 | `out` | `./refract`, the folder the build writes |
 | `alias` | `@refract-theme`, the name your app imports the folder by |
-| `themes` | one theme, `./theme.ts` |
+| `themes` | one theme: the first of `./theme.ts`, `./theme.js` and `./theme.json` (two of them stop the build with `config.two-files`, which names both) |
 | `adapters` | `["css"]` |
+| `raw` | off in an app build; on with `package` or `link`, which write `raw.js` and `raw.d.ts` for an app that extends the theme |
 
-The config is a TypeScript file next to your theme that Node runs without a build step, so it uses erasable syntax only (no enums, no namespaces). The command line is in the [CLI reference](../reference/cli.md), and the first hour with a config is in [the config](../start/first-hour.md#3-the-config).
+The config is a TypeScript file next to your theme that Node runs without a build step, so it uses erasable syntax only (no enums, no namespaces). It may also be `refract.config.js` or `refract.config.json`. The command line is in the [CLI reference](../reference/cli.md), and the first hour with a config is in [the config](../start/first-hour.md#3-the-config).
 
-Other settings: `readable` on the CSS adapter instance adds a comment with the resolved value after each expression (on in `refract dev`); `strictTokens: false` stops typing `ref()` by your token paths; `root` is the selector the tokens print on, and `fontsBase` is put before every root-absolute font URL. A JSON theme with `format: 2` and `$schema`, the monorepo `init` flags, and `refract diff` and `refract lint` are in the [CLI reference](../reference/cli.md); `diff` and `lint` are not built in this release.
+Other settings: `minify` and `banner` on any adapter instance (`adapters: [{ use: "css", minify: true, banner: "/* acme theme */" }]`) minify the CSS and put a comment at the top of `theme.css`; `readable` on the CSS adapter instance adds a comment with the resolved value after each expression (on in `refract dev`); `strictTokens: false` stops typing `ref()` by your token paths; `root` is the selector the tokens print on, and `fontsBase` is put before every root-absolute font URL. A JSON theme with `format: 2` and `$schema`, the monorepo `init` flags, and `refract diff` and `refract lint` are in the [CLI reference](../reference/cli.md); `diff` and `lint` are not built in this release.
 
 ## At a glance
 

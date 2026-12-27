@@ -67,6 +67,14 @@ export default {
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
+**Also works here:**
+
+- Functions: none in a state's `css`; a colour or number made from another is a token that `css` reads with `ref()` ([Functions](../reference/functions.md)).
+- Forms of a value ([the list](anatomy.md#the-forms-of-a-value)): `ref()`, `tokens` and `{ var }` in a state's `css`.
+- Modes and widths: a state is read in `when` entries with `if` and in `at` blocks, so a rule can hold from a width up ([Breakpoints](breakpoints.md)).
+- [Mixins](anatomy.md#mixins-how-a-foundation-reaches-a-component): `use` under a state.
+- Notes: `$description` and `$extensions` on the component and a part that hold the state ([Add a note to a token](anatomy.md#add-a-note-to-a-token)).
+
 <!-- level: start personas=1 -->
 ## Core states
 
@@ -387,11 +395,65 @@ export default {
 }
 ```
 
-A [child theme](child-themes.md) can add a way to a state, `busy: [{ data: "working" }]`, or remove one, `busy: [{ data: "loading", remove: true }]`. A condition may also read an attribute with no state declared: `if: { aria: "haspopup" }` or `if: { data: "pinned" }`.
+A [child theme](child-themes.md#take-something-away) can add a way to a state, `busy: [{ data: "working" }]`, or remove one, `busy: [{ data: "loading", remove: true }]`. A condition may also read an attribute with no state declared, as the next part shows.
 
 [DTCG import and export](../adapters/dtcg/export.md) keeps a declared state in the profile, with the rest of the registry (the adapter written as `{ use: "dtcg", profile: true }`). A state prints a selector and no variable, so there is nothing of it for your app's CSS to override: a state is changed in the theme, or by a [child theme](child-themes.md). ([Values](../reference/values.md#values-adapters-use))
 
+> **Not built yet:** `guard` and `native` on a state, the keys a preset uses to keep one library's attributes on that library's elements. They are accepted, and the build warns with `build.not-yet`; the members apply to every element until presets are built ([Presets](presets.md#the-presets-key)).
+
 > **Not built yet:** State prefixes on a utility (`utilities: { colors: { states: ["hover", "busy"] } }`); the build warns and skips the `utilities` key.
+
+### Read an attribute with no state
+
+`if: { aria }` and `if: { data }` read an attribute straight, with no state declared. Each takes a name, an object with a value, or a list. A list needs every one of its attributes to hold.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { ink: "#111111", brand: "#6d28d9", soft: "#ede9fe", line: "#cbd5e1" },
+  components: {
+    tab: {
+      css: { color: ref("colors.ink") },
+      when: [
+        // aria-current="page"
+        { if: { aria: { current: "page" } }, css: { color: ref("colors.brand") } },
+        // aria-busy and aria-live, both
+        { if: { aria: ["busy", "live"] }, css: { color: ref("colors.line") } },
+        // data-state="open"
+        { if: { data: { state: "open" } }, css: { background: ref("colors.soft") } },
+        // data-pinned and data-ready, both
+        { if: { data: ["pinned", "ready"] }, css: { fontWeight: 700 } },
+      ],
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+.acme-tab:where([data-state="open"]) {
+  background: var(--acme-color-soft);
+}
+
+.acme-tab:where([aria-busy="true"][aria-live="true"]) {
+  color: var(--acme-color-line);
+}
+
+.acme-tab:where([data-pinned][data-ready]) {
+  font-weight: 700;
+}
+```
+
+The `aria-current` rule prints in the selected layer, after the others, so it is its own block:
+
+```css output
+.acme-tab:where([aria-current="page"]) {
+  color: var(--acme-color-brand);
+}
+```
+
+An `aria` attribute that a core state already matches is refused, so there is one spelling: `if: { aria: "disabled" }` is `condition.one-spelling`, and the message says to write `state: "disabled"`.
 
 <!-- level: team personas=3,4 -->
 ## Combining states
@@ -606,14 +668,52 @@ The keys of the two reads:
 
 | Read | Key | Takes |
 | --- | --- | --- |
-| `has` | `part` | the part inside (left out: any descendant) |
+| `has` | `part` | the part inside (left out: any descendant); a part of another component is written `"card.root"` |
 | `has` | `state`, `aria`, `axis` | the state, attribute or axis value the part inside holds |
-| `within` | `part` | the part above, required |
+| `within` | `part` | the part above, required; a part of another component is written `"card.root"` |
 | `within` | `state`, `aria`, `axis`, `has` | the state, attribute, axis value or inner read the part above holds |
-| `within` | `depth` | levels up, in a [component that nests](components.md#nest-a-component-in-itself) only |
+| `within` | `depth` | levels up (2 when left out), in a [component that nests](components.md#nest-a-component-in-itself) only |
 | `within` | `disabled` | `true` keeps the read on a disabled element; by default a disabled one is left out |
 
 Neither read takes `data`: declare a state of your own from the attribute and read that.
+
+A part of another component is read with one dot, `"card.root"`: the badge below changes while a card holds the pointer, and the list changes while a card inside it does.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#6d28d9", white: "#ffffff", soft: "#ede9fe" },
+  components: {
+    card: { css: { background: ref("colors.white") } },
+    badge: {
+      css: { background: ref("colors.soft") },
+      // a badge inside a hovered card
+      when: [{ if: { within: { part: "card.root", state: "hover" } }, css: { background: ref("colors.brand") } }],
+    },
+    list: {
+      css: { background: ref("colors.white") },
+      // a list with a hovered card inside it
+      when: [{ if: { has: { part: "card.root", state: "hover" } }, css: { background: ref("colors.soft") } }],
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+@media (hover: hover) {
+  .acme-list:where(:has(.acme-card:hover)) {
+    background: var(--acme-color-soft);
+  }
+}
+
+@media (hover: hover) {
+  :where(.acme-card:hover) .acme-badge {
+    background: var(--acme-color-brand);
+  }
+}
+```
 
 <!-- level: advanced personas=5,6 -->
 ## Rank and extend core states
@@ -622,7 +722,7 @@ You decide how a state ranks, and what a core state matches.
 
 ### Rank a state like a core one
 
-`as` makes a state of your own take the place of a core one: it names one of the core states in the table under [Core states](#core-states) ([Values](../reference/values.md#values-states-names)). Its rule sits in that state's band, so it ranks as that state does. A library's own attribute for the item the keyboard is on, or the one that is picked, can then rank like `focusVisible` and `selected`, not like a state with no place.
+`as` makes a state of your own take the place of a core one: it names one of the core states in the table under [Core states](#core-states) ([Values](../reference/values.md#values-states-names)), or another state of your own, which then ranks as the one that one is named after. Its rule sits in that state's band, so it ranks as that state does. A library's own attribute for the item the keyboard is on, or the one that is picked, can then rank like `focusVisible` and `selected`, not like a state with no place.
 
 ```ts theme
 import { ref } from "@refractkit/core";

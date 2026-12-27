@@ -222,6 +222,9 @@ Some words are keys of the grammar, so they cannot be names where a key could be
 | a step of a scale | `curve`, `ratio`, `factors`, `steps`, `anchor`, `precision`, `at`, `px`, `fluid` |
 | an axis of a component | `theme`, `as`, `className`, `style`, `children`, `ref`, `key` (props of a component's helper) |
 | a mode | `brand` (the generated brand mode) |
+| a state of your own | a name that prints as `group-`, `max-`, `only-`, `data-`, `aria-` or `not-` followed by more (`groupOpen`, `dataOpen`, `notBusy`), which would read as a utility prefix |
+| a mixin or a group of mixins | `css`, `apply`, `use`, `when`, `vars`, `pseudo`, `states`, `at` |
+| a component | `g` (a global element's mode variable uses it) |
 
 `name.reserved` lists every word the place keeps and says what to write instead (`colors.text`, `layout.spacing.md`).
 
@@ -300,7 +303,16 @@ Settings are keys that say how the file is read, not what the design is. `extend
 
 ### Add a note to a token
 
-`$description` goes on the theme, a domain, a token written as an object, a child, a brand, a component and a container. On a token it is the editor's hover text in `css-data.json` and is kept in the manifest and the raw theme. `$extensions` holds a tool's own data under a key with a dot (`"com.figma": { … }`) and is kept the same way.
+`$description` goes on the theme, a domain, a token written as an object, a child, a brand, a component, a part of a component, a mixin and a container. On a token it is the editor's hover text in `css-data.json` and is kept in the manifest and the raw theme. `$extensions` holds a tool's own data under a key with a dot (`"com.figma": { … }`) and is kept the same way. Which file keeps a note depends on where it sits:
+
+| On | Kept in |
+| --- | --- |
+| a token | `css-data.json`, `manifest.json`, `raw.js`, the DTCG file |
+| a component or a part | `manifest.json`, `raw.js` |
+| a domain | `raw.js`, the DTCG file |
+| the theme, a mixin, a child, a brand, a container | `raw.js` only |
+
+`raw.js` is written when the config's [`raw`](../reference/config.md) option is on (it is on for a package or a linked build).
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
