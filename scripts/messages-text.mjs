@@ -359,6 +359,7 @@ export const PACKAGE_TEXT = {
   "css.no-form": ["warning", "a token uses a function or expression the CSS printer has no form for, so it is left out of the file", "give it a value the adapter can write, or remove the token", "cssopts"],
   "css.not-yet": ["warning or note", "a token kind, a rule or a brand file the CSS adapter does not print yet is left out (a brand with no island prints no file)", "write what the adapter prints, or remove the item to silence it", "cssstart"],
   "dtcg.combination": ["note", "a token has a value for a combination of modes that a resolver reader does not see", "export with `profile: true` so a profile reader restores it, or read it from the raw theme", "dtcgmsgs"],
+  "dtcg.field-dropped": ["note", "a plain DTCG file leaves out a field its type cannot carry (a gradient's angle, shape or position)", "export with `profile: true` so the profile carries it, or leave it if the stops are enough", "dtcgmsgs"],
   "dtcg.left-out": ["note", "a token has no DTCG form and is left out of the token files", "nothing to do; the message names the reason and the fix per token", "dtcgmsgs"],
   "dtcg.left-out-count": ["note", "the total of the tokens left out of the files (each is listed as `dtcg.left-out`)", "nothing to do", "dtcgmsgs"],
   "dtcg.near-composite": ["note", "a token sets part of a composite (a shadow, a border) and lacks a member, so it is not exported as one", "set the missing members to export it as a DTCG composite", "dtcgmsgs"],

@@ -62,6 +62,9 @@ A token prints its default value and nothing else (a token with a breakpoint ent
 
 (The file itself is indented one value to a line; the lists are folded here.)
 
+<a id="rule-json-keyframes"></a>
+A keyframes block travels as data: its value is the list of frames, `[{ "selector": "to", "declarations": [{ "transform": { "css": "rotate(45deg)" } }] }]`, a number or a colour as any token prints it and a CSS text as `{ "css": "<text as written>" }`. It is known, so it gets no `adapter.unknowable` warning. The DTCG adapter has no type for keyframes and leaves them out of its token files with a `dtcg.left-out` note ([DTCG export](dtcg/export.md)); read them from `theme.json`.
+
 <a id="rule-json-unknown"></a>
 A token whose value the build cannot know (written `{ var }` or `{ external }`) has no value to print. It prints `{ "unknown": "var" }` (or `"external"`, or `"keyword"`) in place of `value`, and the build warns with `adapter.unknowable` naming the token and the instance. A theme that reads a variable owned by another system gets these. To silence the warning, set `messages: { "adapter.unknowable": "off" }` in the config ([Config](../reference/config.md#rule-config-messages)) or write a literal; `skip` is not a way to quiet it, because it leaves out every token of the kind, the known ones too.
 

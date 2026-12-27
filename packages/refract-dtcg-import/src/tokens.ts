@@ -102,6 +102,8 @@ interface Mod {
   mode: string;
   contexts: { name: string; key: string; docs: Json[] }[];
   def: string;
+  /** The brand set of a plain export (the modifier `brand`, its `default` context the base values): its other contexts are brands, not a mode. */
+  brands?: true;
 }
 type Plan = { kind: "set"; docs: Json[] } | { kind: "mod"; mod: Mod };
 
@@ -137,10 +139,13 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     const flipped = onOff && def === "true" && names.includes("false"); // an on/off mode that is on by default: values on, off
     const ctxKey = (n: string): string => (flipped ? (n === "true" ? "on" : "off") : kebab(n));
     const mode = kebab(s.name) === "brand" ? "brand_" : kebab(s.name); // `brand` is the generated brand mode's name
-    const mod: Mod = { mode, contexts: s.contexts.map((c) => ({ name: c.name, key: ctxKey(c.name), docs: c.docs })), def };
+    // a plain export of a theme with brands writes them as the modifier `brand`, its `default` context holding no values: the base is the default, each other context a brand
+    const brands = s.name === "brand" && names.includes("default") && def === "default";
+    const mod: Mod = { mode, contexts: s.contexts.map((c) => ({ name: c.name, key: ctxKey(c.name), docs: c.docs })), def, ...(brands && { brands: true as const }) };
     plan.push({ kind: "mod", mod });
     if (names.length < 2) continue; // one context is no mode: it folds into the base
     mods.push(mod);
+    if (brands) continue; // no mode, no rename: the brands are written under `brands`
     modes[mode] = onOff && !flipped ? { values: [true] } : { values: flipped ? ["on", "off"] : names.map(ctxKey), ...(s.default !== undefined && { default: ctxKey(s.default) }) };
     // the theme mode needs a colour scheme for every value that is not `light` or `dark` by name: guessed from the name, and said
     const unknownScheme = mode === "theme" && !onOff ? names.map(ctxKey).filter((v) => v !== "light" && v !== "dark") : [];
@@ -183,12 +188,13 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
   {
     const has2 = new Set(pending.map((c) => `${c.tok.path}|${c.mode}|${c.ctx}`));
     const cellAt = (path: string, mode: string, ctx: string): boolean => has2.has(`${path}|${mode}|${ctx}`);
-    for (let i = 0; i < mods.length; i++)
-      for (let j = i + 1; j < mods.length; j++)
-        for (const ca of mods[i]!.contexts.filter((c) => c.name !== mods[i]!.def))
-          for (const cb of mods[j]!.contexts.filter((c) => c.name !== mods[j]!.def))
-            for (const [path, tok] of resolve(new Map([[mods[i]!, ca.name], [mods[j]!, cb.name]])))
-              if (cellAt(path, mods[i]!.mode, ca.key) && cellAt(path, mods[j]!.mode, cb.key)) combos.push({ a: mods[i]!.mode, actx: ca.key, b: mods[j]!.mode, bctx: cb.key, tok });
+    const modal = mods.filter((m) => m.brands === undefined); // a brand holds values only: no combination with a mode
+    for (let i = 0; i < modal.length; i++)
+      for (let j = i + 1; j < modal.length; j++)
+        for (const ca of modal[i]!.contexts.filter((c) => c.name !== modal[i]!.def))
+          for (const cb of modal[j]!.contexts.filter((c) => c.name !== modal[j]!.def))
+            for (const [path, tok] of resolve(new Map([[modal[i]!, ca.name], [modal[j]!, cb.name]])))
+              if (cellAt(path, modal[i]!.mode, ca.key) && cellAt(path, modal[j]!.mode, cb.key)) combos.push({ a: modal[i]!.mode, actx: ca.key, b: modal[j]!.mode, bctx: cb.key, tok });
   }
   const legacy = docs.flatMap((d) => legacyPaths(d));
   for (const p of legacy) warn("import.legacy-format", "tokens written `{ value, type }` (Style Dictionary's own format, an older DTCG draft, Tokens Studio's) are not read", "write `$value` and `$type` (Tokens Studio: preprocess with @tokens-studio/sd-transforms; Style Dictionary 4 reads both), then import again", p);
@@ -440,6 +446,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
   for (const c of combos) (combosOf.get(c.tok.path) ?? combosOf.set(c.tok.path, []).get(c.tok.path)!).push(c);
   const drop = (path: string, mode: string, ctx: string, tok: Tok): void => void ((((dropped.get(path) ?? dropped.set(path, {}).get(path)!)[mode] ??= {}) as Json)[ctx] = tok.token["$value"]);
   const extra: [string, unknown][] = [];
+  const brandCells: { ctx: string; address: string; value: unknown }[] = []; // a brand's value for a token (a brand set of a plain export)
 
   /** A literal colour inside a shadow or a gradient is a colour token in Refract (a structured field holds a reference): one token per field, with the cells' colours as its modes. */
   const lift = (p: Placed, value: unknown, cells: { mode: string; ctx: string; value: unknown }[]): unknown => {
@@ -476,6 +483,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     again = false;
     entries.clear();
     dropped.clear();
+    brandCells.length = 0;
     for (const [a] of extra) claimed.delete(a);
     extra.length = 0;
     for (const [path, p] of placed) {
@@ -511,7 +519,9 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
         cells.push({ mode: c.mode, ctx: c.ctx, value: cv });
       }
       // the cells are compared before a colour is lifted, and a lifted colour takes the cells' colours as its own modes
-      const differing = cells.filter((c) => !same(c.value, value));
+      const brandMode = new Set(mods.filter((m) => m.brands !== undefined).map((m) => m.mode));
+      for (const c of cells) if (brandMode.has(c.mode) && !same(c.value, value)) brandCells.push({ ctx: c.ctx, address: p.address, value: c.value });
+      const differing = cells.filter((c) => !brandMode.has(c.mode) && !same(c.value, value));
       value = lift(p, value, differing);
       const tables: Json = {};
       for (const c of differing) if (!same(c.value, value)) ((tables[c.mode] ??= {}) as Json)[c.ctx] = c.value;
@@ -560,6 +570,11 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     put(raw, e.address, e.value);
   }
   for (const [address, value] of extra) put(raw, address, value);
+  if (brandCells.length > 0) {
+    const brands: Json = {};
+    for (const c of brandCells) put((brands[c.ctx] ??= {}) as Json, c.address, c.value);
+    raw["brands"] = brands;
+  }
   const kept: Json = {};
   for (const [path, u] of unplaced) {
     const t = base.get(path)!;

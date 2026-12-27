@@ -224,6 +224,7 @@ one line, `tokens: 412 of 640 printed (228 unread; …)`, and `refract check --l
 and an instance builds both. Naming a scoped child (a child theme that prints inside its parent's output: an island, with its own file, or a
 `route: "mode"` brand, [`route`](values.md#values-themes-route)) is an error that names the
 theme that builds it, since a scoped child has no output of its own.
+A build that names instances (`--only css`, `refract export dtcg`) does not write `diagnostics.json`, which holds the size of every instance's CSS: only a full build writes it, so an export leaves `build --check` as it was.
 
 <a id="rule-build-watch"></a>
 <a id="rule-build-watch-triggers"></a>

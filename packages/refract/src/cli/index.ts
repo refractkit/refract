@@ -437,6 +437,15 @@ const readJson = (file: string): Record<string, unknown> | undefined => {
     return undefined;
   }
 };
+/** A build that names instances (`--only`, `export dtcg`) prints some of the CSS only, so its `diagnostics.json` has no `size` (or a part of it): it keeps the `size` the folder already holds, as a full build's file is, so the next `build --check` sees the same bytes. */
+function keepSize(dir: string, files: Record<string, string | Uint8Array>): void {
+  const text = files["diagnostics.json"];
+  if (typeof text !== "string") return;
+  const doc = JSON.parse(text) as Record<string, unknown>;
+  if ("size" in doc) return;
+  const disk = readJson(join(dir, "diagnostics.json"));
+  if (disk?.["size"] !== undefined) files["diagnostics.json"] = `${JSON.stringify({ ...doc, size: disk["size"] }, null, 2)}\n`;
+}
 /** The file a build keeps in its folder: the paths it wrote, one a line (Q990). */
 const LEDGER = ".refract-files";
 /** The file that lists the token types files a build wrote in the config's folder, one path a line, relative to that folder. It is a cache (`node_modules/.cache/refract/`), not part of the output folder: nothing is committed or compared, and a project with no `node_modules` has no orphan clean-up. */
@@ -811,6 +820,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
         const placed = packageFiles(result, rc, t, { ...(partial && { instances: only.instances, keep: before }), ...(existing !== undefined && { existing }) });
         messages.push(...placed.messages);
         files = placed.files;
+        if (partial) keepSize(dir, files);
         keepOwnPackageJson(cwd, dir, t, files, before, messages);
       }
       placedBy.set(t.name, Object.keys(files));
@@ -888,6 +898,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     const existing = theme.package === undefined || theme.linked ? undefined : readJson(join(dir, "package.json"));
     const placed = declared !== undefined ? { files: declared, messages: [] } : packageFiles(result, rc, theme, { ...(partial && { instances: only.instances, keep: before }), ...(existing !== undefined && { existing }) });
     messages.push(...placed.messages);
+    if (partial && declared === undefined) keepSize(dir, placed.files);
     keepOwnPackageJson(cwd, dir, theme, placed.files, before, messages);
     placedBy.set(theme.name, Object.keys(placed.files));
     if (ctx.check === true) {
