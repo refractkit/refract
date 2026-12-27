@@ -5,7 +5,7 @@
 // exists, `[true]` stands alone, `nests` depth and cycles are M1.T2's; `states`, `at`, `container`, value-map axes, per-part
 // content and `responsive` are step 75b's (read loosely here); the `states` and `at` groups, `container` and the closed pseudo list are checked.
 import { kebab } from "../names/index.js";
-import { arr, bool, choice, clashText, def, lit, num, obj, opt, reads, rec, req, str } from "../schema/builder.js";
+import { arr, bool, choice, clashText, def, lit, nearest, num, obj, opt, reads, rec, req, str } from "../schema/builder.js";
 import type { DefNode, IssueText, Prop, RefineIssue } from "../schema/builder.js";
 import { CORE_STATES, groups, SETS_PLACES, whenList, whenRules } from "./conditions.js";
 import type { ConditionPlace, Groups, Props } from "./conditions.js";
@@ -511,6 +511,16 @@ const mixin = (s: Source, kind: "foundation" | "component") =>
       marked({
         what: "a mixin",
         where: `a ${kind} mixin (keys: ${keys.join(", ")})`,
+        // `heading: { $description: "…", h1: {…} }`: the note makes the group read as a mixin, and its children are then unknown keys; the text names the group
+        unknownMsg: (k, v, path, parent) => {
+          if (v === null || typeof v !== "object" || Array.isArray(v) || nearest(k, MIXIN_KEYS) !== undefined) return undefined; // a typo of a mixin key keeps the near-key hint
+          const at = path.join(".");
+          const noted = "$description" in parent;
+          return {
+            problem: `${at} has ${noted ? "a note ($description)" : "settings keys"}, so it is a mixin, and ${k} is not a key of a mixin`,
+            fix: noted ? `a note goes on a mixin that has settings, not on a group of mixins: remove the note from ${at}, or move ${k} into a group with no settings keys` : `${at} has settings keys, so it is a mixin: move ${k} out, or remove the settings from the group`,
+          };
+        },
         refine: whenRules("mixin"),
         partialRefine: whenRules("mixin"),
         ...(kind === "foundation" && { deny: { vars: { problem: "a foundation mixin has no variables", fix: "put the variable on a component mixin, or write the value in css" } } }),

@@ -75,6 +75,9 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
       ...(info.kind === "values" && info.bind !== undefined && { bind: Object.fromEntries(Object.entries(info.bind).map(([v, b]) => [v, `(${b.feature}: ${b.value})`])) }),
     };
   }
+  // the default brand's block and the toggle names of the brands: the root's values are at the default brand, so `retheme` reads a toggle run as its default leg and writes that block again
+  const brandMode = [...generated][0];
+  const brand = brandMode === undefined ? undefined : ` :where(${modeSelector(core, prefix, brandMode, (model.context.modes[brandMode] as { default: string }).default)})`;
   const scopes: Json = {};
   const islandDecls = new Map<string, (DeclRecord & { path: string })[]>();
   for (const s of model.scopes ?? []) {
@@ -96,9 +99,12 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
     const own = full.decls.get(path);
     if (own === undefined) continue; // a token the sheet leaves out (reported by the css adapter)
     const records = [...own, ...(islandDecls.get(path) ?? [])].filter((r) => r.mode === undefined || !generated.has(r.mode));
+    // the token has a declaration in the default brand's block (`[data-df-brand="default"]`): `retheme` writes that block again, over the modes the token depends on
+    const atBrand = own.some((r) => r.scope === undefined && r.bind !== true && r.mode !== undefined && generated.has(r.mode) && r.modeValue === (model.context.modes[r.mode] as { default?: string }).default);
     tokens[path] = {
       variable: name(path),
       ...(!block.decls.has(path) && { off: true }),
+      ...(atBrand && { brand: true }),
       form: t.form,
       ...(t.seed !== undefined && { seed: t.seed }),
       dep: t.dep.filter((m) => !generated.has(m)),
@@ -106,7 +112,7 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
       ...(t.scale !== undefined && { scale: t.scale }),
       ...pinCells(path, t.scale, d.scales, ctx.rootSize),
       decls: records.map((r) => ({
-        ...(t.form === "expression" ? { text: atDefaultBrand(r.value), refs: refsOf(atDefaultBrand(r.value)) } : { value: r.value }),
+        ...(t.form === "expression" ? { text: atDefaultBrand(r.value), refs: refsOf(atDefaultBrand(r.value)) } : { value: atDefaultBrand(r.value) }),
         ...(r.mode !== undefined && { mode: r.mode, modeValue: r.modeValue }),
         ...(r.bind === true && { bind: true }),
         ...(r.scope !== undefined && { scope: r.scope }),
@@ -127,7 +133,7 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
     resolved[path] = { ...rest, cells: kept.map((c) => ({ ...(c.scope !== undefined && { scope: c.scope }), ...(c.modes !== undefined && { modes: c.modes }), chain: [...c.chain], value: core.spell(c.colour, "oklch") })) };
   }
   return {
-    data: { prefix, layer: layerNames(1).find((n) => /^refract\.scopes\.runtime$/.test(n))!, rootSize: ctx.rootSize, modes, scopes, seeds: d.seeds, tokens, resolved, ladders: d.ladders, scales: d.scales },
+    data: { prefix, layer: layerNames(1).find((n) => /^refract\.scopes\.runtime$/.test(n))!, rootSize: ctx.rootSize, modes, ...(brand !== undefined && { brand }), scopes, seeds: d.seeds, tokens, resolved, ladders: d.ladders, scales: d.scales },
     functions: d.functions.map((f) => f.name),
   };
 }
@@ -185,13 +191,14 @@ const DATA_TYPES = [
   "export interface Seed { token: string | null; value?: string | number; px?: number; unit?: string | null; live?: true }",
   'export interface Decl { text?: string; refs?: string[]; value?: string; mode?: string; modeValue?: string | boolean; bind?: true; scope?: string }',
   "/** `off`: the sheet leaves this token out (tokens: used). retheme works it out and never writes it. */",
-  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; vary?: string[]; scale?: string; cells?: { modes?: Record<string, string>; v?: string }[]; off?: true; decls: Decl[] }',
+  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; vary?: string[]; scale?: string; cells?: { modes?: Record<string, string>; v?: string }[]; off?: true; brand?: true; decls: Decl[] }',
   'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; px?: number; precision?: number; steps: Record<string, number>; at?: Record<string, number | string>; cells?: { modes: Record<string, string>; at: Record<string, number | string> }[] }',
   "export interface Data {",
   "  prefix: string;",
   "  layer: string;",
   "  rootSize: number;",
   "  modes: Record<string, { attribute: string; values: (string | boolean)[]; default: string | boolean; toggles: [string | boolean, string][]; selectors: [string | boolean, string][]; sets?: [string | boolean, string[]][]; bind?: Record<string, string> }>;",
+  "  brand?: string;",
   "  scopes: Record<string, { attribute: string; value: string; depth: number }>;",
   "  seeds: Record<string, Seed>;",
   "  tokens: Record<string, TokenData>;",

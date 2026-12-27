@@ -183,7 +183,7 @@ export default {
 
 ### Make a part out of another component
 
-`instance` makes a part out of another component. The rail restyles the button it holds, and the button does not know. The element carries both classes, and the rail's rules come in a later layer, so they win.
+`instance` makes a part out of another component. The rail restyles the button it holds, and the button does not know. The element carries both classes, and the rail's rules come in a later layer, so they win. The component must be in the theme: a [child theme](child-themes.md) that removes `button` while the rail holds one gets `build.part-unknown`, so remove the part too.
 
 ```ts theme
 import { ref } from "@refractkit/core";

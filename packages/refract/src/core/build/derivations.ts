@@ -46,6 +46,7 @@ function chainOf(e: Expr): { source: string; steps: DerivationStep[] } | undefin
   const steps: DerivationStep[] = [];
   let cur = e;
   while (cur.kind === "derive" && cur.args[0] !== undefined) {
+    if (cur.fn === "join") return undefined; // a join is text with the token's variable in it (the browser reads it): no colour chain, as in a dark cell
     steps.unshift(stepOf(cur));
     cur = cur.args[0];
   }
@@ -60,7 +61,9 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
   /** The seed token a generated token comes from, and which generator made it: the token's `source` is the generator's (`colors.violet.ladder`). */
   const madeBy = (t: Token): { parent: Token; key: string } | undefined => {
     const m = /^(.*)\.(ladder|scale)$/.exec(t.source ?? "");
-    const parent = m === null ? undefined : tokenOf.get(m[1]!);
+    // a harmony member carries its source's ladder (and its `source`): its steps are the member's, whose path they extend, not the source's
+    const own = m === null || m[2] !== "ladder" ? undefined : tokenOf.get(t.path.slice(0, t.path.lastIndexOf(".")));
+    const parent = m === null ? undefined : own !== undefined && own !== t && (own.generators ?? []).some((g) => g.key === "ladder" && g.source === t.source) ? own : tokenOf.get(m[1]!);
     return m === null || parent === undefined || parent === t || !(parent.generators ?? []).some((g) => g.key === m[2]) ? undefined : { parent, key: m[2]! };
   };
   const seedPath = (t: Token): string => t.rawPath;
@@ -114,7 +117,7 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
         };
       } else if (g.key === "ladder") {
         const d = isObj(g.data) ? g.data : {};
-        const generated = tokens.filter((x) => x.source === g.source && x !== t).map((x) => Number(x.path.slice(t.path.length + 1))).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+        const generated = tokens.filter((x) => x.source === g.source && x !== t && x.path.startsWith(`${t.path}.`)).map((x) => Number(x.path.slice(t.path.length + 1))).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
         ladders[t.path] = { curve: typeof d["curve"] === "string" ? d["curve"] : "table", labels: Array.isArray(d["labels"]) ? (d["labels"] as number[]) : generated, at: isObj(d["at"]) ? (d["at"] as Record<string, unknown>) : {} };
       }
     }
@@ -218,6 +221,6 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
   }
   for (const [p, s] of Object.entries(scales)) if (tokenOf.get(p)?.live !== true) use(`scale.${s.curve}`); // a live scale is the browser's: no function
   const printed = derivationFunctions(used, Object.fromEntries(Object.entries(sources).flatMap(([n, f]) => (f?.source === undefined ? [] : [[n, f.source] as const]))));
-  for (const n of printed.missing) problems.push({ code: "build.derivation-source-missing", path: n, problem: `the derivation data uses the function ${n} and it has no JS source text (FunctionSpec.source)`, fix: `give the function a \`source\`: import-free text of a function declaration named ${n}, which the build runs too` });
+  for (const n of printed.missing) problems.push({ code: "build.derivation-source-missing", path: n, problem: `a colour written with ${n} is one the page can recompute (retheme), and ${n} has no JavaScript text to carry to the page`, fix: `write the colour without ${n}, or give the function a \`source\` (the text of a function declaration named ${n}, with no imports)` });
   return { derivations: { seeds, tokens: tokenData, resolved: withCells, ladders, scales, functions: printed.functions }, problems };
 }

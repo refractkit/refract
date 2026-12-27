@@ -94,6 +94,11 @@ export interface KindSpec {
   reference?: "var" | "name";
   /** For a `name` kind: what to write instead of a mode, a table, a width or a scope that re-values a token of it (the message's fix). */
   revaluedFix?: string;
+  /**
+   * A kind written as a number with a unit in a string (`"0.2s"`): the unit its numbers are held in (`base`), each written unit's factor into it, and `bare: "refused"` when a bare
+   * number beside a value of the kind has no unit (a function's argument: `add: 50` on a time is an error). Read by the function evaluator and the number printer, so core names no unit.
+   */
+  units?: { readonly base: string; readonly factors: Readonly<Record<string, number>>; readonly bare?: "refused" };
   /** The kind's values are strings: a `join` builds one. Absent (a keyword, a number, a structured value): a `join` is an error. */
   join?: true;
   /** How a scale of this kind rounds its steps, for the message that denies `precision` (a length scale takes `precision`). */
@@ -519,7 +524,7 @@ export function printSettingsOf(slot: TokenSlot, token: unknown, context: Pick<C
   return { ...(unit !== undefined && { unit }), rootSize: context.rootSize };
 }
 
-const KIND_KEYS = ["model", "literal", "structured", "reserved", "childReserved", "join", "rounding", "childHint", "check", "print", "fold", "normalize", "reference", "revaluedFix", "base", "parse", "readBy"];
+const KIND_KEYS = ["model", "literal", "structured", "reserved", "childReserved", "join", "rounding", "childHint", "check", "print", "fold", "normalize", "reference", "revaluedFix", "base", "parse", "readBy", "units"];
 const KIND_FUNCTIONS = ["literal", "structured", "childHint", "check", "print", "normalize", "parse", "readBy"];
 /** A function's `argument`: a known form with its own parts (a kind for an operand or candidates, keys for `keys`, methods and a minimum for candidates). */
 function argumentOk(a: unknown): boolean {

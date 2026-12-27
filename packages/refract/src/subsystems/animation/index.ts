@@ -34,6 +34,7 @@ export const animation = defineSubsystem({
     // a time is read in ms (Q677; `normalize` is step 7's, a print converts); a duration is never negative (the slot's `min`), a delay may be
     time: {
       literal: literalOf({ string: timeString, anyText: true, number: {} }),
+      units: { base: "ms", factors: { ms: 1, s: 1000 }, bare: "refused" },
       base: "number",
       join: true,
       rounding: { id: "Time", text: "time steps round to whole ms", step: 1 },

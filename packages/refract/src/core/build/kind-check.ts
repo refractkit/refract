@@ -7,7 +7,9 @@ import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import type { Context, Expr, Token } from "../model/types.js";
 import { isPlain } from "../schema/builder.js";
-import { BASE_KINDS } from "../kinds.js";
+import { BASE_KINDS, REFUSED } from "../kinds.js";
+import type { Catalogue } from "../catalogue.js";
+import type { Entry } from "../model/components.js";
 import { checkSettings, slotData } from "../subsystem.js";
 import { keyframesName } from "../names/index.js";
 import type { KindProblem, KindSpec, Subsystem } from "../subsystem.js";
@@ -115,5 +117,57 @@ export function checkNameForms(subsystems: readonly Subsystem[], tokens: readonl
     const why = KEYWORDS.has(printed.toLowerCase()) ? `a CSS keyword (${printed})` : !/^-?[A-Za-z_\u0080-\uffff][\w\u0080-\uffff-]*$/.test(printed) ? `not a CSS identifier (${printed})` : undefined;
     if (why !== undefined) out.push(msg("name.invalid", t.source ?? t.path, `${t.path} is read by its name, which prints as ${printed}: ${why}, and a page would read it as something else`, `rename ${t.path.split(".").slice(2).join(".")}, or set a prefix in the config (prefix: "df" prints df-${printed})`));
   }
+  return out;
+}
+
+/** The one word a literal-only value is: a text, or a `join` of texts (tokens`thin`); undefined for anything else. */
+function wordOf(e: Expr): string | undefined {
+  if (e.kind === "literal") {
+    const v = e.value as { kind: string; value?: unknown; text?: string };
+    return v.kind === "css" && typeof v.text === "string" ? v.text.trim() : v.kind === "string" && typeof v.value === "string" ? v.value.trim() : undefined;
+  }
+  if (e.kind === "derive" && e.fn === "join") {
+    const parts = e.args.map(wordOf);
+    return parts.every((p) => p !== undefined) ? parts.join("").trim() : undefined;
+  }
+  return undefined;
+}
+/** The word an expression stands for through references to tokens that hold one word (`ref` to a token written "thin"). */
+function wordThrough(e: Expr, byPath: ReadonlyMap<string, Token>, depth = 0): string | undefined {
+  if (e.kind === "ref" && depth < 8) {
+    const t = byPath.get(e.path);
+    return t === undefined ? undefined : wordThrough(t.value, byPath, depth + 1);
+  }
+  return wordOf(e);
+}
+
+/**
+ * A word a slot refuses (`refuses`: the keywords its property cannot take) that reaches the value some way a literal check does not see: written through `tokens\`thin\``, read through a
+ * reference to a token that holds it, or written in a component's `css` on a property the slot's domain belongs to. The message is the literal case's.
+ */
+export function checkRefusedWords(subsystems: readonly Subsystem[], tokens: readonly Token[], entries: readonly Entry[], catalogue: Catalogue): Message[] {
+  const data = slotData(subsystems);
+  const byPath = new Map(tokens.map((t) => [t.path, t] as const));
+  const out: Message[] = [];
+  const hit = (slot: { refuses?: readonly string[] } | undefined, e: Expr, path: string, direct: boolean): void => {
+    if (slot?.refuses === undefined || (e.kind === "literal" && direct)) return;
+    const word = wordThrough(e, byPath);
+    if (word !== undefined && slot.refuses.includes(word)) {
+      const bad = REFUSED(word);
+      out.push(msg("shape.out-of-range", path, bad.problem, bad.fix));
+    }
+  };
+  for (const t of tokens) {
+    const [domain, key] = t.path.split(".") as [string, string | undefined];
+    const slot = key === undefined ? undefined : data[`${domain}.${key}`];
+    if (slot?.refuses === undefined) continue;
+    hit(slot, t.value, t.source ?? t.path, true);
+    for (const o of t.overrides) hit(slot, o.value, o.source, true);
+  }
+  for (const en of entries)
+    for (const d of en.declarations) {
+      const domain = catalogue.entries[d.property]?.domains?.[0];
+      hit(domain === undefined ? undefined : data[domain], d.value, d.source, false);
+    }
   return out;
 }

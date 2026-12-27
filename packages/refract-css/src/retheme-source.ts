@@ -57,8 +57,8 @@ function retheme(seeds, options) {
   };
   const nearPaths = (p) => {
     const have = Object.keys(SD).map((k) => k.replace(/\.(base|ratio)$/, ""));
-    const near = have.filter((q) => q.indexOf(p) >= 0 || p.indexOf(q) >= 0 || q.split(".").pop() === p.split(".").pop()).slice(0, 3);
-    return near.length === 0 ? "" : " (did you mean " + near.join(", ") + "?)";
+    const near = have.filter((q) => q.includes(p) || p.includes(q) || q.split(".").pop() === p.split(".").pop()).slice(0, 3);
+    return near.length ? " (did you mean " + near.join(", ") + "?)" : "";
   };
   const flat = [];
   const walk = (v, p) => {
@@ -66,7 +66,7 @@ function retheme(seeds, options) {
     if (v !== null && typeof v === "object" && !Array.isArray(v)) {
       if (seedKey !== undefined) fail('"' + p + '" takes one value, not a structure: ' + EXTENDS);
       for (const k of Object.keys(v)) {
-        if (k.indexOf(".") >= 0) fail('"' + k + '" is a dotted key: nest it as the raw theme does');
+        if (k.includes(".")) fail('"' + k + '" is a dotted key: nest it as the raw theme does');
         walk(v[k], p === "" ? k : p + "." + k);
       }
     } else flat.push([p, v]);
@@ -119,7 +119,7 @@ function retheme(seeds, options) {
     // a pair is [the mode's default value, its other value]; one value replaces both sides, as a child theme does (Q841)
     moved[k] = pair !== undefined ? { light: one(pair[0]), dark: one(pair[1]) } : { light: one(v), dark: hasModes(k) ? one(v) : undefined };
   }
-  if (Object.keys(moved).length === 0) return { css: "", vars: {} };
+  if (!Object.keys(moved).length) return { css: "", vars: {} };
 
   // ---- what changes: the tokens of the moved seeds, the steps of their scales, and everything that reads them ------------------
   const readers = {};
@@ -145,7 +145,7 @@ function retheme(seeds, options) {
   };
   for (const k in moved) if (tokenOfSeed[k] !== undefined) touch(tokenOfSeed[k]);
   for (const s in SC) if (moved[SC[s].base] !== undefined || (SC[s].ratio !== undefined && moved[SC[s].ratio] !== undefined)) for (const p in T) if (T[p].scale === s) touch(p);
-  while (queue.length > 0) for (const q of readers[queue.shift()] || []) touch(q);
+  while (queue.length) for (const q of readers[queue.shift()] || []) touch(q);
 
   // ---- values: a colour in one cell (the modes it is read under), from the moved seeds through the same functions the build runs ----
   const modeDefault = (m) => MODES[m].default;
@@ -184,11 +184,7 @@ function retheme(seeds, options) {
     const t = T[p];
     if (t.form === "seed" && t.seed !== undefined) {
       const m = moved[t.seed];
-      if (m !== undefined) {
-        if (m.dark !== undefined) return sideOf(p, cm) === "dark" ? m.dark : m.light;
-        return m.light;
-      }
-      return read(pickDecl(p, cm).value);
+      return m !== undefined ? (m.dark !== undefined && sideOf(p, cm) === "dark" ? m.dark : m.light) : read(pickDecl(p, cm).value);
     }
     if (R[p] !== undefined) {
       const r = R[p];
@@ -250,7 +246,7 @@ function retheme(seeds, options) {
     const precision = sc.precision === undefined ? 10 : sc.precision;
     return lengthText(sc.curve === "modular" ? functions.modular(baseOf(sc), ratioOf(sc), sc.steps[name], precision) : functions.multiples(baseOf(sc), sc.steps[name], precision), sc.unit);
   };
-  const depOf = (p) => Object.keys(MODES).filter((m) => T[p].dep.indexOf(m) >= 0);
+  const depOf = (p) => Object.keys(MODES).filter((m) => T[p].dep.includes(m));
   const toggleOf = (m, v) => MODES[m].toggles.find((t) => t[0] === v)[1];
   /** The leg of a toggle expression var(--t-a, X) var(--t-b, Y) that a toggle name opens: X, with the brackets balanced. */
   const leg = (text, name) => {
@@ -300,7 +296,7 @@ function retheme(seeds, options) {
         const src = colourAt(cell.chain[cell.chain.length - 1], cell.modes === undefined ? {} : cell.modes);
         const lightness = digits(round(functions.ladderLightness(r.label, lad.anchor, src.l * 100, lad.row === "neutral") * 100, 4)) + "%";
         const text = d.value.replace(/^(oklch\(from \S+ )[\d.]+%/, "$1" + lightness);
-        if (text === d.value && d.value.indexOf(" " + lightness + " ") < 0) fail(p + " has no lightness to move: " + EXTENDS);
+        if (text === d.value && !d.value.includes(" " + lightness + " ")) fail(p + " has no lightness to move: " + EXTENDS);
         return text;
       }
     }
@@ -309,7 +305,7 @@ function retheme(seeds, options) {
   };
   /** The token over the modes in rest, the rest fixed in cm: a toggle expression in the registry's order (ADR 0003 decision 4), the plain value when every leg is the same (the island file's rule, Q840). */
   const toggled = (p, rest, cm) => {
-    if (rest.length === 0) return valueAt(p, cm);
+    if (!rest.length) return valueAt(p, cm);
     const m = rest[0];
     const legs = MODES[m].toggles.map((t) => [t[1], toggled(p, rest.slice(1), Object.assign({}, cm, { [m]: t[0] }))]);
     return legs.every((l) => l[1] === legs[0][1]) ? legs[0][1] : legs.map((l) => "var(" + l[0] + ", " + l[1] + ")").join(" ");
@@ -317,11 +313,14 @@ function retheme(seeds, options) {
 
   // ---- the rules: S's own, over every mode its tokens depend on; then the copies of each mode value's block, descendants of S (ADR 0003 decision 9) ----
   const own = [];
+  const brandOwn = [];
   const copies = {};
   for (const p in T) {
     if (!changed.has(p) || T[p].off) continue; // a token the sheet left out (tokens: used) is worked out, never written
     const D = depOf(p);
-    own.push(T[p].variable + ": " + toggled(p, D, {}) + ";");
+    const line = T[p].variable + ": " + toggled(p, D, {}) + ";";
+    own.push(line);
+    if (T[p].brand) brandOwn.push(line);
     // vary: the modes the value varies by that no printed declaration is for (the sheet leaves a token that cannot change at build time out of those blocks): written here too, so a block of the mode re-declares what it reads
     for (const m of D.concat(T[p].vary || [])) {
       for (const v of MODES[m].values) {
@@ -332,25 +331,25 @@ function retheme(seeds, options) {
   }
   const rule = (selector, lines) => "  " + selector + " {\n" + lines.map((l) => "    " + l).join("\n") + "\n  }";
   const out = [];
-  if (own.length > 0) out.push(rule(sel, own));
+  if (own.length) out.push(rule(sel, own));
   for (const m of Object.keys(MODES)) {
-    if (copies[m] === undefined) continue;
     const info = MODES[m];
     for (const v of [info.default, ...info.values.filter((x) => x !== info.default)]) {
-      if (copies[m][v] === undefined) continue;
-      const inner = info.selectors.find((x) => x[0] === v)[1];
-      out.push(rule(sel + " :where(" + inner + ")", copies[m][v]));
+      const lines = (copies[m] || {})[v];
+      if (lines !== undefined) out.push(rule(sel + " :where(" + info.selectors.find((x) => x[0] === v)[1] + ")", lines));
     }
   }
+  // the default brand's block: the root's values at the default brand, as the sheet writes it (descendants of S, like the mode copies)
+  if (brandOwn.length) out.push(rule(sel + data.brand, brandOwn));
   const vars = {};
   for (const k in moved) {
     const t = T[tokenOfSeed[k]];
-    if (SD[k].live === true && t !== undefined && !t.off && t.dep.length === 0) vars[t.variable] = isColour(k) ? spell(moved[k].light) : seedText(k);
+    if (SD[k].live === true && t !== undefined && !t.off && !t.dep.length) vars[t.variable] = isColour(k) ? spell(moved[k].light) : seedText(k);
   }
   // a live length scale's base also moves the unitless px token its rounded steps read (Q842)
   for (const s in SC) {
     const px = T[s + ".px"];
     if (moved[SC[s].base] !== undefined && SD[SC[s].base].live === true && px !== undefined && !px.off) vars[px.variable] = digits(baseOf(SC[s]));
   }
-  return { css: out.length > 0 ? "@layer " + data.layer + " {\n" + out.join("\n\n") + "\n}\n" : "", vars };
+  return { css: out.length ? "@layer " + data.layer + " {\n" + out.join("\n\n") + "\n}\n" : "", vars };
 }`;

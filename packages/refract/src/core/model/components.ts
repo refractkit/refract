@@ -396,7 +396,15 @@ export function lowerComponents(raw: Dict): Lowered {
       block(b, {}, src, ctx, true);
       for (const [cb, cond, csrc, origins] of byPart.get(p) ?? []) block(cb, cond, csrc, ctx, false, { axis: { path: csrc }, ...origins });
       // an instance part is never an axis carrier: an `axis` condition on it reads the parent's axis from the parent's root (ADR 0005 decision 4), so it lowers to `within: { part: "root", axis }`
-      if (typeof b["instance"] === "string")
+      const inst = b["instance"];
+      if (typeof inst === "string" && inst === name)
+        messages.push(msg("build.part-unknown", sub(src, "instance"), `${name}.${p} is an instance of ${q(inst)}, its own component: a component cannot hold itself`, `remove the part ${q(p)}, or name another component`));
+      else if (typeof inst === "string" && !registry.parts.has(inst)) {
+        // the component it holds is not in the merged theme (a child theme removed it with `null`, or the name is wrong): the same code as a read of a part that is gone
+        const near = nearest(inst, [...registry.parts.keys()].filter((k) => k !== name));
+        messages.push(msg("build.part-unknown", sub(src, "instance"), `${name}.${p} is an instance of ${q(inst)}, but the theme has no component ${q(inst)} (it was removed, or the name is wrong)`, `${near ? `did you mean ${q(near)}? Otherwise remove` : "remove"} the part ${q(p)} from ${name} too (in the child theme: \`${name}: { parts: { ${p}: null } }\`), or keep the component ${q(inst)}`));
+      }
+      if (typeof inst === "string")
         for (let i = from; i < out.length; i++) {
           const { axis, ...rest } = out[i]!.condition;
           if (axis === undefined || (rest.within !== undefined && rest.within.part !== `${name}.root`)) continue;

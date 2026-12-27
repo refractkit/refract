@@ -41,6 +41,8 @@ export interface ValueSetDoc {
   readonly defaults?: string;
   /** The keys of an object form, with what each takes and does. */
   readonly fields?: readonly { readonly key: string; readonly takes: string; readonly text: string }[];
+  /** The key takes no named values, a number or a text of a pattern (`aspectRatio`): the index says what it takes, `other` the rest, and the entry has no table. */
+  readonly free?: string;
   /** The other forms the key takes, in a sentence (a number, an object). */
   readonly other?: string;
   /** The key is a theme-level feature that is not built yet: its row of `core/messages/not-yet.ts`. */
@@ -183,6 +185,15 @@ export const VALUE_DOCS: readonly ValueSetDoc[] = [
     keys: ["typography.lineHeight.<name>"],
     values: { normal: "the font's own line height" },
     other: "A number (`1.5`) is a multiple of the text's size; a length or another text prints as written.",
+  },
+  {
+    name: "aspectRatio",
+    id: "layout-aspectRatio",
+    group: "Layout",
+    keys: ["layout.aspectRatio.<name>"],
+    values: {},
+    free: 'a number above 0, or a text `"w / h"`',
+    other: 'A number above 0 (`1.5`) is the ratio of width to height; a text of two numbers around a slash (`"16 / 9"`) is the same ratio written out. A token holds nothing else; the `apply` words `aspect-auto`, `aspect-square` and `aspect-video` are the catalogue\'s own.',
   },
   {
     name: "textTransform",

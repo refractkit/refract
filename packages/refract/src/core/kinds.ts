@@ -105,7 +105,7 @@ export function numberOptions(d: SubKindData): NumOptions {
 }
 
 /** Why a value is not a length (a number, a length string, a function, a keyword, CSS text, or the model's length), or undefined. `min` is the slot's lower bound for a bare number (Q631). */
-const REFUSED = (w: string): KindProblem => ({ problem: `${q(w)} is a keyword this value cannot be`, fix: 'write a length, or { var: "--x" } for a value set elsewhere' });
+export const REFUSED = (w: string): KindProblem => ({ problem: `${q(w)} is a keyword this value cannot be`, fix: 'write a length, or { var: "--x" } for a value set elsewhere' });
 /** The words of a written literal that holds up to four lengths, a slash and up to four more (`"50% / 10%"`): each is a length and none a refused keyword; the first problem, or undefined. */
 function multiProblem(text: string, refuses: readonly string[] | undefined): KindProblem | undefined | "no" {
   const sides = text.split("/");

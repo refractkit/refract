@@ -59,7 +59,7 @@ const element = memo((s) => {
     const g = groups(hasAxes ? "ElementAxes" : "Element", content(s), whenFor(hasAxes));
     return { ...content(s), pseudo: opt(globalPseudo(s, hasAxes)), states: opt(g.states), at: opt(g.at), ...META };
   };
-  const keys = (hasAxes: boolean) => ["name", ...(hasAxes ? ["axes"] : []), "css", "use", "when", "pseudo", "states", "at"].join(", ");
+  const keys = (hasAxes: boolean) => ["name", ...(hasAxes ? ["axes"] : []), "css", "apply", "use", "when", "pseudo", "states", "at"].join(", ");
   const withAxes = def("GlobalElementAxes", () =>
     obj(
       { name: req(name(), NAME_FIRST.fix), axes: req(elementAxes(groups("ElementAxes", content(s), whenFor(true)))), ...common(true), when: opt(whenFor(true)) },

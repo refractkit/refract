@@ -20,6 +20,8 @@ export interface NumberEnv {
   readonly catalogue: Catalogue;
   readonly defaults: Readonly<Record<string, string>>;
   readonly raw: Dict;
+  /** The unit each kind with written units holds its numbers in (a kind's `units.base`): a number on a property of such a kind prints in it. */
+  readonly unitOf?: Readonly<Record<string, string>>;
 }
 
 const msg = (code: Code, path: string, problem: string, fix: string): Message => ({ code, level: CODES[code].level, path, problem, fix });
@@ -27,7 +29,8 @@ const msg = (code: Code, path: string, problem: string, fix: string): Message =>
 /** The unit a number prints in for `property`: ms for a time, a length's slot unit, else px. */
 function unitFor(property: string, env: NumberEnv): string {
   const entry = env.catalogue.entries[property];
-  if (entry?.kind === "time") return "ms";
+  const held = entry?.kind === undefined ? undefined : env.unitOf?.[entry.kind];
+  if (held !== undefined) return held;
   const domain = entry?.kind === "length" ? entry.domains?.[0] : undefined;
   if (domain === undefined) return "px";
   let at: unknown = env.raw;

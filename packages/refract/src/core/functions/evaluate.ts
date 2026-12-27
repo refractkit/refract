@@ -54,14 +54,22 @@ export interface ChainResult {
 
 const LENGTH = new RegExp(`^([+-]?(?:\\d+\\.?\\d*|\\.\\d+))(${[...LENGTH_UNITS].sort((a, b) => b.length - a.length).join("|")})$`, "i");
 
-const TIME = /^([+-]?(?:\d+\.?\d*|\.\d+))(ms|s)$/i;
+/** The pattern of a kind's written units (`"0.2s"`), built once per kind. */
+const UNIT_PATTERNS = new WeakMap<object, RegExp>();
+const unitPattern = (units: NonNullable<KindSpec["units"]>): RegExp => {
+  let r = UNIT_PATTERNS.get(units);
+  if (r === undefined) UNIT_PATTERNS.set(units, (r = new RegExp(`^([+-]?(?:\\d+\\.?\\d*|\\.\\d+))(${Object.keys(units.factors).sort((a, b) => b.length - a.length).join("|")})$`, "i")));
+  return r;
+};
 
 /** A literal operand: a number, a length string (`"8px"`) or any other string (`kind: "string"`; a function that takes colours reads it by the kind's `parse`). */
-export function literalOperand(v: unknown): FnValue | undefined {
+export function literalOperand(v: unknown, kinds: KindTable = {}): FnValue | undefined {
   if (typeof v === "number" && Number.isFinite(v)) return { kind: "number", value: v };
   if (typeof v !== "string") return undefined;
-  const t = TIME.exec(v.trim());
-  if (t) return { kind: "time", value: Math.round(Number(t[1]) * (t[2]!.toLowerCase() === "s" ? 1000 : 1) * 1e6) / 1e6 };
+  for (const [name, spec] of Object.entries(kinds)) {
+    const t = spec.units === undefined ? null : unitPattern(spec.units).exec(v.trim());
+    if (t) return { kind: name, value: Math.round(Number(t[1]) * spec.units!.factors[t[2]!.toLowerCase()]! * 1e6) / 1e6 };
+  }
   const m = LENGTH.exec(v.trim());
   if (m) return { kind: "length", value: Number(m[1]), unit: m[2]!.toLowerCase() };
   return { kind: "string", value: v };
@@ -81,6 +89,8 @@ const inRange = (n: number, r: RangeSpec | undefined): boolean => r === undefine
 const rangeText = (r: RangeSpec): string => (r.min !== undefined && r.max !== undefined ? `${r.min} to ${r.max}` : r.min !== undefined ? `${r.exclusiveMin ? "above" : "at least"} ${r.min}` : `at most ${r.max}`);
 const a = (kind: string): string => (/^[aeiou]/.test(kind) ? `an ${kind}` : `a ${kind}`);
 
+/** The units a kind is written with, when it has any (a time). */
+const unitsOf = (kinds: KindTable, kind: string | undefined): KindSpec["units"] => (kind !== undefined && hasOwn(kinds, kind) ? kinds[kind]!.units : undefined);
 /** A kind's name for the rules: a kind the table knows by its model name (`color`) is read as its entry (`colour`), and a sub-kind (`opacity`) as its base kind (`number`). */
 export function baseKind(kinds: KindTable, kind: string): string {
   const own = hasOwn(kinds, kind) ? kinds[kind] : undefined;
@@ -244,19 +254,21 @@ function operand(schema: Extract<ArgumentSpec, { form: "operand" }>, name: strin
       value = { kind: r.kind ?? want, value: undefined };
     } else value = r.value;
   } else {
-    value = literalOperand(arg);
+    value = literalOperand(arg, context.kinds);
     literal = true;
-    // a time is a time string (`"50ms"`, `"0.1s"`) beside a time, and a bare number there has no unit: `calc(var(--d) + 50)` is invalid CSS
-    if (schema.kind === "same" && source.named === "time") {
-      if (value?.kind === "number") return bad(`${name} takes a time, and ${show(arg)} is a number with no unit`, `write a time with its unit: ${name}(…, "${arg}ms")`, "value.function-kind");
-    } else if (value?.kind === "time") return bad(`${name} takes ${schema.describe}, and ${show(arg)} is a time`, schema.fix, "value.function-kind");
+    // a kind with written units (a time: `"50ms"`, `"0.1s"`) beside a value of it takes them, and a bare number there has no unit: `calc(var(--d) + 50)` is invalid CSS
+    const own = schema.kind === "same" ? unitsOf(context.kinds, source.named) : undefined;
+    if (own !== undefined) {
+      if (value?.kind === "number" && own.bare === "refused") return bad(`${name} takes ${a(source.named!)}, and ${show(arg)} is a number with no unit`, `write ${a(source.named!)} with its unit: ${name}(…, "${arg}${own.base}")`, "value.function-kind");
+    } else if (value !== undefined && unitsOf(context.kinds, value.kind) !== undefined) return bad(`${name} takes ${schema.describe}, and ${show(arg)} is ${a(value.kind)}`, schema.fix, "value.function-kind");
     if (value === undefined || (value.kind === "string" && want !== "string")) return bad(`${name} takes ${schema.describe}, ${show(arg)} is not`, schema.fix);
   }
-  // a time takes times: a token that is a number (or any other kind) has no unit to add, as a bare number has none
-  if (!literal && schema.kind === "same" && source.named === "time") {
+  // a kind with units takes values of it: a token that is a number (or any other kind) has no unit to add, as a bare number has none
+  const wanted = !literal && schema.kind === "same" ? unitsOf(context.kinds, source.named) : undefined;
+  if (wanted !== undefined) {
     const from = path ?? (isDerivation(arg) ? arg.ref : undefined);
     const k = from === undefined ? undefined : context.kindOf?.(from);
-    if (k !== undefined && k !== "time") return bad(`${name} takes a time, and ${show(from)} is ${a(k)} with no unit`, `read a time token, or write a time with its unit: ${name}(…, "50ms")`, "value.function-kind");
+    if (k !== undefined && k !== source.named) return bad(`${name} takes ${a(source.named!)}, and ${show(from)} is ${a(k)} with no unit`, `read ${a(source.named!)} token, or write ${a(source.named!)} with its unit: ${name}(…, "50${wanted.base}")`, "value.function-kind");
   }
   value = { ...value, kind: baseKind(context.kinds, value.kind) };
   // a bare number written where a length is wanted has no unit: the expression would print `calc(10px + 4)`, which CSS rejects (R36), so it is an error with the fix

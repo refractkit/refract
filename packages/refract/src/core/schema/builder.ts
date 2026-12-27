@@ -463,7 +463,7 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   /** TS only: a named prop that is a group holding itself (a group of mixins) joins the index type with the rest child's keys written `never`, so its index signature is not a contextual type for every key of every child (the editor checks the file slower). */
   tsRestNever?: true;
   /** A key outside `props` (no `rest`, no `deny`): its own text when this returns one, else the plain unknown-key issue. */
-  unknownMsg?: (key: string, value: unknown) => IssueText | undefined;
+  unknownMsg?: (key: string, value: unknown, path: Path, parent: Record<string, unknown>) => IssueText | undefined;
   /** Keys that exist only in `partial()` (child-theme grammar, A0002.11). */
   partialProps?: Record<string, AnyNode | AnyProp>;
   /** Fewer keys than `n` is one issue at the object's path with `msg` (`ladder: {}`, A0006.5). Kept in `partial()` unless `inPartial: false` (Q550: a child theme may write `{}`). */
@@ -557,8 +557,8 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
           }
           if (near && (o.rest.nearFits?.(near, x) ?? true)) push(e, [...p, k], "near-key", o.rest.nearMsg?.problem ?? "a child token named like a grammar key", (o.rest.nearMsg?.fix ?? 'did you mean "<near>"?').replace("<near>", near));
           o.rest.value.check(x, [...p, k], e);
-        } else if (o.unknownMsg?.(k, x)) {
-          pushMessage(e, [...p, k], "unknown-key", o.unknownMsg(k, x)!, "remove it");
+        } else if (o.unknownMsg?.(k, x, p, v)) {
+          pushMessage(e, [...p, k], "unknown-key", o.unknownMsg(k, x, p, v)!, "remove it");
         } else if (k === "$new" || k === "$replace") {
           push(e, [...p, k], "unknown-key", `${k} is not a key of ${o.what ?? "this object"}`, MARKER_PLACES);
         } else {

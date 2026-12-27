@@ -45,10 +45,14 @@ describe.each([":root", ".x"])("retheme(seeds, { selector: %s }) on a theme with
   it.each(Object.keys(SEEDS))("%s: a sheet, the same as for the theme without the brands (the base is the root theme)", async (name) => {
     const plain = await loadModule(await filesOf(await worked()));
     const branded = await loadModule(await filesOf({ ...(await worked()), brands: BRANDS }));
-    const a = (branded["retheme"] as (s: R, o: R) => { css: string })(SEEDS[name], { selector }).css;
+    const full = (branded["retheme"] as (s: R, o: R) => { css: string })(SEEDS[name], { selector }).css;
     const b = (plain["retheme"] as (s: R, o: R) => { css: string })(SEEDS[name], { selector }).css;
+    // step 301 (item 11): the default brand's block is written again, so it is the one rule a brand adds; the rest is the sheet of the theme without the brands, and the block holds no brand toggle
+    const block = /\n\n {2}[^\n]*data-df-brand="default"\]\) \{\n[^}]*\n {2}\}/.exec(full)?.[0] ?? "";
+    const a = full.replace(block, "");
     expect(a).toContain(`${selector} {`);
     expect(a.match(/.*brand.*/)?.[0]).toBeUndefined();
+    expect(block.match(/--[a-z]+-brand-/)).toBeNull();
     expect(a).toBe(b);
   });
 });

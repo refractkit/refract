@@ -41,6 +41,7 @@ export default {
 - [`ladder.curve`](#values-colors-ladder-curve): `"table"`, `"linear"`. Key: `colors.<name>.ladder.curve`.
 - [`ladder.anchor`](#values-colors-ladder-anchor): `50`, `100`, `200`, `300` and 7 more. Key: `colors.<name>.ladder.anchor`.
 - [`contrast method`](#values-contrast-method): `"wcag2"`, `"apca"`. Key: `contrast.method`.
+- [`aspectRatio`](#values-layout-aspectRatio): a number above 0, or a text `"w / h"`. Key: `layout.aspectRatio.<name>`.
 - [`layout direction`](#values-layout-stacks-direction): `"row"`, `"column"`. Key: `layout.stacks.<name>.direction` and 2 more.
 - [`container.base`](#values-layout-container-base): `"fixed"`, `"fluid"`. Key: `layout.container.base` and 1 more.
 - [`length keywords`](#values-layout-spacing): `"auto"`, `"none"`, `"normal"`, `"stretch"` and 11 more. Key: `layout.spacing.<name>` and 12 more.
@@ -317,6 +318,16 @@ Keys: `contrast.method`.
 ## Layout
 
 Taught on [Layout](../theme/layout.md).
+
+<a id="values-layout-aspectRatio"></a>
+
+### `aspectRatio`
+
+Keys: `layout.aspectRatio.<name>`.
+
+Takes a number above 0, or a text `"w / h"`.
+
+A number above 0 (`1.5`) is the ratio of width to height; a text of two numbers around a slash (`"16 / 9"`) is the same ratio written out. A token holds nothing else; the `apply` words `aspect-auto`, `aspect-square` and `aspect-video` are the catalogue's own.
 
 <a id="values-layout-stacks-direction"></a><a id="values-layout-container-direction"></a>
 

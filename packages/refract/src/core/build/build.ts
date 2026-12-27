@@ -68,7 +68,7 @@ import type { ApplyEnv } from "../apply.js";
 import { expandApply, remapApply } from "../model/apply-expand.js";
 import type { Expanded } from "../model/apply-expand.js";
 import { namespaceTable, settingsContext, unitDefaults } from "../subsystem.js";
-import { checkKinds, checkNameForms, checkNameKinds, kindEntry } from "./kind-check.js";
+import { checkKinds, checkNameForms, checkRefusedWords, checkNameKinds, kindEntry } from "./kind-check.js";
 import { externalPaths, liveNotLiteral, liveTables, reportLive } from "./live.js";
 import { reportModes, withPadding } from "./padding.js";
 import { withFaces } from "./fonts.js";
@@ -951,10 +951,10 @@ const rulesStage: StageFn = (s) => {
   emit(s, checkMemberSpelling(t, s.context!));
   // a state list is all at once: hover with a focus state is likely meant as either (Q1380); read as written, before `apply` made its blocks
   emit(s, checkStateLists((s.authored ?? t) as Record<string, unknown>));
-  const numberEnv = { rootSize: s.context!.rootSize, catalogue: catalogueOf(s.grammars.subsystems), defaults: unitDefaults(s.grammars.subsystems), raw: t as Record<string, unknown> };
+  const numberEnv = { rootSize: s.context!.rootSize, catalogue: catalogueOf(s.grammars.subsystems), defaults: unitDefaults(s.grammars.subsystems), raw: t as Record<string, unknown>, unitOf: Object.fromEntries(Object.entries(tablesOf(s.grammars.subsystems).kinds).flatMap(([k, spec]) => (spec.units === undefined ? [] : [[k, spec.units.base] as const]))) };
   const lowered0 = lowerComponents(t);
   const united = withUnits(lowered0.entries, numberEnv);
-  const lowered = { ...lowered0, entries: united.entries, messages: [...lowered0.messages, ...united.messages, ...unitlessVars(lowered0.entries)] };
+  const lowered = { ...lowered0, entries: united.entries, messages: [...lowered0.messages, ...united.messages, ...unitlessVars(lowered0.entries), ...checkRefusedWords(s.grammars.subsystems, s.tokens!, lowered0.entries, numberEnv.catalogue)] };
   // responsive axes (M1.T5.S13): each breakpoint attribute is a generated axis; its rules are entries on it and `at: { min }`
   const resp = responsive(t, lowered.entries, s.context!);
   emit(s, [...lowered.messages, ...resp.messages]);
@@ -982,7 +982,7 @@ const rulesStage: StageFn = (s) => {
   // the global elements (T5.S9): lowered like a part, ordered like a mixin
   const globals0 = lowerGlobals(t, s.tokens!);
   const globalUnits = withUnits(globals0.entries, numberEnv);
-  const globals = { ...globals0, entries: globalUnits.entries, messages: [...globals0.messages, ...globalUnits.messages] };
+  const globals = { ...globals0, entries: globalUnits.entries, messages: [...globals0.messages, ...globalUnits.messages, ...checkRefusedWords(s.grammars.subsystems, s.tokens!, globals0.entries, numberEnv.catalogue)] };
   // `reducedMotion: "scoped"` limits the floor to the theme root: with the default root (:root) that is the whole page (Q410, Q928)
   if (isPlain((t["globals"] as Dict | undefined)) && (t["globals"] as Dict)["reducedMotion"] === "scoped" && (s.config?.root ?? ":root") === ":root")
     emit(s, [msg("build.scoped-root", "globals.reducedMotion", 'reducedMotion: "scoped" limits the floor to the theme root, and the root is :root, so it reaches the whole page', "set root in the config to the theme's own root (root: \".app\"), or write reducedMotion: true")]);

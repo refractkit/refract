@@ -6975,7 +6975,7 @@ export type Globals = {
 export type GlobalElementOrAxes = GlobalElementAxes | GlobalElement & { axes?: never };
 /**
  * a global element
- * a global element (keys: name, axes, css, use, when, pseudo, states, at)
+ * a global element (keys: name, axes, css, apply, use, when, pseudo, states, at)
  */
 export type GlobalElementAxes = {
   /** add name (name: "link"); the axes are written as its attributes */
@@ -7214,7 +7214,7 @@ export type WhenEntryGlobalPseudo = {
 };
 /**
  * a global element
- * a global element (keys: name, css, use, when, pseudo, states, at; axes with a name)
+ * a global element (keys: name, css, apply, use, when, pseudo, states, at; axes with a name)
  */
 export type GlobalElement = {
   name?: string;
@@ -8753,7 +8753,7 @@ export type GlobalsPartial = {
 export type GlobalElementOrAxesPartial = GlobalElementAxesPartial | GlobalElementPartial & { axes?: never };
 /**
  * a global element
- * a global element (keys: name, axes, css, use, when, pseudo, states, at)
+ * a global element (keys: name, axes, css, apply, use, when, pseudo, states, at)
  */
 export type GlobalElementAxesPartial = {
   name?: string;
@@ -8947,7 +8947,7 @@ export type WhenEntryGlobalPseudoPartial = {
 };
 /**
  * a global element
- * a global element (keys: name, css, use, when, pseudo, states, at; axes with a name)
+ * a global element (keys: name, css, apply, use, when, pseudo, states, at; axes with a name)
  */
 export type GlobalElementPartial = {
   name?: string;

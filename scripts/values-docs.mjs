@@ -262,7 +262,10 @@ export async function buildModel() {
   // the theme: each entry's keys are paths of the schema with these values; each set of the schema has an entry
   const covered = new Set();
   const coveredPaths = new Set();
-  for (const e of entries.filter((x) => !x.elsewhere && x.source !== "bind" && x.source !== "states")) {
+  // a key with no named values (a number, a text of a pattern): its path is a token group of the schema, and the entry has no set to cover
+  for (const e of entries.filter((x) => x.free !== undefined))
+    for (const key of e.keys) if (!theme.objKeys.has(cleanKey(key).replace(/\.?<\*>$/, ""))) problems.push(`values-docs.ts: "${e.name}": the key ${key} is not a token group of the schema`);
+  for (const e of entries.filter((x) => !x.elsewhere && x.source !== "bind" && x.source !== "states" && x.free === undefined)) {
     for (const key of e.keys) {
       // a key is a path of the schema, or the end of one (`contrast.method`: the option of a function, found under every token)
       const ck = cleanKey(key);
@@ -398,6 +401,8 @@ function entryText(e, model) {
   } else if (e.source === "scale-ratios") {
     lines.push("| Value | Ratio |", "| --- | --- |");
     for (const v of e.valueList) lines.push(`| ${cell(v)} | \`${model.ratios[v]}\` |`);
+  } else if (e.free !== undefined) {
+    lines.push(`Takes ${e.free}.`);
   } else {
     lines.push("| Value | What it does |", "| --- | --- |");
     for (const v of e.valueList) lines.push(`| ${code(shown(v))} | ${safe(e.values[v])} |`);
@@ -483,7 +488,7 @@ export async function buildBlocks() {
     else body.push(`Taught on [${g === "Mixins and conditions" ? "Components" : g}](../theme/${page}).`, "");
     for (const e of list) {
       body.push(entryText(e, model));
-      const vals = e.source === "states" ? `${e.valueList.length} state names` : e.valueList.length > 6 ? `${e.valueList.slice(0, 4).map((v) => code(shown(v))).join(", ")} and ${e.valueList.length - 4} more` : e.valueList.map((v) => code(shown(v))).join(", ");
+      const vals = e.free !== undefined ? e.free : e.source === "states" ? `${e.valueList.length} state names` : e.valueList.length > 6 ? `${e.valueList.slice(0, 4).map((v) => code(shown(v))).join(", ")} and ${e.valueList.length - 4} more` : e.valueList.map((v) => code(shown(v))).join(", ");
       index.push(`- [${code(e.name)}](#${e.anchors[0]}): ${vals}. Key: ${code(e.keys[0])}${e.keys.length > 1 ? ` and ${e.keys.length - 1} more` : ""}.`);
     }
   }
