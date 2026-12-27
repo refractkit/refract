@@ -499,7 +499,8 @@ function checkBase(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): 
   const pBasePair = pForm !== undefined && basePair(tn, pForm);
   const childDark = sc.kind === "pair" || (cForm !== undefined && Array.isArray(cForm["base"]) && cForm["base"].length === 2);
   const written = new Set((cForm === undefined ? [] : cellsOf(cForm, here)).map((x) => x.name));
-  const hidden: Cell[] = pForm === undefined ? [] : cellsOf(pForm, here).filter((x) => !written.has(x.name));
+  // a pair writes the dark value: the parent's dark cell is the child's, not hidden
+  const hidden: Cell[] = pForm === undefined ? [] : cellsOf(pForm, here).filter((x) => !written.has(x.name) && !(childDark && x.name === dark));
   if ((sp.kind === "pair" || pBasePair) && !childDark && !written.has(dark)) hidden.push({ name: dark, src: sp.kind === "pair" ? here : `${here}.base` });
   const kept: Cell[] =
     // only a re-seeded token keeps children a new base does not move (Q465): a slot with no seed (a radius, a font size) names none
@@ -566,7 +567,7 @@ function keepSeed(n0: AnyNode, p: unknown, c: unknown, merged: unknown): unknown
 // ---- tokens: a bare value, a seed
 
 /**
- * A bare value over a token written in token form sets its `base` and keeps the rest (ADR 0002 decision 11); a pair keeps its second value.
+ * A bare value or a [light, dark] pair over a token written in token form sets its `base` and keeps the rest (ADR 0002 decision 11); a single value over a pair keeps its second value.
  * A slot with a seed key (a colour's `ladder`) keeps its form: a bare colour over `{ ladder: "#…" }` is the new seed there, so the
  * ladder's own settings stay (Q351).
  */
@@ -660,9 +661,43 @@ const longForm = (n: AnyNode, v: unknown): unknown => {
 };
 function mergeNode(n0: AnyNode, p0: unknown, c0: unknown, path: Seg[], ctx: Ctx): unknown {
   const p = longForm(n0, p0);
-  const c = longForm(n0, c0);
+  let c = longForm(n0, c0);
+  // `{ ladder: [l, d] }` over a parent whose ladder holds settings (`{ anchor: 600 }`) is a re-seed: the settings stay, as for the bare pair
+  const k = tokenNode(n0)?.opts.seed;
+  if (k !== undefined && c !== c0 && isPlain(c) && isPlain(p) && isPlain(p[k])) {
+    const { [k]: _seed, ...rest } = c;
+    c = rest;
+  }
   const merged = mergeNodeIn(n0, p, c, path, ctx);
-  return isPlain(c) && c["$replace"] === true ? merged : keepSeed(n0, p, c, merged);
+  return isPlain(c) && c["$replace"] === true ? merged : keepSeed(n0, p, c, pairOwnsDark(n0, c0, c, merged, ctx));
+}
+/**
+ * A child that writes a token's [light, dark] pair (bare or as its `base`) writes its dark value too: the parent's dark cell under the theme mode
+ * (`modes.<theme>.dark`) gives way. A plain cell goes; a cell in token form keeps its other settings (a ladder's pins) and loses its base.
+ */
+function pairOwnsDark(n0: AnyNode, c0: unknown, c: unknown, merged: unknown, ctx: Ctx): unknown {
+  if (tokenNode(n0) === undefined || !isPlain(merged)) return merged;
+  const wroteBase = isPlain(c0) ? c0["base"] : c0;
+  if (!Array.isArray(wroteBase) || wroteBase.length !== 2) return merged;
+  const childModes = isPlain(c) && isPlain(c["modes"]) ? c["modes"] : undefined;
+  const childTheme = childModes && isPlain(childModes[ctx.themeMode]) ? childModes[ctx.themeMode] : undefined;
+  if (childTheme && (childTheme as Dict)["dark"] !== undefined) return merged; // the child writes the dark cell itself
+  const modes = merged["modes"];
+  const theme = isPlain(modes) ? modes[ctx.themeMode] : undefined;
+  if (!isPlain(theme) || theme["dark"] === undefined) return merged;
+  const cell = theme["dark"];
+  const nextTheme: Dict = { ...theme };
+  if (isPlain(cell) && Object.keys(cell).some((k) => k !== "base")) {
+    const { base: _b, ...rest } = cell;
+    nextTheme["dark"] = rest;
+  } else delete nextTheme["dark"];
+  const nextModes: Dict = { ...(modes as Dict) };
+  if (Object.keys(nextTheme).length > 0) nextModes[ctx.themeMode] = nextTheme;
+  else delete nextModes[ctx.themeMode];
+  const out: Dict = { ...merged };
+  if (Object.keys(nextModes).length > 0) out["modes"] = nextModes;
+  else delete out["modes"];
+  return out;
 }
 function mergeNodeIn(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): unknown {
   if (c === undefined) return p;

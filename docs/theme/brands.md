@@ -434,7 +434,7 @@ The light value is the brand's, but the dark value in `mist` is still the theme'
 }
 ```
 
-Write the pair, `surface: ["#f0f9ff", "#082f49"]`, and both values are the brand's. A token with an `at` entry (a value from a width up) needs its entry written in the brand too: a bare value writes the base only, the theme's entry still wins from that width, and the build warns, `merge.hidden-base`, like the pair above.
+Write the pair, `surface: ["#f0f9ff", "#082f49"]`, and both values are the brand's. Over a palette with shades or members (a `ladder`, a `harmony`), the pair re-seeds it as one colour does: the ladder places its shades around the brand's two seeds and the members follow; the theme's dark value gives way to the pair's. A token with an `at` entry (a value from a width up) needs its entry written in the brand too: a bare value writes the base only, the theme's entry still wins from that width, and the build warns, `merge.hidden-base`, like the pair above.
 
 <!-- level: advanced personas=5,6 -->
 ## What a brand may hold

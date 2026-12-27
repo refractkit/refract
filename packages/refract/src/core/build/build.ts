@@ -739,9 +739,11 @@ const liveTableErrors = (tokens: readonly Token[], context: Context): Message[] 
   liveTables(tokens, context).map((t) =>
     msg(
       "value.live-table",
-      `${t.path}.modes.${t.modes[0]}`,
+      t.path.startsWith("brands.") ? t.path : `${t.path}.modes.${t.modes[0]}`,
       `${t.path} is a live seed with a table on the mode${t.modes.length > 1 ? "s" : ""} ${t.modes.map((m) => JSON.stringify(m)).join(", ")}: a live tree is re-declared in every block of that mode and isn't covered by the flip-time bar, and its colours are the browser's, so the seed can't change with a mode the user flips`,
-      `set the seed per brand instead (a brand block prints the seed's variable and the tree stays live), or drop live from the seed, or drop its table on ${t.modes.length > 1 ? "those modes" : "that mode"}`,
+      t.path.startsWith("brands.")
+        ? `a brand gives a live seed one colour: write one colour in the brand, not a [light, dark] pair, or drop live from the theme's seed`
+        : `set the seed per brand instead (a brand block prints the seed's variable and the tree stays live), or drop live from the seed, or drop its table on ${t.modes.length > 1 ? "those modes" : "that mode"}`,
     ),
   );
 

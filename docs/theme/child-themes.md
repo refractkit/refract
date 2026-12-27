@@ -598,7 +598,7 @@ export default {
 
 ### Find the values a child hides
 
-A child that writes a bare value over a token with more than one value sets the base only. The parent's other values stay, and hide the new one where they apply, so the build warns and names the one to write. Three cases: a light and dark pair (the dark value stays), a token with an entry from a width up (the entry stays), and a token with a literal child such as `danger.hover` (the child stays, and anything that reads it keeps the old colour).
+A child that writes a bare value over a token with more than one value sets the base only. The parent's other values stay, and hide the new one where they apply, so the build warns and names the one to write. Write the pair `[light, dark]` instead and both values are the child's; over a palette with a `ladder` or a `harmony` the pair re-seeds it and keeps those settings, as one colour does. Three cases: a light and dark pair (the dark value stays), a token with an entry from a width up (the entry stays), and a token with a literal child such as `danger.hover` (the child stays, and anything that reads it keeps the old colour).
 
 ```ts theme expect=merge.hidden-base
 import { ref } from "@refractkit/core";

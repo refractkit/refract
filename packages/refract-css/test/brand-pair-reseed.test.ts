@@ -42,3 +42,38 @@ describe("a brand that re-seeds a palette with a pair", () => {
     expect(r.messages.some((m: R) => m.code === "value.mapped-srgb" && String(m.path).startsWith("brands.ocean"))).toBe(true);
   });
 });
+
+describe("a pair over a token whose dark value sits in modes.theme.dark", () => {
+  const withDark = (ladder: boolean) => ({ modes: { theme: ["light", "dark"] }, colors: { brand: { base: "#0d9488", ...(ladder && { ladder: true }), modes: { theme: { dark: "#5eead4" } } } } });
+  for (const ladder of [false, true])
+    it(`the brand's pair gives the dark value too, with no warning${ladder ? " (a ladder)" : ""}`, async () => {
+      const r = await run({ ...withDark(ladder), brands: { ocean: { colors: { brand: ["#0369a1", "#7dd3fc"] } } } });
+      expect(r.messages.filter((m: R) => m.code === "merge.hidden-base")).toEqual([]);
+      const [, d] = ocean(sheetOf(r), "brand");
+      expect(d).toBeCloseTo(L("oklch(0.8276 0 0)"), 3); // #7dd3fc's lightness, not #5eead4's (0.8549)
+    });
+  it("a child theme's pair too", async () => {
+    const r = await build({ extends: { format: 2, ...withDark(true) }, colors: { brand: ["#0369a1", "#7dd3fc"] } } as never, { prefix: "bp", adapters: [{ use: "css" }] } as never, { adapters: { css } } as never);
+    expect(r.messages.filter((m: R) => m.level === "error" || m.code === "merge.hidden-base")).toEqual([]);
+    const text = sheetOf(r);
+    expect(text).toContain("oklch(0.8276");
+    expect(text).not.toContain("oklch(0.8549");
+  });
+});
+
+describe("the brand's own seeds and the parent's ladder settings", () => {
+  it("brand 500 is the brand's seed in both modes", async () => {
+    const [l, d] = ocean(sheetOf(await run(theme)), "brand-500");
+    expect(l).toBeCloseTo(0.5, 3);
+    expect(d).toBeCloseTo(0.8276, 3);
+  });
+  it("{ ladder: [l, d] } in a child keeps the parent's ladder settings, as the bare pair does", async () => {
+    const parent = { format: 2, modes: { theme: ["light", "dark"] }, colors: { brand: { base: "#0d9488", ladder: { anchor: 600 } } } };
+    const cfg = { prefix: "bp", adapters: [{ use: "css" }] } as never;
+    const bare = await build({ extends: parent, colors: { brand: ["#0369a1", "#7dd3fc"] } } as never, cfg, { adapters: { css } } as never);
+    const long = await build({ extends: parent, colors: { brand: { ladder: ["#0369a1", "#7dd3fc"] } } } as never, cfg, { adapters: { css } } as never);
+    const steps = (t: string) => [...t.matchAll(/--bp-color-brand-\d+: [^;]+;/g)].map((m) => m[0]);
+    expect(steps(sheetOf(long))).toEqual(steps(sheetOf(bare)));
+    expect(sheetOf(bare)).toContain("--bp-color-brand-600: oklch(0.5 "); // anchor 600 kept: the seed sits at 600
+  });
+});
