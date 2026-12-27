@@ -50,7 +50,7 @@ export default {
 
 Put each example in your `theme.ts`; the CSS under it is what the build prints.
 
-> **Not built yet:** The `presets` key. A theme that has it still builds, with a warning, and the preset's states are not applied. [The last section](#the-presets-key) says what it will add.
+> **Not built yet:** The `presets` key. A theme that has it builds, with a warning, and the preset's states are not applied. The key is still checked, so a preset with a missing part stops the build ([an example](#a-preset-with-no-states)). [The last section](#the-presets-key) says what it will add.
 
 > **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
@@ -210,9 +210,9 @@ export default {
 <!-- level: advanced personas=5,6 -->
 ## The presets key
 
-> **Not built yet:** The `presets` key. A theme that has it still builds, with a warning, and the preset's states are not applied.
+> **Not built yet:** The `presets` key. A theme that has it builds, with a warning, and the preset's states are not applied. The key is still checked, so a preset with a missing part stops the build ([an example](#a-preset-with-no-states)).
 
-A `presets` entry has a `name`, a `version`, the `library` range it was written for, and the `states` it adds, so a linter can also read the values each attribute takes. The build accepts it, skips it, warns with `build.not-yet`, and prints the rest of your theme as usual.
+A `presets` entry has a `name`, a `version`, the `library` ranges it was written for (package → range, `{ "radix-ui": "^1" }`), and the `states` it adds, and may list the values each attribute takes in `attributes` (`attributes: { "data-state": ["open", "closed"] }`), so a linter can read them. The build accepts it, skips it, warns with `build.not-yet`, and prints the rest of your theme as usual.
 
 A state of your own may also carry `guard` and `native`, the keys a preset uses to keep one library's attributes on that library's elements. They are not built either: the build warns with `build.not-yet` at `states.hover.guard` and `states.hover.native` (an error under `--strict`), and the members apply to every element, unguarded (`.acme-button:where(:hover, [data-hovered])`), until presets are built.
 
@@ -238,6 +238,18 @@ export default {
 
 ```txt
 theme.ts: error[ref.unknown-state] components.menu.parts.item.states.glowing: unknown state "glowing"; this theme's aliases: none; core states: "first", "last", "only", "odd", "even", "empty", "link", "visited", "target", "placeholderShown", "required", "optional", "autofill", "hover", "focus", "focusVisible", "focusWithin", "active", "current", "checked", "indeterminate", "selected", "expanded", "open", "pressed", "invalid", "userInvalid", "readOnly", "disabled"
+```
+
+### A preset with no states
+
+```ts theme fails
+export default {
+  presets: { radix: { name: "@refractkit/preset-radix", version: "1.0.0", library: { "radix-ui": "^1" } } },
+};
+```
+
+```txt
+theme.ts: error[shape.missing-key] presets.radix.states: missing; write the states the library sets (states: { open: [{ data: { state: "open" } }] })
 ```
 
 ### An alias that sits after nothing

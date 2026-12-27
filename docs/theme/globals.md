@@ -47,6 +47,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `reducedMotion: true` | [one rule for visitors who ask for less motion](#less-motion-for-visitors-who-ask) | Start |
 | `themeSurface` | [the page's text and background colour](#the-page-colours) | Start |
 | `elements: { body }` | [a rule on any tag or selector](#rules-on-plain-elements) | Start |
+| `apply`, `at` on an element | [utility words and a group of widths on an element](#write-an-element-as-utility-words) | Start |
 | `"*"`, `"article p"` | [rules on any selector](#match-any-selector) | Start |
 | `a: { states }` | [hover and focus on a link](#style-a-link-with-its-states) | Team |
 | `h1: { use }` | [text styles on headings](#use-text-styles-on-headings) | Team |
@@ -57,6 +58,13 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `themeSurface` and a brand | [a brand that repaints the page](#repaint-the-page-in-a-brand) | Advanced |
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+
+**Also works here:**
+
+- Mixins: `use: ["typography.mixins.heading"]` on an element, and on a state of one ([Use text styles on headings](#use-text-styles-on-headings)).
+- Words: `apply` on an element, with `hover:` and width prefixes ([Write an element as utility words](#write-an-element-as-utility-words)).
+- Conditions: `when` with `at`, `env`, `mode`, `state`, `has`, `container` and, for an element with `axes`, `axis`; `at` as a group of widths.
+- Notes: `$description` and `$extensions` on an element.
 
 <!-- level: start personas=1 -->
 ## The reset
@@ -195,7 +203,7 @@ export default {
 <!-- level: start personas=1 -->
 ## Less motion for visitors who ask
 
-`globals: { reducedMotion: true }` prints one rule that takes every animation in Refract's layers to almost nothing for visitors whose system asks for less motion; your own unlayered CSS is not touched ([Animation](animation.md#less-motion-for-everyone-who-asks)). `"scoped"` prints it inside the theme's root only, for a theme added to an existing app ([Values](../reference/values.md#values-globals-reducedMotion)).
+`globals: { reducedMotion: true }` prints one rule that takes every animation in Refract's layers to almost nothing for visitors whose system asks for less motion; your own unlayered CSS is not touched ([Animation](animation.md#less-motion-for-everyone-who-asks)). `"scoped"` prints it inside the theme's root only, for a theme added to an existing app, and needs the `root` option of the config set to that root (`root: ".app"`): with the default `:root` it reaches the whole page, and the build notes it (`build.scoped-root`) ([Values](../reference/values.md#values-globals-reducedMotion)).
 
 <!-- level: start personas=1 -->
 ## Rules on plain elements
@@ -429,6 +437,64 @@ p {
 }
 ```
 
+### Write an element as utility words
+
+An element takes `apply` as well as `css`: a line of [utility words](utilities.md) that print the rules `css` would. A word under `hover:` or a width, such as `md:p-md`, prints under that state or width, like it does on a part. `at` is the other way to change an element from a width: a group of widths, each with its own `css` (or `apply`).
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  layout: { spacing: { sm: 8, md: 16 } },
+  colors: { link: "#2563eb", muted: "#6b7280" },
+  globals: {
+    elements: {
+      a: { apply: "text-link hover:text-muted md:p-md", css: { textDecoration: "underline" } },
+      p: {
+        css: { marginBlockEnd: ref("layout.spacing.sm") },
+        at: { md: { css: { marginBlockEnd: ref("layout.spacing.md") } } },
+      },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+a {
+  color: var(--acme-color-link);
+  text-decoration: underline;
+}
+
+@media (width >= 768px) {
+  a {
+    padding: var(--acme-spacing-md);
+  }
+}
+
+@media (hover: hover) {
+  a:where(:hover) {
+    color: var(--acme-color-muted);
+  }
+}
+
+p {
+  margin-block-end: var(--acme-spacing-sm);
+}
+
+@media (width >= 768px) {
+  p {
+    margin-block-end: var(--acme-spacing-md);
+  }
+}
+```
+
+An element takes `name`, `css`, `apply`, `use`, `when`, `pseudo`, `states`, `at`, and `axes` with a `name`. What a component has and an element has not:
+
+- Works: a `container` condition in `when`, `has`, `env`, `mode`, `at` and `state` conditions.
+- Refused: `sets`, `vars` and `container` as keys of an element (`shape.unknown-key`), and `within` in a `when` (`condition.place`: "within reads a part of a component; a global element has no part").
+
 ### Give an element choices
 
 `name` and `axes` give an element alternatives that markup picks with an attribute, as a component has. The attribute is `data-<prefix>-<name>-<axis>`. The first value of an axis is the default, in force when the attribute is missing; the others hold their own `css` and `states`.
@@ -475,6 +541,8 @@ a:where([data-acme-link-kind="subtle"]) {
 ```html
 <a href="/docs" data-acme-link-kind="subtle">Docs</a>
 ```
+
+An element with `axes` may also read them in `when`. With a second axis, `size`, this entry holds when both attributes are set: `when: [{ if: { axis: { kind: "subtle", size: "lg" } }, css: { textDecoration: "none" } }]` prints `a:where([data-acme-link-kind="subtle"][data-acme-link-size="lg"])`. An element without `axes` has none to read: `axis` there is `condition.place` ("an element's axis needs its name and axes"). Its other conditions (`state`, `at`, `env`, `mode`, `container`, `has`) work as on a part; `within` does not.
 
 ### Style a pseudo-element
 

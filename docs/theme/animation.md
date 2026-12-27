@@ -50,15 +50,25 @@ The preview loops because the animation sets [`iterationCount: "infinite"`](../r
 | `easing` | [the speed curve as you wrote it: a keyword, a cubic-bezier, a spring](#easings) | Start |
 | `transitions`, `mixins` | [a whole `transition` value in one variable, and a mixin that eases a hover](#transitions) | Start |
 | `keyframes`, `animations` | [`@keyframes` rules and a whole `animation` value](#keyframes-and-animations) | Start |
+| `animationName`, `animationDuration`, a list in `animation` | [one animation property from a token, or several animations on a part](#set-one-animation-property-from-a-token) | Start |
+| `"none"`, `modes: { motion: { reduced: "none" } }` | [an animation or a transition switched off, or off for reduced motion](#switch-an-animation-off) | Team |
 | `reducedMotion`, `env`, `modes` | [less motion for visitors who ask, for all of the page, one part or a duration](#reduced-motion) | Team |
 | `brands` | [a faster brand, and values a child theme or your CSS can change](#brands-and-overrides) | Advanced |
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
+**Also works here:**
+
+- Functions: [`multiply`](../reference/functions.md#multiply) and [`round`](../reference/functions.md#round) on a duration or a delay (`slow: multiply("animation.duration", 3)` prints `calc(var(--acme-duration) * 3)`); none on an easing.
+- Forms of a value ([the list](anatomy.md#the-forms-of-a-value)): ``tokens`…` ``, `{ var }` and `{ literal }` on a duration, a delay or an easing (`{ literal }` skips the easing check).
+- Modes and widths: a light and dark pair on a duration, a delay or an easing; a [`modes` table](modes.md) on any token here, an animation included (`calm` in [Switch an animation off](#switch-an-animation-off)); an [`at` entry](breakpoints.md#change-a-token-at-a-width) on a duration, a delay or an easing.
+- [Mixins](#ease-a-hover-with-a-mixin), and `when` on a part that reads a token.
+- Notes: `$description` on a token ([Add a note to a token](anatomy.md#add-a-note-to-a-token)); on an animation or a transition it needs the base form (see [Write keyframes and an animation](#write-keyframes-and-an-animation)).
+
 <!-- level: start personas=1 -->
 ## Durations and delays
 
-A duration is a number of milliseconds and prints with `ms`; a delay is the same kind of value, a wait before something starts. Both are groups of names you pick. A time may also be a string with a unit, `"0.2s"` (it prints `200ms`). A duration cannot be negative, and a delay may be: a negative delay starts the animation part-way through. A scale of durations rounds each step to a whole millisecond.
+A duration is a number of milliseconds and prints with `ms`; a delay is the same kind of value, a wait before something starts. Both are groups of names you pick. A time may also be a string with a unit, `"0.2s"` (it prints `200ms`), or a function such as `"calc(100ms * 2)"` or `"clamp(100ms, 2vw, 300ms)"`, which prints as written. A duration cannot be negative, and a delay may be: a negative delay starts the animation part-way through. A scale of durations rounds each step to a whole millisecond.
 
 ### Write durations and delays
 
@@ -210,7 +220,7 @@ export default {
 
 ### Use a spring or a ticking curve
 
-An easing may be any CSS timing function: `linear()` with a list of points makes a spring, and `steps()` makes a ticking movement.
+An easing may be a CSS timing function: `linear()` with a list of points makes a spring, and `steps()` makes a ticking movement. The build checks the curve it can read: a `cubic-bezier()` has its x values from 0 to 1 (only the y values may go beyond, for an overshoot), `steps()` has a whole number from 1, and a word that is no easing, such as `"easy"`, is an error that names the closest keyword. To print a text the check does not know, write `{ literal: "…" }`: `{ literal: "foo-bar" }` prints `foo-bar`.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -333,7 +343,7 @@ Keyframes are the frames of a movement, named by their key. They print as an `@k
 
 ### Write keyframes and an animation
 
-An animation says how to play keyframes: for how long, with which easing. It prints as the whole `animation` value in one variable, `--acme-animate-fade-in: var(--acme-duration-normal) var(--acme-ease-out) acme-fade-in infinite alternate` in the [Quick start](#quick-start), read as `animation: var(--acme-animate-fade-in)`. An animation with no `duration` uses the group's own value, `animation.duration` (see [Name a duration for its use](#name-a-duration-for-its-use)), and is an error when the group has none. A step that shares offsets, `"0%, 100%": { … }`, prints as one block. With no `timingFunction` an animation uses the `base` of `animation.easing` when the theme has one (and the CSS default, `ease`, when it has not), so adding an easing `base` changes every animation that names none. An animation is one object, never a list; each one has its own name. To run two on one part, join their variables in the part's `css`: ``animation: tokens`${ref("animation.animations.fade-in")}, ${ref("animation.animations.slide-in")}` `` prints `animation: var(--acme-animate-fade-in), var(--acme-animate-slide-in)`.
+An animation says how to play keyframes: for how long, with which easing. It prints as the whole `animation` value in one variable, `--acme-animate-fade-in: var(--acme-duration-normal) var(--acme-ease-out) acme-fade-in infinite alternate` in the [Quick start](#quick-start), read as `animation: var(--acme-animate-fade-in)`. An animation with no `duration` uses the group's own value, `animation.duration` (see [Name a duration for its use](#name-a-duration-for-its-use)), and is an error when the group has none. A step that shares offsets, `"0%, 100%": { … }`, prints as one block. With no `timingFunction` an animation uses the `base` of `animation.easing` when the theme has one (and the CSS default, `ease`, when it has not), so adding an easing `base` changes every animation that names none. An animation is one object, never a list; each one has its own name. To run two on one part, write a list of them in the part's `css` ([below](#set-one-animation-property-from-a-token)); a note on one, `$description`, goes beside its `base`: `fade: { base: { keyframes: "fade-in", duration: 200 }, $description: "The entrance" }`, and `{ base: { property: "opacity", duration: 200 }, $description: … }` for a transition. Written beside the keys it is `shape.unknown-key`.
 
 ### Repeat, hold or wait
 
@@ -386,6 +396,109 @@ export default {
 }
 ```
 
+### Set one animation property from a token
+
+<a id="read-one-part-of-an-animation-on-a-part"></a>
+
+A part's `css` may set one longhand of an animation and read a token for it: `animationName` reads a keyframes token and prints its prefixed name, and `animationDuration`, `animationDelay` and `animationTimingFunction` read a duration, a delay and an easing. A list in `animation` (or in `transition`) runs several tokens together, printed as one comma-separated value.
+
+An animation token may name its keyframes with `ref()` instead of a name: `keyframes: ref("animation.keyframes.spin")`, as `spin` does here.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  animation: {
+    duration: { base: 200, slow: 400 },
+    delay: { short: 50 },
+    easing: { out: "ease-out" },
+    keyframes: {
+      spin: { from: { transform: "rotate(0deg)" }, to: { transform: "rotate(360deg)" } },
+      fade: { from: { opacity: 0 }, to: { opacity: 1 } },
+    },
+    animations: {
+      spin: { keyframes: ref("animation.keyframes.spin"), duration: 800, iterationCount: "infinite" },
+      fade: { keyframes: "fade", duration: 200 },
+    },
+  },
+  components: {
+    spinner: {
+      css: {
+        animationName: ref("animation.keyframes.spin"),
+        animationDuration: ref("animation.duration.slow"),
+        animationDelay: ref("animation.delay.short"),
+        animationTimingFunction: ref("animation.easing.out"),
+      },
+    },
+    both: { css: { animation: [ref("animation.animations.spin"), ref("animation.animations.fade")] } },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+.acme-spinner {
+  animation-name: acme-spin;
+  animation-duration: var(--acme-duration-slow);
+  animation-delay: var(--acme-delay-short);
+  animation-timing-function: var(--acme-ease-out);
+}
+
+.acme-both {
+  animation: var(--acme-animate-spin), var(--acme-animate-fade);
+}
+```
+
+### Switch an animation off
+
+`"none"` is an animation (and a transition) that plays nothing, so `animations: { off: "none" }` prints `--acme-animate-off: none`. In a part, `animation: "none"` and `transition: "none"` do the same, and so do the words `animate-none` and `transition-none` in `apply`. A mode may switch one off for its value, so an animation stops while a visitor asks for less motion: write `none` as the value for that mode. Here the `calm` animation plays unless the visitor's system asks for reduced motion.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  modes: { motion: { values: ["full", "reduced"], bind: { reduced: "(prefers-reduced-motion: reduce)" } } },
+  animation: {
+    keyframes: { spin: { from: { transform: "rotate(0deg)" }, to: { transform: "rotate(360deg)" } } },
+    animations: {
+      calm: { base: { keyframes: "spin", duration: 800 }, modes: { motion: { reduced: "none" } } },
+    },
+  },
+  components: {
+    loader: { css: { animation: ref("animation.animations.calm") } },
+    still: { apply: "animate-none transition-none" },
+  },
+} satisfies RawThemeInput;
+```
+
+The `--acme-motion-…` lines and the `--acme-_pad-…` line are [mode switches](../adapters/css/your-css.md#the-mode-switches) and [mode padding](../adapters/css/your-css.md#mode-padding) that Refract adds. The OS rule holds the value for reduced motion:
+
+```css output
+@media (prefers-reduced-motion: reduce) {
+  :root:not(:where([data-acme-motion])) {
+    --acme-animate-calm: none;
+    --acme-motion-full: var(--_,);
+    --acme-motion-reduced: initial;
+    /* padding: unread on purpose, see refract docs "Mode padding" */
+    --acme-_pad-motion-1: 0;
+  }
+}
+```
+
+The parts print:
+
+```css output
+.acme-loader {
+  animation: var(--acme-animate-calm);
+}
+
+.acme-still {
+  animation: none;
+  transition: none;
+}
+```
+
 > **Good to know:** Some libraries remove a closing element only when an animation ends, so an exit is an animation on a state; see [An exit that plays](presets.md#an-exit-that-plays).
 
 <!-- level: team personas=3,4 -->
@@ -393,7 +506,7 @@ export default {
 
 ### Less motion for everyone who asks
 
-Some visitors set their system to reduce motion. `globals.reducedMotion: true` prints one rule for them that takes every animation and transition to almost nothing, so no animation has to write its own. It is a floor, not an override: it prints without `!important`, so a part can still refine it (see [One part under reduced motion](#one-part-under-reduced-motion)). It slows the rules of Refract's layers, and any CSS of yours in those layers or before them; your own unlayered CSS and inline `style` are not touched, so write a `@media (prefers-reduced-motion: reduce)` rule there yourself. The [starter](../start/glossary.md#rule-glossary-starter) has the floor on, so a theme that extends it has it too. For a theme added to an existing app, `reducedMotion: "scoped"` prints the floor only inside the theme's own root ([Globals](globals.md)). ([Values](../reference/values.md#values-globals-reducedMotion))
+Some visitors set their system to reduce motion. `globals.reducedMotion: true` prints one rule for them that takes every animation and transition to almost nothing, so no animation has to write its own. It is a floor, not an override: it prints without `!important`, so a part can still refine it (see [One part under reduced motion](#one-part-under-reduced-motion)). It slows the rules of Refract's layers, and any CSS of yours in those layers or before them; your own unlayered CSS and inline `style` are not touched, so write a `@media (prefers-reduced-motion: reduce)` rule there yourself. The [starter](../start/glossary.md#rule-glossary-starter) has the floor on, so a theme that extends it has it too. For a theme added to an existing app, `reducedMotion: "scoped"` prints the floor only inside the theme's own root ([Globals](globals.md)). It needs the `root` option of the config set to that root (`root: ".app"`): with the default root, `:root`, the floor reaches the whole page and the build says so with `build.scoped-root` ("the root is :root, so it reaches the whole page"). ([Values](../reference/values.md#values-globals-reducedMotion))
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -557,6 +670,18 @@ export default {
 
 ```txt
 theme.ts: error[shape.no-branch] animation.easing.out: expected a value or a child token, got 300; write an easing as a string ("ease-out", "cubic-bezier(0.2, 0, 0, 1)")
+```
+
+### An easing curve outside its range
+
+```ts theme fails
+export default {
+  animation: { easing: { x: "cubic-bezier(2, 0, 0, 1)" } },
+};
+```
+
+```txt
+theme.ts: error[shape.pattern] animation.easing.x: "cubic-bezier(2, 0, 0, 1)" has an x outside 0–1: the x of a cubic-bezier is from 0 to 1; write x1 and x2 from 0 to 1 (only the y values may go beyond, for an overshoot)
 ```
 
 ### A transition time that is a word

@@ -51,6 +51,14 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
+**Also works here:**
+
+- Functions: [`multiply`](../reference/functions.md#multiply), [`add`](../reference/functions.md#add) and [`round`](../reference/functions.md#round) on a radius, a width or an offset (`wide: multiply("borders.radius", 3)` prints `calc(var(--acme-radius) * 3)`).
+- Forms of a value ([the list](anatomy.md#the-forms-of-a-value)): ``tokens`…` `` and `{ var }`, and `{ literal }` for a plain value such as `"50%"`.
+- Modes and widths: a light and dark pair; a [`modes` table](modes.md) and an [`at` entry](breakpoints.md#change-a-token-at-a-width) on any token here.
+- [Mixins](#mixins), and `when` on a part that reads a token.
+- Notes: `$description` on a token ([Add a note to a token](anatomy.md#add-a-note-to-a-token)).
+
 <!-- level: start personas=1 -->
 ## Radii
 
@@ -242,7 +250,7 @@ There are four kinds of value: `width`, `style`, `offset` and `radius` (above). 
 | `"inset"`, `"outset"` | the box looks pressed in, or raised |
 | `"none"`, `"hidden"` | no line (`hidden` wins over a neighbour in a table) |
 
-The same ten words are in [Values](../reference/values.md#values-borders-style). A radius, a width and an offset take a number (px, or rem with `unit`), a CSS length string or a CSS keyword such as `thin`, `medium` or `thick`. A radius and a width start at 0 (a negative one is an error); an outline `offset` may be negative.
+The same ten words are in [Values](../reference/values.md#values-borders-style). A radius, a width and an offset take a number (px, or rem with `unit`) or a CSS length string (`"0.5rem"`, `"calc(…)"`). A width also takes a CSS keyword such as `thin`, `medium` or `thick`; for a radius or an outline offset write a length. A radius and a width start at 0 (a negative one is an error); an outline `offset` may be negative.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -285,7 +293,8 @@ Also:
 - `unit` sits beside `base` and sets the unit a whole kind prints in: `radius: { base: 4, unit: "rem", scale: { sm: 1, md: 2 } }` prints `0.25rem` and `0.5rem` (`rootSize` says what `1rem` is). The scale takes every form it takes elsewhere, a named ratio included ([Values](../reference/values.md#values-typography-fontSize-scale)).
 - `live: true` beside `base` and `scale` prints each step as an expression over the base, `calc(var(--acme-border-width) * 2)`, so setting the base in CSS moves every step (see [live](../start/glossary.md#rule-glossary-live)). A scale that must round, such as a z-index, raises the browser floor to Chrome 125 and Firefox 118.
 - Every kind here takes what a radius takes: `at` for a width, `when` with a range, and a pair, `style: ["solid", "dashed"]`, for light and dark.
-- The same with words: `apply: "rounded-md border-thick outline-offset-lg"` ([the words](../reference/values.md#the-apply-words), [Utilities](utilities.md)). A `-t`, `-b`, `-l`, `-r` after `rounded` or `border` names one side.
+- A `live` scale with a named ratio also prints `--acme-radius-ratio` and `--acme-radius-px`; set either in CSS and every step follows.
+- The same with words: `apply: "rounded-md border-thick outline-offset-lg"` ([the words](../reference/values.md#the-apply-words), [Utilities](utilities.md)). A `-t`, `-b`, `-l`, `-r` after `rounded` or `border` names one side. `rounded-none` and `rounded-full` need no token: they print `border-radius: 0` and `border-radius: 9999px`. The word for an outline width, `outline-thick`, prints `outline-style: solid` as well as the width, so the outline shows; a `border-…` width word sets the width only, so set a style beside it.
 - A focus ring that turns to the system colour in forced-colours mode: `if: { state: "focusVisible", env: "forced-colors" }` (the state names: [Values](../reference/values.md#values-states-names); the `env` values: [Components](components.md#style-for-the-visitors-setting-or-print), [Values](../reference/values.md#values-colors-mixins-when-if-env)).
 
 <!-- level: team personas=3,4 -->

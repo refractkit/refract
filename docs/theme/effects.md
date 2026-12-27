@@ -48,12 +48,21 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `base` and `scale`, `blur` | [scales of opacity, stacking and blur from a seed](#scales-from-a-seed) | Generated |
 | `alpha` | [shadow colours made from the ink](#tint-shadows-from-the-ink) | Generated |
 | a role: `card: ref(...)`, a pair | [shadows and layers named for their use, a darker shadow in dark](#name-a-shadow-for-its-use-and-darken-it-in-dark) | Team |
+| `apply`, `boxShadow: [ref, ref]` | [a shadow, a blur or a layer on a part, as a word or a list](#put-a-shadow-on-a-part) | Start |
 | `mixins` | [a mixin that lifts a card on hover](#lift-a-card-on-hover) | Team |
 | `gradient` | [linear and radial gradients](#gradients) | Team |
 | `brands` | [a flat or tinted brand](#flatten-a-brand) | Advanced |
 | `modes: { theme: { dark } }` | [a different shadow shape in dark](#change-the-shape-of-a-shadow-in-dark) | Advanced |
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
+
+**Also works here:**
+
+- Functions: [`alpha`](../reference/functions.md#alpha) on a shadow colour; [`multiply`](../reference/functions.md#multiply), [`add`](../reference/functions.md#add) and [`round`](../reference/functions.md#round) on an opacity, a z-index or a blur (a blur adds a length, `add("effects.blur", "2px")`); [`pow`](../reference/functions.md#pow) on an opacity or a z-index only.
+- Forms of a value ([the list](anatomy.md#the-forms-of-a-value)): `{ var }` on an opacity, a z-index or a blur; ``tokens`…` `` and `{ literal }` on a blur only.
+- Modes and widths: a light and dark pair on an opacity, a z-index, a blur or a shadow's colour (a list on a shadow is layers, not a pair: use a `modes` table for another shadow in dark); a [`modes` table](modes.md) and an [`at` entry](breakpoints.md#change-a-token-at-a-width) on any token here.
+- [Mixins](#mixins), and `when` on a part that reads a token.
+- Notes: `$description` on a token ([Add a note to a token](anatomy.md#add-a-note-to-a-token)); on a shadow it needs the base form (see [Write a shadow](#write-a-shadow)).
 
 <!-- level: start personas=1 -->
 ## Opacity and stacking order
@@ -95,17 +104,105 @@ The keys of one layer:
 
 | Key | Takes | Default |
 | --- | --- | --- |
-| `offsetX`, `offsetY` | a number (px), a CSS length string (`"0.5rem"`) or a `ref()` to a length token | 0 |
-| `blur` | the same, from 0 | 0 |
+| `offsetX` | a number (px), a CSS length string (`"0.5rem"`) or a `ref()` to a length token | 0 |
+| `offsetY` | the same | none: required |
+| `blur` | the same, from 0 | none: required |
 | `spread` | the same; negative shrinks | 0 |
 | `color` | a `ref()` to a colour, a function such as `alpha(…)`, `"transparent"` or `"currentColor"` | none: required |
 | `inset` | `true` for an inner shadow | `false` |
+
+A layer with no `offsetY` or no `blur` stops the build, even when the offset is `0`: write `offsetY: 0`. A length string, such as `"calc(1px + 1px)"` or `"clamp(1px, 0.1vw, 3px)"`, prints as written.
+
+A layer without them is an error ([A shadow with no blur](#a-shadow-with-no-blur)).
 
 `{ offsetX: 3, offsetY: ref("layout.spacing.sm"), blur: "0.5rem", spread: 1, color: ref("colors.brand") }` prints `3px var(--acme-spacing-sm) 0.5rem 1px var(--acme-color-brand)`. A colour written as a hex, `rgb()` or any other literal is an error: give the colour a token first (`colors.ink: "#000"`) and write `ref("colors.ink")` ([A literal colour in a shadow](#a-literal-colour-in-a-shadow)). A gradient's stop takes the same colours.
 
 Also:
 
 - A shadow with a spread, `{ offsetY: 4, blur: 6, spread: -8, color: … }`.
+- A note on a shadow, `$description`, goes beside the shadow in its `base` form: `md: { base: { offsetY: 2, blur: 4, color: … }, $description: "The card shadow" }`. Written beside the layer keys it is an error, `shape.unknown-key` ("unknown key in a shadow layer"). The same holds for a gradient (`{ base: { stops: … }, $description }`) and an animation.
+
+### Put a shadow on a part
+
+Read a shadow in a part's `css` with `ref()`, or write it as a word in `apply`. The words that read effects:
+
+| Word | Prints | Reads |
+| --- | --- | --- |
+| `shadow-md` | `box-shadow` | the `md` shadow; bare `shadow` reads the shadow named `base` |
+| `shadow-none` | `box-shadow: none` | no token |
+| `text-shadow-md` | `text-shadow` | the `md` shadow |
+| `drop-shadow-md` | `filter: drop-shadow(…)` | the `md` shadow |
+| `blur-md` | `filter: blur(…)` | the `md` step of `effects.blur` |
+| `backdrop-blur-md` | `backdrop-filter: blur(…)`, and the `-webkit-` form | the `md` step of `effects.blur` |
+| `z-modal`, `z-auto` | `z-index` | the `modal` step of `effects.zIndex`, or `auto` |
+
+`blur-…` and `drop-shadow-…` both set `filter`, so one part cannot take both words (`condition.duplicate`). A list of shadows in a part's `css` prints one comma-separated value, and `boxShadow: [ref("effects.shadow.md"), ref("effects.shadow.edge")]` layers two shadows of two names. The same list form works for `transition` and `animation` ([Animation](animation.md)).
+
+```ts theme
+import { ref, alpha } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { ink: "#0e1117" },
+  effects: {
+    blur: { md: 8 },
+    zIndex: { modal: 100 },
+    shadow: {
+      base: { offsetY: 1, blur: 2, color: alpha("colors.ink", 0.1) },
+      md: { offsetY: 2, blur: 4, color: alpha("colors.ink", 0.1) },
+      edge: { offsetY: 1, blur: 1, color: alpha("colors.ink", 0.3) },
+    },
+  },
+  components: {
+    card: { apply: "shadow-md z-modal" },
+    plain: { apply: "shadow" },
+    flat: { apply: "shadow-none" },
+    title: { apply: "text-shadow-edge" },
+    glow: { apply: "drop-shadow-md" },
+    frost: { apply: "backdrop-blur-md" },
+    over: { apply: "z-auto" },
+    double: { css: { boxShadow: [ref("effects.shadow.md"), ref("effects.shadow.edge")] } },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+.acme-card {
+  box-shadow: var(--acme-shadow-md);
+  z-index: var(--acme-z-modal);
+}
+
+.acme-plain {
+  box-shadow: var(--acme-shadow);
+}
+
+.acme-flat {
+  box-shadow: none;
+}
+
+.acme-title {
+  text-shadow: var(--acme-shadow-edge);
+}
+
+.acme-glow {
+  filter: drop-shadow(var(--acme-shadow-md));
+}
+
+.acme-frost {
+  -webkit-backdrop-filter: blur(var(--acme-blur-md));
+  backdrop-filter: blur(var(--acme-blur-md));
+}
+
+.acme-over {
+  z-index: auto;
+}
+
+.acme-double {
+  box-shadow: var(--acme-shadow-md), var(--acme-shadow-edge);
+}
+```
+
+The [words](../reference/values.md#the-apply-words) are listed with every other family on [Utilities](utilities.md).
 
 ### Tint shadows from the ink
 
@@ -306,6 +403,8 @@ export default {
 Also:
 
 - `live: true` beside `base` and `scale` prints each step as an expression over the base, so setting the base in CSS moves every step (see [live](../start/glossary.md#rule-glossary-live)); a scale that rounds (opacity, z-index) raises the browser floor to Chrome 125 and Firefox 118. `scale` takes every form it takes elsewhere ([Values](../reference/values.md#values-typography-fontSize-scale)).
+- A blur is a length, and [`unit`](../reference/values.md#values-effects-blur-unit) sets the unit it prints in: `blur: { base: 4, unit: "rem", scale: { sm: 1, md: 2 } }` prints `0.25rem` and `0.5rem` (`rootSize` says what `1rem` is).
+- A `live` blur with a named ratio also prints `--acme-blur-ratio` and `--acme-blur-px`; set either in CSS and every step follows.
 - The same with words: `apply: "shadow-md opacity-muted z-raised"` ([the words](../reference/values.md#the-apply-words), [Utilities](utilities.md)).
 
 <!-- level: team personas=3,4 -->
@@ -534,7 +633,24 @@ export default {
 theme.ts: error[shape.old-spelling] effects.shadow.md: a CSS string is not a shadow: "0 2px 4px rgba(0, 0, 0, 0.1)"; write the layer object ({ offsetY: 1, blur: 2, color: ref("colors.ink") }), or "none"
 ```
 
-### A stacking order that is not a whole number
+### A shadow with no blur
+
+```ts theme fails
+import { alpha } from "@refractkit/core";
+
+export default {
+  colors: { ink: "#000" },
+  effects: { shadow: { md: { offsetY: 2, color: alpha("colors.ink", 0.1) } } },
+};
+```
+
+```txt
+theme.ts: error[shape.missing-key] effects.shadow.md.blur: missing; a shadow layer has offsetY and blur (offsetY: 1, blur: 2)
+```
+
+### A stacking order or an opacity that is out of range
+
+A stacking order is a whole number:
 
 ```ts theme fails
 export default {
@@ -544,6 +660,18 @@ export default {
 
 ```txt
 theme.ts: error[shape.pattern] effects.zIndex.modal: "top" is a string: this slot takes a whole number; write a whole number (10)
+```
+
+An opacity is from 0 to 1:
+
+```ts theme fails
+export default {
+  effects: { opacity: { strong: 1.5 } },
+};
+```
+
+```txt
+theme.ts: error[shape.out-of-range] effects.opacity.strong: opacity of 1.5 is outside 0–1; write a number from 0 to 1
 ```
 
 ### A literal colour in a shadow
@@ -556,18 +684,6 @@ export default {
 
 ```txt
 theme.ts: error[shape.wrong-form] effects.shadow.md.color: "#000" is a literal colour in a structured field; give it a token (colors.ink: "#000") and write ref("colors.ink"), or use transparent, currentColor
-```
-
-### An opacity above 1
-
-```ts theme fails
-export default {
-  effects: { opacity: { strong: 1.5 } },
-};
-```
-
-```txt
-theme.ts: error[shape.out-of-range] effects.opacity.strong: opacity of 1.5 is outside 0–1; write a number from 0 to 1
 ```
 
 ## Next steps

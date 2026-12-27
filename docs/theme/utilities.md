@@ -246,9 +246,9 @@ What builds, and is on [Components](components.md): `use`, which folds a mixin i
 <!-- level: advanced personas=5,6 -->
 ## The utilities key
 
-> **Not built yet:** The `utilities` key. A theme that has it still builds, with a warning, and prints no utility class (try none of what follows yet).
+> **Not built yet:** The `utilities` key. A theme that has it builds, with a warning, and prints no utility class (try none of what follows yet). The key is still checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`.
 
-This is the form that is not built, as in `utilities: { spacing: true, colors: { states: ["hover"] } }`. It is accepted, so a theme written for the next release keeps building. The build skips it, warns with `build.not-yet`, and prints your tokens and parts as usual.
+This is the form that is not built, as in `utilities: { spacing: true, colors: { states: ["hover"] } }`. It is accepted, so a theme written for the next release keeps building, as long as what it names exists. The build skips it, warns with `build.not-yet`, and prints your tokens and parts as usual.
 
 The key is for markup that wants a class per token, such as `p-md` in a template, in place of a part's own class. What builds today instead:
 
@@ -258,8 +258,8 @@ The key is for markup that wants a class per token, such as `p-md` in a template
 
 What the key will hold:
 
-- Which families it lists: `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `opacity`, `motion` and `interaction`, and a key that limits one to some properties or tokens (`include`, `exclude`).
-- Prefixes on a class: states, `at` for widths, `containers` for [container](containers.md) sizes, `env` for the visitor's setting (`reduced-motion`, `forced-colors`, `more-contrast`, `print`, `rtl` or `ltr`: [Values](../reference/values.md#values-utilities-spacing-env)), `modes`.
+- Which families it lists: `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `opacity`, `motion` and `interaction`. A family is `true`, or an object that limits it: `include` (a list of token paths, or `{ properties, tokens }`) and `exclude` (a list of token paths). In a [child theme](child-themes.md) a family of `null` removes the parent's.
+- Prefixes on a class: `states` (a state such as `hover`, or a library's attribute written `data-open`, `data-state=open` or `aria-busy`, and `group-` before any of them), `at` for widths, `containers` for [container](containers.md) sizes written `"card/md"`, `env` for the visitor's setting (`reduced-motion`, `forced-colors`, `more-contrast`, `print`, `rtl` or `ltr`: [Values](../reference/values.md#values-utilities-spacing-env)), and `modes`, a list of mode values (`dark`, or `theme=dark` when the value is also a breakpoint's name). A mode value that no mode has is an error, even though the key is not built.
 - `keep`, to print a class an app builds at run time, and `utilities.mixins`, to print a mixin as one class.
 
 ## Common mistakes
@@ -290,6 +290,19 @@ export default {
 
 ```txt
 theme.ts: error[condition.duplicate] components.button.apply: p-sm sets padding, which css sets too; keep one: drop p-sm from apply, or padding from css
+```
+
+### A mode value that no mode has
+
+```ts theme fails
+export default {
+  colors: { brand: "#6d28d9" },
+  utilities: { colors: { modes: ["dark"] } },
+};
+```
+
+```txt
+theme.ts: error[build.mode-value-unknown] utilities.colors.modes[0]: "dark" is not a value of any mode; declare the value in a token's modes table, or list it in a modes entry
 ```
 
 ## Next steps
