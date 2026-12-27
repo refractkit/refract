@@ -7429,9 +7429,9 @@ export type Utilities = true | {
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  /** 0.1's families is include; write include inside the family (colors: { include: [...] }) (Q415) */
+  /** 0.1's families is include; write include inside the family (colors: { include: [...] }) */
   readonly families?: never;
-  /** content (globs) is the build config's; write it in refract.config: utilities.content (Q416) */
+  /** content (globs) is the build config's; write it in refract.config: utilities.content */
   readonly content?: never;
 };
 /**
@@ -9116,9 +9116,9 @@ export type UtilitiesPartial = true | {
   $extensions?: {
     [k: `${string}.${string}`]: unknown;
   };
-  /** 0.1's families is include; write include inside the family (colors: { include: [...] }) (Q415) */
+  /** 0.1's families is include; write include inside the family (colors: { include: [...] }) */
   readonly families?: never;
-  /** content (globs) is the build config's; write it in refract.config: utilities.content (Q416) */
+  /** content (globs) is the build config's; write it in refract.config: utilities.content */
   readonly content?: never;
 };
 /**

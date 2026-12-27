@@ -28,7 +28,7 @@ const state = reads("state", str({
       : envFix(v),
   patternMsg: (v) =>
     v.startsWith("peer-")
-      ? { problem: `${JSON.stringify(v)} is a peer variant`, fix: "peer is not carried into 0.2 (ADR 0007)" }
+      ? { problem: `${JSON.stringify(v)} is a peer variant`, fix: "peer is not carried into 0.2" }
       : /^(?:group-)?(?:data|aria)-\[/.test(v)
         ? { problem: `${JSON.stringify(v)} is Tailwind's arbitrary form`, fix: "write data-<name> or data-<name>=<value> (aria- likewise): data-open, data-state=open" }
         : (ENV as readonly string[]).includes(v)
@@ -128,8 +128,8 @@ export const utilities = (): AnyNode => {
             {
               what: "utilities",
               where: `utilities (families: ${FAMILIES.join(", ")}; mixins, keep)`,
-              deny: { content: { problem: "content (globs) is the build config's", fix: "write it in refract.config: utilities.content (Q416)" } },
-              retired: { families: { problem: "0.1's families is include", fix: "write include inside the family (colors: { include: [...] }) (Q415)" } },
+              deny: { content: { problem: "content (globs) is the build config's", fix: "write it in refract.config: utilities.content" } },
+              retired: { families: { problem: "0.1's families is include", fix: "write include inside the family (colors: { include: [...] })" } },
               minProps: { n: 1, msg: EMPTY_UTILITIES, inPartial: false },
               partialProps: { mixins: opt(choice([[{ type: "null" }, nil()], [{ else: true }, list(mixinPath)]])), keep: opt(choice([[{ type: "null" }, nil()], [{ else: true }, list(className)]])) },
               unknownMsg: (k) => {

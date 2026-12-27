@@ -22,7 +22,7 @@
     --df-shadow-focus: 0 0 0 3px var(--df-color-focus);
   }
 
-  /* globals.themeSurface on the island's scope element (ADR 0002 d13, Q408) */
+  /* globals.themeSurface on the island's scope element */
   [data-df-brand="blue"] {
     color: var(--df-color-text);
     background-color: var(--df-color-surface);

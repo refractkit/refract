@@ -32,5 +32,5 @@ export const portalHost = /*#__PURE__*/ makePortalHost(scope);
 export const portalProps = /*#__PURE__*/ makePortalProps(scopes, registry);
 /** Global elements with attributes of their own: none in this theme. */
 export const elements = {};
-/** The same helpers from the data of `manifest.json`, for script tags and several themes in one bundle (ADR 0005 decision 5). */
+/** The same helpers from the data of `manifest.json`, for script tags and several themes in one bundle. */
 export { apply, createHelpers, selector, toAttrs, toHtml } from "./_runtime.js";

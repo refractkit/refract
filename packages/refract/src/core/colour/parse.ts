@@ -53,7 +53,7 @@ function words(r: Refusal, text: string): ColourParse {
     case "okc": return bad(`the chroma "${r.b}" in oklch() is not a number or a percentage`, "write chroma as a number (0.12) or a percentage (30%)");
     case "okl1": return bad(`the lightness ${r.b} in oklch() is above 1: a number is 0–1`, `write ${r.a}% (or ${(r.a as number) / 100})`);
     case "fn": {
-      if (r.a === "var") return bad(`"${text}" is a CSS variable, not a colour literal`, 'read a token with ref("colors.name"), or write a colour (hex, rgb(), hsl(), oklch())');
+      if (r.a === "var") return bad(`"${text}" is a CSS variable, not a colour literal`, `read a token with ref("colors.name"), write { var: ${JSON.stringify(/^var\(\s*(--[^\s,)]+)/i.exec(text)?.[1] ?? "--name")} } to read that CSS variable, or write a colour (hex, rgb(), hsl(), oklch())`);
       if (["lab", "lch", "oklab", "hwb", "color", "color-mix", "light-dark"].includes(r.a as string)) return bad(`${r.a}() is not a colour syntax Refract reads`, FORMS);
       return bad(`"${text}" is not a colour: ${r.a}() is not a colour function`, FORMS);
     }
@@ -61,7 +61,7 @@ function words(r: Refusal, text: string): ColourParse {
   // a bare word: a CSS-wide keyword, a system colour, a hex without its #, a token path, a near-miss name, or nothing known
   const word = text.toLowerCase();
   if (CSS_WIDE.includes(word)) return bad(`"${text}" is a CSS-wide keyword, not a colour`, "write a colour, or currentColor to take the text colour");
-  if (SYSTEM_COLOURS.includes(word)) return bad(`"${text}" is a CSS system colour: the browser and the user's settings pick its value, so Refract cannot map it`, `write a colour literal, or { literal: "${text}" } to print it as written`);
+  if (SYSTEM_COLOURS.includes(word)) return bad(`"${text}" is a CSS system colour: the browser and the user's settings pick its value, so Refract cannot map it`, `write a colour literal, or tokens\`${text}\` ({ join: ["${text}"] } in JSON) to print it as written`);
   if (/^(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(text)) return bad(`"${text}" is a hex colour without its #`, `write "#${text}"`);
   if (/^[a-z][\w-]*(?:\.[\w-]+)+$/i.test(text)) return bad(`"${text}" looks like a token path, not a colour`, `write ref("${text}") to read the token`);
   if (/^[a-z-]+$/i.test(text)) {

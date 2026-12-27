@@ -598,6 +598,16 @@ describe("89b: fluid on a ref, winners, css, structs, links, descriptions, group
     const r = build({ breakpoints: { sm: 600, md: 900, lg: 1200, xl: 1500 }, colors: { fill: { base: "#111", when: [{ if: { at: { min: "sm", max: "lg" } }, value: "#222" }, { if: { at: { min: "md", max: "xl" } }, value: "#333" }] } } });
     expect(codes(r)).toEqual(["build.token-width-tie"]);
   });
+  it("two entries for the same range written two ways are a tie (step 295)", () => {
+    const bp = { breakpoints: { sm: 600, md: 900, lg: 1200 } };
+    const r = build({ ...bp, colors: { fill: { base: "#111", when: [{ if: { at: { only: "md" } }, value: "#222" }, { if: { at: { min: "md", max: "lg" } }, value: "#333" }] } } });
+    expect(codes(r)).toEqual(["build.token-width-tie"]);
+    const m = r.messages.find((x) => x.code === "build.token-width-tie")!;
+    expect(m.problem).toContain("the same range");
+    // a range inside another is still not a tie; two different ranges are not either
+    const ok = build({ ...bp, colors: { fill: { base: "#111", when: [{ if: { at: { only: "md" } }, value: "#222" }, { if: { at: { min: "sm", max: "lg" } }, value: "#333" }] } } });
+    expect(codes(ok)).toEqual([]);
+  });
   it("css text is an opaque css literal, and a length token may hold it", () => {
     const r = build({ layout: { sizes: { fit: "min(100%, 72rem)", fluid: "clamp(1rem, 2vw, 2rem)" } } });
     expect(byPath(r.tokens)["layout.sizes.fit"]!.value).toEqual({ kind: "literal", value: { kind: "css", text: "min(100%, 72rem)" } });

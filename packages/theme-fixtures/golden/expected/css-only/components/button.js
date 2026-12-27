@@ -1,6 +1,6 @@
 import { component } from "../_runtime.js";
 
-// what each part varies by state or axis, axes by their theme name: the override warning's input (ADR 0007 decision 7), so filled in development only (Q1035)
+// what each part varies by state or axis, axes by their theme name: the override warning's input, so filled in development only
 const varies = /*#__PURE__*/ (() => {
   try {
     if (process.env.NODE_ENV !== "production") return {

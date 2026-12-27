@@ -120,7 +120,7 @@ export function statePaint(parts: readonly PlacedPart[], context: Context): Mess
       const text = conditionText(c, texts);
       const list = withProps([...lost.keys()].sort(), (q) => lost.get(q));
       let fix: string;
-      if (alias.length > 0) fix = `give the state ${alias[0]} \`as: "hover"\` so it sits directly after hover (Q1258), or write the combination entry ${conditionText(canonical(c, "hover"), texts)}`;
+      if (alias.length > 0) fix = `give the state ${alias[0]} \`as: "hover"\` so it sits directly after hover, or write the combination entry ${conditionText(canonical(c, "hover"), texts)}`;
       else {
         const a = attrKind === "data" ? c.data! : c.aria!;
         const name = Object.keys(a)[0]!;

@@ -1,7 +1,7 @@
 // The root token block (ADR 0007 decision 6, ADR 0010 decision 6): `@layer refract.tokens { :root { --<prefix>-<path>: …; } }`, every token at its defaults, in the model's path order. What a token prints as
 // comes from `core.values()` and its `form` (ADR 0008 decision 3): a plain reference is `var()`, a structured value takes its fields' forms, a value core can't know is its expression, the rest is the resolved
 // value. The number rule is the interface's: a length is kept in px and printed in its slot's unit (`entry.unit`, `model.context.rootSize`), a time is ms, a colour is `core.spell(…, "oklch")`.
-import type { Core, EntryValue, ModeInfo, ThemeModel, Token, ValueEntry, WhenValue } from "@refractkit/core/adapter";
+import type { Core, EntryValue, Expr, ModeInfo, ThemeModel, Token, ValueEntry, WhenValue } from "@refractkit/core/adapter";
 import { exprText, literalText, NoForm } from "./expression.js";
 import { printPartRule, windowText } from "./selectors.js";
 import { emitFor, oneLine } from "./emit.js";
@@ -51,8 +51,10 @@ function shadowText(e: ValueEntry, n: Names): string {
   const layers = (e.value as { value: readonly Record<string, EntryValue>[] }).value;
   const written = e.derivation?.kind === "struct" ? e.derivation.layers : [];
   const len = (f: EntryValue | undefined): string => {
-    const x = f as { kind: string; value: number | string; unit?: string } | undefined;
+    const x = f as { kind: string; value: number | string; unit?: string; text?: string } | undefined;
     if (x === undefined || x.value === 0) return "0";
+    // a CSS function (`calc()`, `clamp()`) is a `css` value: its text prints as written
+    if (x.kind === "css" && typeof x.text === "string") return x.text;
     // a length written as a string (`"0.25rem"`) prints as written
     if (typeof x.value === "string") return x.value;
     return x.kind === "length" ? valueText(f!, n.core) : `${digits(x.value)}px`;
@@ -64,6 +66,25 @@ function shadowText(e: ValueEntry, n: Names): string {
       const inset = (layer["inset"] as { value?: unknown } | undefined)?.value === true ? "inset " : "";
       const spread = layer["spread"] !== undefined && ((layer["spread"] as { value: number }).value !== 0 || own["spread"]?.kind === "ref") ? ` ${field("spread")}` : "";
       return `${inset}${field("offsetX")} ${field("offsetY")} ${field("blur")}${spread} ${field("color")}`;
+    })
+    .join(", ");
+}
+
+/** A shadow core could not resolve (a field is `{ var }`, so its value is unknown): printed from the fields' expressions. A bare number is px (0 is bare), anything else prints as the expression or literal it is. */
+function shadowFromFields(e: ValueEntry, n: Names): string {
+  const layers = (e.derivation as { layers: readonly Record<string, Expr>[] }).layers;
+  const field = (l: Record<string, Expr>, name: string): string => {
+    const f = l[name];
+    if (f === undefined) return "0";
+    if (f.kind !== "literal") return exprText(f, n);
+    const v = f.value as { kind: string; value?: unknown };
+    return v.kind === "number" ? (v.value === 0 ? "0" : `${digits(v.value as number)}px`) : literalText(v as never, n);
+  };
+  return layers
+    .map((l) => {
+      const inset = ((l["inset"] as { value?: { value?: unknown } } | undefined)?.value?.value) === true ? "inset " : "";
+      const spread = l["spread"] !== undefined ? ` ${field(l, "spread")}` : "";
+      return `${inset}${field(l, "offsetX")} ${field(l, "offsetY")} ${field(l, "blur")}${spread} ${field(l, "color")}`;
     })
     .join(", ");
 }
@@ -89,6 +110,7 @@ export function declarationValue(e: ValueEntry, n: Names): string {
   const at: Names = { ...n, ...(unit !== undefined && { unit }), ...(e.kind === "time" && { time: true }) };
   // a transition, animation or gradient core cannot resolve (a field over a value it cannot know) still prints from its fields' expressions
   if (e.value === undefined && e.derivation?.kind === "struct" && STRUCTURED_KINDS.has(e.kind)) return structuredText(e, at);
+  if (e.value === undefined && e.derivation?.kind === "struct" && e.kind === "shadow") return shadowFromFields(e, at);
   if (e.value === undefined || (e.print === "expression" && e.derivation !== undefined && e.derivation.kind !== "struct")) {
     if (e.derivation === undefined) throw new NoForm("a value core can't know has no expression");
     return exprText(e.derivation, at);
@@ -643,7 +665,7 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   });
   if (root.length > 0) parts.push(rule(own, root));
   // `globals.themeSurface` on the island's scope element (ADR 0002 decision 13, Q408): the page colour the root and the theme mode's attribute carry in the main sheet; the lines are the rule's, printed by the caller
-  if (surface.length > 0) parts.push(out.comment("globals.themeSurface on the island's scope element (ADR 0002 d13, Q408)", rule(own, surface), 1));
+  if (surface.length > 0) parts.push(out.comment("globals.themeSurface on the island's scope element", rule(own, surface), 1));
   // core's copies are a delta against the main sheet's blocks (the tokens whose text there differs). The main sheet leaves a token out of a mode's blocks when a change of the mode cannot reach it (`pruneInsensitive`); the island's changes can, so
   // a changed token the main sheet left out of mode M is said in every block of M here: under the island root, a nested value of M then resets it (the theme's block no longer does).
   const copies = new Map<string, Set<string>>(); // `mode\0value` -> the tokens its block prints

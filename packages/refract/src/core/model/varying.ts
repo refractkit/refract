@@ -73,7 +73,7 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
   // a mixin's moded entry: not built yet (its using parts' carriers need the composed list); skipped
   for (const r of rules)
     if (r.owner.kind === "mixin" && r.condition.mode !== undefined) {
-      messages.push(msg("build.not-yet", r.source, "a mode condition in a mixin is not supported yet (arrives with the composed carriers, a T5 follow-up)", "put the mode entry on the part, or keep it: it is skipped until then"));
+      messages.push(msg("build.not-yet", r.source, "a mode condition in a mixin is not supported yet", "move the mode condition to the part of the component that uses the mixin, or keep it: it is skipped until then"));
       replaced.set(r, null);
     }
   for (const list of byPart.values()) {
@@ -185,6 +185,6 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
   const total = perPart.reduce((n, p) => n + Number(/\((\d+)\)$/.exec(p)![1]), 0);
   const noun = perPart.some((p) => p.startsWith("globals")) ? (perPart.every((p) => p.startsWith("globals")) ? "element" : "part or element") : "part";
   if (total > 0)
-    messages.push(msg("cascade.mode-expression", "components", `${total} ${noun} declaration${total === 1 ? " varies" : "s vary"} by mode and print${total === 1 ? "s" : ""} as toggle expressions; per ${noun === "part" ? "part" : "owner"}: ${perPart.join(", ")}`, "none needed: a mode flip re-evaluates these on every element of those parts (ADR 0003 decision 5's cost)"));
+    messages.push(msg("cascade.mode-expression", "components", `${total} ${noun} declaration${total === 1 ? " varies" : "s vary"} by mode and print${total === 1 ? "s" : ""} as toggle expressions; per ${noun === "part" ? "part" : "owner"}: ${perPart.join(", ")}`, "none needed: a mode flip re-evaluates these on every element of those parts (the cost of a declaration that varies by mode)"));
   return { rules: out, messages };
 }

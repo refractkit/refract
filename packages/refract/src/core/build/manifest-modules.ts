@@ -74,7 +74,7 @@ function moduleOf(name: string, c: Component, registry: Record<string, Mode>, va
   const js = [`import { component } from "../_runtime.js";`, ""];
   if (varied.length > 0)
     js.push(
-      "// what each part varies by state or axis, axes by their theme name: the override warning's input (ADR 0007 decision 7), so filled in development only (Q1035)",
+      "// what each part varies by state or axis, axes by their theme name: the override warning's input, so filled in development only",
       "const varies = /*#__PURE__*/ (() => {",
       "  try {",
       '    if (process.env.NODE_ENV !== "production") return {',
@@ -131,7 +131,7 @@ const modeAlias = (k: string): string => `${up(k)}Mode`;
 function runtimeTypes(registry: Record<string, Mode>): string {
   const modes = Object.entries(registry).map(([k, m]) => [camel(k), m] as const);
   return [
-    "// The types the component modules share, printed once beside `_runtime.js` (ADR 0005 decision 4).",
+    "// The types the component modules share, printed once beside `_runtime.js`.",
     ...modes.map(([k, m]) => `export type ${modeAlias(k)} = ${onOff(m) ? "boolean" : union(m.values)};`),
     "",
     "/** The registry modes: set with the `scope({ … })` spread, not on a helper. */",
@@ -149,7 +149,7 @@ function runtimeTypes(registry: Record<string, Mode>): string {
     "  readonly anchor: string;",
     "  readonly className: string;",
     "  readonly attributes: readonly string[];",
-    "  /** What the part varies by state or axis (the override warning's input): filled in development, empty in a production bundle (Q1035). */",
+    "  /** What the part varies by state or axis (the override warning's input): filled in development, empty in a production bundle. */",
     "  readonly varies: Readonly<Record<string, readonly string[]>>;",
     "}",
     "/** An instance part: no props; its class is typed for the child it sits on. */",
@@ -177,7 +177,7 @@ function runtimeTypes(registry: Record<string, Mode>): string {
     "export type ScopeAttributes = { readonly className?: string } & { readonly [attribute: `data-${string}`]: string };",
     "/** `scope` from data: a brand name, or an object of `brand` and mode values (not typed: the data is read at run time). */",
     "export type DataScopeInput = string | { readonly [name: string]: string | boolean | undefined };",
-    "/** A structure's helper (ADR 0005 decision 8): props only, no overrides and no `varies`. */",
+    "/** A structure's helper: props only, no overrides and no `varies`. */",
     "export interface StructureHelper<Props> {",
     "  (props?: Props | null): PartResult;",
     "  readonly anchor: string;",
@@ -195,7 +195,7 @@ function runtimeTypes(registry: Record<string, Mode>): string {
     "  toHtml(result: ScopeAttributes): string;",
     "  apply(element: Host, result: ScopeAttributes): void;",
     "}",
-    "/** The same helpers from the data of `manifest.json` (ADR 0005 decision 5), for script tags, several themes in one bundle and micro-frontends. */",
+    "/** The same helpers from the data of `manifest.json`, for script tags, several themes in one bundle and micro-frontends. */",
     "export declare const createHelpers: (manifest: object) => Helpers;",
     "export declare const lookup: Helpers[\"lookup\"];",
     "export declare const toAttrs: Helpers[\"toAttrs\"];",
@@ -270,7 +270,7 @@ function indexOf(manifest: Dict): { js: string; types: string } {
     );
   }
   js.push(
-    "/** The same helpers from the data of `manifest.json`, for script tags and several themes in one bundle (ADR 0005 decision 5). */",
+    "/** The same helpers from the data of `manifest.json`, for script tags and several themes in one bundle. */",
     'export { apply, createHelpers, selector, toAttrs, toHtml } from "./_runtime.js";',
     "",
   );
@@ -292,7 +292,7 @@ function indexOf(manifest: Dict): { js: string; types: string } {
     `export type ScopeName = ${names === "" ? "never" : names};`,
     hasClass ? "export type Attributes = { readonly className?: string } & { readonly [attribute: `data-${string}`]: string };" : "export type Attributes = { readonly [attribute: `data-${string}`]: string };",
     "",
-    "/** The one markup helper: a brand name, or an object of `brand` and registry modes (ADR 0005 decision 4, Q345). */",
+    "/** The one markup helper: a brand name, or an object of `brand` and registry modes. */",
     registry.length === 0 ? "export type ScopeInput = ScopeName | { readonly brand?: ScopeName | undefined };" : "export type ScopeInput = ScopeName | ({ readonly brand?: ScopeName | undefined } & ModeValues);",
     "export declare const scope: (input?: ScopeInput) => Attributes;",
   ];

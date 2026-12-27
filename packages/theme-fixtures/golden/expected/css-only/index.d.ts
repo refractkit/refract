@@ -12,7 +12,7 @@ export declare const theme: ThemeData;
 export type ScopeName = "blue";
 export type Attributes = { readonly [attribute: `data-${string}`]: string };
 
-/** The one markup helper: a brand name, or an object of `brand` and registry modes (ADR 0005 decision 4, Q345). */
+/** The one markup helper: a brand name, or an object of `brand` and registry modes. */
 export type ScopeInput = ScopeName | ({ readonly brand?: ScopeName | undefined } & ModeValues);
 export declare const scope: (input?: ScopeInput) => Attributes;
 export declare const elements: {};

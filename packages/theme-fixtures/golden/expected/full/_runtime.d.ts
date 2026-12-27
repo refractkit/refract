@@ -1,4 +1,4 @@
-// The types the component modules share, printed once beside `_runtime.js` (ADR 0005 decision 4).
+// The types the component modules share, printed once beside `_runtime.js`.
 export type ThemeMode = "light" | "dark";
 export type ToneMode = "accent" | "neutral" | "danger";
 export type SizeMode = "sm" | "md" | "lg";
@@ -22,7 +22,7 @@ export interface PartHelper<Props, Overrides> {
   readonly anchor: string;
   readonly className: string;
   readonly attributes: readonly string[];
-  /** What the part varies by state or axis (the override warning's input): filled in development, empty in a production bundle (Q1035). */
+  /** What the part varies by state or axis (the override warning's input): filled in development, empty in a production bundle. */
   readonly varies: Readonly<Record<string, readonly string[]>>;
 }
 /** An instance part: no props; its class is typed for the child it sits on. */
@@ -50,7 +50,7 @@ export interface Host extends Trigger {
 export type ScopeAttributes = { readonly className?: string } & { readonly [attribute: `data-${string}`]: string };
 /** `scope` from data: a brand name, or an object of `brand` and mode values (not typed: the data is read at run time). */
 export type DataScopeInput = string | { readonly [name: string]: string | boolean | undefined };
-/** A structure's helper (ADR 0005 decision 8): props only, no overrides and no `varies`. */
+/** A structure's helper: props only, no overrides and no `varies`. */
 export interface StructureHelper<Props> {
   (props?: Props | null): PartResult;
   readonly anchor: string;
@@ -68,7 +68,7 @@ export interface Helpers {
   toHtml(result: ScopeAttributes): string;
   apply(element: Host, result: ScopeAttributes): void;
 }
-/** The same helpers from the data of `manifest.json` (ADR 0005 decision 5), for script tags, several themes in one bundle and micro-frontends. */
+/** The same helpers from the data of `manifest.json`, for script tags, several themes in one bundle and micro-frontends. */
 export declare const createHelpers: (manifest: object) => Helpers;
 export declare const lookup: Helpers["lookup"];
 export declare const toAttrs: Helpers["toAttrs"];

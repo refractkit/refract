@@ -522,7 +522,7 @@ export function contexts(model: ThemeModel, part: string): PartContext[] {
 export function uncovered(model: ThemeModel, part: string): { source: Source; reason: string }[] {
   const out: { source: Source; reason: string }[] = [];
   for (const r of rulesOf(model, part)) {
-    for (const path of r.use ?? []) for (const m of mixinRules(model, path)) if (!isPlain(m.condition)) out.push({ source: m.source, reason: `a conditioned entry of mixin ${path}: not in entries(), resolve() or contexts() yet (Q898; core.compose holds it as a rule of the part)` });
+    for (const path of r.use ?? []) for (const m of mixinRules(model, path)) if (!isPlain(m.condition)) out.push({ source: m.source, reason: `a conditioned entry of mixin ${path}: not in entries(), resolve() or contexts() yet (core.compose holds it as a rule of the part)` });
     if (r.condition.within?.has !== undefined) out.push({ source: r.source, reason: "a within read with has: the ancestor's descendants are not in the context" });
   }
   return out.filter((x, i) => out.findIndex((y) => y.source === x.source && y.reason === x.reason) === i);

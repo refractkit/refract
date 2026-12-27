@@ -301,8 +301,12 @@ describe("8. input hardening", () => {
     expect(why("brand")).toContain('ref("colors.brand")');
     expect(why("inherit")).toContain("CSS-wide keyword");
     expect(why("Canvas")).toContain("system colour");
-    expect(why("Canvas")).toContain('{ literal: "Canvas" }');
-    expect(check({ literal: "Canvas" })).toBeUndefined();
+    // step 295: the form the message offers is the one that builds (`{ literal }` is refused for a system colour)
+    expect(why("Canvas")).toContain("tokens`Canvas`");
+    expect(why("Canvas")).not.toContain("{ literal");
+    expect(check({ literal: "Canvas" })).toBeUndefined(); // the kind's own check reads the escape; the build's grammar refuses it for a system colour (what is accepted is unchanged)
+    expect(why("var(--x)")).toContain('{ var: "--x" }');
+    expect(why("var(--x)")).not.toContain("{ literal");
     expect(parseColour("fade").kind).toBe("problem"); // not a hex: is a name near miss
   });
 });

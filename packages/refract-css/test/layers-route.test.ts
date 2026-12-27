@@ -133,7 +133,7 @@ describe("item 1/3: global rules through layerOf + selector equal the goldens (l
 describe("item 2: no rule in a layer with sub-layers", () => {
   const rule = { source: "components.b.css.color" };
   it.each(["refract.base.scopes", "refract.globals.scopes", "refract.scopes", "refract.globals", "refract.base", "refract.env", "refract"])("fires on a hand-made rule in %s, with its message", (layer) => {
-    expect(() => checkLayers([{ layer, rule }])).toThrow(`the rule components.b.css.color would print in ${layer}, a layer with sub-layers: its own rules would beat every sub-layer whatever the order statement says (ADR 0007 decision 6)`);
+    expect(() => checkLayers([{ layer, rule }])).toThrow(`the rule components.b.css.color would print in ${layer}, a layer with sub-layers: its own rules would beat every sub-layer whatever the order statement says`);
   });
   it("fires on a name the statement lacks; a depth layer past the theme's depth is one", () => {
     expect(() => checkLayers([{ layer: "refract.base.part", rule }])).toThrow(/a layer the order statement does not name/);

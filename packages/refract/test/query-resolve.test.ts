@@ -178,7 +178,7 @@ describe("the fix round (review findings as cases)", () => {
   it("H2: a conditioned mixin entry is reported by uncovered() (Q898)", async () => {
     const m = await model({ format: 2, components: { mixins: { ring: { css: { outlineWidth: "2px" }, states: { focusVisible: { css: { opacity: 0.5 } } } } }, b: { parts: { root: { use: ["components.mixins.ring"], css: { color: "red" } } } } } });
     expect(get(resolve(m, "b.root"), "outlineWidth")?.value).toMatchObject({ value: 2 });
-    expect(uncovered(m, "b.root").map((u) => u.reason).join()).toContain("Q898");
+    expect(uncovered(m, "b.root").map((u) => u.reason).join()).toContain("a conditioned entry of mixin");
   });
   it("H3: a fallback leaf reads the lower carrier's variable; an unlisted leaf writes nothing (revert-layer)", async () => {
     const modes = { modes: { density: ["comfortable", "compact"], contrast: ["normal", "high"] } };

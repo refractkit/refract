@@ -186,7 +186,7 @@ export function impliedRegistry(raw: Raw, options: RegistryOptions): ImpliedResu
       if (h.length === 0) {
         const near = nearest(v, allNames.flatMap(stringValues));
         messages.push(msg("build.mode-value-unknown", path, `${JSON.stringify(v)} is not a value of any mode`, near ? `did you mean ${JSON.stringify(near)}? Or declare the value in a token's modes table, or list it in a modes entry` : "declare the value in a token's modes table, or list it in a modes entry"));
-      } else if (h.length > 1) messages.push(msg("build.mode-value-unknown", path, `${JSON.stringify(v)} is a value of more than one mode (${h.join(", ")})`, `write which: ${h.map((n) => `"${n}=${v}"`).join(" or ")} (Q417)`));
+      } else if (h.length > 1) messages.push(msg("build.mode-value-unknown", path, `${JSON.stringify(v)} is a value of more than one mode (${h.join(", ")})`, `write which: ${h.map((n) => `"${n}=${v}"`).join(" or ")}`));
       continue;
     }
     const values = finalValues(r.target);

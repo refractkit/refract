@@ -707,6 +707,11 @@ class Builder {
         const y = widths(b);
         if (!x || !y || !(x[0] < y[1] && y[0] < x[1])) continue;
         const inside = (p: [number, number], q: [number, number]): boolean => q[0] <= p[0] && p[1] <= q[1];
+        if (inside(x, y) && inside(y, x)) {
+          // the same range written two ways (`only: "md"` and `min: "md", max: "lg"` with lg next to md): neither covers less, so the printed variable would appear twice
+          this.err("build.token-width-tie", path, `${path} has values for ${condText(a.condition)} and for ${condText(b.condition)}, whose widths are the same range, so neither covers less than the other`, "write one entry for that range, or change one of the ranges", [{ path: a.source }, { path: b.source }]);
+          continue;
+        }
         if (inside(x, y) || inside(y, x)) continue;
         this.err("build.token-width-tie", path, `${path} has values for ${condText(a.condition)} and for ${condText(b.condition)}, whose widths overlap and neither covers less than the other`, "end one range where the other starts (min and max at the same breakpoint), or write the value for the overlap", [{ path: a.source }, { path: b.source }]);
       }

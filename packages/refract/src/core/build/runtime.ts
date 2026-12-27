@@ -1,7 +1,7 @@
 // `_runtime.js`, the runtime the helper modules share (ADR 0005 decisions 4 and 5): printed once per build into the class side writer's folder (Q261). A template string, so the build needs no file read; it is the golden `_runtime.js`
 // byte for byte (a test asserts it), `createHelpers(manifestData)` included. It imports nothing and computes no style. Each dev warning sits behind its own `process.env.NODE_ENV` check inside a `try`, so a bundler that defines
 // it as "production" drops the warning and its text (the helper JS budget, M1.T6.S25, Q1007); with no `process` (a script tag) the helpers stay quiet (Q1035).
-export const RUNTIME_SOURCE = `// The runtime the helper modules share (ADR 0005 decision 4). It computes no style and imports no package. Each dev warning sits behind its own process.env.NODE_ENV check, so a bundler that defines it as "production" drops the warning and its text; with no process (a script tag) the helpers stay quiet unless the page sets globalThis.process = { env: { NODE_ENV: "development" } } first (Q1035).
+export const RUNTIME_SOURCE = `// The runtime the helper modules share. It computes no style and imports no package. Each dev warning sits behind its own process.env.NODE_ENV check, so a bundler that defines it as "production" drops the warning and its text; with no process (a script tag) the helpers stay quiet unless the page sets globalThis.process = { env: { NODE_ENV: "development" } } first.
 const ATTRIBUTES = Symbol.for("refract.attributes");
 const AXES = Symbol.for("refract.axes");
 const warn = (message) => console.warn(\`[refract] \${message}\`);
@@ -12,7 +12,7 @@ export const lookup = (map, name) => {
   try { if (process.env.NODE_ENV !== "production") warn(\`unknown name "\${name}" (known: \${known(map)})\`); } catch {}
 };
 
-/** The one markup helper (Q345): \`scope({ brand?, <mode>? })\` writes a brand and registry modes as attributes; \`scope("blue")\` is \`scope({ brand: "blue" })\`. A mode value is always written. */
+/** The one markup helper: \`scope({ brand?, <mode>? })\` writes a brand and registry modes as attributes; \`scope("blue")\` is \`scope({ brand: "blue" })\`. A mode value is always written. */
 export const makeScope = (scopes, registry) => (input) => {
   const out = {};
   for (const [name, value] of Object.entries(typeof input === "string" ? { brand: input } : input ?? {})) {
@@ -65,7 +65,7 @@ export const selector = (helper, props) => {
   return result.map((tail) => \`.\${part.className}\${tail}\`).join(", ");
 };
 
-/** One part's helper: \`(props?, overrides?) => { className, ...attributes }\`. A \`className\` prop is added after the part's class; a responsive axis takes a value or \`{ base, md, ... }\` (Q979). */
+/** One part's helper: \`(props?, overrides?) => { className, ...attributes }\`. A \`className\` prop is added after the part's class; a responsive axis takes a value or \`{ base, md, ... }\`. */
 export const makePart = ({ component, part, anchor, className, axes, modes, attributes }) => {
   const helper = (props, overrides) => {
     const out = { className };
@@ -96,7 +96,7 @@ export const makePart = ({ component, part, anchor, className, axes, modes, attr
 
 const camel = (name) => name.replace(/-+([a-zA-Z])/g, (_, c) => c.toUpperCase()).replace(/-+(?=[0-9])/g, "_").replace(/^[0-9]/, "_$&");
 
-/** A component's default export from its data (ADR 0005 decision 4): a helper per part (camelCase keys), callable as its root part (Q285), with \`$axes\`, \`$modes\` (each registry mode it reacts to, by its values) and \`$part\` (the theme's part name). The modules and \`createHelpers\` build it alike; \`varies\` is the modules' (the override warning's input, ADR 0007 decision 7). */
+/** A component's default export from its data: a helper per part (camelCase keys), callable as its root part, with \`$axes\`, \`$modes\` (each registry mode it reacts to, by its values) and \`$part\` (the theme's part name). The modules and \`createHelpers\` build it alike; \`varies\` is the modules' (the override warning's input). */
 export const component = (name, { axes = {}, modes = {}, parts, varies }) => {
   const made = {};
   const named = {};
@@ -136,7 +136,7 @@ const open = (target, label, fallback) => new Proxy(target, {
   },
 });
 
-/** The same helpers from data (ADR 0005 decision 5), camelCase as the modules have them. */
+/** The same helpers from data, camelCase as the modules have them. */
 export const createHelpers = (manifest) => {
   if (manifest === null || typeof manifest !== "object" || manifest.manifest !== 1) {
     let got = ""; // thrown in every build (a script tag too); what was given only in development

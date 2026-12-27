@@ -54,7 +54,7 @@ describe("utilities", () => {
   it("review fixes (F8)", () => {
     pass({ colors: { states: ["data-open", "data-state=open", "group-hover", "group-data-state=open", "aria-busy"] } });
     pass({ colors: { include: { tokens: { colors: ["brand.900"] }, properties: ["backgroundColor"] } } });
-    expect(fail({ colors: { states: ["peer-hover"] } })).toContain("peer is not carried into 0.2 (ADR 0007)");
+    expect(fail({ colors: { states: ["peer-hover"] } })).toContain("peer is not carried into 0.2");
     expect(fail({ colors: { states: ["data-[state=open]"] } })).toContain("data-<name> or data-<name>=<value>");
     expect(fail({ colors: { include: { properties: ["background-color"] } } })).toContain('write "backgroundColor"');
     expect(fail({})).toContain("write utilities: true");

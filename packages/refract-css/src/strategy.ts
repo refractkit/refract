@@ -64,8 +64,8 @@ export function checkLayers(rules: readonly { readonly layer: string; readonly r
   const names = layerNames(depth);
   for (const { layer, rule } of rules) {
     if (names.some((n) => n.startsWith(`${layer}.`)))
-      throw new Error(`the rule ${rule.source} would print in ${layer}, a layer with sub-layers: its own rules would beat every sub-layer whatever the order statement says (ADR 0007 decision 6); a printer puts it in a leaf layer (layerOf)`);
-    if (!names.includes(layer)) throw new Error(`the rule ${rule.source} would print in ${layer}, a layer the order statement does not name (ADR 0007 decision 6)`);
+      throw new Error(`the rule ${rule.source} would print in ${layer}, a layer with sub-layers: its own rules would beat every sub-layer whatever the order statement says; a printer puts it in a leaf layer (layerOf)`);
+    if (!names.includes(layer)) throw new Error(`the rule ${rule.source} would print in ${layer}, a layer the order statement does not name`);
   }
 }
 
