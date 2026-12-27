@@ -77,6 +77,9 @@ The JSON and DTCG adapters print the same colours and spacing as data from the s
 
 ## How the parts fit
 
+<a id="rule-what-subsystems"></a>
+Inside the core, the theme model is built by six **subsystems**, one for each part of the design: colors, typography, layout, borders, effects and animation. Each is a hook into the core that checks its own part of the theme and holds what it has: its tokens, the values it generates (a ladder of shades, a scale of sizes), its [mixins](glossary.md#rule-glossary-mixin) and its CSS variables. All six work the same way, so what you learn about one holds for the rest. In the theme file you meet them as the [foundations](glossary.md#rule-glossary-foundation) you write values into ([Anatomy of a theme](../theme/anatomy.md#foundations)).
+
 <a id="rule-what-packages"></a>
 Refract is nine packages. `@refractkit/core` holds the build and the `refract` command; each adapter is its own package (`@refractkit/css`, `@refractkit/json`, `@refractkit/dtcg`); `@refractkit/dtcg-import` reads a DTCG file into a raw theme; `@refractkit/migrate` converts a 0.1 theme; `@refractkit/tools` and `@refractkit/starter` add the audit and explain commands and a theme to extend; and `@refractkit/manifest` is a stub the build links over. The MCP server, the Figma bridge, the skills and the SCSS and styled-components adapters are 0.1 packages for now. Each package versions on its own: [Packages and versions](packages-and-versions.md) says what each is, how settled it is and what to pin.
 

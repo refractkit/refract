@@ -39,6 +39,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | a role: `control-x: ref(...)` | [spacing named for its use](#roles) | Team |
 | `container` | [a page container](#the-page-container) | Team |
 | `stacks`, `grids` | [named stacks and grids](#build-stacks-and-grids) | Team |
+| `mixins` | [padding and a stack a part pulls in](#share-padding-and-a-stack-between-parts) | Team |
 | `scale: { at }` | [a pinned step](#pin-one-step) | Advanced |
 | `unit`, `rootSize` | [other units](#units) | Advanced |
 | `modes: { density }` | [a density mode](#add-a-density-mode) | Advanced |
@@ -381,6 +382,53 @@ A `gap` is a `ref()` to a step, a number (px) or a length string.
 Also:
 
 - A stack or grid that changes at a width: its `when: [{ if: { at: "md" }, direction: "row" }]` entry (see [Breakpoints](breakpoints.md)).
+
+<!-- level: team personas=3,4 -->
+## Mixins
+
+A mixin bundles spacing declarations, so a part states them once.
+
+### Share padding and a stack between parts
+
+A [mixin](../start/glossary.md#rule-glossary-mixin) under `layout.mixins` is a bundle of declarations. A part pulls it in with `use`, so a card and a panel share one padding, and anything that stacks its children shares one gap (`<article class="acme-card">`, `<section class="acme-panel">`). The mixin reads spacing steps by `ref()`, so a change to a step, or to the mixin, reaches every part that uses it.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  layout: {
+    spacing: { sm: 8, md: 16, lg: 24 },
+    mixins: {
+      padded: { css: { paddingBlock: ref("layout.spacing.md"), paddingInline: ref("layout.spacing.lg") } },
+      stack: { css: { display: "flex", flexDirection: "column", gap: ref("layout.spacing.sm") } },
+    },
+  },
+  components: {
+    card: { use: ["layout.mixins.padded", "layout.mixins.stack"] },
+    panel: { use: ["layout.mixins.padded"] },
+  },
+} satisfies RawThemeInput;
+```
+
+The mixin's declarations print in each part that uses it:
+
+```css output
+.acme-card {
+  padding-block: var(--acme-spacing-md);
+  padding-inline: var(--acme-spacing-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--acme-spacing-sm);
+}
+
+.acme-panel {
+  padding-block: var(--acme-spacing-md);
+  padding-inline: var(--acme-spacing-lg);
+}
+```
+
+The mixins print nothing of their own; only the parts that use them do.
 
 <!-- level: advanced personas=5,6 -->
 ## Units, modes and brands

@@ -132,7 +132,7 @@ Each kind maps to a DTCG `$type`. A kind with none (`string`, `animation`, `keyf
 | `shadow`, `strokeStyle`, `transition`, `gradient` | the type of the same name |
 
 <a id="rule-dtcg-composites"></a>
-A foundation mixin (a named bundle of declarations in a token domain, such as `typography.mixins.body`) that is exactly a `typography` or `border` composite also exports as that composite token at the
+A foundation mixin (a named bundle of declarations in a foundation, such as `typography.mixins.body`) that is exactly a `typography` or `border` composite also exports as that composite token at the
 mixin's path, so a DTCG tool sees the text style. The profile marks it, so import does not create it twice.
 
 <a id="rule-dtcg-left-out"></a>
@@ -219,7 +219,7 @@ and it is not listed as an edit.
 
 <a id="rule-profile-root"></a>
 At the root the profile holds the registry (modes, breakpoints, containers, states, aliases), the tokens left out of the
-token files, and every owner in the raw theme's own shape: `<domain>.mixins`, `components`, `globals`, `utilities`, the
+token files, and every owner in the raw theme's own shape: `<foundation>.mixins`, `components`, `globals`, `utilities`, the
 structure settings and `presets`. A preset from a package is named by its package and version, a local one is inline.
 
 <a id="rule-profile-invisible"></a>

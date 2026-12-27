@@ -47,6 +47,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `harmony` | [a second palette with the hue turned](#related-hues) | Generated |
 | `alpha`, `shift`, `adjust` | [a colour made from another](#colours-from-colours) | Generated |
 | `palette` and roles | [colours named for their use](#roles) | Team |
+| `mixins` | [a surface and text colour pair a part pulls in](#share-a-surface-and-its-text-colour) | Team |
 | `labels`, `anchor`, `at`, `curve`, `lightness` | [control over the generated steps](#control-the-steps) | Advanced |
 | `live: true` | [a palette that follows a variable you set in CSS](#a-seed-the-page-changes) | Advanced |
 | `at`, `when`, `{ var }`, `{ external }`, ``tokens`…` `` | [a colour that changes by width, reads a variable of another system or is mixed by the browser](#a-colour-that-changes-by-width-or-reads-a-variable) | Advanced |
@@ -533,6 +534,51 @@ on: contrast("colors.accent", [ref("colors.white"), ref("colors.ink")])
 ```
 
 `contrast` picks the more readable of two or more colours over the role, in each mode, so `on` is chosen by the build and not by eye: in the role above it gave white on `violet-600`. It is a convention for the text colour over the role; the example's `on` is the one to copy. [Functions › contrast](../reference/functions.md#contrast) has the options: a list of backgrounds, the APCA method, and what the build says when no candidate reads well.
+
+<!-- level: team personas=3,4 -->
+## Mixins
+
+A mixin bundles colour declarations, so a part states them once.
+
+### Share a surface and its text colour
+
+A [mixin](../start/glossary.md#rule-glossary-mixin) under `colors.mixins` is a bundle of declarations. A part pulls it in with `use`, so the card and the banner share one pair of a background and a text colour (`<article class="acme-card">`, `<aside class="acme-banner">`). The colours are tokens read by `ref()`, so each follows the theme mode, and one change to the mixin reaches every part that uses it.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: {
+    surface: ["#ffffff", "#111827"],
+    text: ["#1f2937", "#f3f4f6"],
+    mixins: {
+      solid: { css: { backgroundColor: ref("colors.surface"), color: ref("colors.text") } },
+    },
+  },
+  components: {
+    card: { use: ["colors.mixins.solid"] },
+    banner: { use: ["colors.mixins.solid"], css: { borderBlockEnd: "1px solid currentColor" } },
+  },
+} satisfies RawThemeInput;
+```
+
+The mixin's declarations print in each part that uses it:
+
+```css output
+.acme-card {
+  background-color: var(--acme-color-surface);
+  color: var(--acme-color-text);
+}
+
+.acme-banner {
+  background-color: var(--acme-color-surface);
+  color: var(--acme-color-text);
+  border-block-end: 1px solid currentColor;
+}
+```
+
+The mixin prints nothing of its own; only the parts that use it do.
 
 <!-- level: advanced personas=5,6 -->
 ## A seed the page changes

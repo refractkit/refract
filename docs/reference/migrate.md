@@ -108,7 +108,7 @@ These rewrites need no decision; the report's "Mechanical rewrites" table counts
 
 | In 0.1 | In 0.2 |
 | --- | --- |
-| subsystem `recipes` | `<domain>.mixins` |
+| subsystem `recipes` | `<foundation>.mixins` |
 | slot keys | `css`, with `ref()` for references |
 | a component's variants | axes, by the axis map |
 | a token's `variants` | plain keys beside `base` |

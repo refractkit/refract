@@ -63,7 +63,7 @@ export default {
 | `css`, `parts`, `pseudo` | [a class for a part, for each of several parts, with a `::before` or `::after`](#parts) | Start |
 | `states`, `if: { mode }`, `at`, `has`, `within`, `nests` | [a part that reacts to a state, a mode, a width or a part near it; a component inside itself](#a-part-that-reacts) | Start |
 | `axes`, `$default`, `$responsive`, `$part` | [an axis the markup sets with an attribute, per width, on several parts; two axes together; on and off](#choices) | Team |
-| `use`, `vars`, `components.mixins` | [rules and variables shared with the foundation, between parts and between components](#shared-rules) | Team |
+| `use`, `vars`, `components.mixins` | [rules and variables shared with a foundation, between parts and between components](#shared-rules) | Team |
 | `instance` | [another component used as a part](#make-a-part-out-of-another-component) | Start |
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
@@ -692,7 +692,8 @@ export default {
 <!-- level: team personas=3,4 -->
 ## Shared rules
 
-### Share rules from the foundation
+<a id="share-rules-from-the-foundation"></a>
+### Share rules from a foundation
 
 `use` pulls in a mixin another part of the theme defines: here two border mixins. It works on a part, on an axis value and under a state. The mixin's declarations print in the part's rule, so one change to the mixin reaches every part that uses it. With several mixins the later one wins over the earlier, and the part's own `css` wins over both, with no message (unlike `apply` beside `css`, which stops on a property both set). A mixin may hold `states`, `at`, `when`, `pseudo` and `use` of its own (a ring of mixins is `build.mixin-cycle`), and mixins nest in groups (`colors.mixins.surface.paper`). A foundation mixin has no `vars` and no axis condition; those belong to a [component mixin](#share-a-mixin-between-components).
 

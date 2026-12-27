@@ -62,6 +62,9 @@ recomputed ([Child themes](../theme/child-themes.md)).
 <a id="rule-glossary-floor"></a>
 **Floor.** The lowest browser version the printed CSS needs, as the `Browsers` line of a build says; a feature your theme uses can raise it ([Browser support](../adapters/css/start.md#browser-support)).
 
+<a id="rule-glossary-foundation"></a>
+**Foundation.** The part of the theme you write for one subsystem: `colors`, `typography`, `layout`, `borders`, `effects` or `animation`. The Theme pages' name for a [subsystem](#rule-glossary-subsystem) ([Anatomy of a theme](../theme/anatomy.md#foundations)).
+
 <a id="rule-glossary-helper"></a>
 **Helper.** A typed function the build writes for a component (`@refract-theme/components/button`): it returns the class and attributes for the values you pass ([Helpers](../adapters/css/helpers.md)).
 
@@ -92,7 +95,7 @@ variable in CSS moves it with no build ([Colors](../theme/colors.md)).
 **Manifest.** `manifest.json`, the build's list of class names, variables and helpers; `@refractkit/manifest` is the package name a linked theme output is imported by ([What every build writes](../adapters/every-build.md#the-manifest)).
 
 <a id="rule-glossary-mixin"></a>
-**Mixin.** A named bundle of settings a component pulls in with `use`. In typography it is a text style (`typography.mixins.body`; [Typography](../theme/typography.md)).
+**Mixin.** A named bundle of settings a component pulls in with `use`. Every foundation has them, under `<foundation>.mixins` (`borders.mixins.hairline`), and 0.1 called them recipes. In typography a mixin is a text style (`typography.mixins.body`; [Typography](../theme/typography.md), [How a mixin reaches a component](../theme/anatomy.md#mixins-how-a-foundation-reaches-a-component)).
 
 <a id="rule-glossary-mode"></a>
 **Mode.** A theme-wide switch (`theme` light or dark, `density`) that swaps variables, set by an attribute
@@ -171,6 +174,9 @@ extends it and five components to edit ([With the starter](first-hour.md#5-with-
 
 <a id="rule-glossary-state"></a>
 **State.** What a part looks like on `hover`, `active`, `focusVisible`, `disabled` and the others, in a fixed order ([States](../theme/states.md)).
+
+<a id="rule-glossary-subsystem"></a>
+**Subsystem.** How Refract handles one part of the design: colors, typography, layout, borders, effects and animation are the six. Each is a hook into the core that holds its tokens, the values it generates (a ladder, a scale), its mixins and its CSS variables, and all six work the same way. The Theme pages call the part you write for one a foundation ([What is Refract?](what-is-refract.md#rule-what-subsystems), [Anatomy of a theme](../theme/anatomy.md#foundations)).
 
 <a id="rule-glossary-theme-model"></a>
 **Theme model.** The theme after the build has checked it and resolved every value: what every adapter reads. The raw theme is what you write; the model is what the build makes of it ([What is Refract?](what-is-refract.md)).

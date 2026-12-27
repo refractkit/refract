@@ -40,7 +40,7 @@ its output folder. It never changes a value or a winner. It chooses what to read
 spell it, and may write any file under its output, a file of its own included.
 
 <a id="rule-contract-no-subsystems"></a>
-There is no third-party subsystem API in 0.2: a theme cannot register a new token domain. The contract here is for
+There is no third-party subsystem API in 0.2: a theme cannot register a new foundation. The contract here is for
 outputs only.
 
 ## The spec

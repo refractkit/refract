@@ -334,7 +334,7 @@ Also:
 <!-- level: team personas=3,4 -->
 ## Text styles you reuse
 
-A text style, a [mixin](../start/glossary.md#rule-glossary-mixin), is a named bundle of type settings. A [component](../start/glossary.md#rule-glossary-component) pulls it in with `use`, and a style may use another; its own settings win.
+A text style is a [mixin](../start/glossary.md#rule-glossary-mixin) of `typography` (`typography.mixins.body`), a named bundle of type settings. A [component](../start/glossary.md#rule-glossary-component) pulls it in with `use`, and a style may use another; its own settings win.
 
 ```ts theme
 import { ref } from "@refractkit/core";

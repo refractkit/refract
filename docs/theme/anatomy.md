@@ -41,6 +41,8 @@ This is the file `npx @refractkit/core init` writes, in the examples' app `acme-
 | You write | You get | Level |
 | --- | --- | --- |
 | `colors`, `typography`, `layout`, `breakpoints`, `components`, `brands` … | [every key, and the page that teaches it](#the-key-for-the-job) | Start |
+| `ladder`, `scale`, `mixins` … | [the six foundations, what you write in each and what the build generates](#foundations) | Start |
+| `mixins`, `use` | [how a foundation's mixin reaches a component](#mixins-how-a-foundation-reaches-a-component) | Start |
 | `ref("colors.brand")` | [one value that reads another](#one-value-reads-another), and [the name of every variable](#variable-names) | Start |
 | `brandHover`, `"a-b"`, `default` | [the rules for a name](#names): characters, kebab-case, reserved words | Start |
 | `ref()`, `tokens`, `{ var }`, `[light, dark]` | [every form a value takes](#the-forms-of-a-value), in TypeScript and in JSON | Start |
@@ -50,16 +52,11 @@ This is the file `npx @refractkit/core init` writes, in the examples' app `acme-
 <!-- level: start personas=1 -->
 ## The key for the job
 
-A key is either a part of the design (what the values are) or a setting (how they are read). Six keys hold the tokens: `colors`, `typography`, `layout`, `borders`, `effects` and `animation`, one page each under Foundations in the sidebar. The others work across them: they change the tokens by width, mode or state, build components from them, or print them for many themes. A key you leave out prints nothing.
+A key is either a part of the design (what the values are) or a setting (how they are read). Six keys hold the tokens: `colors`, `typography`, `layout`, `borders`, `effects` and `animation`, one page each under Foundations in the sidebar, described under [Foundations](#foundations) below. The others work across them: they change the tokens by width, mode or state, build components from them, or print them for many themes. A key you leave out prints nothing.
 
 | Key | What it holds | Page |
 | --- | --- | --- |
-| `colors` | colours, palettes from a seed, light and dark values, roles | [Colors](colors.md) |
-| `typography` | font families, sizes, weights, line heights, letter spacing, text styles | [Typography](typography.md) |
-| `layout` | spacing, gutters, widths, aspect ratios, the container, columns, stacks and grids | [Layout](layout.md) |
-| `borders` | radii, border widths and outlines | [Borders](borders.md) |
-| `effects` | shadows, opacity and z-index | [Effects](effects.md) |
-| `animation` | durations, easings, transitions, keyframes and animations | [Animation](animation.md) |
+| `colors`, `typography`, `layout`, `borders`, `effects`, `animation` | the six foundations: the tokens of the design, one page each | [Foundations](#foundations) |
 | `breakpoints` | names for widths, such as `md`, that a part can change at | [Breakpoints](breakpoints.md) |
 | `containers` | container sizes a part can read | [Containers](containers.md) |
 | `modes` | switches that swap values, such as `theme` (light and dark) or `density` | [Modes](modes.md) |
@@ -73,6 +70,68 @@ A key is either a part of the design (what the values are) or a setting (how the
 > **Not built yet:** `utilities` and `presets`: the build warns and skips them; their pages say what to use today.
 
 How the theme is printed (prefix, folder, outputs) is in the [build config](build-config.md), not the theme file.
+
+<!-- level: start personas=1 -->
+## Foundations
+
+<a id="rule-anatomy-foundations"></a>
+Each of the six keys that hold tokens is a foundation: the part of the theme you write values into. Refract handles each one with a [subsystem](../start/glossary.md#rule-glossary-subsystem), the way [What is Refract?](../start/what-is-refract.md#rule-what-subsystems) describes. All six work the same way: a foundation holds tokens, makes the values you ask it to make, holds mixins, and prints its own CSS variables.
+
+| Foundation | Tokens you write | What the build generates | Page |
+| --- | --- | --- | --- |
+| `colors` | colours, light and dark values, roles | a ladder of eleven shades from a seed, related hues, colours made from colours (tints, shifts, alpha) | [Colors](colors.md) |
+| `typography` | font families, font faces (hosted fonts), sizes, weights, line heights, letter spacing | a scale of sizes from a base and a ratio | [Typography](typography.md) |
+| `layout` | spacing, gutters, widths, aspect ratios, the container, stacks and grids | a spacing scale from a base, a column grid from a count | [Layout](layout.md) |
+| `borders` | radii, line widths, a style, an outline offset | a radius scale and widths from a base | [Borders](borders.md) |
+| `effects` | shadows, gradients, opacity, z-index, blur | scales of opacity, stacking and blur | [Effects](effects.md) |
+| `animation` | durations, delays, easings, transitions, keyframes, animations | duration and delay steps from a base and a scale | [Animation](animation.md) |
+
+Every foundation accepts `mixins`, the next section's subject. 0.2 has no way to add a seventh foundation: [the contract](../adapters/custom/contract.md#rule-contract-no-subsystems) says what an adapter may add.
+
+<!-- level: start personas=1 -->
+## Mixins: how a foundation reaches a component
+
+<a id="rule-anatomy-mixins"></a>
+A mixin is a named bundle of declarations under `<foundation>.mixins`. A part, an axis value or a state pulls it in with `use: ["borders.mixins.hairline"]`, and the bundle's declarations print in the rule of whatever pulled it in (the part, an axis value or a state), so one change to the mixin reaches every part that uses it. The part's own `css` wins over a mixin. `components.mixins` shares rules between components. 0.1 called mixins recipes ([Migrate from 0.1](../reference/migrate.md)).
+
+<!-- diagram: mixins -->
+
+In the example the button uses a border mixin and a text style, which is a mixin of `typography`:
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { line: "#cbd5e1" },
+  typography: {
+    fontSize: { base: 16, scale: { sm: 0.875 } },
+    mixins: { label: { css: { fontSize: ref("typography.fontSize.sm"), fontWeight: 600 } } },
+  },
+  borders: {
+    width: 1,
+    style: "solid",
+    mixins: { hairline: { css: { borderColor: ref("colors.line"), borderWidth: ref("borders.width"), borderStyle: ref("borders.style") } } },
+  },
+  components: {
+    button: { use: ["borders.mixins.hairline", "typography.mixins.label"] },
+  },
+} satisfies RawThemeInput;
+```
+
+The button's rule holds the declarations of both:
+
+```css output
+.acme-button {
+  border-color: var(--acme-color-line);
+  border-width: var(--acme-border-width);
+  border-style: var(--acme-border-style);
+  font-size: var(--acme-text-sm);
+  font-weight: 600;
+}
+```
+
+Each page shows its own mixins: [Colors](colors.md#share-a-surface-and-its-text-colour), [Typography](typography.md#text-styles-you-reuse), [Layout](layout.md#share-padding-and-a-stack-between-parts), [Borders](borders.md#share-a-border-between-a-card-and-a-button), [Effects](effects.md#mixins) and [Animation](animation.md#ease-a-hover-with-a-mixin); [Components](components.md#share-rules-from-the-foundation) covers the rest of `use`.
 
 <!-- level: start personas=1 -->
 ## One value reads another

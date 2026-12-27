@@ -9,7 +9,7 @@ try an example, merge its keys into your `theme.ts` (keep the tokens your button
 
 **The chapters**
 
-1. [Foundations](#1-foundations): a seed, shades, a dark value, steps, a second mode, roles.
+1. [Foundations](#1-foundations): colours, steps, modes and roles, from a seed to a dark value.
 2. [Your first component, a little further](#2-your-first-component-a-little-further): hover, disabled, any brand, a width.
 3. [The config](#3-the-config): the file you only need for a setting.
 4. [Brands and changing colours](#4-brands-and-changing-colours): a section in another colour, and colours at run time.
@@ -17,7 +17,10 @@ try an example, merge its keys into your `theme.ts` (keep the tokens your button
 6. [The output](#6-the-output): what the build writes and publishes.
 7. [The second hour](#7-the-second-hour): focus rings, two axes, a parent's state, widths.
 
+<a id="1-subsystems"></a>
 ## 1. Foundations
+
+This chapter works in the colors, typography and layout foundations (the parts of the theme you write; Refract handles each with a [subsystem](what-is-refract.md#rule-what-subsystems)): colours, steps, modes and roles.
 
 **Goal:** a theme that reads from a few seeds, in light and dark, with steps and roles you can name.
 
@@ -513,7 +516,7 @@ export default {
 --acme-color-accent-on
 ```
 
-The starter holds the foundations: colours from the brand seed (a shade ladder, a neutral tint, a danger red, and roles
+The starter fills the six foundations: colours from the brand seed (a shade ladder, a neutral tint, a danger red, and roles
 such as `text`, `surface`, `accent` and `danger`, each with a dark value), type and spacing steps, radii, shadows, the
 `theme` and `density` modes and the page's `globals`. It holds no component. `npx refract check --list` prints its
 seeds and modes.

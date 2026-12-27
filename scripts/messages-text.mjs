@@ -5,6 +5,7 @@
 /** Pages by short name: a path under docs/ with an optional #anchor (the check of links reads the anchor). */
 const P = {
   anatomy: "theme/anatomy.md",
+  foundations: "theme/anatomy.md#foundations",
   names: "theme/anatomy.md#names",
   forms: "theme/anatomy.md#the-forms-of-a-value",
   json: "theme/anatomy.md#a-theme-in-json",
@@ -54,7 +55,7 @@ const P = {
   axes: "theme/components.md#choose-the-form-of-an-axis",
   nests: "theme/components.md#nest-a-component-in-itself",
   declvalues: "theme/components.md#write-the-value-of-a-declaration",
-  mixins: "theme/components.md#share-rules-from-the-foundation",
+  mixins: "theme/components.md#share-rules-from-a-foundation",
   componentvars: "theme/components.md#share-a-variable-between-the-parts-of-a-component",
   states: "theme/states.md",
   statesown: "theme/states.md#states-of-your-own",
@@ -268,7 +269,7 @@ export const TEXT = {
   "build.hook-failed": ["a build hook threw", "fix the hook; the message names it", "buildconfig"],
   "build.gzip-size-failed": ["the build could not measure the gzip size", "run again, or remove the budget", "buildconfig"],
   "build.floor-failed": ["the build could not work out the browser floor", "run again; report it if it repeats", "clibuild"],
-  "build.no-generator": ["a token writes a key (such as `ladder`) that no subsystem has a generator for", "remove the key, or add the subsystem that owns it", "anatomy"],
+  "build.no-generator": ["a token writes a key (such as `ladder`) that no foundation has a generator for", "remove the key, or write it under a foundation that has that generator (a ladder is a `colors` key, a scale a key of the foundation that lists it)", "foundations"],
   "build.generator-invalid": ["a generator made a token that also writes its own key", "remove the key from what the generator makes", "anatomy"],
   "build.budget": ["the output is over the size budget", "raise the budget, or print less", "buildconfig"],
   // ---- adapter
