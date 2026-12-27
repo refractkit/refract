@@ -136,7 +136,7 @@ An adapter with `cascade: "layers"` has a second form, `layersConformance`, whic
 
 ### An adapter name with no hyphen
 
-The `{ adapters }` map takes names a package could have, so a bare `plain` is read as a built-in adapter.
+The `adapters` list takes names a package could have, so a bare `plain` is read as a built-in adapter. The same check runs on a config file and on the `adapters` a script passes to `build`:
 
 ```ts config fails shape.pattern
 import type { RefractConfig } from "@refractkit/core/config";

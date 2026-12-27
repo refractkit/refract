@@ -20,7 +20,7 @@ The examples are for an app named `acme-web` (prefix `acme`) whose theme has a b
 Run a build and read the manifest, the contract of the output as data:
 
 ```sh
-refract build
+npx refract build
 cat refract/manifest.json
 ```
 

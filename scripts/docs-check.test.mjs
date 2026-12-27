@@ -44,11 +44,11 @@ describe("docs:check", () => {
       "README.md": "# Index\n\n- [A](start/a.md)\n- [B](reference/b.md#b-heading)\n- [C](guides/c.md)\n",
       "start/a.md": '# A\n\n## Part\n\n<a id="rule-one-rule"></a>\nA rule. [part](#part) [b](../reference/b.md#rule-one-rule)\n',
       "reference/b.md": '# B heading\n\n<a id="rule-one-rule-b"></a>\nText.\n',
-      "guides/c.md": "# C\n\n[home](../README.md)\n",
+      "guides/c.md": "# C\n<!-- template: guide -->\n\nWhat.\n\nWhy.\n\n```sh\nx\n```\n\n[home](../README.md)\n\n## Next steps\n\n- [A](../start/a.md): why.\n- [B](../start/a.md): why.\n",
     });
     assert.equal(r.code, 1, "rule-one-rule is in a.md, not b.md: the link must fail");
     assert.ok(failureAt(r, "docs/start/a.md", 6, "rule"), r.out);
-    const ok = check({ "README.md": "# Index\n\n[A](start/a.md#part)\n", "start/a.md": "# A\n\n## Part\n\n[home](../README.md#index)\n", "reference/b.md": "# B\n", "guides/c.md": "# C\n" });
+    const ok = check({ "README.md": "# Index\n\n[A](start/a.md#part)\n", "start/a.md": "# A\n\n## Part\n\n[home](../README.md#index)\n", "reference/b.md": "# B\n", "guides/c.md": "# C\n<!-- template: guide -->\n\nWhat.\n\nWhy.\n\n```sh\nx\n```\n\n## Next steps\n\n- [A](../start/a.md): why.\n- [B](../start/a.md): why.\n" });
     assert.equal(ok.code, 0, ok.out);
     assert.match(ok.out, /4 pages, 0 blocks compiled, 0 skipped, 0 failures/);
   });
@@ -589,6 +589,14 @@ describe("docs:check page template and previews (step 270)", () => {
     miss({ mistakes: "## Common mistakes\n\n### One\n\nno message here\n\n### Two\n\n" + fence("txt", "m") + "\n" }, "shows its message in a ```txt block");
     miss({ next: "## Next steps\n\n- [A](../start/a.md): why.\n" }, "Next steps lists 2 to 4 pages");
     miss({ head: "# G\n<!-- template: nope -->\n\nx\n" }, "is not a template");
+    miss({ part: "## A part\n\ntext\n\n## Quick start\n\n" + fence("sh", "x") + "\n" }, "Quick start is its first");
+    miss({ example: "## Quick start\n\ntext only\n\n", mistakes: "## Common mistakes\n\n### One\n\n" + fence("txt", "error[x.y] a: b; c") + "\n" }, "smallest example");
+    miss({ part: "## Start\n\ntext\n\n" }, "name the feature (## Light and dark)");
+    const cfgOnly = "## Common mistakes\n\n### One\n\n" + fence("txt", 'error[name.clash] adapters[1]: the adapter instance name "css" is used twice; give the second instance a `name`') + "\n";
+    miss({ mistakes: cfgOnly }, "ts config fails <code>");
+    const noDecl = check({ "adapters/x.md": "# X\n\ntext\n", "guides/y.md": "# Y\n\ntext\n" });
+    assert.equal(noDecl.code, 1);
+    assert.ok(noDecl.out.includes("docs/adapters/x.md:1  template  an adapter page or a guide declares a template") && noDecl.out.includes("docs/guides/y.md:1  template"), noDecl.out);
   });
   it("ts config fails <code>: the check must reject the config with that code, and the txt block must show the message", () => {
     const page = (cfg, msg) => ({ "start/c.md": "# C\n\n" + cfg + "\n" + (msg === undefined ? "" : fence("txt", msg)) });
@@ -599,12 +607,30 @@ describe("docs:check page template and previews (step 270)", () => {
     assert.equal(accepted.code, 1);
     assert.ok(accepted.out.includes("marked `fails` but the check accepts it"), accepted.out);
     const other = check(page(fence("ts config fails name.reserved", 'export default { adapters: ["css", { use: "css" }] };'), clash));
+    assert.equal(other.code, 1);
     assert.ok(other.out.includes("the check prints name.clash"), other.out);
     const wrongText = check(page(fence("ts config fails name.clash", 'export default { adapters: ["css", { use: "css" }] };'), "error[name.clash] something else"));
-    assert.ok(wrongText.out.includes("does not show what the build prints"), wrongText.out);
+    assert.equal(wrongText.code, 1);
+    assert.ok(wrongText.out.includes("does not show what the check prints"), wrongText.out);
     const noMessage = check(page(fence("ts config fails name.clash", 'export default { adapters: ["css", { use: "css" }] };')));
-    assert.equal(noMessage.code, 0, "a missing message block at the end of a page is not read as a message");
+    assert.equal(noMessage.code, 1);
+    assert.ok(noMessage.out.includes("is followed by a txt block"), noMessage.out);
+    const noTheme = check({ "start/t.md": "# T\n\n" + fence("ts theme fails", 'export default { colors: { brand: "6d28d9" } };') });
+    assert.equal(noTheme.code, 1);
+    assert.ok(noTheme.out.includes("is followed by a txt block"), noTheme.out);
+    const notTxt = check(page(fence("ts config fails name.clash", 'export default { adapters: ["css", { use: "css" }] };') + "\n" + fence("sh", "x"), undefined));
+    assert.equal(notTxt.code, 1);
+    assert.ok(notTxt.out.includes("is followed by a txt block"), notTxt.out);
+    const twoShown = check(page(fence("ts config fails name.clash", 'export default { adapters: ["css", { use: "css" }, { use: "css" }] };'), clash));
+    assert.equal(twoShown.code, 1, "an error the txt block does not show fails");
+    assert.ok(twoShown.out.includes("what the check prints"), twoShown.out);
+    const noLoad = check(page(fence("ts config fails name.clash", "export default {{"), "x"));
+    assert.equal(noLoad.code, 1);
+    assert.ok(noLoad.out.includes("does not load"), noLoad.out);
+    const near = check(page(fence("ts config fails clash", "export default {};"), "x"));
+    assert.ok(near.out.includes("a code goes after `ts config fails`"), near.out);
     const noCode = check(page(fence("ts config fails", 'export default { adapters: [] };'), "x"));
+    assert.equal(noCode.code, 1);
     assert.ok(noCode.out.includes("names the code the check prints"), noCode.out);
     const plain = check(page(fence("ts config", 'export default { adapters: ["css", { use: "css" }] };')));
     assert.equal(plain.code, 1, "a ts config block must pass the check");

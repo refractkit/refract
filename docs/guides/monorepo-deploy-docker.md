@@ -3,8 +3,7 @@
 
 One theme shared by several apps in a workspace: how to set it up, deploy an app, build it in Docker and keep committed output fresh in CI.
 
-A single app needs none of this: [getting started](../start/getting-started.md) covers it. The examples use a pnpm workspace with a theme package `acme-ui` in `packages/ui` and an
-app `acme-web` in `apps/web`.
+A single app needs none of this: [getting started](../start/getting-started.md) covers it. The examples use a pnpm workspace with a theme package `acme-ui` in `packages/ui` and an app `acme-web` in `apps/web`.
 
 ## The monorepo setup
 

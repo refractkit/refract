@@ -245,7 +245,10 @@ const CALLOUT = /^>\s+\*\*(Note|Warning|Not built yet|Good to know):\*\*/;
 for (const f of pages) {
   const page = pageOf(f);
   const decl = page.lines.map((t, i) => ({ i, m: /^<!--\s*template\s*:\s*([a-z-]+)\s*-->\s*$/.exec(t) })).filter((x) => x.m);
-  if (!decl.length) continue;
+  if (!decl.length) {
+    if (/^docs\/(adapters|guides)\//.test(rel(f))) fail(f, 1, "template", "an adapter page or a guide declares a template right after its title: <!-- template: guide -->");
+    continue;
+  }
   const kind = decl[0].m[1], at = decl[0].i + 1;
   if (decl.length > 1) fail(f, decl[1].i + 1, "template", "a page declares its template once");
   if (kind !== "concept" && kind !== "guide" && kind !== "reference") {
@@ -276,11 +279,12 @@ for (const f of pages) {
     // Quick start: the first ## heading, with the smallest example (a theme block) before the second ## heading
     const h2 = L.map((t, i) => (/^ {0,3}##\s/.test(t) && !inFence(i + 1) ? i + 1 : 0)).filter(Boolean);
     // a guide's smallest example is any code block (a command, a config, a file); a concept page's is a theme block
-    const firstTheme = guide ? page.blocks[0] : page.blocks.find((b) => /^(?:ts|json) theme\b/.test(b.info));
+    const cmAt = L.findIndex((t) => /^##\s+Common mistakes\s*$/.test(t));
+    const firstTheme = guide ? page.blocks.find((b) => !(cmAt >= 0 && b.line > cmAt + 1 && b.line < (L.findIndex((t, i) => i > cmAt && /^##\s/.test(t)) + 1 || Infinity)) && b.info.trim() !== "txt") : page.blocks.find((b) => /^(?:ts|json) theme\b/.test(b.info));
     need(!!firstTheme, guide ? "a guide shows a smallest example: a code block in Quick start" : "a concept page shows a smallest example: a `ts theme` block");
     // a guide's smallest example is a code block before its second ##; a concept page's first ## is Quick start with a theme block
     if (!guide) need(h2.length > 0 && /^ {0,3}##\s+Quick start\s*$/.test(L[h2[0] - 1]), "a concept page's first ## heading is \"Quick start\": the smallest example, above the fold");
-    if (guide && h2.length > 1 && /^ {0,3}##\s+Quick start\s*$/.test(L[h2[1] - 1])) fail(f, h2[1], "template", "a guide's Quick start is its first ## heading");
+    if (guide) for (const n of h2.slice(1)) if (/^ {0,3}##\s+Quick start\s*$/.test(L[n - 1])) fail(f, n, "template", "a guide's Quick start is its first ## heading");
     if (firstTheme && h2.length > 1 && firstTheme.line > h2[1]) fail(f, firstTheme.line, "template", guide ? "the smallest example comes above the fold: put the first code block before the second ## heading" : "the smallest example comes above the fold: put the first theme block in Quick start, before the second ## heading");
     // features: one ## each, with a level comment right before it; no heading grouped by reader level
     const RESERVED = /^(Quick start|At a glance|Common mistakes|Next steps)$/;
@@ -289,7 +293,7 @@ for (const f of pages) {
       const title = L[n - 1].replace(/^ {0,3}##\s+/, "").trim();
       const lvl = /^(Start|Generated|Team|Advanced)$/i.test(title);
       if (/^More$/i.test(title)) { fail(f, n, "template", `"## More" is a heap of what the page leaves out: move each item into the feature it belongs to`); continue; }
-      if (lvl) fail(f, n, "template", `"## ${title}" groups a page by reader level; a page is organised by feature: name the feature (## Light and dark) and put <!-- level: ${title.toLowerCase()} personas=… --> before it`);
+      if (lvl) fail(f, n, "template", `"## ${title}" groups a page by reader level; a page is organised by feature: name the feature (## Light and dark)${guide ? "" : ` and put <!-- level: ${title.toLowerCase()} personas=… --> before it`}`);
       if (RESERVED.test(title) || lvl) continue;
       features++;
       if (!guide && !page.levels.some((m) => m.line === n - 1)) fail(f, n, "template", `the feature section "${title}" has no level badge: write <!-- level: <start|generated|team|advanced> personas=<n>[,<n>…] --> on the line before it`);
@@ -333,12 +337,16 @@ for (const f of pages) {
     const cm = L.findIndex((t) => /^##\s+Common mistakes\s*$/.test(t));
     if (!guide) need(cm >= 0, "a concept page has a \"Common mistakes\" section");
     if (cm >= 0) {
-      let items = 0, msgs = 0, txts = 0, firstItem = -1, inItem = false;
+      let items = 0, msgs = 0, txts = 0, cfgFails = 0, firstItem = -1, inItem = false;
       const closeItem = () => { if (inItem && txts === 0 && guide) fail(f, firstItem + 1, "template", "each common mistake of a guide shows its message in a ```txt block"); inItem = false; };
       for (let i = cm + 1; i < L.length && !/^##\s/.test(L[i]); i++) {
-        if (/^###\s/.test(L[i])) { closeItem(); items++; inItem = true; txts = 0; firstItem = i; }
-        if (/^```(?:ts (?:theme|config) fails)\b/.test(L[i])) msgs++;
-        if (/^```txt\s*$/.test(L[i])) txts++;
+        if (/^###\s/.test(L[i])) { closeItem(); items++; inItem = true; txts = 0; cfgFails = 0; firstItem = i; }
+        if (/^```(?:ts (?:theme|config) fails)\b/.test(L[i])) { msgs++; if (/^```ts config fails\b/.test(L[i])) cfgFails++; }
+        if (/^```txt\s*$/.test(L[i])) {
+          txts++;
+          // a message the config check prints from the config alone is shown by a `ts config fails` block of the item, not copied by hand
+          if (guide && cfgFails === 0 && /error\[(?:name\.clash|name\.reserved|config\.adapter-option|shape\.wrong-form|shape\.pattern)\] adapters\[/.test(L.slice(i + 1, i + 8).join("\n").split("```")[0])) fail(f, i + 1, "template", "this message comes from the config check alone: show the config in a ```ts config fails <code> block before it, so the check runs it");
+        }
       }
       closeItem();
       need(items >= (guide ? 1 : 2) && items <= 4, `Common mistakes has ${guide ? "1" : "2"} to 4 items (a ### heading each): ${items}`);
@@ -450,7 +458,7 @@ const parseInfo = (info) => {
     else if (t === "preview") out.preview = "markup";
     else if (/^preview=(?:swatches|specimen|bars|wheel)$/.test(t)) out.preview = t.slice(8);
     else if (t.startsWith("expect=") && t.length > 7) out.expect.push(...t.slice(7).split(",").filter(Boolean));
-    else return { error: `"${t}" is not part of the fence grammar: <lang> [theme|config] [continues] [output] [fails [<code>]] [preview|preview=swatches|specimen|bars|wheel] [caption="…"] [expect=code,code]` };
+    else return { error: `"${t}" is not part of the fence grammar (a code goes after \`ts config fails\`, as in \`ts config fails name.clash\`): <lang> [theme|config] [continues] [output] [fails] [preview|preview=swatches|specimen|bars|wheel] [caption="…"] [expect=code,code]` };
   }
   const code = out.lang === "ts" || out.lang === "tsx";
   if (out.kind === "theme" && !(out.lang === "ts" || out.lang === "json")) return { error: "theme blocks are ts or json" };
@@ -562,13 +570,13 @@ const checkForms = (f, block, id, text, tsDir, tsBuild) => {
 };
 
 /** The txt block after a `ts theme fails` block must show every error the build printed: code, path, problem and fix (the theme's name is left out). */
-const checkMessage = (f, block, text, errors) => {
+const checkMessage = (f, block, text, errors, who = "build") => {
   const flat = (t) => t.replace(/\s+/g, " ").replace(/ in [\w-]+:/g, ":");
   const shown = flat(text);
   for (const m of errors) {
     const bits = [`error[${m.code}]`, ...(m.path ? [m.path] : []), m.problem, ...(m.fix ? [m.fix] : [])];
     const miss = bits.find((b) => !shown.includes(flat(b)));
-    if (miss) fail(f, block.line, "fails", `the message block does not show what the build prints: "${miss}" is missing (the build says: error[${m.code}] ${m.path ?? ""}: ${m.problem}${m.fix ? "; " + m.fix : ""})`);
+    if (miss) fail(f, block.line, "fails", `the message block does not show what the ${who} prints: "${miss}" is missing (the ${who} says: error[${m.code}] ${m.path ?? ""}: ${m.problem}${m.fix ? "; " + m.fix : ""})`);
   }
 };
 
@@ -728,8 +736,8 @@ for (const f of pages) {
     if (pendingFail) {
       const want = pendingFail;
       pendingFail = null;
-      if (info.lang !== "txt" || info.kind !== "plain") fail(f, want.line, "fails", "a ts theme fails or ts config fails block is followed by a txt block with the message it prints");
-      else checkMessage(f, block, text, want.errors);
+      if (info.lang !== "txt" || info.kind !== "plain") fail(f, want.line, "fails", `a ${want.what} fails block is followed by a txt block with the message it prints`);
+      else checkMessage(f, block, text, want.errors, want.who);
     }
     if (code && info.kind === "plain") {
       ensureDist();
@@ -778,7 +786,7 @@ for (const f of pages) {
       else if (info.fails) {
         const errors = r.messages.filter((m) => m.level === "error");
         if (!errors.length) fail(f, block.line, "fails", "this theme is marked `fails` but the build accepts it");
-        else pendingFail = { line: block.line, errors };
+        else pendingFail = { line: block.line, errors, what: "ts theme", who: "build" };
       } else judge(page, block, r.messages, info.expect, "build");
       lastTheme = existsSync(join(dir, "refract", "manifest.json")) ? { dir, label: `the theme at line ${block.line}` } : null;
       if (!json && !info.fails && !r.broke) checkForms(f, block, id, text, dir, r);
@@ -799,7 +807,7 @@ for (const f of pages) {
           const errors = messages.filter((m) => m.level === "error");
           if (!errors.length) fail(f, block.line, "fails", "this config is marked `fails` but the check accepts it");
           else if (!errors.some((m) => m.code === info.failCode)) fail(f, block.line, "fails", `this config is marked \`fails ${info.failCode}\` but the check prints ${errors.map((m) => m.code).join(", ")}`);
-          else pendingFail = { line: block.line, errors };
+          else pendingFail = { line: block.line, errors, what: "ts config", who: "check" };
         }
       } catch (e) {
         fail(f, block.line, "config", `the config does not load: ${String(e?.message ?? e).split("\n")[0]}`);
@@ -842,6 +850,7 @@ for (const f of pages) {
       checkOutput(page, block, text, lastTheme);
     }
   }
+  if (pendingFail) fail(f, pendingFail.line, "fails", `a ${pendingFail.what} fails block is followed by a txt block with the message it prints: this one is the last block of the page`);
 }
 
 /** Whether a theme block (built or not) sits before `block` on the page. */
